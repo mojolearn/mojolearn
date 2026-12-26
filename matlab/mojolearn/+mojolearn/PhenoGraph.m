@@ -33,7 +33,7 @@ classdef PhenoGraph < mojolearn.Model
         n_communities_  % Number of communities kept (labelled 0 and up).
         Q_  % Modularity (Louvain) or quality (Leiden) of the partition before the cut, computed in float32.
         n_iterations_  % Louvain levels or Leiden iterations run.
-        graph_  % The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row.
+        graph_  % The symmetric weighted graph that was clustered, as a CSR graph (data, indices, indptr), columns sorted within each row.
     end
 
     methods

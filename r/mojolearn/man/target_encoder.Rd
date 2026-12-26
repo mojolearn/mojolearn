@@ -5,7 +5,7 @@
 \description{Encode numeric categorical features by the target mean of each category. The estimator TargetEncoder of the mojolearn core.}
 \usage{
 target_encoder(categories = "auto", target_type = "auto", smooth = "auto", cv = 5,
-    shuffle = TRUE, random_state = NULL, device = NULL)
+    shuffle = TRUE, random_state = NULL, ..., device = NULL)
 }
 \arguments{
 \item{categories}{``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric) (default "auto").}
@@ -15,6 +15,7 @@ target_encoder(categories = "auto", target_type = "auto", smooth = "auto", cv = 
 \item{shuffle}{Shuffle the rows before splitting into folds (default TRUE).}
 \item{random_state}{Seed for the shuffle. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{

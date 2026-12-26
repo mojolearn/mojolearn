@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 579351837432346461
+const schemaHash int64 = 461026840832325608
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -93,6 +93,9 @@ type IVFPQIndexParams struct {
 func (e *IVFPQIndex) bind(m *Model) {
 	*e = IVFPQIndex{m, cloner[IVFPQIndex]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// IVFPQIndexIn makes a IVFPQIndex in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var IVFPQIndexIn = makeOf[IVFPQIndexParams]("IVFPQIndex")
 
 // NewIVFPQIndex makes a IVFPQIndex from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIVFPQIndex(nLists int, nProbes int, p IVFPQIndexParams, more ...Option) (*IVFPQIndex, error) {
@@ -219,6 +222,9 @@ func (e *IVFSQIndex) bind(m *Model) {
 	*e = IVFSQIndex{m, cloner[IVFSQIndex]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// IVFSQIndexIn makes a IVFSQIndex in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var IVFSQIndexIn = makeOf[IVFSQIndexParams]("IVFSQIndex")
+
 // NewIVFSQIndex makes a IVFSQIndex from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIVFSQIndex(nLists int, nProbes int, p IVFSQIndexParams, more ...Option) (*IVFSQIndex, error) {
 	return newFrom[IVFSQIndex](iVFSQIndexInfo, []Option{With("n_lists", Int(int64(nLists))), With("n_probes", Int(int64(nProbes)))}, p, more)
@@ -336,6 +342,9 @@ type IVFRaBitQIndexParams struct {
 func (e *IVFRaBitQIndex) bind(m *Model) {
 	*e = IVFRaBitQIndex{m, cloner[IVFRaBitQIndex]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// IVFRaBitQIndexIn makes a IVFRaBitQIndex in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var IVFRaBitQIndexIn = makeOf[IVFRaBitQIndexParams]("IVFRaBitQIndex")
 
 // NewIVFRaBitQIndex makes a IVFRaBitQIndex from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIVFRaBitQIndex(nLists int, nProbes int, p IVFRaBitQIndexParams, more ...Option) (*IVFRaBitQIndex, error) {
@@ -467,6 +476,9 @@ func (e *CagraIndex) bind(m *Model) {
 	*e = CagraIndex{m, cloner[CagraIndex]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// CagraIndexIn makes a CagraIndex in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CagraIndexIn = makeOf[CagraIndexParams]("CagraIndex")
+
 var NewCagraIndex = newOf[CagraIndex, CagraIndexParams](cagraIndexInfo)
 var RestoreCagraIndex = restoreOf[CagraIndex](cagraIndexInfo)
 var LoadCagraIndex = loadOf[CagraIndex](cagraIndexInfo)
@@ -569,6 +581,9 @@ type MCMCSummaryArgs struct {
 func (e *MCMC) bind(m *Model) {
 	*e = MCMC{m, cloner[MCMC]{m}}
 }
+
+// MCMCIn makes a MCMC in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MCMCIn = makeOf[MCMCParams]("MCMC")
 
 // NewMCMC makes a MCMC from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMCMC(sampler Estimator, numWarmup int, numSamples int, p MCMCParams, more ...Option) (*MCMC, error) {
@@ -833,6 +848,9 @@ func (e *MultivariateNormalModel) bind(m *Model) {
 	*e = MultivariateNormalModel{m, cloner[MultivariateNormalModel]{m}}
 }
 
+// MultivariateNormalModelIn makes a MultivariateNormalModel in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultivariateNormalModelIn = makePlainOf("MultivariateNormalModel")
+
 // NewMultivariateNormalModel makes a MultivariateNormalModel from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMultivariateNormalModel(loc Value, covarianceMatrix Value, more ...Option) (*MultivariateNormalModel, error) {
 	return newPlain[MultivariateNormalModel](multivariateNormalModelInfo, []Option{With("loc", loc), With("covariance_matrix", covarianceMatrix)}, more)
@@ -860,6 +878,9 @@ func (e *LinearRegressionModel) bind(m *Model) {
 	*e = LinearRegressionModel{m, cloner[LinearRegressionModel]{m}}
 }
 
+// LinearRegressionModelIn makes a LinearRegressionModel in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LinearRegressionModelIn = makeOf[LinearRegressionModelParams]("LinearRegressionModel")
+
 // NewLinearRegressionModel makes a LinearRegressionModel from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLinearRegressionModel(x Value, y Value, p LinearRegressionModelParams, more ...Option) (*LinearRegressionModel, error) {
 	return newFrom[LinearRegressionModel](linearRegressionModelInfo, []Option{With("X", x), With("y", y)}, p, more)
@@ -886,6 +907,9 @@ func (e *LogisticRegressionModel) bind(m *Model) {
 	*e = LogisticRegressionModel{m, cloner[LogisticRegressionModel]{m}}
 }
 
+// LogisticRegressionModelIn makes a LogisticRegressionModel in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LogisticRegressionModelIn = makeOf[LogisticRegressionModelParams]("LogisticRegressionModel")
+
 // NewLogisticRegressionModel makes a LogisticRegressionModel from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLogisticRegressionModel(x Value, y Value, p LogisticRegressionModelParams, more ...Option) (*LogisticRegressionModel, error) {
 	return newFrom[LogisticRegressionModel](logisticRegressionModelInfo, []Option{With("X", x), With("y", y)}, p, more)
@@ -911,6 +935,9 @@ func (e *HierarchicalNormalModel) bind(m *Model) {
 	*e = HierarchicalNormalModel{m, cloner[HierarchicalNormalModel]{m}}
 }
 
+// HierarchicalNormalModelIn makes a HierarchicalNormalModel in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HierarchicalNormalModelIn = makeOf[HierarchicalNormalModelParams]("HierarchicalNormalModel")
+
 // NewHierarchicalNormalModel makes a HierarchicalNormalModel from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewHierarchicalNormalModel(y Value, sigma Value, p HierarchicalNormalModelParams, more ...Option) (*HierarchicalNormalModel, error) {
 	return newFrom[HierarchicalNormalModel](hierarchicalNormalModelInfo, []Option{With("y", y), With("sigma", sigma)}, p, more)
@@ -935,6 +962,9 @@ func (e *UserModel) bind(m *Model) {
 	*e = UserModel{m, cloner[UserModel]{m}}
 }
 
+// UserModelIn makes a UserModel in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var UserModelIn = makeOf[UserModelParams]("UserModel")
+
 // NewUserModel makes a UserModel from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewUserModel(program Value, p UserModelParams, more ...Option) (*UserModel, error) {
 	return newFrom[UserModel](userModelInfo, []Option{With("program", program)}, p, more)
@@ -958,6 +988,9 @@ type RandomWalkMetropolisParams struct {
 func (e *RandomWalkMetropolis) bind(m *Model) {
 	*e = RandomWalkMetropolis{m, cloner[RandomWalkMetropolis]{m}}
 }
+
+// RandomWalkMetropolisIn makes a RandomWalkMetropolis in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RandomWalkMetropolisIn = makeOf[RandomWalkMetropolisParams]("RandomWalkMetropolis")
 
 // NewRandomWalkMetropolis makes a RandomWalkMetropolis from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRandomWalkMetropolis(model Estimator, p RandomWalkMetropolisParams, more ...Option) (*RandomWalkMetropolis, error) {
@@ -989,6 +1022,9 @@ func (e *HMC) bind(m *Model) {
 	*e = HMC{m, cloner[HMC]{m}}
 }
 
+// HMCIn makes a HMC in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HMCIn = makeOf[HMCParams]("HMC")
+
 // NewHMC makes a HMC from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewHMC(model Estimator, p HMCParams, more ...Option) (*HMC, error) {
 	return newFrom[HMC](hMCInfo, []Option{With("model", Nested(model))}, p, more)
@@ -1017,6 +1053,9 @@ type NUTSParams struct {
 func (e *NUTS) bind(m *Model) {
 	*e = NUTS{m, cloner[NUTS]{m}}
 }
+
+// NUTSIn makes a NUTS in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var NUTSIn = makeOf[NUTSParams]("NUTS")
 
 // NewNUTS makes a NUTS from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewNUTS(model Estimator, p NUTSParams, more ...Option) (*NUTS, error) {
@@ -1068,6 +1107,9 @@ type CoxTimeVaryingFitterFitArgs struct {
 func (e *CoxTimeVaryingFitter) bind(m *Model) {
 	*e = CoxTimeVaryingFitter{m, cloner[CoxTimeVaryingFitter]{m}, nFeaturesInScalar[int64]{m}, nSamplesScalar[int64]{m}}
 }
+
+// CoxTimeVaryingFitterIn makes a CoxTimeVaryingFitter in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CoxTimeVaryingFitterIn = makeOf[CoxTimeVaryingFitterParams]("CoxTimeVaryingFitter")
 
 var NewCoxTimeVaryingFitter = newOf[CoxTimeVaryingFitter, CoxTimeVaryingFitterParams](coxTimeVaryingFitterInfo)
 var RestoreCoxTimeVaryingFitter = restoreOf[CoxTimeVaryingFitter](coxTimeVaryingFitterInfo)
@@ -1318,6 +1360,9 @@ func (e *ComBat) bind(m *Model) {
 	*e = ComBat{m, cloner[ComBat]{m}, fitTransformerX[*Matrix[float32]]{m, comBatFitTransformMethod}, transformer[*Matrix[float32]]{m, comBatTransformMethod}, nIterScalar[int64]{m}}
 }
 
+// ComBatIn makes a ComBat in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ComBatIn = makeOf[ComBatParams]("ComBat")
+
 // NewComBat makes a ComBat from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewComBat(batchCol int, p ComBatParams, more ...Option) (*ComBat, error) {
 	return newFrom[ComBat](comBatInfo, []Option{With("batch_col", Int(int64(batchCol)))}, p, more)
@@ -1477,6 +1522,9 @@ func (e *LogisticRegressionPropensityModel) bind(m *Model) {
 	*e = LogisticRegressionPropensityModel{m, cloner[LogisticRegressionPropensityModel]{m}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// LogisticRegressionPropensityModelIn makes a LogisticRegressionPropensityModel in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LogisticRegressionPropensityModelIn = makeOf[LogisticRegressionPropensityModelParams]("LogisticRegressionPropensityModel")
+
 var NewLogisticRegressionPropensityModel = newOf[LogisticRegressionPropensityModel, LogisticRegressionPropensityModelParams](logisticRegressionPropensityModelInfo)
 var RestoreLogisticRegressionPropensityModel = restoreOf[LogisticRegressionPropensityModel](logisticRegressionPropensityModelInfo)
 var LoadLogisticRegressionPropensityModel = loadOf[LogisticRegressionPropensityModel](logisticRegressionPropensityModelInfo)
@@ -1558,6 +1606,9 @@ type IPWEstimatorConfIntArgs struct {
 func (e *IPWEstimator) bind(m *Model) {
 	*e = IPWEstimator{m, cloner[IPWEstimator]{m}, nIterScalar[int64]{m}}
 }
+
+// IPWEstimatorIn makes a IPWEstimator in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var IPWEstimatorIn = makeOf[IPWEstimatorParams]("IPWEstimator")
 
 var NewIPWEstimator = newOf[IPWEstimator, IPWEstimatorParams](iPWEstimatorInfo)
 var RestoreIPWEstimator = restoreOf[IPWEstimator](iPWEstimatorInfo)
@@ -1731,6 +1782,9 @@ type DRLearnerAttIntervalArgs struct {
 func (e *DRLearner) bind(m *Model) {
 	*e = DRLearner{m, cloner[DRLearner]{m}, interceptScalar[float64]{m}, nFeaturesInScalar[int64]{m}, coefVector[float32]{m}}
 }
+
+// DRLearnerIn makes a DRLearner in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DRLearnerIn = makeOf[DRLearnerParams]("DRLearner")
 
 var NewDRLearner = newOf[DRLearner, DRLearnerParams](dRLearnerInfo)
 var RestoreDRLearner = restoreOf[DRLearner](dRLearnerInfo)
@@ -1924,6 +1978,9 @@ func (e *NearestNeighborMatch) bind(m *Model) {
 	*e = NearestNeighborMatch{m, cloner[NearestNeighborMatch]{m}}
 }
 
+// NearestNeighborMatchIn makes a NearestNeighborMatch in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var NearestNeighborMatchIn = makeOf[NearestNeighborMatchParams]("NearestNeighborMatch")
+
 var NewNearestNeighborMatch = newOf[NearestNeighborMatch, NearestNeighborMatchParams](nearestNeighborMatchInfo)
 var RestoreNearestNeighborMatch = restoreOf[NearestNeighborMatch](nearestNeighborMatchInfo)
 
@@ -2064,6 +2121,9 @@ func (e *SLearner) bind(m *Model) {
 	*e = SLearner{m, cloner[SLearner]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// SLearnerIn makes a SLearner in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SLearnerIn = makeOf[SLearnerParams]("SLearner")
+
 var NewSLearner = newOf[SLearner, SLearnerParams](sLearnerInfo)
 var RestoreSLearner = restoreOf[SLearner](sLearnerInfo)
 var LoadSLearner = loadOf[SLearner](sLearnerInfo)
@@ -2178,6 +2238,9 @@ type TLearnerAteArgs struct {
 func (e *TLearner) bind(m *Model) {
 	*e = TLearner{m, cloner[TLearner]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// TLearnerIn makes a TLearner in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TLearnerIn = makeOf[TLearnerParams]("TLearner")
 
 var NewTLearner = newOf[TLearner, TLearnerParams](tLearnerInfo)
 var RestoreTLearner = restoreOf[TLearner](tLearnerInfo)
@@ -2295,6 +2358,9 @@ type XLearnerAteArgs struct {
 func (e *XLearner) bind(m *Model) {
 	*e = XLearner{m, cloner[XLearner]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// XLearnerIn makes a XLearner in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var XLearnerIn = makeOf[XLearnerParams]("XLearner")
 
 var NewXLearner = newOf[XLearner, XLearnerParams](xLearnerInfo)
 var RestoreXLearner = restoreOf[XLearner](xLearnerInfo)
@@ -2416,6 +2482,9 @@ func (e *ElasticNet) bind(m *Model) {
 	*e = ElasticNet{m, cloner[ElasticNet]{m}, predictor[*Matrix[float32]]{m, elasticNetPredictMethod}, scorerXY{m, elasticNetScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// ElasticNetIn makes a ElasticNet in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ElasticNetIn = makeOf[ElasticNetParams]("ElasticNet")
+
 var NewElasticNet = newOf[ElasticNet, ElasticNetParams](elasticNetInfo)
 var RestoreElasticNet = restoreOf[ElasticNet](elasticNetInfo)
 var LoadElasticNet = loadOf[ElasticNet](elasticNetInfo)
@@ -2490,6 +2559,9 @@ func (e *Lasso) bind(m *Model) {
 	*e = Lasso{m, cloner[Lasso]{m}, predictor[*Matrix[float32]]{m, lassoPredictMethod}, scorerXY{m, lassoScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// LassoIn makes a Lasso in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LassoIn = makeOf[LassoParams]("Lasso")
+
 var NewLasso = newOf[Lasso, LassoParams](lassoInfo)
 var RestoreLasso = restoreOf[Lasso](lassoInfo)
 var LoadLasso = loadOf[Lasso](lassoInfo)
@@ -2546,6 +2618,9 @@ type CholeskyParams struct {
 func (e *Cholesky) bind(m *Model) {
 	*e = Cholesky{m, cloner[Cholesky]{m}}
 }
+
+// CholeskyIn makes a Cholesky in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CholeskyIn = makeOf[CholeskyParams]("Cholesky")
 
 var NewCholesky = newOf[Cholesky, CholeskyParams](choleskyInfo)
 var RestoreCholesky = restoreOf[Cholesky](choleskyInfo)
@@ -2649,6 +2724,9 @@ func (e *CNNClassifier) bind(m *Model) {
 	*e = CNNClassifier{m, cloner[CNNClassifier]{m}, predictor[Array]{m, cNNClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, cNNClassifierPredictProbaMethod}, classesAttr{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// CNNClassifierIn makes a CNNClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CNNClassifierIn = makeOf[CNNClassifierParams]("CNNClassifier")
+
 // NewCNNClassifier makes a CNNClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCNNClassifier(inputShape []float64, p CNNClassifierParams, more ...Option) (*CNNClassifier, error) {
 	return newFrom[CNNClassifier](cNNClassifierInfo, []Option{With("input_shape", Numbers(inputShape...))}, p, more)
@@ -2723,6 +2801,9 @@ func (e *FeatureUnion) bind(m *Model) {
 	*e = FeatureUnion{m, cloner[FeatureUnion]{m}, transformer[*Matrix[float64]]{m, featureUnionTransformMethod}, fitTransformerXY[Array]{m, featureUnionFitTransformMethod}, namer{m, featureUnionGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// FeatureUnionIn makes a FeatureUnion in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var FeatureUnionIn = makeOf[FeatureUnionParams]("FeatureUnion")
+
 // NewFeatureUnion makes a FeatureUnion from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewFeatureUnion(transformerList []ListItem, p FeatureUnionParams, more ...Option) (*FeatureUnion, error) {
 	return newFrom[FeatureUnion](featureUnionInfo, []Option{With("transformer_list", NestedList(transformerList...))}, p, more)
@@ -2779,6 +2860,9 @@ type ColumnTransformerGetFeatureNamesOutArgs struct {
 func (e *ColumnTransformer) bind(m *Model) {
 	*e = ColumnTransformer{m, cloner[ColumnTransformer]{m}, transformer[*Matrix[float64]]{m, columnTransformerTransformMethod}, fitTransformerXY[Array]{m, columnTransformerFitTransformMethod}, namer{m, columnTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// ColumnTransformerIn makes a ColumnTransformer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ColumnTransformerIn = makeOf[ColumnTransformerParams]("ColumnTransformer")
 
 // NewColumnTransformer makes a ColumnTransformer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewColumnTransformer(transformers Value, p ColumnTransformerParams, more ...Option) (*ColumnTransformer, error) {
@@ -2847,6 +2931,9 @@ func (e *TransformedTargetRegressor) bind(m *Model) {
 	*e = TransformedTargetRegressor{m, cloner[TransformedTargetRegressor]{m}, predictor[*Matrix[float64]]{m, transformedTargetRegressorPredictMethod}, scorerXY{m, transformedTargetRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// TransformedTargetRegressorIn makes a TransformedTargetRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TransformedTargetRegressorIn = makeOf[TransformedTargetRegressorParams]("TransformedTargetRegressor")
+
 var NewTransformedTargetRegressor = newOf[TransformedTargetRegressor, TransformedTargetRegressorParams](transformedTargetRegressorInfo)
 var RestoreTransformedTargetRegressor = restoreOf[TransformedTargetRegressor](transformedTargetRegressorInfo)
 var LoadTransformedTargetRegressor = loadOf[TransformedTargetRegressor](transformedTargetRegressorInfo)
@@ -2913,6 +3000,9 @@ type SplitConformalRegressorPredictIntervalArgs struct {
 func (e *SplitConformalRegressor) bind(m *Model) {
 	*e = SplitConformalRegressor{m, cloner[SplitConformalRegressor]{m}}
 }
+
+// SplitConformalRegressorIn makes a SplitConformalRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SplitConformalRegressorIn = makeOf[SplitConformalRegressorParams]("SplitConformalRegressor")
 
 var NewSplitConformalRegressor = newOf[SplitConformalRegressor, SplitConformalRegressorParams](splitConformalRegressorInfo)
 var RestoreSplitConformalRegressor = restoreOf[SplitConformalRegressor](splitConformalRegressorInfo)
@@ -3091,6 +3181,9 @@ type SplitConformalClassifierPredictSetArgs struct {
 func (e *SplitConformalClassifier) bind(m *Model) {
 	*e = SplitConformalClassifier{m, cloner[SplitConformalClassifier]{m}}
 }
+
+// SplitConformalClassifierIn makes a SplitConformalClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SplitConformalClassifierIn = makeOf[SplitConformalClassifierParams]("SplitConformalClassifier")
 
 var NewSplitConformalClassifier = newOf[SplitConformalClassifier, SplitConformalClassifierParams](splitConformalClassifierInfo)
 var RestoreSplitConformalClassifier = restoreOf[SplitConformalClassifier](splitConformalClassifierInfo)
@@ -3287,6 +3380,9 @@ func (e *CrossConformalRegressor) bind(m *Model) {
 	*e = CrossConformalRegressor{m, cloner[CrossConformalRegressor]{m}}
 }
 
+// CrossConformalRegressorIn makes a CrossConformalRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CrossConformalRegressorIn = makeOf[CrossConformalRegressorParams]("CrossConformalRegressor")
+
 var NewCrossConformalRegressor = newOf[CrossConformalRegressor, CrossConformalRegressorParams](crossConformalRegressorInfo)
 var RestoreCrossConformalRegressor = restoreOf[CrossConformalRegressor](crossConformalRegressorInfo)
 var LoadCrossConformalRegressor = loadOf[CrossConformalRegressor](crossConformalRegressorInfo)
@@ -3444,6 +3540,9 @@ type ConformalizedQuantileRegressorPredictIntervalArgs struct {
 func (e *ConformalizedQuantileRegressor) bind(m *Model) {
 	*e = ConformalizedQuantileRegressor{m, cloner[ConformalizedQuantileRegressor]{m}}
 }
+
+// ConformalizedQuantileRegressorIn makes a ConformalizedQuantileRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ConformalizedQuantileRegressorIn = makeOf[ConformalizedQuantileRegressorParams]("ConformalizedQuantileRegressor")
 
 var NewConformalizedQuantileRegressor = newOf[ConformalizedQuantileRegressor, ConformalizedQuantileRegressorParams](conformalizedQuantileRegressorInfo)
 var RestoreConformalizedQuantileRegressor = restoreOf[ConformalizedQuantileRegressor](conformalizedQuantileRegressorInfo)
@@ -3621,6 +3720,9 @@ func (e *GaussianCopula) bind(m *Model) {
 	*e = GaussianCopula{m, cloner[GaussianCopula]{m}}
 }
 
+// GaussianCopulaIn makes a GaussianCopula in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GaussianCopulaIn = makeOf[GaussianCopulaParams]("GaussianCopula")
+
 var NewGaussianCopula = newOf[GaussianCopula, GaussianCopulaParams](gaussianCopulaInfo)
 var RestoreGaussianCopula = restoreOf[GaussianCopula](gaussianCopulaInfo)
 
@@ -3731,6 +3833,9 @@ type StudentTCopulaPdfArgs struct {
 func (e *StudentTCopula) bind(m *Model) {
 	*e = StudentTCopula{m, cloner[StudentTCopula]{m}}
 }
+
+// StudentTCopulaIn makes a StudentTCopula in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var StudentTCopulaIn = makeOf[StudentTCopulaParams]("StudentTCopula")
 
 var NewStudentTCopula = newOf[StudentTCopula, StudentTCopulaParams](studentTCopulaInfo)
 var RestoreStudentTCopula = restoreOf[StudentTCopula](studentTCopulaInfo)
@@ -3843,6 +3948,9 @@ type ClaytonCopulaCdfArgs struct {
 func (e *ClaytonCopula) bind(m *Model) {
 	*e = ClaytonCopula{m, cloner[ClaytonCopula]{m}}
 }
+
+// ClaytonCopulaIn makes a ClaytonCopula in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ClaytonCopulaIn = makeOf[ClaytonCopulaParams]("ClaytonCopula")
 
 var NewClaytonCopula = newOf[ClaytonCopula, ClaytonCopulaParams](claytonCopulaInfo)
 var RestoreClaytonCopula = restoreOf[ClaytonCopula](claytonCopulaInfo)
@@ -3971,6 +4079,9 @@ func (e *GumbelCopula) bind(m *Model) {
 	*e = GumbelCopula{m, cloner[GumbelCopula]{m}}
 }
 
+// GumbelCopulaIn makes a GumbelCopula in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GumbelCopulaIn = makeOf[GumbelCopulaParams]("GumbelCopula")
+
 var NewGumbelCopula = newOf[GumbelCopula, GumbelCopulaParams](gumbelCopulaInfo)
 var RestoreGumbelCopula = restoreOf[GumbelCopula](gumbelCopulaInfo)
 
@@ -4098,6 +4209,9 @@ func (e *FrankCopula) bind(m *Model) {
 	*e = FrankCopula{m, cloner[FrankCopula]{m}}
 }
 
+// FrankCopulaIn makes a FrankCopula in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var FrankCopulaIn = makeOf[FrankCopulaParams]("FrankCopula")
+
 var NewFrankCopula = newOf[FrankCopula, FrankCopulaParams](frankCopulaInfo)
 var RestoreFrankCopula = restoreOf[FrankCopula](frankCopulaInfo)
 
@@ -4218,6 +4332,9 @@ func (e *EmpiricalCovariance) bind(m *Model) {
 	*e = EmpiricalCovariance{m, cloner[EmpiricalCovariance]{m}, scorerX{m, empiricalCovarianceScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// EmpiricalCovarianceIn makes a EmpiricalCovariance in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var EmpiricalCovarianceIn = makeOf[EmpiricalCovarianceParams]("EmpiricalCovariance")
+
 var NewEmpiricalCovariance = newOf[EmpiricalCovariance, EmpiricalCovarianceParams](empiricalCovarianceInfo)
 var RestoreEmpiricalCovariance = restoreOf[EmpiricalCovariance](empiricalCovarianceInfo)
 var LoadEmpiricalCovariance = loadOf[EmpiricalCovariance](empiricalCovarianceInfo)
@@ -4330,6 +4447,9 @@ func (e *ShrunkCovariance) bind(m *Model) {
 	*e = ShrunkCovariance{m, cloner[ShrunkCovariance]{m}, scorerX{m, shrunkCovarianceScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// ShrunkCovarianceIn makes a ShrunkCovariance in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ShrunkCovarianceIn = makeOf[ShrunkCovarianceParams]("ShrunkCovariance")
+
 var NewShrunkCovariance = newOf[ShrunkCovariance, ShrunkCovarianceParams](shrunkCovarianceInfo)
 var RestoreShrunkCovariance = restoreOf[ShrunkCovariance](shrunkCovarianceInfo)
 var LoadShrunkCovariance = loadOf[ShrunkCovariance](shrunkCovarianceInfo)
@@ -4441,6 +4561,9 @@ type LedoitWolfErrorNormArgs struct {
 func (e *LedoitWolf) bind(m *Model) {
 	*e = LedoitWolf{m, cloner[LedoitWolf]{m}, scorerX{m, ledoitWolfScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// LedoitWolfIn makes a LedoitWolf in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LedoitWolfIn = makeOf[LedoitWolfParams]("LedoitWolf")
 
 var NewLedoitWolf = newOf[LedoitWolf, LedoitWolfParams](ledoitWolfInfo)
 var RestoreLedoitWolf = restoreOf[LedoitWolf](ledoitWolfInfo)
@@ -4558,6 +4681,9 @@ func (e *OAS) bind(m *Model) {
 	*e = OAS{m, cloner[OAS]{m}, scorerX{m, oASScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// OASIn makes a OAS in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var OASIn = makeOf[OASParams]("OAS")
+
 var NewOAS = newOf[OAS, OASParams](oASInfo)
 var RestoreOAS = restoreOf[OAS](oASInfo)
 var LoadOAS = loadOf[OAS](oASInfo)
@@ -4666,6 +4792,9 @@ func (e *BatchFeed) bind(m *Model) {
 	*e = BatchFeed{m, cloner[BatchFeed]{m}}
 }
 
+// BatchFeedIn makes a BatchFeed in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BatchFeedIn = makeOf[BatchFeedParams]("BatchFeed")
+
 // NewBatchFeed makes a BatchFeed of data and fits it, as the Python constructor does, from the parameters given (the core's checks and words, an *Error).
 func NewBatchFeed(data Array, p BatchFeedParams, more ...Option) (*BatchFeed, error) {
 	o_, err_ := givenOptions(p, more)
@@ -4721,6 +4850,9 @@ func (e *LearningRateTable) bind(m *Model) {
 	*e = LearningRateTable{m, cloner[LearningRateTable]{m}}
 }
 
+// LearningRateTableIn makes a LearningRateTable in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LearningRateTableIn = makeOf[LearningRateTableParams]("LearningRateTable")
+
 // NewLearningRateTable makes a LearningRateTable from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLearningRateTable(rates []float64, p LearningRateTableParams, more ...Option) (*LearningRateTable, error) {
 	return newFrom[LearningRateTable](learningRateTableInfo, []Option{With("rates", Numbers(rates...))}, p, more)
@@ -4766,6 +4898,9 @@ type CoordinatorParams struct {
 func (e *Coordinator) bind(m *Model) {
 	*e = Coordinator{m, cloner[Coordinator]{m}}
 }
+
+// CoordinatorIn makes a Coordinator in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CoordinatorIn = makeOf[CoordinatorParams]("Coordinator")
 
 // NewCoordinator makes a Coordinator from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCoordinator(port int, workers int, logicalShards int, steps int, p CoordinatorParams, more ...Option) (*Coordinator, error) {
@@ -4863,6 +4998,9 @@ type WorkerParams struct {
 func (e *Worker) bind(m *Model) {
 	*e = Worker{m, cloner[Worker]{m}}
 }
+
+// WorkerIn makes a Worker in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var WorkerIn = makeOf[WorkerParams]("Worker")
 
 // NewWorker makes a Worker from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewWorker(shards []float64, batches Estimator, address Value, p WorkerParams, more ...Option) (*Worker, error) {
@@ -4995,6 +5133,9 @@ func (e *CSP) bind(m *Model) {
 	*e = CSP{m, cloner[CSP]{m}, transformer[*Matrix[float32]]{m, cSPTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, cSPFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, cSPInverseTransformMethod}, meanVector[float32]{m}, classesAttr{m}}
 }
 
+// CSPIn makes a CSP in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CSPIn = makeOf[CSPParams]("CSP")
+
 var NewCSP = newOf[CSP, CSPParams](cSPInfo)
 var RestoreCSP = restoreOf[CSP](cSPInfo)
 var LoadCSP = loadOf[CSP](cSPInfo)
@@ -5070,6 +5211,9 @@ func (e *SPoC) bind(m *Model) {
 	*e = SPoC{m, cloner[SPoC]{m}, transformer[*Matrix[float32]]{m, sPoCTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, sPoCFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sPoCInverseTransformMethod}, meanVector[float32]{m}}
 }
 
+// SPoCIn makes a SPoC in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SPoCIn = makeOf[SPoCParams]("SPoC")
+
 var NewSPoC = newOf[SPoC, SPoCParams](sPoCInfo)
 var RestoreSPoC = restoreOf[SPoC](sPoCInfo)
 var LoadSPoC = loadOf[SPoC](sPoCInfo)
@@ -5138,6 +5282,9 @@ type XdawnParams struct {
 func (e *Xdawn) bind(m *Model) {
 	*e = Xdawn{m, cloner[Xdawn]{m}, transformer[*Matrix[float32]]{m, xdawnTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, xdawnFitTransformMethod}, classesAttr{m}}
 }
+
+// XdawnIn makes a Xdawn in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var XdawnIn = makeOf[XdawnParams]("Xdawn")
 
 var NewXdawn = newOf[Xdawn, XdawnParams](xdawnInfo)
 var RestoreXdawn = restoreOf[Xdawn](xdawnInfo)
@@ -5219,6 +5366,9 @@ type DARTRegressorParams struct {
 func (e *DARTRegressor) bind(m *Model) {
 	*e = DARTRegressor{m, cloner[DARTRegressor]{m}, predictor[*Matrix[float64]]{m, dARTRegressorPredictMethod}, scorerXY{m, dARTRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// DARTRegressorIn makes a DARTRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DARTRegressorIn = makeOf[DARTRegressorParams]("DARTRegressor")
 
 var NewDARTRegressor = newOf[DARTRegressor, DARTRegressorParams](dARTRegressorInfo)
 var RestoreDARTRegressor = restoreOf[DARTRegressor](dARTRegressorInfo)
@@ -5339,6 +5489,9 @@ func (e *DARTClassifier) bind(m *Model) {
 	*e = DARTClassifier{m, cloner[DARTClassifier]{m}, predictor[Array]{m, dARTClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, dARTClassifierPredictProbaMethod}, decider[*Matrix[float64]]{m, dARTClassifierDecisionFunctionMethod}, scorerXY{m, dARTClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, nClassesScalar[int64]{m}, classesAttr{m}}
 }
 
+// DARTClassifierIn makes a DARTClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DARTClassifierIn = makeOf[DARTClassifierParams]("DARTClassifier")
+
 var NewDARTClassifier = newOf[DARTClassifier, DARTClassifierParams](dARTClassifierInfo)
 var RestoreDARTClassifier = restoreOf[DARTClassifier](dARTClassifierInfo)
 var LoadDARTClassifier = loadOf[DARTClassifier](dARTClassifierInfo)
@@ -5456,6 +5609,9 @@ func (e *PCA) bind(m *Model) {
 	*e = PCA{m, cloner[PCA]{m}, transformer[*Matrix[float32]]{m, pCATransformMethod}, fitTransformerX[*Matrix[float32]]{m, pCAFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, pCAInverseTransformMethod}, sampleScorer[*Matrix[float32]]{m, pCAScoreSamplesMethod}, scorerX{m, pCAScoreMethod}, namer{m, pCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// PCAIn makes a PCA in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PCAIn = makeOf[PCAParams]("PCA")
+
 var NewPCA = newOf[PCA, PCAParams](pCAInfo)
 var RestorePCA = restoreOf[PCA](pCAInfo)
 var LoadPCA = loadOf[PCA](pCAInfo)
@@ -5562,6 +5718,9 @@ func (e *TruncatedSVD) bind(m *Model) {
 	*e = TruncatedSVD{m, cloner[TruncatedSVD]{m}, transformer[*Matrix[float32]]{m, truncatedSVDTransformMethod}, fitTransformerX[*Matrix[float32]]{m, truncatedSVDFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, truncatedSVDInverseTransformMethod}, namer{m, truncatedSVDGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// TruncatedSVDIn makes a TruncatedSVD in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TruncatedSVDIn = makeOf[TruncatedSVDParams]("TruncatedSVD")
+
 var NewTruncatedSVD = newOf[TruncatedSVD, TruncatedSVDParams](truncatedSVDInfo)
 var RestoreTruncatedSVD = restoreOf[TruncatedSVD](truncatedSVDInfo)
 var LoadTruncatedSVD = loadOf[TruncatedSVD](truncatedSVDInfo)
@@ -5637,6 +5796,9 @@ type KernelDensitySampleArgs struct {
 func (e *KernelDensity) bind(m *Model) {
 	*e = KernelDensity{m, cloner[KernelDensity]{m}, sampleScorer[*Matrix[float32]]{m, kernelDensityScoreSamplesMethod}, scorerX{m, kernelDensityScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// KernelDensityIn makes a KernelDensity in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KernelDensityIn = makeOf[KernelDensityParams]("KernelDensity")
 
 var NewKernelDensity = newOf[KernelDensity, KernelDensityParams](kernelDensityInfo)
 var RestoreKernelDensity = restoreOf[KernelDensity](kernelDensityInfo)
@@ -5733,6 +5895,9 @@ func (e *DBSCAN) bind(m *Model) {
 	*e = DBSCAN{m, cloner[DBSCAN]{m}, fitPredictorX[*Matrix[int32]]{m, dBSCANFitPredictMethod}, predictor[*Matrix[int32]]{m, dBSCANPredictMethod}, labelsVector[int32]{m}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// DBSCANIn makes a DBSCAN in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DBSCANIn = makeOf[DBSCANParams]("DBSCAN")
+
 var NewDBSCAN = newOf[DBSCAN, DBSCANParams](dBSCANInfo)
 var RestoreDBSCAN = restoreOf[DBSCAN](dBSCANInfo)
 var LoadDBSCAN = loadOf[DBSCAN](dBSCANInfo)
@@ -5799,6 +5964,9 @@ type LinearDiscriminantAnalysisGetFeatureNamesOutArgs struct {
 func (e *LinearDiscriminantAnalysis) bind(m *Model) {
 	*e = LinearDiscriminantAnalysis{m, cloner[LinearDiscriminantAnalysis]{m}, predictor[Array]{m, linearDiscriminantAnalysisPredictMethod}, probaPredictor[*Matrix[float32]]{m, linearDiscriminantAnalysisPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, linearDiscriminantAnalysisPredictLogProbaMethod}, decider[*Matrix[float32]]{m, linearDiscriminantAnalysisDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, linearDiscriminantAnalysisTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, linearDiscriminantAnalysisFitTransformMethod}, scorerXY{m, linearDiscriminantAnalysisScoreMethod}, namer{m, linearDiscriminantAnalysisGetFeatureNamesOutMethod}, classesAttr{m}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// LinearDiscriminantAnalysisIn makes a LinearDiscriminantAnalysis in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LinearDiscriminantAnalysisIn = makeOf[LinearDiscriminantAnalysisParams]("LinearDiscriminantAnalysis")
 
 var NewLinearDiscriminantAnalysis = newOf[LinearDiscriminantAnalysis, LinearDiscriminantAnalysisParams](linearDiscriminantAnalysisInfo)
 var RestoreLinearDiscriminantAnalysis = restoreOf[LinearDiscriminantAnalysis](linearDiscriminantAnalysisInfo)
@@ -5917,6 +6085,9 @@ func (e *QuadraticDiscriminantAnalysis) bind(m *Model) {
 	*e = QuadraticDiscriminantAnalysis{m, cloner[QuadraticDiscriminantAnalysis]{m}, predictor[Array]{m, quadraticDiscriminantAnalysisPredictMethod}, probaPredictor[*Matrix[float32]]{m, quadraticDiscriminantAnalysisPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, quadraticDiscriminantAnalysisPredictLogProbaMethod}, decider[*Matrix[float32]]{m, quadraticDiscriminantAnalysisDecisionFunctionMethod}, scorerXY{m, quadraticDiscriminantAnalysisScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// QuadraticDiscriminantAnalysisIn makes a QuadraticDiscriminantAnalysis in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var QuadraticDiscriminantAnalysisIn = makeOf[QuadraticDiscriminantAnalysisParams]("QuadraticDiscriminantAnalysis")
+
 var NewQuadraticDiscriminantAnalysis = newOf[QuadraticDiscriminantAnalysis, QuadraticDiscriminantAnalysisParams](quadraticDiscriminantAnalysisInfo)
 var RestoreQuadraticDiscriminantAnalysis = restoreOf[QuadraticDiscriminantAnalysis](quadraticDiscriminantAnalysisInfo)
 var LoadQuadraticDiscriminantAnalysis = loadOf[QuadraticDiscriminantAnalysis](quadraticDiscriminantAnalysisInfo)
@@ -6028,6 +6199,9 @@ func (e *BaggingClassifier) bind(m *Model) {
 	*e = BaggingClassifier{m, cloner[BaggingClassifier]{m}, predictor[Array]{m, baggingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, baggingClassifierPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, baggingClassifierPredictLogProbaMethod}, decider[*Matrix[float64]]{m, baggingClassifierDecisionFunctionMethod}, scorerXY{m, baggingClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
+// BaggingClassifierIn makes a BaggingClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BaggingClassifierIn = makeOf[BaggingClassifierParams]("BaggingClassifier")
+
 var NewBaggingClassifier = newOf[BaggingClassifier, BaggingClassifierParams](baggingClassifierInfo)
 var RestoreBaggingClassifier = restoreOf[BaggingClassifier](baggingClassifierInfo)
 var LoadBaggingClassifier = loadOf[BaggingClassifier](baggingClassifierInfo)
@@ -6130,6 +6304,9 @@ func (e *BaggingRegressor) bind(m *Model) {
 	*e = BaggingRegressor{m, cloner[BaggingRegressor]{m}, predictor[*Matrix[float64]]{m, baggingRegressorPredictMethod}, scorerXY{m, baggingRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
+// BaggingRegressorIn makes a BaggingRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BaggingRegressorIn = makeOf[BaggingRegressorParams]("BaggingRegressor")
+
 var NewBaggingRegressor = newOf[BaggingRegressor, BaggingRegressorParams](baggingRegressorInfo)
 var RestoreBaggingRegressor = restoreOf[BaggingRegressor](baggingRegressorInfo)
 var LoadBaggingRegressor = loadOf[BaggingRegressor](baggingRegressorInfo)
@@ -6226,6 +6403,9 @@ type AdaBoostClassifierParams struct {
 func (e *AdaBoostClassifier) bind(m *Model) {
 	*e = AdaBoostClassifier{m, cloner[AdaBoostClassifier]{m}, decider[*Matrix[float64]]{m, adaBoostClassifierDecisionFunctionMethod}, probaPredictor[*Matrix[float64]]{m, adaBoostClassifierPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, adaBoostClassifierPredictLogProbaMethod}, predictor[Array]{m, adaBoostClassifierPredictMethod}, scorerXY{m, adaBoostClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
+
+// AdaBoostClassifierIn makes a AdaBoostClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AdaBoostClassifierIn = makeOf[AdaBoostClassifierParams]("AdaBoostClassifier")
 
 var NewAdaBoostClassifier = newOf[AdaBoostClassifier, AdaBoostClassifierParams](adaBoostClassifierInfo)
 var RestoreAdaBoostClassifier = restoreOf[AdaBoostClassifier](adaBoostClassifierInfo)
@@ -6344,6 +6524,9 @@ func (e *AdaBoostRegressor) bind(m *Model) {
 	*e = AdaBoostRegressor{m, cloner[AdaBoostRegressor]{m}, predictor[*Matrix[float32]]{m, adaBoostRegressorPredictMethod}, scorerXY{m, adaBoostRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
+// AdaBoostRegressorIn makes a AdaBoostRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AdaBoostRegressorIn = makeOf[AdaBoostRegressorParams]("AdaBoostRegressor")
+
 var NewAdaBoostRegressor = newOf[AdaBoostRegressor, AdaBoostRegressorParams](adaBoostRegressorInfo)
 var RestoreAdaBoostRegressor = restoreOf[AdaBoostRegressor](adaBoostRegressorInfo)
 var LoadAdaBoostRegressor = loadOf[AdaBoostRegressor](adaBoostRegressorInfo)
@@ -6447,6 +6630,9 @@ type GridSearchCVFitArgs struct {
 func (e *GridSearchCV) bind(m *Model) {
 	*e = GridSearchCV{m, cloner[GridSearchCV]{m}, predictor[*Matrix[float32]]{m, gridSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, gridSearchCVPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, gridSearchCVPredictLogProbaMethod}, sampleScorer[*Matrix[float64]]{m, gridSearchCVScoreSamplesMethod}, inverseTransformer[*Matrix[float32]]{m, gridSearchCVInverseTransformMethod}, decider[*Matrix[float64]]{m, gridSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, gridSearchCVTransformMethod}, scorerXY{m, gridSearchCVScoreMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
+
+// GridSearchCVIn makes a GridSearchCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GridSearchCVIn = makeOf[GridSearchCVParams]("GridSearchCV")
 
 // NewGridSearchCV makes a GridSearchCV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGridSearchCV(estimator Estimator, p GridSearchCVParams, more ...Option) (*GridSearchCV, error) {
@@ -6570,6 +6756,9 @@ type RandomizedSearchCVFitArgs struct {
 func (e *RandomizedSearchCV) bind(m *Model) {
 	*e = RandomizedSearchCV{m, cloner[RandomizedSearchCV]{m}, predictor[*Matrix[float32]]{m, randomizedSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, randomizedSearchCVPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, randomizedSearchCVPredictLogProbaMethod}, sampleScorer[*Matrix[float64]]{m, randomizedSearchCVScoreSamplesMethod}, inverseTransformer[*Matrix[float32]]{m, randomizedSearchCVInverseTransformMethod}, decider[*Matrix[float64]]{m, randomizedSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, randomizedSearchCVTransformMethod}, scorerXY{m, randomizedSearchCVScoreMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
+
+// RandomizedSearchCVIn makes a RandomizedSearchCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RandomizedSearchCVIn = makeOf[RandomizedSearchCVParams]("RandomizedSearchCV")
 
 // NewRandomizedSearchCV makes a RandomizedSearchCV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRandomizedSearchCV(estimator Estimator, p RandomizedSearchCVParams, more ...Option) (*RandomizedSearchCV, error) {
@@ -6701,6 +6890,9 @@ type HalvingGridSearchCVFitArgs struct {
 func (e *HalvingGridSearchCV) bind(m *Model) {
 	*e = HalvingGridSearchCV{m, cloner[HalvingGridSearchCV]{m}, predictor[*Matrix[float32]]{m, halvingGridSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, halvingGridSearchCVPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, halvingGridSearchCVPredictLogProbaMethod}, sampleScorer[*Matrix[float64]]{m, halvingGridSearchCVScoreSamplesMethod}, inverseTransformer[*Matrix[float32]]{m, halvingGridSearchCVInverseTransformMethod}, decider[*Matrix[float64]]{m, halvingGridSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, halvingGridSearchCVTransformMethod}, scorerXY{m, halvingGridSearchCVScoreMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
+
+// HalvingGridSearchCVIn makes a HalvingGridSearchCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HalvingGridSearchCVIn = makeOf[HalvingGridSearchCVParams]("HalvingGridSearchCV")
 
 // NewHalvingGridSearchCV makes a HalvingGridSearchCV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewHalvingGridSearchCV(estimator Estimator, p HalvingGridSearchCVParams, more ...Option) (*HalvingGridSearchCV, error) {
@@ -6873,6 +7065,9 @@ func (e *HalvingRandomSearchCV) bind(m *Model) {
 	*e = HalvingRandomSearchCV{m, cloner[HalvingRandomSearchCV]{m}, predictor[*Matrix[float32]]{m, halvingRandomSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, halvingRandomSearchCVPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, halvingRandomSearchCVPredictLogProbaMethod}, sampleScorer[*Matrix[float64]]{m, halvingRandomSearchCVScoreSamplesMethod}, inverseTransformer[*Matrix[float32]]{m, halvingRandomSearchCVInverseTransformMethod}, decider[*Matrix[float64]]{m, halvingRandomSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, halvingRandomSearchCVTransformMethod}, scorerXY{m, halvingRandomSearchCVScoreMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
 
+// HalvingRandomSearchCVIn makes a HalvingRandomSearchCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HalvingRandomSearchCVIn = makeOf[HalvingRandomSearchCVParams]("HalvingRandomSearchCV")
+
 // NewHalvingRandomSearchCV makes a HalvingRandomSearchCV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewHalvingRandomSearchCV(estimator Estimator, p HalvingRandomSearchCVParams, more ...Option) (*HalvingRandomSearchCV, error) {
 	return newFrom[HalvingRandomSearchCV](halvingRandomSearchCVInfo, []Option{With("estimator", Nested(estimator))}, p, more)
@@ -7039,6 +7234,9 @@ func (e *RFE) bind(m *Model) {
 	*e = RFE{m, cloner[RFE]{m}, predictor[*Matrix[float32]]{m, rFEPredictMethod}, probaPredictor[*Matrix[float32]]{m, rFEPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, rFEPredictLogProbaMethod}, inverseTransformer[*Matrix[float32]]{m, rFEInverseTransformMethod}, decider[*Matrix[float32]]{m, rFEDecisionFunctionMethod}, scorerXY{m, rFEScoreMethod}, transformer[*Matrix[float32]]{m, rFETransformMethod}, namer{m, rFEGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
 
+// RFEIn makes a RFE in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RFEIn = makeOf[RFEParams]("RFE")
+
 // NewRFE makes a RFE from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRFE(estimator Estimator, p RFEParams, more ...Option) (*RFE, error) {
 	return newFrom[RFE](rFEInfo, []Option{With("estimator", Nested(estimator))}, p, more)
@@ -7171,6 +7369,9 @@ type SelectFromModelGetFeatureNamesOutArgs struct {
 func (e *SelectFromModel) bind(m *Model) {
 	*e = SelectFromModel{m, cloner[SelectFromModel]{m}, transformer[*Matrix[float32]]{m, selectFromModelTransformMethod}, inverseTransformer[*Matrix[float32]]{m, selectFromModelInverseTransformMethod}, namer{m, selectFromModelGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// SelectFromModelIn makes a SelectFromModel in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SelectFromModelIn = makeOf[SelectFromModelParams]("SelectFromModel")
 
 // NewSelectFromModel makes a SelectFromModel from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSelectFromModel(estimator Estimator, p SelectFromModelParams, more ...Option) (*SelectFromModel, error) {
@@ -7307,6 +7508,9 @@ func (e *RFECV) bind(m *Model) {
 	*e = RFECV{m, cloner[RFECV]{m}, predictor[*Matrix[float32]]{m, rFECVPredictMethod}, probaPredictor[*Matrix[float32]]{m, rFECVPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, rFECVPredictLogProbaMethod}, inverseTransformer[*Matrix[float32]]{m, rFECVInverseTransformMethod}, decider[*Matrix[float32]]{m, rFECVDecisionFunctionMethod}, scorerXY{m, rFECVScoreMethod}, transformer[*Matrix[float32]]{m, rFECVTransformMethod}, namer{m, rFECVGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
 
+// RFECVIn makes a RFECV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RFECVIn = makeOf[RFECVParams]("RFECV")
+
 // NewRFECV makes a RFECV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRFECV(estimator Estimator, p RFECVParams, more ...Option) (*RFECV, error) {
 	return newFrom[RFECV](rFECVInfo, []Option{With("estimator", Nested(estimator))}, p, more)
@@ -7441,6 +7645,9 @@ func (e *SequentialFeatureSelector) bind(m *Model) {
 	*e = SequentialFeatureSelector{m, cloner[SequentialFeatureSelector]{m}, transformer[*Matrix[float32]]{m, sequentialFeatureSelectorTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sequentialFeatureSelectorInverseTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, sequentialFeatureSelectorFitTransformMethod}, namer{m, sequentialFeatureSelectorGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// SequentialFeatureSelectorIn makes a SequentialFeatureSelector in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SequentialFeatureSelectorIn = makeOf[SequentialFeatureSelectorParams]("SequentialFeatureSelector")
+
 // NewSequentialFeatureSelector makes a SequentialFeatureSelector from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSequentialFeatureSelector(estimator Estimator, p SequentialFeatureSelectorParams, more ...Option) (*SequentialFeatureSelector, error) {
 	return newFrom[SequentialFeatureSelector](sequentialFeatureSelectorInfo, []Option{With("estimator", Nested(estimator))}, p, more)
@@ -7554,6 +7761,9 @@ func (e *IterativeImputer) bind(m *Model) {
 	*e = IterativeImputer{m, cloner[IterativeImputer]{m}, transformer[*Matrix[float32]]{m, iterativeImputerTransformMethod}, namer{m, iterativeImputerGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float32]]{m, iterativeImputerFitTransformMethod}, nFeaturesInScalar[int64]{m}, nIterScalar[int64]{m}}
 }
 
+// IterativeImputerIn makes a IterativeImputer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var IterativeImputerIn = makeOf[IterativeImputerParams]("IterativeImputer")
+
 var NewIterativeImputer = newOf[IterativeImputer, IterativeImputerParams](iterativeImputerInfo)
 var RestoreIterativeImputer = restoreOf[IterativeImputer](iterativeImputerInfo)
 var LoadIterativeImputer = loadOf[IterativeImputer](iterativeImputerInfo)
@@ -7646,6 +7856,9 @@ func (e *VotingClassifier) bind(m *Model) {
 	*e = VotingClassifier{m, cloner[VotingClassifier]{m}, predictor[Array]{m, votingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, votingClassifierPredictProbaMethod}, scorerXY{m, votingClassifierScoreMethod}, transformer[*Matrix[float64]]{m, votingClassifierTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, votingClassifierFitTransformMethod}, namer{m, votingClassifierGetFeatureNamesOutMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// VotingClassifierIn makes a VotingClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var VotingClassifierIn = makeOf[VotingClassifierParams]("VotingClassifier")
+
 // NewVotingClassifier makes a VotingClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewVotingClassifier(estimators []ListItem, p VotingClassifierParams, more ...Option) (*VotingClassifier, error) {
 	return newFrom[VotingClassifier](votingClassifierInfo, []Option{With("estimators", NestedList(estimators...))}, p, more)
@@ -7716,6 +7929,9 @@ type VotingRegressorGetFeatureNamesOutArgs struct {
 func (e *VotingRegressor) bind(m *Model) {
 	*e = VotingRegressor{m, cloner[VotingRegressor]{m}, predictor[*Matrix[float64]]{m, votingRegressorPredictMethod}, scorerXY{m, votingRegressorScoreMethod}, transformer[*Matrix[float64]]{m, votingRegressorTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, votingRegressorFitTransformMethod}, namer{m, votingRegressorGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// VotingRegressorIn makes a VotingRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var VotingRegressorIn = makeOf[VotingRegressorParams]("VotingRegressor")
 
 // NewVotingRegressor makes a VotingRegressor from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewVotingRegressor(estimators []ListItem, p VotingRegressorParams, more ...Option) (*VotingRegressor, error) {
@@ -7791,6 +8007,9 @@ type StackingClassifierGetFeatureNamesOutArgs struct {
 func (e *StackingClassifier) bind(m *Model) {
 	*e = StackingClassifier{m, cloner[StackingClassifier]{m}, predictor[Array]{m, stackingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, stackingClassifierPredictProbaMethod}, scorerXY{m, stackingClassifierScoreMethod}, transformer[*Matrix[float64]]{m, stackingClassifierTransformMethod}, namer{m, stackingClassifierGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float64]]{m, stackingClassifierFitTransformMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// StackingClassifierIn makes a StackingClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var StackingClassifierIn = makeOf[StackingClassifierParams]("StackingClassifier")
 
 // NewStackingClassifier makes a StackingClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewStackingClassifier(estimators []ListItem, p StackingClassifierParams, more ...Option) (*StackingClassifier, error) {
@@ -7875,6 +8094,9 @@ func (e *StackingRegressor) bind(m *Model) {
 	*e = StackingRegressor{m, cloner[StackingRegressor]{m}, predictor[*Matrix[float64]]{m, stackingRegressorPredictMethod}, scorerXY{m, stackingRegressorScoreMethod}, transformer[*Matrix[float64]]{m, stackingRegressorTransformMethod}, namer{m, stackingRegressorGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float64]]{m, stackingRegressorFitTransformMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// StackingRegressorIn makes a StackingRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var StackingRegressorIn = makeOf[StackingRegressorParams]("StackingRegressor")
+
 // NewStackingRegressor makes a StackingRegressor from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewStackingRegressor(estimators []ListItem, p StackingRegressorParams, more ...Option) (*StackingRegressor, error) {
 	return newFrom[StackingRegressor](stackingRegressorInfo, []Option{With("estimators", NestedList(estimators...))}, p, more)
@@ -7953,6 +8175,9 @@ func (e *OneVsRestClassifier) bind(m *Model) {
 	*e = OneVsRestClassifier{m, cloner[OneVsRestClassifier]{m}, partialFitXY{m, oneVsRestClassifierPartialFitMethod}, predictor[Array]{m, oneVsRestClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, oneVsRestClassifierPredictProbaMethod}, decider[*Matrix[float64]]{m, oneVsRestClassifierDecisionFunctionMethod}, scorerXY{m, oneVsRestClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// OneVsRestClassifierIn makes a OneVsRestClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var OneVsRestClassifierIn = makeOf[OneVsRestClassifierParams]("OneVsRestClassifier")
+
 // NewOneVsRestClassifier makes a OneVsRestClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOneVsRestClassifier(estimator Estimator, p OneVsRestClassifierParams, more ...Option) (*OneVsRestClassifier, error) {
 	return newFrom[OneVsRestClassifier](oneVsRestClassifierInfo, []Option{With("estimator", Nested(estimator))}, p, more)
@@ -8021,6 +8246,9 @@ func (e *CalibratedClassifierCV) bind(m *Model) {
 	*e = CalibratedClassifierCV{m, cloner[CalibratedClassifierCV]{m}, predictor[Array]{m, calibratedClassifierCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, calibratedClassifierCVPredictProbaMethod}, scorerXY{m, calibratedClassifierCVScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// CalibratedClassifierCVIn makes a CalibratedClassifierCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CalibratedClassifierCVIn = makeOf[CalibratedClassifierCVParams]("CalibratedClassifierCV")
+
 var NewCalibratedClassifierCV = newOf[CalibratedClassifierCV, CalibratedClassifierCVParams](calibratedClassifierCVInfo)
 var RestoreCalibratedClassifierCV = restoreOf[CalibratedClassifierCV](calibratedClassifierCVInfo)
 var LoadCalibratedClassifierCV = loadOf[CalibratedClassifierCV](calibratedClassifierCVInfo)
@@ -8072,6 +8300,9 @@ type MultiOutputRegressorParams struct {
 func (e *MultiOutputRegressor) bind(m *Model) {
 	*e = MultiOutputRegressor{m, cloner[MultiOutputRegressor]{m}, partialFitXY{m, multiOutputRegressorPartialFitMethod}, predictor[*Matrix[float64]]{m, multiOutputRegressorPredictMethod}, scorerXY{m, multiOutputRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// MultiOutputRegressorIn makes a MultiOutputRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultiOutputRegressorIn = makeOf[MultiOutputRegressorParams]("MultiOutputRegressor")
 
 // NewMultiOutputRegressor makes a MultiOutputRegressor from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMultiOutputRegressor(estimator Estimator, p MultiOutputRegressorParams, more ...Option) (*MultiOutputRegressor, error) {
@@ -8126,6 +8357,9 @@ type MultiOutputClassifierParams struct {
 func (e *MultiOutputClassifier) bind(m *Model) {
 	*e = MultiOutputClassifier{m, cloner[MultiOutputClassifier]{m}, partialFitXY{m, multiOutputClassifierPartialFitMethod}, predictor[*Matrix[int64]]{m, multiOutputClassifierPredictMethod}, scorerXY{m, multiOutputClassifierScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// MultiOutputClassifierIn makes a MultiOutputClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultiOutputClassifierIn = makeOf[MultiOutputClassifierParams]("MultiOutputClassifier")
 
 // NewMultiOutputClassifier makes a MultiOutputClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMultiOutputClassifier(estimator Estimator, p MultiOutputClassifierParams, more ...Option) (*MultiOutputClassifier, error) {
@@ -8219,6 +8453,9 @@ type TreeExplainerShapInteractionValuesArgs struct {
 func (e *TreeExplainer) bind(m *Model) {
 	*e = TreeExplainer{m, cloner[TreeExplainer]{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// TreeExplainerIn makes a TreeExplainer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TreeExplainerIn = makeOf[TreeExplainerParams]("TreeExplainer")
 
 // NewTreeExplainer makes a TreeExplainer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTreeExplainer(model Estimator, p TreeExplainerParams, more ...Option) (*TreeExplainer, error) {
@@ -8345,6 +8582,9 @@ func (e *KernelExplainer) bind(m *Model) {
 	*e = KernelExplainer{m, cloner[KernelExplainer]{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// KernelExplainerIn makes a KernelExplainer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KernelExplainerIn = makeOf[KernelExplainerParams]("KernelExplainer")
+
 // NewKernelExplainer makes a KernelExplainer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKernelExplainer(model Estimator, dataArg *Matrix[float64], p KernelExplainerParams, more ...Option) (*KernelExplainer, error) {
 	return newFrom[KernelExplainer](kernelExplainerInfo, []Option{With("model", Nested(model)), With("data", MatrixValue(dataArg))}, p, more)
@@ -8417,6 +8657,9 @@ type PermutationExplainerShapValuesArgs struct {
 func (e *PermutationExplainer) bind(m *Model) {
 	*e = PermutationExplainer{m, cloner[PermutationExplainer]{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// PermutationExplainerIn makes a PermutationExplainer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PermutationExplainerIn = makeOf[PermutationExplainerParams]("PermutationExplainer")
 
 // NewPermutationExplainer makes a PermutationExplainer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPermutationExplainer(model Estimator, dataArg *Matrix[float64], p PermutationExplainerParams, more ...Option) (*PermutationExplainer, error) {
@@ -8510,6 +8753,9 @@ func (e *ImportedTreeModel) bind(m *Model) {
 	*e = ImportedTreeModel{m, cloner[ImportedTreeModel]{m}, predictor[*Matrix[float32]]{m, importedTreeModelPredictMethod}, nFeaturesInScalar[int64]{m}, nOutputsScalar[int64]{m}, nClassesScalar[int64]{m}, classesAttr{m}}
 }
 
+// ImportedTreeModelIn makes a ImportedTreeModel in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ImportedTreeModelIn = makeOf[ImportedTreeModelParams]("ImportedTreeModel")
+
 var NewImportedTreeModel = newOf[ImportedTreeModel, ImportedTreeModelParams](importedTreeModelInfo)
 var RestoreImportedTreeModel = restoreOf[ImportedTreeModel](importedTreeModelInfo)
 var LoadImportedTreeModel = loadOf[ImportedTreeModel](importedTreeModelInfo)
@@ -8587,6 +8833,9 @@ type ExtraTreesClassifierParams struct {
 func (e *ExtraTreesClassifier) bind(m *Model) {
 	*e = ExtraTreesClassifier{m, cloner[ExtraTreesClassifier]{m}, predictor[Array]{m, extraTreesClassifierPredictMethod}, scorerXY{m, extraTreesClassifierScoreMethod}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}, classesAttr{m}}
 }
+
+// ExtraTreesClassifierIn makes a ExtraTreesClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ExtraTreesClassifierIn = makeOf[ExtraTreesClassifierParams]("ExtraTreesClassifier")
 
 var NewExtraTreesClassifier = newOf[ExtraTreesClassifier, ExtraTreesClassifierParams](extraTreesClassifierInfo)
 var RestoreExtraTreesClassifier = restoreOf[ExtraTreesClassifier](extraTreesClassifierInfo)
@@ -8830,6 +9079,9 @@ func (e *ExtraTreesRegressor) bind(m *Model) {
 	*e = ExtraTreesRegressor{m, cloner[ExtraTreesRegressor]{m}, predictor[*Matrix[float32]]{m, extraTreesRegressorPredictMethod}, scorerXY{m, extraTreesRegressorScoreMethod}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
+// ExtraTreesRegressorIn makes a ExtraTreesRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ExtraTreesRegressorIn = makeOf[ExtraTreesRegressorParams]("ExtraTreesRegressor")
+
 var NewExtraTreesRegressor = newOf[ExtraTreesRegressor, ExtraTreesRegressorParams](extraTreesRegressorInfo)
 var RestoreExtraTreesRegressor = restoreOf[ExtraTreesRegressor](extraTreesRegressorInfo)
 var LoadExtraTreesRegressor = loadOf[ExtraTreesRegressor](extraTreesRegressorInfo)
@@ -9023,6 +9275,9 @@ func (e *CountVectorizer) bind(m *Model) {
 	*e = CountVectorizer{m, cloner[CountVectorizer]{m}}
 }
 
+// CountVectorizerIn makes a CountVectorizer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CountVectorizerIn = makeOf[CountVectorizerParams]("CountVectorizer")
+
 var NewCountVectorizer = newOf[CountVectorizer, CountVectorizerParams](countVectorizerInfo)
 var RestoreCountVectorizer = restoreOf[CountVectorizer](countVectorizerInfo)
 var LoadCountVectorizer = loadOf[CountVectorizer](countVectorizerInfo)
@@ -9043,12 +9298,12 @@ var countVectorizerTransformMethod = &methodInfo{name: "transform", op: opTransf
 // counts) and shape.
 //
 // Outputs:
-//   - indptr: Row starts (rows + 1 values).
-//   - indices: Each stored entry's column, ascending within a row.
 //   - data: The counts, of the type `dtype` names.
+//   - indices: Each stored entry's column, ascending within a row.
+//   - indptr: Row starts (rows + 1 values).
 //   - shape: (rows, columns).
 //
-// Transform returns the Python method transform on its items (byte strings, one per item): its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT.
+// Transform returns the Python method transform on its items (byte strings, one per item): its outputs by name (data, indices, indptr, shape), each read once from the core's RESULT.
 func (e *CountVectorizer) Transform(items [][]byte, opts ...CallOption) (Outputs, error) {
 	return callRagged(modelOf(e), countVectorizerTransformMethod, items, opts)
 }
@@ -9058,12 +9313,12 @@ var countVectorizerFitTransformMethod = &methodInfo{name: "fit_transform", op: o
 // FitTransform: fit, then the document-term matrix of the same documents (counted once).
 //
 // Outputs:
-//   - indptr: Row starts.
-//   - indices: Columns, ascending within a row.
 //   - data: The counts, of the type `dtype` names.
+//   - indices: Columns, ascending within a row.
+//   - indptr: Row starts.
 //   - shape: (rows, columns).
 //
-// FitTransform returns the Python method fit_transform on its items (byte strings, one per item): its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT.
+// FitTransform returns the Python method fit_transform on its items (byte strings, one per item): its outputs by name (data, indices, indptr, shape), each read once from the core's RESULT.
 func (e *CountVectorizer) FitTransform(items [][]byte, opts ...CallOption) (Outputs, error) {
 	return callRagged(modelOf(e), countVectorizerFitTransformMethod, items, opts)
 }
@@ -9156,6 +9411,9 @@ func (e *TfidfVectorizer) bind(m *Model) {
 	*e = TfidfVectorizer{m, cloner[TfidfVectorizer]{m}}
 }
 
+// TfidfVectorizerIn makes a TfidfVectorizer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TfidfVectorizerIn = makeOf[TfidfVectorizerParams]("TfidfVectorizer")
+
 var NewTfidfVectorizer = newOf[TfidfVectorizer, TfidfVectorizerParams](tfidfVectorizerInfo)
 var RestoreTfidfVectorizer = restoreOf[TfidfVectorizer](tfidfVectorizerInfo)
 var LoadTfidfVectorizer = loadOf[TfidfVectorizer](tfidfVectorizerInfo)
@@ -9173,12 +9431,12 @@ var tfidfVectorizerTransformMethod = &methodInfo{name: "transform", op: opTransf
 // Transform: The TF-IDF matrix of `raw_documents` (CSR: indptr, indices, data, shape).
 //
 // Outputs:
-//   - indptr: Row starts.
-//   - indices: Columns, ascending within a row.
 //   - data: The TF-IDF weights, of the type `dtype` names.
+//   - indices: Columns, ascending within a row.
+//   - indptr: Row starts.
 //   - shape: (rows, columns).
 //
-// Transform returns the Python method transform on its items (byte strings, one per item): its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT.
+// Transform returns the Python method transform on its items (byte strings, one per item): its outputs by name (data, indices, indptr, shape), each read once from the core's RESULT.
 func (e *TfidfVectorizer) Transform(items [][]byte, opts ...CallOption) (Outputs, error) {
 	return callRagged(modelOf(e), tfidfVectorizerTransformMethod, items, opts)
 }
@@ -9188,12 +9446,12 @@ var tfidfVectorizerFitTransformMethod = &methodInfo{name: "fit_transform", op: o
 // FitTransform: fit, then the TF-IDF matrix of the same documents.
 //
 // Outputs:
-//   - indptr: Row starts.
-//   - indices: Columns, ascending within a row.
 //   - data: The TF-IDF weights, of the type `dtype` names.
+//   - indices: Columns, ascending within a row.
+//   - indptr: Row starts.
 //   - shape: (rows, columns).
 //
-// FitTransform returns the Python method fit_transform on its items (byte strings, one per item): its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT.
+// FitTransform returns the Python method fit_transform on its items (byte strings, one per item): its outputs by name (data, indices, indptr, shape), each read once from the core's RESULT.
 func (e *TfidfVectorizer) FitTransform(items [][]byte, opts ...CallOption) (Outputs, error) {
 	return callRagged(modelOf(e), tfidfVectorizerFitTransformMethod, items, opts)
 }
@@ -9278,6 +9536,9 @@ func (e *HashingVectorizer) bind(m *Model) {
 	*e = HashingVectorizer{m, cloner[HashingVectorizer]{m}}
 }
 
+// HashingVectorizerIn makes a HashingVectorizer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HashingVectorizerIn = makeOf[HashingVectorizerParams]("HashingVectorizer")
+
 var NewHashingVectorizer = newOf[HashingVectorizer, HashingVectorizerParams](hashingVectorizerInfo)
 var RestoreHashingVectorizer = restoreOf[HashingVectorizer](hashingVectorizerInfo)
 var LoadHashingVectorizer = loadOf[HashingVectorizer](hashingVectorizerInfo)
@@ -9304,12 +9565,12 @@ var hashingVectorizerTransformMethod = &methodInfo{name: "transform", op: opTran
 // indptr, indices, data, shape.
 //
 // Outputs:
-//   - indptr: Row starts.
-//   - indices: Columns, ascending within a row.
 //   - data: The values, of the type `dtype` names.
+//   - indices: Columns, ascending within a row.
+//   - indptr: Row starts.
 //   - shape: (rows, n_features).
 //
-// Transform returns the Python method transform on its items (byte strings, one per item): its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT.
+// Transform returns the Python method transform on its items (byte strings, one per item): its outputs by name (data, indices, indptr, shape), each read once from the core's RESULT.
 func (e *HashingVectorizer) Transform(items [][]byte, opts ...CallOption) (Outputs, error) {
 	return callRagged(modelOf(e), hashingVectorizerTransformMethod, items, opts)
 }
@@ -9319,12 +9580,12 @@ var hashingVectorizerFitTransformMethod = &methodInfo{name: "fit_transform", op:
 // FitTransform: fit, then transform.
 //
 // Outputs:
-//   - indptr: Row starts.
-//   - indices: Columns, ascending within a row.
 //   - data: The values, of the type `dtype` names.
+//   - indices: Columns, ascending within a row.
+//   - indptr: Row starts.
 //   - shape: (rows, n_features).
 //
-// FitTransform returns the Python method fit_transform on its items (byte strings, one per item): its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT.
+// FitTransform returns the Python method fit_transform on its items (byte strings, one per item): its outputs by name (data, indices, indptr, shape), each read once from the core's RESULT.
 func (e *HashingVectorizer) FitTransform(items [][]byte, opts ...CallOption) (Outputs, error) {
 	return callRagged(modelOf(e), hashingVectorizerFitTransformMethod, items, opts)
 }
@@ -9363,6 +9624,9 @@ func (e *TfidfTransformer) bind(m *Model) {
 	*e = TfidfTransformer{m, cloner[TfidfTransformer]{m}, namer{m, tfidfTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// TfidfTransformerIn makes a TfidfTransformer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TfidfTransformerIn = makeOf[TfidfTransformerParams]("TfidfTransformer")
+
 var NewTfidfTransformer = newOf[TfidfTransformer, TfidfTransformerParams](tfidfTransformerInfo)
 var RestoreTfidfTransformer = restoreOf[TfidfTransformer](tfidfTransformerInfo)
 var LoadTfidfTransformer = loadOf[TfidfTransformer](tfidfTransformerInfo)
@@ -9386,12 +9650,12 @@ var tfidfTransformerTransformMethod = &methodInfo{name: "transform", op: opTrans
 //     True).
 //
 // Outputs:
-//   - indptr: Row starts.
-//   - indices: Columns, ascending within a row.
 //   - data: The weights.
+//   - indices: Columns, ascending within a row.
+//   - indptr: Row starts.
 //   - shape: (rows, columns).
 //
-// Transform returns the Python method transform on X: its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT. Its keyword options: Args(TfidfTransformerTransformArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Transform returns the Python method transform on X: its outputs by name (data, indices, indptr, shape), each read once from the core's RESULT. Its keyword options: Args(TfidfTransformerTransformArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TfidfTransformer) Transform(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(tfidfTransformerTransformMethod, x, nil, opts)
 }
@@ -9401,12 +9665,12 @@ var tfidfTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: 
 // FitTransform: fit, then transform.
 //
 // Outputs:
-//   - indptr: Row starts.
-//   - indices: Columns, ascending within a row.
 //   - data: The weights.
+//   - indices: Columns, ascending within a row.
+//   - indptr: Row starts.
 //   - shape: (rows, columns).
 //
-// FitTransform returns the Python method fit_transform on X: its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// FitTransform returns the Python method fit_transform on X: its outputs by name (data, indices, indptr, shape), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TfidfTransformer) FitTransform(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(tfidfTransformerFitTransformMethod, x, nil, opts)
 }
@@ -9447,6 +9711,9 @@ func (e *FeatureHasher) bind(m *Model) {
 	*e = FeatureHasher{m, cloner[FeatureHasher]{m}}
 }
 
+// FeatureHasherIn makes a FeatureHasher in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var FeatureHasherIn = makeOf[FeatureHasherParams]("FeatureHasher")
+
 var NewFeatureHasher = newOf[FeatureHasher, FeatureHasherParams](featureHasherInfo)
 var RestoreFeatureHasher = restoreOf[FeatureHasher](featureHasherInfo)
 var LoadFeatureHasher = loadOf[FeatureHasher](featureHasherInfo)
@@ -9474,12 +9741,12 @@ var featureHasherTransformMethod = &methodInfo{name: "transform", op: opTransfor
 //   - raw_X: The samples (required).
 //
 // Outputs:
-//   - indptr: Row starts.
-//   - indices: Columns, ascending within a row.
 //   - data: The values, of the type `dtype` names.
+//   - indices: Columns, ascending within a row.
+//   - indptr: Row starts.
 //   - shape: (rows, n_features).
 //
-// Transform returns the Python method transform: its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT. Its keyword options: Args(FeatureHasherTransformArgs{...}), or Arg(name, v) by name.
+// Transform returns the Python method transform: its outputs by name (data, indices, indptr, shape), each read once from the core's RESULT. Its keyword options: Args(FeatureHasherTransformArgs{...}), or Arg(name, v) by name.
 func (e *FeatureHasher) Transform(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(featureHasherTransformMethod, nil, nil, opts)
 }
@@ -9523,6 +9790,9 @@ type DictVectorizerRestrictArgs struct {
 func (e *DictVectorizer) bind(m *Model) {
 	*e = DictVectorizer{m, cloner[DictVectorizer]{m}}
 }
+
+// DictVectorizerIn makes a DictVectorizer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DictVectorizerIn = makeOf[DictVectorizerParams]("DictVectorizer")
 
 var NewDictVectorizer = newOf[DictVectorizer, DictVectorizerParams](dictVectorizerInfo)
 var RestoreDictVectorizer = restoreOf[DictVectorizer](dictVectorizerInfo)
@@ -9666,6 +9936,9 @@ func (e *RealSHT) bind(m *Model) {
 	*e = RealSHT{m, cloner[RealSHT]{m}}
 }
 
+// RealSHTIn makes a RealSHT in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RealSHTIn = makeOf[RealSHTParams]("RealSHT")
+
 // NewRealSHT makes a RealSHT from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRealSHT(nlat int, nlon int, p RealSHTParams, more ...Option) (*RealSHT, error) {
 	return newFrom[RealSHT](realSHTInfo, []Option{With("nlat", Int(int64(nlat))), With("nlon", Int(int64(nlon)))}, p, more)
@@ -9738,6 +10011,9 @@ func (e *InverseRealSHT) bind(m *Model) {
 	*e = InverseRealSHT{m, cloner[InverseRealSHT]{m}}
 }
 
+// InverseRealSHTIn makes a InverseRealSHT in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var InverseRealSHTIn = makeOf[InverseRealSHTParams]("InverseRealSHT")
+
 // NewInverseRealSHT makes a InverseRealSHT from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewInverseRealSHT(nlat int, nlon int, p InverseRealSHTParams, more ...Option) (*InverseRealSHT, error) {
 	return newFrom[InverseRealSHT](inverseRealSHTInfo, []Option{With("nlat", Int(int64(nlat))), With("nlon", Int(int64(nlon)))}, p, more)
@@ -9808,6 +10084,9 @@ type RealVectorSHTCallArgs struct {
 func (e *RealVectorSHT) bind(m *Model) {
 	*e = RealVectorSHT{m, cloner[RealVectorSHT]{m}}
 }
+
+// RealVectorSHTIn makes a RealVectorSHT in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RealVectorSHTIn = makeOf[RealVectorSHTParams]("RealVectorSHT")
 
 // NewRealVectorSHT makes a RealVectorSHT from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRealVectorSHT(nlat int, nlon int, p RealVectorSHTParams, more ...Option) (*RealVectorSHT, error) {
@@ -9880,6 +10159,9 @@ type InverseRealVectorSHTCallArgs struct {
 func (e *InverseRealVectorSHT) bind(m *Model) {
 	*e = InverseRealVectorSHT{m, cloner[InverseRealVectorSHT]{m}}
 }
+
+// InverseRealVectorSHTIn makes a InverseRealVectorSHT in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var InverseRealVectorSHTIn = makeOf[InverseRealVectorSHTParams]("InverseRealVectorSHT")
 
 // NewInverseRealVectorSHT makes a InverseRealVectorSHT from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewInverseRealVectorSHT(nlat int, nlon int, p InverseRealVectorSHTParams, more ...Option) (*InverseRealVectorSHT, error) {
@@ -9970,6 +10252,9 @@ type ARIMAPredictArgs struct {
 func (e *ARIMA) bind(m *Model) {
 	*e = ARIMA{m, cloner[ARIMA]{m}, nIterVector[int32]{m}}
 }
+
+// ARIMAIn makes a ARIMA in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ARIMAIn = makeOf[ARIMAParams]("ARIMA")
 
 var NewARIMA = newOf[ARIMA, ARIMAParams](aRIMAInfo)
 var RestoreARIMA = restoreOf[ARIMA](aRIMAInfo)
@@ -10162,6 +10447,9 @@ func (e *AutoTheta) bind(m *Model) {
 	*e = AutoTheta{m, cloner[AutoTheta]{m}}
 }
 
+// AutoThetaIn makes a AutoTheta in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AutoThetaIn = makeOf[AutoThetaParams]("AutoTheta")
+
 var NewAutoTheta = newOf[AutoTheta, AutoThetaParams](autoThetaInfo)
 var RestoreAutoTheta = restoreOf[AutoTheta](autoThetaInfo)
 var LoadAutoTheta = loadOf[AutoTheta](autoThetaInfo)
@@ -10263,6 +10551,9 @@ func (e *Theta) bind(m *Model) {
 	*e = Theta{m, cloner[Theta]{m}}
 }
 
+// ThetaIn makes a Theta in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ThetaIn = makeOf[ThetaParams]("Theta")
+
 var NewTheta = newOf[Theta, ThetaParams](thetaInfo)
 var RestoreTheta = restoreOf[Theta](thetaInfo)
 var LoadTheta = loadOf[Theta](thetaInfo)
@@ -10363,6 +10654,9 @@ type OptimizedThetaForecastArgs struct {
 func (e *OptimizedTheta) bind(m *Model) {
 	*e = OptimizedTheta{m, cloner[OptimizedTheta]{m}}
 }
+
+// OptimizedThetaIn makes a OptimizedTheta in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var OptimizedThetaIn = makeOf[OptimizedThetaParams]("OptimizedTheta")
 
 var NewOptimizedTheta = newOf[OptimizedTheta, OptimizedThetaParams](optimizedThetaInfo)
 var RestoreOptimizedTheta = restoreOf[OptimizedTheta](optimizedThetaInfo)
@@ -10469,6 +10763,9 @@ func (e *DynamicTheta) bind(m *Model) {
 	*e = DynamicTheta{m, cloner[DynamicTheta]{m}}
 }
 
+// DynamicThetaIn makes a DynamicTheta in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DynamicThetaIn = makeOf[DynamicThetaParams]("DynamicTheta")
+
 var NewDynamicTheta = newOf[DynamicTheta, DynamicThetaParams](dynamicThetaInfo)
 var RestoreDynamicTheta = restoreOf[DynamicTheta](dynamicThetaInfo)
 var LoadDynamicTheta = loadOf[DynamicTheta](dynamicThetaInfo)
@@ -10571,6 +10868,9 @@ type DynamicOptimizedThetaForecastArgs struct {
 func (e *DynamicOptimizedTheta) bind(m *Model) {
 	*e = DynamicOptimizedTheta{m, cloner[DynamicOptimizedTheta]{m}}
 }
+
+// DynamicOptimizedThetaIn makes a DynamicOptimizedTheta in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DynamicOptimizedThetaIn = makeOf[DynamicOptimizedThetaParams]("DynamicOptimizedTheta")
 
 var NewDynamicOptimizedTheta = newOf[DynamicOptimizedTheta, DynamicOptimizedThetaParams](dynamicOptimizedThetaInfo)
 var RestoreDynamicOptimizedTheta = restoreOf[DynamicOptimizedTheta](dynamicOptimizedThetaInfo)
@@ -10678,6 +10978,9 @@ func (e *ETS) bind(m *Model) {
 	*e = ETS{m, cloner[ETS]{m}}
 }
 
+// ETSIn makes a ETS in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ETSIn = makeOf[ETSParams]("ETS")
+
 var NewETS = newOf[ETS, ETSParams](eTSInfo)
 var RestoreETS = restoreOf[ETS](eTSInfo)
 var LoadETS = loadOf[ETS](eTSInfo)
@@ -10784,6 +11087,9 @@ func (e *CrostonClassic) bind(m *Model) {
 	*e = CrostonClassic{m, cloner[CrostonClassic]{m}, meanVector[float32]{m}}
 }
 
+// CrostonClassicIn makes a CrostonClassic in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CrostonClassicIn = makeOf[CrostonClassicParams]("CrostonClassic")
+
 var NewCrostonClassic = newOf[CrostonClassic, CrostonClassicParams](crostonClassicInfo)
 var RestoreCrostonClassic = restoreOf[CrostonClassic](crostonClassicInfo)
 var LoadCrostonClassic = loadOf[CrostonClassic](crostonClassicInfo)
@@ -10868,6 +11174,9 @@ func (e *CrostonOptimized) bind(m *Model) {
 	*e = CrostonOptimized{m, cloner[CrostonOptimized]{m}, meanVector[float32]{m}}
 }
 
+// CrostonOptimizedIn makes a CrostonOptimized in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CrostonOptimizedIn = makeOf[CrostonOptimizedParams]("CrostonOptimized")
+
 var NewCrostonOptimized = newOf[CrostonOptimized, CrostonOptimizedParams](crostonOptimizedInfo)
 var RestoreCrostonOptimized = restoreOf[CrostonOptimized](crostonOptimizedInfo)
 var LoadCrostonOptimized = loadOf[CrostonOptimized](crostonOptimizedInfo)
@@ -10951,6 +11260,9 @@ type CrostonSBAForecastArgs struct {
 func (e *CrostonSBA) bind(m *Model) {
 	*e = CrostonSBA{m, cloner[CrostonSBA]{m}, meanVector[float32]{m}}
 }
+
+// CrostonSBAIn makes a CrostonSBA in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CrostonSBAIn = makeOf[CrostonSBAParams]("CrostonSBA")
 
 var NewCrostonSBA = newOf[CrostonSBA, CrostonSBAParams](crostonSBAInfo)
 var RestoreCrostonSBA = restoreOf[CrostonSBA](crostonSBAInfo)
@@ -11047,6 +11359,9 @@ type GARCHSimulateArgs struct {
 func (e *GARCH) bind(m *Model) {
 	*e = GARCH{m, cloner[GARCH]{m}, nIterVector[int64]{m}}
 }
+
+// GARCHIn makes a GARCH in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GARCHIn = makeOf[GARCHParams]("GARCH")
 
 var NewGARCH = newOf[GARCH, GARCHParams](gARCHInfo)
 var RestoreGARCH = restoreOf[GARCH](gARCHInfo)
@@ -11197,6 +11512,9 @@ func (e *VAR) bind(m *Model) {
 	*e = VAR{m, cloner[VAR]{m}}
 }
 
+// VARIn makes a VAR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var VARIn = makeOf[VARParams]("VAR")
+
 // NewVAR makes a VAR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewVAR(endog *Matrix[float64], p VARParams, more ...Option) (*VAR, error) {
 	return newFrom[VAR](vARInfo, []Option{With("endog", MatrixValue(endog))}, p, more)
@@ -11317,6 +11635,9 @@ type STLFitArgs struct {
 func (e *STL) bind(m *Model) {
 	*e = STL{m, cloner[STL]{m}}
 }
+
+// STLIn makes a STL in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var STLIn = makeOf[STLParams]("STL")
 
 // NewSTL makes a STL from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSTL(endog *Matrix[float64], p STLParams, more ...Option) (*STL, error) {
@@ -11451,6 +11772,9 @@ type ExponentialSmoothingGetSeasonArgs struct {
 func (e *ExponentialSmoothing) bind(m *Model) {
 	*e = ExponentialSmoothing{m, cloner[ExponentialSmoothing]{m}, nIterVector[int32]{m}}
 }
+
+// ExponentialSmoothingIn makes a ExponentialSmoothing in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ExponentialSmoothingIn = makeOf[ExponentialSmoothingParams]("ExponentialSmoothing")
 
 // NewExponentialSmoothing makes a ExponentialSmoothing from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewExponentialSmoothing(endog *Matrix[float64], p ExponentialSmoothingParams, more ...Option) (*ExponentialSmoothing, error) {
@@ -11663,6 +11987,9 @@ func (e *AutoARIMA) bind(m *Model) {
 	*e = AutoARIMA{m, cloner[AutoARIMA]{m}}
 }
 
+// AutoARIMAIn makes a AutoARIMA in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AutoARIMAIn = makeOf[AutoARIMAParams]("AutoARIMA")
+
 // NewAutoARIMA makes a AutoARIMA from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAutoARIMA(endog *Matrix[float64], p AutoARIMAParams, more ...Option) (*AutoARIMA, error) {
 	return newFrom[AutoARIMA](autoARIMAInfo, []Option{With("endog", MatrixValue(endog))}, p, more)
@@ -11842,6 +12169,9 @@ func (e *ProphetForecaster) bind(m *Model) {
 	*e = ProphetForecaster{m, cloner[ProphetForecaster]{m}, predictor[*Matrix[float32]]{m, prophetForecasterPredictMethod}, nIterVector[int64]{m}}
 }
 
+// ProphetForecasterIn makes a ProphetForecaster in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ProphetForecasterIn = makeOf[ProphetForecasterParams]("ProphetForecaster")
+
 var NewProphetForecaster = newOf[ProphetForecaster, ProphetForecasterParams](prophetForecasterInfo)
 var RestoreProphetForecaster = restoreOf[ProphetForecaster](prophetForecasterInfo)
 var LoadProphetForecaster = loadOf[ProphetForecaster](prophetForecasterInfo)
@@ -11982,6 +12312,9 @@ type RandomForestClassifierParams struct {
 func (e *RandomForestClassifier) bind(m *Model) {
 	*e = RandomForestClassifier{m, cloner[RandomForestClassifier]{m}, predictor[Array]{m, randomForestClassifierPredictMethod}, scorerXY{m, randomForestClassifierScoreMethod}, nOutputsScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
+
+// RandomForestClassifierIn makes a RandomForestClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RandomForestClassifierIn = makeOf[RandomForestClassifierParams]("RandomForestClassifier")
 
 var NewRandomForestClassifier = newOf[RandomForestClassifier, RandomForestClassifierParams](randomForestClassifierInfo)
 var RestoreRandomForestClassifier = restoreOf[RandomForestClassifier](randomForestClassifierInfo)
@@ -12229,6 +12562,9 @@ func (e *RandomForestRegressor) bind(m *Model) {
 	*e = RandomForestRegressor{m, cloner[RandomForestRegressor]{m}, predictor[*Matrix[float32]]{m, randomForestRegressorPredictMethod}, scorerXY{m, randomForestRegressorScoreMethod}, nOutputsScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// RandomForestRegressorIn makes a RandomForestRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RandomForestRegressorIn = makeOf[RandomForestRegressorParams]("RandomForestRegressor")
+
 var NewRandomForestRegressor = newOf[RandomForestRegressor, RandomForestRegressorParams](randomForestRegressorInfo)
 var RestoreRandomForestRegressor = restoreOf[RandomForestRegressor](randomForestRegressorInfo)
 var LoadRandomForestRegressor = loadOf[RandomForestRegressor](randomForestRegressorInfo)
@@ -12467,6 +12803,9 @@ func (e *GradientBoosting) bind(m *Model) {
 	*e = GradientBoosting{m, cloner[GradientBoosting]{m}, predictor[*Matrix[float32]]{m, gradientBoostingPredictMethod}, probaPredictor[Array]{m, gradientBoostingPredictProbaMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
+// GradientBoostingIn makes a GradientBoosting in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GradientBoostingIn = makeOf[GradientBoostingParams]("GradientBoosting")
+
 var NewGradientBoosting = newOf[GradientBoosting, GradientBoostingParams](gradientBoostingInfo)
 var RestoreGradientBoosting = restoreOf[GradientBoosting](gradientBoostingInfo)
 var LoadGradientBoosting = loadOf[GradientBoosting](gradientBoostingInfo)
@@ -12655,6 +12994,9 @@ type GradientBoostingClassifierFitArgs struct {
 func (e *GradientBoostingClassifier) bind(m *Model) {
 	*e = GradientBoostingClassifier{m, cloner[GradientBoostingClassifier]{m}, predictor[Array]{m, gradientBoostingClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, gradientBoostingClassifierPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, gradientBoostingClassifierPredictLogProbaMethod}, decider[*Matrix[float32]]{m, gradientBoostingClassifierDecisionFunctionMethod}, scorerXY{m, gradientBoostingClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, nClassesScalar[int64]{m}, classesAttr{m}, fitLoopAttr{m}}
 }
+
+// GradientBoostingClassifierIn makes a GradientBoostingClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GradientBoostingClassifierIn = makeOf[GradientBoostingClassifierParams]("GradientBoostingClassifier")
 
 var NewGradientBoostingClassifier = newOf[GradientBoostingClassifier, GradientBoostingClassifierParams](gradientBoostingClassifierInfo)
 var RestoreGradientBoostingClassifier = restoreOf[GradientBoostingClassifier](gradientBoostingClassifierInfo)
@@ -12853,6 +13195,9 @@ func (e *GradientBoostingRegressor) bind(m *Model) {
 	*e = GradientBoostingRegressor{m, cloner[GradientBoostingRegressor]{m}, predictor[*Matrix[float32]]{m, gradientBoostingRegressorPredictMethod}, scorerXY{m, gradientBoostingRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
+// GradientBoostingRegressorIn makes a GradientBoostingRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GradientBoostingRegressorIn = makeOf[GradientBoostingRegressorParams]("GradientBoostingRegressor")
+
 var NewGradientBoostingRegressor = newOf[GradientBoostingRegressor, GradientBoostingRegressorParams](gradientBoostingRegressorInfo)
 var RestoreGradientBoostingRegressor = restoreOf[GradientBoostingRegressor](gradientBoostingRegressorInfo)
 var LoadGradientBoostingRegressor = loadOf[GradientBoostingRegressor](gradientBoostingRegressorInfo)
@@ -13023,6 +13368,9 @@ func (e *HistGradientBoostingClassifier) bind(m *Model) {
 	*e = HistGradientBoostingClassifier{m, cloner[HistGradientBoostingClassifier]{m}, predictor[Array]{m, histGradientBoostingClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, histGradientBoostingClassifierPredictProbaMethod}, decider[*Matrix[float32]]{m, histGradientBoostingClassifierDecisionFunctionMethod}, scorerXY{m, histGradientBoostingClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, nClassesScalar[int64]{m}, classesAttr{m}, nIterScalar[int64]{m}}
 }
 
+// HistGradientBoostingClassifierIn makes a HistGradientBoostingClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HistGradientBoostingClassifierIn = makeOf[HistGradientBoostingClassifierParams]("HistGradientBoostingClassifier")
+
 var NewHistGradientBoostingClassifier = newOf[HistGradientBoostingClassifier, HistGradientBoostingClassifierParams](histGradientBoostingClassifierInfo)
 var RestoreHistGradientBoostingClassifier = restoreOf[HistGradientBoostingClassifier](histGradientBoostingClassifierInfo)
 var LoadHistGradientBoostingClassifier = loadOf[HistGradientBoostingClassifier](histGradientBoostingClassifierInfo)
@@ -13176,6 +13524,9 @@ func (e *HistGradientBoostingRegressor) bind(m *Model) {
 	*e = HistGradientBoostingRegressor{m, cloner[HistGradientBoostingRegressor]{m}, predictor[*Matrix[float32]]{m, histGradientBoostingRegressorPredictMethod}, scorerXY{m, histGradientBoostingRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, nIterScalar[int64]{m}}
 }
 
+// HistGradientBoostingRegressorIn makes a HistGradientBoostingRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HistGradientBoostingRegressorIn = makeOf[HistGradientBoostingRegressorParams]("HistGradientBoostingRegressor")
+
 var NewHistGradientBoostingRegressor = newOf[HistGradientBoostingRegressor, HistGradientBoostingRegressorParams](histGradientBoostingRegressorInfo)
 var RestoreHistGradientBoostingRegressor = restoreOf[HistGradientBoostingRegressor](histGradientBoostingRegressorInfo)
 var LoadHistGradientBoostingRegressor = loadOf[HistGradientBoostingRegressor](histGradientBoostingRegressorInfo)
@@ -13280,6 +13631,9 @@ type OrderedRMSEFitArgs struct {
 func (e *OrderedRMSE) bind(m *Model) {
 	*e = OrderedRMSE{m, cloner[OrderedRMSE]{m}, predictor[*Matrix[float32]]{m, orderedRMSEPredictMethod}, probaPredictor[*Matrix[float64]]{m, orderedRMSEPredictProbaMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// OrderedRMSEIn makes a OrderedRMSE in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var OrderedRMSEIn = makeOf[OrderedRMSEParams]("OrderedRMSE")
 
 var NewOrderedRMSE = newOf[OrderedRMSE, OrderedRMSEParams](orderedRMSEInfo)
 var RestoreOrderedRMSE = restoreOf[OrderedRMSE](orderedRMSEInfo)
@@ -13403,6 +13757,9 @@ type ExperimentalTwoLevelFeatureFreqParams struct {
 func (e *ExperimentalTwoLevelFeatureFreq) bind(m *Model) {
 	*e = ExperimentalTwoLevelFeatureFreq{m, cloner[ExperimentalTwoLevelFeatureFreq]{m}, predictor[*Matrix[float32]]{m, experimentalTwoLevelFeatureFreqPredictMethod}, probaPredictor[*Matrix[float64]]{m, experimentalTwoLevelFeatureFreqPredictProbaMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// ExperimentalTwoLevelFeatureFreqIn makes a ExperimentalTwoLevelFeatureFreq in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ExperimentalTwoLevelFeatureFreqIn = makeOf[ExperimentalTwoLevelFeatureFreqParams]("ExperimentalTwoLevelFeatureFreq")
 
 // NewExperimentalTwoLevelFeatureFreq makes a ExperimentalTwoLevelFeatureFreq from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewExperimentalTwoLevelFeatureFreq(sources Value, p ExperimentalTwoLevelFeatureFreqParams, more ...Option) (*ExperimentalTwoLevelFeatureFreq, error) {
@@ -13531,6 +13888,9 @@ func (e *VariogramModel) bind(m *Model) {
 	*e = VariogramModel{m, cloner[VariogramModel]{m}, nIterScalar[int64]{m}}
 }
 
+// VariogramModelIn makes a VariogramModel in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var VariogramModelIn = makeOf[VariogramModelParams]("VariogramModel")
+
 var NewVariogramModel = newOf[VariogramModel, VariogramModelParams](variogramModelInfo)
 var RestoreVariogramModel = restoreOf[VariogramModel](variogramModelInfo)
 var LoadVariogramModel = loadOf[VariogramModel](variogramModelInfo)
@@ -13649,6 +14009,9 @@ type SimpleKrigingExecuteArgs struct {
 func (e *SimpleKriging) bind(m *Model) {
 	*e = SimpleKriging{m, cloner[SimpleKriging]{m}, nIterScalar[int64]{m}}
 }
+
+// SimpleKrigingIn makes a SimpleKriging in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SimpleKrigingIn = makeOf[SimpleKrigingParams]("SimpleKriging")
 
 // NewSimpleKriging makes a SimpleKriging from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSimpleKriging(x Value, y Value, z Value, p SimpleKrigingParams, more ...Option) (*SimpleKriging, error) {
@@ -13789,6 +14152,9 @@ type OrdinaryKrigingExecuteArgs struct {
 func (e *OrdinaryKriging) bind(m *Model) {
 	*e = OrdinaryKriging{m, cloner[OrdinaryKriging]{m}, nIterScalar[int64]{m}}
 }
+
+// OrdinaryKrigingIn makes a OrdinaryKriging in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var OrdinaryKrigingIn = makeOf[OrdinaryKrigingParams]("OrdinaryKriging")
 
 // NewOrdinaryKriging makes a OrdinaryKriging from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOrdinaryKriging(x Value, y Value, z Value, p OrdinaryKrigingParams, more ...Option) (*OrdinaryKriging, error) {
@@ -13939,6 +14305,9 @@ func (e *UniversalKriging) bind(m *Model) {
 	*e = UniversalKriging{m, cloner[UniversalKriging]{m}, nIterScalar[int64]{m}}
 }
 
+// UniversalKrigingIn makes a UniversalKriging in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var UniversalKrigingIn = makeOf[UniversalKrigingParams]("UniversalKriging")
+
 // NewUniversalKriging makes a UniversalKriging from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewUniversalKriging(x Value, y Value, z Value, p UniversalKrigingParams, more ...Option) (*UniversalKriging, error) {
 	return newFrom[UniversalKriging](universalKrigingInfo, []Option{With("x", x), With("y", y), With("z", z)}, p, more)
@@ -14083,6 +14452,9 @@ type OrdinaryKriging3DExecuteArgs struct {
 func (e *OrdinaryKriging3D) bind(m *Model) {
 	*e = OrdinaryKriging3D{m, cloner[OrdinaryKriging3D]{m}, nIterScalar[int64]{m}}
 }
+
+// OrdinaryKriging3DIn makes a OrdinaryKriging3D in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var OrdinaryKriging3DIn = makeOf[OrdinaryKriging3DParams]("OrdinaryKriging3D")
 
 // NewOrdinaryKriging3D makes a OrdinaryKriging3D from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOrdinaryKriging3D(x Value, y Value, z Value, val Value, p OrdinaryKriging3DParams, more ...Option) (*OrdinaryKriging3D, error) {
@@ -14230,6 +14602,9 @@ type GaussianProcessRegressorLogMarginalLikelihoodArgs struct {
 func (e *GaussianProcessRegressor) bind(m *Model) {
 	*e = GaussianProcessRegressor{m, cloner[GaussianProcessRegressor]{m}, predictor[*Matrix[float32]]{m, gaussianProcessRegressorPredictMethod}, scorerXY{m, gaussianProcessRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// GaussianProcessRegressorIn makes a GaussianProcessRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GaussianProcessRegressorIn = makeOf[GaussianProcessRegressorParams]("GaussianProcessRegressor")
 
 var NewGaussianProcessRegressor = newOf[GaussianProcessRegressor, GaussianProcessRegressorParams](gaussianProcessRegressorInfo)
 var RestoreGaussianProcessRegressor = restoreOf[GaussianProcessRegressor](gaussianProcessRegressorInfo)
@@ -14476,6 +14851,9 @@ func (e *GaussianProcessClassifier) bind(m *Model) {
 	*e = GaussianProcessClassifier{m, cloner[GaussianProcessClassifier]{m}, predictor[Array]{m, gaussianProcessClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, gaussianProcessClassifierPredictProbaMethod}, scorerXY{m, gaussianProcessClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// GaussianProcessClassifierIn makes a GaussianProcessClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GaussianProcessClassifierIn = makeOf[GaussianProcessClassifierParams]("GaussianProcessClassifier")
+
 var NewGaussianProcessClassifier = newOf[GaussianProcessClassifier, GaussianProcessClassifierParams](gaussianProcessClassifierInfo)
 var RestoreGaussianProcessClassifier = restoreOf[GaussianProcessClassifier](gaussianProcessClassifierInfo)
 var LoadGaussianProcessClassifier = loadOf[GaussianProcessClassifier](gaussianProcessClassifierInfo)
@@ -14633,6 +15011,9 @@ func (e *ConstantKernel) bind(m *Model) {
 	*e = ConstantKernel{m, cloner[ConstantKernel]{m}}
 }
 
+// ConstantKernelIn makes a ConstantKernel in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ConstantKernelIn = makeOf[ConstantKernelParams]("ConstantKernel")
+
 var NewConstantKernel = newOf[ConstantKernel, ConstantKernelParams](constantKernelInfo)
 var RestoreConstantKernel = restoreOf[ConstantKernel](constantKernelInfo)
 
@@ -14761,6 +15142,9 @@ func (e *WhiteKernel) bind(m *Model) {
 	*e = WhiteKernel{m, cloner[WhiteKernel]{m}}
 }
 
+// WhiteKernelIn makes a WhiteKernel in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var WhiteKernelIn = makeOf[WhiteKernelParams]("WhiteKernel")
+
 var NewWhiteKernel = newOf[WhiteKernel, WhiteKernelParams](whiteKernelInfo)
 var RestoreWhiteKernel = restoreOf[WhiteKernel](whiteKernelInfo)
 
@@ -14887,6 +15271,9 @@ func (e *RBF) bind(m *Model) {
 	*e = RBF{m, cloner[RBF]{m}}
 }
 
+// RBFIn makes a RBF in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RBFIn = makeOf[RBFParams]("RBF")
+
 var NewRBF = newOf[RBF, RBFParams](rBFInfo)
 var RestoreRBF = restoreOf[RBF](rBFInfo)
 
@@ -15012,6 +15399,9 @@ func (e *Matern) bind(m *Model) {
 	*e = Matern{m, cloner[Matern]{m}}
 }
 
+// MaternIn makes a Matern in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MaternIn = makeOf[MaternParams]("Matern")
+
 var NewMatern = newOf[Matern, MaternParams](maternInfo)
 var RestoreMatern = restoreOf[Matern](maternInfo)
 
@@ -15135,6 +15525,9 @@ type TanimotoKernelCloneWithThetaArgs struct {
 func (e *TanimotoKernel) bind(m *Model) {
 	*e = TanimotoKernel{m, cloner[TanimotoKernel]{m}}
 }
+
+// TanimotoKernelIn makes a TanimotoKernel in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TanimotoKernelIn = makeOf[TanimotoKernelParams]("TanimotoKernel")
 
 var NewTanimotoKernel = newOf[TanimotoKernel, TanimotoKernelParams](tanimotoKernelInfo)
 var RestoreTanimotoKernel = restoreOf[TanimotoKernel](tanimotoKernelInfo)
@@ -15264,6 +15657,9 @@ func (e *MinMaxKernel) bind(m *Model) {
 	*e = MinMaxKernel{m, cloner[MinMaxKernel]{m}}
 }
 
+// MinMaxKernelIn makes a MinMaxKernel in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MinMaxKernelIn = makeOf[MinMaxKernelParams]("MinMaxKernel")
+
 var NewMinMaxKernel = newOf[MinMaxKernel, MinMaxKernelParams](minMaxKernelInfo)
 var RestoreMinMaxKernel = restoreOf[MinMaxKernel](minMaxKernelInfo)
 
@@ -15388,6 +15784,9 @@ func (e *Sum) bind(m *Model) {
 	*e = Sum{m, cloner[Sum]{m}}
 }
 
+// SumIn makes a Sum in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SumIn = makePlainOf("Sum")
+
 // NewSum makes a Sum from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSum(k1 Estimator, k2 Estimator, more ...Option) (*Sum, error) {
 	return newPlain[Sum](sumInfo, []Option{With("k1", Nested(k1)), With("k2", Nested(k2))}, more)
@@ -15511,6 +15910,9 @@ type ProductCloneWithThetaArgs struct {
 func (e *Product) bind(m *Model) {
 	*e = Product{m, cloner[Product]{m}}
 }
+
+// ProductIn makes a Product in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ProductIn = makePlainOf("Product")
 
 // NewProduct makes a Product from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewProduct(k1 Estimator, k2 Estimator, more ...Option) (*Product, error) {
@@ -15644,6 +16046,9 @@ func (e *PageRank) bind(m *Model) {
 	*e = PageRank{m, cloner[PageRank]{m}, nIterScalar[int64]{m}}
 }
 
+// PageRankIn makes a PageRank in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PageRankIn = makeOf[PageRankParams]("PageRank")
+
 var NewPageRank = newOf[PageRank, PageRankParams](pageRankInfo)
 var RestorePageRank = restoreOf[PageRank](pageRankInfo)
 var LoadPageRank = loadOf[PageRank](pageRankInfo)
@@ -15699,6 +16104,9 @@ type LouvainParams struct {
 func (e *Louvain) bind(m *Model) {
 	*e = Louvain{m, cloner[Louvain]{m}, fitPredictorXY[*Matrix[int32]]{m, louvainFitPredictMethod}, labelsVector[int32]{m}}
 }
+
+// LouvainIn makes a Louvain in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LouvainIn = makeOf[LouvainParams]("Louvain")
 
 var NewLouvain = newOf[Louvain, LouvainParams](louvainInfo)
 var RestoreLouvain = restoreOf[Louvain](louvainInfo)
@@ -15771,6 +16179,9 @@ func (e *Leiden) bind(m *Model) {
 	*e = Leiden{m, cloner[Leiden]{m}, fitPredictorXY[*Matrix[int32]]{m, leidenFitPredictMethod}, labelsVector[int32]{m}}
 }
 
+// LeidenIn makes a Leiden in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LeidenIn = makeOf[LeidenParams]("Leiden")
+
 var NewLeiden = newOf[Leiden, LeidenParams](leidenInfo)
 var RestoreLeiden = restoreOf[Leiden](leidenInfo)
 var LoadLeiden = loadOf[Leiden](leidenInfo)
@@ -15833,6 +16244,9 @@ func (e *PAGA) bind(m *Model) {
 	*e = PAGA{m, cloner[PAGA]{m}}
 }
 
+// PAGAIn makes a PAGA in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PAGAIn = makeOf[PAGAParams]("PAGA")
+
 var NewPAGA = newOf[PAGA, PAGAParams](pAGAInfo)
 var RestorePAGA = restoreOf[PAGA](pAGAInfo)
 var LoadPAGA = loadOf[PAGA](pAGAInfo)
@@ -15855,12 +16269,12 @@ func (e *PAGA) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Connectivities returns the fitted attribute connectivities_: Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty. Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// Connectivities returns the fitted attribute connectivities_: Symmetric connectivity of every two groups joined by an edge, as a CSR graph (data, indices, indptr); the diagonal is empty. Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *PAGA) Connectivities() (Output, error) {
 	return attributeNested(modelOf(e), "connectivities_")
 }
 
-// ConnectivitiesTree returns the fitted attribute connectivities_tree_: The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data). Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// ConnectivitiesTree returns the fitted attribute connectivities_tree_: The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (data, indices, indptr). Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *PAGA) ConnectivitiesTree() (Output, error) {
 	return attributeNested(modelOf(e), "connectivities_tree_")
 }
@@ -15911,6 +16325,9 @@ func (e *PhenoGraph) bind(m *Model) {
 	*e = PhenoGraph{m, cloner[PhenoGraph]{m}, fitPredictorXY[*Matrix[int32]]{m, phenoGraphFitPredictMethod}, labelsVector[int32]{m}}
 }
 
+// PhenoGraphIn makes a PhenoGraph in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PhenoGraphIn = makeOf[PhenoGraphParams]("PhenoGraph")
+
 var NewPhenoGraph = newOf[PhenoGraph, PhenoGraphParams](phenoGraphInfo)
 var RestorePhenoGraph = restoreOf[PhenoGraph](phenoGraphInfo)
 var LoadPhenoGraph = loadOf[PhenoGraph](phenoGraphInfo)
@@ -15946,7 +16363,7 @@ func (e *PhenoGraph) NIterations() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_iterations_")
 }
 
-// Graph returns the fitted attribute graph_: The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row. Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// Graph returns the fitted attribute graph_: The symmetric weighted graph that was clustered, as a CSR graph (data, indices, indptr), columns sorted within each row. Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *PhenoGraph) Graph() (Output, error) { return attributeNested(modelOf(e), "graph_") }
 
 var phenoGraphFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
@@ -16001,6 +16418,9 @@ type HDBSCANAllPointsMembershipVectorsArgs struct {
 func (e *HDBSCAN) bind(m *Model) {
 	*e = HDBSCAN{m, cloner[HDBSCAN]{m}, fitPredictorXY[*Matrix[int32]]{m, hDBSCANFitPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// HDBSCANIn makes a HDBSCAN in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HDBSCANIn = makeOf[HDBSCANParams]("HDBSCAN")
 
 var NewHDBSCAN = newOf[HDBSCAN, HDBSCANParams](hDBSCANInfo)
 var RestoreHDBSCAN = restoreOf[HDBSCAN](hDBSCANInfo)
@@ -16208,6 +16628,9 @@ func (e *AgglomerativeClustering) bind(m *Model) {
 	*e = AgglomerativeClustering{m, cloner[AgglomerativeClustering]{m}, fitPredictorX[*Matrix[int32]]{m, agglomerativeClusteringFitPredictMethod}, predictor[*Matrix[int32]]{m, agglomerativeClusteringPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// AgglomerativeClusteringIn makes a AgglomerativeClustering in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AgglomerativeClusteringIn = makeOf[AgglomerativeClusteringParams]("AgglomerativeClustering")
+
 var NewAgglomerativeClustering = newOf[AgglomerativeClustering, AgglomerativeClusteringParams](agglomerativeClusteringInfo)
 var RestoreAgglomerativeClustering = restoreOf[AgglomerativeClustering](agglomerativeClusteringInfo)
 var LoadAgglomerativeClustering = loadOf[AgglomerativeClustering](agglomerativeClusteringInfo)
@@ -16312,6 +16735,9 @@ type IsolationForestParams struct {
 func (e *IsolationForest) bind(m *Model) {
 	*e = IsolationForest{m, cloner[IsolationForest]{m}, sampleScorer[*Matrix[float64]]{m, isolationForestScoreSamplesMethod}, decider[*Matrix[float64]]{m, isolationForestDecisionFunctionMethod}, predictor[*Matrix[int32]]{m, isolationForestPredictMethod}, fitPredictorX[*Matrix[int32]]{m, isolationForestFitPredictMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
+
+// IsolationForestIn makes a IsolationForest in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var IsolationForestIn = makeOf[IsolationForestParams]("IsolationForest")
 
 var NewIsolationForest = newOf[IsolationForest, IsolationForestParams](isolationForestInfo)
 var RestoreIsolationForest = restoreOf[IsolationForest](isolationForestInfo)
@@ -16423,6 +16849,9 @@ func (e *Nystroem) bind(m *Model) {
 	*e = Nystroem{m, cloner[Nystroem]{m}, transformer[*Matrix[float32]]{m, nystroemTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, nystroemFitTransformMethod}, namer{m, nystroemGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// NystroemIn makes a Nystroem in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var NystroemIn = makeOf[NystroemParams]("Nystroem")
+
 var NewNystroem = newOf[Nystroem, NystroemParams](nystroemInfo)
 var RestoreNystroem = restoreOf[Nystroem](nystroemInfo)
 var LoadNystroem = loadOf[Nystroem](nystroemInfo)
@@ -16500,6 +16929,9 @@ func (e *RBFSampler) bind(m *Model) {
 	*e = RBFSampler{m, cloner[RBFSampler]{m}, transformer[*Matrix[float32]]{m, rBFSamplerTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, rBFSamplerFitTransformMethod}, namer{m, rBFSamplerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// RBFSamplerIn makes a RBFSampler in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RBFSamplerIn = makeOf[RBFSamplerParams]("RBFSampler")
+
 var NewRBFSampler = newOf[RBFSampler, RBFSamplerParams](rBFSamplerInfo)
 var RestoreRBFSampler = restoreOf[RBFSampler](rBFSamplerInfo)
 var LoadRBFSampler = loadOf[RBFSampler](rBFSamplerInfo)
@@ -16571,6 +17003,9 @@ type KernelRidgeParams struct {
 func (e *KernelRidge) bind(m *Model) {
 	*e = KernelRidge{m, cloner[KernelRidge]{m}, predictor[*Matrix[float32]]{m, kernelRidgePredictMethod}, scorerXY{m, kernelRidgeScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// KernelRidgeIn makes a KernelRidge in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KernelRidgeIn = makeOf[KernelRidgeParams]("KernelRidge")
 
 var NewKernelRidge = newOf[KernelRidge, KernelRidgeParams](kernelRidgeInfo)
 var RestoreKernelRidge = restoreOf[KernelRidge](kernelRidgeInfo)
@@ -16652,6 +17087,9 @@ type SVCParams struct {
 func (e *SVC) bind(m *Model) {
 	*e = SVC{m, cloner[SVC]{m}, decider[Array]{m, sVCDecisionFunctionMethod}, predictor[Array]{m, sVCPredictMethod}, probaPredictor[*Matrix[float64]]{m, sVCPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, sVCPredictLogProbaMethod}, scorerXY{m, sVCScoreMethod}, classesAttr{m}, interceptVector[float32]{m}, coefMatrix[float32]{m}, nIterVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// SVCIn makes a SVC in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SVCIn = makeOf[SVCParams]("SVC")
 
 var NewSVC = newOf[SVC, SVCParams](sVCInfo)
 var RestoreSVC = restoreOf[SVC](sVCInfo)
@@ -16751,6 +17189,9 @@ func (e *SVR) bind(m *Model) {
 	*e = SVR{m, cloner[SVR]{m}, predictor[*Matrix[float32]]{m, sVRPredictMethod}, scorerXY{m, sVRScoreMethod}, interceptVector[float32]{m}, coefMatrix[float32]{m}, nIterScalar[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// SVRIn makes a SVR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SVRIn = makeOf[SVRParams]("SVR")
+
 var NewSVR = newOf[SVR, SVRParams](sVRInfo)
 var RestoreSVR = restoreOf[SVR](sVRInfo)
 var LoadSVR = loadOf[SVR](sVRInfo)
@@ -16825,7 +17266,7 @@ type KMeansParams struct {
 	RandomState        Opt[Value]   `ml:"random_state"`        // Seed for the starting centers. None (the default) is the fixed seed 0, so an unseeded fit gives the same clusters on every run; scikit-learn draws a fresh seed for None. A RandomState instance is not taken: pass an int. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	CopyX              Opt[bool]    `ml:"copy_x"`              // Accepted for scikit-learn compatibility; ignored. Default: True.
 	Algorithm          Opt[string]  `ml:"algorithm"`           // 'lloyd' (the default) or 'elkan', as scikit-learn takes them. Both run the same exact Lloyd iterations here: Elkan's method only skips distance computations by the triangle inequality and reaches the same centers, so the two give the same result. 'elkan' brings no speed difference here: every distance is computed on the device in one pass, which the triangle-inequality bookkeeping would slow down. One of 'lloyd', 'elkan'. Default: 'lloyd'.
-	Metric             Opt[string]  `ml:"metric"`              // 'euclidean' and 'l2_expanded' are the same: squared Euclidean distance, so `inertia_` and `transform` use squared distances. One of 'euclidean', 'l2_expanded', 'l2_sqrt_expanded'. Default: 'euclidean'.
+	Metric             Opt[string]  `ml:"metric"`              // What the fit, `inertia_` and `score` add up for a row: with 'euclidean' and 'l2_expanded', which are the same, the squared Euclidean distance to its center, as scikit-learn does; with 'l2_sqrt_expanded' the distance itself. `transform` returns the Euclidean distance with each. One of 'euclidean', 'l2_expanded', 'l2_sqrt_expanded'. Default: 'euclidean'.
 	OversamplingFactor Opt[float64] `ml:"oversampling_factor"` // Selects the k-means++ seeding algorithm: `0.0` runs classic sequential k-means++, any positive value runs scalable k-means|| with this oversampling. Default: 2.0.
 	StoreHistory       Opt[bool]    `ml:"store_history"`       // A Mojolearn parameter scikit-learn does not have: when True, fit keeps each Lloyd iteration's centre shift in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
@@ -16839,6 +17280,9 @@ type KMeansGetFeatureNamesOutArgs struct {
 func (e *KMeans) bind(m *Model) {
 	*e = KMeans{m, cloner[KMeans]{m}, predictor[*Matrix[int32]]{m, kMeansPredictMethod}, fitPredictorX[*Matrix[int32]]{m, kMeansFitPredictMethod}, transformer[*Matrix[float32]]{m, kMeansTransformMethod}, fitTransformerX[*Matrix[float32]]{m, kMeansFitTransformMethod}, scorerX{m, kMeansScoreMethod}, namer{m, kMeansGetFeatureNamesOutMethod}, labelsVector[int32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// KMeansIn makes a KMeans in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KMeansIn = makeOf[KMeansParams]("KMeans")
 
 var NewKMeans = newOf[KMeans, KMeansParams](kMeansInfo)
 var RestoreKMeans = restoreOf[KMeans](kMeansInfo)
@@ -16916,6 +17360,9 @@ func (e *LinearRegression) bind(m *Model) {
 	*e = LinearRegression{m, cloner[LinearRegression]{m}, predictor[*Matrix[float32]]{m, linearRegressionPredictMethod}, scorerXY{m, linearRegressionScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// LinearRegressionIn makes a LinearRegression in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LinearRegressionIn = makeOf[LinearRegressionParams]("LinearRegression")
+
 var NewLinearRegression = newOf[LinearRegression, LinearRegressionParams](linearRegressionInfo)
 var RestoreLinearRegression = restoreOf[LinearRegression](linearRegressionInfo)
 var LoadLinearRegression = loadOf[LinearRegression](linearRegressionInfo)
@@ -16971,6 +17418,9 @@ type RidgeParams struct {
 func (e *Ridge) bind(m *Model) {
 	*e = Ridge{m, cloner[Ridge]{m}, predictor[*Matrix[float32]]{m, ridgePredictMethod}, scorerXY{m, ridgeScoreMethod}, coefMatrix[float32]{m}, interceptVector[float64]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// RidgeIn makes a Ridge in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RidgeIn = makeOf[RidgeParams]("Ridge")
 
 var NewRidge = newOf[Ridge, RidgeParams](ridgeInfo)
 var RestoreRidge = restoreOf[Ridge](ridgeInfo)
@@ -17038,6 +17488,9 @@ type LinearSVCParams struct {
 func (e *LinearSVC) bind(m *Model) {
 	*e = LinearSVC{m, cloner[LinearSVC]{m}, decider[*Matrix[float32]]{m, linearSVCDecisionFunctionMethod}, predictor[Array]{m, linearSVCPredictMethod}, scorerXY{m, linearSVCScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// LinearSVCIn makes a LinearSVC in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LinearSVCIn = makeOf[LinearSVCParams]("LinearSVC")
 
 var NewLinearSVC = newOf[LinearSVC, LinearSVCParams](linearSVCInfo)
 var RestoreLinearSVC = restoreOf[LinearSVC](linearSVCInfo)
@@ -17116,6 +17569,9 @@ func (e *LinearSVR) bind(m *Model) {
 	*e = LinearSVR{m, cloner[LinearSVR]{m}, predictor[*Matrix[float32]]{m, linearSVRPredictMethod}, scorerXY{m, linearSVRScoreMethod}, coefVector[float32]{m}, interceptScalar[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// LinearSVRIn makes a LinearSVR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LinearSVRIn = makeOf[LinearSVRParams]("LinearSVR")
+
 var NewLinearSVR = newOf[LinearSVR, LinearSVRParams](linearSVRInfo)
 var RestoreLinearSVR = restoreOf[LinearSVR](linearSVRInfo)
 var LoadLinearSVR = loadOf[LinearSVR](linearSVRInfo)
@@ -17177,6 +17633,9 @@ type LanguageModelConfigParams struct {
 func (e *LanguageModelConfig) bind(m *Model) {
 	*e = LanguageModelConfig{m, cloner[LanguageModelConfig]{m}}
 }
+
+// LanguageModelConfigIn makes a LanguageModelConfig in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LanguageModelConfigIn = makeOf[LanguageModelConfigParams]("LanguageModelConfig")
 
 var NewLanguageModelConfig = newOf[LanguageModelConfig, LanguageModelConfigParams](languageModelConfigInfo)
 var RestoreLanguageModelConfig = restoreOf[LanguageModelConfig](languageModelConfigInfo)
@@ -17304,6 +17763,9 @@ type LanguageModelTrainerFoldExportArgs struct {
 func (e *LanguageModelTrainer) bind(m *Model) {
 	*e = LanguageModelTrainer{m, cloner[LanguageModelTrainer]{m}}
 }
+
+// LanguageModelTrainerIn makes a LanguageModelTrainer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LanguageModelTrainerIn = makeOf[LanguageModelTrainerParams]("LanguageModelTrainer")
 
 // NewLanguageModelTrainer makes a LanguageModelTrainer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLanguageModelTrainer(parameters Value, dataSchedule string, p LanguageModelTrainerParams, more ...Option) (*LanguageModelTrainer, error) {
@@ -17979,6 +18441,9 @@ func (e *CausalLM) bind(m *Model) {
 	*e = CausalLM{m, cloner[CausalLM]{m}}
 }
 
+// CausalLMIn makes a CausalLM in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CausalLMIn = makeOf[CausalLMParams]("CausalLM")
+
 // NewCausalLM makes a CausalLM from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCausalLM(weights map[string]Array, plan Estimator, p CausalLMParams, more ...Option) (*CausalLM, error) {
 	o_, err_ := givenOptions(p, more)
@@ -18546,6 +19011,9 @@ func (e *CausalLMState) bind(m *Model) {
 	*e = CausalLMState{m, cloner[CausalLMState]{m}}
 }
 
+// CausalLMStateIn makes a CausalLMState in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CausalLMStateIn = makeOf[CausalLMStateParams]("CausalLMState")
+
 // NewCausalLMState makes a CausalLMState from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCausalLMState(layers map[string]Array, batchSize int, maxTokens int, p CausalLMStateParams, more ...Option) (*CausalLMState, error) {
 	o_, err_ := givenOptions(p, more)
@@ -18672,6 +19140,9 @@ func (e *GenerationStream) bind(m *Model) {
 	*e = GenerationStream{m, cloner[GenerationStream]{m}}
 }
 
+// GenerationStreamIn makes a GenerationStream in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GenerationStreamIn = makePlainOf("GenerationStream")
+
 var NewGenerationStream = newPlainOf[GenerationStream](generationStreamInfo)
 var RestoreGenerationStream = restoreOf[GenerationStream](generationStreamInfo)
 
@@ -18772,6 +19243,9 @@ type CheckpointReadArgs struct {
 func (e *Checkpoint) bind(m *Model) {
 	*e = Checkpoint{m, cloner[Checkpoint]{m}}
 }
+
+// CheckpointIn makes a Checkpoint in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CheckpointIn = makePlainOf("Checkpoint")
 
 // NewCheckpoint makes a Checkpoint from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCheckpoint(files string, weightMap string, root string, more ...Option) (*Checkpoint, error) {
@@ -18912,6 +19386,9 @@ type SafetensorsFileReadArgs struct {
 func (e *SafetensorsFile) bind(m *Model) {
 	*e = SafetensorsFile{m, cloner[SafetensorsFile]{m}}
 }
+
+// SafetensorsFileIn makes a SafetensorsFile in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SafetensorsFileIn = makePlainOf("SafetensorsFile")
 
 // NewSafetensorsFile makes a SafetensorsFile from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSafetensorsFile(path string, more ...Option) (*SafetensorsFile, error) {
@@ -19077,6 +19554,9 @@ type TokenizerDecodeBatchArgs struct {
 func (e *Tokenizer) bind(m *Model) {
 	*e = Tokenizer{m, cloner[Tokenizer]{m}}
 }
+
+// TokenizerIn makes a Tokenizer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TokenizerIn = makeOf[TokenizerParams]("Tokenizer")
 
 // NewTokenizer makes a Tokenizer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTokenizer(tokens [][]byte, merges [][]byte, pattern string, p TokenizerParams, more ...Option) (*Tokenizer, error) {
@@ -19356,6 +19836,9 @@ func (e *HFConfig) bind(m *Model) {
 	*e = HFConfig{m, cloner[HFConfig]{m}}
 }
 
+// HFConfigIn makes a HFConfig in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HFConfigIn = makeOf[HFConfigParams]("HFConfig")
+
 // NewHFConfig makes a HFConfig from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewHFConfig(dataArg string, p HFConfigParams, more ...Option) (*HFConfig, error) {
 	return newFrom[HFConfig](hFConfigInfo, []Option{With("data", Str(dataArg))}, p, more)
@@ -19520,6 +20003,9 @@ func (e *ModelPlan) bind(m *Model) {
 	*e = ModelPlan{m, cloner[ModelPlan]{m}}
 }
 
+// ModelPlanIn makes a ModelPlan in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ModelPlanIn = makeOf[ModelPlanParams]("ModelPlan")
+
 var NewModelPlan = newOf[ModelPlan, ModelPlanParams](modelPlanInfo)
 var RestoreModelPlan = restoreOf[ModelPlan](modelPlanInfo)
 
@@ -19663,6 +20149,9 @@ func (e *TensorInfo) bind(m *Model) {
 	*e = TensorInfo{m, cloner[TensorInfo]{m}}
 }
 
+// TensorInfoIn makes a TensorInfo in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TensorInfoIn = makePlainOf("TensorInfo")
+
 // NewTensorInfo makes a TensorInfo from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTensorInfo(name string, dtype string, shape Value, begin int, end int, file string, more ...Option) (*TensorInfo, error) {
 	return newPlain[TensorInfo](tensorInfoInfo, []Option{With("name", Str(name)), With("dtype", Str(dtype)), With("shape", shape), With("begin", Int(int64(begin))), With("end", Int(int64(end))), With("file", Str(file))}, more)
@@ -19726,6 +20215,9 @@ type BpeTokenizerDecodeBatchArgs struct {
 func (e *BpeTokenizer) bind(m *Model) {
 	*e = BpeTokenizer{m, cloner[BpeTokenizer]{m}}
 }
+
+// BpeTokenizerIn makes a BpeTokenizer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BpeTokenizerIn = makeOf[BpeTokenizerParams]("BpeTokenizer")
 
 var NewBpeTokenizer = newOf[BpeTokenizer, BpeTokenizerParams](bpeTokenizerInfo)
 var RestoreBpeTokenizer = restoreOf[BpeTokenizer](bpeTokenizerInfo)
@@ -19887,6 +20379,9 @@ func (e *BpeVocabularyTrainer) bind(m *Model) {
 	*e = BpeVocabularyTrainer{m, cloner[BpeVocabularyTrainer]{m}}
 }
 
+// BpeVocabularyTrainerIn makes a BpeVocabularyTrainer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BpeVocabularyTrainerIn = makeOf[BpeVocabularyTrainerParams]("BpeVocabularyTrainer")
+
 var NewBpeVocabularyTrainer = newOf[BpeVocabularyTrainer, BpeVocabularyTrainerParams](bpeVocabularyTrainerInfo)
 var RestoreBpeVocabularyTrainer = restoreOf[BpeVocabularyTrainer](bpeVocabularyTrainerInfo)
 
@@ -19938,6 +20433,9 @@ type TrainedBpeVocabularyTokenizerArgs struct {
 func (e *TrainedBpeVocabulary) bind(m *Model) {
 	*e = TrainedBpeVocabulary{m, cloner[TrainedBpeVocabulary]{m}}
 }
+
+// TrainedBpeVocabularyIn makes a TrainedBpeVocabulary in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TrainedBpeVocabularyIn = makePlainOf("TrainedBpeVocabulary")
 
 // NewTrainedBpeVocabulary makes a TrainedBpeVocabulary from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTrainedBpeVocabulary(tokens [][]byte, merges Value, stats Value, more ...Option) (*TrainedBpeVocabulary, error) {
@@ -20071,6 +20569,9 @@ func (e *TokenizedCorpus) bind(m *Model) {
 	*e = TokenizedCorpus{m, cloner[TokenizedCorpus]{m}}
 }
 
+// TokenizedCorpusIn makes a TokenizedCorpus in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TokenizedCorpusIn = makePlainOf("TokenizedCorpus")
+
 // NewTokenizedCorpus makes a TokenizedCorpus from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTokenizedCorpus(tokensDir string, vocabularyPath string, more ...Option) (*TokenizedCorpus, error) {
 	return newPlain[TokenizedCorpus](tokenizedCorpusInfo, []Option{With("tokens_dir", Str(tokensDir)), With("vocabulary_path", Str(vocabularyPath))}, more)
@@ -20162,6 +20663,9 @@ type TokenBatchesDataScheduleArgs struct {
 func (e *TokenBatches) bind(m *Model) {
 	*e = TokenBatches{m, cloner[TokenBatches]{m}}
 }
+
+// TokenBatchesIn makes a TokenBatches in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TokenBatchesIn = makePlainOf("TokenBatches")
 
 // NewTokenBatches makes a TokenBatches from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTokenBatches(tokensDir string, batch int, length int, more ...Option) (*TokenBatches, error) {
@@ -20327,6 +20831,9 @@ func (e *LogisticRegression) bind(m *Model) {
 	*e = LogisticRegression{m, cloner[LogisticRegression]{m}, decider[*Matrix[float32]]{m, logisticRegressionDecisionFunctionMethod}, predictor[Array]{m, logisticRegressionPredictMethod}, probaPredictor[*Matrix[float64]]{m, logisticRegressionPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, logisticRegressionPredictLogProbaMethod}, scorerXY{m, logisticRegressionScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// LogisticRegressionIn makes a LogisticRegression in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LogisticRegressionIn = makeOf[LogisticRegressionParams]("LogisticRegression")
+
 var NewLogisticRegression = newOf[LogisticRegression, LogisticRegressionParams](logisticRegressionInfo)
 var RestoreLogisticRegression = restoreOf[LogisticRegression](logisticRegressionInfo)
 var LoadLogisticRegression = loadOf[LogisticRegression](logisticRegressionInfo)
@@ -20403,6 +20910,9 @@ type QNRegressorParams struct {
 func (e *QNRegressor) bind(m *Model) {
 	*e = QNRegressor{m, cloner[QNRegressor]{m}, predictor[*Matrix[float32]]{m, qNRegressorPredictMethod}, scorerXY{m, qNRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// QNRegressorIn makes a QNRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var QNRegressorIn = makeOf[QNRegressorParams]("QNRegressor")
 
 var NewQNRegressor = newOf[QNRegressor, QNRegressorParams](qNRegressorInfo)
 var RestoreQNRegressor = restoreOf[QNRegressor](qNRegressorInfo)
@@ -20490,6 +21000,9 @@ func (e *UMAP) bind(m *Model) {
 	*e = UMAP{m, cloner[UMAP]{m}, fitTransformerXY[*Matrix[float32]]{m, uMAPFitTransformMethod}, transformer[*Matrix[float32]]{m, uMAPTransformMethod}, namer{m, uMAPGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// UMAPIn makes a UMAP in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var UMAPIn = makeOf[UMAPParams]("UMAP")
+
 var NewUMAP = newOf[UMAP, UMAPParams](uMAPInfo)
 var RestoreUMAP = restoreOf[UMAP](uMAPInfo)
 var LoadUMAP = loadOf[UMAP](uMAPInfo)
@@ -20551,7 +21064,7 @@ func (e *UMAP) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](modelOf(e), "input_copied_")
 }
 
-// Graph returns the fitted attribute graph_: The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data). Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// Graph returns the fitted attribute graph_: The fuzzy simplicial set of the training rows in CSR form (data, indices, indptr). Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *UMAP) Graph() (Output, error) { return attributeNested(modelOf(e), "graph_") }
 
 var uMAPFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
@@ -20585,6 +21098,9 @@ type OneVsOneClassifierParams struct {
 func (e *OneVsOneClassifier) bind(m *Model) {
 	*e = OneVsOneClassifier{m, cloner[OneVsOneClassifier]{m}, partialFitXY{m, oneVsOneClassifierPartialFitMethod}, predictor[Array]{m, oneVsOneClassifierPredictMethod}, decider[*Matrix[float64]]{m, oneVsOneClassifierDecisionFunctionMethod}, scorerXY{m, oneVsOneClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// OneVsOneClassifierIn makes a OneVsOneClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var OneVsOneClassifierIn = makeOf[OneVsOneClassifierParams]("OneVsOneClassifier")
 
 // NewOneVsOneClassifier makes a OneVsOneClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOneVsOneClassifier(estimator Estimator, p OneVsOneClassifierParams, more ...Option) (*OneVsOneClassifier, error) {
@@ -20646,6 +21162,9 @@ type OutputCodeClassifierParams struct {
 func (e *OutputCodeClassifier) bind(m *Model) {
 	*e = OutputCodeClassifier{m, cloner[OutputCodeClassifier]{m}, predictor[Array]{m, outputCodeClassifierPredictMethod}, scorerXY{m, outputCodeClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// OutputCodeClassifierIn makes a OutputCodeClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var OutputCodeClassifierIn = makeOf[OutputCodeClassifierParams]("OutputCodeClassifier")
 
 // NewOutputCodeClassifier makes a OutputCodeClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOutputCodeClassifier(estimator Estimator, p OutputCodeClassifierParams, more ...Option) (*OutputCodeClassifier, error) {
@@ -20712,6 +21231,9 @@ type ClassifierChainParams struct {
 func (e *ClassifierChain) bind(m *Model) {
 	*e = ClassifierChain{m, cloner[ClassifierChain]{m}, predictor[*Matrix[float64]]{m, classifierChainPredictMethod}, probaPredictor[*Matrix[float64]]{m, classifierChainPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, classifierChainPredictLogProbaMethod}, decider[*Matrix[float64]]{m, classifierChainDecisionFunctionMethod}, scorerXY{m, classifierChainScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// ClassifierChainIn makes a ClassifierChain in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ClassifierChainIn = makeOf[ClassifierChainParams]("ClassifierChain")
 
 // NewClassifierChain makes a ClassifierChain from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewClassifierChain(estimator Estimator, p ClassifierChainParams, more ...Option) (*ClassifierChain, error) {
@@ -20787,6 +21309,9 @@ func (e *RegressorChain) bind(m *Model) {
 	*e = RegressorChain{m, cloner[RegressorChain]{m}, predictor[*Matrix[float64]]{m, regressorChainPredictMethod}, scorerXY{m, regressorChainScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// RegressorChainIn makes a RegressorChain in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RegressorChainIn = makeOf[RegressorChainParams]("RegressorChain")
+
 // NewRegressorChain makes a RegressorChain from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRegressorChain(estimator Estimator, p RegressorChainParams, more ...Option) (*RegressorChain, error) {
 	return newFrom[RegressorChain](regressorChainInfo, []Option{With("estimator", Nested(estimator))}, p, more)
@@ -20854,6 +21379,9 @@ type SelfTrainingClassifierParams struct {
 func (e *SelfTrainingClassifier) bind(m *Model) {
 	*e = SelfTrainingClassifier{m, cloner[SelfTrainingClassifier]{m}, predictor[Array]{m, selfTrainingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, selfTrainingClassifierPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, selfTrainingClassifierPredictLogProbaMethod}, decider[*Matrix[float64]]{m, selfTrainingClassifierDecisionFunctionMethod}, scorerXY{m, selfTrainingClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}, nIterScalar[int64]{m}}
 }
+
+// SelfTrainingClassifierIn makes a SelfTrainingClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SelfTrainingClassifierIn = makeOf[SelfTrainingClassifierParams]("SelfTrainingClassifier")
 
 var NewSelfTrainingClassifier = newOf[SelfTrainingClassifier, SelfTrainingClassifierParams](selfTrainingClassifierInfo)
 var RestoreSelfTrainingClassifier = restoreOf[SelfTrainingClassifier](selfTrainingClassifierInfo)
@@ -20929,6 +21457,9 @@ func (e *FixedThresholdClassifier) bind(m *Model) {
 	*e = FixedThresholdClassifier{m, cloner[FixedThresholdClassifier]{m}, predictor[Array]{m, fixedThresholdClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, fixedThresholdClassifierPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, fixedThresholdClassifierPredictLogProbaMethod}, decider[*Matrix[float64]]{m, fixedThresholdClassifierDecisionFunctionMethod}, scorerXY{m, fixedThresholdClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// FixedThresholdClassifierIn makes a FixedThresholdClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var FixedThresholdClassifierIn = makeOf[FixedThresholdClassifierParams]("FixedThresholdClassifier")
+
 // NewFixedThresholdClassifier makes a FixedThresholdClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewFixedThresholdClassifier(estimator Estimator, p FixedThresholdClassifierParams, more ...Option) (*FixedThresholdClassifier, error) {
 	return newFrom[FixedThresholdClassifier](fixedThresholdClassifierInfo, []Option{With("estimator", Nested(estimator))}, p, more)
@@ -20993,6 +21524,9 @@ type TunedThresholdClassifierCVParams struct {
 func (e *TunedThresholdClassifierCV) bind(m *Model) {
 	*e = TunedThresholdClassifierCV{m, cloner[TunedThresholdClassifierCV]{m}, predictor[Array]{m, tunedThresholdClassifierCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, tunedThresholdClassifierCVPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, tunedThresholdClassifierCVPredictLogProbaMethod}, decider[*Matrix[float64]]{m, tunedThresholdClassifierCVDecisionFunctionMethod}, scorerXY{m, tunedThresholdClassifierCVScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// TunedThresholdClassifierCVIn makes a TunedThresholdClassifierCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TunedThresholdClassifierCVIn = makeOf[TunedThresholdClassifierCVParams]("TunedThresholdClassifierCV")
 
 // NewTunedThresholdClassifierCV makes a TunedThresholdClassifierCV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTunedThresholdClassifierCV(estimator Estimator, p TunedThresholdClassifierCVParams, more ...Option) (*TunedThresholdClassifierCV, error) {
@@ -21072,6 +21606,9 @@ func (e *FrozenEstimator) bind(m *Model) {
 	*e = FrozenEstimator{m, cloner[FrozenEstimator]{m}, predictor[*Matrix[float64]]{m, frozenEstimatorPredictMethod}, probaPredictor[*Matrix[float64]]{m, frozenEstimatorPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, frozenEstimatorPredictLogProbaMethod}, decider[*Matrix[float64]]{m, frozenEstimatorDecisionFunctionMethod}, transformer[*Matrix[float64]]{m, frozenEstimatorTransformMethod}, inverseTransformer[*Matrix[float64]]{m, frozenEstimatorInverseTransformMethod}, sampleScorer[*Matrix[float64]]{m, frozenEstimatorScoreSamplesMethod}, scorerXY{m, frozenEstimatorScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// FrozenEstimatorIn makes a FrozenEstimator in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var FrozenEstimatorIn = makeOf[FrozenEstimatorParams]("FrozenEstimator")
+
 // NewFrozenEstimator makes a FrozenEstimator from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewFrozenEstimator(estimator Estimator, p FrozenEstimatorParams, more ...Option) (*FrozenEstimator, error) {
 	return newFrom[FrozenEstimator](frozenEstimatorInfo, []Option{With("estimator", Nested(estimator))}, p, more)
@@ -21146,6 +21683,9 @@ type GEEPredictArgs struct {
 func (e *GEE) bind(m *Model) {
 	*e = GEE{m, cloner[GEE]{m}}
 }
+
+// GEEIn makes a GEE in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GEEIn = makeOf[GEEParams]("GEE")
 
 // NewGEE makes a GEE from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGEE(endog Value, exog Value, groups Value, p GEEParams, more ...Option) (*GEE, error) {
@@ -21361,6 +21901,9 @@ type MixedLMPredictArgs struct {
 func (e *MixedLM) bind(m *Model) {
 	*e = MixedLM{m, cloner[MixedLM]{m}}
 }
+
+// MixedLMIn makes a MixedLM in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MixedLMIn = makeOf[MixedLMParams]("MixedLM")
 
 // NewMixedLM makes a MixedLM from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMixedLM(endog Value, exog Value, groups Value, p MixedLMParams, more ...Option) (*MixedLM, error) {
@@ -21597,6 +22140,9 @@ func (e *MixedGLM) bind(m *Model) {
 	*e = MixedGLM{m, cloner[MixedGLM]{m}}
 }
 
+// MixedGLMIn makes a MixedGLM in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MixedGLMIn = makeOf[MixedGLMParams]("MixedGLM")
+
 // NewMixedGLM makes a MixedGLM from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMixedGLM(endog Value, exog Value, groups Value, p MixedGLMParams, more ...Option) (*MixedGLM, error) {
 	return newFrom[MixedGLM](mixedGLMInfo, []Option{With("endog", endog), With("exog", exog), With("groups", groups)}, p, more)
@@ -21809,6 +22355,9 @@ func (e *Gaussian) bind(m *Model) {
 	*e = Gaussian{m, cloner[Gaussian]{m}}
 }
 
+// GaussianIn makes a Gaussian in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GaussianIn = makeOf[GaussianParams]("Gaussian")
+
 var NewGaussian = newOf[Gaussian, GaussianParams](gaussianInfo)
 var RestoreGaussian = restoreOf[Gaussian](gaussianInfo)
 
@@ -21828,6 +22377,9 @@ type BinomialParams struct {
 func (e *Binomial) bind(m *Model) {
 	*e = Binomial{m, cloner[Binomial]{m}}
 }
+
+// BinomialIn makes a Binomial in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BinomialIn = makeOf[BinomialParams]("Binomial")
 
 var NewBinomial = newOf[Binomial, BinomialParams](binomialInfo)
 var RestoreBinomial = restoreOf[Binomial](binomialInfo)
@@ -21849,6 +22401,9 @@ func (e *Poisson) bind(m *Model) {
 	*e = Poisson{m, cloner[Poisson]{m}}
 }
 
+// PoissonIn makes a Poisson in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PoissonIn = makeOf[PoissonParams]("Poisson")
+
 var NewPoisson = newOf[Poisson, PoissonParams](poissonInfo)
 var RestorePoisson = restoreOf[Poisson](poissonInfo)
 
@@ -21866,6 +22421,9 @@ func (e *Independence) bind(m *Model) {
 	*e = Independence{m, cloner[Independence]{m}}
 }
 
+// IndependenceIn makes a Independence in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var IndependenceIn = makePlainOf("Independence")
+
 var NewIndependence = newPlainOf[Independence](independenceInfo)
 var RestoreIndependence = restoreOf[Independence](independenceInfo)
 
@@ -21882,6 +22440,9 @@ type Exchangeable struct {
 func (e *Exchangeable) bind(m *Model) {
 	*e = Exchangeable{m, cloner[Exchangeable]{m}}
 }
+
+// ExchangeableIn makes a Exchangeable in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ExchangeableIn = makePlainOf("Exchangeable")
 
 var NewExchangeable = newPlainOf[Exchangeable](exchangeableInfo)
 var RestoreExchangeable = restoreOf[Exchangeable](exchangeableInfo)
@@ -21902,6 +22463,9 @@ type AutoregressiveParams struct {
 func (e *Autoregressive) bind(m *Model) {
 	*e = Autoregressive{m, cloner[Autoregressive]{m}}
 }
+
+// AutoregressiveIn makes a Autoregressive in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AutoregressiveIn = makeOf[AutoregressiveParams]("Autoregressive")
 
 var NewAutoregressive = newOf[Autoregressive, AutoregressiveParams](autoregressiveInfo)
 var RestoreAutoregressive = restoreOf[Autoregressive](autoregressiveInfo)
@@ -21950,6 +22514,9 @@ type GaussianMixtureSampleArgs struct {
 func (e *GaussianMixture) bind(m *Model) {
 	*e = GaussianMixture{m, cloner[GaussianMixture]{m}, fitPredictorX[*Matrix[int32]]{m, gaussianMixtureFitPredictMethod}, predictor[*Matrix[int32]]{m, gaussianMixturePredictMethod}, probaPredictor[*Matrix[float32]]{m, gaussianMixturePredictProbaMethod}, sampleScorer[*Matrix[float32]]{m, gaussianMixtureScoreSamplesMethod}, scorerX{m, gaussianMixtureScoreMethod}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// GaussianMixtureIn makes a GaussianMixture in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GaussianMixtureIn = makeOf[GaussianMixtureParams]("GaussianMixture")
 
 var NewGaussianMixture = newOf[GaussianMixture, GaussianMixtureParams](gaussianMixtureInfo)
 var RestoreGaussianMixture = restoreOf[GaussianMixture](gaussianMixtureInfo)
@@ -22126,6 +22693,9 @@ func (e *MLPRegressor) bind(m *Model) {
 	*e = MLPRegressor{m, cloner[MLPRegressor]{m}, partialFitXY{m, mLPRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, mLPRegressorPredictMethod}, scorerXY{m, mLPRegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// MLPRegressorIn makes a MLPRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MLPRegressorIn = makeOf[MLPRegressorParams]("MLPRegressor")
+
 var NewMLPRegressor = newOf[MLPRegressor, MLPRegressorParams](mLPRegressorInfo)
 var RestoreMLPRegressor = restoreOf[MLPRegressor](mLPRegressorInfo)
 var LoadMLPRegressor = loadOf[MLPRegressor](mLPRegressorInfo)
@@ -22242,6 +22812,9 @@ func (e *MLPClassifier) bind(m *Model) {
 	*e = MLPClassifier{m, cloner[MLPClassifier]{m}, partialFitXY{m, mLPClassifierPartialFitMethod}, predictor[Array]{m, mLPClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, mLPClassifierPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, mLPClassifierPredictLogProbaMethod}, scorerXY{m, mLPClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// MLPClassifierIn makes a MLPClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MLPClassifierIn = makeOf[MLPClassifierParams]("MLPClassifier")
+
 var NewMLPClassifier = newOf[MLPClassifier, MLPClassifierParams](mLPClassifierInfo)
 var RestoreMLPClassifier = restoreOf[MLPClassifier](mLPClassifierInfo)
 var LoadMLPClassifier = loadOf[MLPClassifier](mLPClassifierInfo)
@@ -22342,6 +22915,9 @@ func (e *MultiTaskElasticNet) bind(m *Model) {
 	*e = MultiTaskElasticNet{m, cloner[MultiTaskElasticNet]{m}, predictor[*Matrix[float32]]{m, multiTaskElasticNetPredictMethod}, scorerXY{m, multiTaskElasticNetScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// MultiTaskElasticNetIn makes a MultiTaskElasticNet in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultiTaskElasticNetIn = makeOf[MultiTaskElasticNetParams]("MultiTaskElasticNet")
+
 var NewMultiTaskElasticNet = newOf[MultiTaskElasticNet, MultiTaskElasticNetParams](multiTaskElasticNetInfo)
 var RestoreMultiTaskElasticNet = restoreOf[MultiTaskElasticNet](multiTaskElasticNetInfo)
 var LoadMultiTaskElasticNet = loadOf[MultiTaskElasticNet](multiTaskElasticNetInfo)
@@ -22407,6 +22983,9 @@ type MultiTaskLassoParams struct {
 func (e *MultiTaskLasso) bind(m *Model) {
 	*e = MultiTaskLasso{m, cloner[MultiTaskLasso]{m}, predictor[*Matrix[float32]]{m, multiTaskLassoPredictMethod}, scorerXY{m, multiTaskLassoScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// MultiTaskLassoIn makes a MultiTaskLasso in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultiTaskLassoIn = makeOf[MultiTaskLassoParams]("MultiTaskLasso")
 
 var NewMultiTaskLasso = newOf[MultiTaskLasso, MultiTaskLassoParams](multiTaskLassoInfo)
 var RestoreMultiTaskLasso = restoreOf[MultiTaskLasso](multiTaskLassoInfo)
@@ -22474,6 +23053,9 @@ type MultiTaskElasticNetCVParams struct {
 func (e *MultiTaskElasticNetCV) bind(m *Model) {
 	*e = MultiTaskElasticNetCV{m, cloner[MultiTaskElasticNetCV]{m}, predictor[*Matrix[float32]]{m, multiTaskElasticNetCVPredictMethod}, scorerXY{m, multiTaskElasticNetCVScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// MultiTaskElasticNetCVIn makes a MultiTaskElasticNetCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultiTaskElasticNetCVIn = makeOf[MultiTaskElasticNetCVParams]("MultiTaskElasticNetCV")
 
 var NewMultiTaskElasticNetCV = newOf[MultiTaskElasticNetCV, MultiTaskElasticNetCVParams](multiTaskElasticNetCVInfo)
 var RestoreMultiTaskElasticNetCV = restoreOf[MultiTaskElasticNetCV](multiTaskElasticNetCVInfo)
@@ -22554,6 +23136,9 @@ func (e *MultiTaskLassoCV) bind(m *Model) {
 	*e = MultiTaskLassoCV{m, cloner[MultiTaskLassoCV]{m}, predictor[*Matrix[float32]]{m, multiTaskLassoCVPredictMethod}, scorerXY{m, multiTaskLassoCVScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// MultiTaskLassoCVIn makes a MultiTaskLassoCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultiTaskLassoCVIn = makeOf[MultiTaskLassoCVParams]("MultiTaskLassoCV")
+
 var NewMultiTaskLassoCV = newOf[MultiTaskLassoCV, MultiTaskLassoCVParams](multiTaskLassoCVInfo)
 var RestoreMultiTaskLassoCV = restoreOf[MultiTaskLassoCV](multiTaskLassoCVInfo)
 var LoadMultiTaskLassoCV = loadOf[MultiTaskLassoCV](multiTaskLassoCVInfo)
@@ -22615,6 +23200,9 @@ type GaussianNBParams struct {
 func (e *GaussianNB) bind(m *Model) {
 	*e = GaussianNB{m, cloner[GaussianNB]{m}, partialFitXY{m, gaussianNBPartialFitMethod}, predictor[Array]{m, gaussianNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, gaussianNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, gaussianNBPredictLogProbaMethod}, scorerXY{m, gaussianNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// GaussianNBIn makes a GaussianNB in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GaussianNBIn = makeOf[GaussianNBParams]("GaussianNB")
 
 var NewGaussianNB = newOf[GaussianNB, GaussianNBParams](gaussianNBInfo)
 var RestoreGaussianNB = restoreOf[GaussianNB](gaussianNBInfo)
@@ -22712,6 +23300,9 @@ func (e *MultinomialNB) bind(m *Model) {
 	*e = MultinomialNB{m, cloner[MultinomialNB]{m}, partialFitXY{m, multinomialNBPartialFitMethod}, predictor[Array]{m, multinomialNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, multinomialNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, multinomialNBPredictLogProbaMethod}, scorerXY{m, multinomialNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// MultinomialNBIn makes a MultinomialNB in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultinomialNBIn = makeOf[MultinomialNBParams]("MultinomialNB")
+
 var NewMultinomialNB = newOf[MultinomialNB, MultinomialNBParams](multinomialNBInfo)
 var RestoreMultinomialNB = restoreOf[MultinomialNB](multinomialNBInfo)
 var LoadMultinomialNB = loadOf[MultinomialNB](multinomialNBInfo)
@@ -22798,6 +23389,9 @@ type BernoulliNBParams struct {
 func (e *BernoulliNB) bind(m *Model) {
 	*e = BernoulliNB{m, cloner[BernoulliNB]{m}, partialFitXY{m, bernoulliNBPartialFitMethod}, predictor[Array]{m, bernoulliNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, bernoulliNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, bernoulliNBPredictLogProbaMethod}, scorerXY{m, bernoulliNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// BernoulliNBIn makes a BernoulliNB in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BernoulliNBIn = makeOf[BernoulliNBParams]("BernoulliNB")
 
 var NewBernoulliNB = newOf[BernoulliNB, BernoulliNBParams](bernoulliNBInfo)
 var RestoreBernoulliNB = restoreOf[BernoulliNB](bernoulliNBInfo)
@@ -22896,6 +23490,9 @@ func (e *ComplementNB) bind(m *Model) {
 	*e = ComplementNB{m, cloner[ComplementNB]{m}, partialFitXY{m, complementNBPartialFitMethod}, predictor[Array]{m, complementNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, complementNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, complementNBPredictLogProbaMethod}, scorerXY{m, complementNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// ComplementNBIn makes a ComplementNB in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ComplementNBIn = makeOf[ComplementNBParams]("ComplementNB")
+
 var NewComplementNB = newOf[ComplementNB, ComplementNBParams](complementNBInfo)
 var RestoreComplementNB = restoreOf[ComplementNB](complementNBInfo)
 var LoadComplementNB = loadOf[ComplementNB](complementNBInfo)
@@ -22987,6 +23584,9 @@ type CategoricalNBParams struct {
 func (e *CategoricalNB) bind(m *Model) {
 	*e = CategoricalNB{m, cloner[CategoricalNB]{m}, partialFitXY{m, categoricalNBPartialFitMethod}, predictor[Array]{m, categoricalNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, categoricalNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, categoricalNBPredictLogProbaMethod}, scorerXY{m, categoricalNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// CategoricalNBIn makes a CategoricalNB in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CategoricalNBIn = makeOf[CategoricalNBParams]("CategoricalNB")
 
 var NewCategoricalNB = newOf[CategoricalNB, CategoricalNBParams](categoricalNBInfo)
 var RestoreCategoricalNB = restoreOf[CategoricalNB](categoricalNBInfo)
@@ -23099,6 +23699,9 @@ func (e *NearestNeighbors) bind(m *Model) {
 	*e = NearestNeighbors{m, cloner[NearestNeighbors]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// NearestNeighborsIn makes a NearestNeighbors in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var NearestNeighborsIn = makeOf[NearestNeighborsParams]("NearestNeighbors")
+
 var NewNearestNeighbors = newOf[NearestNeighbors, NearestNeighborsParams](nearestNeighborsInfo)
 var RestoreNearestNeighbors = restoreOf[NearestNeighbors](nearestNeighborsInfo)
 var LoadNearestNeighbors = loadOf[NearestNeighbors](nearestNeighborsInfo)
@@ -23163,12 +23766,12 @@ var nearestNeighborsKneighborsGraphMethod = &methodInfo{name: "kneighbors_graph"
 //     'connectivity').
 //
 // Outputs:
+//   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//   - indices: Column (fitted row) indices of the stored entries, nearest first.
 //   - indptr: Row starts of the CSR graph (n_queries + 1 values, row i's entries from i *
 //     n_neighbors).
-//   - indices: Column (fitted row) indices of the stored entries, nearest first.
-//   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
 //
-// KneighborsGraph returns the Python method kneighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: Args(NearestNeighborsKneighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// KneighborsGraph returns the Python method kneighbors_graph on X: its outputs by name (data, indices, indptr), each read once from the core's RESULT. Its keyword options: Args(NearestNeighborsKneighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NearestNeighbors) KneighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(nearestNeighborsKneighborsGraphMethod, x, nil, opts)
 }
@@ -23216,11 +23819,11 @@ var nearestNeighborsRadiusNeighborsGraphMethod = &methodInfo{name: "radius_neigh
 //   - sort_results: Store each row's entries by increasing distance (default False).
 //
 // Outputs:
-//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
-//   - indices: Column (fitted row) indices of the stored entries.
 //   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//   - indices: Column (fitted row) indices of the stored entries.
+//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
 //
-// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: Args(NearestNeighborsRadiusNeighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (data, indices, indptr), each read once from the core's RESULT. Its keyword options: Args(NearestNeighborsRadiusNeighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NearestNeighbors) RadiusNeighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(nearestNeighborsRadiusNeighborsGraphMethod, x, nil, opts)
 }
@@ -23313,6 +23916,9 @@ func (e *KNeighborsClassifier) bind(m *Model) {
 	*e = KNeighborsClassifier{m, cloner[KNeighborsClassifier]{m}, predictor[Array]{m, kNeighborsClassifierPredictMethod}, scorerXY{m, kNeighborsClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// KNeighborsClassifierIn makes a KNeighborsClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KNeighborsClassifierIn = makeOf[KNeighborsClassifierParams]("KNeighborsClassifier")
+
 var NewKNeighborsClassifier = newOf[KNeighborsClassifier, KNeighborsClassifierParams](kNeighborsClassifierInfo)
 var RestoreKNeighborsClassifier = restoreOf[KNeighborsClassifier](kNeighborsClassifierInfo)
 var LoadKNeighborsClassifier = loadOf[KNeighborsClassifier](kNeighborsClassifierInfo)
@@ -23389,12 +23995,12 @@ var kNeighborsClassifierKneighborsGraphMethod = &methodInfo{name: "kneighbors_gr
 //     'connectivity').
 //
 // Outputs:
+//   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//   - indices: Column (fitted row) indices of the stored entries, nearest first.
 //   - indptr: Row starts of the CSR graph (n_queries + 1 values, row i's entries from i *
 //     n_neighbors).
-//   - indices: Column (fitted row) indices of the stored entries, nearest first.
-//   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
 //
-// KneighborsGraph returns the Python method kneighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: Args(KNeighborsClassifierKneighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// KneighborsGraph returns the Python method kneighbors_graph on X: its outputs by name (data, indices, indptr), each read once from the core's RESULT. Its keyword options: Args(KNeighborsClassifierKneighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsClassifier) KneighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(kNeighborsClassifierKneighborsGraphMethod, x, nil, opts)
 }
@@ -23442,11 +24048,11 @@ var kNeighborsClassifierRadiusNeighborsGraphMethod = &methodInfo{name: "radius_n
 //   - sort_results: Store each row's entries by increasing distance (default False).
 //
 // Outputs:
-//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
-//   - indices: Column (fitted row) indices of the stored entries.
 //   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//   - indices: Column (fitted row) indices of the stored entries.
+//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
 //
-// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: Args(KNeighborsClassifierRadiusNeighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (data, indices, indptr), each read once from the core's RESULT. Its keyword options: Args(KNeighborsClassifierRadiusNeighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsClassifier) RadiusNeighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(kNeighborsClassifierRadiusNeighborsGraphMethod, x, nil, opts)
 }
@@ -23554,6 +24160,9 @@ func (e *KNeighborsRegressor) bind(m *Model) {
 	*e = KNeighborsRegressor{m, cloner[KNeighborsRegressor]{m}, predictor[*Matrix[float32]]{m, kNeighborsRegressorPredictMethod}, scorerXY{m, kNeighborsRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// KNeighborsRegressorIn makes a KNeighborsRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KNeighborsRegressorIn = makeOf[KNeighborsRegressorParams]("KNeighborsRegressor")
+
 var NewKNeighborsRegressor = newOf[KNeighborsRegressor, KNeighborsRegressorParams](kNeighborsRegressorInfo)
 var RestoreKNeighborsRegressor = restoreOf[KNeighborsRegressor](kNeighborsRegressorInfo)
 var LoadKNeighborsRegressor = loadOf[KNeighborsRegressor](kNeighborsRegressorInfo)
@@ -23618,12 +24227,12 @@ var kNeighborsRegressorKneighborsGraphMethod = &methodInfo{name: "kneighbors_gra
 //     'connectivity').
 //
 // Outputs:
+//   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//   - indices: Column (fitted row) indices of the stored entries, nearest first.
 //   - indptr: Row starts of the CSR graph (n_queries + 1 values, row i's entries from i *
 //     n_neighbors).
-//   - indices: Column (fitted row) indices of the stored entries, nearest first.
-//   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
 //
-// KneighborsGraph returns the Python method kneighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: Args(KNeighborsRegressorKneighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// KneighborsGraph returns the Python method kneighbors_graph on X: its outputs by name (data, indices, indptr), each read once from the core's RESULT. Its keyword options: Args(KNeighborsRegressorKneighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsRegressor) KneighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(kNeighborsRegressorKneighborsGraphMethod, x, nil, opts)
 }
@@ -23671,11 +24280,11 @@ var kNeighborsRegressorRadiusNeighborsGraphMethod = &methodInfo{name: "radius_ne
 //   - sort_results: Store each row's entries by increasing distance (default False).
 //
 // Outputs:
-//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
-//   - indices: Column (fitted row) indices of the stored entries.
 //   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//   - indices: Column (fitted row) indices of the stored entries.
+//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
 //
-// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: Args(KNeighborsRegressorRadiusNeighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (data, indices, indptr), each read once from the core's RESULT. Its keyword options: Args(KNeighborsRegressorRadiusNeighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsRegressor) RadiusNeighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(kNeighborsRegressorRadiusNeighborsGraphMethod, x, nil, opts)
 }
@@ -23768,6 +24377,9 @@ func (e *RadiusNeighborsClassifier) bind(m *Model) {
 	*e = RadiusNeighborsClassifier{m, cloner[RadiusNeighborsClassifier]{m}, predictor[Array]{m, radiusNeighborsClassifierPredictMethod}, scorerXY{m, radiusNeighborsClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// RadiusNeighborsClassifierIn makes a RadiusNeighborsClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RadiusNeighborsClassifierIn = makeOf[RadiusNeighborsClassifierParams]("RadiusNeighborsClassifier")
+
 var NewRadiusNeighborsClassifier = newOf[RadiusNeighborsClassifier, RadiusNeighborsClassifierParams](radiusNeighborsClassifierInfo)
 var RestoreRadiusNeighborsClassifier = restoreOf[RadiusNeighborsClassifier](radiusNeighborsClassifierInfo)
 var LoadRadiusNeighborsClassifier = loadOf[RadiusNeighborsClassifier](radiusNeighborsClassifierInfo)
@@ -23835,11 +24447,11 @@ var radiusNeighborsClassifierRadiusNeighborsGraphMethod = &methodInfo{name: "rad
 //   - sort_results: Store each row's entries by increasing distance (default False).
 //
 // Outputs:
-//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
-//   - indices: Column (training row) indices of the stored entries.
 //   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//   - indices: Column (training row) indices of the stored entries.
+//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
 //
-// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: Args(RadiusNeighborsClassifierRadiusNeighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (data, indices, indptr), each read once from the core's RESULT. Its keyword options: Args(RadiusNeighborsClassifierRadiusNeighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighborsClassifier) RadiusNeighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(radiusNeighborsClassifierRadiusNeighborsGraphMethod, x, nil, opts)
 }
@@ -23930,6 +24542,9 @@ func (e *RadiusNeighborsRegressor) bind(m *Model) {
 	*e = RadiusNeighborsRegressor{m, cloner[RadiusNeighborsRegressor]{m}, predictor[*Matrix[float32]]{m, radiusNeighborsRegressorPredictMethod}, scorerXY{m, radiusNeighborsRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// RadiusNeighborsRegressorIn makes a RadiusNeighborsRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RadiusNeighborsRegressorIn = makeOf[RadiusNeighborsRegressorParams]("RadiusNeighborsRegressor")
+
 var NewRadiusNeighborsRegressor = newOf[RadiusNeighborsRegressor, RadiusNeighborsRegressorParams](radiusNeighborsRegressorInfo)
 var RestoreRadiusNeighborsRegressor = restoreOf[RadiusNeighborsRegressor](radiusNeighborsRegressorInfo)
 var LoadRadiusNeighborsRegressor = loadOf[RadiusNeighborsRegressor](radiusNeighborsRegressorInfo)
@@ -23985,11 +24600,11 @@ var radiusNeighborsRegressorRadiusNeighborsGraphMethod = &methodInfo{name: "radi
 //   - sort_results: Store each row's entries by increasing distance (default False).
 //
 // Outputs:
-//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
-//   - indices: Column (training row) indices of the stored entries.
 //   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//   - indices: Column (training row) indices of the stored entries.
+//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
 //
-// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: Args(RadiusNeighborsRegressorRadiusNeighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (data, indices, indptr), each read once from the core's RESULT. Its keyword options: Args(RadiusNeighborsRegressorRadiusNeighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighborsRegressor) RadiusNeighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(radiusNeighborsRegressorRadiusNeighborsGraphMethod, x, nil, opts)
 }
@@ -24055,6 +24670,9 @@ type IVFIndexParams struct {
 func (e *IVFIndex) bind(m *Model) {
 	*e = IVFIndex{m, cloner[IVFIndex]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// IVFIndexIn makes a IVFIndex in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var IVFIndexIn = makeOf[IVFIndexParams]("IVFIndex")
 
 // NewIVFIndex makes a IVFIndex from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIVFIndex(nLists int, nProbes int, p IVFIndexParams, more ...Option) (*IVFIndex, error) {
@@ -24261,6 +24879,9 @@ type NonlinearMixedEffectsSimulateArgs struct {
 func (e *NonlinearMixedEffects) bind(m *Model) {
 	*e = NonlinearMixedEffects{m, cloner[NonlinearMixedEffects]{m}, predictor[*Matrix[float32]]{m, nonlinearMixedEffectsPredictMethod}, nIterScalar[int64]{m}}
 }
+
+// NonlinearMixedEffectsIn makes a NonlinearMixedEffects in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var NonlinearMixedEffectsIn = makeOf[NonlinearMixedEffectsParams]("NonlinearMixedEffects")
 
 var NewNonlinearMixedEffects = newOf[NonlinearMixedEffects, NonlinearMixedEffectsParams](nonlinearMixedEffectsInfo)
 var RestoreNonlinearMixedEffects = restoreOf[NonlinearMixedEffects](nonlinearMixedEffectsInfo)
@@ -24651,6 +25272,9 @@ func (e *Mamba1Block) bind(m *Model) {
 	*e = Mamba1Block{m, cloner[Mamba1Block]{m}}
 }
 
+// Mamba1BlockIn makes a Mamba1Block in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var Mamba1BlockIn = makeOf[Mamba1BlockParams]("Mamba1Block")
+
 // NewMamba1Block makes a Mamba1Block from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMamba1Block(weights map[string]Array, p Mamba1BlockParams, more ...Option) (*Mamba1Block, error) {
 	o_, err_ := givenOptions(p, more)
@@ -24918,6 +25542,9 @@ func (e *Mamba2Block) bind(m *Model) {
 	*e = Mamba2Block{m, cloner[Mamba2Block]{m}}
 }
 
+// Mamba2BlockIn makes a Mamba2Block in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var Mamba2BlockIn = makeOf[Mamba2BlockParams]("Mamba2Block")
+
 // NewMamba2Block makes a Mamba2Block from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMamba2Block(weights map[string]Array, p Mamba2BlockParams, more ...Option) (*Mamba2Block, error) {
 	o_, err_ := givenOptions(p, more)
@@ -25173,6 +25800,9 @@ type Mamba3BlockToArgs struct {
 func (e *Mamba3Block) bind(m *Model) {
 	*e = Mamba3Block{m, cloner[Mamba3Block]{m}}
 }
+
+// Mamba3BlockIn makes a Mamba3Block in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var Mamba3BlockIn = makeOf[Mamba3BlockParams]("Mamba3Block")
 
 // NewMamba3Block makes a Mamba3Block from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMamba3Block(weights map[string]Array, p Mamba3BlockParams, more ...Option) (*Mamba3Block, error) {
@@ -25481,6 +26111,9 @@ func (e *TransformerBlock) bind(m *Model) {
 	*e = TransformerBlock{m, cloner[TransformerBlock]{m}}
 }
 
+// TransformerBlockIn makes a TransformerBlock in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TransformerBlockIn = makeOf[TransformerBlockParams]("TransformerBlock")
+
 // NewTransformerBlock makes a TransformerBlock from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTransformerBlock(weights map[string]Array, nHeads int, p TransformerBlockParams, more ...Option) (*TransformerBlock, error) {
 	o_, err_ := givenOptions(p, more)
@@ -25749,6 +26382,9 @@ func (e *Mamba1DecodeSession) bind(m *Model) {
 	*e = Mamba1DecodeSession{m, cloner[Mamba1DecodeSession]{m}}
 }
 
+// Mamba1DecodeSessionIn makes a Mamba1DecodeSession in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var Mamba1DecodeSessionIn = makePlainOf("Mamba1DecodeSession")
+
 // NewMamba1DecodeSession makes a Mamba1DecodeSession from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMamba1DecodeSession(block Estimator, state Estimator, more ...Option) (*Mamba1DecodeSession, error) {
 	return newPlain[Mamba1DecodeSession](mamba1DecodeSessionInfo, []Option{With("block", Nested(block)), With("state", Nested(state))}, more)
@@ -25841,6 +26477,9 @@ type Mamba2DecodeSession struct {
 func (e *Mamba2DecodeSession) bind(m *Model) {
 	*e = Mamba2DecodeSession{m, cloner[Mamba2DecodeSession]{m}}
 }
+
+// Mamba2DecodeSessionIn makes a Mamba2DecodeSession in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var Mamba2DecodeSessionIn = makePlainOf("Mamba2DecodeSession")
 
 // NewMamba2DecodeSession makes a Mamba2DecodeSession from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMamba2DecodeSession(block Estimator, state Estimator, more ...Option) (*Mamba2DecodeSession, error) {
@@ -25935,6 +26574,9 @@ func (e *Mamba3DecodeSession) bind(m *Model) {
 	*e = Mamba3DecodeSession{m, cloner[Mamba3DecodeSession]{m}}
 }
 
+// Mamba3DecodeSessionIn makes a Mamba3DecodeSession in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var Mamba3DecodeSessionIn = makePlainOf("Mamba3DecodeSession")
+
 // NewMamba3DecodeSession makes a Mamba3DecodeSession from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMamba3DecodeSession(block Estimator, state Estimator, more ...Option) (*Mamba3DecodeSession, error) {
 	return newPlain[Mamba3DecodeSession](mamba3DecodeSessionInfo, []Option{With("block", Nested(block)), With("state", Nested(state))}, more)
@@ -26027,6 +26669,9 @@ type TransformerDecodeSession struct {
 func (e *TransformerDecodeSession) bind(m *Model) {
 	*e = TransformerDecodeSession{m, cloner[TransformerDecodeSession]{m}}
 }
+
+// TransformerDecodeSessionIn makes a TransformerDecodeSession in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TransformerDecodeSessionIn = makePlainOf("TransformerDecodeSession")
 
 // NewTransformerDecodeSession makes a TransformerDecodeSession from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTransformerDecodeSession(block Estimator, state Estimator, more ...Option) (*TransformerDecodeSession, error) {
@@ -26148,6 +26793,9 @@ func (e *Mamba1State) bind(m *Model) {
 	*e = Mamba1State{m, cloner[Mamba1State]{m}}
 }
 
+// Mamba1StateIn makes a Mamba1State in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var Mamba1StateIn = makeOf[Mamba1StateParams]("Mamba1State")
+
 // NewMamba1State makes a Mamba1State from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMamba1State(convWindow *Matrix[float64], h *Matrix[float64], p Mamba1StateParams, more ...Option) (*Mamba1State, error) {
 	return newFrom[Mamba1State](mamba1StateInfo, []Option{With("conv_window", MatrixValue(convWindow)), With("h", MatrixValue(h))}, p, more)
@@ -26189,6 +26837,9 @@ type Mamba2StateParams struct {
 func (e *Mamba2State) bind(m *Model) {
 	*e = Mamba2State{m, cloner[Mamba2State]{m}}
 }
+
+// Mamba2StateIn makes a Mamba2State in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var Mamba2StateIn = makeOf[Mamba2StateParams]("Mamba2State")
 
 // NewMamba2State makes a Mamba2State from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMamba2State(convWindow *Matrix[float64], h *Matrix[float64], bufferXbc *Matrix[float64], bufferDtraw *Matrix[float64], p Mamba2StateParams, more ...Option) (*Mamba2State, error) {
@@ -26237,6 +26888,9 @@ type Mamba3StateParams struct {
 func (e *Mamba3State) bind(m *Model) {
 	*e = Mamba3State{m, cloner[Mamba3State]{m}}
 }
+
+// Mamba3StateIn makes a Mamba3State in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var Mamba3StateIn = makeOf[Mamba3StateParams]("Mamba3State")
 
 // NewMamba3State makes a Mamba3State from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMamba3State(theta *Matrix[float64], h *Matrix[float64], bufferQrot *Matrix[float64], bufferKrot *Matrix[float64], bufferV *Matrix[float64], bufferDt *Matrix[float64], bufferSig *Matrix[float64], bufferAdt *Matrix[float64], pendingK *Matrix[float64], pendingV *Matrix[float64], p Mamba3StateParams, more ...Option) (*Mamba3State, error) {
@@ -26336,6 +26990,9 @@ type TransformerStateParams struct {
 func (e *TransformerState) bind(m *Model) {
 	*e = TransformerState{m, cloner[TransformerState]{m}}
 }
+
+// TransformerStateIn makes a TransformerState in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TransformerStateIn = makeOf[TransformerStateParams]("TransformerState")
 
 // NewTransformerState makes a TransformerState from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTransformerState(batchSize int, nKvHeads int, headDim int, maxTokens int, kCache *Matrix[float64], vCache *Matrix[float64], p TransformerStateParams, more ...Option) (*TransformerState, error) {
@@ -26448,6 +27105,9 @@ type Conv2dBackwardTensorArgs struct {
 func (e *Conv2d) bind(m *Model) {
 	*e = Conv2d{m, cloner[Conv2d]{m}, nFeaturesInScalar[float64]{m}}
 }
+
+// Conv2dIn makes a Conv2d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var Conv2dIn = makeOf[Conv2dParams]("Conv2d")
 
 // NewConv2d makes a Conv2d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewConv2d(inChannels int, outChannels int, kernelSize Value, p Conv2dParams, more ...Option) (*Conv2d, error) {
@@ -26828,6 +27488,9 @@ type Conv1dBackwardTensorArgs struct {
 func (e *Conv1d) bind(m *Model) {
 	*e = Conv1d{m, cloner[Conv1d]{m}, nFeaturesInScalar[float64]{m}}
 }
+
+// Conv1dIn makes a Conv1d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var Conv1dIn = makeOf[Conv1dParams]("Conv1d")
 
 // NewConv1d makes a Conv1d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewConv1d(inChannels int, outChannels int, kernelSize Value, p Conv1dParams, more ...Option) (*Conv1d, error) {
@@ -27210,6 +27873,9 @@ func (e *MaxPool2d) bind(m *Model) {
 	*e = MaxPool2d{m, cloner[MaxPool2d]{m}}
 }
 
+// MaxPool2dIn makes a MaxPool2d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MaxPool2dIn = makeOf[MaxPool2dParams]("MaxPool2d")
+
 // NewMaxPool2d makes a MaxPool2d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMaxPool2d(kernelSize Value, p MaxPool2dParams, more ...Option) (*MaxPool2d, error) {
 	return newFrom[MaxPool2d](maxPool2dInfo, []Option{With("kernel_size", kernelSize)}, p, more)
@@ -27436,6 +28102,9 @@ func (e *AvgPool2d) bind(m *Model) {
 	*e = AvgPool2d{m, cloner[AvgPool2d]{m}}
 }
 
+// AvgPool2dIn makes a AvgPool2d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AvgPool2dIn = makeOf[AvgPool2dParams]("AvgPool2d")
+
 // NewAvgPool2d makes a AvgPool2d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAvgPool2d(kernelSize Value, p AvgPool2dParams, more ...Option) (*AvgPool2d, error) {
 	return newFrom[AvgPool2d](avgPool2dInfo, []Option{With("kernel_size", kernelSize)}, p, more)
@@ -27636,6 +28305,9 @@ type MaxPool1dBackwardTensorArgs struct {
 func (e *MaxPool1d) bind(m *Model) {
 	*e = MaxPool1d{m, cloner[MaxPool1d]{m}}
 }
+
+// MaxPool1dIn makes a MaxPool1d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MaxPool1dIn = makeOf[MaxPool1dParams]("MaxPool1d")
 
 // NewMaxPool1d makes a MaxPool1d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMaxPool1d(kernelSize Value, p MaxPool1dParams, more ...Option) (*MaxPool1d, error) {
@@ -27862,6 +28534,9 @@ func (e *AvgPool1d) bind(m *Model) {
 	*e = AvgPool1d{m, cloner[AvgPool1d]{m}}
 }
 
+// AvgPool1dIn makes a AvgPool1d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AvgPool1dIn = makeOf[AvgPool1dParams]("AvgPool1d")
+
 // NewAvgPool1d makes a AvgPool1d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAvgPool1d(kernelSize Value, p AvgPool1dParams, more ...Option) (*AvgPool1d, error) {
 	return newFrom[AvgPool1d](avgPool1dInfo, []Option{With("kernel_size", kernelSize)}, p, more)
@@ -28065,6 +28740,9 @@ type BatchNorm2dBackwardTensorArgs struct {
 func (e *BatchNorm2d) bind(m *Model) {
 	*e = BatchNorm2d{m, cloner[BatchNorm2d]{m}}
 }
+
+// BatchNorm2dIn makes a BatchNorm2d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BatchNorm2dIn = makeOf[BatchNorm2dParams]("BatchNorm2d")
 
 // NewBatchNorm2d makes a BatchNorm2d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBatchNorm2d(numFeatures int, p BatchNorm2dParams, more ...Option) (*BatchNorm2d, error) {
@@ -28419,6 +29097,9 @@ func (e *BatchNorm1d) bind(m *Model) {
 	*e = BatchNorm1d{m, cloner[BatchNorm1d]{m}}
 }
 
+// BatchNorm1dIn makes a BatchNorm1d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BatchNorm1dIn = makeOf[BatchNorm1dParams]("BatchNorm1d")
+
 // NewBatchNorm1d makes a BatchNorm1d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBatchNorm1d(numFeatures int, p BatchNorm1dParams, more ...Option) (*BatchNorm1d, error) {
 	return newFrom[BatchNorm1d](batchNorm1dInfo, []Option{With("num_features", Int(int64(numFeatures)))}, p, more)
@@ -28770,6 +29451,9 @@ func (e *Dropout2d) bind(m *Model) {
 	*e = Dropout2d{m, cloner[Dropout2d]{m}}
 }
 
+// Dropout2dIn makes a Dropout2d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var Dropout2dIn = makeOf[Dropout2dParams]("Dropout2d")
+
 var NewDropout2d = newOf[Dropout2d, Dropout2dParams](dropout2dInfo)
 var RestoreDropout2d = restoreOf[Dropout2d](dropout2dInfo)
 
@@ -29006,6 +29690,9 @@ func (e *AdaptiveAvgPool2d) bind(m *Model) {
 	*e = AdaptiveAvgPool2d{m, cloner[AdaptiveAvgPool2d]{m}}
 }
 
+// AdaptiveAvgPool2dIn makes a AdaptiveAvgPool2d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AdaptiveAvgPool2dIn = makeOf[AdaptiveAvgPool2dParams]("AdaptiveAvgPool2d")
+
 var NewAdaptiveAvgPool2d = newOf[AdaptiveAvgPool2d, AdaptiveAvgPool2dParams](adaptiveAvgPool2dInfo)
 var RestoreAdaptiveAvgPool2d = restoreOf[AdaptiveAvgPool2d](adaptiveAvgPool2dInfo)
 
@@ -29188,6 +29875,9 @@ type AdaptiveMaxPool2dBackwardTensorArgs struct {
 func (e *AdaptiveMaxPool2d) bind(m *Model) {
 	*e = AdaptiveMaxPool2d{m, cloner[AdaptiveMaxPool2d]{m}}
 }
+
+// AdaptiveMaxPool2dIn makes a AdaptiveMaxPool2d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AdaptiveMaxPool2dIn = makeOf[AdaptiveMaxPool2dParams]("AdaptiveMaxPool2d")
 
 var NewAdaptiveMaxPool2d = newOf[AdaptiveMaxPool2d, AdaptiveMaxPool2dParams](adaptiveMaxPool2dInfo)
 var RestoreAdaptiveMaxPool2d = restoreOf[AdaptiveMaxPool2d](adaptiveMaxPool2dInfo)
@@ -29397,6 +30087,9 @@ type BasicBlockBackwardTensorArgs struct {
 func (e *BasicBlock) bind(m *Model) {
 	*e = BasicBlock{m, cloner[BasicBlock]{m}}
 }
+
+// BasicBlockIn makes a BasicBlock in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BasicBlockIn = makeOf[BasicBlockParams]("BasicBlock")
 
 // NewBasicBlock makes a BasicBlock from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBasicBlock(inplanes int, planes int, p BasicBlockParams, more ...Option) (*BasicBlock, error) {
@@ -29815,6 +30508,9 @@ func (e *Generator) bind(m *Model) {
 	*e = Generator{m, cloner[Generator]{m}}
 }
 
+// GeneratorIn makes a Generator in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GeneratorIn = makeOf[GeneratorParams]("Generator")
+
 // NewGenerator makes a Generator from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGenerator(seed Value, p GeneratorParams, more ...Option) (*Generator, error) {
 	return newFrom[Generator](generatorInfo, []Option{With("seed", seed)}, p, more)
@@ -30026,18 +30722,21 @@ type GCNConv struct {
 }
 type GCNConvParams struct {
 	Improved     Opt[bool]   `ml:"improved"`       // Self loops of weight 2 (A + 2I). Default: False.
+	Cached       Opt[bool]   `ml:"cached"`         // Reuse the graph whenever the same edge arrays are passed, without reading their contents. Default: False.
 	AddSelfLoops Opt[bool]   `ml:"add_self_loops"` // Add the remaining self loops before normalizing. Default: True.
 	Normalize    Opt[bool]   `ml:"normalize"`      // Apply the symmetric normalization. Default: True.
 	Bias         Opt[bool]   `ml:"bias"`           // Add a learned bias. Default: True.
 	RandomState  Opt[Value]  `ml:"random_state"`   // Seed of the Glorot-uniform weight. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	NumericMode  Opt[string] `ml:"numeric_mode"`   // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Cached       Opt[bool]   `ml:"cached"`         // Reuse the graph whenever the same edge arrays are passed, without reading their contents. Default: False.
 	Device       Opt[string] `ml:"device"`         // Where the computation runs; None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }
 
 func (e *GCNConv) bind(m *Model) {
 	*e = GCNConv{m, cloner[GCNConv]{m}}
 }
+
+// GCNConvIn makes a GCNConv in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GCNConvIn = makeOf[GCNConvParams]("GCNConv")
 
 // NewGCNConv makes a GCNConv from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGCNConv(inChannels int, outChannels int, p GCNConvParams, more ...Option) (*GCNConv, error) {
@@ -30245,8 +30944,8 @@ type SAGEConvParams struct {
 	Aggr        Opt[string] `ml:"aggr"`         // 'mean', 'sum', 'add' or 'max'. One of 'sum', 'mean', 'max', 'add'. Default: 'mean'.
 	Normalize   Opt[bool]   `ml:"normalize"`    // L2-normalize every output row. Default: False.
 	RootWeight  Opt[bool]   `ml:"root_weight"`  // Add lin_r(x_i). Default: True.
-	Bias        Opt[bool]   `ml:"bias"`         // lin_l has a learned bias. Default: True.
 	Project     Opt[bool]   `ml:"project"`      // Project the source features through relu(lin(x)) first. Default: False.
+	Bias        Opt[bool]   `ml:"bias"`         // lin_l has a learned bias. Default: True.
 	RandomState Opt[Value]  `ml:"random_state"` // Seed of the weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Cached      Opt[bool]   `ml:"cached"`       // Reuse the graph whenever the same edge array is passed, without reading its contents. Default: False.
@@ -30256,6 +30955,9 @@ type SAGEConvParams struct {
 func (e *SAGEConv) bind(m *Model) {
 	*e = SAGEConv{m, cloner[SAGEConv]{m}}
 }
+
+// SAGEConvIn makes a SAGEConv in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SAGEConvIn = makeOf[SAGEConvParams]("SAGEConv")
 
 // NewSAGEConv makes a SAGEConv from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSAGEConv(inChannels int, outChannels int, p SAGEConvParams, more ...Option) (*SAGEConv, error) {
@@ -30517,6 +31219,9 @@ func (e *MoEBlock) bind(m *Model) {
 	*e = MoEBlock{m, cloner[MoEBlock]{m}}
 }
 
+// MoEBlockIn makes a MoEBlock in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MoEBlockIn = makeOf[MoEBlockParams]("MoEBlock")
+
 // NewMoEBlock makes a MoEBlock from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMoEBlock(hiddenSize int, intermediateSize int, p MoEBlockParams, more ...Option) (*MoEBlock, error) {
 	return newFrom[MoEBlock](moEBlockInfo, []Option{With("hidden_size", Int(int64(hiddenSize))), With("intermediate_size", Int(int64(intermediateSize)))}, p, more)
@@ -30777,6 +31482,9 @@ func (e *Embedding) bind(m *Model) {
 	*e = Embedding{m, cloner[Embedding]{m}}
 }
 
+// EmbeddingIn makes a Embedding in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var EmbeddingIn = makeOf[EmbeddingParams]("Embedding")
+
 // NewEmbedding makes a Embedding from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewEmbedding(numEmbeddings int, embeddingDim int, p EmbeddingParams, more ...Option) (*Embedding, error) {
 	return newFrom[Embedding](embeddingInfo, []Option{With("num_embeddings", Int(int64(numEmbeddings))), With("embedding_dim", Int(int64(embeddingDim)))}, p, more)
@@ -30928,6 +31636,9 @@ func (e *Conv3d) bind(m *Model) {
 	*e = Conv3d{m, cloner[Conv3d]{m}}
 }
 
+// Conv3dIn makes a Conv3d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var Conv3dIn = makeOf[Conv3dParams]("Conv3d")
+
 // NewConv3d makes a Conv3d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewConv3d(inChannels Value, outChannels Value, kernelSize Value, p Conv3dParams, more ...Option) (*Conv3d, error) {
 	return newFrom[Conv3d](conv3dInfo, []Option{With("in_channels", inChannels), With("out_channels", outChannels), With("kernel_size", kernelSize)}, p, more)
@@ -30957,6 +31668,9 @@ type ConvTranspose2dParams struct {
 func (e *ConvTranspose2d) bind(m *Model) {
 	*e = ConvTranspose2d{m, cloner[ConvTranspose2d]{m}}
 }
+
+// ConvTranspose2dIn makes a ConvTranspose2d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ConvTranspose2dIn = makeOf[ConvTranspose2dParams]("ConvTranspose2d")
 
 // NewConvTranspose2d makes a ConvTranspose2d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewConvTranspose2d(inChannels Value, outChannels Value, kernelSize Value, p ConvTranspose2dParams, more ...Option) (*ConvTranspose2d, error) {
@@ -30988,6 +31702,9 @@ func (e *ConvTranspose3d) bind(m *Model) {
 	*e = ConvTranspose3d{m, cloner[ConvTranspose3d]{m}}
 }
 
+// ConvTranspose3dIn makes a ConvTranspose3d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ConvTranspose3dIn = makeOf[ConvTranspose3dParams]("ConvTranspose3d")
+
 // NewConvTranspose3d makes a ConvTranspose3d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewConvTranspose3d(inChannels Value, outChannels Value, kernelSize Value, p ConvTranspose3dParams, more ...Option) (*ConvTranspose3d, error) {
 	return newFrom[ConvTranspose3d](convTranspose3dInfo, []Option{With("in_channels", inChannels), With("out_channels", outChannels), With("kernel_size", kernelSize)}, p, more)
@@ -31016,6 +31733,9 @@ func (e *Upsample) bind(m *Model) {
 	*e = Upsample{m, cloner[Upsample]{m}}
 }
 
+// UpsampleIn makes a Upsample in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var UpsampleIn = makeOf[UpsampleParams]("Upsample")
+
 var NewUpsample = newOf[Upsample, UpsampleParams](upsampleInfo)
 var RestoreUpsample = restoreOf[Upsample](upsampleInfo)
 
@@ -31038,6 +31758,9 @@ type AFNO2DParams struct {
 func (e *AFNO2D) bind(m *Model) {
 	*e = AFNO2D{m, cloner[AFNO2D]{m}}
 }
+
+// AFNO2DIn makes a AFNO2D in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AFNO2DIn = makeOf[AFNO2DParams]("AFNO2D")
 
 // NewAFNO2D makes a AFNO2D from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAFNO2D(hiddenSize Value, p AFNO2DParams, more ...Option) (*AFNO2D, error) {
@@ -31078,6 +31801,9 @@ type LayerNormBackwardTensorArgs struct {
 func (e *LayerNorm) bind(m *Model) {
 	*e = LayerNorm{m, cloner[LayerNorm]{m}}
 }
+
+// LayerNormIn makes a LayerNorm in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LayerNormIn = makeOf[LayerNormParams]("LayerNorm")
 
 // NewLayerNorm makes a LayerNorm from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLayerNorm(normalizedShape Value, p LayerNormParams, more ...Option) (*LayerNorm, error) {
@@ -31279,6 +32005,9 @@ type SGDJoinArgs struct {
 func (e *SGD) bind(m *Model) {
 	*e = SGD{m, cloner[SGD]{m}}
 }
+
+// SGDIn makes a SGD in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SGDIn = makeOf[SGDParams]("SGD")
 
 // NewSGD makes a SGD from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSGD(paramsArg []Array, p SGDParams, more ...Option) (*SGD, error) {
@@ -32008,6 +32737,9 @@ func (e *Adam) bind(m *Model) {
 	*e = Adam{m, cloner[Adam]{m}}
 }
 
+// AdamIn makes a Adam in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AdamIn = makeOf[AdamParams]("Adam")
+
 // NewAdam makes a Adam from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAdam(paramsArg []Array, p AdamParams, more ...Option) (*Adam, error) {
 	o_, err_ := givenOptions(p, more)
@@ -32734,6 +33466,9 @@ func (e *AdamW) bind(m *Model) {
 	*e = AdamW{m, cloner[AdamW]{m}}
 }
 
+// AdamWIn makes a AdamW in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AdamWIn = makeOf[AdamWParams]("AdamW")
+
 // NewAdamW makes a AdamW from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAdamW(paramsArg []Array, p AdamWParams, more ...Option) (*AdamW, error) {
 	o_, err_ := givenOptions(p, more)
@@ -33449,6 +34184,9 @@ func (e *RMSprop) bind(m *Model) {
 	*e = RMSprop{m, cloner[RMSprop]{m}}
 }
 
+// RMSpropIn makes a RMSprop in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RMSpropIn = makeOf[RMSpropParams]("RMSprop")
+
 // NewRMSprop makes a RMSprop from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRMSprop(paramsArg []Array, p RMSpropParams, more ...Option) (*RMSprop, error) {
 	o_, err_ := givenOptions(p, more)
@@ -33881,6 +34619,9 @@ func (e *Adagrad) bind(m *Model) {
 	*e = Adagrad{m, cloner[Adagrad]{m}}
 }
 
+// AdagradIn makes a Adagrad in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AdagradIn = makeOf[AdagradParams]("Adagrad")
+
 // NewAdagrad makes a Adagrad from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAdagrad(paramsArg []Array, p AdagradParams, more ...Option) (*Adagrad, error) {
 	o_, err_ := givenOptions(p, more)
@@ -34303,6 +35044,9 @@ type LionJoinArgs struct {
 func (e *Lion) bind(m *Model) {
 	*e = Lion{m, cloner[Lion]{m}}
 }
+
+// LionIn makes a Lion in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LionIn = makeOf[LionParams]("Lion")
 
 // NewLion makes a Lion from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLion(paramsArg []Array, p LionParams, more ...Option) (*Lion, error) {
@@ -34732,6 +35476,9 @@ type AdafactorJoinArgs struct {
 func (e *Adafactor) bind(m *Model) {
 	*e = Adafactor{m, cloner[Adafactor]{m}}
 }
+
+// AdafactorIn makes a Adafactor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AdafactorIn = makeOf[AdafactorParams]("Adafactor")
 
 // NewAdafactor makes a Adafactor from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAdafactor(paramsArg []Array, p AdafactorParams, more ...Option) (*Adafactor, error) {
@@ -35177,6 +35924,9 @@ func (e *LAMB) bind(m *Model) {
 	*e = LAMB{m, cloner[LAMB]{m}}
 }
 
+// LAMBIn makes a LAMB in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LAMBIn = makeOf[LAMBParams]("LAMB")
+
 // NewLAMB makes a LAMB from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLAMB(paramsArg []Array, p LAMBParams, more ...Option) (*LAMB, error) {
 	o_, err_ := givenOptions(p, more)
@@ -35621,6 +36371,9 @@ func (e *Adamax) bind(m *Model) {
 	*e = Adamax{m, cloner[Adamax]{m}}
 }
 
+// AdamaxIn makes a Adamax in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AdamaxIn = makeOf[AdamaxParams]("Adamax")
+
 // NewAdamax makes a Adamax from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAdamax(paramsArg []Array, p AdamaxParams, more ...Option) (*Adamax, error) {
 	o_, err_ := givenOptions(p, more)
@@ -36046,6 +36799,9 @@ func (e *NAdam) bind(m *Model) {
 	*e = NAdam{m, cloner[NAdam]{m}}
 }
 
+// NAdamIn makes a NAdam in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var NAdamIn = makeOf[NAdamParams]("NAdam")
+
 // NewNAdam makes a NAdam from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewNAdam(paramsArg []Array, p NAdamParams, more ...Option) (*NAdam, error) {
 	o_, err_ := givenOptions(p, more)
@@ -36451,6 +37207,9 @@ func (e *GradScaler) bind(m *Model) {
 	*e = GradScaler{m, cloner[GradScaler]{m}}
 }
 
+// GradScalerIn makes a GradScaler in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GradScalerIn = makeOf[GradScalerParams]("GradScaler")
+
 var NewGradScaler = newOf[GradScaler, GradScalerParams](gradScalerInfo)
 var RestoreGradScaler = restoreOf[GradScaler](gradScalerInfo)
 
@@ -36818,6 +37577,9 @@ func (e *ParamGroup) bind(m *Model) {
 	*e = ParamGroup{m, cloner[ParamGroup]{m}}
 }
 
+// ParamGroupIn makes a ParamGroup in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ParamGroupIn = makeOf[ParamGroupParams]("ParamGroup")
+
 var NewParamGroup = newOf[ParamGroup, ParamGroupParams](paramGroupInfo)
 var RestoreParamGroup = restoreOf[ParamGroup](paramGroupInfo)
 
@@ -36853,6 +37615,9 @@ type StepLRLrsArgs struct {
 func (e *StepLR) bind(m *Model) {
 	*e = StepLR{m, cloner[StepLR]{m}}
 }
+
+// StepLRIn makes a StepLR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var StepLRIn = makeOf[StepLRParams]("StepLR")
 
 // NewStepLR makes a StepLR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewStepLR(optimizer Estimator, stepSize int, p StepLRParams, more ...Option) (*StepLR, error) {
@@ -37048,6 +37813,9 @@ type ExponentialLRLrsArgs struct {
 func (e *ExponentialLR) bind(m *Model) {
 	*e = ExponentialLR{m, cloner[ExponentialLR]{m}}
 }
+
+// ExponentialLRIn makes a ExponentialLR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ExponentialLRIn = makeOf[ExponentialLRParams]("ExponentialLR")
 
 // NewExponentialLR makes a ExponentialLR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewExponentialLR(optimizer Estimator, gamma float64, p ExponentialLRParams, more ...Option) (*ExponentialLR, error) {
@@ -37251,6 +38019,9 @@ type OneCycleLRLrsArgs struct {
 func (e *OneCycleLR) bind(m *Model) {
 	*e = OneCycleLR{m, cloner[OneCycleLR]{m}}
 }
+
+// OneCycleLRIn makes a OneCycleLR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var OneCycleLRIn = makeOf[OneCycleLRParams]("OneCycleLR")
 
 // NewOneCycleLR makes a OneCycleLR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOneCycleLR(optimizer Estimator, maxLr float64, p OneCycleLRParams, more ...Option) (*OneCycleLR, error) {
@@ -37475,6 +38246,9 @@ func (e *ConstantWithWarmupLR) bind(m *Model) {
 	*e = ConstantWithWarmupLR{m, cloner[ConstantWithWarmupLR]{m}}
 }
 
+// ConstantWithWarmupLRIn makes a ConstantWithWarmupLR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ConstantWithWarmupLRIn = makeOf[ConstantWithWarmupLRParams]("ConstantWithWarmupLR")
+
 // NewConstantWithWarmupLR makes a ConstantWithWarmupLR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewConstantWithWarmupLR(optimizer Estimator, p ConstantWithWarmupLRParams, more ...Option) (*ConstantWithWarmupLR, error) {
 	return newFrom[ConstantWithWarmupLR](constantWithWarmupLRInfo, []Option{With("optimizer", Nested(optimizer))}, p, more)
@@ -37668,6 +38442,9 @@ type WarmupLinearLRLrsArgs struct {
 func (e *WarmupLinearLR) bind(m *Model) {
 	*e = WarmupLinearLR{m, cloner[WarmupLinearLR]{m}}
 }
+
+// WarmupLinearLRIn makes a WarmupLinearLR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var WarmupLinearLRIn = makeOf[WarmupLinearLRParams]("WarmupLinearLR")
 
 // NewWarmupLinearLR makes a WarmupLinearLR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewWarmupLinearLR(optimizer Estimator, p WarmupLinearLRParams, more ...Option) (*WarmupLinearLR, error) {
@@ -37866,6 +38643,9 @@ type WarmupCosineLRLrsArgs struct {
 func (e *WarmupCosineLR) bind(m *Model) {
 	*e = WarmupCosineLR{m, cloner[WarmupCosineLR]{m}}
 }
+
+// WarmupCosineLRIn makes a WarmupCosineLR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var WarmupCosineLRIn = makeOf[WarmupCosineLRParams]("WarmupCosineLR")
 
 // NewWarmupCosineLR makes a WarmupCosineLR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewWarmupCosineLR(optimizer Estimator, p WarmupCosineLRParams, more ...Option) (*WarmupCosineLR, error) {
@@ -38135,6 +38915,9 @@ type SCVISaveArgs struct {
 func (e *SCVI) bind(m *Model) {
 	*e = SCVI{m, cloner[SCVI]{m}, fitTransformerX[*Matrix[float32]]{m, sCVIFitTransformMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// SCVIIn makes a SCVI in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SCVIIn = makeOf[SCVIParams]("SCVI")
 
 var NewSCVI = newOf[SCVI, SCVIParams](sCVIInfo)
 var RestoreSCVI = restoreOf[SCVI](sCVIInfo)
@@ -38862,7 +39645,8 @@ type SequentialTrainStepsArgs struct {
 	LogicalShards Opt[int]   `ml:"logical_shards"` // As train_step. Default: None.
 }
 type SequentialLossAndGradsArgs struct {
-	Seed Opt[Value] `ml:"seed"` // As train_step. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+	Seed      Opt[Value] `ml:"seed"`       // As train_step. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+	InputGrad Opt[bool]  `ml:"input_grad"` // Also return the gradient of the loss with respect to X, in X's shape and the model's dtype. Default: False.
 }
 type SequentialCheckArgs struct {
 	Method Opt[string] `ml:"method"` // The method to check, for example 'predict' or 'predict_proba'. Default: predict. Default: None.
@@ -38921,6 +39705,9 @@ type SequentialSlidingWindowInferenceArgs struct {
 func (e *Sequential) bind(m *Model) {
 	*e = Sequential{m, cloner[Sequential]{m}, predictor[Array]{m, sequentialPredictMethod}, probaPredictor[Array]{m, sequentialPredictProbaMethod}, classesAttr{m}, fitLoopAttr{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}, nOutputsScalar[int64]{m}}
 }
+
+// SequentialIn makes a Sequential in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SequentialIn = makeOf[SequentialParams]("Sequential")
 
 var NewSequential = newOf[Sequential, SequentialParams](sequentialInfo)
 var NewSequentialOf = newItemsOf[Sequential, SequentialParams](sequentialInfo, "layers")
@@ -40574,6 +41361,7 @@ var sequentialLossAndGradsMethod = &methodInfo{name: "loss_and_grads", op: opTra
 
 // LossAndGrads: The loss of one batch `X`, `y` and the gradient of every parameter (in `params_`
 // order, in the model's dtype), without changing the parameters; `apply_gradients` applies them.
+// With `input_grad=True` it also returns the gradient of the loss with respect to `X`.
 //
 // Arrays:
 //   - X: The batch's inputs, (n_samples, ...) in the model's input layout.
@@ -40585,16 +41373,20 @@ var sequentialLossAndGradsMethod = &methodInfo{name: "loss_and_grads", op: opTra
 // Keyword options (Keyword(name, value)):
 //   - seed: As train_step. Also takes a `RandomStream`: each call draws its next seed from the
 //     stream, so repeated calls differ in a reproducible sequence (default 0).
+//   - input_grad: Also return the gradient of the loss with respect to X, in X's shape and the
+//     model's dtype (default False).
 //
 // Outputs:
 //   - loss: The batch's loss.
 //   - grads: The gradient of every parameter, in params_ order, in the model's dtype (float32,
 //     float64 or float16).
+//   - input_grad: With input_grad=True: the gradient of the loss with respect to X, in X's shape
+//     and the model's dtype.
 //
-// LossAndGrads runs the Python method loss_and_grads (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SequentialLossAndGradsArgs{...}), or Arg(name, v) by name; its outputs (loss (scalar), grads (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+// LossAndGrads runs the Python method loss_and_grads (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SequentialLossAndGradsArgs{...}), or Arg(name, v) by name; its outputs (loss (scalar), grads (data), input_grad (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
 func (e *Sequential) LossAndGrads(x Array, y Array, lengths Array, targetLengths Array, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{x, y, lengths, targetLengths}, []string(nil)
-	return modelOf(e).callAdmit(sequentialLossAndGradsMethod, arrs_, keys_, []admitOut{{kind: "scalar"}, {kind: "data"}}, opts)
+	return modelOf(e).callAdmit(sequentialLossAndGradsMethod, arrs_, keys_, []admitOut{{kind: "scalar"}, {kind: "data"}, {kind: "data"}}, opts)
 }
 
 var sequentialApplyGradientsMethod = &methodInfo{name: "apply_gradients", op: opTransform, fitOutput: 0, query: 110, takesY: false, noX: true, result: false}
@@ -41604,7 +42396,9 @@ type SessionCustomOpArgs struct {
 	Outputs Opt[int]       `ml:"outputs"` // How many leading forward outputs are the operation's results, from 1 to the forward's output count; None: all of them. Default: None.
 }
 type SessionFunctionArgs struct {
-	Inputs Opt[[]int64] `ml:"inputs"` // The tensors the arguments name, tensors of this session; none for a function of numbers only (a filter design). Default: None.
+	Positional Opt[Value]   `ml:"positional"` // The function's arguments by position, in the reference's order: a tensor of this session where the function takes an array (a list of tensors where it takes several arrays, a sparse tensor where it takes a sparse matrix), numbers, texts, lists and mappings as they are, and an object of the library (a UserObjective over a saved program) as itself. Numbers given for an array are that array. For an estimator's method or attribute the estimator comes first. An array of the caller's own is an entry of `arrays`, named here by its place. None when no argument is given by position. Default: None.
+	Arguments  Opt[Value]   `ml:"arguments"`  // The function's arguments by the reference's names, their values as `positional`'s. A name the function does not take is refused, naming the ones it does. A table is {'@table': {'age': tensor, 'height': tensor}}, its columns by name; {'@table': ['age', 'height'], '@input': tensor} is a matrix whose columns have names. An estimator that function_value gave as whole numbers is made again with the one argument '@state', those numbers. Default: None.
+	Inputs     Opt[[]int64] `ml:"inputs"`     // The tensors that arguments given as JSON text name by {'@input': i}; none otherwise. Default: None.
 }
 type SessionFunctionReportArgs struct {
 	Fields Opt[Value] `ml:"fields"` // The members of each call's record to answer, by name (for example ['function', 'copies']); None answers every member. Default: None.
@@ -45812,77 +46606,31 @@ func (e *Session) Custom(op int, inputs []int64, opts ...CallOption) (*AdmitResu
 
 var sessionFunctionMethod = &methodInfo{name: "function", op: opPredict, fitOutput: 0, query: 1263, takesY: false, noX: true, result: false, args: argsOf[SessionFunctionArgs]}
 
-// Function: Call a function of the library on tensors of this session and get its outputs as
-// tensors: `function` is the function's path as its reference library names it ('signal.sosfilt',
-// 'fft.rfft', 'stats.ttest_1samp'), `arguments` its arguments by name, and `inputs` the tensors the
-// arguments name. The call is the function's own: the same answer, bit for bit, as calling the
-// function on the same arrays. Functions chain with each other and with the session's operations: a
-// later function is given an earlier function's output in the function's own width (float64, int64,
-// complex128), with no copy between them, while a session operation reads it as a float32 tensor
-// (integers as an ids tensor, complex values with a last axis of 2). In an inference session the
-// call is captured, saved and replayed like every operation, so a Program holds it. In a recording
-// session backward goes through a function that has a derivative rule: the elementwise functions of
-// special with respect to their real argument, special.logsumexp, special.softmax and
-// special.log_softmax, and logpdf, pdf, cdf, logcdf, sf and logsf of the continuous distributions
-// of stats with respect to x, loc, scale and the shape parameters whose derivative has a closed
-// form, the matrix functions of linalg (solve, inv, det, slogdet, cholesky, eigh, eigvalsh, svd,
-// svdvals, lstsq, norm), the transforms of fft, the filters of signal (lfilter, sosfilt, convolve,
-// correlate, fftconvolve, oaconvolve) and the summary statistics of stats (tmean, tvar, tstd, tsem,
-// sem, zscore, moment, skew, kurtosis, variation, gmean, hmean, pmean, describe), and the solvers:
-// the solution of optimize.root, optimize.minimize and optimize.least_squares with respect to args
-// (the implicit function theorem at the solution, on the free variables where bounds are given and,
-// for minimize, on the active constraints: the constraints array, eq_constraint, ineq_constraint, a
-// NonlinearConstraint), the parameters optimize.curve_fit answers with respect to xdata, ydata and
-// sigma, and the states of integrate.solve_ivp by 'RK45', 'RK23' and 'DOP853' with respect to y0,
-// args and t_span: the derivative of the steps the solver took (with t_eval, call it with
-// dense_output=True; the states at the requested times are differentiated through each step's
-// interpolant, with respect to y0 and args). Where the derivative does not exist at the numbers
-// given (the eigenvectors of equal eigenvalues, the deviation of a constant sample, a solve that
-// did not converge or whose system is singular at the solution, a variable held on a bound or a
-// constraint at its limit that does not press) it raises, saying so; so does a backward through
-// solve_ivp's implicit methods ('Radau', 'BDF', 'LSODA'), whose steps the solve does not answer.
-// Through any other function, and with respect to any other argument, it raises, naming the
-// function, before any gradient changes, unless the function was given detached tensors. Example: y
-// = s.function('signal.sosfilt', {'sos': {'@input': 0}, 'x': {'@input': 1}}, sos, x)[0]. Returns
-// the outputs that are arrays of numbers, in the function's order.
-//
-// Keyword options (Keyword(name, value)):
-//   - function: The function's path, as the reference library names it: 'signal.butter',
-//     'fft.rfft', 'optimize.curve_fit' (required).
-//   - arguments: The function's arguments, a mapping of each argument's name to its value: None, a
-//     bool, a number, a string, or a list of numbers or of strings; {'@input': i} for an array
-//     argument, naming tensor i of `inputs`; {'@value': i} for an argument the function takes as
-//     numbers (SciPy's args of optimize.root and optimize.least_squares), whose value is then
-//     tensor i's numbers; {'@input': [i, j, k]} for an argument that is a list of arrays;
-//     {'@sparse': 'csr', 'data': {'@input': i}, 'indices': {'@input': j}, 'indptr': {'@input': k},
-//     'shape': [rows, columns]} for a sparse matrix ('csc' the same; 'coo' with data, row and col;
-//     'shape' may be {'@input': m}); {'@text': ['a', 'b']} for an array of texts, and {'@input': i,
-//     '@text': name} for the text output `name` of the call that made tensor i; {'@make':
-//     'UserObjective', 'program': path} for an argument that is an object of the library, made once
-//     from the other members. None when the function takes none. (In C, its JSON text.) (required).
-//   - inputs: The tensors the arguments name, tensors of this session; none for a function of
-//     numbers only (a filter design) (default None).
-//
-// Outputs:
-//   - outputs: The function's outputs that are arrays of numbers in this call, new tensors of this
-//     session in the function's order (an output with no element, such as the peaks of a signal
-//     that has none, is a tensor of length 0, which numpy, function_value, shape and a later
-//     function take; a sparse matrix is four tensors, its data, indices, indptr and shape, and a
-//     list one tensor an item; an output that is text, an object or absent is left out;
-//     function_report lists every output).
-//
-// Function runs the Python method function (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionFunctionArgs{...}), or Arg(name, v) by name; its outputs (outputs (tensors)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *Session) Function(functionArg string, arguments Value, opts ...CallOption) (*AdmitResult, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(sessionFunctionMethod, arrs_, keys_, []admitOut{{kind: "tensors"}}, append([]CallOption{Keyword("function", Str(functionArg)), Keyword("arguments", arguments)}, opts...))
+// functionsOf is the session as the package's functions call it (runtime_session.go).
+func functionsOf(e *Session) *sessionOf {
+	return &sessionOf{modelOf(e), sessionFunctionMethod, []admitOut{{kind: "tensors"}, {kind: "data"}, {kind: "int"}, {kind: "data"}, {kind: "int"}}}
+}
+
+// inSession is the session as an estimator made in it (PCAIn) calls it.
+func (e *Session) inSession() *sessionOf { return functionsOf(e) }
+
+// TensorOf is the tensor id of this session where a function of the package takes an Array: the function
+// runs in the session, and answers its tensors.
+func (e *Session) TensorOf(id int64) SessionTensor { return SessionTensor{functionsOf(e), id} }
+
+// InSession makes a call of any function one of session e, for a call that is given no tensor of it
+// (SignalButter, whose answer the next function takes).
+func InSession(e *Session) Option {
+	return Option{dstOf: "session", dst: SessionTensor{functionsOf(e), 0}}
 }
 
 var sessionFunctionValueMethod = &methodInfo{name: "function_value", op: opPredict, fitOutput: 0, query: 1264, takesY: false, noX: true, result: false}
 
 // FunctionValue: The values of tensor `h` in the width the function that made it answered them in:
 // a function's float64, int64 or complex128 output exactly as the function returned it (the
-// session's operations read the same output as float32). For a tensor no function made, its values
-// as numpy(h).
+// session's operations read the same output as float32). For the state of an estimator, the saved
+// state as whole numbers, which function takes as '@state' in any session or language. For a tensor
+// no function made, its values as numpy(h).
 //
 // Keyword options (Keyword(name, value)):
 //   - h: The tensor, a tensor of this session (required).
@@ -45905,7 +46653,7 @@ func (e *Session) FunctionValue(h int64, opts ...CallOption) (Array, error) {
 
 var sessionFunctionReportMethod = &methodInfo{name: "function_report", op: opPredict, fitOutput: 0, query: 1265, takesY: false, noX: true, result: false, args: argsOf[SessionFunctionReportArgs]}
 
-// FunctionReport: What each function called with `function` since the session's graph was last
+// FunctionReport: What each function of the library called in this session since its graph was last
 // reset did (`reset` clears the list), with the functions of the last program run: where it ran,
 // how each input reached it and how each output became a tensor.
 //
@@ -45916,13 +46664,14 @@ var sessionFunctionReportMethod = &methodInfo{name: "function_report", op: opPre
 // Outputs:
 //   - report: A JSON list with one object per function call, in order: function (its path), ran
 //     ('cpu' or 'gpu'), why (the reason a call asked of a GPU library ran on the CPU, else empty),
-//     copies (conversions made to give session operations a float32 tensor), uploads and downloads
-//     (copies to and from the device), inputs (per array argument its name and 'from': 'field' the
-//     earlier function's own values with no copy, 'tensor' the tensor's own values with no copy,
-//     'download' one copy from the device), outputs (per output its name, 'as': 'alias' the same
-//     memory, 'upload' one copy to the device, 'cast' one conversion, 'field' kept only as the
-//     function answered it, nothing copied because no session operation has read it, 'none' not a
-//     tensor; its dtype code and, for text, its value) and notices (the call's warnings).
+//     copies (conversions made to give session operations a float32 tensor, and one for each tensor
+//     whose numbers were read as an argument's value), uploads and downloads (copies to and from
+//     the device), inputs (per array argument its name and 'from': 'field' the earlier function's
+//     own values with no copy, 'tensor' the tensor's own values with no copy, 'download' one copy
+//     from the device), outputs (per output its name, 'as': 'alias' the same memory, 'upload' one
+//     copy to the device, 'cast' one conversion, 'field' kept only as the function answered it,
+//     nothing copied because no session operation has read it, 'none' not a tensor; its dtype code
+//     and, for text, its value) and notices (the call's warnings).
 //
 // FunctionReport runs the Python method function_report (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionFunctionReportArgs{...}), or Arg(name, v) by name; it returns report (data).
 func (e *Session) FunctionReport(opts ...CallOption) (Array, error) {
@@ -48750,6 +49499,9 @@ func (e *Program) bind(m *Model) {
 	*e = Program{m, cloner[Program]{m}, nIterScalar[int64]{m}}
 }
 
+// ProgramIn makes a Program in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ProgramIn = makePlainOf("Program")
+
 var NewProgram = newPlainOf[Program](programInfo)
 var RestoreProgram = restoreOf[Program](programInfo)
 
@@ -49525,6 +50277,9 @@ func (e *ImportedProgram) bind(m *Model) {
 	*e = ImportedProgram{m, cloner[ImportedProgram]{m}, nIterScalar[int64]{m}}
 }
 
+// ImportedProgramIn makes a ImportedProgram in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ImportedProgramIn = makePlainOf("ImportedProgram")
+
 var NewImportedProgram = newPlainOf[ImportedProgram](importedProgramInfo)
 var RestoreImportedProgram = restoreOf[ImportedProgram](importedProgramInfo)
 
@@ -50235,6 +50990,9 @@ func (e *GraphIR) bind(m *Model) {
 	*e = GraphIR{m, cloner[GraphIR]{m}}
 }
 
+// GraphIRIn makes a GraphIR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GraphIRIn = makePlainOf("GraphIR")
+
 var NewGraphIR = newPlainOf[GraphIR](graphIRInfo)
 var RestoreGraphIR = restoreOf[GraphIR](graphIRInfo)
 
@@ -50310,6 +51068,9 @@ type DistributedProgramJoinArgs struct {
 func (e *DistributedProgram) bind(m *Model) {
 	*e = DistributedProgram{m, cloner[DistributedProgram]{m}}
 }
+
+// DistributedProgramIn makes a DistributedProgram in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DistributedProgramIn = makePlainOf("DistributedProgram")
 
 var NewDistributedProgram = newPlainOf[DistributedProgram](distributedProgramInfo)
 var RestoreDistributedProgram = restoreOf[DistributedProgram](distributedProgramInfo)
@@ -50591,6 +51352,9 @@ func (e *PartitionedProgram) bind(m *Model) {
 	*e = PartitionedProgram{m, cloner[PartitionedProgram]{m}}
 }
 
+// PartitionedProgramIn makes a PartitionedProgram in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PartitionedProgramIn = makePlainOf("PartitionedProgram")
+
 var NewPartitionedProgram = newPlainOf[PartitionedProgram](partitionedProgramInfo)
 var RestorePartitionedProgram = restoreOf[PartitionedProgram](partitionedProgramInfo)
 
@@ -50857,6 +51621,9 @@ func (e *BatchSource) bind(m *Model) {
 	*e = BatchSource{m, cloner[BatchSource]{m}}
 }
 
+// BatchSourceIn makes a BatchSource in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BatchSourceIn = makeOf[BatchSourceParams]("BatchSource")
+
 // NewBatchSource makes a BatchSource from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBatchSource(path string, batchSize int, p BatchSourceParams, more ...Option) (*BatchSource, error) {
 	return newFrom[BatchSource](batchSourceInfo, []Option{With("path", Str(path)), With("batch_size", Int(int64(batchSize)))}, p, more)
@@ -50976,6 +51743,9 @@ func (e *OrthogonalMatchingPursuit) bind(m *Model) {
 	*e = OrthogonalMatchingPursuit{m, cloner[OrthogonalMatchingPursuit]{m}, predictor[*Matrix[float32]]{m, orthogonalMatchingPursuitPredictMethod}, scorerXY{m, orthogonalMatchingPursuitScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// OrthogonalMatchingPursuitIn makes a OrthogonalMatchingPursuit in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var OrthogonalMatchingPursuitIn = makeOf[OrthogonalMatchingPursuitParams]("OrthogonalMatchingPursuit")
+
 var NewOrthogonalMatchingPursuit = newOf[OrthogonalMatchingPursuit, OrthogonalMatchingPursuitParams](orthogonalMatchingPursuitInfo)
 var RestoreOrthogonalMatchingPursuit = restoreOf[OrthogonalMatchingPursuit](orthogonalMatchingPursuitInfo)
 var LoadOrthogonalMatchingPursuit = loadOf[OrthogonalMatchingPursuit](orthogonalMatchingPursuitInfo)
@@ -51033,6 +51803,9 @@ func (e *OrthogonalMatchingPursuitCV) bind(m *Model) {
 	*e = OrthogonalMatchingPursuitCV{m, cloner[OrthogonalMatchingPursuitCV]{m}, predictor[*Matrix[float32]]{m, orthogonalMatchingPursuitCVPredictMethod}, scorerXY{m, orthogonalMatchingPursuitCVScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// OrthogonalMatchingPursuitCVIn makes a OrthogonalMatchingPursuitCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var OrthogonalMatchingPursuitCVIn = makeOf[OrthogonalMatchingPursuitCVParams]("OrthogonalMatchingPursuitCV")
+
 var NewOrthogonalMatchingPursuitCV = newOf[OrthogonalMatchingPursuitCV, OrthogonalMatchingPursuitCVParams](orthogonalMatchingPursuitCVInfo)
 var RestoreOrthogonalMatchingPursuitCV = restoreOf[OrthogonalMatchingPursuitCV](orthogonalMatchingPursuitCVInfo)
 var LoadOrthogonalMatchingPursuitCV = loadOf[OrthogonalMatchingPursuitCV](orthogonalMatchingPursuitCVInfo)
@@ -51070,6 +51843,9 @@ type UserObjective struct {
 func (e *UserObjective) bind(m *Model) {
 	*e = UserObjective{m, cloner[UserObjective]{m}}
 }
+
+// UserObjectiveIn makes a UserObjective in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var UserObjectiveIn = makePlainOf("UserObjective")
 
 // NewUserObjective makes a UserObjective from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewUserObjective(program Value, more ...Option) (*UserObjective, error) {
@@ -51114,6 +51890,9 @@ type PipelineGetFeatureNamesOutArgs struct {
 func (e *Pipeline) bind(m *Model) {
 	*e = Pipeline{m, cloner[Pipeline]{m}, predictor[*Matrix[float32]]{m, pipelinePredictMethod}, probaPredictor[*Matrix[float64]]{m, pipelinePredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, pipelinePredictLogProbaMethod}, decider[*Matrix[float64]]{m, pipelineDecisionFunctionMethod}, scorerXY{m, pipelineScoreMethod}, sampleScorer[*Matrix[float64]]{m, pipelineScoreSamplesMethod}, transformer[*Matrix[float64]]{m, pipelineTransformMethod}, fitTransformerXY[Array]{m, pipelineFitTransformMethod}, fitPredictorXY[*Matrix[float32]]{m, pipelineFitPredictMethod}, inverseTransformer[*Matrix[float64]]{m, pipelineInverseTransformMethod}, namer{m, pipelineGetFeatureNamesOutMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// PipelineIn makes a Pipeline in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PipelineIn = makeOf[PipelineParams]("Pipeline")
 
 // NewPipeline makes a Pipeline from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPipeline(steps []ListItem, p PipelineParams, more ...Option) (*Pipeline, error) {
@@ -51189,6 +51968,9 @@ type PLSRegressionGetFeatureNamesOutArgs struct {
 func (e *PLSRegression) bind(m *Model) {
 	*e = PLSRegression{m, cloner[PLSRegression]{m}, predictor[*Matrix[float32]]{m, pLSRegressionPredictMethod}, scorerXY{m, pLSRegressionScoreMethod}, namer{m, pLSRegressionGetFeatureNamesOutMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// PLSRegressionIn makes a PLSRegression in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PLSRegressionIn = makeOf[PLSRegressionParams]("PLSRegression")
 
 var NewPLSRegression = newOf[PLSRegression, PLSRegressionParams](pLSRegressionInfo)
 var RestorePLSRegression = restoreOf[PLSRegression](pLSRegressionInfo)
@@ -51360,6 +52142,9 @@ func (e *PLSCanonical) bind(m *Model) {
 	*e = PLSCanonical{m, cloner[PLSCanonical]{m}, predictor[*Matrix[float32]]{m, pLSCanonicalPredictMethod}, scorerXY{m, pLSCanonicalScoreMethod}, namer{m, pLSCanonicalGetFeatureNamesOutMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// PLSCanonicalIn makes a PLSCanonical in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PLSCanonicalIn = makeOf[PLSCanonicalParams]("PLSCanonical")
+
 var NewPLSCanonical = newOf[PLSCanonical, PLSCanonicalParams](pLSCanonicalInfo)
 var RestorePLSCanonical = restoreOf[PLSCanonical](pLSCanonicalInfo)
 var LoadPLSCanonical = loadOf[PLSCanonical](pLSCanonicalInfo)
@@ -51524,6 +52309,9 @@ func (e *CCA) bind(m *Model) {
 	*e = CCA{m, cloner[CCA]{m}, predictor[*Matrix[float32]]{m, cCAPredictMethod}, scorerXY{m, cCAScoreMethod}, namer{m, cCAGetFeatureNamesOutMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// CCAIn makes a CCA in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CCAIn = makeOf[CCAParams]("CCA")
+
 var NewCCA = newOf[CCA, CCAParams](cCAInfo)
 var RestoreCCA = restoreOf[CCA](cCAInfo)
 var LoadCCA = loadOf[CCA](cCAInfo)
@@ -51674,6 +52462,9 @@ func (e *RobustScaler) bind(m *Model) {
 	*e = RobustScaler{m, cloner[RobustScaler]{m}, transformer[*Matrix[float32]]{m, robustScalerTransformMethod}, inverseTransformer[*Matrix[float32]]{m, robustScalerInverseTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, robustScalerFitTransformMethod}, namer{m, robustScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// RobustScalerIn makes a RobustScaler in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RobustScalerIn = makeOf[RobustScalerParams]("RobustScaler")
+
 var NewRobustScaler = newOf[RobustScaler, RobustScalerParams](robustScalerInfo)
 var RestoreRobustScaler = restoreOf[RobustScaler](robustScalerInfo)
 var LoadRobustScaler = loadOf[RobustScaler](robustScalerInfo)
@@ -51737,6 +52528,9 @@ type MaxAbsScalerGetFeatureNamesOutArgs struct {
 func (e *MaxAbsScaler) bind(m *Model) {
 	*e = MaxAbsScaler{m, cloner[MaxAbsScaler]{m}, transformer[*Matrix[float32]]{m, maxAbsScalerTransformMethod}, inverseTransformer[*Matrix[float32]]{m, maxAbsScalerInverseTransformMethod}, partialFitXY{m, maxAbsScalerPartialFitMethod}, fitTransformerXY[*Matrix[float32]]{m, maxAbsScalerFitTransformMethod}, namer{m, maxAbsScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// MaxAbsScalerIn makes a MaxAbsScaler in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MaxAbsScalerIn = makeOf[MaxAbsScalerParams]("MaxAbsScaler")
 
 var NewMaxAbsScaler = newOf[MaxAbsScaler, MaxAbsScalerParams](maxAbsScalerInfo)
 var RestoreMaxAbsScaler = restoreOf[MaxAbsScaler](maxAbsScalerInfo)
@@ -51808,6 +52602,9 @@ func (e *Binarizer) bind(m *Model) {
 	*e = Binarizer{m, cloner[Binarizer]{m}, transformer[*Matrix[float32]]{m, binarizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, binarizerFitTransformMethod}, namer{m, binarizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// BinarizerIn makes a Binarizer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BinarizerIn = makeOf[BinarizerParams]("Binarizer")
+
 var NewBinarizer = newOf[Binarizer, BinarizerParams](binarizerInfo)
 var RestoreBinarizer = restoreOf[Binarizer](binarizerInfo)
 var LoadBinarizer = loadOf[Binarizer](binarizerInfo)
@@ -51861,6 +52658,9 @@ func (e *Normalizer) bind(m *Model) {
 	*e = Normalizer{m, cloner[Normalizer]{m}, transformer[*Matrix[float32]]{m, normalizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, normalizerFitTransformMethod}, namer{m, normalizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// NormalizerIn makes a Normalizer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var NormalizerIn = makeOf[NormalizerParams]("Normalizer")
+
 var NewNormalizer = newOf[Normalizer, NormalizerParams](normalizerInfo)
 var RestoreNormalizer = restoreOf[Normalizer](normalizerInfo)
 var LoadNormalizer = loadOf[Normalizer](normalizerInfo)
@@ -51912,6 +52712,9 @@ type PolynomialFeaturesGetFeatureNamesOutArgs struct {
 func (e *PolynomialFeatures) bind(m *Model) {
 	*e = PolynomialFeatures{m, cloner[PolynomialFeatures]{m}, transformer[*Matrix[float32]]{m, polynomialFeaturesTransformMethod}, fitTransformerX[*Matrix[float32]]{m, polynomialFeaturesFitTransformMethod}, namer{m, polynomialFeaturesGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// PolynomialFeaturesIn makes a PolynomialFeatures in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PolynomialFeaturesIn = makeOf[PolynomialFeaturesParams]("PolynomialFeatures")
 
 var NewPolynomialFeatures = newOf[PolynomialFeatures, PolynomialFeaturesParams](polynomialFeaturesInfo)
 var RestorePolynomialFeatures = restoreOf[PolynomialFeatures](polynomialFeaturesInfo)
@@ -51977,6 +52780,9 @@ type QuantileTransformerGetFeatureNamesOutArgs struct {
 func (e *QuantileTransformer) bind(m *Model) {
 	*e = QuantileTransformer{m, cloner[QuantileTransformer]{m}, transformer[*Matrix[float32]]{m, quantileTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, quantileTransformerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, quantileTransformerInverseTransformMethod}, namer{m, quantileTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// QuantileTransformerIn makes a QuantileTransformer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var QuantileTransformerIn = makeOf[QuantileTransformerParams]("QuantileTransformer")
 
 var NewQuantileTransformer = newOf[QuantileTransformer, QuantileTransformerParams](quantileTransformerInfo)
 var RestoreQuantileTransformer = restoreOf[QuantileTransformer](quantileTransformerInfo)
@@ -52050,6 +52856,9 @@ type PowerTransformerGetFeatureNamesOutArgs struct {
 func (e *PowerTransformer) bind(m *Model) {
 	*e = PowerTransformer{m, cloner[PowerTransformer]{m}, transformer[*Matrix[float32]]{m, powerTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, powerTransformerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, powerTransformerInverseTransformMethod}, namer{m, powerTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// PowerTransformerIn makes a PowerTransformer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PowerTransformerIn = makeOf[PowerTransformerParams]("PowerTransformer")
 
 var NewPowerTransformer = newOf[PowerTransformer, PowerTransformerParams](powerTransformerInfo)
 var RestorePowerTransformer = restoreOf[PowerTransformer](powerTransformerInfo)
@@ -52132,6 +52941,9 @@ func (e *SimpleImputer) bind(m *Model) {
 	*e = SimpleImputer{m, cloner[SimpleImputer]{m}, transformer[*Matrix[float32]]{m, simpleImputerTransformMethod}, inverseTransformer[*Matrix[float32]]{m, simpleImputerInverseTransformMethod}, fitTransformerX[*Matrix[float32]]{m, simpleImputerFitTransformMethod}, namer{m, simpleImputerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// SimpleImputerIn makes a SimpleImputer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SimpleImputerIn = makeOf[SimpleImputerParams]("SimpleImputer")
+
 var NewSimpleImputer = newOf[SimpleImputer, SimpleImputerParams](simpleImputerInfo)
 var RestoreSimpleImputer = restoreOf[SimpleImputer](simpleImputerInfo)
 var LoadSimpleImputer = loadOf[SimpleImputer](simpleImputerInfo)
@@ -52205,6 +53017,9 @@ func (e *MissingIndicator) bind(m *Model) {
 	*e = MissingIndicator{m, cloner[MissingIndicator]{m}, transformer[*Matrix[float32]]{m, missingIndicatorTransformMethod}, fitTransformerX[*Matrix[float32]]{m, missingIndicatorFitTransformMethod}, namer{m, missingIndicatorGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// MissingIndicatorIn makes a MissingIndicator in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MissingIndicatorIn = makeOf[MissingIndicatorParams]("MissingIndicator")
+
 var NewMissingIndicator = newOf[MissingIndicator, MissingIndicatorParams](missingIndicatorInfo)
 var RestoreMissingIndicator = restoreOf[MissingIndicator](missingIndicatorInfo)
 var LoadMissingIndicator = loadOf[MissingIndicator](missingIndicatorInfo)
@@ -52265,6 +53080,9 @@ type KBinsDiscretizerGetFeatureNamesOutArgs struct {
 func (e *KBinsDiscretizer) bind(m *Model) {
 	*e = KBinsDiscretizer{m, cloner[KBinsDiscretizer]{m}, transformer[*Matrix[float32]]{m, kBinsDiscretizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, kBinsDiscretizerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, kBinsDiscretizerInverseTransformMethod}, namer{m, kBinsDiscretizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// KBinsDiscretizerIn makes a KBinsDiscretizer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KBinsDiscretizerIn = makeOf[KBinsDiscretizerParams]("KBinsDiscretizer")
 
 var NewKBinsDiscretizer = newOf[KBinsDiscretizer, KBinsDiscretizerParams](kBinsDiscretizerInfo)
 var RestoreKBinsDiscretizer = restoreOf[KBinsDiscretizer](kBinsDiscretizerInfo)
@@ -52333,6 +53151,9 @@ func (e *SplineTransformer) bind(m *Model) {
 	*e = SplineTransformer{m, cloner[SplineTransformer]{m}, transformer[*Matrix[float32]]{m, splineTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, splineTransformerFitTransformMethod}, namer{m, splineTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// SplineTransformerIn makes a SplineTransformer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SplineTransformerIn = makeOf[SplineTransformerParams]("SplineTransformer")
+
 var NewSplineTransformer = newOf[SplineTransformer, SplineTransformerParams](splineTransformerInfo)
 var RestoreSplineTransformer = restoreOf[SplineTransformer](splineTransformerInfo)
 var LoadSplineTransformer = loadOf[SplineTransformer](splineTransformerInfo)
@@ -52398,6 +53219,9 @@ type OrdinalEncoderGetFeatureNamesOutArgs struct {
 func (e *OrdinalEncoder) bind(m *Model) {
 	*e = OrdinalEncoder{m, cloner[OrdinalEncoder]{m}, transformer[*Matrix[float32]]{m, ordinalEncoderTransformMethod}, fitTransformerX[*Matrix[float32]]{m, ordinalEncoderFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, ordinalEncoderInverseTransformMethod}, namer{m, ordinalEncoderGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// OrdinalEncoderIn makes a OrdinalEncoder in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var OrdinalEncoderIn = makeOf[OrdinalEncoderParams]("OrdinalEncoder")
 
 var NewOrdinalEncoder = newOf[OrdinalEncoder, OrdinalEncoderParams](ordinalEncoderInfo)
 var RestoreOrdinalEncoder = restoreOf[OrdinalEncoder](ordinalEncoderInfo)
@@ -52476,6 +53300,9 @@ type OneHotEncoderGetFeatureNamesOutArgs struct {
 func (e *OneHotEncoder) bind(m *Model) {
 	*e = OneHotEncoder{m, cloner[OneHotEncoder]{m}, transformer[*Matrix[float32]]{m, oneHotEncoderTransformMethod}, fitTransformerX[Array]{m, oneHotEncoderFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, oneHotEncoderInverseTransformMethod}, namer{m, oneHotEncoderGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// OneHotEncoderIn makes a OneHotEncoder in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var OneHotEncoderIn = makeOf[OneHotEncoderParams]("OneHotEncoder")
 
 var NewOneHotEncoder = newOf[OneHotEncoder, OneHotEncoderParams](oneHotEncoderInfo)
 var RestoreOneHotEncoder = restoreOf[OneHotEncoder](oneHotEncoderInfo)
@@ -52556,6 +53383,9 @@ func (e *TargetEncoder) bind(m *Model) {
 	*e = TargetEncoder{m, cloner[TargetEncoder]{m}, transformer[*Matrix[float32]]{m, targetEncoderTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, targetEncoderFitTransformMethod}, namer{m, targetEncoderGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
 
+// TargetEncoderIn makes a TargetEncoder in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TargetEncoderIn = makeOf[TargetEncoderParams]("TargetEncoder")
+
 var NewTargetEncoder = newOf[TargetEncoder, TargetEncoderParams](targetEncoderInfo)
 var RestoreTargetEncoder = restoreOf[TargetEncoder](targetEncoderInfo)
 var LoadTargetEncoder = loadOf[TargetEncoder](targetEncoderInfo)
@@ -52625,6 +53455,9 @@ func (e *Log1pTransformer) bind(m *Model) {
 	*e = Log1pTransformer{m, cloner[Log1pTransformer]{m}, transformer[Array]{m, log1pTransformerTransformMethod}, fitTransformerX[Array]{m, log1pTransformerFitTransformMethod}, namer{m, log1pTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// Log1pTransformerIn makes a Log1pTransformer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var Log1pTransformerIn = makeOf[Log1pTransformerParams]("Log1pTransformer")
+
 var NewLog1pTransformer = newOf[Log1pTransformer, Log1pTransformerParams](log1pTransformerInfo)
 var RestoreLog1pTransformer = restoreOf[Log1pTransformer](log1pTransformerInfo)
 var LoadLog1pTransformer = loadOf[Log1pTransformer](log1pTransformerInfo)
@@ -52674,6 +53507,9 @@ type ArcsinhTransformerGetFeatureNamesOutArgs struct {
 func (e *ArcsinhTransformer) bind(m *Model) {
 	*e = ArcsinhTransformer{m, cloner[ArcsinhTransformer]{m}, transformer[Array]{m, arcsinhTransformerTransformMethod}, fitTransformerX[Array]{m, arcsinhTransformerFitTransformMethod}, inverseTransformer[Array]{m, arcsinhTransformerInverseTransformMethod}, namer{m, arcsinhTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// ArcsinhTransformerIn makes a ArcsinhTransformer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ArcsinhTransformerIn = makeOf[ArcsinhTransformerParams]("ArcsinhTransformer")
 
 var NewArcsinhTransformer = newOf[ArcsinhTransformer, ArcsinhTransformerParams](arcsinhTransformerInfo)
 var RestoreArcsinhTransformer = restoreOf[ArcsinhTransformer](arcsinhTransformerInfo)
@@ -52733,6 +53569,9 @@ func (e *FunctionTransformer) bind(m *Model) {
 	*e = FunctionTransformer{m, cloner[FunctionTransformer]{m}, transformer[*Matrix[float32]]{m, functionTransformerTransformMethod}, inverseTransformer[*Matrix[float32]]{m, functionTransformerInverseTransformMethod}, fitTransformerX[*Matrix[float32]]{m, functionTransformerFitTransformMethod}, namer{m, functionTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// FunctionTransformerIn makes a FunctionTransformer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var FunctionTransformerIn = makeOf[FunctionTransformerParams]("FunctionTransformer")
+
 var NewFunctionTransformer = newOf[FunctionTransformer, FunctionTransformerParams](functionTransformerInfo)
 var RestoreFunctionTransformer = restoreOf[FunctionTransformer](functionTransformerInfo)
 var LoadFunctionTransformer = loadOf[FunctionTransformer](functionTransformerInfo)
@@ -52785,6 +53624,9 @@ type TotalCountNormalizerGetFeatureNamesOutArgs struct {
 func (e *TotalCountNormalizer) bind(m *Model) {
 	*e = TotalCountNormalizer{m, cloner[TotalCountNormalizer]{m}, transformer[Array]{m, totalCountNormalizerTransformMethod}, fitTransformerX[Array]{m, totalCountNormalizerFitTransformMethod}, namer{m, totalCountNormalizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// TotalCountNormalizerIn makes a TotalCountNormalizer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TotalCountNormalizerIn = makeOf[TotalCountNormalizerParams]("TotalCountNormalizer")
 
 var NewTotalCountNormalizer = newOf[TotalCountNormalizer, TotalCountNormalizerParams](totalCountNormalizerInfo)
 var RestoreTotalCountNormalizer = restoreOf[TotalCountNormalizer](totalCountNormalizerInfo)
@@ -52846,6 +53688,9 @@ type ClippedStandardScalerGetFeatureNamesOutArgs struct {
 func (e *ClippedStandardScaler) bind(m *Model) {
 	*e = ClippedStandardScaler{m, cloner[ClippedStandardScaler]{m}, transformer[Array]{m, clippedStandardScalerTransformMethod}, fitTransformerX[Array]{m, clippedStandardScalerFitTransformMethod}, namer{m, clippedStandardScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, meanVector[float32]{m}}
 }
+
+// ClippedStandardScalerIn makes a ClippedStandardScaler in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ClippedStandardScalerIn = makeOf[ClippedStandardScalerParams]("ClippedStandardScaler")
 
 var NewClippedStandardScaler = newOf[ClippedStandardScaler, ClippedStandardScalerParams](clippedStandardScalerInfo)
 var RestoreClippedStandardScaler = restoreOf[ClippedStandardScaler](clippedStandardScalerInfo)
@@ -52915,6 +53760,9 @@ type RegressOutGetFeatureNamesOutArgs struct {
 func (e *RegressOut) bind(m *Model) {
 	*e = RegressOut{m, cloner[RegressOut]{m}, fitTransformerXY[*Matrix[float32]]{m, regressOutFitTransformMethod}, namer{m, regressOutGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, meanVector[float32]{m}, coefMatrix[float32]{m}}
 }
+
+// RegressOutIn makes a RegressOut in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RegressOutIn = makeOf[RegressOutParams]("RegressOut")
 
 var NewRegressOut = newOf[RegressOut, RegressOutParams](regressOutInfo)
 var RestoreRegressOut = restoreOf[RegressOut](regressOutInfo)
@@ -52992,6 +53840,9 @@ type HighlyVariableGenesGetFeatureNamesOutArgs struct {
 func (e *HighlyVariableGenes) bind(m *Model) {
 	*e = HighlyVariableGenes{m, cloner[HighlyVariableGenes]{m}, transformer[Array]{m, highlyVariableGenesTransformMethod}, fitTransformerXY[Array]{m, highlyVariableGenesFitTransformMethod}, namer{m, highlyVariableGenesGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// HighlyVariableGenesIn makes a HighlyVariableGenes in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HighlyVariableGenesIn = makeOf[HighlyVariableGenesParams]("HighlyVariableGenes")
 
 var NewHighlyVariableGenes = newOf[HighlyVariableGenes, HighlyVariableGenesParams](highlyVariableGenesInfo)
 var RestoreHighlyVariableGenes = restoreOf[HighlyVariableGenes](highlyVariableGenesInfo)
@@ -53078,6 +53929,9 @@ func (e *LabelEncoder) bind(m *Model) {
 	*e = LabelEncoder{m, cloner[LabelEncoder]{m}, classesAttr{m}}
 }
 
+// LabelEncoderIn makes a LabelEncoder in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LabelEncoderIn = makeOf[LabelEncoderParams]("LabelEncoder")
+
 var NewLabelEncoder = newOf[LabelEncoder, LabelEncoderParams](labelEncoderInfo)
 var RestoreLabelEncoder = restoreOf[LabelEncoder](labelEncoderInfo)
 var LoadLabelEncoder = loadOf[LabelEncoder](labelEncoderInfo)
@@ -53156,6 +54010,9 @@ func (e *LabelBinarizer) bind(m *Model) {
 	*e = LabelBinarizer{m, cloner[LabelBinarizer]{m}, inverseTransformer[Array]{m, labelBinarizerInverseTransformMethod}, classesAttr{m}}
 }
 
+// LabelBinarizerIn makes a LabelBinarizer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LabelBinarizerIn = makeOf[LabelBinarizerParams]("LabelBinarizer")
+
 var NewLabelBinarizer = newOf[LabelBinarizer, LabelBinarizerParams](labelBinarizerInfo)
 var RestoreLabelBinarizer = restoreOf[LabelBinarizer](labelBinarizerInfo)
 var LoadLabelBinarizer = loadOf[LabelBinarizer](labelBinarizerInfo)
@@ -53229,6 +54086,9 @@ type MultiLabelBinarizerParams struct {
 func (e *MultiLabelBinarizer) bind(m *Model) {
 	*e = MultiLabelBinarizer{m, cloner[MultiLabelBinarizer]{m}, classesAttr{m}}
 }
+
+// MultiLabelBinarizerIn makes a MultiLabelBinarizer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultiLabelBinarizerIn = makeOf[MultiLabelBinarizerParams]("MultiLabelBinarizer")
 
 var NewMultiLabelBinarizer = newOf[MultiLabelBinarizer, MultiLabelBinarizerParams](multiLabelBinarizerInfo)
 var RestoreMultiLabelBinarizer = restoreOf[MultiLabelBinarizer](multiLabelBinarizerInfo)
@@ -53318,6 +54178,9 @@ type ScrubletParams struct {
 func (e *Scrublet) bind(m *Model) {
 	*e = Scrublet{m, cloner[Scrublet]{m}, fitPredictorX[*Matrix[int32]]{m, scrubletFitPredictMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// ScrubletIn makes a Scrublet in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ScrubletIn = makeOf[ScrubletParams]("Scrublet")
 
 var NewScrublet = newOf[Scrublet, ScrubletParams](scrubletInfo)
 var RestoreScrublet = restoreOf[Scrublet](scrubletInfo)
@@ -53515,6 +54378,9 @@ type RandomStreamLognormalArgs struct {
 func (e *RandomStream) bind(m *Model) {
 	*e = RandomStream{m, cloner[RandomStream]{m}}
 }
+
+// RandomStreamIn makes a RandomStream in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RandomStreamIn = makeOf[RandomStreamParams]("RandomStream")
 
 var NewRandomStream = newOf[RandomStream, RandomStreamParams](randomStreamInfo)
 var RestoreRandomStream = restoreOf[RandomStream](randomStreamInfo)
@@ -54014,6 +54880,9 @@ func (e *Sobol) bind(m *Model) {
 	*e = Sobol{m, cloner[Sobol]{m}}
 }
 
+// SobolIn makes a Sobol in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SobolIn = makeOf[SobolParams]("Sobol")
+
 // NewSobol makes a Sobol from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSobol(d int, p SobolParams, more ...Option) (*Sobol, error) {
 	return newFrom[Sobol](sobolInfo, []Option{With("d", Int(int64(d)))}, p, more)
@@ -54117,6 +54986,9 @@ func (e *Halton) bind(m *Model) {
 	*e = Halton{m, cloner[Halton]{m}}
 }
 
+// HaltonIn makes a Halton in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HaltonIn = makeOf[HaltonParams]("Halton")
+
 // NewHalton makes a Halton from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewHalton(d int, p HaltonParams, more ...Option) (*Halton, error) {
 	return newFrom[Halton](haltonInfo, []Option{With("d", Int(int64(d)))}, p, more)
@@ -54213,6 +55085,9 @@ func (e *RANSACRegressor) bind(m *Model) {
 	*e = RANSACRegressor{m, cloner[RANSACRegressor]{m}, predictor[*Matrix[float32]]{m, rANSACRegressorPredictMethod}, scorerXY{m, rANSACRegressorScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// RANSACRegressorIn makes a RANSACRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RANSACRegressorIn = makeOf[RANSACRegressorParams]("RANSACRegressor")
+
 var NewRANSACRegressor = newOf[RANSACRegressor, RANSACRegressorParams](rANSACRegressorInfo)
 var RestoreRANSACRegressor = restoreOf[RANSACRegressor](rANSACRegressorInfo)
 var LoadRANSACRegressor = loadOf[RANSACRegressor](rANSACRegressorInfo)
@@ -54295,6 +55170,9 @@ func (e *TheilSenRegressor) bind(m *Model) {
 	*e = TheilSenRegressor{m, cloner[TheilSenRegressor]{m}, predictor[*Matrix[float32]]{m, theilSenRegressorPredictMethod}, scorerXY{m, theilSenRegressorScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// TheilSenRegressorIn makes a TheilSenRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TheilSenRegressorIn = makeOf[TheilSenRegressorParams]("TheilSenRegressor")
+
 var NewTheilSenRegressor = newOf[TheilSenRegressor, TheilSenRegressorParams](theilSenRegressorInfo)
 var RestoreTheilSenRegressor = restoreOf[TheilSenRegressor](theilSenRegressorInfo)
 var LoadTheilSenRegressor = loadOf[TheilSenRegressor](theilSenRegressorInfo)
@@ -54366,6 +55244,9 @@ type StandardScalerGetFeatureNamesOutArgs struct {
 func (e *StandardScaler) bind(m *Model) {
 	*e = StandardScaler{m, cloner[StandardScaler]{m}, transformer[*Matrix[float32]]{m, standardScalerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, standardScalerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, standardScalerInverseTransformMethod}, partialFitX{m, standardScalerPartialFitMethod}, namer{m, standardScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, meanVector[float32]{m}}
 }
+
+// StandardScalerIn makes a StandardScaler in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var StandardScalerIn = makeOf[StandardScalerParams]("StandardScaler")
 
 var NewStandardScaler = newOf[StandardScaler, StandardScalerParams](standardScalerInfo)
 var RestoreStandardScaler = restoreOf[StandardScaler](standardScalerInfo)
@@ -54439,6 +55320,9 @@ type MinMaxScalerGetFeatureNamesOutArgs struct {
 func (e *MinMaxScaler) bind(m *Model) {
 	*e = MinMaxScaler{m, cloner[MinMaxScaler]{m}, transformer[*Matrix[float32]]{m, minMaxScalerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, minMaxScalerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, minMaxScalerInverseTransformMethod}, partialFitX{m, minMaxScalerPartialFitMethod}, namer{m, minMaxScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// MinMaxScalerIn makes a MinMaxScaler in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MinMaxScalerIn = makeOf[MinMaxScalerParams]("MinMaxScaler")
 
 var NewMinMaxScaler = newOf[MinMaxScaler, MinMaxScalerParams](minMaxScalerInfo)
 var RestoreMinMaxScaler = restoreOf[MinMaxScaler](minMaxScalerInfo)
@@ -54540,6 +55424,9 @@ func (e *MakeScorer) bind(m *Model) {
 	*e = MakeScorer{m, cloner[MakeScorer]{m}}
 }
 
+// MakeScorerIn makes a MakeScorer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MakeScorerIn = makeOf[MakeScorerParams]("make_scorer")
+
 // NewMakeScorer makes a MakeScorer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). Any other keyword Python's **kwargs takes (an alias name) is given with Set or With too.
 func NewMakeScorer(scoreFunc string, p MakeScorerParams, more ...Option) (*MakeScorer, error) {
 	return newFrom[MakeScorer](makeScorerInfo, []Option{With("score_func", Str(scoreFunc))}, p, more)
@@ -54579,6 +55466,9 @@ type VarianceThresholdGetFeatureNamesOutArgs struct {
 func (e *VarianceThreshold) bind(m *Model) {
 	*e = VarianceThreshold{m, cloner[VarianceThreshold]{m}, transformer[*Matrix[float32]]{m, varianceThresholdTransformMethod}, inverseTransformer[*Matrix[float32]]{m, varianceThresholdInverseTransformMethod}, fitTransformerX[*Matrix[float32]]{m, varianceThresholdFitTransformMethod}, namer{m, varianceThresholdGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// VarianceThresholdIn makes a VarianceThreshold in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var VarianceThresholdIn = makeOf[VarianceThresholdParams]("VarianceThreshold")
 
 var NewVarianceThreshold = newOf[VarianceThreshold, VarianceThresholdParams](varianceThresholdInfo)
 var RestoreVarianceThreshold = restoreOf[VarianceThreshold](varianceThresholdInfo)
@@ -54656,6 +55546,9 @@ type SelectKBestGetFeatureNamesOutArgs struct {
 func (e *SelectKBest) bind(m *Model) {
 	*e = SelectKBest{m, cloner[SelectKBest]{m}, transformer[*Matrix[float32]]{m, selectKBestTransformMethod}, inverseTransformer[*Matrix[float32]]{m, selectKBestInverseTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, selectKBestFitTransformMethod}, namer{m, selectKBestGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// SelectKBestIn makes a SelectKBest in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SelectKBestIn = makeOf[SelectKBestParams]("SelectKBest")
 
 var NewSelectKBest = newOf[SelectKBest, SelectKBestParams](selectKBestInfo)
 var RestoreSelectKBest = restoreOf[SelectKBest](selectKBestInfo)
@@ -54744,6 +55637,9 @@ func (e *SelectPercentile) bind(m *Model) {
 	*e = SelectPercentile{m, cloner[SelectPercentile]{m}, transformer[*Matrix[float32]]{m, selectPercentileTransformMethod}, inverseTransformer[*Matrix[float32]]{m, selectPercentileInverseTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, selectPercentileFitTransformMethod}, namer{m, selectPercentileGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// SelectPercentileIn makes a SelectPercentile in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SelectPercentileIn = makeOf[SelectPercentileParams]("SelectPercentile")
+
 var NewSelectPercentile = newOf[SelectPercentile, SelectPercentileParams](selectPercentileInfo)
 var RestoreSelectPercentile = restoreOf[SelectPercentile](selectPercentileInfo)
 var LoadSelectPercentile = loadOf[SelectPercentile](selectPercentileInfo)
@@ -54830,6 +55726,9 @@ type SelectFprGetFeatureNamesOutArgs struct {
 func (e *SelectFpr) bind(m *Model) {
 	*e = SelectFpr{m, cloner[SelectFpr]{m}, transformer[*Matrix[float32]]{m, selectFprTransformMethod}, inverseTransformer[*Matrix[float32]]{m, selectFprInverseTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, selectFprFitTransformMethod}, namer{m, selectFprGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// SelectFprIn makes a SelectFpr in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SelectFprIn = makeOf[SelectFprParams]("SelectFpr")
 
 var NewSelectFpr = newOf[SelectFpr, SelectFprParams](selectFprInfo)
 var RestoreSelectFpr = restoreOf[SelectFpr](selectFprInfo)
@@ -54918,6 +55817,9 @@ func (e *SelectFdr) bind(m *Model) {
 	*e = SelectFdr{m, cloner[SelectFdr]{m}, transformer[*Matrix[float32]]{m, selectFdrTransformMethod}, inverseTransformer[*Matrix[float32]]{m, selectFdrInverseTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, selectFdrFitTransformMethod}, namer{m, selectFdrGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// SelectFdrIn makes a SelectFdr in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SelectFdrIn = makeOf[SelectFdrParams]("SelectFdr")
+
 var NewSelectFdr = newOf[SelectFdr, SelectFdrParams](selectFdrInfo)
 var RestoreSelectFdr = restoreOf[SelectFdr](selectFdrInfo)
 var LoadSelectFdr = loadOf[SelectFdr](selectFdrInfo)
@@ -55004,6 +55906,9 @@ type SelectFweGetFeatureNamesOutArgs struct {
 func (e *SelectFwe) bind(m *Model) {
 	*e = SelectFwe{m, cloner[SelectFwe]{m}, transformer[*Matrix[float32]]{m, selectFweTransformMethod}, inverseTransformer[*Matrix[float32]]{m, selectFweInverseTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, selectFweFitTransformMethod}, namer{m, selectFweGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// SelectFweIn makes a SelectFwe in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SelectFweIn = makeOf[SelectFweParams]("SelectFwe")
 
 var NewSelectFwe = newOf[SelectFwe, SelectFweParams](selectFweInfo)
 var RestoreSelectFwe = restoreOf[SelectFwe](selectFweInfo)
@@ -55092,6 +55997,9 @@ type GenericUnivariateSelectGetFeatureNamesOutArgs struct {
 func (e *GenericUnivariateSelect) bind(m *Model) {
 	*e = GenericUnivariateSelect{m, cloner[GenericUnivariateSelect]{m}, transformer[*Matrix[float32]]{m, genericUnivariateSelectTransformMethod}, inverseTransformer[*Matrix[float32]]{m, genericUnivariateSelectInverseTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, genericUnivariateSelectFitTransformMethod}, namer{m, genericUnivariateSelectGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// GenericUnivariateSelectIn makes a GenericUnivariateSelect in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GenericUnivariateSelectIn = makeOf[GenericUnivariateSelectParams]("GenericUnivariateSelect")
 
 var NewGenericUnivariateSelect = newOf[GenericUnivariateSelect, GenericUnivariateSelectParams](genericUnivariateSelectInfo)
 var RestoreGenericUnivariateSelect = restoreOf[GenericUnivariateSelect](genericUnivariateSelectInfo)
@@ -55201,6 +56109,9 @@ type CategoricalHMMDecodeArgs struct {
 func (e *CategoricalHMM) bind(m *Model) {
 	*e = CategoricalHMM{m, cloner[CategoricalHMM]{m}, scorerX{m, categoricalHMMScoreMethod}, probaPredictor[*Matrix[float64]]{m, categoricalHMMPredictProbaMethod}, predictor[*Matrix[int64]]{m, categoricalHMMPredictMethod}}
 }
+
+// CategoricalHMMIn makes a CategoricalHMM in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CategoricalHMMIn = makeOf[CategoricalHMMParams]("CategoricalHMM")
 
 var NewCategoricalHMM = newOf[CategoricalHMM, CategoricalHMMParams](categoricalHMMInfo)
 var RestoreCategoricalHMM = restoreOf[CategoricalHMM](categoricalHMMInfo)
@@ -55403,6 +56314,9 @@ func (e *GaussianHMM) bind(m *Model) {
 	*e = GaussianHMM{m, cloner[GaussianHMM]{m}, scorerX{m, gaussianHMMScoreMethod}, probaPredictor[*Matrix[float64]]{m, gaussianHMMPredictProbaMethod}, predictor[*Matrix[int64]]{m, gaussianHMMPredictMethod}}
 }
 
+// GaussianHMMIn makes a GaussianHMM in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GaussianHMMIn = makeOf[GaussianHMMParams]("GaussianHMM")
+
 var NewGaussianHMM = newOf[GaussianHMM, GaussianHMMParams](gaussianHMMInfo)
 var RestoreGaussianHMM = restoreOf[GaussianHMM](gaussianHMMInfo)
 var LoadGaussianHMM = loadOf[GaussianHMM](gaussianHMMInfo)
@@ -55575,6 +56489,9 @@ func (e *ParticleFilter) bind(m *Model) {
 	*e = ParticleFilter{m, cloner[ParticleFilter]{m}}
 }
 
+// ParticleFilterIn makes a ParticleFilter in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ParticleFilterIn = makeOf[ParticleFilterParams]("ParticleFilter")
+
 var NewParticleFilter = newOf[ParticleFilter, ParticleFilterParams](particleFilterInfo)
 var RestoreParticleFilter = restoreOf[ParticleFilter](particleFilterInfo)
 
@@ -55658,6 +56575,9 @@ func (e *LinearGauss) bind(m *Model) {
 	*e = LinearGauss{m, cloner[LinearGauss]{m}}
 }
 
+// LinearGaussIn makes a LinearGauss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LinearGaussIn = makeOf[LinearGaussParams]("LinearGauss")
+
 var NewLinearGauss = newOf[LinearGauss, LinearGaussParams](linearGaussInfo)
 var RestoreLinearGauss = restoreOf[LinearGauss](linearGaussInfo)
 
@@ -55683,6 +56603,9 @@ func (e *MVLinearGauss) bind(m *Model) {
 	*e = MVLinearGauss{m, cloner[MVLinearGauss]{m}}
 }
 
+// MVLinearGaussIn makes a MVLinearGauss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MVLinearGaussIn = makeOf[MVLinearGaussParams]("MVLinearGauss")
+
 var NewMVLinearGauss = newOf[MVLinearGauss, MVLinearGaussParams](mVLinearGaussInfo)
 var RestoreMVLinearGauss = restoreOf[MVLinearGauss](mVLinearGaussInfo)
 
@@ -55704,6 +56627,9 @@ type StochVolParams struct {
 func (e *StochVol) bind(m *Model) {
 	*e = StochVol{m, cloner[StochVol]{m}}
 }
+
+// StochVolIn makes a StochVol in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var StochVolIn = makeOf[StochVolParams]("StochVol")
 
 var NewStochVol = newOf[StochVol, StochVolParams](stochVolInfo)
 var RestoreStochVol = restoreOf[StochVol](stochVolInfo)
@@ -55730,6 +56656,9 @@ func (e *BearingsOnly) bind(m *Model) {
 	*e = BearingsOnly{m, cloner[BearingsOnly]{m}}
 }
 
+// BearingsOnlyIn makes a BearingsOnly in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BearingsOnlyIn = makeOf[BearingsOnlyParams]("BearingsOnly")
+
 var NewBearingsOnly = newOf[BearingsOnly, BearingsOnlyParams](bearingsOnlyInfo)
 var RestoreBearingsOnly = restoreOf[BearingsOnly](bearingsOnlyInfo)
 
@@ -55752,6 +56681,9 @@ type UserStateSpaceParams struct {
 func (e *UserStateSpace) bind(m *Model) {
 	*e = UserStateSpace{m, cloner[UserStateSpace]{m}}
 }
+
+// UserStateSpaceIn makes a UserStateSpace in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var UserStateSpaceIn = makeOf[UserStateSpaceParams]("UserStateSpace")
 
 var NewUserStateSpace = newOf[UserStateSpace, UserStateSpaceParams](userStateSpaceInfo)
 var RestoreUserStateSpace = restoreOf[UserStateSpace](userStateSpaceInfo)
@@ -55831,6 +56763,9 @@ type LSTMRegressorStepArgs struct {
 func (e *LSTMRegressor) bind(m *Model) {
 	*e = LSTMRegressor{m, cloner[LSTMRegressor]{m}, partialFitXY{m, lSTMRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, lSTMRegressorPredictMethod}, scorerXY{m, lSTMRegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// LSTMRegressorIn makes a LSTMRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LSTMRegressorIn = makeOf[LSTMRegressorParams]("LSTMRegressor")
 
 var NewLSTMRegressor = newOf[LSTMRegressor, LSTMRegressorParams](lSTMRegressorInfo)
 var RestoreLSTMRegressor = restoreOf[LSTMRegressor](lSTMRegressorInfo)
@@ -56047,6 +56982,9 @@ func (e *LSTMClassifier) bind(m *Model) {
 	*e = LSTMClassifier{m, cloner[LSTMClassifier]{m}, partialFitXY{m, lSTMClassifierPartialFitMethod}, predictor[Array]{m, lSTMClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, lSTMClassifierPredictProbaMethod}, scorerXY{m, lSTMClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// LSTMClassifierIn makes a LSTMClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LSTMClassifierIn = makeOf[LSTMClassifierParams]("LSTMClassifier")
+
 var NewLSTMClassifier = newOf[LSTMClassifier, LSTMClassifierParams](lSTMClassifierInfo)
 var RestoreLSTMClassifier = restoreOf[LSTMClassifier](lSTMClassifierInfo)
 var LoadLSTMClassifier = loadOf[LSTMClassifier](lSTMClassifierInfo)
@@ -56255,6 +57193,9 @@ type GRURegressorStepArgs struct {
 func (e *GRURegressor) bind(m *Model) {
 	*e = GRURegressor{m, cloner[GRURegressor]{m}, partialFitXY{m, gRURegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, gRURegressorPredictMethod}, scorerXY{m, gRURegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// GRURegressorIn makes a GRURegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GRURegressorIn = makeOf[GRURegressorParams]("GRURegressor")
 
 var NewGRURegressor = newOf[GRURegressor, GRURegressorParams](gRURegressorInfo)
 var RestoreGRURegressor = restoreOf[GRURegressor](gRURegressorInfo)
@@ -56471,6 +57412,9 @@ func (e *GRUClassifier) bind(m *Model) {
 	*e = GRUClassifier{m, cloner[GRUClassifier]{m}, partialFitXY{m, gRUClassifierPartialFitMethod}, predictor[Array]{m, gRUClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, gRUClassifierPredictProbaMethod}, scorerXY{m, gRUClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// GRUClassifierIn makes a GRUClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GRUClassifierIn = makeOf[GRUClassifierParams]("GRUClassifier")
+
 var NewGRUClassifier = newOf[GRUClassifier, GRUClassifierParams](gRUClassifierInfo)
 var RestoreGRUClassifier = restoreOf[GRUClassifier](gRUClassifierInfo)
 var LoadGRUClassifier = loadOf[GRUClassifier](gRUClassifierInfo)
@@ -56679,6 +57623,9 @@ type RNNRegressorStepArgs struct {
 func (e *RNNRegressor) bind(m *Model) {
 	*e = RNNRegressor{m, cloner[RNNRegressor]{m}, partialFitXY{m, rNNRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, rNNRegressorPredictMethod}, scorerXY{m, rNNRegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// RNNRegressorIn makes a RNNRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RNNRegressorIn = makeOf[RNNRegressorParams]("RNNRegressor")
 
 var NewRNNRegressor = newOf[RNNRegressor, RNNRegressorParams](rNNRegressorInfo)
 var RestoreRNNRegressor = restoreOf[RNNRegressor](rNNRegressorInfo)
@@ -56895,6 +57842,9 @@ func (e *RNNClassifier) bind(m *Model) {
 	*e = RNNClassifier{m, cloner[RNNClassifier]{m}, partialFitXY{m, rNNClassifierPartialFitMethod}, predictor[Array]{m, rNNClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, rNNClassifierPredictProbaMethod}, scorerXY{m, rNNClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// RNNClassifierIn makes a RNNClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RNNClassifierIn = makeOf[RNNClassifierParams]("RNNClassifier")
+
 var NewRNNClassifier = newOf[RNNClassifier, RNNClassifierParams](rNNClassifierInfo)
 var RestoreRNNClassifier = restoreOf[RNNClassifier](rNNClassifierInfo)
 var LoadRNNClassifier = loadOf[RNNClassifier](rNNClassifierInfo)
@@ -57083,6 +58033,9 @@ func (e *SGDClassifier) bind(m *Model) {
 	*e = SGDClassifier{m, cloner[SGDClassifier]{m}, partialFitXY{m, sGDClassifierPartialFitMethod}, decider[*Matrix[float32]]{m, sGDClassifierDecisionFunctionMethod}, predictor[Array]{m, sGDClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, sGDClassifierPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, sGDClassifierPredictLogProbaMethod}, scorerXY{m, sGDClassifierScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// SGDClassifierIn makes a SGDClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SGDClassifierIn = makeOf[SGDClassifierParams]("SGDClassifier")
+
 var NewSGDClassifier = newOf[SGDClassifier, SGDClassifierParams](sGDClassifierInfo)
 var RestoreSGDClassifier = restoreOf[SGDClassifier](sGDClassifierInfo)
 var LoadSGDClassifier = loadOf[SGDClassifier](sGDClassifierInfo)
@@ -57166,6 +58119,9 @@ func (e *SGDRegressor) bind(m *Model) {
 	*e = SGDRegressor{m, cloner[SGDRegressor]{m}, partialFitXY{m, sGDRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, sGDRegressorPredictMethod}, scorerXY{m, sGDRegressorScoreMethod}, coefVector[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// SGDRegressorIn makes a SGDRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SGDRegressorIn = makeOf[SGDRegressorParams]("SGDRegressor")
+
 var NewSGDRegressor = newOf[SGDRegressor, SGDRegressorParams](sGDRegressorInfo)
 var RestoreSGDRegressor = restoreOf[SGDRegressor](sGDRegressorInfo)
 var LoadSGDRegressor = loadOf[SGDRegressor](sGDRegressorInfo)
@@ -57244,6 +58200,9 @@ type PerceptronParams struct {
 func (e *Perceptron) bind(m *Model) {
 	*e = Perceptron{m, cloner[Perceptron]{m}, partialFitXY{m, perceptronPartialFitMethod}, decider[*Matrix[float32]]{m, perceptronDecisionFunctionMethod}, predictor[Array]{m, perceptronPredictMethod}, scorerXY{m, perceptronScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// PerceptronIn makes a Perceptron in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PerceptronIn = makeOf[PerceptronParams]("Perceptron")
 
 var NewPerceptron = newOf[Perceptron, PerceptronParams](perceptronInfo)
 var RestorePerceptron = restoreOf[Perceptron](perceptronInfo)
@@ -57324,6 +58283,9 @@ func (e *PassiveAggressiveClassifier) bind(m *Model) {
 	*e = PassiveAggressiveClassifier{m, cloner[PassiveAggressiveClassifier]{m}, partialFitXY{m, passiveAggressiveClassifierPartialFitMethod}, decider[*Matrix[float32]]{m, passiveAggressiveClassifierDecisionFunctionMethod}, predictor[Array]{m, passiveAggressiveClassifierPredictMethod}, scorerXY{m, passiveAggressiveClassifierScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// PassiveAggressiveClassifierIn makes a PassiveAggressiveClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PassiveAggressiveClassifierIn = makeOf[PassiveAggressiveClassifierParams]("PassiveAggressiveClassifier")
+
 var NewPassiveAggressiveClassifier = newOf[PassiveAggressiveClassifier, PassiveAggressiveClassifierParams](passiveAggressiveClassifierInfo)
 var RestorePassiveAggressiveClassifier = restoreOf[PassiveAggressiveClassifier](passiveAggressiveClassifierInfo)
 var LoadPassiveAggressiveClassifier = loadOf[PassiveAggressiveClassifier](passiveAggressiveClassifierInfo)
@@ -57402,6 +58364,9 @@ func (e *PassiveAggressiveRegressor) bind(m *Model) {
 	*e = PassiveAggressiveRegressor{m, cloner[PassiveAggressiveRegressor]{m}, partialFitXY{m, passiveAggressiveRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, passiveAggressiveRegressorPredictMethod}, scorerXY{m, passiveAggressiveRegressorScoreMethod}, coefVector[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// PassiveAggressiveRegressorIn makes a PassiveAggressiveRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PassiveAggressiveRegressorIn = makeOf[PassiveAggressiveRegressorParams]("PassiveAggressiveRegressor")
+
 var NewPassiveAggressiveRegressor = newOf[PassiveAggressiveRegressor, PassiveAggressiveRegressorParams](passiveAggressiveRegressorInfo)
 var RestorePassiveAggressiveRegressor = restoreOf[PassiveAggressiveRegressor](passiveAggressiveRegressorInfo)
 var LoadPassiveAggressiveRegressor = loadOf[PassiveAggressiveRegressor](passiveAggressiveRegressorInfo)
@@ -57477,6 +58442,9 @@ func (e *SGDOneClassSVM) bind(m *Model) {
 	*e = SGDOneClassSVM{m, cloner[SGDOneClassSVM]{m}, partialFitX{m, sGDOneClassSVMPartialFitMethod}, fitPredictorX[*Matrix[int32]]{m, sGDOneClassSVMFitPredictMethod}, decider[*Matrix[float32]]{m, sGDOneClassSVMDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, sGDOneClassSVMScoreSamplesMethod}, predictor[*Matrix[int32]]{m, sGDOneClassSVMPredictMethod}, coefVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// SGDOneClassSVMIn makes a SGDOneClassSVM in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SGDOneClassSVMIn = makeOf[SGDOneClassSVMParams]("SGDOneClassSVM")
+
 var NewSGDOneClassSVM = newOf[SGDOneClassSVM, SGDOneClassSVMParams](sGDOneClassSVMInfo)
 var RestoreSGDOneClassSVM = restoreOf[SGDOneClassSVM](sGDOneClassSVMInfo)
 var LoadSGDOneClassSVM = loadOf[SGDOneClassSVM](sGDOneClassSVMInfo)
@@ -57544,6 +58512,9 @@ type PeltFitPredictArgs struct {
 func (e *Pelt) bind(m *Model) {
 	*e = Pelt{m, cloner[Pelt]{m}}
 }
+
+// PeltIn makes a Pelt in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PeltIn = makeOf[PeltParams]("Pelt")
 
 var NewPelt = newOf[Pelt, PeltParams](peltInfo)
 var RestorePelt = restoreOf[Pelt](peltInfo)
@@ -57634,6 +58605,9 @@ type WaveletPacketSetitemArgs struct {
 func (e *WaveletPacket) bind(m *Model) {
 	*e = WaveletPacket{m, cloner[WaveletPacket]{m}}
 }
+
+// WaveletPacketIn makes a WaveletPacket in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var WaveletPacketIn = makeOf[WaveletPacketParams]("WaveletPacket")
 
 // NewWaveletPacket makes a WaveletPacket of data and fits it, as the Python constructor does, from the parameters given (the core's checks and words, an *Error).
 func NewWaveletPacket(data Array, wavelet string, p WaveletPacketParams, more ...Option) (*WaveletPacket, error) {
@@ -57785,6 +58759,9 @@ func (e *SpectralClustering) bind(m *Model) {
 	*e = SpectralClustering{m, cloner[SpectralClustering]{m}, fitPredictorX[*Matrix[int32]]{m, spectralClusteringFitPredictMethod}, predictor[*Matrix[int32]]{m, spectralClusteringPredictMethod}, labelsVector[int32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// SpectralClusteringIn makes a SpectralClustering in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SpectralClusteringIn = makeOf[SpectralClusteringParams]("SpectralClustering")
+
 var NewSpectralClustering = newOf[SpectralClustering, SpectralClusteringParams](spectralClusteringInfo)
 var RestoreSpectralClustering = restoreOf[SpectralClustering](spectralClusteringInfo)
 var LoadSpectralClustering = loadOf[SpectralClustering](spectralClusteringInfo)
@@ -57869,6 +58846,9 @@ func (e *SpectralEmbedding) bind(m *Model) {
 	*e = SpectralEmbedding{m, cloner[SpectralEmbedding]{m}, fitTransformerX[*Matrix[float32]]{m, spectralEmbeddingFitTransformMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// SpectralEmbeddingIn makes a SpectralEmbedding in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SpectralEmbeddingIn = makeOf[SpectralEmbeddingParams]("SpectralEmbedding")
+
 var NewSpectralEmbedding = newOf[SpectralEmbedding, SpectralEmbeddingParams](spectralEmbeddingInfo)
 var RestoreSpectralEmbedding = restoreOf[SpectralEmbedding](spectralEmbeddingInfo)
 var LoadSpectralEmbedding = loadOf[SpectralEmbedding](spectralEmbeddingInfo)
@@ -57930,6 +58910,9 @@ type DiffusionMapPseudotimeArgs struct {
 func (e *DiffusionMap) bind(m *Model) {
 	*e = DiffusionMap{m, cloner[DiffusionMap]{m}, fitTransformerX[*Matrix[float32]]{m, diffusionMapFitTransformMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// DiffusionMapIn makes a DiffusionMap in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DiffusionMapIn = makeOf[DiffusionMapParams]("DiffusionMap")
 
 var NewDiffusionMap = newOf[DiffusionMap, DiffusionMapParams](diffusionMapInfo)
 var RestoreDiffusionMap = restoreOf[DiffusionMap](diffusionMapInfo)
@@ -58004,6 +58987,9 @@ func (e *KFold) bind(m *Model) {
 	*e = KFold{m, cloner[KFold]{m}}
 }
 
+// KFoldIn makes a KFold in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KFoldIn = makeOf[KFoldParams]("KFold")
+
 var NewKFold = newOf[KFold, KFoldParams](kFoldInfo)
 var RestoreKFold = restoreOf[KFold](kFoldInfo)
 
@@ -58072,6 +59058,9 @@ type StratifiedKFoldGetNSplitsArgs struct {
 func (e *StratifiedKFold) bind(m *Model) {
 	*e = StratifiedKFold{m, cloner[StratifiedKFold]{m}}
 }
+
+// StratifiedKFoldIn makes a StratifiedKFold in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var StratifiedKFoldIn = makeOf[StratifiedKFoldParams]("StratifiedKFold")
 
 var NewStratifiedKFold = newOf[StratifiedKFold, StratifiedKFoldParams](stratifiedKFoldInfo)
 var RestoreStratifiedKFold = restoreOf[StratifiedKFold](stratifiedKFoldInfo)
@@ -58142,6 +59131,9 @@ func (e *GroupKFold) bind(m *Model) {
 	*e = GroupKFold{m, cloner[GroupKFold]{m}}
 }
 
+// GroupKFoldIn makes a GroupKFold in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GroupKFoldIn = makeOf[GroupKFoldParams]("GroupKFold")
+
 var NewGroupKFold = newOf[GroupKFold, GroupKFoldParams](groupKFoldInfo)
 var RestoreGroupKFold = restoreOf[GroupKFold](groupKFoldInfo)
 
@@ -58210,6 +59202,9 @@ type StratifiedGroupKFoldGetNSplitsArgs struct {
 func (e *StratifiedGroupKFold) bind(m *Model) {
 	*e = StratifiedGroupKFold{m, cloner[StratifiedGroupKFold]{m}}
 }
+
+// StratifiedGroupKFoldIn makes a StratifiedGroupKFold in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var StratifiedGroupKFoldIn = makeOf[StratifiedGroupKFoldParams]("StratifiedGroupKFold")
 
 var NewStratifiedGroupKFold = newOf[StratifiedGroupKFold, StratifiedGroupKFoldParams](stratifiedGroupKFoldInfo)
 var RestoreStratifiedGroupKFold = restoreOf[StratifiedGroupKFold](stratifiedGroupKFoldInfo)
@@ -58281,6 +59276,9 @@ func (e *TimeSeriesSplit) bind(m *Model) {
 	*e = TimeSeriesSplit{m, cloner[TimeSeriesSplit]{m}}
 }
 
+// TimeSeriesSplitIn makes a TimeSeriesSplit in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TimeSeriesSplitIn = makeOf[TimeSeriesSplitParams]("TimeSeriesSplit")
+
 var NewTimeSeriesSplit = newOf[TimeSeriesSplit, TimeSeriesSplitParams](timeSeriesSplitInfo)
 var RestoreTimeSeriesSplit = restoreOf[TimeSeriesSplit](timeSeriesSplitInfo)
 
@@ -58346,6 +59344,9 @@ type LeaveOneOutGetNSplitsArgs struct {
 func (e *LeaveOneOut) bind(m *Model) {
 	*e = LeaveOneOut{m, cloner[LeaveOneOut]{m}}
 }
+
+// LeaveOneOutIn makes a LeaveOneOut in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LeaveOneOutIn = makeOf[LeaveOneOutParams]("LeaveOneOut")
 
 var NewLeaveOneOut = newOf[LeaveOneOut, LeaveOneOutParams](leaveOneOutInfo)
 var RestoreLeaveOneOut = restoreOf[LeaveOneOut](leaveOneOutInfo)
@@ -58416,6 +59417,9 @@ type LeavePOutGetNSplitsArgs struct {
 func (e *LeavePOut) bind(m *Model) {
 	*e = LeavePOut{m, cloner[LeavePOut]{m}}
 }
+
+// LeavePOutIn makes a LeavePOut in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LeavePOutIn = makeOf[LeavePOutParams]("LeavePOut")
 
 // NewLeavePOut makes a LeavePOut from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLeavePOut(pArg int, p LeavePOutParams, more ...Option) (*LeavePOut, error) {
@@ -58520,6 +59524,9 @@ func (e *LeaveOneGroupOut) bind(m *Model) {
 	*e = LeaveOneGroupOut{m, cloner[LeaveOneGroupOut]{m}}
 }
 
+// LeaveOneGroupOutIn makes a LeaveOneGroupOut in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LeaveOneGroupOutIn = makeOf[LeaveOneGroupOutParams]("LeaveOneGroupOut")
+
 var NewLeaveOneGroupOut = newOf[LeaveOneGroupOut, LeaveOneGroupOutParams](leaveOneGroupOutInfo)
 var RestoreLeaveOneGroupOut = restoreOf[LeaveOneGroupOut](leaveOneGroupOutInfo)
 
@@ -58585,6 +59592,9 @@ type LeavePGroupsOutGetNSplitsArgs struct {
 func (e *LeavePGroupsOut) bind(m *Model) {
 	*e = LeavePGroupsOut{m, cloner[LeavePGroupsOut]{m}}
 }
+
+// LeavePGroupsOutIn makes a LeavePGroupsOut in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LeavePGroupsOutIn = makeOf[LeavePGroupsOutParams]("LeavePGroupsOut")
 
 // NewLeavePGroupsOut makes a LeavePGroupsOut from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLeavePGroupsOut(nGroups int, p LeavePGroupsOutParams, more ...Option) (*LeavePGroupsOut, error) {
@@ -58655,6 +59665,9 @@ type PredefinedSplitGetNSplitsArgs struct {
 func (e *PredefinedSplit) bind(m *Model) {
 	*e = PredefinedSplit{m, cloner[PredefinedSplit]{m}}
 }
+
+// PredefinedSplitIn makes a PredefinedSplit in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PredefinedSplitIn = makeOf[PredefinedSplitParams]("PredefinedSplit")
 
 // NewPredefinedSplit makes a PredefinedSplit from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPredefinedSplit(testFold Value, p PredefinedSplitParams, more ...Option) (*PredefinedSplit, error) {
@@ -58730,6 +59743,9 @@ func (e *ShuffleSplit) bind(m *Model) {
 	*e = ShuffleSplit{m, cloner[ShuffleSplit]{m}}
 }
 
+// ShuffleSplitIn makes a ShuffleSplit in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ShuffleSplitIn = makeOf[ShuffleSplitParams]("ShuffleSplit")
+
 var NewShuffleSplit = newOf[ShuffleSplit, ShuffleSplitParams](shuffleSplitInfo)
 var RestoreShuffleSplit = restoreOf[ShuffleSplit](shuffleSplitInfo)
 
@@ -58799,6 +59815,9 @@ type GroupShuffleSplitGetNSplitsArgs struct {
 func (e *GroupShuffleSplit) bind(m *Model) {
 	*e = GroupShuffleSplit{m, cloner[GroupShuffleSplit]{m}}
 }
+
+// GroupShuffleSplitIn makes a GroupShuffleSplit in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GroupShuffleSplitIn = makeOf[GroupShuffleSplitParams]("GroupShuffleSplit")
 
 var NewGroupShuffleSplit = newOf[GroupShuffleSplit, GroupShuffleSplitParams](groupShuffleSplitInfo)
 var RestoreGroupShuffleSplit = restoreOf[GroupShuffleSplit](groupShuffleSplitInfo)
@@ -58870,6 +59889,9 @@ func (e *StratifiedShuffleSplit) bind(m *Model) {
 	*e = StratifiedShuffleSplit{m, cloner[StratifiedShuffleSplit]{m}}
 }
 
+// StratifiedShuffleSplitIn makes a StratifiedShuffleSplit in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var StratifiedShuffleSplitIn = makeOf[StratifiedShuffleSplitParams]("StratifiedShuffleSplit")
+
 var NewStratifiedShuffleSplit = newOf[StratifiedShuffleSplit, StratifiedShuffleSplitParams](stratifiedShuffleSplitInfo)
 var RestoreStratifiedShuffleSplit = restoreOf[StratifiedShuffleSplit](stratifiedShuffleSplitInfo)
 
@@ -58937,6 +59959,9 @@ type RepeatedKFoldGetNSplitsArgs struct {
 func (e *RepeatedKFold) bind(m *Model) {
 	*e = RepeatedKFold{m, cloner[RepeatedKFold]{m}}
 }
+
+// RepeatedKFoldIn makes a RepeatedKFold in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RepeatedKFoldIn = makeOf[RepeatedKFoldParams]("RepeatedKFold")
 
 var NewRepeatedKFold = newOf[RepeatedKFold, RepeatedKFoldParams](repeatedKFoldInfo)
 var RestoreRepeatedKFold = restoreOf[RepeatedKFold](repeatedKFoldInfo)
@@ -59007,6 +60032,9 @@ func (e *RepeatedStratifiedKFold) bind(m *Model) {
 	*e = RepeatedStratifiedKFold{m, cloner[RepeatedStratifiedKFold]{m}}
 }
 
+// RepeatedStratifiedKFoldIn makes a RepeatedStratifiedKFold in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RepeatedStratifiedKFoldIn = makeOf[RepeatedStratifiedKFoldParams]("RepeatedStratifiedKFold")
+
 var NewRepeatedStratifiedKFold = newOf[RepeatedStratifiedKFold, RepeatedStratifiedKFoldParams](repeatedStratifiedKFoldInfo)
 var RestoreRepeatedStratifiedKFold = restoreOf[RepeatedStratifiedKFold](repeatedStratifiedKFoldInfo)
 
@@ -59067,6 +60095,9 @@ type ParameterGridGetitemArgs struct {
 func (e *ParameterGrid) bind(m *Model) {
 	*e = ParameterGrid{m, cloner[ParameterGrid]{m}}
 }
+
+// ParameterGridIn makes a ParameterGrid in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ParameterGridIn = makeOf[ParameterGridParams]("ParameterGrid")
 
 var NewParameterGrid = newOf[ParameterGrid, ParameterGridParams](parameterGridInfo)
 var RestoreParameterGrid = restoreOf[ParameterGrid](parameterGridInfo)
@@ -59141,6 +60172,9 @@ func (e *ParameterSampler) bind(m *Model) {
 	*e = ParameterSampler{m, cloner[ParameterSampler]{m}}
 }
 
+// ParameterSamplerIn makes a ParameterSampler in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ParameterSamplerIn = makeOf[ParameterSamplerParams]("ParameterSampler")
+
 // NewParameterSampler makes a ParameterSampler from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewParameterSampler(nIter int, p ParameterSamplerParams, more ...Option) (*ParameterSampler, error) {
 	return newFrom[ParameterSampler](parameterSamplerInfo, []Option{With("n_iter", Int(int64(nIter)))}, p, more)
@@ -59199,6 +60233,9 @@ func (e *PermutationMethod) bind(m *Model) {
 	*e = PermutationMethod{m, cloner[PermutationMethod]{m}}
 }
 
+// PermutationMethodIn makes a PermutationMethod in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PermutationMethodIn = makeOf[PermutationMethodParams]("PermutationMethod")
+
 var NewPermutationMethod = newOf[PermutationMethod, PermutationMethodParams](permutationMethodInfo)
 var RestorePermutationMethod = restoreOf[PermutationMethod](permutationMethodInfo)
 
@@ -59221,6 +60258,9 @@ type MonteCarloMethodParams struct {
 func (e *MonteCarloMethod) bind(m *Model) {
 	*e = MonteCarloMethod{m, cloner[MonteCarloMethod]{m}}
 }
+
+// MonteCarloMethodIn makes a MonteCarloMethod in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MonteCarloMethodIn = makeOf[MonteCarloMethodParams]("MonteCarloMethod")
 
 var NewMonteCarloMethod = newOf[MonteCarloMethod, MonteCarloMethodParams](monteCarloMethodInfo)
 var RestoreMonteCarloMethod = restoreOf[MonteCarloMethod](monteCarloMethodInfo)
@@ -59276,6 +60316,9 @@ type KalmanFilterFilterUpdateArgs struct {
 func (e *KalmanFilter) bind(m *Model) {
 	*e = KalmanFilter{m, cloner[KalmanFilter]{m}}
 }
+
+// KalmanFilterIn makes a KalmanFilter in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KalmanFilterIn = makeOf[KalmanFilterParams]("KalmanFilter")
 
 var NewKalmanFilter = newOf[KalmanFilter, KalmanFilterParams](kalmanFilterInfo)
 var RestoreKalmanFilter = restoreOf[KalmanFilter](kalmanFilterInfo)
@@ -59461,6 +60504,9 @@ func (e *ExtendedKalmanFilter) bind(m *Model) {
 	*e = ExtendedKalmanFilter{m, cloner[ExtendedKalmanFilter]{m}}
 }
 
+// ExtendedKalmanFilterIn makes a ExtendedKalmanFilter in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ExtendedKalmanFilterIn = makeOf[ExtendedKalmanFilterParams]("ExtendedKalmanFilter")
+
 var NewExtendedKalmanFilter = newOf[ExtendedKalmanFilter, ExtendedKalmanFilterParams](extendedKalmanFilterInfo)
 var RestoreExtendedKalmanFilter = restoreOf[ExtendedKalmanFilter](extendedKalmanFilterInfo)
 
@@ -59562,6 +60608,9 @@ type UnscentedKalmanFilterFilterArgs struct {
 func (e *UnscentedKalmanFilter) bind(m *Model) {
 	*e = UnscentedKalmanFilter{m, cloner[UnscentedKalmanFilter]{m}}
 }
+
+// UnscentedKalmanFilterIn makes a UnscentedKalmanFilter in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var UnscentedKalmanFilterIn = makeOf[UnscentedKalmanFilterParams]("UnscentedKalmanFilter")
 
 var NewUnscentedKalmanFilter = newOf[UnscentedKalmanFilter, UnscentedKalmanFilterParams](unscentedKalmanFilterInfo)
 var RestoreUnscentedKalmanFilter = restoreOf[UnscentedKalmanFilter](unscentedKalmanFilterInfo)
@@ -59682,6 +60731,9 @@ type UnobservedComponentsForecastArgs struct {
 func (e *UnobservedComponents) bind(m *Model) {
 	*e = UnobservedComponents{m, cloner[UnobservedComponents]{m}}
 }
+
+// UnobservedComponentsIn makes a UnobservedComponents in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var UnobservedComponentsIn = makeOf[UnobservedComponentsParams]("UnobservedComponents")
 
 // NewUnobservedComponents makes a UnobservedComponents from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewUnobservedComponents(endog *Matrix[float64], p UnobservedComponentsParams, more ...Option) (*UnobservedComponents, error) {
@@ -59917,6 +60969,9 @@ type KaplanMeierFitterCumulativeDensityAtTimesArgs struct {
 func (e *KaplanMeierFitter) bind(m *Model) {
 	*e = KaplanMeierFitter{m, cloner[KaplanMeierFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}}
 }
+
+// KaplanMeierFitterIn makes a KaplanMeierFitter in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KaplanMeierFitterIn = makeOf[KaplanMeierFitterParams]("KaplanMeierFitter")
 
 var NewKaplanMeierFitter = newOf[KaplanMeierFitter, KaplanMeierFitterParams](kaplanMeierFitterInfo)
 var RestoreKaplanMeierFitter = restoreOf[KaplanMeierFitter](kaplanMeierFitterInfo)
@@ -60198,6 +61253,9 @@ type CoxPHFitterComputeResidualsArgs struct {
 func (e *CoxPHFitter) bind(m *Model) {
 	*e = CoxPHFitter{m, cloner[CoxPHFitter]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, alphaScalar[float64]{m}}
 }
+
+// CoxPHFitterIn makes a CoxPHFitter in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CoxPHFitterIn = makeOf[CoxPHFitterParams]("CoxPHFitter")
 
 var NewCoxPHFitter = newOf[CoxPHFitter, CoxPHFitterParams](coxPHFitterInfo)
 var RestoreCoxPHFitter = restoreOf[CoxPHFitter](coxPHFitterInfo)
@@ -60579,6 +61637,9 @@ func (e *AalenJohansenFitter) bind(m *Model) {
 	*e = AalenJohansenFitter{m, cloner[AalenJohansenFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}}
 }
 
+// AalenJohansenFitterIn makes a AalenJohansenFitter in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AalenJohansenFitterIn = makeOf[AalenJohansenFitterParams]("AalenJohansenFitter")
+
 var NewAalenJohansenFitter = newOf[AalenJohansenFitter, AalenJohansenFitterParams](aalenJohansenFitterInfo)
 var RestoreAalenJohansenFitter = restoreOf[AalenJohansenFitter](aalenJohansenFitterInfo)
 var LoadAalenJohansenFitter = loadOf[AalenJohansenFitter](aalenJohansenFitterInfo)
@@ -60733,6 +61794,9 @@ type FineGrayFitterPredictCumulativeIncidenceArgs struct {
 func (e *FineGrayFitter) bind(m *Model) {
 	*e = FineGrayFitter{m, cloner[FineGrayFitter]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, alphaScalar[float64]{m}}
 }
+
+// FineGrayFitterIn makes a FineGrayFitter in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var FineGrayFitterIn = makeOf[FineGrayFitterParams]("FineGrayFitter")
 
 var NewFineGrayFitter = newOf[FineGrayFitter, FineGrayFitterParams](fineGrayFitterInfo)
 var RestoreFineGrayFitter = restoreOf[FineGrayFitter](fineGrayFitterInfo)
@@ -60948,6 +62012,9 @@ func (e *CauseSpecificCoxFitter) bind(m *Model) {
 	*e = CauseSpecificCoxFitter{m, cloner[CauseSpecificCoxFitter]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// CauseSpecificCoxFitterIn makes a CauseSpecificCoxFitter in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CauseSpecificCoxFitterIn = makeOf[CauseSpecificCoxFitterParams]("CauseSpecificCoxFitter")
+
 var NewCauseSpecificCoxFitter = newOf[CauseSpecificCoxFitter, CauseSpecificCoxFitterParams](causeSpecificCoxFitterInfo)
 var RestoreCauseSpecificCoxFitter = restoreOf[CauseSpecificCoxFitter](causeSpecificCoxFitterInfo)
 var LoadCauseSpecificCoxFitter = loadOf[CauseSpecificCoxFitter](causeSpecificCoxFitterInfo)
@@ -61060,6 +62127,9 @@ type WeibullAFTFitterPredictPercentileArgs struct {
 func (e *WeibullAFTFitter) bind(m *Model) {
 	*e = WeibullAFTFitter{m, cloner[WeibullAFTFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// WeibullAFTFitterIn makes a WeibullAFTFitter in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var WeibullAFTFitterIn = makeOf[WeibullAFTFitterParams]("WeibullAFTFitter")
 
 var NewWeibullAFTFitter = newOf[WeibullAFTFitter, WeibullAFTFitterParams](weibullAFTFitterInfo)
 var RestoreWeibullAFTFitter = restoreOf[WeibullAFTFitter](weibullAFTFitterInfo)
@@ -61288,6 +62358,9 @@ func (e *ExponentialAFTFitter) bind(m *Model) {
 	*e = ExponentialAFTFitter{m, cloner[ExponentialAFTFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// ExponentialAFTFitterIn makes a ExponentialAFTFitter in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ExponentialAFTFitterIn = makeOf[ExponentialAFTFitterParams]("ExponentialAFTFitter")
+
 var NewExponentialAFTFitter = newOf[ExponentialAFTFitter, ExponentialAFTFitterParams](exponentialAFTFitterInfo)
 var RestoreExponentialAFTFitter = restoreOf[ExponentialAFTFitter](exponentialAFTFitterInfo)
 var LoadExponentialAFTFitter = loadOf[ExponentialAFTFitter](exponentialAFTFitterInfo)
@@ -61512,6 +62585,9 @@ func (e *LogNormalAFTFitter) bind(m *Model) {
 	*e = LogNormalAFTFitter{m, cloner[LogNormalAFTFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// LogNormalAFTFitterIn makes a LogNormalAFTFitter in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LogNormalAFTFitterIn = makeOf[LogNormalAFTFitterParams]("LogNormalAFTFitter")
+
 var NewLogNormalAFTFitter = newOf[LogNormalAFTFitter, LogNormalAFTFitterParams](logNormalAFTFitterInfo)
 var RestoreLogNormalAFTFitter = restoreOf[LogNormalAFTFitter](logNormalAFTFitterInfo)
 var LoadLogNormalAFTFitter = loadOf[LogNormalAFTFitter](logNormalAFTFitterInfo)
@@ -61735,6 +62811,9 @@ type LogLogisticAFTFitterPredictPercentileArgs struct {
 func (e *LogLogisticAFTFitter) bind(m *Model) {
 	*e = LogLogisticAFTFitter{m, cloner[LogLogisticAFTFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// LogLogisticAFTFitterIn makes a LogLogisticAFTFitter in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LogLogisticAFTFitterIn = makeOf[LogLogisticAFTFitterParams]("LogLogisticAFTFitter")
 
 var NewLogLogisticAFTFitter = newOf[LogLogisticAFTFitter, LogLogisticAFTFitterParams](logLogisticAFTFitterInfo)
 var RestoreLogLogisticAFTFitter = restoreOf[LogLogisticAFTFitter](logLogisticAFTFitterInfo)
@@ -61963,6 +63042,9 @@ func (e *RandomSurvivalForest) bind(m *Model) {
 	*e = RandomSurvivalForest{m, cloner[RandomSurvivalForest]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// RandomSurvivalForestIn makes a RandomSurvivalForest in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RandomSurvivalForestIn = makeOf[RandomSurvivalForestParams]("RandomSurvivalForest")
+
 var NewRandomSurvivalForest = newOf[RandomSurvivalForest, RandomSurvivalForestParams](randomSurvivalForestInfo)
 var RestoreRandomSurvivalForest = restoreOf[RandomSurvivalForest](randomSurvivalForestInfo)
 var LoadRandomSurvivalForest = loadOf[RandomSurvivalForest](randomSurvivalForestInfo)
@@ -62115,6 +63197,9 @@ func (e *DecisionTreeClassifier) bind(m *Model) {
 	*e = DecisionTreeClassifier{m, cloner[DecisionTreeClassifier]{m}, predictor[Array]{m, decisionTreeClassifierPredictMethod}, scorerXY{m, decisionTreeClassifierScoreMethod}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}, classesAttr{m}, fitLoopAttr{m}}
 }
 
+// DecisionTreeClassifierIn makes a DecisionTreeClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DecisionTreeClassifierIn = makeOf[DecisionTreeClassifierParams]("DecisionTreeClassifier")
+
 var NewDecisionTreeClassifier = newOf[DecisionTreeClassifier, DecisionTreeClassifierParams](decisionTreeClassifierInfo)
 var RestoreDecisionTreeClassifier = restoreOf[DecisionTreeClassifier](decisionTreeClassifierInfo)
 var LoadDecisionTreeClassifier = loadOf[DecisionTreeClassifier](decisionTreeClassifierInfo)
@@ -62184,11 +63269,11 @@ var decisionTreeClassifierDecisionPathMethod = &methodInfo{name: "decision_path"
 // j) is 1 when row i passes node j. Raises before fit.
 //
 // Outputs:
+//   - indices: The node ids each row passes, row after row, root first.
 //   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
 //     (n_samples + 1 values).
-//   - indices: The node ids each row passes, row after row, root first.
 //
-// DecisionPath returns the Python method decision_path on X: its outputs by name (indptr, indices), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indices, indptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeClassifier) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(decisionTreeClassifierDecisionPathMethod, x, nil, opts)
 }
@@ -62373,6 +63458,9 @@ func (e *DecisionTreeRegressor) bind(m *Model) {
 	*e = DecisionTreeRegressor{m, cloner[DecisionTreeRegressor]{m}, predictor[*Matrix[float32]]{m, decisionTreeRegressorPredictMethod}, scorerXY{m, decisionTreeRegressorScoreMethod}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
+// DecisionTreeRegressorIn makes a DecisionTreeRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DecisionTreeRegressorIn = makeOf[DecisionTreeRegressorParams]("DecisionTreeRegressor")
+
 var NewDecisionTreeRegressor = newOf[DecisionTreeRegressor, DecisionTreeRegressorParams](decisionTreeRegressorInfo)
 var RestoreDecisionTreeRegressor = restoreOf[DecisionTreeRegressor](decisionTreeRegressorInfo)
 var LoadDecisionTreeRegressor = loadOf[DecisionTreeRegressor](decisionTreeRegressorInfo)
@@ -62426,11 +63514,11 @@ var decisionTreeRegressorDecisionPathMethod = &methodInfo{name: "decision_path",
 // j) is 1 when row i passes node j. Raises before fit.
 //
 // Outputs:
+//   - indices: The node ids each row passes, row after row, root first.
 //   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
 //     (n_samples + 1 values).
-//   - indices: The node ids each row passes, row after row, root first.
 //
-// DecisionPath returns the Python method decision_path on X: its outputs by name (indptr, indices), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indices, indptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeRegressor) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(decisionTreeRegressorDecisionPathMethod, x, nil, opts)
 }
@@ -62585,6 +63673,9 @@ type RandomTreesEmbeddingGetFeatureNamesOutArgs struct {
 func (e *RandomTreesEmbedding) bind(m *Model) {
 	*e = RandomTreesEmbedding{m, cloner[RandomTreesEmbedding]{m}, transformer[*Matrix[float64]]{m, randomTreesEmbeddingTransformMethod}, namer{m, randomTreesEmbeddingGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, nOutputsScalar[int64]{m}}
 }
+
+// RandomTreesEmbeddingIn makes a RandomTreesEmbedding in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RandomTreesEmbeddingIn = makeOf[RandomTreesEmbeddingParams]("RandomTreesEmbedding")
 
 var NewRandomTreesEmbedding = newOf[RandomTreesEmbedding, RandomTreesEmbeddingParams](randomTreesEmbeddingInfo)
 var RestoreRandomTreesEmbedding = restoreOf[RandomTreesEmbedding](randomTreesEmbeddingInfo)
@@ -62747,6 +63838,9 @@ func (e *TSNE) bind(m *Model) {
 	*e = TSNE{m, cloner[TSNE]{m}, fitTransformerXY[*Matrix[float32]]{m, tSNEFitTransformMethod}, namer{m, tSNEGetFeatureNamesOutMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// TSNEIn makes a TSNE in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TSNEIn = makeOf[TSNEParams]("TSNE")
+
 var NewTSNE = newOf[TSNE, TSNEParams](tSNEInfo)
 var RestoreTSNE = restoreOf[TSNE](tSNEInfo)
 var LoadTSNE = loadOf[TSNE](tSNEInfo)
@@ -62829,6 +63923,9 @@ type MiniBatchKMeansGetFeatureNamesOutArgs struct {
 func (e *MiniBatchKMeans) bind(m *Model) {
 	*e = MiniBatchKMeans{m, cloner[MiniBatchKMeans]{m}, partialFitX{m, miniBatchKMeansPartialFitMethod}, namer{m, miniBatchKMeansGetFeatureNamesOutMethod}, fitPredictorX[*Matrix[int32]]{m, miniBatchKMeansFitPredictMethod}, fitTransformerX[*Matrix[float32]]{m, miniBatchKMeansFitTransformMethod}, predictor[*Matrix[int32]]{m, miniBatchKMeansPredictMethod}, transformer[*Matrix[float32]]{m, miniBatchKMeansTransformMethod}, scorerX{m, miniBatchKMeansScoreMethod}, labelsVector[int32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// MiniBatchKMeansIn makes a MiniBatchKMeans in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MiniBatchKMeansIn = makeOf[MiniBatchKMeansParams]("MiniBatchKMeans")
 
 var NewMiniBatchKMeans = newOf[MiniBatchKMeans, MiniBatchKMeansParams](miniBatchKMeansInfo)
 var RestoreMiniBatchKMeans = restoreOf[MiniBatchKMeans](miniBatchKMeansInfo)
@@ -62918,6 +64015,9 @@ func (e *BisectingKMeans) bind(m *Model) {
 	*e = BisectingKMeans{m, cloner[BisectingKMeans]{m}, fitPredictorX[*Matrix[int32]]{m, bisectingKMeansFitPredictMethod}, fitTransformerX[*Matrix[float32]]{m, bisectingKMeansFitTransformMethod}, predictor[*Matrix[int32]]{m, bisectingKMeansPredictMethod}, transformer[*Matrix[float32]]{m, bisectingKMeansTransformMethod}, scorerX{m, bisectingKMeansScoreMethod}, namer{m, bisectingKMeansGetFeatureNamesOutMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// BisectingKMeansIn makes a BisectingKMeans in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BisectingKMeansIn = makeOf[BisectingKMeansParams]("BisectingKMeans")
+
 var NewBisectingKMeans = newOf[BisectingKMeans, BisectingKMeansParams](bisectingKMeansInfo)
 var RestoreBisectingKMeans = restoreOf[BisectingKMeans](bisectingKMeansInfo)
 var LoadBisectingKMeans = loadOf[BisectingKMeans](bisectingKMeansInfo)
@@ -62995,6 +64095,9 @@ func (e *MeanShift) bind(m *Model) {
 	*e = MeanShift{m, cloner[MeanShift]{m}, fitPredictorX[*Matrix[int32]]{m, meanShiftFitPredictMethod}, predictor[*Matrix[int32]]{m, meanShiftPredictMethod}, labelsVector[int32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// MeanShiftIn makes a MeanShift in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MeanShiftIn = makeOf[MeanShiftParams]("MeanShift")
+
 var NewMeanShift = newOf[MeanShift, MeanShiftParams](meanShiftInfo)
 var RestoreMeanShift = restoreOf[MeanShift](meanShiftInfo)
 var LoadMeanShift = loadOf[MeanShift](meanShiftInfo)
@@ -63057,6 +64160,9 @@ type OPTICSParams struct {
 func (e *OPTICS) bind(m *Model) {
 	*e = OPTICS{m, cloner[OPTICS]{m}, fitPredictorX[*Matrix[int32]]{m, oPTICSFitPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// OPTICSIn makes a OPTICS in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var OPTICSIn = makeOf[OPTICSParams]("OPTICS")
 
 var NewOPTICS = newOf[OPTICS, OPTICSParams](oPTICSInfo)
 var RestoreOPTICS = restoreOf[OPTICS](oPTICSInfo)
@@ -63130,6 +64236,9 @@ type AffinityPropagationParams struct {
 func (e *AffinityPropagation) bind(m *Model) {
 	*e = AffinityPropagation{m, cloner[AffinityPropagation]{m}, fitPredictorX[*Matrix[int32]]{m, affinityPropagationFitPredictMethod}, predictor[*Matrix[int32]]{m, affinityPropagationPredictMethod}, labelsVector[int32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// AffinityPropagationIn makes a AffinityPropagation in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AffinityPropagationIn = makeOf[AffinityPropagationParams]("AffinityPropagation")
 
 var NewAffinityPropagation = newOf[AffinityPropagation, AffinityPropagationParams](affinityPropagationInfo)
 var RestoreAffinityPropagation = restoreOf[AffinityPropagation](affinityPropagationInfo)
@@ -63214,6 +64323,9 @@ type BayesianGaussianMixtureSampleArgs struct {
 func (e *BayesianGaussianMixture) bind(m *Model) {
 	*e = BayesianGaussianMixture{m, cloner[BayesianGaussianMixture]{m}, fitPredictorX[*Matrix[int32]]{m, bayesianGaussianMixtureFitPredictMethod}, predictor[*Matrix[int32]]{m, bayesianGaussianMixturePredictMethod}, probaPredictor[*Matrix[float32]]{m, bayesianGaussianMixturePredictProbaMethod}, sampleScorer[*Matrix[float32]]{m, bayesianGaussianMixtureScoreSamplesMethod}, scorerX{m, bayesianGaussianMixtureScoreMethod}, nIterScalar[int64]{m}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// BayesianGaussianMixtureIn makes a BayesianGaussianMixture in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BayesianGaussianMixtureIn = makeOf[BayesianGaussianMixtureParams]("BayesianGaussianMixture")
 
 var NewBayesianGaussianMixture = newOf[BayesianGaussianMixture, BayesianGaussianMixtureParams](bayesianGaussianMixtureInfo)
 var RestoreBayesianGaussianMixture = restoreOf[BayesianGaussianMixture](bayesianGaussianMixtureInfo)
@@ -63387,6 +64499,9 @@ func (e *Harmony) bind(m *Model) {
 	*e = Harmony{m, cloner[Harmony]{m}, fitTransformerXY[*Matrix[float32]]{m, harmonyFitTransformMethod}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// HarmonyIn makes a Harmony in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HarmonyIn = makeOf[HarmonyParams]("Harmony")
+
 var NewHarmony = newOf[Harmony, HarmonyParams](harmonyInfo)
 var RestoreHarmony = restoreOf[Harmony](harmonyInfo)
 var LoadHarmony = loadOf[Harmony](harmonyInfo)
@@ -63474,6 +64589,9 @@ func (e *SelfOrganizingMap) bind(m *Model) {
 	*e = SelfOrganizingMap{m, cloner[SelfOrganizingMap]{m}, fitPredictorX[*Matrix[int32]]{m, selfOrganizingMapFitPredictMethod}, predictor[*Matrix[int32]]{m, selfOrganizingMapPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// SelfOrganizingMapIn makes a SelfOrganizingMap in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SelfOrganizingMapIn = makeOf[SelfOrganizingMapParams]("SelfOrganizingMap")
+
 var NewSelfOrganizingMap = newOf[SelfOrganizingMap, SelfOrganizingMapParams](selfOrganizingMapInfo)
 var RestoreSelfOrganizingMap = restoreOf[SelfOrganizingMap](selfOrganizingMapInfo)
 var LoadSelfOrganizingMap = loadOf[SelfOrganizingMap](selfOrganizingMapInfo)
@@ -63558,6 +64676,9 @@ type FlowSOMParams struct {
 func (e *FlowSOM) bind(m *Model) {
 	*e = FlowSOM{m, cloner[FlowSOM]{m}, fitPredictorX[*Matrix[int32]]{m, flowSOMFitPredictMethod}, predictor[*Matrix[int32]]{m, flowSOMPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// FlowSOMIn makes a FlowSOM in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var FlowSOMIn = makeOf[FlowSOMParams]("FlowSOM")
 
 var NewFlowSOM = newOf[FlowSOM, FlowSOMParams](flowSOMInfo)
 var RestoreFlowSOM = restoreOf[FlowSOM](flowSOMInfo)
@@ -63660,6 +64781,9 @@ type IncrementalPCAGetFeatureNamesOutArgs struct {
 func (e *IncrementalPCA) bind(m *Model) {
 	*e = IncrementalPCA{m, cloner[IncrementalPCA]{m}, partialFitX{m, incrementalPCAPartialFitMethod}, transformer[*Matrix[float32]]{m, incrementalPCATransformMethod}, fitTransformerX[*Matrix[float32]]{m, incrementalPCAFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, incrementalPCAInverseTransformMethod}, namer{m, incrementalPCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// IncrementalPCAIn makes a IncrementalPCA in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var IncrementalPCAIn = makeOf[IncrementalPCAParams]("IncrementalPCA")
 
 var NewIncrementalPCA = newOf[IncrementalPCA, IncrementalPCAParams](incrementalPCAInfo)
 var RestoreIncrementalPCA = restoreOf[IncrementalPCA](incrementalPCAInfo)
@@ -63791,6 +64915,9 @@ func (e *NMF) bind(m *Model) {
 	*e = NMF{m, cloner[NMF]{m}, fitTransformerX[*Matrix[float32]]{m, nMFFitTransformMethod}, transformer[*Matrix[float32]]{m, nMFTransformMethod}, inverseTransformer[*Matrix[float32]]{m, nMFInverseTransformMethod}, namer{m, nMFGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// NMFIn makes a NMF in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var NMFIn = makeOf[NMFParams]("NMF")
+
 var NewNMF = newOf[NMF, NMFParams](nMFInfo)
 var RestoreNMF = restoreOf[NMF](nMFInfo)
 var LoadNMF = loadOf[NMF](nMFInfo)
@@ -63859,6 +64986,9 @@ func (e *GaussianRandomProjection) bind(m *Model) {
 	*e = GaussianRandomProjection{m, cloner[GaussianRandomProjection]{m}, transformer[*Matrix[float32]]{m, gaussianRandomProjectionTransformMethod}, fitTransformerX[*Matrix[float32]]{m, gaussianRandomProjectionFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, gaussianRandomProjectionInverseTransformMethod}, namer{m, gaussianRandomProjectionGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// GaussianRandomProjectionIn makes a GaussianRandomProjection in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GaussianRandomProjectionIn = makeOf[GaussianRandomProjectionParams]("GaussianRandomProjection")
+
 var NewGaussianRandomProjection = newOf[GaussianRandomProjection, GaussianRandomProjectionParams](gaussianRandomProjectionInfo)
 var RestoreGaussianRandomProjection = restoreOf[GaussianRandomProjection](gaussianRandomProjectionInfo)
 var LoadGaussianRandomProjection = loadOf[GaussianRandomProjection](gaussianRandomProjectionInfo)
@@ -63917,6 +65047,9 @@ type SparseRandomProjectionGetFeatureNamesOutArgs struct {
 func (e *SparseRandomProjection) bind(m *Model) {
 	*e = SparseRandomProjection{m, cloner[SparseRandomProjection]{m}, transformer[*Matrix[float32]]{m, sparseRandomProjectionTransformMethod}, fitTransformerX[Array]{m, sparseRandomProjectionFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sparseRandomProjectionInverseTransformMethod}, namer{m, sparseRandomProjectionGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// SparseRandomProjectionIn makes a SparseRandomProjection in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SparseRandomProjectionIn = makeOf[SparseRandomProjectionParams]("SparseRandomProjection")
 
 var NewSparseRandomProjection = newOf[SparseRandomProjection, SparseRandomProjectionParams](sparseRandomProjectionInfo)
 var RestoreSparseRandomProjection = restoreOf[SparseRandomProjection](sparseRandomProjectionInfo)
@@ -63994,6 +65127,9 @@ type FastICAGetFeatureNamesOutArgs struct {
 func (e *FastICA) bind(m *Model) {
 	*e = FastICA{m, cloner[FastICA]{m}, fitTransformerX[*Matrix[float32]]{m, fastICAFitTransformMethod}, transformer[*Matrix[float32]]{m, fastICATransformMethod}, inverseTransformer[*Matrix[float32]]{m, fastICAInverseTransformMethod}, namer{m, fastICAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// FastICAIn makes a FastICA in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var FastICAIn = makeOf[FastICAParams]("FastICA")
 
 var NewFastICA = newOf[FastICA, FastICAParams](fastICAInfo)
 var RestoreFastICA = restoreOf[FastICA](fastICAInfo)
@@ -64074,6 +65210,9 @@ type FactorAnalysisGetFeatureNamesOutArgs struct {
 func (e *FactorAnalysis) bind(m *Model) {
 	*e = FactorAnalysis{m, cloner[FactorAnalysis]{m}, fitTransformerX[*Matrix[float32]]{m, factorAnalysisFitTransformMethod}, transformer[*Matrix[float32]]{m, factorAnalysisTransformMethod}, sampleScorer[*Matrix[float32]]{m, factorAnalysisScoreSamplesMethod}, scorerX{m, factorAnalysisScoreMethod}, namer{m, factorAnalysisGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// FactorAnalysisIn makes a FactorAnalysis in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var FactorAnalysisIn = makeOf[FactorAnalysisParams]("FactorAnalysis")
 
 var NewFactorAnalysis = newOf[FactorAnalysis, FactorAnalysisParams](factorAnalysisInfo)
 var RestoreFactorAnalysis = restoreOf[FactorAnalysis](factorAnalysisInfo)
@@ -64173,6 +65312,9 @@ func (e *DictionaryLearning) bind(m *Model) {
 	*e = DictionaryLearning{m, cloner[DictionaryLearning]{m}, fitTransformerX[*Matrix[float32]]{m, dictionaryLearningFitTransformMethod}, transformer[*Matrix[float32]]{m, dictionaryLearningTransformMethod}, inverseTransformer[*Matrix[float32]]{m, dictionaryLearningInverseTransformMethod}, namer{m, dictionaryLearningGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// DictionaryLearningIn makes a DictionaryLearning in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DictionaryLearningIn = makeOf[DictionaryLearningParams]("DictionaryLearning")
+
 var NewDictionaryLearning = newOf[DictionaryLearning, DictionaryLearningParams](dictionaryLearningInfo)
 var RestoreDictionaryLearning = restoreOf[DictionaryLearning](dictionaryLearningInfo)
 var LoadDictionaryLearning = loadOf[DictionaryLearning](dictionaryLearningInfo)
@@ -64247,6 +65389,9 @@ func (e *MiniBatchDictionaryLearning) bind(m *Model) {
 	*e = MiniBatchDictionaryLearning{m, cloner[MiniBatchDictionaryLearning]{m}, partialFitX{m, miniBatchDictionaryLearningPartialFitMethod}, fitTransformerX[*Matrix[float32]]{m, miniBatchDictionaryLearningFitTransformMethod}, transformer[*Matrix[float32]]{m, miniBatchDictionaryLearningTransformMethod}, inverseTransformer[*Matrix[float32]]{m, miniBatchDictionaryLearningInverseTransformMethod}, namer{m, miniBatchDictionaryLearningGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// MiniBatchDictionaryLearningIn makes a MiniBatchDictionaryLearning in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MiniBatchDictionaryLearningIn = makeOf[MiniBatchDictionaryLearningParams]("MiniBatchDictionaryLearning")
+
 var NewMiniBatchDictionaryLearning = newOf[MiniBatchDictionaryLearning, MiniBatchDictionaryLearningParams](miniBatchDictionaryLearningInfo)
 var RestoreMiniBatchDictionaryLearning = restoreOf[MiniBatchDictionaryLearning](miniBatchDictionaryLearningInfo)
 var LoadMiniBatchDictionaryLearning = loadOf[MiniBatchDictionaryLearning](miniBatchDictionaryLearningInfo)
@@ -64307,6 +65452,9 @@ type SparseCoderGetFeatureNamesOutArgs struct {
 func (e *SparseCoder) bind(m *Model) {
 	*e = SparseCoder{m, cloner[SparseCoder]{m}, fitTransformerX[*Matrix[float32]]{m, sparseCoderFitTransformMethod}, transformer[*Matrix[float32]]{m, sparseCoderTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sparseCoderInverseTransformMethod}, namer{m, sparseCoderGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// SparseCoderIn makes a SparseCoder in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SparseCoderIn = makeOf[SparseCoderParams]("SparseCoder")
 
 // NewSparseCoder makes a SparseCoder from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSparseCoder(dictionary *Matrix[float64], p SparseCoderParams, more ...Option) (*SparseCoder, error) {
@@ -64372,6 +65520,9 @@ type SparsePCAGetFeatureNamesOutArgs struct {
 func (e *SparsePCA) bind(m *Model) {
 	*e = SparsePCA{m, cloner[SparsePCA]{m}, fitTransformerX[*Matrix[float32]]{m, sparsePCAFitTransformMethod}, transformer[*Matrix[float32]]{m, sparsePCATransformMethod}, inverseTransformer[*Matrix[float32]]{m, sparsePCAInverseTransformMethod}, namer{m, sparsePCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// SparsePCAIn makes a SparsePCA in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SparsePCAIn = makeOf[SparsePCAParams]("SparsePCA")
 
 var NewSparsePCA = newOf[SparsePCA, SparsePCAParams](sparsePCAInfo)
 var RestoreSparsePCA = restoreOf[SparsePCA](sparsePCAInfo)
@@ -64441,6 +65592,9 @@ func (e *MiniBatchSparsePCA) bind(m *Model) {
 	*e = MiniBatchSparsePCA{m, cloner[MiniBatchSparsePCA]{m}, fitTransformerX[*Matrix[float32]]{m, miniBatchSparsePCAFitTransformMethod}, transformer[*Matrix[float32]]{m, miniBatchSparsePCATransformMethod}, inverseTransformer[*Matrix[float32]]{m, miniBatchSparsePCAInverseTransformMethod}, namer{m, miniBatchSparsePCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// MiniBatchSparsePCAIn makes a MiniBatchSparsePCA in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MiniBatchSparsePCAIn = makeOf[MiniBatchSparsePCAParams]("MiniBatchSparsePCA")
+
 var NewMiniBatchSparsePCA = newOf[MiniBatchSparsePCA, MiniBatchSparsePCAParams](miniBatchSparsePCAInfo)
 var RestoreMiniBatchSparsePCA = restoreOf[MiniBatchSparsePCA](miniBatchSparsePCAInfo)
 var LoadMiniBatchSparsePCA = loadOf[MiniBatchSparsePCA](miniBatchSparsePCAInfo)
@@ -64489,6 +65643,9 @@ type MinCovDetErrorNormArgs struct {
 func (e *MinCovDet) bind(m *Model) {
 	*e = MinCovDet{m, cloner[MinCovDet]{m}, scorerX{m, minCovDetScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// MinCovDetIn makes a MinCovDet in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MinCovDetIn = makeOf[MinCovDetParams]("MinCovDet")
 
 var NewMinCovDet = newOf[MinCovDet, MinCovDetParams](minCovDetInfo)
 var RestoreMinCovDet = restoreOf[MinCovDet](minCovDetInfo)
@@ -64624,6 +65781,9 @@ type EllipticEnvelopeErrorNormArgs struct {
 func (e *EllipticEnvelope) bind(m *Model) {
 	*e = EllipticEnvelope{m, cloner[EllipticEnvelope]{m}, predictor[*Matrix[int32]]{m, ellipticEnvelopePredictMethod}, fitPredictorX[*Matrix[int32]]{m, ellipticEnvelopeFitPredictMethod}, decider[*Matrix[float32]]{m, ellipticEnvelopeDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, ellipticEnvelopeScoreSamplesMethod}, scorerXY{m, ellipticEnvelopeScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// EllipticEnvelopeIn makes a EllipticEnvelope in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var EllipticEnvelopeIn = makeOf[EllipticEnvelopeParams]("EllipticEnvelope")
 
 var NewEllipticEnvelope = newOf[EllipticEnvelope, EllipticEnvelopeParams](ellipticEnvelopeInfo)
 var RestoreEllipticEnvelope = restoreOf[EllipticEnvelope](ellipticEnvelopeInfo)
@@ -64792,6 +65952,9 @@ func (e *LatentDirichletAllocation) bind(m *Model) {
 	*e = LatentDirichletAllocation{m, cloner[LatentDirichletAllocation]{m}, partialFitX{m, latentDirichletAllocationPartialFitMethod}, transformer[*Matrix[float32]]{m, latentDirichletAllocationTransformMethod}, fitTransformerX[*Matrix[float32]]{m, latentDirichletAllocationFitTransformMethod}, scorerX{m, latentDirichletAllocationScoreMethod}, namer{m, latentDirichletAllocationGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// LatentDirichletAllocationIn makes a LatentDirichletAllocation in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LatentDirichletAllocationIn = makeOf[LatentDirichletAllocationParams]("LatentDirichletAllocation")
+
 var NewLatentDirichletAllocation = newOf[LatentDirichletAllocation, LatentDirichletAllocationParams](latentDirichletAllocationInfo)
 var RestoreLatentDirichletAllocation = restoreOf[LatentDirichletAllocation](latentDirichletAllocationInfo)
 var LoadLatentDirichletAllocation = loadOf[LatentDirichletAllocation](latentDirichletAllocationInfo)
@@ -64894,6 +66057,9 @@ type IsomapGetFeatureNamesOutArgs struct {
 func (e *Isomap) bind(m *Model) {
 	*e = Isomap{m, cloner[Isomap]{m}, fitTransformerXY[*Matrix[float32]]{m, isomapFitTransformMethod}, transformer[*Matrix[float32]]{m, isomapTransformMethod}, namer{m, isomapGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// IsomapIn makes a Isomap in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var IsomapIn = makeOf[IsomapParams]("Isomap")
 
 var NewIsomap = newOf[Isomap, IsomapParams](isomapInfo)
 var RestoreIsomap = restoreOf[Isomap](isomapInfo)
@@ -65006,6 +66172,9 @@ func (e *LocallyLinearEmbedding) bind(m *Model) {
 	*e = LocallyLinearEmbedding{m, cloner[LocallyLinearEmbedding]{m}, fitTransformerXY[*Matrix[float32]]{m, locallyLinearEmbeddingFitTransformMethod}, transformer[*Matrix[float32]]{m, locallyLinearEmbeddingTransformMethod}, namer{m, locallyLinearEmbeddingGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// LocallyLinearEmbeddingIn makes a LocallyLinearEmbedding in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LocallyLinearEmbeddingIn = makeOf[LocallyLinearEmbeddingParams]("LocallyLinearEmbedding")
+
 var NewLocallyLinearEmbedding = newOf[LocallyLinearEmbedding, LocallyLinearEmbeddingParams](locallyLinearEmbeddingInfo)
 var RestoreLocallyLinearEmbedding = restoreOf[LocallyLinearEmbedding](locallyLinearEmbeddingInfo)
 var LoadLocallyLinearEmbedding = loadOf[LocallyLinearEmbedding](locallyLinearEmbeddingInfo)
@@ -65080,6 +66249,9 @@ func (e *MDS) bind(m *Model) {
 	*e = MDS{m, cloner[MDS]{m}, fitTransformerXY[*Matrix[float32]]{m, mDSFitTransformMethod}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// MDSIn makes a MDS in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MDSIn = makeOf[MDSParams]("MDS")
+
 var NewMDS = newOf[MDS, MDSParams](mDSInfo)
 var RestoreMDS = restoreOf[MDS](mDSInfo)
 var LoadMDS = loadOf[MDS](mDSInfo)
@@ -65141,6 +66313,9 @@ type ClassicalMDSParams struct {
 func (e *ClassicalMDS) bind(m *Model) {
 	*e = ClassicalMDS{m, cloner[ClassicalMDS]{m}, fitTransformerXY[*Matrix[float32]]{m, classicalMDSFitTransformMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// ClassicalMDSIn makes a ClassicalMDS in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ClassicalMDSIn = makeOf[ClassicalMDSParams]("ClassicalMDS")
 
 var NewClassicalMDS = newOf[ClassicalMDS, ClassicalMDSParams](classicalMDSInfo)
 var RestoreClassicalMDS = restoreOf[ClassicalMDS](classicalMDSInfo)
@@ -65215,6 +66390,9 @@ type AlternatingLeastSquaresSimilarItemsArgs struct {
 func (e *AlternatingLeastSquares) bind(m *Model) {
 	*e = AlternatingLeastSquares{m, cloner[AlternatingLeastSquares]{m}, fitLoopAttr{m}}
 }
+
+// AlternatingLeastSquaresIn makes a AlternatingLeastSquares in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AlternatingLeastSquaresIn = makeOf[AlternatingLeastSquaresParams]("AlternatingLeastSquares")
 
 var NewAlternatingLeastSquares = newOf[AlternatingLeastSquares, AlternatingLeastSquaresParams](alternatingLeastSquaresInfo)
 var RestoreAlternatingLeastSquares = restoreOf[AlternatingLeastSquares](alternatingLeastSquaresInfo)
@@ -65352,6 +66530,9 @@ func (e *PoissonRegressor) bind(m *Model) {
 	*e = PoissonRegressor{m, cloner[PoissonRegressor]{m}, predictor[*Matrix[float32]]{m, poissonRegressorPredictMethod}, scorerXY{m, poissonRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// PoissonRegressorIn makes a PoissonRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PoissonRegressorIn = makeOf[PoissonRegressorParams]("PoissonRegressor")
+
 var NewPoissonRegressor = newOf[PoissonRegressor, PoissonRegressorParams](poissonRegressorInfo)
 var RestorePoissonRegressor = restoreOf[PoissonRegressor](poissonRegressorInfo)
 var LoadPoissonRegressor = loadOf[PoissonRegressor](poissonRegressorInfo)
@@ -65400,6 +66581,9 @@ type GammaRegressorParams struct {
 func (e *GammaRegressor) bind(m *Model) {
 	*e = GammaRegressor{m, cloner[GammaRegressor]{m}, predictor[*Matrix[float32]]{m, gammaRegressorPredictMethod}, scorerXY{m, gammaRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// GammaRegressorIn makes a GammaRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GammaRegressorIn = makeOf[GammaRegressorParams]("GammaRegressor")
 
 var NewGammaRegressor = newOf[GammaRegressor, GammaRegressorParams](gammaRegressorInfo)
 var RestoreGammaRegressor = restoreOf[GammaRegressor](gammaRegressorInfo)
@@ -65452,6 +66636,9 @@ func (e *TweedieRegressor) bind(m *Model) {
 	*e = TweedieRegressor{m, cloner[TweedieRegressor]{m}, predictor[*Matrix[float32]]{m, tweedieRegressorPredictMethod}, scorerXY{m, tweedieRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// TweedieRegressorIn makes a TweedieRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TweedieRegressorIn = makeOf[TweedieRegressorParams]("TweedieRegressor")
+
 var NewTweedieRegressor = newOf[TweedieRegressor, TweedieRegressorParams](tweedieRegressorInfo)
 var RestoreTweedieRegressor = restoreOf[TweedieRegressor](tweedieRegressorInfo)
 var LoadTweedieRegressor = loadOf[TweedieRegressor](tweedieRegressorInfo)
@@ -65499,6 +66686,9 @@ type HuberRegressorParams struct {
 func (e *HuberRegressor) bind(m *Model) {
 	*e = HuberRegressor{m, cloner[HuberRegressor]{m}, predictor[*Matrix[float32]]{m, huberRegressorPredictMethod}, scorerXY{m, huberRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// HuberRegressorIn makes a HuberRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HuberRegressorIn = makeOf[HuberRegressorParams]("HuberRegressor")
 
 var NewHuberRegressor = newOf[HuberRegressor, HuberRegressorParams](huberRegressorInfo)
 var RestoreHuberRegressor = restoreOf[HuberRegressor](huberRegressorInfo)
@@ -65567,6 +66757,9 @@ type BayesianRidgePredictArgs struct {
 func (e *BayesianRidge) bind(m *Model) {
 	*e = BayesianRidge{m, cloner[BayesianRidge]{m}, predictor[*Matrix[float32]]{m, bayesianRidgePredictMethod}, scorerXY{m, bayesianRidgeScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// BayesianRidgeIn makes a BayesianRidge in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BayesianRidgeIn = makeOf[BayesianRidgeParams]("BayesianRidge")
 
 var NewBayesianRidge = newOf[BayesianRidge, BayesianRidgeParams](bayesianRidgeInfo)
 var RestoreBayesianRidge = restoreOf[BayesianRidge](bayesianRidgeInfo)
@@ -65678,6 +66871,9 @@ func (e *ARDRegression) bind(m *Model) {
 	*e = ARDRegression{m, cloner[ARDRegression]{m}, predictor[*Matrix[float32]]{m, aRDRegressionPredictMethod}, scorerXY{m, aRDRegressionScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// ARDRegressionIn makes a ARDRegression in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ARDRegressionIn = makeOf[ARDRegressionParams]("ARDRegression")
+
 var NewARDRegression = newOf[ARDRegression, ARDRegressionParams](aRDRegressionInfo)
 var RestoreARDRegression = restoreOf[ARDRegression](aRDRegressionInfo)
 var LoadARDRegression = loadOf[ARDRegression](aRDRegressionInfo)
@@ -65755,6 +66951,9 @@ func (e *Lars) bind(m *Model) {
 	*e = Lars{m, cloner[Lars]{m}, predictor[*Matrix[float32]]{m, larsPredictMethod}, scorerXY{m, larsScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, alphaScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// LarsIn makes a Lars in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LarsIn = makeOf[LarsParams]("Lars")
+
 var NewLars = newOf[Lars, LarsParams](larsInfo)
 var RestoreLars = restoreOf[Lars](larsInfo)
 var LoadLars = loadOf[Lars](larsInfo)
@@ -65826,6 +67025,9 @@ func (e *LassoLars) bind(m *Model) {
 	*e = LassoLars{m, cloner[LassoLars]{m}, predictor[*Matrix[float32]]{m, lassoLarsPredictMethod}, scorerXY{m, lassoLarsScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, alphaScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// LassoLarsIn makes a LassoLars in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LassoLarsIn = makeOf[LassoLarsParams]("LassoLars")
+
 var NewLassoLars = newOf[LassoLars, LassoLarsParams](lassoLarsInfo)
 var RestoreLassoLars = restoreOf[LassoLars](lassoLarsInfo)
 var LoadLassoLars = loadOf[LassoLars](lassoLarsInfo)
@@ -65892,6 +67094,9 @@ func (e *QuantileRegressor) bind(m *Model) {
 	*e = QuantileRegressor{m, cloner[QuantileRegressor]{m}, predictor[*Matrix[float32]]{m, quantileRegressorPredictMethod}, scorerXY{m, quantileRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// QuantileRegressorIn makes a QuantileRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var QuantileRegressorIn = makeOf[QuantileRegressorParams]("QuantileRegressor")
+
 var NewQuantileRegressor = newOf[QuantileRegressor, QuantileRegressorParams](quantileRegressorInfo)
 var RestoreQuantileRegressor = restoreOf[QuantileRegressor](quantileRegressorInfo)
 var LoadQuantileRegressor = loadOf[QuantileRegressor](quantileRegressorInfo)
@@ -65947,6 +67152,9 @@ func (e *RidgeClassifier) bind(m *Model) {
 	*e = RidgeClassifier{m, cloner[RidgeClassifier]{m}, decider[*Matrix[float32]]{m, ridgeClassifierDecisionFunctionMethod}, predictor[Array]{m, ridgeClassifierPredictMethod}, scorerXY{m, ridgeClassifierScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// RidgeClassifierIn makes a RidgeClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RidgeClassifierIn = makeOf[RidgeClassifierParams]("RidgeClassifier")
+
 var NewRidgeClassifier = newOf[RidgeClassifier, RidgeClassifierParams](ridgeClassifierInfo)
 var RestoreRidgeClassifier = restoreOf[RidgeClassifier](ridgeClassifierInfo)
 var LoadRidgeClassifier = loadOf[RidgeClassifier](ridgeClassifierInfo)
@@ -66001,6 +67209,9 @@ type RidgeCVParams struct {
 func (e *RidgeCV) bind(m *Model) {
 	*e = RidgeCV{m, cloner[RidgeCV]{m}, predictor[*Matrix[float32]]{m, ridgeCVPredictMethod}, scorerXY{m, ridgeCVScoreMethod}, coefMatrix[float32]{m}, interceptVector[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// RidgeCVIn makes a RidgeCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RidgeCVIn = makeOf[RidgeCVParams]("RidgeCV")
 
 var NewRidgeCV = newOf[RidgeCV, RidgeCVParams](ridgeCVInfo)
 var RestoreRidgeCV = restoreOf[RidgeCV](ridgeCVInfo)
@@ -66073,6 +67284,9 @@ func (e *LassoCV) bind(m *Model) {
 	*e = LassoCV{m, cloner[LassoCV]{m}, predictor[*Matrix[float32]]{m, lassoCVPredictMethod}, scorerXY{m, lassoCVScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// LassoCVIn makes a LassoCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LassoCVIn = makeOf[LassoCVParams]("LassoCV")
+
 var NewLassoCV = newOf[LassoCV, LassoCVParams](lassoCVInfo)
 var RestoreLassoCV = restoreOf[LassoCV](lassoCVInfo)
 var LoadLassoCV = loadOf[LassoCV](lassoCVInfo)
@@ -66144,6 +67358,9 @@ type ElasticNetCVParams struct {
 func (e *ElasticNetCV) bind(m *Model) {
 	*e = ElasticNetCV{m, cloner[ElasticNetCV]{m}, predictor[*Matrix[float32]]{m, elasticNetCVPredictMethod}, scorerXY{m, elasticNetCVScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// ElasticNetCVIn makes a ElasticNetCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ElasticNetCVIn = makeOf[ElasticNetCVParams]("ElasticNetCV")
 
 var NewElasticNetCV = newOf[ElasticNetCV, ElasticNetCVParams](elasticNetCVInfo)
 var RestoreElasticNetCV = restoreOf[ElasticNetCV](elasticNetCVInfo)
@@ -66227,6 +67444,9 @@ func (e *LogisticRegressionCV) bind(m *Model) {
 	*e = LogisticRegressionCV{m, cloner[LogisticRegressionCV]{m}, decider[*Matrix[float32]]{m, logisticRegressionCVDecisionFunctionMethod}, predictor[Array]{m, logisticRegressionCVPredictMethod}, probaPredictor[*Matrix[float32]]{m, logisticRegressionCVPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, logisticRegressionCVPredictLogProbaMethod}, scorerXY{m, logisticRegressionCVScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// LogisticRegressionCVIn makes a LogisticRegressionCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LogisticRegressionCVIn = makeOf[LogisticRegressionCVParams]("LogisticRegressionCV")
+
 var NewLogisticRegressionCV = newOf[LogisticRegressionCV, LogisticRegressionCVParams](logisticRegressionCVInfo)
 var RestoreLogisticRegressionCV = restoreOf[LogisticRegressionCV](logisticRegressionCVInfo)
 var LoadLogisticRegressionCV = loadOf[LogisticRegressionCV](logisticRegressionCVInfo)
@@ -66309,6 +67529,9 @@ func (e *IsotonicRegression) bind(m *Model) {
 	*e = IsotonicRegression{m, cloner[IsotonicRegression]{m}, predictor[*Matrix[float32]]{m, isotonicRegressionPredictMethod}, transformer[*Matrix[float32]]{m, isotonicRegressionTransformMethod}, namer{m, isotonicRegressionGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float32]]{m, isotonicRegressionFitTransformMethod}, scorerXY{m, isotonicRegressionScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// IsotonicRegressionIn makes a IsotonicRegression in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var IsotonicRegressionIn = makeOf[IsotonicRegressionParams]("IsotonicRegression")
+
 var NewIsotonicRegression = newOf[IsotonicRegression, IsotonicRegressionParams](isotonicRegressionInfo)
 var RestoreIsotonicRegression = restoreOf[IsotonicRegression](isotonicRegressionInfo)
 var LoadIsotonicRegression = loadOf[IsotonicRegression](isotonicRegressionInfo)
@@ -66389,6 +67612,9 @@ func (e *LarsCV) bind(m *Model) {
 	*e = LarsCV{m, cloner[LarsCV]{m}, predictor[*Matrix[float32]]{m, larsCVPredictMethod}, scorerXY{m, larsCVScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, alphaScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// LarsCVIn makes a LarsCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LarsCVIn = makeOf[LarsCVParams]("LarsCV")
+
 var NewLarsCV = newOf[LarsCV, LarsCVParams](larsCVInfo)
 var RestoreLarsCV = restoreOf[LarsCV](larsCVInfo)
 var LoadLarsCV = loadOf[LarsCV](larsCVInfo)
@@ -66464,6 +67690,9 @@ type LassoLarsCVParams struct {
 func (e *LassoLarsCV) bind(m *Model) {
 	*e = LassoLarsCV{m, cloner[LassoLarsCV]{m}, predictor[*Matrix[float32]]{m, lassoLarsCVPredictMethod}, scorerXY{m, lassoLarsCVScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, alphaScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// LassoLarsCVIn makes a LassoLarsCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LassoLarsCVIn = makeOf[LassoLarsCVParams]("LassoLarsCV")
 
 var NewLassoLarsCV = newOf[LassoLarsCV, LassoLarsCVParams](lassoLarsCVInfo)
 var RestoreLassoLarsCV = restoreOf[LassoLarsCV](lassoLarsCVInfo)
@@ -66543,6 +67772,9 @@ func (e *LassoLarsIC) bind(m *Model) {
 	*e = LassoLarsIC{m, cloner[LassoLarsIC]{m}, predictor[*Matrix[float32]]{m, lassoLarsICPredictMethod}, scorerXY{m, lassoLarsICScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, alphaScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// LassoLarsICIn makes a LassoLarsIC in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LassoLarsICIn = makeOf[LassoLarsICParams]("LassoLarsIC")
+
 var NewLassoLarsIC = newOf[LassoLarsIC, LassoLarsICParams](lassoLarsICInfo)
 var RestoreLassoLarsIC = restoreOf[LassoLarsIC](lassoLarsICInfo)
 var LoadLassoLarsIC = loadOf[LassoLarsIC](lassoLarsICInfo)
@@ -66611,6 +67843,9 @@ func (e *RidgeClassifierCV) bind(m *Model) {
 	*e = RidgeClassifierCV{m, cloner[RidgeClassifierCV]{m}, decider[*Matrix[float32]]{m, ridgeClassifierCVDecisionFunctionMethod}, predictor[Array]{m, ridgeClassifierCVPredictMethod}, scorerXY{m, ridgeClassifierCVScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, alphaScalar[float64]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// RidgeClassifierCVIn makes a RidgeClassifierCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RidgeClassifierCVIn = makeOf[RidgeClassifierCVParams]("RidgeClassifierCV")
+
 var NewRidgeClassifierCV = newOf[RidgeClassifierCV, RidgeClassifierCVParams](ridgeClassifierCVInfo)
 var RestoreRidgeClassifierCV = restoreOf[RidgeClassifierCV](ridgeClassifierCVInfo)
 var LoadRidgeClassifierCV = loadOf[RidgeClassifierCV](ridgeClassifierCVInfo)
@@ -66666,6 +67901,9 @@ type NearestCentroidParams struct {
 func (e *NearestCentroid) bind(m *Model) {
 	*e = NearestCentroid{m, cloner[NearestCentroid]{m}, predictor[Array]{m, nearestCentroidPredictMethod}, decider[*Matrix[float32]]{m, nearestCentroidDecisionFunctionMethod}, probaPredictor[*Matrix[float32]]{m, nearestCentroidPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, nearestCentroidPredictLogProbaMethod}, scorerXY{m, nearestCentroidScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// NearestCentroidIn makes a NearestCentroid in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var NearestCentroidIn = makeOf[NearestCentroidParams]("NearestCentroid")
 
 var NewNearestCentroid = newOf[NearestCentroid, NearestCentroidParams](nearestCentroidInfo)
 var RestoreNearestCentroid = restoreOf[NearestCentroid](nearestCentroidInfo)
@@ -66747,6 +67985,9 @@ func (e *LocalOutlierFactor) bind(m *Model) {
 	*e = LocalOutlierFactor{m, cloner[LocalOutlierFactor]{m}, fitPredictorX[*Matrix[int64]]{m, localOutlierFactorFitPredictMethod}, predictor[*Matrix[int64]]{m, localOutlierFactorPredictMethod}, decider[*Matrix[float32]]{m, localOutlierFactorDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, localOutlierFactorScoreSamplesMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// LocalOutlierFactorIn makes a LocalOutlierFactor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LocalOutlierFactorIn = makeOf[LocalOutlierFactorParams]("LocalOutlierFactor")
+
 var NewLocalOutlierFactor = newOf[LocalOutlierFactor, LocalOutlierFactorParams](localOutlierFactorInfo)
 var RestoreLocalOutlierFactor = restoreOf[LocalOutlierFactor](localOutlierFactorInfo)
 var LoadLocalOutlierFactor = loadOf[LocalOutlierFactor](localOutlierFactorInfo)
@@ -66807,11 +68048,11 @@ var localOutlierFactorKneighborsGraphMethod = &methodInfo{name: "kneighbors_grap
 //     'connectivity').
 //
 // Outputs:
-//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
-//   - indices: Column (training row) indices of the stored entries, nearest first.
 //   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//   - indices: Column (training row) indices of the stored entries, nearest first.
+//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
 //
-// KneighborsGraph returns the Python method kneighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: Args(LocalOutlierFactorKneighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// KneighborsGraph returns the Python method kneighbors_graph on X: its outputs by name (data, indices, indptr), each read once from the core's RESULT. Its keyword options: Args(LocalOutlierFactorKneighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LocalOutlierFactor) KneighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(localOutlierFactorKneighborsGraphMethod, x, nil, opts)
 }
@@ -66903,6 +68144,9 @@ type OneClassSVMParams struct {
 func (e *OneClassSVM) bind(m *Model) {
 	*e = OneClassSVM{m, cloner[OneClassSVM]{m}, fitPredictorX[*Matrix[int64]]{m, oneClassSVMFitPredictMethod}, predictor[*Matrix[int64]]{m, oneClassSVMPredictMethod}, decider[*Matrix[float32]]{m, oneClassSVMDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, oneClassSVMScoreSamplesMethod}, interceptVector[float32]{m}, nIterScalar[int64]{m}, coefMatrix[float32]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// OneClassSVMIn makes a OneClassSVM in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var OneClassSVMIn = makeOf[OneClassSVMParams]("OneClassSVM")
 
 var NewOneClassSVM = newOf[OneClassSVM, OneClassSVMParams](oneClassSVMInfo)
 var RestoreOneClassSVM = restoreOf[OneClassSVM](oneClassSVMInfo)
@@ -67009,6 +68253,9 @@ func (e *KernelPCA) bind(m *Model) {
 	*e = KernelPCA{m, cloner[KernelPCA]{m}, fitTransformerX[*Matrix[float32]]{m, kernelPCAFitTransformMethod}, transformer[*Matrix[float32]]{m, kernelPCATransformMethod}, inverseTransformer[*Matrix[float32]]{m, kernelPCAInverseTransformMethod}, namer{m, kernelPCAGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// KernelPCAIn makes a KernelPCA in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KernelPCAIn = makeOf[KernelPCAParams]("KernelPCA")
+
 var NewKernelPCA = newOf[KernelPCA, KernelPCAParams](kernelPCAInfo)
 var RestoreKernelPCA = restoreOf[KernelPCA](kernelPCAInfo)
 var LoadKernelPCA = loadOf[KernelPCA](kernelPCAInfo)
@@ -67096,6 +68343,9 @@ func (e *KernelCenterer) bind(m *Model) {
 	*e = KernelCenterer{m, cloner[KernelCenterer]{m}, transformer[*Matrix[float32]]{m, kernelCentererTransformMethod}, fitTransformerX[*Matrix[float32]]{m, kernelCentererFitTransformMethod}, namer{m, kernelCentererGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// KernelCentererIn makes a KernelCenterer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KernelCentererIn = makeOf[KernelCentererParams]("KernelCenterer")
+
 var NewKernelCenterer = newOf[KernelCenterer, KernelCentererParams](kernelCentererInfo)
 var RestoreKernelCenterer = restoreOf[KernelCenterer](kernelCentererInfo)
 var LoadKernelCenterer = loadOf[KernelCenterer](kernelCentererInfo)
@@ -67158,6 +68408,9 @@ func (e *PolynomialCountSketch) bind(m *Model) {
 	*e = PolynomialCountSketch{m, cloner[PolynomialCountSketch]{m}, fitTransformerX[*Matrix[float32]]{m, polynomialCountSketchFitTransformMethod}, transformer[*Matrix[float32]]{m, polynomialCountSketchTransformMethod}, namer{m, polynomialCountSketchGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// PolynomialCountSketchIn makes a PolynomialCountSketch in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PolynomialCountSketchIn = makeOf[PolynomialCountSketchParams]("PolynomialCountSketch")
+
 var NewPolynomialCountSketch = newOf[PolynomialCountSketch, PolynomialCountSketchParams](polynomialCountSketchInfo)
 var RestorePolynomialCountSketch = restoreOf[PolynomialCountSketch](polynomialCountSketchInfo)
 var LoadPolynomialCountSketch = loadOf[PolynomialCountSketch](polynomialCountSketchInfo)
@@ -67214,6 +68467,9 @@ func (e *AdditiveChi2Sampler) bind(m *Model) {
 	*e = AdditiveChi2Sampler{m, cloner[AdditiveChi2Sampler]{m}, fitTransformerX[Array]{m, additiveChi2SamplerFitTransformMethod}, transformer[Array]{m, additiveChi2SamplerTransformMethod}, namer{m, additiveChi2SamplerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// AdditiveChi2SamplerIn makes a AdditiveChi2Sampler in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AdditiveChi2SamplerIn = makeOf[AdditiveChi2SamplerParams]("AdditiveChi2Sampler")
+
 var NewAdditiveChi2Sampler = newOf[AdditiveChi2Sampler, AdditiveChi2SamplerParams](additiveChi2SamplerInfo)
 var RestoreAdditiveChi2Sampler = restoreOf[AdditiveChi2Sampler](additiveChi2SamplerInfo)
 var LoadAdditiveChi2Sampler = loadOf[AdditiveChi2Sampler](additiveChi2SamplerInfo)
@@ -67260,6 +68516,9 @@ type SkewedChi2SamplerGetFeatureNamesOutArgs struct {
 func (e *SkewedChi2Sampler) bind(m *Model) {
 	*e = SkewedChi2Sampler{m, cloner[SkewedChi2Sampler]{m}, fitTransformerX[*Matrix[float32]]{m, skewedChi2SamplerFitTransformMethod}, transformer[*Matrix[float32]]{m, skewedChi2SamplerTransformMethod}, namer{m, skewedChi2SamplerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// SkewedChi2SamplerIn makes a SkewedChi2Sampler in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SkewedChi2SamplerIn = makeOf[SkewedChi2SamplerParams]("SkewedChi2Sampler")
 
 var NewSkewedChi2Sampler = newOf[SkewedChi2Sampler, SkewedChi2SamplerParams](skewedChi2SamplerInfo)
 var RestoreSkewedChi2Sampler = restoreOf[SkewedChi2Sampler](skewedChi2SamplerInfo)
@@ -67320,6 +68579,9 @@ type LabelPropagationParams struct {
 func (e *LabelPropagation) bind(m *Model) {
 	*e = LabelPropagation{m, cloner[LabelPropagation]{m}, predictor[Array]{m, labelPropagationPredictMethod}, probaPredictor[*Matrix[float32]]{m, labelPropagationPredictProbaMethod}, scorerXY{m, labelPropagationScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// LabelPropagationIn makes a LabelPropagation in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LabelPropagationIn = makeOf[LabelPropagationParams]("LabelPropagation")
 
 var NewLabelPropagation = newOf[LabelPropagation, LabelPropagationParams](labelPropagationInfo)
 var RestoreLabelPropagation = restoreOf[LabelPropagation](labelPropagationInfo)
@@ -67387,6 +68649,9 @@ func (e *LabelSpreading) bind(m *Model) {
 	*e = LabelSpreading{m, cloner[LabelSpreading]{m}, predictor[Array]{m, labelSpreadingPredictMethod}, probaPredictor[*Matrix[float32]]{m, labelSpreadingPredictProbaMethod}, scorerXY{m, labelSpreadingScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// LabelSpreadingIn makes a LabelSpreading in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LabelSpreadingIn = makeOf[LabelSpreadingParams]("LabelSpreading")
+
 var NewLabelSpreading = newOf[LabelSpreading, LabelSpreadingParams](labelSpreadingInfo)
 var RestoreLabelSpreading = restoreOf[LabelSpreading](labelSpreadingInfo)
 var LoadLabelSpreading = loadOf[LabelSpreading](labelSpreadingInfo)
@@ -67452,6 +68717,9 @@ func (e *KNNImputer) bind(m *Model) {
 	*e = KNNImputer{m, cloner[KNNImputer]{m}, fitTransformerX[*Matrix[float32]]{m, kNNImputerFitTransformMethod}, transformer[*Matrix[float32]]{m, kNNImputerTransformMethod}, namer{m, kNNImputerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// KNNImputerIn makes a KNNImputer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KNNImputerIn = makeOf[KNNImputerParams]("KNNImputer")
+
 var NewKNNImputer = newOf[KNNImputer, KNNImputerParams](kNNImputerInfo)
 var RestoreKNNImputer = restoreOf[KNNImputer](kNNImputerInfo)
 var LoadKNNImputer = loadOf[KNNImputer](kNNImputerInfo)
@@ -67512,6 +68780,9 @@ type SVGPParams struct {
 func (e *SVGP) bind(m *Model) {
 	*e = SVGP{m, cloner[SVGP]{m}, predictor[*Matrix[float32]]{m, sVGPPredictMethod}, scorerXY{m, sVGPScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// SVGPIn makes a SVGP in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SVGPIn = makeOf[SVGPParams]("SVGP")
 
 var NewSVGP = newOf[SVGP, SVGPParams](sVGPInfo)
 var RestoreSVGP = restoreOf[SVGP](sVGPInfo)
@@ -67637,6 +68908,9 @@ type SingleCellDataDescribeArgs struct {
 func (e *SingleCellData) bind(m *Model) {
 	*e = SingleCellData{m, cloner[SingleCellData]{m}}
 }
+
+// SingleCellDataIn makes a SingleCellData in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SingleCellDataIn = makePlainOf("SingleCellData")
 
 var NewSingleCellData = newPlainOf[SingleCellData](singleCellDataInfo)
 var RestoreSingleCellData = restoreOf[SingleCellData](singleCellDataInfo)
@@ -67858,6 +69132,9 @@ type RAdamJoinArgs struct {
 func (e *RAdam) bind(m *Model) {
 	*e = RAdam{m, cloner[RAdam]{m}}
 }
+
+// RAdamIn makes a RAdam in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RAdamIn = makeOf[RAdamParams]("RAdam")
 
 // NewRAdam makes a RAdam from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRAdam(paramsArg []Array, p RAdamParams, more ...Option) (*RAdam, error) {
@@ -68282,6 +69559,9 @@ func (e *Adadelta) bind(m *Model) {
 	*e = Adadelta{m, cloner[Adadelta]{m}}
 }
 
+// AdadeltaIn makes a Adadelta in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AdadeltaIn = makeOf[AdadeltaParams]("Adadelta")
+
 // NewAdadelta makes a Adadelta from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAdadelta(paramsArg []Array, p AdadeltaParams, more ...Option) (*Adadelta, error) {
 	o_, err_ := givenOptions(p, more)
@@ -68679,6 +69959,9 @@ func (e *MultiStepLR) bind(m *Model) {
 	*e = MultiStepLR{m, cloner[MultiStepLR]{m}}
 }
 
+// MultiStepLRIn makes a MultiStepLR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultiStepLRIn = makeOf[MultiStepLRParams]("MultiStepLR")
+
 // NewMultiStepLR makes a MultiStepLR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMultiStepLR(optimizer Estimator, milestones Value, p MultiStepLRParams, more ...Option) (*MultiStepLR, error) {
 	return newFrom[MultiStepLR](multiStepLRInfo, []Option{With("optimizer", Nested(optimizer)), With("milestones", milestones)}, p, more)
@@ -68792,6 +70075,9 @@ type CosineAnnealingLRStepArgs struct {
 func (e *CosineAnnealingLR) bind(m *Model) {
 	*e = CosineAnnealingLR{m, cloner[CosineAnnealingLR]{m}}
 }
+
+// CosineAnnealingLRIn makes a CosineAnnealingLR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CosineAnnealingLRIn = makeOf[CosineAnnealingLRParams]("CosineAnnealingLR")
 
 // NewCosineAnnealingLR makes a CosineAnnealingLR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCosineAnnealingLR(optimizer Estimator, tMax float64, p CosineAnnealingLRParams, more ...Option) (*CosineAnnealingLR, error) {
@@ -68910,6 +70196,9 @@ type CosineAnnealingWarmRestartsStepArgs struct {
 func (e *CosineAnnealingWarmRestarts) bind(m *Model) {
 	*e = CosineAnnealingWarmRestarts{m, cloner[CosineAnnealingWarmRestarts]{m}}
 }
+
+// CosineAnnealingWarmRestartsIn makes a CosineAnnealingWarmRestarts in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CosineAnnealingWarmRestartsIn = makeOf[CosineAnnealingWarmRestartsParams]("CosineAnnealingWarmRestarts")
 
 // NewCosineAnnealingWarmRestarts makes a CosineAnnealingWarmRestarts from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCosineAnnealingWarmRestarts(optimizer Estimator, t0 int, p CosineAnnealingWarmRestartsParams, more ...Option) (*CosineAnnealingWarmRestarts, error) {
@@ -69035,6 +70324,9 @@ type ReduceLROnPlateauStepArgs struct {
 func (e *ReduceLROnPlateau) bind(m *Model) {
 	*e = ReduceLROnPlateau{m, cloner[ReduceLROnPlateau]{m}}
 }
+
+// ReduceLROnPlateauIn makes a ReduceLROnPlateau in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ReduceLROnPlateauIn = makeOf[ReduceLROnPlateauParams]("ReduceLROnPlateau")
 
 // NewReduceLROnPlateau makes a ReduceLROnPlateau from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewReduceLROnPlateau(optimizer Estimator, p ReduceLROnPlateauParams, more ...Option) (*ReduceLROnPlateau, error) {
@@ -69168,6 +70460,9 @@ func (e *LinearLR) bind(m *Model) {
 	*e = LinearLR{m, cloner[LinearLR]{m}}
 }
 
+// LinearLRIn makes a LinearLR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LinearLRIn = makeOf[LinearLRParams]("LinearLR")
+
 // NewLinearLR makes a LinearLR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLinearLR(optimizer Estimator, p LinearLRParams, more ...Option) (*LinearLR, error) {
 	return newFrom[LinearLR](linearLRInfo, []Option{With("optimizer", Nested(optimizer))}, p, more)
@@ -69288,6 +70583,9 @@ type PolynomialLRStepArgs struct {
 func (e *PolynomialLR) bind(m *Model) {
 	*e = PolynomialLR{m, cloner[PolynomialLR]{m}}
 }
+
+// PolynomialLRIn makes a PolynomialLR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PolynomialLRIn = makeOf[PolynomialLRParams]("PolynomialLR")
 
 // NewPolynomialLR makes a PolynomialLR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPolynomialLR(optimizer Estimator, p PolynomialLRParams, more ...Option) (*PolynomialLR, error) {
@@ -69415,6 +70713,9 @@ func (e *CyclicLR) bind(m *Model) {
 	*e = CyclicLR{m, cloner[CyclicLR]{m}}
 }
 
+// CyclicLRIn makes a CyclicLR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CyclicLRIn = makeOf[CyclicLRParams]("CyclicLR")
+
 // NewCyclicLR makes a CyclicLR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCyclicLR(optimizer Estimator, maxLr float64, p CyclicLRParams, more ...Option) (*CyclicLR, error) {
 	return newFrom[CyclicLR](cyclicLRInfo, []Option{With("optimizer", Nested(optimizer)), With("max_lr", Float(maxLr))}, p, more)
@@ -69540,6 +70841,9 @@ func (e *ConstantLR) bind(m *Model) {
 	*e = ConstantLR{m, cloner[ConstantLR]{m}}
 }
 
+// ConstantLRIn makes a ConstantLR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ConstantLRIn = makeOf[ConstantLRParams]("ConstantLR")
+
 // NewConstantLR makes a ConstantLR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewConstantLR(optimizer Estimator, p ConstantLRParams, more ...Option) (*ConstantLR, error) {
 	return newFrom[ConstantLR](constantLRInfo, []Option{With("optimizer", Nested(optimizer))}, p, more)
@@ -69653,6 +70957,9 @@ func (e *SequentialLR) bind(m *Model) {
 	*e = SequentialLR{m, cloner[SequentialLR]{m}}
 }
 
+// SequentialLRIn makes a SequentialLR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SequentialLRIn = makeOf[SequentialLRParams]("SequentialLR")
+
 // NewSequentialLR makes a SequentialLR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSequentialLR(optimizer Estimator, schedulers []ListItem, milestones Value, p SequentialLRParams, more ...Option) (*SequentialLR, error) {
 	return newFrom[SequentialLR](sequentialLRInfo, []Option{With("optimizer", Nested(optimizer)), With("schedulers", NestedList(schedulers...)), With("milestones", milestones)}, p, more)
@@ -69756,6 +71063,9 @@ func (e *ChainedScheduler) bind(m *Model) {
 	*e = ChainedScheduler{m, cloner[ChainedScheduler]{m}}
 }
 
+// ChainedSchedulerIn makes a ChainedScheduler in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ChainedSchedulerIn = makeOf[ChainedSchedulerParams]("ChainedScheduler")
+
 // NewChainedScheduler makes a ChainedScheduler from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewChainedScheduler(schedulers []ListItem, p ChainedSchedulerParams, more ...Option) (*ChainedScheduler, error) {
 	return newFrom[ChainedScheduler](chainedSchedulerInfo, []Option{With("schedulers", NestedList(schedulers...))}, p, more)
@@ -69850,6 +71160,9 @@ func (e *LambdaLR) bind(m *Model) {
 	*e = LambdaLR{m, cloner[LambdaLR]{m}}
 }
 
+// LambdaLRIn makes a LambdaLR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LambdaLRIn = makeOf[LambdaLRParams]("LambdaLR")
+
 // NewLambdaLR makes a LambdaLR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLambdaLR(optimizer Estimator, p LambdaLRParams, more ...Option) (*LambdaLR, error) {
 	return newFrom[LambdaLR](lambdaLRInfo, []Option{With("optimizer", Nested(optimizer))}, p, more)
@@ -69874,6 +71187,9 @@ type MultiplicativeLRParams struct {
 func (e *MultiplicativeLR) bind(m *Model) {
 	*e = MultiplicativeLR{m, cloner[MultiplicativeLR]{m}}
 }
+
+// MultiplicativeLRIn makes a MultiplicativeLR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultiplicativeLRIn = makeOf[MultiplicativeLRParams]("MultiplicativeLR")
 
 // NewMultiplicativeLR makes a MultiplicativeLR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMultiplicativeLR(optimizer Estimator, p MultiplicativeLRParams, more ...Option) (*MultiplicativeLR, error) {
@@ -69904,6 +71220,9 @@ type CompoundKernelCloneWithThetaArgs struct {
 func (e *CompoundKernel) bind(m *Model) {
 	*e = CompoundKernel{m, cloner[CompoundKernel]{m}}
 }
+
+// CompoundKernelIn makes a CompoundKernel in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CompoundKernelIn = makePlainOf("CompoundKernel")
 
 // NewCompoundKernel makes a CompoundKernel from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCompoundKernel(kernels []ListItem, more ...Option) (*CompoundKernel, error) {
@@ -70058,6 +71377,9 @@ func (e *ExtraTreeClassifier) bind(m *Model) {
 	*e = ExtraTreeClassifier{m, cloner[ExtraTreeClassifier]{m}, predictor[Array]{m, extraTreeClassifierPredictMethod}, scorerXY{m, extraTreeClassifierScoreMethod}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}, classesAttr{m}, fitLoopAttr{m}}
 }
 
+// ExtraTreeClassifierIn makes a ExtraTreeClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ExtraTreeClassifierIn = makeOf[ExtraTreeClassifierParams]("ExtraTreeClassifier")
+
 var NewExtraTreeClassifier = newOf[ExtraTreeClassifier, ExtraTreeClassifierParams](extraTreeClassifierInfo)
 var RestoreExtraTreeClassifier = restoreOf[ExtraTreeClassifier](extraTreeClassifierInfo)
 var LoadExtraTreeClassifier = loadOf[ExtraTreeClassifier](extraTreeClassifierInfo)
@@ -70127,11 +71449,11 @@ var extraTreeClassifierDecisionPathMethod = &methodInfo{name: "decision_path", o
 // j) is 1 when row i passes node j. Raises before fit.
 //
 // Outputs:
+//   - indices: The node ids each row passes, row after row, root first.
 //   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
 //     (n_samples + 1 values).
-//   - indices: The node ids each row passes, row after row, root first.
 //
-// DecisionPath returns the Python method decision_path on X: its outputs by name (indptr, indices), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indices, indptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreeClassifier) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(extraTreeClassifierDecisionPathMethod, x, nil, opts)
 }
@@ -70313,6 +71635,9 @@ func (e *ExtraTreeRegressor) bind(m *Model) {
 	*e = ExtraTreeRegressor{m, cloner[ExtraTreeRegressor]{m}, predictor[*Matrix[float32]]{m, extraTreeRegressorPredictMethod}, scorerXY{m, extraTreeRegressorScoreMethod}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
+// ExtraTreeRegressorIn makes a ExtraTreeRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ExtraTreeRegressorIn = makeOf[ExtraTreeRegressorParams]("ExtraTreeRegressor")
+
 var NewExtraTreeRegressor = newOf[ExtraTreeRegressor, ExtraTreeRegressorParams](extraTreeRegressorInfo)
 var RestoreExtraTreeRegressor = restoreOf[ExtraTreeRegressor](extraTreeRegressorInfo)
 var LoadExtraTreeRegressor = loadOf[ExtraTreeRegressor](extraTreeRegressorInfo)
@@ -70366,11 +71691,11 @@ var extraTreeRegressorDecisionPathMethod = &methodInfo{name: "decision_path", op
 // j) is 1 when row i passes node j. Raises before fit.
 //
 // Outputs:
+//   - indices: The node ids each row passes, row after row, root first.
 //   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
 //     (n_samples + 1 values).
-//   - indices: The node ids each row passes, row after row, root first.
 //
-// DecisionPath returns the Python method decision_path on X: its outputs by name (indptr, indices), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indices, indptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreeRegressor) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(extraTreeRegressorDecisionPathMethod, x, nil, opts)
 }
@@ -70532,6 +71857,9 @@ func (e *NuSVC) bind(m *Model) {
 	*e = NuSVC{m, cloner[NuSVC]{m}, decider[Array]{m, nuSVCDecisionFunctionMethod}, predictor[Array]{m, nuSVCPredictMethod}, probaPredictor[*Matrix[float64]]{m, nuSVCPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, nuSVCPredictLogProbaMethod}, scorerXY{m, nuSVCScoreMethod}, classesAttr{m}, interceptVector[float32]{m}, coefMatrix[float32]{m}, nIterVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// NuSVCIn makes a NuSVC in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var NuSVCIn = makeOf[NuSVCParams]("NuSVC")
+
 var NewNuSVC = newOf[NuSVC, NuSVCParams](nuSVCInfo)
 var RestoreNuSVC = restoreOf[NuSVC](nuSVCInfo)
 var LoadNuSVC = loadOf[NuSVC](nuSVCInfo)
@@ -70630,6 +71958,9 @@ func (e *NuSVR) bind(m *Model) {
 	*e = NuSVR{m, cloner[NuSVR]{m}, predictor[*Matrix[float32]]{m, nuSVRPredictMethod}, scorerXY{m, nuSVRScoreMethod}, interceptVector[float32]{m}, coefMatrix[float32]{m}, nIterScalar[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// NuSVRIn makes a NuSVR in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var NuSVRIn = makeOf[NuSVRParams]("NuSVR")
+
 var NewNuSVR = newOf[NuSVR, NuSVRParams](nuSVRInfo)
 var RestoreNuSVR = restoreOf[NuSVR](nuSVRInfo)
 var LoadNuSVR = loadOf[NuSVR](nuSVRInfo)
@@ -70703,6 +72034,9 @@ type RationalQuadraticCloneWithThetaArgs struct {
 func (e *RationalQuadratic) bind(m *Model) {
 	*e = RationalQuadratic{m, cloner[RationalQuadratic]{m}}
 }
+
+// RationalQuadraticIn makes a RationalQuadratic in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RationalQuadraticIn = makeOf[RationalQuadraticParams]("RationalQuadratic")
 
 var NewRationalQuadratic = newOf[RationalQuadratic, RationalQuadraticParams](rationalQuadraticInfo)
 var RestoreRationalQuadratic = restoreOf[RationalQuadratic](rationalQuadraticInfo)
@@ -70834,6 +72168,9 @@ func (e *ExpSineSquared) bind(m *Model) {
 	*e = ExpSineSquared{m, cloner[ExpSineSquared]{m}}
 }
 
+// ExpSineSquaredIn makes a ExpSineSquared in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ExpSineSquaredIn = makeOf[ExpSineSquaredParams]("ExpSineSquared")
+
 var NewExpSineSquared = newOf[ExpSineSquared, ExpSineSquaredParams](expSineSquaredInfo)
 var RestoreExpSineSquared = restoreOf[ExpSineSquared](expSineSquaredInfo)
 
@@ -70961,6 +72298,9 @@ type DotProductCloneWithThetaArgs struct {
 func (e *DotProduct) bind(m *Model) {
 	*e = DotProduct{m, cloner[DotProduct]{m}}
 }
+
+// DotProductIn makes a DotProduct in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DotProductIn = makeOf[DotProductParams]("DotProduct")
 
 var NewDotProduct = newOf[DotProduct, DotProductParams](dotProductInfo)
 var RestoreDotProduct = restoreOf[DotProduct](dotProductInfo)
@@ -71090,6 +72430,9 @@ func (e *PairwiseKernel) bind(m *Model) {
 	*e = PairwiseKernel{m, cloner[PairwiseKernel]{m}}
 }
 
+// PairwiseKernelIn makes a PairwiseKernel in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PairwiseKernelIn = makeOf[PairwiseKernelParams]("PairwiseKernel")
+
 var NewPairwiseKernel = newOf[PairwiseKernel, PairwiseKernelParams](pairwiseKernelInfo)
 var RestorePairwiseKernel = restoreOf[PairwiseKernel](pairwiseKernelInfo)
 
@@ -71213,6 +72556,9 @@ type ExponentiationCloneWithThetaArgs struct {
 func (e *Exponentiation) bind(m *Model) {
 	*e = Exponentiation{m, cloner[Exponentiation]{m}}
 }
+
+// ExponentiationIn makes a Exponentiation in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ExponentiationIn = makePlainOf("Exponentiation")
 
 // NewExponentiation makes a Exponentiation from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewExponentiation(kernel Estimator, exponent float64, more ...Option) (*Exponentiation, error) {
@@ -71356,6 +72702,9 @@ func (e *GraphicalLasso) bind(m *Model) {
 	*e = GraphicalLasso{m, cloner[GraphicalLasso]{m}, scorerX{m, graphicalLassoScoreMethod}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// GraphicalLassoIn makes a GraphicalLasso in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GraphicalLassoIn = makeOf[GraphicalLassoParams]("GraphicalLasso")
+
 var NewGraphicalLasso = newOf[GraphicalLasso, GraphicalLassoParams](graphicalLassoInfo)
 var RestoreGraphicalLasso = restoreOf[GraphicalLasso](graphicalLassoInfo)
 var LoadGraphicalLasso = loadOf[GraphicalLasso](graphicalLassoInfo)
@@ -71479,6 +72828,9 @@ type GraphicalLassoCVErrorNormArgs struct {
 func (e *GraphicalLassoCV) bind(m *Model) {
 	*e = GraphicalLassoCV{m, cloner[GraphicalLassoCV]{m}, scorerX{m, graphicalLassoCVScoreMethod}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// GraphicalLassoCVIn makes a GraphicalLassoCV in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GraphicalLassoCVIn = makeOf[GraphicalLassoCVParams]("GraphicalLassoCV")
 
 var NewGraphicalLassoCV = newOf[GraphicalLassoCV, GraphicalLassoCVParams](graphicalLassoCVInfo)
 var RestoreGraphicalLassoCV = restoreOf[GraphicalLassoCV](graphicalLassoCVInfo)
@@ -71604,6 +72956,9 @@ func (e *FeatureAgglomeration) bind(m *Model) {
 	*e = FeatureAgglomeration{m, cloner[FeatureAgglomeration]{m}, fitTransformerX[*Matrix[float32]]{m, featureAgglomerationFitTransformMethod}, transformer[*Matrix[float32]]{m, featureAgglomerationTransformMethod}, inverseTransformer[*Matrix[float32]]{m, featureAgglomerationInverseTransformMethod}, namer{m, featureAgglomerationGetFeatureNamesOutMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// FeatureAgglomerationIn makes a FeatureAgglomeration in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var FeatureAgglomerationIn = makeOf[FeatureAgglomerationParams]("FeatureAgglomeration")
+
 var NewFeatureAgglomeration = newOf[FeatureAgglomeration, FeatureAgglomerationParams](featureAgglomerationInfo)
 var RestoreFeatureAgglomeration = restoreOf[FeatureAgglomeration](featureAgglomerationInfo)
 var LoadFeatureAgglomeration = loadOf[FeatureAgglomeration](featureAgglomerationInfo)
@@ -71694,6 +73049,9 @@ type BirchGetFeatureNamesOutArgs struct {
 func (e *Birch) bind(m *Model) {
 	*e = Birch{m, cloner[Birch]{m}, partialFitX{m, birchPartialFitMethod}, fitPredictorX[*Matrix[int32]]{m, birchFitPredictMethod}, fitTransformerX[*Matrix[float32]]{m, birchFitTransformMethod}, predictor[*Matrix[int32]]{m, birchPredictMethod}, transformer[*Matrix[float32]]{m, birchTransformMethod}, namer{m, birchGetFeatureNamesOutMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// BirchIn makes a Birch in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BirchIn = makeOf[BirchParams]("Birch")
 
 var NewBirch = newOf[Birch, BirchParams](birchInfo)
 var RestoreBirch = restoreOf[Birch](birchInfo)
@@ -71790,6 +73148,9 @@ func (e *MiniBatchNMF) bind(m *Model) {
 	*e = MiniBatchNMF{m, cloner[MiniBatchNMF]{m}, partialFitX{m, miniBatchNMFPartialFitMethod}, fitTransformerX[*Matrix[float32]]{m, miniBatchNMFFitTransformMethod}, transformer[*Matrix[float32]]{m, miniBatchNMFTransformMethod}, inverseTransformer[*Matrix[float32]]{m, miniBatchNMFInverseTransformMethod}, namer{m, miniBatchNMFGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// MiniBatchNMFIn makes a MiniBatchNMF in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MiniBatchNMFIn = makeOf[MiniBatchNMFParams]("MiniBatchNMF")
+
 var NewMiniBatchNMF = newOf[MiniBatchNMF, MiniBatchNMFParams](miniBatchNMFInfo)
 var RestoreMiniBatchNMF = restoreOf[MiniBatchNMF](miniBatchNMFInfo)
 var LoadMiniBatchNMF = loadOf[MiniBatchNMF](miniBatchNMFInfo)
@@ -71862,6 +73223,9 @@ type PLSSVDGetFeatureNamesOutArgs struct {
 func (e *PLSSVD) bind(m *Model) {
 	*e = PLSSVD{m, cloner[PLSSVD]{m}, namer{m, pLSSVDGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
+
+// PLSSVDIn makes a PLSSVD in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PLSSVDIn = makeOf[PLSSVDParams]("PLSSVD")
 
 var NewPLSSVD = newOf[PLSSVD, PLSSVDParams](pLSSVDInfo)
 var RestorePLSSVD = restoreOf[PLSSVD](pLSSVDInfo)
@@ -71981,6 +73345,9 @@ func (e *NeighborhoodComponentsAnalysis) bind(m *Model) {
 	*e = NeighborhoodComponentsAnalysis{m, cloner[NeighborhoodComponentsAnalysis]{m}, transformer[*Matrix[float32]]{m, neighborhoodComponentsAnalysisTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, neighborhoodComponentsAnalysisFitTransformMethod}, namer{m, neighborhoodComponentsAnalysisGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// NeighborhoodComponentsAnalysisIn makes a NeighborhoodComponentsAnalysis in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var NeighborhoodComponentsAnalysisIn = makeOf[NeighborhoodComponentsAnalysisParams]("NeighborhoodComponentsAnalysis")
+
 var NewNeighborhoodComponentsAnalysis = newOf[NeighborhoodComponentsAnalysis, NeighborhoodComponentsAnalysisParams](neighborhoodComponentsAnalysisInfo)
 var RestoreNeighborhoodComponentsAnalysis = restoreOf[NeighborhoodComponentsAnalysis](neighborhoodComponentsAnalysisInfo)
 var LoadNeighborhoodComponentsAnalysis = loadOf[NeighborhoodComponentsAnalysis](neighborhoodComponentsAnalysisInfo)
@@ -72050,6 +73417,9 @@ type KDTreeKernelDensityArgs struct {
 func (e *KDTree) bind(m *Model) {
 	*e = KDTree{m, cloner[KDTree]{m}}
 }
+
+// KDTreeIn makes a KDTree in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KDTreeIn = makeOf[KDTreeParams]("KDTree")
 
 // NewKDTree makes a KDTree of data and fits it, as the Python constructor does, from the parameters given (the core's checks and words, an *Error).
 func NewKDTree(data Array, p KDTreeParams, more ...Option) (*KDTree, error) {
@@ -72244,6 +73614,9 @@ func (e *BallTree) bind(m *Model) {
 	*e = BallTree{m, cloner[BallTree]{m}}
 }
 
+// BallTreeIn makes a BallTree in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BallTreeIn = makeOf[BallTreeParams]("BallTree")
+
 // NewBallTree makes a BallTree of data and fits it, as the Python constructor does, from the parameters given (the core's checks and words, an *Error).
 func NewBallTree(data Array, p BallTreeParams, more ...Option) (*BallTree, error) {
 	o_, err_ := givenOptions(p, more)
@@ -72425,6 +73798,9 @@ func (e *SpectralCoclustering) bind(m *Model) {
 	*e = SpectralCoclustering{m, cloner[SpectralCoclustering]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// SpectralCoclusteringIn makes a SpectralCoclustering in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SpectralCoclusteringIn = makeOf[SpectralCoclusteringParams]("SpectralCoclustering")
+
 var NewSpectralCoclustering = newOf[SpectralCoclustering, SpectralCoclusteringParams](spectralCoclusteringInfo)
 var RestoreSpectralCoclustering = restoreOf[SpectralCoclustering](spectralCoclusteringInfo)
 var LoadSpectralCoclustering = loadOf[SpectralCoclustering](spectralCoclusteringInfo)
@@ -72558,6 +73934,9 @@ func (e *SpectralBiclustering) bind(m *Model) {
 	*e = SpectralBiclustering{m, cloner[SpectralBiclustering]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// SpectralBiclusteringIn makes a SpectralBiclustering in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SpectralBiclusteringIn = makeOf[SpectralBiclusteringParams]("SpectralBiclustering")
+
 var NewSpectralBiclustering = newOf[SpectralBiclustering, SpectralBiclusteringParams](spectralBiclusteringInfo)
 var RestoreSpectralBiclustering = restoreOf[SpectralBiclustering](spectralBiclusteringInfo)
 var LoadSpectralBiclustering = loadOf[SpectralBiclustering](spectralBiclusteringInfo)
@@ -72676,6 +74055,9 @@ type PatchExtractorFitTransformArgs struct {
 func (e *PatchExtractor) bind(m *Model) {
 	*e = PatchExtractor{m, cloner[PatchExtractor]{m}}
 }
+
+// PatchExtractorIn makes a PatchExtractor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PatchExtractorIn = makeOf[PatchExtractorParams]("PatchExtractor")
 
 var NewPatchExtractor = newOf[PatchExtractor, PatchExtractorParams](patchExtractorInfo)
 var RestorePatchExtractor = restoreOf[PatchExtractor](patchExtractorInfo)
@@ -72798,6 +74180,9 @@ func (e *KNeighborsTransformer) bind(m *Model) {
 	*e = KNeighborsTransformer{m, cloner[KNeighborsTransformer]{m}, namer{m, kNeighborsTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// KNeighborsTransformerIn makes a KNeighborsTransformer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KNeighborsTransformerIn = makeOf[KNeighborsTransformerParams]("KNeighborsTransformer")
+
 var NewKNeighborsTransformer = newOf[KNeighborsTransformer, KNeighborsTransformerParams](kNeighborsTransformerInfo)
 var RestoreKNeighborsTransformer = restoreOf[KNeighborsTransformer](kNeighborsTransformerInfo)
 var LoadKNeighborsTransformer = loadOf[KNeighborsTransformer](kNeighborsTransformerInfo)
@@ -72820,11 +74205,11 @@ var kNeighborsTransformerTransformMethod = &methodInfo{name: "transform", op: op
 // fit, and ValueError when a row would hold more entries than there are fitted samples.
 //
 // Outputs:
-//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
-//   - indices: Column (fitted row) indices of the stored entries, nearest first.
 //   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//   - indices: Column (fitted row) indices of the stored entries, nearest first.
+//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
 //
-// Transform returns the Python method transform on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Transform returns the Python method transform on X: its outputs by name (data, indices, indptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsTransformer) Transform(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(kNeighborsTransformerTransformMethod, x, nil, opts)
 }
@@ -72835,11 +74220,11 @@ var kNeighborsTransformerFitTransformMethod = &methodInfo{name: "fit_transform",
 // own nearest neighbor.
 //
 // Outputs:
-//   - indptr: Row starts of the CSR graph (n_samples + 1 values).
-//   - indices: Column (training row) indices of the stored entries, nearest first.
 //   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//   - indices: Column (training row) indices of the stored entries, nearest first.
+//   - indptr: Row starts of the CSR graph (n_samples + 1 values).
 //
-// FitTransform fits the model on X and returns its outputs by name (indptr, indices, data), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// FitTransform fits the model on X and returns its outputs by name (data, indices, indptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsTransformer) FitTransform(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(kNeighborsTransformerFitTransformMethod, x, nil, opts)
 }
@@ -72889,11 +74274,11 @@ var kNeighborsTransformerKneighborsGraphMethod = &methodInfo{name: "kneighbors_g
 //     'connectivity').
 //
 // Outputs:
-//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
-//   - indices: Column (fitted row) indices of the stored entries, nearest first.
 //   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//   - indices: Column (fitted row) indices of the stored entries, nearest first.
+//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
 //
-// KneighborsGraph returns the Python method kneighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: Args(KNeighborsTransformerKneighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// KneighborsGraph returns the Python method kneighbors_graph on X: its outputs by name (data, indices, indptr), each read once from the core's RESULT. Its keyword options: Args(KNeighborsTransformerKneighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsTransformer) KneighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(kNeighborsTransformerKneighborsGraphMethod, x, nil, opts)
 }
@@ -72978,6 +74363,9 @@ func (e *RadiusNeighborsTransformer) bind(m *Model) {
 	*e = RadiusNeighborsTransformer{m, cloner[RadiusNeighborsTransformer]{m}, namer{m, radiusNeighborsTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
+// RadiusNeighborsTransformerIn makes a RadiusNeighborsTransformer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RadiusNeighborsTransformerIn = makeOf[RadiusNeighborsTransformerParams]("RadiusNeighborsTransformer")
+
 var NewRadiusNeighborsTransformer = newOf[RadiusNeighborsTransformer, RadiusNeighborsTransformerParams](radiusNeighborsTransformerInfo)
 var RestoreRadiusNeighborsTransformer = restoreOf[RadiusNeighborsTransformer](radiusNeighborsTransformerInfo)
 var LoadRadiusNeighborsTransformer = loadOf[RadiusNeighborsTransformer](radiusNeighborsTransformerInfo)
@@ -73000,11 +74388,11 @@ var radiusNeighborsTransformerTransformMethod = &methodInfo{name: "transform", o
 // that is not positive and finite.
 //
 // Outputs:
-//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
-//   - indices: Column (fitted row) indices of the stored entries, nearest first.
 //   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//   - indices: Column (fitted row) indices of the stored entries, nearest first.
+//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
 //
-// Transform returns the Python method transform on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Transform returns the Python method transform on X: its outputs by name (data, indices, indptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighborsTransformer) Transform(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(radiusNeighborsTransformerTransformMethod, x, nil, opts)
 }
@@ -73015,11 +74403,11 @@ var radiusNeighborsTransformerFitTransformMethod = &methodInfo{name: "fit_transf
 // within the radius of itself.
 //
 // Outputs:
-//   - indptr: Row starts of the CSR graph (n_samples + 1 values).
-//   - indices: Column (training row) indices of the stored entries, nearest first.
 //   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//   - indices: Column (training row) indices of the stored entries, nearest first.
+//   - indptr: Row starts of the CSR graph (n_samples + 1 values).
 //
-// FitTransform fits the model on X and returns its outputs by name (indptr, indices, data), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// FitTransform fits the model on X and returns its outputs by name (data, indices, indptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighborsTransformer) FitTransform(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(radiusNeighborsTransformerFitTransformMethod, x, nil, opts)
 }
@@ -73064,11 +74452,11 @@ var radiusNeighborsTransformerRadiusNeighborsGraphMethod = &methodInfo{name: "ra
 //   - sort_results: Store each row's entries by increasing distance (default False).
 //
 // Outputs:
-//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
-//   - indices: Column (fitted row) indices of the stored entries.
 //   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//   - indices: Column (fitted row) indices of the stored entries.
+//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
 //
-// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: Args(RadiusNeighborsTransformerRadiusNeighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (data, indices, indptr), each read once from the core's RESULT. Its keyword options: Args(RadiusNeighborsTransformerRadiusNeighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighborsTransformer) RadiusNeighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(radiusNeighborsTransformerRadiusNeighborsGraphMethod, x, nil, opts)
 }
@@ -73137,6 +74525,9 @@ type DummyClassifierParams struct {
 func (e *DummyClassifier) bind(m *Model) {
 	*e = DummyClassifier{m, cloner[DummyClassifier]{m}, predictor[Array]{m, dummyClassifierPredictMethod}, scorerXY{m, dummyClassifierScoreMethod}, classesAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
+
+// DummyClassifierIn makes a DummyClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DummyClassifierIn = makeOf[DummyClassifierParams]("DummyClassifier")
 
 var NewDummyClassifier = newOf[DummyClassifier, DummyClassifierParams](dummyClassifierInfo)
 var RestoreDummyClassifier = restoreOf[DummyClassifier](dummyClassifierInfo)
@@ -73233,6 +74624,9 @@ func (e *DummyRegressor) bind(m *Model) {
 	*e = DummyRegressor{m, cloner[DummyRegressor]{m}, predictor[*Matrix[float32]]{m, dummyRegressorPredictMethod}, scorerXY{m, dummyRegressorScoreMethod}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// DummyRegressorIn makes a DummyRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DummyRegressorIn = makeOf[DummyRegressorParams]("DummyRegressor")
+
 var NewDummyRegressor = newOf[DummyRegressor, DummyRegressorParams](dummyRegressorInfo)
 var RestoreDummyRegressor = restoreOf[DummyRegressor](dummyRegressorInfo)
 var LoadDummyRegressor = loadOf[DummyRegressor](dummyRegressorInfo)
@@ -73321,6 +74715,9 @@ func (e *BernoulliRBM) bind(m *Model) {
 	*e = BernoulliRBM{m, cloner[BernoulliRBM]{m}, partialFitX{m, bernoulliRBMPartialFitMethod}, fitTransformerX[*Matrix[float32]]{m, bernoulliRBMFitTransformMethod}, transformer[*Matrix[float32]]{m, bernoulliRBMTransformMethod}, sampleScorer[*Matrix[float32]]{m, bernoulliRBMScoreSamplesMethod}, namer{m, bernoulliRBMGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
+// BernoulliRBMIn makes a BernoulliRBM in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BernoulliRBMIn = makeOf[BernoulliRBMParams]("BernoulliRBM")
+
 var NewBernoulliRBM = newOf[BernoulliRBM, BernoulliRBMParams](bernoulliRBMInfo)
 var RestoreBernoulliRBM = restoreOf[BernoulliRBM](bernoulliRBMInfo)
 var LoadBernoulliRBM = loadOf[BernoulliRBM](bernoulliRBMInfo)
@@ -73402,6 +74799,9 @@ type LatinHypercubeFastForwardArgs struct {
 func (e *LatinHypercube) bind(m *Model) {
 	*e = LatinHypercube{m, cloner[LatinHypercube]{m}}
 }
+
+// LatinHypercubeIn makes a LatinHypercube in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LatinHypercubeIn = makeOf[LatinHypercubeParams]("LatinHypercube")
 
 // NewLatinHypercube makes a LatinHypercube from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLatinHypercube(d int, p LatinHypercubeParams, more ...Option) (*LatinHypercube, error) {
@@ -73490,6 +74890,9 @@ func (e *MultivariateNormalQMC) bind(m *Model) {
 	*e = MultivariateNormalQMC{m, cloner[MultivariateNormalQMC]{m}}
 }
 
+// MultivariateNormalQMCIn makes a MultivariateNormalQMC in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultivariateNormalQMCIn = makeOf[MultivariateNormalQMCParams]("MultivariateNormalQMC")
+
 // NewMultivariateNormalQMC makes a MultivariateNormalQMC from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMultivariateNormalQMC(mean Value, p MultivariateNormalQMCParams, more ...Option) (*MultivariateNormalQMC, error) {
 	return newFrom[MultivariateNormalQMC](multivariateNormalQMCInfo, []Option{With("mean", mean)}, p, more)
@@ -73534,6 +74937,9 @@ type MultinomialQMCRandomArgs struct {
 func (e *MultinomialQMC) bind(m *Model) {
 	*e = MultinomialQMC{m, cloner[MultinomialQMC]{m}}
 }
+
+// MultinomialQMCIn makes a MultinomialQMC in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultinomialQMCIn = makeOf[MultinomialQMCParams]("MultinomialQMC")
 
 // NewMultinomialQMC makes a MultinomialQMC from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMultinomialQMC(pvals Value, nTrials int, p MultinomialQMCParams, more ...Option) (*MultinomialQMC, error) {
@@ -73589,6 +74995,9 @@ type PoissonDiskFastForwardArgs struct {
 func (e *PoissonDisk) bind(m *Model) {
 	*e = PoissonDisk{m, cloner[PoissonDisk]{m}}
 }
+
+// PoissonDiskIn makes a PoissonDisk in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PoissonDiskIn = makeOf[PoissonDiskParams]("PoissonDisk")
 
 // NewPoissonDisk makes a PoissonDisk from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPoissonDisk(d int, p PoissonDiskParams, more ...Option) (*PoissonDisk, error) {
@@ -73687,6 +75096,9 @@ func (e *NonlinearConstraint) bind(m *Model) {
 	*e = NonlinearConstraint{m, cloner[NonlinearConstraint]{m}}
 }
 
+// NonlinearConstraintIn makes a NonlinearConstraint in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var NonlinearConstraintIn = makeOf[NonlinearConstraintParams]("NonlinearConstraint")
+
 // NewNonlinearConstraint makes a NonlinearConstraint from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewNonlinearConstraint(fun Estimator, p NonlinearConstraintParams, more ...Option) (*NonlinearConstraint, error) {
 	return newFrom[NonlinearConstraint](nonlinearConstraintInfo, []Option{With("fun", Nested(fun))}, p, more)
@@ -73713,6 +75125,9 @@ func (e *BroydenFirst) bind(m *Model) {
 	*e = BroydenFirst{m, cloner[BroydenFirst]{m}}
 }
 
+// BroydenFirstIn makes a BroydenFirst in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BroydenFirstIn = makeOf[BroydenFirstParams]("BroydenFirst")
+
 var NewBroydenFirst = newOf[BroydenFirst, BroydenFirstParams](broydenFirstInfo)
 var RestoreBroydenFirst = restoreOf[BroydenFirst](broydenFirstInfo)
 
@@ -73734,6 +75149,9 @@ type BroydenSecondParams struct {
 func (e *BroydenSecond) bind(m *Model) {
 	*e = BroydenSecond{m, cloner[BroydenSecond]{m}}
 }
+
+// BroydenSecondIn makes a BroydenSecond in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BroydenSecondIn = makeOf[BroydenSecondParams]("BroydenSecond")
 
 var NewBroydenSecond = newOf[BroydenSecond, BroydenSecondParams](broydenSecondInfo)
 var RestoreBroydenSecond = restoreOf[BroydenSecond](broydenSecondInfo)
@@ -73757,6 +75175,9 @@ func (e *Anderson) bind(m *Model) {
 	*e = Anderson{m, cloner[Anderson]{m}}
 }
 
+// AndersonIn makes a Anderson in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AndersonIn = makeOf[AndersonParams]("Anderson")
+
 var NewAnderson = newOf[Anderson, AndersonParams](andersonInfo)
 var RestoreAnderson = restoreOf[Anderson](andersonInfo)
 
@@ -73776,6 +75197,9 @@ type DiagBroydenParams struct {
 func (e *DiagBroyden) bind(m *Model) {
 	*e = DiagBroyden{m, cloner[DiagBroyden]{m}}
 }
+
+// DiagBroydenIn makes a DiagBroyden in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DiagBroydenIn = makeOf[DiagBroydenParams]("DiagBroyden")
 
 var NewDiagBroyden = newOf[DiagBroyden, DiagBroydenParams](diagBroydenInfo)
 var RestoreDiagBroyden = restoreOf[DiagBroyden](diagBroydenInfo)
@@ -73797,6 +75221,9 @@ func (e *LinearMixing) bind(m *Model) {
 	*e = LinearMixing{m, cloner[LinearMixing]{m}}
 }
 
+// LinearMixingIn makes a LinearMixing in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LinearMixingIn = makeOf[LinearMixingParams]("LinearMixing")
+
 var NewLinearMixing = newOf[LinearMixing, LinearMixingParams](linearMixingInfo)
 var RestoreLinearMixing = restoreOf[LinearMixing](linearMixingInfo)
 
@@ -73817,6 +75244,9 @@ type ExcitingMixingParams struct {
 func (e *ExcitingMixing) bind(m *Model) {
 	*e = ExcitingMixing{m, cloner[ExcitingMixing]{m}}
 }
+
+// ExcitingMixingIn makes a ExcitingMixing in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ExcitingMixingIn = makeOf[ExcitingMixingParams]("ExcitingMixing")
 
 var NewExcitingMixing = newOf[ExcitingMixing, ExcitingMixingParams](excitingMixingInfo)
 var RestoreExcitingMixing = restoreOf[ExcitingMixing](excitingMixingInfo)
@@ -73842,6 +75272,9 @@ func (e *KrylovJacobian) bind(m *Model) {
 	*e = KrylovJacobian{m, cloner[KrylovJacobian]{m}}
 }
 
+// KrylovJacobianIn makes a KrylovJacobian in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KrylovJacobianIn = makeOf[KrylovJacobianParams]("KrylovJacobian")
+
 var NewKrylovJacobian = newOf[KrylovJacobian, KrylovJacobianParams](krylovJacobianInfo)
 var RestoreKrylovJacobian = restoreOf[KrylovJacobian](krylovJacobianInfo)
 
@@ -73858,6 +75291,9 @@ type InverseJacobian struct {
 func (e *InverseJacobian) bind(m *Model) {
 	*e = InverseJacobian{m, cloner[InverseJacobian]{m}}
 }
+
+// InverseJacobianIn makes a InverseJacobian in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var InverseJacobianIn = makePlainOf("InverseJacobian")
 
 // NewInverseJacobian makes a InverseJacobian from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewInverseJacobian(jacobian Estimator, more ...Option) (*InverseJacobian, error) {
@@ -73887,6 +75323,9 @@ func (e *BootstrapMethod) bind(m *Model) {
 	*e = BootstrapMethod{m, cloner[BootstrapMethod]{m}}
 }
 
+// BootstrapMethodIn makes a BootstrapMethod in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BootstrapMethodIn = makeOf[BootstrapMethodParams]("BootstrapMethod")
+
 var NewBootstrapMethod = newOf[BootstrapMethod, BootstrapMethodParams](bootstrapMethodInfo)
 var RestoreBootstrapMethod = restoreOf[BootstrapMethod](bootstrapMethodInfo)
 
@@ -73906,6 +75345,9 @@ type LinearParams struct {
 func (e *Linear) bind(m *Model) {
 	*e = Linear{m, cloner[Linear]{m}}
 }
+
+// LinearIn makes a Linear in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LinearIn = makeOf[LinearParams]("Linear")
 
 // NewLinear makes a Linear from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLinear(inFeatures Value, outFeatures Value, p LinearParams, more ...Option) (*Linear, error) {
@@ -73931,6 +75373,9 @@ func (e *LazyLinear) bind(m *Model) {
 	*e = LazyLinear{m, cloner[LazyLinear]{m}}
 }
 
+// LazyLinearIn makes a LazyLinear in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LazyLinearIn = makeOf[LazyLinearParams]("LazyLinear")
+
 // NewLazyLinear makes a LazyLinear from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLazyLinear(outFeatures Value, p LazyLinearParams, more ...Option) (*LazyLinear, error) {
 	return newFrom[LazyLinear](lazyLinearInfo, []Option{With("out_features", outFeatures)}, p, more)
@@ -73955,6 +75400,9 @@ func (e *ReLU) bind(m *Model) {
 	*e = ReLU{m, cloner[ReLU]{m}}
 }
 
+// ReLUIn makes a ReLU in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ReLUIn = makeOf[ReLUParams]("ReLU")
+
 var NewReLU = newOf[ReLU, ReLUParams](reLUInfo)
 var RestoreReLU = restoreOf[ReLU](reLUInfo)
 
@@ -73971,6 +75419,9 @@ type Sigmoid struct {
 func (e *Sigmoid) bind(m *Model) {
 	*e = Sigmoid{m, cloner[Sigmoid]{m}}
 }
+
+// SigmoidIn makes a Sigmoid in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SigmoidIn = makePlainOf("Sigmoid")
 
 var NewSigmoid = newPlainOf[Sigmoid](sigmoidInfo)
 var RestoreSigmoid = restoreOf[Sigmoid](sigmoidInfo)
@@ -73989,6 +75440,9 @@ func (e *Tanh) bind(m *Model) {
 	*e = Tanh{m, cloner[Tanh]{m}}
 }
 
+// TanhIn makes a Tanh in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TanhIn = makePlainOf("Tanh")
+
 var NewTanh = newPlainOf[Tanh](tanhInfo)
 var RestoreTanh = restoreOf[Tanh](tanhInfo)
 
@@ -74005,6 +75459,9 @@ type Softmax struct {
 func (e *Softmax) bind(m *Model) {
 	*e = Softmax{m, cloner[Softmax]{m}}
 }
+
+// SoftmaxIn makes a Softmax in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SoftmaxIn = makePlainOf("Softmax")
 
 var NewSoftmax = newPlainOf[Softmax](softmaxInfo)
 var RestoreSoftmax = restoreOf[Softmax](softmaxInfo)
@@ -74025,6 +75482,9 @@ type LogSoftmaxParams struct {
 func (e *LogSoftmax) bind(m *Model) {
 	*e = LogSoftmax{m, cloner[LogSoftmax]{m}}
 }
+
+// LogSoftmaxIn makes a LogSoftmax in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LogSoftmaxIn = makeOf[LogSoftmaxParams]("LogSoftmax")
 
 var NewLogSoftmax = newOf[LogSoftmax, LogSoftmaxParams](logSoftmaxInfo)
 var RestoreLogSoftmax = restoreOf[LogSoftmax](logSoftmaxInfo)
@@ -74047,6 +75507,9 @@ func (e *Dropout) bind(m *Model) {
 	*e = Dropout{m, cloner[Dropout]{m}}
 }
 
+// DropoutIn makes a Dropout in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DropoutIn = makeOf[DropoutParams]("Dropout")
+
 var NewDropout = newOf[Dropout, DropoutParams](dropoutInfo)
 var RestoreDropout = restoreOf[Dropout](dropoutInfo)
 
@@ -74063,6 +75526,9 @@ type Flatten struct {
 func (e *Flatten) bind(m *Model) {
 	*e = Flatten{m, cloner[Flatten]{m}}
 }
+
+// FlattenIn makes a Flatten in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var FlattenIn = makePlainOf("Flatten")
 
 var NewFlatten = newPlainOf[Flatten](flattenInfo)
 var RestoreFlatten = restoreOf[Flatten](flattenInfo)
@@ -74088,6 +75554,9 @@ type LazyConv2dParams struct {
 func (e *LazyConv2d) bind(m *Model) {
 	*e = LazyConv2d{m, cloner[LazyConv2d]{m}}
 }
+
+// LazyConv2dIn makes a LazyConv2d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LazyConv2dIn = makeOf[LazyConv2dParams]("LazyConv2d")
 
 // NewLazyConv2d makes a LazyConv2d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLazyConv2d(outChannels Value, kernelSize Value, p LazyConv2dParams, more ...Option) (*LazyConv2d, error) {
@@ -74118,6 +75587,9 @@ func (e *LazyConv1d) bind(m *Model) {
 	*e = LazyConv1d{m, cloner[LazyConv1d]{m}}
 }
 
+// LazyConv1dIn makes a LazyConv1d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LazyConv1dIn = makeOf[LazyConv1dParams]("LazyConv1d")
+
 // NewLazyConv1d makes a LazyConv1d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLazyConv1d(outChannels Value, kernelSize Value, p LazyConv1dParams, more ...Option) (*LazyConv1d, error) {
 	return newFrom[LazyConv1d](lazyConv1dInfo, []Option{With("out_channels", outChannels), With("kernel_size", kernelSize)}, p, more)
@@ -74142,6 +75614,9 @@ func (e *AdaptiveAvgPool1d) bind(m *Model) {
 	*e = AdaptiveAvgPool1d{m, cloner[AdaptiveAvgPool1d]{m}}
 }
 
+// AdaptiveAvgPool1dIn makes a AdaptiveAvgPool1d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AdaptiveAvgPool1dIn = makeOf[AdaptiveAvgPool1dParams]("AdaptiveAvgPool1d")
+
 var NewAdaptiveAvgPool1d = newOf[AdaptiveAvgPool1d, AdaptiveAvgPool1dParams](adaptiveAvgPool1dInfo)
 var RestoreAdaptiveAvgPool1d = restoreOf[AdaptiveAvgPool1d](adaptiveAvgPool1dInfo)
 
@@ -74165,6 +75640,9 @@ type LazyConv3dParams struct {
 func (e *LazyConv3d) bind(m *Model) {
 	*e = LazyConv3d{m, cloner[LazyConv3d]{m}}
 }
+
+// LazyConv3dIn makes a LazyConv3d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LazyConv3dIn = makeOf[LazyConv3dParams]("LazyConv3d")
 
 // NewLazyConv3d makes a LazyConv3d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLazyConv3d(outChannels Value, kernelSize Value, p LazyConv3dParams, more ...Option) (*LazyConv3d, error) {
@@ -74194,6 +75672,9 @@ func (e *MaxPool3d) bind(m *Model) {
 	*e = MaxPool3d{m, cloner[MaxPool3d]{m}}
 }
 
+// MaxPool3dIn makes a MaxPool3d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MaxPool3dIn = makeOf[MaxPool3dParams]("MaxPool3d")
+
 // NewMaxPool3d makes a MaxPool3d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMaxPool3d(kernelSize Value, p MaxPool3dParams, more ...Option) (*MaxPool3d, error) {
 	return newFrom[MaxPool3d](maxPool3dInfo, []Option{With("kernel_size", kernelSize)}, p, more)
@@ -74222,6 +75703,9 @@ func (e *AvgPool3d) bind(m *Model) {
 	*e = AvgPool3d{m, cloner[AvgPool3d]{m}}
 }
 
+// AvgPool3dIn makes a AvgPool3d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AvgPool3dIn = makeOf[AvgPool3dParams]("AvgPool3d")
+
 // NewAvgPool3d makes a AvgPool3d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAvgPool3d(kernelSize Value, p AvgPool3dParams, more ...Option) (*AvgPool3d, error) {
 	return newFrom[AvgPool3d](avgPool3dInfo, []Option{With("kernel_size", kernelSize)}, p, more)
@@ -74242,6 +75726,9 @@ type AdaptiveAvgPool3d struct {
 func (e *AdaptiveAvgPool3d) bind(m *Model) {
 	*e = AdaptiveAvgPool3d{m, cloner[AdaptiveAvgPool3d]{m}}
 }
+
+// AdaptiveAvgPool3dIn makes a AdaptiveAvgPool3d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AdaptiveAvgPool3dIn = makePlainOf("AdaptiveAvgPool3d")
 
 // NewAdaptiveAvgPool3d makes a AdaptiveAvgPool3d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAdaptiveAvgPool3d(outputSize Value, more ...Option) (*AdaptiveAvgPool3d, error) {
@@ -74272,6 +75759,9 @@ func (e *LazyConvTranspose3d) bind(m *Model) {
 	*e = LazyConvTranspose3d{m, cloner[LazyConvTranspose3d]{m}}
 }
 
+// LazyConvTranspose3dIn makes a LazyConvTranspose3d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LazyConvTranspose3dIn = makeOf[LazyConvTranspose3dParams]("LazyConvTranspose3d")
+
 // NewLazyConvTranspose3d makes a LazyConvTranspose3d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLazyConvTranspose3d(outChannels Value, kernelSize Value, p LazyConvTranspose3dParams, more ...Option) (*LazyConvTranspose3d, error) {
 	return newFrom[LazyConvTranspose3d](lazyConvTranspose3dInfo, []Option{With("out_channels", outChannels), With("kernel_size", kernelSize)}, p, more)
@@ -74298,6 +75788,9 @@ type BatchNorm3dParams struct {
 func (e *BatchNorm3d) bind(m *Model) {
 	*e = BatchNorm3d{m, cloner[BatchNorm3d]{m}}
 }
+
+// BatchNorm3dIn makes a BatchNorm3d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BatchNorm3dIn = makeOf[BatchNorm3dParams]("BatchNorm3d")
 
 // NewBatchNorm3d makes a BatchNorm3d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBatchNorm3d(numFeatures Value, p BatchNorm3dParams, more ...Option) (*BatchNorm3d, error) {
@@ -74326,6 +75819,9 @@ func (e *InstanceNorm3d) bind(m *Model) {
 	*e = InstanceNorm3d{m, cloner[InstanceNorm3d]{m}}
 }
 
+// InstanceNorm3dIn makes a InstanceNorm3d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var InstanceNorm3dIn = makeOf[InstanceNorm3dParams]("InstanceNorm3d")
+
 // NewInstanceNorm3d makes a InstanceNorm3d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewInstanceNorm3d(numFeatures Value, p InstanceNorm3dParams, more ...Option) (*InstanceNorm3d, error) {
 	return newFrom[InstanceNorm3d](instanceNorm3dInfo, []Option{With("num_features", numFeatures)}, p, more)
@@ -74350,6 +75846,9 @@ func (e *SiLU) bind(m *Model) {
 	*e = SiLU{m, cloner[SiLU]{m}}
 }
 
+// SiLUIn makes a SiLU in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SiLUIn = makeOf[SiLUParams]("SiLU")
+
 var NewSiLU = newOf[SiLU, SiLUParams](siLUInfo)
 var RestoreSiLU = restoreOf[SiLU](siLUInfo)
 
@@ -74370,6 +75869,9 @@ func (e *GELU) bind(m *Model) {
 	*e = GELU{m, cloner[GELU]{m}}
 }
 
+// GELUIn makes a GELU in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GELUIn = makeOf[GELUParams]("GELU")
+
 var NewGELU = newOf[GELU, GELUParams](gELUInfo)
 var RestoreGELU = restoreOf[GELU](gELUInfo)
 
@@ -74387,6 +75889,9 @@ func (e *Softplus) bind(m *Model) {
 	*e = Softplus{m, cloner[Softplus]{m}}
 }
 
+// SoftplusIn makes a Softplus in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SoftplusIn = makePlainOf("Softplus")
+
 var NewSoftplus = newPlainOf[Softplus](softplusInfo)
 var RestoreSoftplus = restoreOf[Softplus](softplusInfo)
 
@@ -74403,6 +75908,9 @@ type Identity struct {
 func (e *Identity) bind(m *Model) {
 	*e = Identity{m, cloner[Identity]{m}}
 }
+
+// IdentityIn makes a Identity in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var IdentityIn = makePlainOf("Identity")
 
 var NewIdentity = newPlainOf[Identity](identityInfo)
 var RestoreIdentity = restoreOf[Identity](identityInfo)
@@ -74425,6 +75933,9 @@ func (e *LeakyReLU) bind(m *Model) {
 	*e = LeakyReLU{m, cloner[LeakyReLU]{m}}
 }
 
+// LeakyReLUIn makes a LeakyReLU in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LeakyReLUIn = makeOf[LeakyReLUParams]("LeakyReLU")
+
 var NewLeakyReLU = newOf[LeakyReLU, LeakyReLUParams](leakyReLUInfo)
 var RestoreLeakyReLU = restoreOf[LeakyReLU](leakyReLUInfo)
 
@@ -74445,6 +75956,9 @@ type ELUParams struct {
 func (e *ELU) bind(m *Model) {
 	*e = ELU{m, cloner[ELU]{m}}
 }
+
+// ELUIn makes a ELU in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ELUIn = makeOf[ELUParams]("ELU")
 
 var NewELU = newOf[ELU, ELUParams](eLUInfo)
 var RestoreELU = restoreOf[ELU](eLUInfo)
@@ -74467,6 +75981,9 @@ func (e *PReLU) bind(m *Model) {
 	*e = PReLU{m, cloner[PReLU]{m}}
 }
 
+// PReLUIn makes a PReLU in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PReLUIn = makeOf[PReLUParams]("PReLU")
+
 var NewPReLU = newOf[PReLU, PReLUParams](pReLUInfo)
 var RestorePReLU = restoreOf[PReLU](pReLUInfo)
 
@@ -74486,6 +76003,9 @@ type MishParams struct {
 func (e *Mish) bind(m *Model) {
 	*e = Mish{m, cloner[Mish]{m}}
 }
+
+// MishIn makes a Mish in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MishIn = makeOf[MishParams]("Mish")
 
 var NewMish = newOf[Mish, MishParams](mishInfo)
 var RestoreMish = restoreOf[Mish](mishInfo)
@@ -74507,6 +76027,9 @@ func (e *Hardswish) bind(m *Model) {
 	*e = Hardswish{m, cloner[Hardswish]{m}}
 }
 
+// HardswishIn makes a Hardswish in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HardswishIn = makeOf[HardswishParams]("Hardswish")
+
 var NewHardswish = newOf[Hardswish, HardswishParams](hardswishInfo)
 var RestoreHardswish = restoreOf[Hardswish](hardswishInfo)
 
@@ -74527,6 +76050,9 @@ func (e *Hardsigmoid) bind(m *Model) {
 	*e = Hardsigmoid{m, cloner[Hardsigmoid]{m}}
 }
 
+// HardsigmoidIn makes a Hardsigmoid in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HardsigmoidIn = makeOf[HardsigmoidParams]("Hardsigmoid")
+
 var NewHardsigmoid = newOf[Hardsigmoid, HardsigmoidParams](hardsigmoidInfo)
 var RestoreHardsigmoid = restoreOf[Hardsigmoid](hardsigmoidInfo)
 
@@ -74546,6 +76072,9 @@ type ReLU6Params struct {
 func (e *ReLU6) bind(m *Model) {
 	*e = ReLU6{m, cloner[ReLU6]{m}}
 }
+
+// ReLU6In makes a ReLU6 in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ReLU6In = makeOf[ReLU6Params]("ReLU6")
 
 var NewReLU6 = newOf[ReLU6, ReLU6Params](reLU6Info)
 var RestoreReLU6 = restoreOf[ReLU6](reLU6Info)
@@ -74569,6 +76098,9 @@ func (e *Hardtanh) bind(m *Model) {
 	*e = Hardtanh{m, cloner[Hardtanh]{m}}
 }
 
+// HardtanhIn makes a Hardtanh in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HardtanhIn = makeOf[HardtanhParams]("Hardtanh")
+
 var NewHardtanh = newOf[Hardtanh, HardtanhParams](hardtanhInfo)
 var RestoreHardtanh = restoreOf[Hardtanh](hardtanhInfo)
 
@@ -74588,6 +76120,9 @@ type SELUParams struct {
 func (e *SELU) bind(m *Model) {
 	*e = SELU{m, cloner[SELU]{m}}
 }
+
+// SELUIn makes a SELU in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SELUIn = makeOf[SELUParams]("SELU")
 
 var NewSELU = newOf[SELU, SELUParams](sELUInfo)
 var RestoreSELU = restoreOf[SELU](sELUInfo)
@@ -74610,6 +76145,9 @@ func (e *CELU) bind(m *Model) {
 	*e = CELU{m, cloner[CELU]{m}}
 }
 
+// CELUIn makes a CELU in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CELUIn = makeOf[CELUParams]("CELU")
+
 var NewCELU = newOf[CELU, CELUParams](cELUInfo)
 var RestoreCELU = restoreOf[CELU](cELUInfo)
 
@@ -74626,6 +76164,9 @@ type Softsign struct {
 func (e *Softsign) bind(m *Model) {
 	*e = Softsign{m, cloner[Softsign]{m}}
 }
+
+// SoftsignIn makes a Softsign in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SoftsignIn = makePlainOf("Softsign")
 
 var NewSoftsign = newPlainOf[Softsign](softsignInfo)
 var RestoreSoftsign = restoreOf[Softsign](softsignInfo)
@@ -74644,6 +76185,9 @@ func (e *Tanhshrink) bind(m *Model) {
 	*e = Tanhshrink{m, cloner[Tanhshrink]{m}}
 }
 
+// TanhshrinkIn makes a Tanhshrink in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TanhshrinkIn = makePlainOf("Tanhshrink")
+
 var NewTanhshrink = newPlainOf[Tanhshrink](tanhshrinkInfo)
 var RestoreTanhshrink = restoreOf[Tanhshrink](tanhshrinkInfo)
 
@@ -74660,6 +76204,9 @@ type LogSigmoid struct {
 func (e *LogSigmoid) bind(m *Model) {
 	*e = LogSigmoid{m, cloner[LogSigmoid]{m}}
 }
+
+// LogSigmoidIn makes a LogSigmoid in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LogSigmoidIn = makePlainOf("LogSigmoid")
 
 var NewLogSigmoid = newPlainOf[LogSigmoid](logSigmoidInfo)
 var RestoreLogSigmoid = restoreOf[LogSigmoid](logSigmoidInfo)
@@ -74681,6 +76228,9 @@ func (e *Hardshrink) bind(m *Model) {
 	*e = Hardshrink{m, cloner[Hardshrink]{m}}
 }
 
+// HardshrinkIn makes a Hardshrink in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HardshrinkIn = makeOf[HardshrinkParams]("Hardshrink")
+
 var NewHardshrink = newOf[Hardshrink, HardshrinkParams](hardshrinkInfo)
 var RestoreHardshrink = restoreOf[Hardshrink](hardshrinkInfo)
 
@@ -74701,6 +76251,9 @@ func (e *Softshrink) bind(m *Model) {
 	*e = Softshrink{m, cloner[Softshrink]{m}}
 }
 
+// SoftshrinkIn makes a Softshrink in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SoftshrinkIn = makeOf[SoftshrinkParams]("Softshrink")
+
 var NewSoftshrink = newOf[Softshrink, SoftshrinkParams](softshrinkInfo)
 var RestoreSoftshrink = restoreOf[Softshrink](softshrinkInfo)
 
@@ -74720,6 +76273,9 @@ type ThresholdParams struct {
 func (e *Threshold) bind(m *Model) {
 	*e = Threshold{m, cloner[Threshold]{m}}
 }
+
+// ThresholdIn makes a Threshold in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ThresholdIn = makeOf[ThresholdParams]("Threshold")
 
 // NewThreshold makes a Threshold from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewThreshold(threshold Value, value Value, p ThresholdParams, more ...Option) (*Threshold, error) {
@@ -74745,6 +76301,9 @@ func (e *Softmin) bind(m *Model) {
 	*e = Softmin{m, cloner[Softmin]{m}}
 }
 
+// SoftminIn makes a Softmin in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SoftminIn = makeOf[SoftminParams]("Softmin")
+
 var NewSoftmin = newOf[Softmin, SoftminParams](softminInfo)
 var RestoreSoftmin = restoreOf[Softmin](softminInfo)
 
@@ -74765,6 +76324,9 @@ func (e *GLU) bind(m *Model) {
 	*e = GLU{m, cloner[GLU]{m}}
 }
 
+// GLUIn makes a GLU in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GLUIn = makeOf[GLUParams]("GLU")
+
 var NewGLU = newOf[GLU, GLUParams](gLUInfo)
 var RestoreGLU = restoreOf[GLU](gLUInfo)
 
@@ -74784,6 +76346,9 @@ type RMSNormParams struct {
 func (e *RMSNorm) bind(m *Model) {
 	*e = RMSNorm{m, cloner[RMSNorm]{m}}
 }
+
+// RMSNormIn makes a RMSNorm in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RMSNormIn = makeOf[RMSNormParams]("RMSNorm")
 
 // NewRMSNorm makes a RMSNorm from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRMSNorm(normalizedShape Value, p RMSNormParams, more ...Option) (*RMSNorm, error) {
@@ -74815,6 +76380,9 @@ func (e *LSTM) bind(m *Model) {
 	*e = LSTM{m, cloner[LSTM]{m}}
 }
 
+// LSTMIn makes a LSTM in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LSTMIn = makeOf[LSTMParams]("LSTM")
+
 // NewLSTM makes a LSTM from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLSTM(inputSize Value, hiddenSize Value, p LSTMParams, more ...Option) (*LSTM, error) {
 	return newFrom[LSTM](lSTMInfo, []Option{With("input_size", inputSize), With("hidden_size", hiddenSize)}, p, more)
@@ -74843,6 +76411,9 @@ type GRUParams struct {
 func (e *GRU) bind(m *Model) {
 	*e = GRU{m, cloner[GRU]{m}}
 }
+
+// GRUIn makes a GRU in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GRUIn = makeOf[GRUParams]("GRU")
 
 // NewGRU makes a GRU from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGRU(inputSize Value, hiddenSize Value, p GRUParams, more ...Option) (*GRU, error) {
@@ -74874,6 +76445,9 @@ func (e *RNN) bind(m *Model) {
 	*e = RNN{m, cloner[RNN]{m}}
 }
 
+// RNNIn makes a RNN in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RNNIn = makeOf[RNNParams]("RNN")
+
 // NewRNN makes a RNN from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRNN(inputSize Value, hiddenSize Value, p RNNParams, more ...Option) (*RNN, error) {
 	return newFrom[RNN](rNNInfo, []Option{With("input_size", inputSize), With("hidden_size", hiddenSize)}, p, more)
@@ -74898,6 +76472,9 @@ type GroupNormParams struct {
 func (e *GroupNorm) bind(m *Model) {
 	*e = GroupNorm{m, cloner[GroupNorm]{m}}
 }
+
+// GroupNormIn makes a GroupNorm in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GroupNormIn = makeOf[GroupNormParams]("GroupNorm")
 
 // NewGroupNorm makes a GroupNorm from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGroupNorm(numGroups Value, numChannels Value, p GroupNormParams, more ...Option) (*GroupNorm, error) {
@@ -74926,6 +76503,9 @@ func (e *InstanceNorm1d) bind(m *Model) {
 	*e = InstanceNorm1d{m, cloner[InstanceNorm1d]{m}}
 }
 
+// InstanceNorm1dIn makes a InstanceNorm1d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var InstanceNorm1dIn = makeOf[InstanceNorm1dParams]("InstanceNorm1d")
+
 // NewInstanceNorm1d makes a InstanceNorm1d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewInstanceNorm1d(numFeatures Value, p InstanceNorm1dParams, more ...Option) (*InstanceNorm1d, error) {
 	return newFrom[InstanceNorm1d](instanceNorm1dInfo, []Option{With("num_features", numFeatures)}, p, more)
@@ -74952,6 +76532,9 @@ type InstanceNorm2dParams struct {
 func (e *InstanceNorm2d) bind(m *Model) {
 	*e = InstanceNorm2d{m, cloner[InstanceNorm2d]{m}}
 }
+
+// InstanceNorm2dIn makes a InstanceNorm2d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var InstanceNorm2dIn = makeOf[InstanceNorm2dParams]("InstanceNorm2d")
 
 // NewInstanceNorm2d makes a InstanceNorm2d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewInstanceNorm2d(numFeatures Value, p InstanceNorm2dParams, more ...Option) (*InstanceNorm2d, error) {
@@ -74987,6 +76570,9 @@ func (e *MultiheadAttention) bind(m *Model) {
 	*e = MultiheadAttention{m, cloner[MultiheadAttention]{m}}
 }
 
+// MultiheadAttentionIn makes a MultiheadAttention in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultiheadAttentionIn = makeOf[MultiheadAttentionParams]("MultiheadAttention")
+
 // NewMultiheadAttention makes a MultiheadAttention from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMultiheadAttention(embedDim Value, numHeads Value, p MultiheadAttentionParams, more ...Option) (*MultiheadAttention, error) {
 	return newFrom[MultiheadAttention](multiheadAttentionInfo, []Option{With("embed_dim", embedDim), With("num_heads", numHeads)}, p, more)
@@ -75018,6 +76604,9 @@ type TransformerEncoderLayerParams struct {
 func (e *TransformerEncoderLayer) bind(m *Model) {
 	*e = TransformerEncoderLayer{m, cloner[TransformerEncoderLayer]{m}}
 }
+
+// TransformerEncoderLayerIn makes a TransformerEncoderLayer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TransformerEncoderLayerIn = makeOf[TransformerEncoderLayerParams]("TransformerEncoderLayer")
 
 // NewTransformerEncoderLayer makes a TransformerEncoderLayer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTransformerEncoderLayer(dModel Value, nhead Value, p TransformerEncoderLayerParams, more ...Option) (*TransformerEncoderLayer, error) {
@@ -75053,6 +76642,9 @@ func (e *TransformerDecoderLayer) bind(m *Model) {
 	*e = TransformerDecoderLayer{m, cloner[TransformerDecoderLayer]{m}}
 }
 
+// TransformerDecoderLayerIn makes a TransformerDecoderLayer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TransformerDecoderLayerIn = makeOf[TransformerDecoderLayerParams]("TransformerDecoderLayer")
+
 // NewTransformerDecoderLayer makes a TransformerDecoderLayer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTransformerDecoderLayer(dModel Value, nhead Value, p TransformerDecoderLayerParams, more ...Option) (*TransformerDecoderLayer, error) {
 	return newFrom[TransformerDecoderLayer](transformerDecoderLayerInfo, []Option{With("d_model", dModel), With("nhead", nhead)}, p, more)
@@ -75081,6 +76673,9 @@ type ConvTranspose1dParams struct {
 func (e *ConvTranspose1d) bind(m *Model) {
 	*e = ConvTranspose1d{m, cloner[ConvTranspose1d]{m}}
 }
+
+// ConvTranspose1dIn makes a ConvTranspose1d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ConvTranspose1dIn = makeOf[ConvTranspose1dParams]("ConvTranspose1d")
 
 // NewConvTranspose1d makes a ConvTranspose1d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewConvTranspose1d(inChannels Value, outChannels Value, kernelSize Value, p ConvTranspose1dParams, more ...Option) (*ConvTranspose1d, error) {
@@ -75111,6 +76706,9 @@ func (e *LazyConvTranspose1d) bind(m *Model) {
 	*e = LazyConvTranspose1d{m, cloner[LazyConvTranspose1d]{m}}
 }
 
+// LazyConvTranspose1dIn makes a LazyConvTranspose1d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LazyConvTranspose1dIn = makeOf[LazyConvTranspose1dParams]("LazyConvTranspose1d")
+
 // NewLazyConvTranspose1d makes a LazyConvTranspose1d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLazyConvTranspose1d(outChannels Value, kernelSize Value, p LazyConvTranspose1dParams, more ...Option) (*LazyConvTranspose1d, error) {
 	return newFrom[LazyConvTranspose1d](lazyConvTranspose1dInfo, []Option{With("out_channels", outChannels), With("kernel_size", kernelSize)}, p, more)
@@ -75140,6 +76738,9 @@ func (e *LazyConvTranspose2d) bind(m *Model) {
 	*e = LazyConvTranspose2d{m, cloner[LazyConvTranspose2d]{m}}
 }
 
+// LazyConvTranspose2dIn makes a LazyConvTranspose2d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LazyConvTranspose2dIn = makeOf[LazyConvTranspose2dParams]("LazyConvTranspose2d")
+
 // NewLazyConvTranspose2d makes a LazyConvTranspose2d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLazyConvTranspose2d(outChannels Value, kernelSize Value, p LazyConvTranspose2dParams, more ...Option) (*LazyConvTranspose2d, error) {
 	return newFrom[LazyConvTranspose2d](lazyConvTranspose2dInfo, []Option{With("out_channels", outChannels), With("kernel_size", kernelSize)}, p, more)
@@ -75160,6 +76761,9 @@ type AdaptiveMaxPool1d struct {
 func (e *AdaptiveMaxPool1d) bind(m *Model) {
 	*e = AdaptiveMaxPool1d{m, cloner[AdaptiveMaxPool1d]{m}}
 }
+
+// AdaptiveMaxPool1dIn makes a AdaptiveMaxPool1d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var AdaptiveMaxPool1dIn = makePlainOf("AdaptiveMaxPool1d")
 
 // NewAdaptiveMaxPool1d makes a AdaptiveMaxPool1d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAdaptiveMaxPool1d(outputSize Value, more ...Option) (*AdaptiveMaxPool1d, error) {
@@ -75182,6 +76786,9 @@ func (e *ZeroPad1d) bind(m *Model) {
 	*e = ZeroPad1d{m, cloner[ZeroPad1d]{m}}
 }
 
+// ZeroPad1dIn makes a ZeroPad1d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ZeroPad1dIn = makePlainOf("ZeroPad1d")
+
 // NewZeroPad1d makes a ZeroPad1d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewZeroPad1d(padding Value, more ...Option) (*ZeroPad1d, error) {
 	return newPlain[ZeroPad1d](zeroPad1dInfo, []Option{With("padding", padding)}, more)
@@ -75202,6 +76809,9 @@ type ZeroPad2d struct {
 func (e *ZeroPad2d) bind(m *Model) {
 	*e = ZeroPad2d{m, cloner[ZeroPad2d]{m}}
 }
+
+// ZeroPad2dIn makes a ZeroPad2d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ZeroPad2dIn = makePlainOf("ZeroPad2d")
 
 // NewZeroPad2d makes a ZeroPad2d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewZeroPad2d(padding Value, more ...Option) (*ZeroPad2d, error) {
@@ -75224,6 +76834,9 @@ func (e *ConstantPad1d) bind(m *Model) {
 	*e = ConstantPad1d{m, cloner[ConstantPad1d]{m}}
 }
 
+// ConstantPad1dIn makes a ConstantPad1d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ConstantPad1dIn = makePlainOf("ConstantPad1d")
+
 // NewConstantPad1d makes a ConstantPad1d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewConstantPad1d(padding Value, value Value, more ...Option) (*ConstantPad1d, error) {
 	return newPlain[ConstantPad1d](constantPad1dInfo, []Option{With("padding", padding), With("value", value)}, more)
@@ -75244,6 +76857,9 @@ type ConstantPad2d struct {
 func (e *ConstantPad2d) bind(m *Model) {
 	*e = ConstantPad2d{m, cloner[ConstantPad2d]{m}}
 }
+
+// ConstantPad2dIn makes a ConstantPad2d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ConstantPad2dIn = makePlainOf("ConstantPad2d")
 
 // NewConstantPad2d makes a ConstantPad2d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewConstantPad2d(padding Value, value Value, more ...Option) (*ConstantPad2d, error) {
@@ -75266,6 +76882,9 @@ func (e *ReflectionPad1d) bind(m *Model) {
 	*e = ReflectionPad1d{m, cloner[ReflectionPad1d]{m}}
 }
 
+// ReflectionPad1dIn makes a ReflectionPad1d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ReflectionPad1dIn = makePlainOf("ReflectionPad1d")
+
 // NewReflectionPad1d makes a ReflectionPad1d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewReflectionPad1d(padding Value, more ...Option) (*ReflectionPad1d, error) {
 	return newPlain[ReflectionPad1d](reflectionPad1dInfo, []Option{With("padding", padding)}, more)
@@ -75286,6 +76905,9 @@ type ReflectionPad2d struct {
 func (e *ReflectionPad2d) bind(m *Model) {
 	*e = ReflectionPad2d{m, cloner[ReflectionPad2d]{m}}
 }
+
+// ReflectionPad2dIn makes a ReflectionPad2d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ReflectionPad2dIn = makePlainOf("ReflectionPad2d")
 
 // NewReflectionPad2d makes a ReflectionPad2d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewReflectionPad2d(padding Value, more ...Option) (*ReflectionPad2d, error) {
@@ -75308,6 +76930,9 @@ func (e *ReplicationPad1d) bind(m *Model) {
 	*e = ReplicationPad1d{m, cloner[ReplicationPad1d]{m}}
 }
 
+// ReplicationPad1dIn makes a ReplicationPad1d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ReplicationPad1dIn = makePlainOf("ReplicationPad1d")
+
 // NewReplicationPad1d makes a ReplicationPad1d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewReplicationPad1d(padding Value, more ...Option) (*ReplicationPad1d, error) {
 	return newPlain[ReplicationPad1d](replicationPad1dInfo, []Option{With("padding", padding)}, more)
@@ -75328,6 +76953,9 @@ type ReplicationPad2d struct {
 func (e *ReplicationPad2d) bind(m *Model) {
 	*e = ReplicationPad2d{m, cloner[ReplicationPad2d]{m}}
 }
+
+// ReplicationPad2dIn makes a ReplicationPad2d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ReplicationPad2dIn = makePlainOf("ReplicationPad2d")
 
 // NewReplicationPad2d makes a ReplicationPad2d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewReplicationPad2d(padding Value, more ...Option) (*ReplicationPad2d, error) {
@@ -75350,6 +76978,9 @@ func (e *PixelShuffle) bind(m *Model) {
 	*e = PixelShuffle{m, cloner[PixelShuffle]{m}}
 }
 
+// PixelShuffleIn makes a PixelShuffle in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PixelShuffleIn = makePlainOf("PixelShuffle")
+
 // NewPixelShuffle makes a PixelShuffle from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPixelShuffle(upscaleFactor Value, more ...Option) (*PixelShuffle, error) {
 	return newPlain[PixelShuffle](pixelShuffleInfo, []Option{With("upscale_factor", upscaleFactor)}, more)
@@ -75370,6 +77001,9 @@ type PixelUnshuffle struct {
 func (e *PixelUnshuffle) bind(m *Model) {
 	*e = PixelUnshuffle{m, cloner[PixelUnshuffle]{m}}
 }
+
+// PixelUnshuffleIn makes a PixelUnshuffle in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PixelUnshuffleIn = makePlainOf("PixelUnshuffle")
 
 // NewPixelUnshuffle makes a PixelUnshuffle from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPixelUnshuffle(downscaleFactor Value, more ...Option) (*PixelUnshuffle, error) {
@@ -75397,6 +77031,9 @@ func (e *MSELoss) bind(m *Model) {
 	*e = MSELoss{m, cloner[MSELoss]{m}}
 }
 
+// MSELossIn makes a MSELoss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MSELossIn = makeOf[MSELossParams]("MSELoss")
+
 var NewMSELoss = newOf[MSELoss, MSELossParams](mSELossInfo)
 var RestoreMSELoss = restoreOf[MSELoss](mSELossInfo)
 
@@ -75422,6 +77059,9 @@ func (e *CrossEntropyLoss) bind(m *Model) {
 	*e = CrossEntropyLoss{m, cloner[CrossEntropyLoss]{m}}
 }
 
+// CrossEntropyLossIn makes a CrossEntropyLoss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CrossEntropyLossIn = makeOf[CrossEntropyLossParams]("CrossEntropyLoss")
+
 var NewCrossEntropyLoss = newOf[CrossEntropyLoss, CrossEntropyLossParams](crossEntropyLossInfo)
 var RestoreCrossEntropyLoss = restoreOf[CrossEntropyLoss](crossEntropyLossInfo)
 
@@ -75446,6 +77086,9 @@ func (e *BCEWithLogitsLoss) bind(m *Model) {
 	*e = BCEWithLogitsLoss{m, cloner[BCEWithLogitsLoss]{m}}
 }
 
+// BCEWithLogitsLossIn makes a BCEWithLogitsLoss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BCEWithLogitsLossIn = makeOf[BCEWithLogitsLossParams]("BCEWithLogitsLoss")
+
 var NewBCEWithLogitsLoss = newOf[BCEWithLogitsLoss, BCEWithLogitsLossParams](bCEWithLogitsLossInfo)
 var RestoreBCEWithLogitsLoss = restoreOf[BCEWithLogitsLoss](bCEWithLogitsLossInfo)
 
@@ -75467,6 +77110,9 @@ func (e *HuberLoss) bind(m *Model) {
 	*e = HuberLoss{m, cloner[HuberLoss]{m}}
 }
 
+// HuberLossIn makes a HuberLoss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HuberLossIn = makeOf[HuberLossParams]("HuberLoss")
+
 var NewHuberLoss = newOf[HuberLoss, HuberLossParams](huberLossInfo)
 var RestoreHuberLoss = restoreOf[HuberLoss](huberLossInfo)
 
@@ -75487,6 +77133,9 @@ type TokenCrossEntropyLossParams struct {
 func (e *TokenCrossEntropyLoss) bind(m *Model) {
 	*e = TokenCrossEntropyLoss{m, cloner[TokenCrossEntropyLoss]{m}}
 }
+
+// TokenCrossEntropyLossIn makes a TokenCrossEntropyLoss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TokenCrossEntropyLossIn = makeOf[TokenCrossEntropyLossParams]("TokenCrossEntropyLoss")
 
 var NewTokenCrossEntropyLoss = newOf[TokenCrossEntropyLoss, TokenCrossEntropyLossParams](tokenCrossEntropyLossInfo)
 var RestoreTokenCrossEntropyLoss = restoreOf[TokenCrossEntropyLoss](tokenCrossEntropyLossInfo)
@@ -75510,6 +77159,9 @@ func (e *L1Loss) bind(m *Model) {
 	*e = L1Loss{m, cloner[L1Loss]{m}}
 }
 
+// L1LossIn makes a L1Loss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var L1LossIn = makeOf[L1LossParams]("L1Loss")
+
 var NewL1Loss = newOf[L1Loss, L1LossParams](l1LossInfo)
 var RestoreL1Loss = restoreOf[L1Loss](l1LossInfo)
 
@@ -75532,6 +77184,9 @@ type SmoothL1LossParams struct {
 func (e *SmoothL1Loss) bind(m *Model) {
 	*e = SmoothL1Loss{m, cloner[SmoothL1Loss]{m}}
 }
+
+// SmoothL1LossIn makes a SmoothL1Loss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SmoothL1LossIn = makeOf[SmoothL1LossParams]("SmoothL1Loss")
 
 var NewSmoothL1Loss = newOf[SmoothL1Loss, SmoothL1LossParams](smoothL1LossInfo)
 var RestoreSmoothL1Loss = restoreOf[SmoothL1Loss](smoothL1LossInfo)
@@ -75557,6 +77212,9 @@ func (e *NLLLoss) bind(m *Model) {
 	*e = NLLLoss{m, cloner[NLLLoss]{m}}
 }
 
+// NLLLossIn makes a NLLLoss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var NLLLossIn = makeOf[NLLLossParams]("NLLLoss")
+
 var NewNLLLoss = newOf[NLLLoss, NLLLossParams](nLLLossInfo)
 var RestoreNLLLoss = restoreOf[NLLLoss](nLLLossInfo)
 
@@ -75580,6 +77238,9 @@ func (e *KLDivLoss) bind(m *Model) {
 	*e = KLDivLoss{m, cloner[KLDivLoss]{m}}
 }
 
+// KLDivLossIn makes a KLDivLoss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KLDivLossIn = makeOf[KLDivLossParams]("KLDivLoss")
+
 var NewKLDivLoss = newOf[KLDivLoss, KLDivLossParams](kLDivLossInfo)
 var RestoreKLDivLoss = restoreOf[KLDivLoss](kLDivLossInfo)
 
@@ -75602,6 +77263,9 @@ func (e *CTCLoss) bind(m *Model) {
 	*e = CTCLoss{m, cloner[CTCLoss]{m}}
 }
 
+// CTCLossIn makes a CTCLoss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var CTCLossIn = makeOf[CTCLossParams]("CTCLoss")
+
 var NewCTCLoss = newOf[CTCLoss, CTCLossParams](cTCLossInfo)
 var RestoreCTCLoss = restoreOf[CTCLoss](cTCLossInfo)
 
@@ -75622,6 +77286,9 @@ func (e *DiceLoss) bind(m *Model) {
 	*e = DiceLoss{m, cloner[DiceLoss]{m}}
 }
 
+// DiceLossIn makes a DiceLoss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DiceLossIn = makeOf[DiceLossParams]("DiceLoss")
+
 var NewDiceLoss = newOf[DiceLoss, DiceLossParams](diceLossInfo)
 var RestoreDiceLoss = restoreOf[DiceLoss](diceLossInfo)
 
@@ -75641,6 +77308,9 @@ type DiceCELossParams struct {
 func (e *DiceCELoss) bind(m *Model) {
 	*e = DiceCELoss{m, cloner[DiceCELoss]{m}}
 }
+
+// DiceCELossIn makes a DiceCELoss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var DiceCELossIn = makeOf[DiceCELossParams]("DiceCELoss")
 
 var NewDiceCELoss = newOf[DiceCELoss, DiceCELossParams](diceCELossInfo)
 var RestoreDiceCELoss = restoreOf[DiceCELoss](diceCELossInfo)
@@ -75664,6 +77334,9 @@ type BCELossParams struct {
 func (e *BCELoss) bind(m *Model) {
 	*e = BCELoss{m, cloner[BCELoss]{m}}
 }
+
+// BCELossIn makes a BCELoss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var BCELossIn = makeOf[BCELossParams]("BCELoss")
 
 var NewBCELoss = newOf[BCELoss, BCELossParams](bCELossInfo)
 var RestoreBCELoss = restoreOf[BCELoss](bCELossInfo)
@@ -75690,6 +77363,9 @@ func (e *PoissonNLLLoss) bind(m *Model) {
 	*e = PoissonNLLLoss{m, cloner[PoissonNLLLoss]{m}}
 }
 
+// PoissonNLLLossIn makes a PoissonNLLLoss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var PoissonNLLLossIn = makeOf[PoissonNLLLossParams]("PoissonNLLLoss")
+
 var NewPoissonNLLLoss = newOf[PoissonNLLLoss, PoissonNLLLossParams](poissonNLLLossInfo)
 var RestorePoissonNLLLoss = restoreOf[PoissonNLLLoss](poissonNLLLossInfo)
 
@@ -75711,6 +77387,9 @@ type SoftMarginLossParams struct {
 func (e *SoftMarginLoss) bind(m *Model) {
 	*e = SoftMarginLoss{m, cloner[SoftMarginLoss]{m}}
 }
+
+// SoftMarginLossIn makes a SoftMarginLoss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SoftMarginLossIn = makeOf[SoftMarginLossParams]("SoftMarginLoss")
 
 var NewSoftMarginLoss = newOf[SoftMarginLoss, SoftMarginLossParams](softMarginLossInfo)
 var RestoreSoftMarginLoss = restoreOf[SoftMarginLoss](softMarginLossInfo)
@@ -75735,6 +77414,9 @@ func (e *MultiLabelSoftMarginLoss) bind(m *Model) {
 	*e = MultiLabelSoftMarginLoss{m, cloner[MultiLabelSoftMarginLoss]{m}}
 }
 
+// MultiLabelSoftMarginLossIn makes a MultiLabelSoftMarginLoss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultiLabelSoftMarginLossIn = makeOf[MultiLabelSoftMarginLossParams]("MultiLabelSoftMarginLoss")
+
 var NewMultiLabelSoftMarginLoss = newOf[MultiLabelSoftMarginLoss, MultiLabelSoftMarginLossParams](multiLabelSoftMarginLossInfo)
 var RestoreMultiLabelSoftMarginLoss = restoreOf[MultiLabelSoftMarginLoss](multiLabelSoftMarginLossInfo)
 
@@ -75757,6 +77439,9 @@ type HingeEmbeddingLossParams struct {
 func (e *HingeEmbeddingLoss) bind(m *Model) {
 	*e = HingeEmbeddingLoss{m, cloner[HingeEmbeddingLoss]{m}}
 }
+
+// HingeEmbeddingLossIn makes a HingeEmbeddingLoss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var HingeEmbeddingLossIn = makeOf[HingeEmbeddingLossParams]("HingeEmbeddingLoss")
 
 var NewHingeEmbeddingLoss = newOf[HingeEmbeddingLoss, HingeEmbeddingLossParams](hingeEmbeddingLossInfo)
 var RestoreHingeEmbeddingLoss = restoreOf[HingeEmbeddingLoss](hingeEmbeddingLossInfo)
@@ -75782,6 +77467,9 @@ type MultiMarginLossParams struct {
 func (e *MultiMarginLoss) bind(m *Model) {
 	*e = MultiMarginLoss{m, cloner[MultiMarginLoss]{m}}
 }
+
+// MultiMarginLossIn makes a MultiMarginLoss in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultiMarginLossIn = makeOf[MultiMarginLossParams]("MultiMarginLoss")
 
 var NewMultiMarginLoss = newOf[MultiMarginLoss, MultiMarginLossParams](multiMarginLossInfo)
 var RestoreMultiMarginLoss = restoreOf[MultiMarginLoss](multiMarginLossInfo)
@@ -76894,4 +78582,2674 @@ var estimatorInfos = []*estimatorInfo{
 	multiLabelSoftMarginLossInfo,
 	hingeEmbeddingLossInfo,
 	multiMarginLossInfo,
+}
+
+// Abs calls abs of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Abs(args ...any) (Outputs, error) { return e.Call("abs", args...) }
+
+// Accuracy calls accuracy of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Accuracy(args ...any) (Outputs, error) {
+	return e.Call("accuracy", args...)
+}
+
+// AdaptiveAvgPool1d calls adaptive_avg_pool1d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AdaptiveAvgPool1d(args ...any) (Outputs, error) {
+	return e.Call("adaptive_avg_pool1d", args...)
+}
+
+// AdaptiveAvgPool2d calls adaptive_avg_pool2d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AdaptiveAvgPool2d(args ...any) (Outputs, error) {
+	return e.Call("adaptive_avg_pool2d", args...)
+}
+
+// AdaptiveAvgPool3d calls adaptive_avg_pool3d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AdaptiveAvgPool3d(args ...any) (Outputs, error) {
+	return e.Call("adaptive_avg_pool3d", args...)
+}
+
+// AdaptiveMaxPool1d calls adaptive_max_pool1d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AdaptiveMaxPool1d(args ...any) (Outputs, error) {
+	return e.Call("adaptive_max_pool1d", args...)
+}
+
+// AdaptiveMaxPool2d calls adaptive_max_pool2d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AdaptiveMaxPool2d(args ...any) (Outputs, error) {
+	return e.Call("adaptive_max_pool2d", args...)
+}
+
+// Add calls add of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Add(args ...any) (Outputs, error) { return e.Call("add", args...) }
+
+// AddParamGroup calls add_param_group of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AddParamGroup(args ...any) (Outputs, error) {
+	return e.Call("add_param_group", args...)
+}
+
+// AddSeasonality calls add_seasonality of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AddSeasonality(args ...any) (Outputs, error) {
+	return e.Call("add_seasonality", args...)
+}
+
+// Afno2d calls afno2d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Afno2d(args ...any) (Outputs, error) { return e.Call("afno2d", args...) }
+
+// Aic calls aic of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Aic(args ...any) (Outputs, error) { return e.Call("aic", args...) }
+
+// All calls all of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) All(args ...any) (Outputs, error) { return e.Call("all", args...) }
+
+// AllPointsMembershipVectors calls all_points_membership_vectors of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AllPointsMembershipVectors(args ...any) (Outputs, error) {
+	return e.Call("all_points_membership_vectors", args...)
+}
+
+// AllocateState calls allocate_state of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AllocateState(args ...any) (Outputs, error) {
+	return e.Call("allocate_state", args...)
+}
+
+// Any calls any of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Any(args ...any) (Outputs, error) { return e.Call("any", args...) }
+
+// Append calls append of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Append(args ...any) (Outputs, error) { return e.Call("append", args...) }
+
+// Apply calls apply of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Apply(args ...any) (Outputs, error) { return e.Call("apply", args...) }
+
+// ApplyGradient calls apply_gradient of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ApplyGradient(args ...any) (Outputs, error) {
+	return e.Call("apply_gradient", args...)
+}
+
+// ApplyGradients calls apply_gradients of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ApplyGradients(args ...any) (Outputs, error) {
+	return e.Call("apply_gradients", args...)
+}
+
+// ApproximatePredict calls approximate_predict of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ApproximatePredict(args ...any) (Outputs, error) {
+	return e.Call("approximate_predict", args...)
+}
+
+// Arange calls arange of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Arange(args ...any) (Outputs, error) { return e.Call("arange", args...) }
+
+// Argmax calls argmax of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Argmax(args ...any) (Outputs, error) { return e.Call("argmax", args...) }
+
+// Argmin calls argmin of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Argmin(args ...any) (Outputs, error) { return e.Call("argmin", args...) }
+
+// Argsort calls argsort of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Argsort(args ...any) (Outputs, error) {
+	return e.Call("argsort", args...)
+}
+
+// AtRiskCounts calls at_risk_counts of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AtRiskCounts(args ...any) (Outputs, error) {
+	return e.Call("at_risk_counts", args...)
+}
+
+// Ate calls ate of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Ate(args ...any) (Outputs, error) { return e.Call("ate", args...) }
+
+// AteInterval calls ate_interval of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AteInterval(args ...any) (Outputs, error) {
+	return e.Call("ate_interval", args...)
+}
+
+// AttInterval calls att_interval of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AttInterval(args ...any) (Outputs, error) {
+	return e.Call("att_interval", args...)
+}
+
+// Attention calls attention of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Attention(args ...any) (Outputs, error) {
+	return e.Call("attention", args...)
+}
+
+// AttentionBlock calls attention_block of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AttentionBlock(args ...any) (Outputs, error) {
+	return e.Call("attention_block", args...)
+}
+
+// AttentionStageReport calls attention_stage_report of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AttentionStageReport(args ...any) (Outputs, error) {
+	return e.Call("attention_stage_report", args...)
+}
+
+// AttentionStep calls attention_step of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AttentionStep(args ...any) (Outputs, error) {
+	return e.Call("attention_step", args...)
+}
+
+// AvgPool1d calls avg_pool1d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AvgPool1d(args ...any) (Outputs, error) {
+	return e.Call("avg_pool1d", args...)
+}
+
+// AvgPool2d calls avg_pool2d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AvgPool2d(args ...any) (Outputs, error) {
+	return e.Call("avg_pool2d", args...)
+}
+
+// AvgPool3d calls avg_pool3d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) AvgPool3d(args ...any) (Outputs, error) {
+	return e.Call("avg_pool3d", args...)
+}
+
+// Backward calls backward of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Backward(args ...any) (Outputs, error) {
+	return e.Call("backward", args...)
+}
+
+// BatchNorm calls batch_norm of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) BatchNorm(args ...any) (Outputs, error) {
+	return e.Call("batch_norm", args...)
+}
+
+// BatchNorm1d calls batch_norm1d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) BatchNorm1d(args ...any) (Outputs, error) {
+	return e.Call("batch_norm1d", args...)
+}
+
+// BatchNorm2d calls batch_norm2d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) BatchNorm2d(args ...any) (Outputs, error) {
+	return e.Call("batch_norm2d", args...)
+}
+
+// BatchNorm3d calls batch_norm3d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) BatchNorm3d(args ...any) (Outputs, error) {
+	return e.Call("batch_norm3d", args...)
+}
+
+// Batches calls batches of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Batches(args ...any) (Outputs, error) {
+	return e.Call("batches", args...)
+}
+
+// Beta calls beta of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Beta(args ...any) (Outputs, error) { return e.Call("beta", args...) }
+
+// Bic calls bic of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Bic(args ...any) (Outputs, error) { return e.Call("bic", args...) }
+
+// BinaryCrossEntropyWithLogits calls binary_cross_entropy_with_logits of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) BinaryCrossEntropyWithLogits(args ...any) (Outputs, error) {
+	return e.Call("binary_cross_entropy_with_logits", args...)
+}
+
+// Binomial calls binomial of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Binomial(args ...any) (Outputs, error) {
+	return e.Call("binomial", args...)
+}
+
+// BitsAt calls bits_at of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) BitsAt(args ...any) (Outputs, error) {
+	return e.Call("bits_at", args...)
+}
+
+// Blocks calls blocks of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Blocks(args ...any) (Outputs, error) { return e.Call("blocks", args...) }
+
+// Branch calls branch of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Branch(args ...any) (Outputs, error) { return e.Call("branch", args...) }
+
+// Capture calls capture of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Capture(args ...any) (Outputs, error) {
+	return e.Call("capture", args...)
+}
+
+// Cat calls cat of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Cat(args ...any) (Outputs, error) { return e.Call("cat", args...) }
+
+// Cdf calls cdf of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Cdf(args ...any) (Outputs, error) { return e.Call("cdf", args...) }
+
+// Ceil calls ceil of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Ceil(args ...any) (Outputs, error) { return e.Call("ceil", args...) }
+
+// Celu calls celu of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Celu(args ...any) (Outputs, error) { return e.Call("celu", args...) }
+
+// Check calls check of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Check(args ...any) (Outputs, error) { return e.Call("check", args...) }
+
+// Checkpoint calls checkpoint of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Checkpoint(args ...any) (Outputs, error) {
+	return e.Call("checkpoint", args...)
+}
+
+// CheckpointNames calls checkpoint_names of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) CheckpointNames(args ...any) (Outputs, error) {
+	return e.Call("checkpoint_names", args...)
+}
+
+// Choice calls choice of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Choice(args ...any) (Outputs, error) { return e.Call("choice", args...) }
+
+// Clamp calls clamp of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Clamp(args ...any) (Outputs, error) { return e.Call("clamp", args...) }
+
+// CloneWithTheta calls clone_with_theta of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) CloneWithTheta(args ...any) (Outputs, error) {
+	return e.Call("clone_with_theta", args...)
+}
+
+// Close calls close of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Close(args ...any) (Outputs, error) { return e.Call("close", args...) }
+
+// ComputeResiduals calls compute_residuals of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ComputeResiduals(args ...any) (Outputs, error) {
+	return e.Call("compute_residuals", args...)
+}
+
+// Concat calls concat of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Concat(args ...any) (Outputs, error) { return e.Call("concat", args...) }
+
+// ConfInt calls conf_int of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ConfInt(args ...any) (Outputs, error) {
+	return e.Call("conf_int", args...)
+}
+
+// Configure calls configure of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Configure(args ...any) (Outputs, error) {
+	return e.Call("configure", args...)
+}
+
+// Conformalize calls conformalize of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Conformalize(args ...any) (Outputs, error) {
+	return e.Call("conformalize", args...)
+}
+
+// ConstantPad1d calls constant_pad1d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ConstantPad1d(args ...any) (Outputs, error) {
+	return e.Call("constant_pad1d", args...)
+}
+
+// ConstantPad2d calls constant_pad2d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ConstantPad2d(args ...any) (Outputs, error) {
+	return e.Call("constant_pad2d", args...)
+}
+
+// Conv1d calls conv1d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Conv1d(args ...any) (Outputs, error) { return e.Call("conv1d", args...) }
+
+// Conv2d calls conv2d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Conv2d(args ...any) (Outputs, error) { return e.Call("conv2d", args...) }
+
+// Conv3d calls conv3d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Conv3d(args ...any) (Outputs, error) { return e.Call("conv3d", args...) }
+
+// ConvBlock calls conv_block of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ConvBlock(args ...any) (Outputs, error) {
+	return e.Call("conv_block", args...)
+}
+
+// ConvLinear calls conv_linear of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ConvLinear(args ...any) (Outputs, error) {
+	return e.Call("conv_linear", args...)
+}
+
+// ConvTranspose1d calls conv_transpose1d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ConvTranspose1d(args ...any) (Outputs, error) {
+	return e.Call("conv_transpose1d", args...)
+}
+
+// ConvTranspose2d calls conv_transpose2d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ConvTranspose2d(args ...any) (Outputs, error) {
+	return e.Call("conv_transpose2d", args...)
+}
+
+// ConvTranspose3d calls conv_transpose3d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ConvTranspose3d(args ...any) (Outputs, error) {
+	return e.Call("conv_transpose3d", args...)
+}
+
+// Copy calls copy of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Copy(args ...any) (Outputs, error) { return e.Call("copy", args...) }
+
+// Cos calls cos of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Cos(args ...any) (Outputs, error) { return e.Call("cos", args...) }
+
+// CostComplexityPruningPath calls cost_complexity_pruning_path of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) CostComplexityPruningPath(args ...any) (Outputs, error) {
+	return e.Call("cost_complexity_pruning_path", args...)
+}
+
+// CovParams calls cov_params of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) CovParams(args ...any) (Outputs, error) {
+	return e.Call("cov_params", args...)
+}
+
+// Covariance calls covariance of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Covariance(args ...any) (Outputs, error) {
+	return e.Call("covariance", args...)
+}
+
+// CrossEntropy calls cross_entropy of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) CrossEntropy(args ...any) (Outputs, error) {
+	return e.Call("cross_entropy", args...)
+}
+
+// CtcLoss calls ctc_loss of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) CtcLoss(args ...any) (Outputs, error) {
+	return e.Call("ctc_loss", args...)
+}
+
+// Cummax calls cummax of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Cummax(args ...any) (Outputs, error) { return e.Call("cummax", args...) }
+
+// Cummin calls cummin of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Cummin(args ...any) (Outputs, error) { return e.Call("cummin", args...) }
+
+// Cumprod calls cumprod of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Cumprod(args ...any) (Outputs, error) {
+	return e.Call("cumprod", args...)
+}
+
+// Cumsum calls cumsum of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Cumsum(args ...any) (Outputs, error) { return e.Call("cumsum", args...) }
+
+// CumulativeDensityAtTimes calls cumulative_density_at_times of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) CumulativeDensityAtTimes(args ...any) (Outputs, error) {
+	return e.Call("cumulative_density_at_times", args...)
+}
+
+// Custom calls custom of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Custom(args ...any) (Outputs, error) { return e.Call("custom", args...) }
+
+// CustomOp calls custom_op of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) CustomOp(args ...any) (Outputs, error) {
+	return e.Call("custom_op", args...)
+}
+
+// DataBytes calls data_bytes of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) DataBytes(args ...any) (Outputs, error) {
+	return e.Call("data_bytes", args...)
+}
+
+// DataSchedule calls data_schedule of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) DataSchedule(args ...any) (Outputs, error) {
+	return e.Call("data_schedule", args...)
+}
+
+// DecisionFunction calls decision_function of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) DecisionFunction(args ...any) (Outputs, error) {
+	return e.Call("decision_function", args...)
+}
+
+// DecisionPath calls decision_path of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) DecisionPath(args ...any) (Outputs, error) {
+	return e.Call("decision_path", args...)
+}
+
+// Decode calls decode of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Decode(args ...any) (Outputs, error) { return e.Call("decode", args...) }
+
+// DecodeBatch calls decode_batch of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) DecodeBatch(args ...any) (Outputs, error) {
+	return e.Call("decode_batch", args...)
+}
+
+// DecodeBytes calls decode_bytes of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) DecodeBytes(args ...any) (Outputs, error) {
+	return e.Call("decode_bytes", args...)
+}
+
+// DecodeBytesBatch calls decode_bytes_batch of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) DecodeBytesBatch(args ...any) (Outputs, error) {
+	return e.Call("decode_bytes_batch", args...)
+}
+
+// DecodeSession calls decode_session of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) DecodeSession(args ...any) (Outputs, error) {
+	return e.Call("decode_session", args...)
+}
+
+// Describe calls describe of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Describe(args ...any) (Outputs, error) {
+	return e.Call("describe", args...)
+}
+
+// Detach calls detach of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Detach(args ...any) (Outputs, error) { return e.Call("detach", args...) }
+
+// Diag calls diag of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Diag(args ...any) (Outputs, error) { return e.Call("diag", args...) }
+
+// Digamma calls digamma of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Digamma(args ...any) (Outputs, error) {
+	return e.Call("digamma", args...)
+}
+
+// Dirichlet calls dirichlet of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Dirichlet(args ...any) (Outputs, error) {
+	return e.Call("dirichlet", args...)
+}
+
+// Discard calls discard of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Discard(args ...any) (Outputs, error) {
+	return e.Call("discard", args...)
+}
+
+// Distribute calls distribute of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Distribute(args ...any) (Outputs, error) {
+	return e.Call("distribute", args...)
+}
+
+// Div calls div of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Div(args ...any) (Outputs, error) { return e.Call("div", args...) }
+
+// Dmpnn calls dmpnn of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Dmpnn(args ...any) (Outputs, error) { return e.Call("dmpnn", args...) }
+
+// DrainEvents calls drain_events of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) DrainEvents(args ...any) (Outputs, error) {
+	return e.Call("drain_events", args...)
+}
+
+// Dropout calls dropout of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Dropout(args ...any) (Outputs, error) {
+	return e.Call("dropout", args...)
+}
+
+// DropoutBackward calls dropout_backward of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) DropoutBackward(args ...any) (Outputs, error) {
+	return e.Call("dropout_backward", args...)
+}
+
+// DropoutBackwardTensor calls dropout_backward_tensor of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) DropoutBackwardTensor(args ...any) (Outputs, error) {
+	return e.Call("dropout_backward_tensor", args...)
+}
+
+// DropoutTensor calls dropout_tensor of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) DropoutTensor(args ...any) (Outputs, error) {
+	return e.Call("dropout_tensor", args...)
+}
+
+// Effect calls effect of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Effect(args ...any) (Outputs, error) { return e.Call("effect", args...) }
+
+// Einsum calls einsum of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Einsum(args ...any) (Outputs, error) { return e.Call("einsum", args...) }
+
+// Elu calls elu of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Elu(args ...any) (Outputs, error) { return e.Call("elu", args...) }
+
+// Embedding calls embedding of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Embedding(args ...any) (Outputs, error) {
+	return e.Call("embedding", args...)
+}
+
+// Encode calls encode of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Encode(args ...any) (Outputs, error) { return e.Call("encode", args...) }
+
+// EncodeBatch calls encode_batch of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) EncodeBatch(args ...any) (Outputs, error) {
+	return e.Call("encode_batch", args...)
+}
+
+// EncodeBytes calls encode_bytes of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) EncodeBytes(args ...any) (Outputs, error) {
+	return e.Call("encode_bytes", args...)
+}
+
+// Eq calls eq of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Eq(args ...any) (Outputs, error) { return e.Call("eq", args...) }
+
+// Equal calls equal of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Equal(args ...any) (Outputs, error) { return e.Call("equal", args...) }
+
+// Erf calls erf of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Erf(args ...any) (Outputs, error) { return e.Call("erf", args...) }
+
+// ErrorNorm calls error_norm of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ErrorNorm(args ...any) (Outputs, error) {
+	return e.Call("error_norm", args...)
+}
+
+// EstimateAte calls estimate_ate of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) EstimateAte(args ...any) (Outputs, error) {
+	return e.Call("estimate_ate", args...)
+}
+
+// EstimateAtt calls estimate_att of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) EstimateAtt(args ...any) (Outputs, error) {
+	return e.Call("estimate_att", args...)
+}
+
+// Eval calls eval of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Eval(args ...any) (Outputs, error) { return e.Call("eval", args...) }
+
+// Evaluate calls evaluate of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Evaluate(args ...any) (Outputs, error) {
+	return e.Call("evaluate", args...)
+}
+
+// Execute calls execute of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Execute(args ...any) (Outputs, error) {
+	return e.Call("execute", args...)
+}
+
+// ExecutionProfileBegin calls execution_profile_begin of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ExecutionProfileBegin(args ...any) (Outputs, error) {
+	return e.Call("execution_profile_begin", args...)
+}
+
+// ExecutionProfileEnd calls execution_profile_end of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ExecutionProfileEnd(args ...any) (Outputs, error) {
+	return e.Call("execution_profile_end", args...)
+}
+
+// Exp calls exp of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Exp(args ...any) (Outputs, error) { return e.Call("exp", args...) }
+
+// Expand calls expand of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Expand(args ...any) (Outputs, error) { return e.Call("expand", args...) }
+
+// Exponential calls exponential of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Exponential(args ...any) (Outputs, error) {
+	return e.Call("exponential", args...)
+}
+
+// ExportCheckpointBinary calls export_checkpoint_binary of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ExportCheckpointBinary(args ...any) (Outputs, error) {
+	return e.Call("export_checkpoint_binary", args...)
+}
+
+// ExportGradients calls export_gradients of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ExportGradients(args ...any) (Outputs, error) {
+	return e.Call("export_gradients", args...)
+}
+
+// ExportState calls export_state of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ExportState(args ...any) (Outputs, error) {
+	return e.Call("export_state", args...)
+}
+
+// Extend calls extend of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Extend(args ...any) (Outputs, error) { return e.Call("extend", args...) }
+
+// Eye calls eye of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Eye(args ...any) (Outputs, error) { return e.Call("eye", args...) }
+
+// FastForward calls fast_forward of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) FastForward(args ...any) (Outputs, error) {
+	return e.Call("fast_forward", args...)
+}
+
+// Fft calls fft of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Fft(args ...any) (Outputs, error) { return e.Call("fft", args...) }
+
+// Fft2 calls fft2 of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Fft2(args ...any) (Outputs, error) { return e.Call("fft2", args...) }
+
+// Fftn calls fftn of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Fftn(args ...any) (Outputs, error) { return e.Call("fftn", args...) }
+
+// FillSpace calls fill_space of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) FillSpace(args ...any) (Outputs, error) {
+	return e.Call("fill_space", args...)
+}
+
+// Filter calls filter of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Filter(args ...any) (Outputs, error) { return e.Call("filter", args...) }
+
+// FilterInformation calls filter_information of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) FilterInformation(args ...any) (Outputs, error) {
+	return e.Call("filter_information", args...)
+}
+
+// FilterUpdate calls filter_update of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) FilterUpdate(args ...any) (Outputs, error) {
+	return e.Call("filter_update", args...)
+}
+
+// Fit calls fit of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Fit(args ...any) (Outputs, error) { return e.Call("fit", args...) }
+
+// FitConformalize calls fit_conformalize of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) FitConformalize(args ...any) (Outputs, error) {
+	return e.Call("fit_conformalize", args...)
+}
+
+// FitCorrParam calls fit_corr_param of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) FitCorrParam(args ...any) (Outputs, error) {
+	return e.Call("fit_corr_param", args...)
+}
+
+// FitIf calls fit_if of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) FitIf(args ...any) (Outputs, error) { return e.Call("fit_if", args...) }
+
+// FitPredict calls fit_predict of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) FitPredict(args ...any) (Outputs, error) {
+	return e.Call("fit_predict", args...)
+}
+
+// FitRightCensoring calls fit_right_censoring of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) FitRightCensoring(args ...any) (Outputs, error) {
+	return e.Call("fit_right_censoring", args...)
+}
+
+// FitTransform calls fit_transform of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) FitTransform(args ...any) (Outputs, error) {
+	return e.Call("fit_transform", args...)
+}
+
+// Flatten calls flatten of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Flatten(args ...any) (Outputs, error) {
+	return e.Call("flatten", args...)
+}
+
+// Flip calls flip of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Flip(args ...any) (Outputs, error) { return e.Call("flip", args...) }
+
+// Floor calls floor of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Floor(args ...any) (Outputs, error) { return e.Call("floor", args...) }
+
+// FoldAdd calls fold_add of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) FoldAdd(args ...any) (Outputs, error) {
+	return e.Call("fold_add", args...)
+}
+
+// FoldExport calls fold_export of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) FoldExport(args ...any) (Outputs, error) {
+	return e.Call("fold_export", args...)
+}
+
+// FoldReset calls fold_reset of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) FoldReset(args ...any) (Outputs, error) {
+	return e.Call("fold_reset", args...)
+}
+
+// Forecast calls forecast of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Forecast(args ...any) (Outputs, error) {
+	return e.Call("forecast", args...)
+}
+
+// Forward calls forward of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Forward(args ...any) (Outputs, error) {
+	return e.Call("forward", args...)
+}
+
+// Free calls free of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Free(args ...any) (Outputs, error) { return e.Call("free", args...) }
+
+// Full calls full of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Full(args ...any) (Outputs, error) { return e.Call("full", args...) }
+
+// FunctionReport calls function_report of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) FunctionReport(args ...any) (Outputs, error) {
+	return e.Call("function_report", args...)
+}
+
+// FunctionValue calls function_value of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) FunctionValue(args ...any) (Outputs, error) {
+	return e.Call("function_value", args...)
+}
+
+// Gamma calls gamma of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Gamma(args ...any) (Outputs, error) { return e.Call("gamma", args...) }
+
+// GammaSample calls gamma_sample of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GammaSample(args ...any) (Outputs, error) {
+	return e.Call("gamma_sample", args...)
+}
+
+// GatConv calls gat_conv of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GatConv(args ...any) (Outputs, error) {
+	return e.Call("gat_conv", args...)
+}
+
+// Gated calls gated of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Gated(args ...any) (Outputs, error) { return e.Call("gated", args...) }
+
+// Gather calls gather of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Gather(args ...any) (Outputs, error) { return e.Call("gather", args...) }
+
+// GcnConv calls gcn_conv of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GcnConv(args ...any) (Outputs, error) {
+	return e.Call("gcn_conv", args...)
+}
+
+// Gelu calls gelu of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Gelu(args ...any) (Outputs, error) { return e.Call("gelu", args...) }
+
+// Generate calls generate of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Generate(args ...any) (Outputs, error) {
+	return e.Call("generate", args...)
+}
+
+// GenerateText calls generate_text of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GenerateText(args ...any) (Outputs, error) {
+	return e.Call("generate_text", args...)
+}
+
+// Get calls get of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Get(args ...any) (Outputs, error) { return e.Call("get", args...) }
+
+// GetBackoffFactor calls get_backoff_factor of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetBackoffFactor(args ...any) (Outputs, error) {
+	return e.Call("get_backoff_factor", args...)
+}
+
+// GetCovariance calls get_covariance of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetCovariance(args ...any) (Outputs, error) {
+	return e.Call("get_covariance", args...)
+}
+
+// GetDepth calls get_depth of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetDepth(args ...any) (Outputs, error) {
+	return e.Call("get_depth", args...)
+}
+
+// GetElbo calls get_elbo of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetElbo(args ...any) (Outputs, error) {
+	return e.Call("get_elbo", args...)
+}
+
+// GetExtraFields calls get_extra_fields of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetExtraFields(args ...any) (Outputs, error) {
+	return e.Call("get_extra_fields", args...)
+}
+
+// GetFeatureNamesOut calls get_feature_names_out of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetFeatureNamesOut(args ...any) (Outputs, error) {
+	return e.Call("get_feature_names_out", args...)
+}
+
+// GetGrowthFactor calls get_growth_factor of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetGrowthFactor(args ...any) (Outputs, error) {
+	return e.Call("get_growth_factor", args...)
+}
+
+// GetGrowthInterval calls get_growth_interval of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetGrowthInterval(args ...any) (Outputs, error) {
+	return e.Call("get_growth_interval", args...)
+}
+
+// GetIndices calls get_indices of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetIndices(args ...any) (Outputs, error) {
+	return e.Call("get_indices", args...)
+}
+
+// GetLastLr calls get_last_lr of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetLastLr(args ...any) (Outputs, error) {
+	return e.Call("get_last_lr", args...)
+}
+
+// GetLatentRepresentation calls get_latent_representation of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetLatentRepresentation(args ...any) (Outputs, error) {
+	return e.Call("get_latent_representation", args...)
+}
+
+// GetLeafValues calls get_leaf_values of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetLeafValues(args ...any) (Outputs, error) {
+	return e.Call("get_leaf_values", args...)
+}
+
+// GetLevel calls get_level of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetLevel(args ...any) (Outputs, error) {
+	return e.Call("get_level", args...)
+}
+
+// GetMarginalLl calls get_marginal_ll of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetMarginalLl(args ...any) (Outputs, error) {
+	return e.Call("get_marginal_ll", args...)
+}
+
+// GetNLeaves calls get_n_leaves of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetNLeaves(args ...any) (Outputs, error) {
+	return e.Call("get_n_leaves", args...)
+}
+
+// GetNSplits calls get_n_splits of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetNSplits(args ...any) (Outputs, error) {
+	return e.Call("get_n_splits", args...)
+}
+
+// GetNormalizedExpression calls get_normalized_expression of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetNormalizedExpression(args ...any) (Outputs, error) {
+	return e.Call("get_normalized_expression", args...)
+}
+
+// GetPrecision calls get_precision of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetPrecision(args ...any) (Outputs, error) {
+	return e.Call("get_precision", args...)
+}
+
+// GetReconstructionError calls get_reconstruction_error of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetReconstructionError(args ...any) (Outputs, error) {
+	return e.Call("get_reconstruction_error", args...)
+}
+
+// GetSamples calls get_samples of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetSamples(args ...any) (Outputs, error) {
+	return e.Call("get_samples", args...)
+}
+
+// GetScale calls get_scale of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetScale(args ...any) (Outputs, error) {
+	return e.Call("get_scale", args...)
+}
+
+// GetSeason calls get_season of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetSeason(args ...any) (Outputs, error) {
+	return e.Call("get_season", args...)
+}
+
+// GetShape calls get_shape of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetShape(args ...any) (Outputs, error) {
+	return e.Call("get_shape", args...)
+}
+
+// GetState calls get_state of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetState(args ...any) (Outputs, error) {
+	return e.Call("get_state", args...)
+}
+
+// GetSubmatrix calls get_submatrix of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetSubmatrix(args ...any) (Outputs, error) {
+	return e.Call("get_submatrix", args...)
+}
+
+// GetSupport calls get_support of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetSupport(args ...any) (Outputs, error) {
+	return e.Call("get_support", args...)
+}
+
+// GetSupportIndices calls get_support_indices of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetSupportIndices(args ...any) (Outputs, error) {
+	return e.Call("get_support_indices", args...)
+}
+
+// GetTreeLeafCounts calls get_tree_leaf_counts of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetTreeLeafCounts(args ...any) (Outputs, error) {
+	return e.Call("get_tree_leaf_counts", args...)
+}
+
+// GetTrend calls get_trend of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetTrend(args ...any) (Outputs, error) {
+	return e.Call("get_trend", args...)
+}
+
+// Gibbs calls gibbs of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Gibbs(args ...any) (Outputs, error) { return e.Call("gibbs", args...) }
+
+// GinConv calls gin_conv of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GinConv(args ...any) (Outputs, error) {
+	return e.Call("gin_conv", args...)
+}
+
+// GlobalMaxPool calls global_max_pool of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GlobalMaxPool(args ...any) (Outputs, error) {
+	return e.Call("global_max_pool", args...)
+}
+
+// Glu calls glu of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Glu(args ...any) (Outputs, error) { return e.Call("glu", args...) }
+
+// Grad calls grad of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Grad(args ...any) (Outputs, error) { return e.Call("grad", args...) }
+
+// GradTensor calls grad_tensor of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GradTensor(args ...any) (Outputs, error) {
+	return e.Call("grad_tensor", args...)
+}
+
+// GradientReport calls gradient_report of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GradientReport(args ...any) (Outputs, error) {
+	return e.Call("gradient_report", args...)
+}
+
+// GradsToDevice calls grads_to_device of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GradsToDevice(args ...any) (Outputs, error) {
+	return e.Call("grads_to_device", args...)
+}
+
+// GradsToHost calls grads_to_host of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GradsToHost(args ...any) (Outputs, error) {
+	return e.Call("grads_to_host", args...)
+}
+
+// Greater calls greater of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Greater(args ...any) (Outputs, error) {
+	return e.Call("greater", args...)
+}
+
+// GreaterEqual calls greater_equal of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GreaterEqual(args ...any) (Outputs, error) {
+	return e.Call("greater_equal", args...)
+}
+
+// GroupNorm calls group_norm of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GroupNorm(args ...any) (Outputs, error) {
+	return e.Call("group_norm", args...)
+}
+
+// Gru calls gru of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Gru(args ...any) (Outputs, error) { return e.Call("gru", args...) }
+
+// Hardshrink calls hardshrink of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Hardshrink(args ...any) (Outputs, error) {
+	return e.Call("hardshrink", args...)
+}
+
+// Hardsigmoid calls hardsigmoid of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Hardsigmoid(args ...any) (Outputs, error) {
+	return e.Call("hardsigmoid", args...)
+}
+
+// Hardswish calls hardswish of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Hardswish(args ...any) (Outputs, error) {
+	return e.Call("hardswish", args...)
+}
+
+// Hardtanh calls hardtanh of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Hardtanh(args ...any) (Outputs, error) {
+	return e.Call("hardtanh", args...)
+}
+
+// HiddenSequence calls hidden_sequence of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) HiddenSequence(args ...any) (Outputs, error) {
+	return e.Call("hidden_sequence", args...)
+}
+
+// HuberLoss calls huber_loss of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) HuberLoss(args ...any) (Outputs, error) {
+	return e.Call("huber_loss", args...)
+}
+
+// Hvp calls hvp of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Hvp(args ...any) (Outputs, error) { return e.Call("hvp", args...) }
+
+// Identity calls identity of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Identity(args ...any) (Outputs, error) {
+	return e.Call("identity", args...)
+}
+
+// Ids calls ids of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Ids(args ...any) (Outputs, error) { return e.Call("ids", args...) }
+
+// Ifft calls ifft of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Ifft(args ...any) (Outputs, error) { return e.Call("ifft", args...) }
+
+// Ifft2 calls ifft2 of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Ifft2(args ...any) (Outputs, error) { return e.Call("ifft2", args...) }
+
+// Ifftn calls ifftn of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Ifftn(args ...any) (Outputs, error) { return e.Call("ifftn", args...) }
+
+// Index calls index of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Index(args ...any) (Outputs, error) { return e.Call("index", args...) }
+
+// IndexSelect calls index_select of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) IndexSelect(args ...any) (Outputs, error) {
+	return e.Call("index_select", args...)
+}
+
+// Info calls info of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Info(args ...any) (Outputs, error) { return e.Call("info", args...) }
+
+// Inspect calls inspect of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Inspect(args ...any) (Outputs, error) {
+	return e.Call("inspect", args...)
+}
+
+// InstanceNorm calls instance_norm of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) InstanceNorm(args ...any) (Outputs, error) {
+	return e.Call("instance_norm", args...)
+}
+
+// InstanceNorm1d calls instance_norm1d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) InstanceNorm1d(args ...any) (Outputs, error) {
+	return e.Call("instance_norm1d", args...)
+}
+
+// InstanceNorm2d calls instance_norm2d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) InstanceNorm2d(args ...any) (Outputs, error) {
+	return e.Call("instance_norm2d", args...)
+}
+
+// InstanceNorm3d calls instance_norm3d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) InstanceNorm3d(args ...any) (Outputs, error) {
+	return e.Call("instance_norm3d", args...)
+}
+
+// Integers calls integers of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Integers(args ...any) (Outputs, error) {
+	return e.Call("integers", args...)
+}
+
+// Interpolate calls interpolate of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Interpolate(args ...any) (Outputs, error) {
+	return e.Call("interpolate", args...)
+}
+
+// InverseTransform calls inverse_transform of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) InverseTransform(args ...any) (Outputs, error) {
+	return e.Call("inverse_transform", args...)
+}
+
+// IoLayout calls io_layout of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) IoLayout(args ...any) (Outputs, error) {
+	return e.Call("io_layout", args...)
+}
+
+// Irfft calls irfft of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Irfft(args ...any) (Outputs, error) { return e.Call("irfft", args...) }
+
+// Irfft2 calls irfft2 of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Irfft2(args ...any) (Outputs, error) { return e.Call("irfft2", args...) }
+
+// Irfftn calls irfftn of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Irfftn(args ...any) (Outputs, error) { return e.Call("irfftn", args...) }
+
+// IsEnabled calls is_enabled of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) IsEnabled(args ...any) (Outputs, error) {
+	return e.Call("is_enabled", args...)
+}
+
+// IsStationary calls is_stationary of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) IsStationary(args ...any) (Outputs, error) {
+	return e.Call("is_stationary", args...)
+}
+
+// Join calls join of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Join(args ...any) (Outputs, error) { return e.Call("join", args...) }
+
+// Jvp calls jvp of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Jvp(args ...any) (Outputs, error) { return e.Call("jvp", args...) }
+
+// KernelDensity calls kernel_density of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) KernelDensity(args ...any) (Outputs, error) {
+	return e.Call("kernel_density", args...)
+}
+
+// Keys calls keys of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Keys(args ...any) (Outputs, error) { return e.Call("keys", args...) }
+
+// KlDiv calls kl_div of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) KlDiv(args ...any) (Outputs, error) { return e.Call("kl_div", args...) }
+
+// Kneighbors calls kneighbors of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Kneighbors(args ...any) (Outputs, error) {
+	return e.Call("kneighbors", args...)
+}
+
+// KneighborsGraph calls kneighbors_graph of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) KneighborsGraph(args ...any) (Outputs, error) {
+	return e.Call("kneighbors_graph", args...)
+}
+
+// L1Loss calls l1_loss of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) L1Loss(args ...any) (Outputs, error) {
+	return e.Call("l1_loss", args...)
+}
+
+// LatentMeanAndVariance calls latent_mean_and_variance of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LatentMeanAndVariance(args ...any) (Outputs, error) {
+	return e.Call("latent_mean_and_variance", args...)
+}
+
+// LayerNorm calls layer_norm of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LayerNorm(args ...any) (Outputs, error) {
+	return e.Call("layer_norm", args...)
+}
+
+// LayerState calls layer_state of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LayerState(args ...any) (Outputs, error) {
+	return e.Call("layer_state", args...)
+}
+
+// LayerWeights calls layer_weights of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LayerWeights(args ...any) (Outputs, error) {
+	return e.Call("layer_weights", args...)
+}
+
+// Layers calls layers of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Layers(args ...any) (Outputs, error) { return e.Call("layers", args...) }
+
+// LeakyRelu calls leaky_relu of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LeakyRelu(args ...any) (Outputs, error) {
+	return e.Call("leaky_relu", args...)
+}
+
+// LearningRate calls learning_rate of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LearningRate(args ...any) (Outputs, error) {
+	return e.Call("learning_rate", args...)
+}
+
+// LearningRates calls learning_rates of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LearningRates(args ...any) (Outputs, error) {
+	return e.Call("learning_rates", args...)
+}
+
+// Leave calls leave of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Leave(args ...any) (Outputs, error) { return e.Call("leave", args...) }
+
+// Less calls less of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Less(args ...any) (Outputs, error) { return e.Call("less", args...) }
+
+// LessEqual calls less_equal of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LessEqual(args ...any) (Outputs, error) {
+	return e.Call("less_equal", args...)
+}
+
+// Lgamma calls lgamma of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Lgamma(args ...any) (Outputs, error) { return e.Call("lgamma", args...) }
+
+// Linear calls linear of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Linear(args ...any) (Outputs, error) { return e.Call("linear", args...) }
+
+// LmAlive calls lm_alive of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LmAlive(args ...any) (Outputs, error) {
+	return e.Call("lm_alive", args...)
+}
+
+// LmEmbedding calls lm_embedding of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LmEmbedding(args ...any) (Outputs, error) {
+	return e.Call("lm_embedding", args...)
+}
+
+// LmHead calls lm_head of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LmHead(args ...any) (Outputs, error) {
+	return e.Call("lm_head", args...)
+}
+
+// LmHeadLoss calls lm_head_loss of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LmHeadLoss(args ...any) (Outputs, error) {
+	return e.Call("lm_head_loss", args...)
+}
+
+// LmPick calls lm_pick of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LmPick(args ...any) (Outputs, error) {
+	return e.Call("lm_pick", args...)
+}
+
+// LmRows calls lm_rows of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LmRows(args ...any) (Outputs, error) {
+	return e.Call("lm_rows", args...)
+}
+
+// LoadControl calls load_control of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LoadControl(args ...any) (Outputs, error) {
+	return e.Call("load_control", args...)
+}
+
+// LoadDistributed calls load_distributed of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LoadDistributed(args ...any) (Outputs, error) {
+	return e.Call("load_distributed", args...)
+}
+
+// LoadLayers calls load_layers of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LoadLayers(args ...any) (Outputs, error) {
+	return e.Call("load_layers", args...)
+}
+
+// LoadOptimizerState calls load_optimizer_state of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LoadOptimizerState(args ...any) (Outputs, error) {
+	return e.Call("load_optimizer_state", args...)
+}
+
+// LoadOptimizerStateDict calls load_optimizer_state_dict of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LoadOptimizerStateDict(args ...any) (Outputs, error) {
+	return e.Call("load_optimizer_state_dict", args...)
+}
+
+// LoadParameters calls load_parameters of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LoadParameters(args ...any) (Outputs, error) {
+	return e.Call("load_parameters", args...)
+}
+
+// LoadPartitioned calls load_partitioned of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LoadPartitioned(args ...any) (Outputs, error) {
+	return e.Call("load_partitioned", args...)
+}
+
+// LoadProgram calls load_program of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LoadProgram(args ...any) (Outputs, error) {
+	return e.Call("load_program", args...)
+}
+
+// LoadRegistry calls load_registry of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LoadRegistry(args ...any) (Outputs, error) {
+	return e.Call("load_registry", args...)
+}
+
+// LoadState calls load_state of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LoadState(args ...any) (Outputs, error) {
+	return e.Call("load_state", args...)
+}
+
+// LoadStateDict calls load_state_dict of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LoadStateDict(args ...any) (Outputs, error) {
+	return e.Call("load_state_dict", args...)
+}
+
+// LoadTraining calls load_training of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LoadTraining(args ...any) (Outputs, error) {
+	return e.Call("load_training", args...)
+}
+
+// LoadWeights calls load_weights of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LoadWeights(args ...any) (Outputs, error) {
+	return e.Call("load_weights", args...)
+}
+
+// Log calls log of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Log(args ...any) (Outputs, error) { return e.Call("log", args...) }
+
+// LogLikelihoodRatioTest calls log_likelihood_ratio_test of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LogLikelihoodRatioTest(args ...any) (Outputs, error) {
+	return e.Call("log_likelihood_ratio_test", args...)
+}
+
+// LogLoss calls log_loss of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LogLoss(args ...any) (Outputs, error) {
+	return e.Call("log_loss", args...)
+}
+
+// LogMarginalLikelihood calls log_marginal_likelihood of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LogMarginalLikelihood(args ...any) (Outputs, error) {
+	return e.Call("log_marginal_likelihood", args...)
+}
+
+// LogSoftmax calls log_softmax of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LogSoftmax(args ...any) (Outputs, error) {
+	return e.Call("log_softmax", args...)
+}
+
+// LogicalAnd calls logical_and of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LogicalAnd(args ...any) (Outputs, error) {
+	return e.Call("logical_and", args...)
+}
+
+// LogicalNot calls logical_not of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LogicalNot(args ...any) (Outputs, error) {
+	return e.Call("logical_not", args...)
+}
+
+// LogicalOr calls logical_or of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LogicalOr(args ...any) (Outputs, error) {
+	return e.Call("logical_or", args...)
+}
+
+// LogicalXor calls logical_xor of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LogicalXor(args ...any) (Outputs, error) {
+	return e.Call("logical_xor", args...)
+}
+
+// Logits calls logits of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Logits(args ...any) (Outputs, error) { return e.Call("logits", args...) }
+
+// Loglikelihood calls loglikelihood of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Loglikelihood(args ...any) (Outputs, error) {
+	return e.Call("loglikelihood", args...)
+}
+
+// Lognormal calls lognormal of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Lognormal(args ...any) (Outputs, error) {
+	return e.Call("lognormal", args...)
+}
+
+// Logpdf calls logpdf of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Logpdf(args ...any) (Outputs, error) { return e.Call("logpdf", args...) }
+
+// Logsigmoid calls logsigmoid of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Logsigmoid(args ...any) (Outputs, error) {
+	return e.Call("logsigmoid", args...)
+}
+
+// Logsumexp calls logsumexp of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Logsumexp(args ...any) (Outputs, error) {
+	return e.Call("logsumexp", args...)
+}
+
+// LossAndGrads calls loss_and_grads of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LossAndGrads(args ...any) (Outputs, error) {
+	return e.Call("loss_and_grads", args...)
+}
+
+// LossBits calls loss_bits of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LossBits(args ...any) (Outputs, error) {
+	return e.Call("loss_bits", args...)
+}
+
+// LrAt calls lr_at of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LrAt(args ...any) (Outputs, error) { return e.Call("lr_at", args...) }
+
+// LrValues calls lr_values of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LrValues(args ...any) (Outputs, error) {
+	return e.Call("lr_values", args...)
+}
+
+// Lrs calls lrs of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Lrs(args ...any) (Outputs, error) { return e.Call("lrs", args...) }
+
+// Lstm calls lstm of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Lstm(args ...any) (Outputs, error) { return e.Call("lstm", args...) }
+
+// Mahalanobis calls mahalanobis of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Mahalanobis(args ...any) (Outputs, error) {
+	return e.Call("mahalanobis", args...)
+}
+
+// Mamba1Block calls mamba1_block of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Mamba1Block(args ...any) (Outputs, error) {
+	return e.Call("mamba1_block", args...)
+}
+
+// Mamba2Block calls mamba2_block of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Mamba2Block(args ...any) (Outputs, error) {
+	return e.Call("mamba2_block", args...)
+}
+
+// Mamba3Block calls mamba3_block of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Mamba3Block(args ...any) (Outputs, error) {
+	return e.Call("mamba3_block", args...)
+}
+
+// MambaBlock calls mamba_block of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) MambaBlock(args ...any) (Outputs, error) {
+	return e.Call("mamba_block", args...)
+}
+
+// MambaStep calls mamba_step of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) MambaStep(args ...any) (Outputs, error) {
+	return e.Call("mamba_step", args...)
+}
+
+// MaskedFill calls masked_fill of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) MaskedFill(args ...any) (Outputs, error) {
+	return e.Call("masked_fill", args...)
+}
+
+// Match calls match of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Match(args ...any) (Outputs, error) { return e.Call("match", args...) }
+
+// Matmul calls matmul of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Matmul(args ...any) (Outputs, error) { return e.Call("matmul", args...) }
+
+// Max calls max of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Max(args ...any) (Outputs, error) { return e.Call("max", args...) }
+
+// MaxPool1d calls max_pool1d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) MaxPool1d(args ...any) (Outputs, error) {
+	return e.Call("max_pool1d", args...)
+}
+
+// MaxPool2d calls max_pool2d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) MaxPool2d(args ...any) (Outputs, error) {
+	return e.Call("max_pool2d", args...)
+}
+
+// MaxPool3d calls max_pool3d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) MaxPool3d(args ...any) (Outputs, error) {
+	return e.Call("max_pool3d", args...)
+}
+
+// Maximum calls maximum of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Maximum(args ...any) (Outputs, error) {
+	return e.Call("maximum", args...)
+}
+
+// Mean calls mean of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Mean(args ...any) (Outputs, error) { return e.Call("mean", args...) }
+
+// MembershipVector calls membership_vector of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) MembershipVector(args ...any) (Outputs, error) {
+	return e.Call("membership_vector", args...)
+}
+
+// MeshBlock calls mesh_block of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) MeshBlock(args ...any) (Outputs, error) {
+	return e.Call("mesh_block", args...)
+}
+
+// Min calls min of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Min(args ...any) (Outputs, error) { return e.Call("min", args...) }
+
+// Minimum calls minimum of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Minimum(args ...any) (Outputs, error) {
+	return e.Call("minimum", args...)
+}
+
+// Mish calls mish of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Mish(args ...any) (Outputs, error) { return e.Call("mish", args...) }
+
+// ModelOwnership calls model_ownership of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ModelOwnership(args ...any) (Outputs, error) {
+	return e.Call("model_ownership", args...)
+}
+
+// Moe calls moe of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Moe(args ...any) (Outputs, error) { return e.Call("moe", args...) }
+
+// MseLoss calls mse_loss of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) MseLoss(args ...any) (Outputs, error) {
+	return e.Call("mse_loss", args...)
+}
+
+// Mul calls mul of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Mul(args ...any) (Outputs, error) { return e.Call("mul", args...) }
+
+// MultiheadAttention calls multihead_attention of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) MultiheadAttention(args ...any) (Outputs, error) {
+	return e.Call("multihead_attention", args...)
+}
+
+// Multiply calls multiply of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Multiply(args ...any) (Outputs, error) {
+	return e.Call("multiply", args...)
+}
+
+// MultivariateNormal calls multivariate_normal of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) MultivariateNormal(args ...any) (Outputs, error) {
+	return e.Call("multivariate_normal", args...)
+}
+
+// NamedParameters calls named_parameters of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) NamedParameters(args ...any) (Outputs, error) {
+	return e.Call("named_parameters", args...)
+}
+
+// Names calls names of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Names(args ...any) (Outputs, error) { return e.Call("names", args...) }
+
+// Narrow calls narrow of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Narrow(args ...any) (Outputs, error) { return e.Call("narrow", args...) }
+
+// NbLogProb calls nb_log_prob of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) NbLogProb(args ...any) (Outputs, error) {
+	return e.Call("nb_log_prob", args...)
+}
+
+// Neg calls neg of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Neg(args ...any) (Outputs, error) { return e.Call("neg", args...) }
+
+// NextBytes calls next_bytes of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) NextBytes(args ...any) (Outputs, error) {
+	return e.Call("next_bytes", args...)
+}
+
+// NextRecords calls next_records of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) NextRecords(args ...any) (Outputs, error) {
+	return e.Call("next_records", args...)
+}
+
+// NextStream calls next_stream of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) NextStream(args ...any) (Outputs, error) {
+	return e.Call("next_stream", args...)
+}
+
+// NextTokens calls next_tokens of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) NextTokens(args ...any) (Outputs, error) {
+	return e.Call("next_tokens", args...)
+}
+
+// NllLoss calls nll_loss of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) NllLoss(args ...any) (Outputs, error) {
+	return e.Call("nll_loss", args...)
+}
+
+// NnConv calls nn_conv of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) NnConv(args ...any) (Outputs, error) {
+	return e.Call("nn_conv", args...)
+}
+
+// NonMaxSuppression calls non_max_suppression of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) NonMaxSuppression(args ...any) (Outputs, error) {
+	return e.Call("non_max_suppression", args...)
+}
+
+// Normal calls normal of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Normal(args ...any) (Outputs, error) { return e.Call("normal", args...) }
+
+// NotEqual calls not_equal of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) NotEqual(args ...any) (Outputs, error) {
+	return e.Call("not_equal", args...)
+}
+
+// NumericModeUsed calls numeric_mode_used of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) NumericModeUsed(args ...any) (Outputs, error) {
+	return e.Call("numeric_mode_used", args...)
+}
+
+// Numpy calls numpy of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Numpy(args ...any) (Outputs, error) { return e.Call("numpy", args...) }
+
+// OneHot calls one_hot of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) OneHot(args ...any) (Outputs, error) {
+	return e.Call("one_hot", args...)
+}
+
+// Optimizer calls optimizer of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Optimizer(args ...any) (Outputs, error) {
+	return e.Call("optimizer", args...)
+}
+
+// OptimizerOwnership calls optimizer_ownership of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) OptimizerOwnership(args ...any) (Outputs, error) {
+	return e.Call("optimizer_ownership", args...)
+}
+
+// OptimizerState calls optimizer_state of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) OptimizerState(args ...any) (Outputs, error) {
+	return e.Call("optimizer_state", args...)
+}
+
+// OptimizerStateDict calls optimizer_state_dict of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) OptimizerStateDict(args ...any) (Outputs, error) {
+	return e.Call("optimizer_state_dict", args...)
+}
+
+// Outer calls outer of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Outer(args ...any) (Outputs, error) { return e.Call("outer", args...) }
+
+// Pad calls pad of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Pad(args ...any) (Outputs, error) { return e.Call("pad", args...) }
+
+// Parallel calls parallel of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Parallel(args ...any) (Outputs, error) {
+	return e.Call("parallel", args...)
+}
+
+// ParamDevice calls param_device of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ParamDevice(args ...any) (Outputs, error) {
+	return e.Call("param_device", args...)
+}
+
+// ParamGroupOptimizer calls param_group_optimizer of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ParamGroupOptimizer(args ...any) (Outputs, error) {
+	return e.Call("param_group_optimizer", args...)
+}
+
+// ParamGroups calls param_groups of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ParamGroups(args ...any) (Outputs, error) {
+	return e.Call("param_groups", args...)
+}
+
+// ParameterRegistry calls parameter_registry of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ParameterRegistry(args ...any) (Outputs, error) {
+	return e.Call("parameter_registry", args...)
+}
+
+// Parameters calls parameters of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Parameters(args ...any) (Outputs, error) {
+	return e.Call("parameters", args...)
+}
+
+// ParametersSha256 calls parameters_sha256 of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ParametersSha256(args ...any) (Outputs, error) {
+	return e.Call("parameters_sha256", args...)
+}
+
+// ParamsResidentAvailable calls params_resident_available of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ParamsResidentAvailable(args ...any) (Outputs, error) {
+	return e.Call("params_resident_available", args...)
+}
+
+// ParamsToDevice calls params_to_device of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ParamsToDevice(args ...any) (Outputs, error) {
+	return e.Call("params_to_device", args...)
+}
+
+// ParamsToHost calls params_to_host of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ParamsToHost(args ...any) (Outputs, error) {
+	return e.Call("params_to_host", args...)
+}
+
+// PartialFit calls partial_fit of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PartialFit(args ...any) (Outputs, error) {
+	return e.Call("partial_fit", args...)
+}
+
+// Partition calls partition of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Partition(args ...any) (Outputs, error) {
+	return e.Call("partition", args...)
+}
+
+// Pdf calls pdf of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Pdf(args ...any) (Outputs, error) { return e.Call("pdf", args...) }
+
+// Percentile calls percentile of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Percentile(args ...any) (Outputs, error) {
+	return e.Call("percentile", args...)
+}
+
+// Permutation calls permutation of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Permutation(args ...any) (Outputs, error) {
+	return e.Call("permutation", args...)
+}
+
+// Permute calls permute of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Permute(args ...any) (Outputs, error) {
+	return e.Call("permute", args...)
+}
+
+// Perplexity calls perplexity of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Perplexity(args ...any) (Outputs, error) {
+	return e.Call("perplexity", args...)
+}
+
+// PinWeights calls pin_weights of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PinWeights(args ...any) (Outputs, error) {
+	return e.Call("pin_weights", args...)
+}
+
+// PixelShuffle calls pixel_shuffle of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PixelShuffle(args ...any) (Outputs, error) {
+	return e.Call("pixel_shuffle", args...)
+}
+
+// PixelUnshuffle calls pixel_unshuffle of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PixelUnshuffle(args ...any) (Outputs, error) {
+	return e.Call("pixel_unshuffle", args...)
+}
+
+// Poisson calls poisson of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Poisson(args ...any) (Outputs, error) {
+	return e.Call("poisson", args...)
+}
+
+// PoissonLogProb calls poisson_log_prob of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PoissonLogProb(args ...any) (Outputs, error) {
+	return e.Call("poisson_log_prob", args...)
+}
+
+// PoissonSample calls poisson_sample of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PoissonSample(args ...any) (Outputs, error) {
+	return e.Call("poisson_sample", args...)
+}
+
+// PositionalEncoding calls positional_encoding of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PositionalEncoding(args ...any) (Outputs, error) {
+	return e.Call("positional_encoding", args...)
+}
+
+// PosteriorPredictiveSample calls posterior_predictive_sample of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PosteriorPredictiveSample(args ...any) (Outputs, error) {
+	return e.Call("posterior_predictive_sample", args...)
+}
+
+// Pow calls pow of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Pow(args ...any) (Outputs, error) { return e.Call("pow", args...) }
+
+// Predict calls predict of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Predict(args ...any) (Outputs, error) {
+	return e.Call("predict", args...)
+}
+
+// PredictClasses calls predict_classes of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictClasses(args ...any) (Outputs, error) {
+	return e.Call("predict_classes", args...)
+}
+
+// PredictCov calls predict_cov of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictCov(args ...any) (Outputs, error) {
+	return e.Call("predict_cov", args...)
+}
+
+// PredictCumulativeHazard calls predict_cumulative_hazard of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictCumulativeHazard(args ...any) (Outputs, error) {
+	return e.Call("predict_cumulative_hazard", args...)
+}
+
+// PredictCumulativeHazardFunction calls predict_cumulative_hazard_function of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictCumulativeHazardFunction(args ...any) (Outputs, error) {
+	return e.Call("predict_cumulative_hazard_function", args...)
+}
+
+// PredictCumulativeIncidence calls predict_cumulative_incidence of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictCumulativeIncidence(args ...any) (Outputs, error) {
+	return e.Call("predict_cumulative_incidence", args...)
+}
+
+// PredictExpectation calls predict_expectation of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictExpectation(args ...any) (Outputs, error) {
+	return e.Call("predict_expectation", args...)
+}
+
+// PredictF calls predict_f of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictF(args ...any) (Outputs, error) {
+	return e.Call("predict_f", args...)
+}
+
+// PredictInterval calls predict_interval of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictInterval(args ...any) (Outputs, error) {
+	return e.Call("predict_interval", args...)
+}
+
+// PredictJointLogProba calls predict_joint_log_proba of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictJointLogProba(args ...any) (Outputs, error) {
+	return e.Call("predict_joint_log_proba", args...)
+}
+
+// PredictLabels calls predict_labels of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictLabels(args ...any) (Outputs, error) {
+	return e.Call("predict_labels", args...)
+}
+
+// PredictLogPartialHazard calls predict_log_partial_hazard of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictLogPartialHazard(args ...any) (Outputs, error) {
+	return e.Call("predict_log_partial_hazard", args...)
+}
+
+// PredictLogProba calls predict_log_proba of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictLogProba(args ...any) (Outputs, error) {
+	return e.Call("predict_log_proba", args...)
+}
+
+// PredictMedian calls predict_median of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictMedian(args ...any) (Outputs, error) {
+	return e.Call("predict_median", args...)
+}
+
+// PredictPartialHazard calls predict_partial_hazard of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictPartialHazard(args ...any) (Outputs, error) {
+	return e.Call("predict_partial_hazard", args...)
+}
+
+// PredictPercentile calls predict_percentile of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictPercentile(args ...any) (Outputs, error) {
+	return e.Call("predict_percentile", args...)
+}
+
+// PredictProba calls predict_proba of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictProba(args ...any) (Outputs, error) {
+	return e.Call("predict_proba", args...)
+}
+
+// PredictSet calls predict_set of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictSet(args ...any) (Outputs, error) {
+	return e.Call("predict_set", args...)
+}
+
+// PredictStd calls predict_std of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictStd(args ...any) (Outputs, error) {
+	return e.Call("predict_std", args...)
+}
+
+// PredictSurvivalFunction calls predict_survival_function of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictSurvivalFunction(args ...any) (Outputs, error) {
+	return e.Call("predict_survival_function", args...)
+}
+
+// PredictWithLeaves calls predict_with_leaves of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictWithLeaves(args ...any) (Outputs, error) {
+	return e.Call("predict_with_leaves", args...)
+}
+
+// PredictY calls predict_y of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) PredictY(args ...any) (Outputs, error) {
+	return e.Call("predict_y", args...)
+}
+
+// Prefetch calls prefetch of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Prefetch(args ...any) (Outputs, error) {
+	return e.Call("prefetch", args...)
+}
+
+// Prelu calls prelu of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Prelu(args ...any) (Outputs, error) { return e.Call("prelu", args...) }
+
+// Pretokenize calls pretokenize of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Pretokenize(args ...any) (Outputs, error) {
+	return e.Call("pretokenize", args...)
+}
+
+// Profile calls profile of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Profile(args ...any) (Outputs, error) {
+	return e.Call("profile", args...)
+}
+
+// ProfileJitter calls profile_jitter of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ProfileJitter(args ...any) (Outputs, error) {
+	return e.Call("profile_jitter", args...)
+}
+
+// ProfileReport calls profile_report of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ProfileReport(args ...any) (Outputs, error) {
+	return e.Call("profile_report", args...)
+}
+
+// ProfileReset calls profile_reset of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ProfileReset(args ...any) (Outputs, error) {
+	return e.Call("profile_reset", args...)
+}
+
+// Pseudotime calls pseudotime of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Pseudotime(args ...any) (Outputs, error) {
+	return e.Call("pseudotime", args...)
+}
+
+// Query calls query of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Query(args ...any) (Outputs, error) { return e.Call("query", args...) }
+
+// QueryRadius calls query_radius of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) QueryRadius(args ...any) (Outputs, error) {
+	return e.Call("query_radius", args...)
+}
+
+// RadiusNeighbors calls radius_neighbors of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) RadiusNeighbors(args ...any) (Outputs, error) {
+	return e.Call("radius_neighbors", args...)
+}
+
+// RadiusNeighborsGraph calls radius_neighbors_graph of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) RadiusNeighborsGraph(args ...any) (Outputs, error) {
+	return e.Call("radius_neighbors_graph", args...)
+}
+
+// RandnLike calls randn_like of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) RandnLike(args ...any) (Outputs, error) {
+	return e.Call("randn_like", args...)
+}
+
+// Random calls random of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Random(args ...any) (Outputs, error) { return e.Call("random", args...) }
+
+// RandomBase2 calls random_base2 of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) RandomBase2(args ...any) (Outputs, error) {
+	return e.Call("random_base2", args...)
+}
+
+// Randperm calls randperm of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Randperm(args ...any) (Outputs, error) {
+	return e.Call("randperm", args...)
+}
+
+// Read calls read of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Read(args ...any) (Outputs, error) { return e.Call("read", args...) }
+
+// Reciprocal calls reciprocal of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Reciprocal(args ...any) (Outputs, error) {
+	return e.Call("reciprocal", args...)
+}
+
+// Recommend calls recommend of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Recommend(args ...any) (Outputs, error) {
+	return e.Call("recommend", args...)
+}
+
+// Reconstruct calls reconstruct of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Reconstruct(args ...any) (Outputs, error) {
+	return e.Call("reconstruct", args...)
+}
+
+// ReconstructionError calls reconstruction_error of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ReconstructionError(args ...any) (Outputs, error) {
+	return e.Call("reconstruction_error", args...)
+}
+
+// ReflectionPad1d calls reflection_pad1d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ReflectionPad1d(args ...any) (Outputs, error) {
+	return e.Call("reflection_pad1d", args...)
+}
+
+// ReflectionPad2d calls reflection_pad2d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ReflectionPad2d(args ...any) (Outputs, error) {
+	return e.Call("reflection_pad2d", args...)
+}
+
+// Relu calls relu of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Relu(args ...any) (Outputs, error) { return e.Call("relu", args...) }
+
+// Relu6 calls relu6 of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Relu6(args ...any) (Outputs, error) { return e.Call("relu6", args...) }
+
+// RenderRanks calls render_ranks of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) RenderRanks(args ...any) (Outputs, error) {
+	return e.Call("render_ranks", args...)
+}
+
+// RenderTokenizerJson calls render_tokenizer_json of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) RenderTokenizerJson(args ...any) (Outputs, error) {
+	return e.Call("render_tokenizer_json", args...)
+}
+
+// Repeat calls repeat of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Repeat(args ...any) (Outputs, error) { return e.Call("repeat", args...) }
+
+// RepeatInterleave calls repeat_interleave of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) RepeatInterleave(args ...any) (Outputs, error) {
+	return e.Call("repeat_interleave", args...)
+}
+
+// ReplicationPad1d calls replication_pad1d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ReplicationPad1d(args ...any) (Outputs, error) {
+	return e.Call("replication_pad1d", args...)
+}
+
+// ReplicationPad2d calls replication_pad2d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ReplicationPad2d(args ...any) (Outputs, error) {
+	return e.Call("replication_pad2d", args...)
+}
+
+// Reset calls reset of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Reset(args ...any) (Outputs, error) { return e.Call("reset", args...) }
+
+// ResetState calls reset_state of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ResetState(args ...any) (Outputs, error) {
+	return e.Call("reset_state", args...)
+}
+
+// Reshape calls reshape of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Reshape(args ...any) (Outputs, error) {
+	return e.Call("reshape", args...)
+}
+
+// Residency calls residency of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Residency(args ...any) (Outputs, error) {
+	return e.Call("residency", args...)
+}
+
+// Residual calls residual of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Residual(args ...any) (Outputs, error) {
+	return e.Call("residual", args...)
+}
+
+// ResidualBlock calls residual_block of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ResidualBlock(args ...any) (Outputs, error) {
+	return e.Call("residual_block", args...)
+}
+
+// Restrict calls restrict of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Restrict(args ...any) (Outputs, error) {
+	return e.Call("restrict", args...)
+}
+
+// ResumeGeneration calls resume_generation of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ResumeGeneration(args ...any) (Outputs, error) {
+	return e.Call("resume_generation", args...)
+}
+
+// Rfft calls rfft of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Rfft(args ...any) (Outputs, error) { return e.Call("rfft", args...) }
+
+// Rfft2 calls rfft2 of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Rfft2(args ...any) (Outputs, error) { return e.Call("rfft2", args...) }
+
+// Rfftn calls rfftn of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Rfftn(args ...any) (Outputs, error) { return e.Call("rfftn", args...) }
+
+// RmsNorm calls rms_norm of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) RmsNorm(args ...any) (Outputs, error) {
+	return e.Call("rms_norm", args...)
+}
+
+// Rnn calls rnn of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Rnn(args ...any) (Outputs, error) { return e.Call("rnn", args...) }
+
+// RocAuc calls roc_auc of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) RocAuc(args ...any) (Outputs, error) {
+	return e.Call("roc_auc", args...)
+}
+
+// Roll calls roll of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Roll(args ...any) (Outputs, error) { return e.Call("roll", args...) }
+
+// Rotary calls rotary of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Rotary(args ...any) (Outputs, error) { return e.Call("rotary", args...) }
+
+// Round calls round of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Round(args ...any) (Outputs, error) { return e.Call("round", args...) }
+
+// Rsqrt calls rsqrt of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Rsqrt(args ...any) (Outputs, error) { return e.Call("rsqrt", args...) }
+
+// Run calls run of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Run(args ...any) (Outputs, error) { return e.Call("run", args...) }
+
+// RunDynamic calls run_dynamic of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) RunDynamic(args ...any) (Outputs, error) {
+	return e.Call("run_dynamic", args...)
+}
+
+// RunIf calls run_if of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) RunIf(args ...any) (Outputs, error) { return e.Call("run_if", args...) }
+
+// RunMetadata calls run_metadata of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) RunMetadata(args ...any) (Outputs, error) {
+	return e.Call("run_metadata", args...)
+}
+
+// RunTorch calls run_torch of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) RunTorch(args ...any) (Outputs, error) {
+	return e.Call("run_torch", args...)
+}
+
+// Rvs calls rvs of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Rvs(args ...any) (Outputs, error) { return e.Call("rvs", args...) }
+
+// SageConv calls sage_conv of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SageConv(args ...any) (Outputs, error) {
+	return e.Call("sage_conv", args...)
+}
+
+// Sample calls sample of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Sample(args ...any) (Outputs, error) { return e.Call("sample", args...) }
+
+// SampleY calls sample_y of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SampleY(args ...any) (Outputs, error) {
+	return e.Call("sample_y", args...)
+}
+
+// Save calls save of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Save(args ...any) (Outputs, error) { return e.Call("save", args...) }
+
+// SaveControl calls save_control of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SaveControl(args ...any) (Outputs, error) {
+	return e.Call("save_control", args...)
+}
+
+// SaveState calls save_state of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SaveState(args ...any) (Outputs, error) {
+	return e.Call("save_state", args...)
+}
+
+// SaveTraining calls save_training of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SaveTraining(args ...any) (Outputs, error) {
+	return e.Call("save_training", args...)
+}
+
+// Scalar calls scalar of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Scalar(args ...any) (Outputs, error) { return e.Call("scalar", args...) }
+
+// Scale calls scale of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Scale(args ...any) (Outputs, error) { return e.Call("scale", args...) }
+
+// Scan calls scan of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Scan(args ...any) (Outputs, error) { return e.Call("scan", args...) }
+
+// Scatter calls scatter of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Scatter(args ...any) (Outputs, error) {
+	return e.Call("scatter", args...)
+}
+
+// ScatterAdd calls scatter_add of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ScatterAdd(args ...any) (Outputs, error) {
+	return e.Call("scatter_add", args...)
+}
+
+// ScatterNd calls scatter_nd of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ScatterNd(args ...any) (Outputs, error) {
+	return e.Call("scatter_nd", args...)
+}
+
+// ScatterReduce calls scatter_reduce of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ScatterReduce(args ...any) (Outputs, error) {
+	return e.Call("scatter_reduce", args...)
+}
+
+// SchedulerStep calls scheduler_step of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SchedulerStep(args ...any) (Outputs, error) {
+	return e.Call("scheduler_step", args...)
+}
+
+// Score calls score of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Score(args ...any) (Outputs, error) { return e.Call("score", args...) }
+
+// ScoreSamples calls score_samples of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ScoreSamples(args ...any) (Outputs, error) {
+	return e.Call("score_samples", args...)
+}
+
+// Search calls search of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Search(args ...any) (Outputs, error) { return e.Call("search", args...) }
+
+// SegmentMax calls segment_max of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SegmentMax(args ...any) (Outputs, error) {
+	return e.Call("segment_max", args...)
+}
+
+// SegmentMean calls segment_mean of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SegmentMean(args ...any) (Outputs, error) {
+	return e.Call("segment_mean", args...)
+}
+
+// SegmentSum calls segment_sum of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SegmentSum(args ...any) (Outputs, error) {
+	return e.Call("segment_sum", args...)
+}
+
+// SelectiveScan calls selective_scan of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SelectiveScan(args ...any) (Outputs, error) {
+	return e.Call("selective_scan", args...)
+}
+
+// Selu calls selu of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Selu(args ...any) (Outputs, error) { return e.Call("selu", args...) }
+
+// SequenceMask calls sequence_mask of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SequenceMask(args ...any) (Outputs, error) {
+	return e.Call("sequence_mask", args...)
+}
+
+// SessionInfo calls session_info of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SessionInfo(args ...any) (Outputs, error) {
+	return e.Call("session_info", args...)
+}
+
+// Set calls set of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Set(args ...any) (Outputs, error) { return e.Call("set", args...) }
+
+// SetBackoffFactor calls set_backoff_factor of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SetBackoffFactor(args ...any) (Outputs, error) {
+	return e.Call("set_backoff_factor", args...)
+}
+
+// SetCached calls set_cached of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SetCached(args ...any) (Outputs, error) {
+	return e.Call("set_cached", args...)
+}
+
+// SetEstimators calls set_estimators of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SetEstimators(args ...any) (Outputs, error) {
+	return e.Call("set_estimators", args...)
+}
+
+// SetExpAvg calls set_exp_avg of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SetExpAvg(args ...any) (Outputs, error) {
+	return e.Call("set_exp_avg", args...)
+}
+
+// SetExpAvgSq calls set_exp_avg_sq of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SetExpAvgSq(args ...any) (Outputs, error) {
+	return e.Call("set_exp_avg_sq", args...)
+}
+
+// SetFlags calls set_flags of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SetFlags(args ...any) (Outputs, error) {
+	return e.Call("set_flags", args...)
+}
+
+// SetGroupOption calls set_group_option of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SetGroupOption(args ...any) (Outputs, error) {
+	return e.Call("set_group_option", args...)
+}
+
+// SetGrowthFactor calls set_growth_factor of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SetGrowthFactor(args ...any) (Outputs, error) {
+	return e.Call("set_growth_factor", args...)
+}
+
+// SetGrowthInterval calls set_growth_interval of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SetGrowthInterval(args ...any) (Outputs, error) {
+	return e.Call("set_growth_interval", args...)
+}
+
+// SetIndices calls set_indices of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SetIndices(args ...any) (Outputs, error) {
+	return e.Call("set_indices", args...)
+}
+
+// SetInputStates calls set_input_states of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SetInputStates(args ...any) (Outputs, error) {
+	return e.Call("set_input_states", args...)
+}
+
+// SetLayerState calls set_layer_state of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SetLayerState(args ...any) (Outputs, error) {
+	return e.Call("set_layer_state", args...)
+}
+
+// SetLr calls set_lr of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SetLr(args ...any) (Outputs, error) { return e.Call("set_lr", args...) }
+
+// SetState calls set_state of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SetState(args ...any) (Outputs, error) {
+	return e.Call("set_state", args...)
+}
+
+// SetT calls set_t of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SetT(args ...any) (Outputs, error) { return e.Call("set_t", args...) }
+
+// SetWeights calls set_weights of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SetWeights(args ...any) (Outputs, error) {
+	return e.Call("set_weights", args...)
+}
+
+// ShapInteractionValues calls shap_interaction_values of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ShapInteractionValues(args ...any) (Outputs, error) {
+	return e.Call("shap_interaction_values", args...)
+}
+
+// ShapValues calls shap_values of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ShapValues(args ...any) (Outputs, error) {
+	return e.Call("shap_values", args...)
+}
+
+// Shape calls shape of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Shape(args ...any) (Outputs, error) { return e.Call("shape", args...) }
+
+// ShardGradient calls shard_gradient of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ShardGradient(args ...any) (Outputs, error) {
+	return e.Call("shard_gradient", args...)
+}
+
+// ShardGradientFold calls shard_gradient_fold of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ShardGradientFold(args ...any) (Outputs, error) {
+	return e.Call("shard_gradient_fold", args...)
+}
+
+// Sigmoid calls sigmoid of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Sigmoid(args ...any) (Outputs, error) {
+	return e.Call("sigmoid", args...)
+}
+
+// Sign calls sign of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Sign(args ...any) (Outputs, error) { return e.Call("sign", args...) }
+
+// Silu calls silu of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Silu(args ...any) (Outputs, error) { return e.Call("silu", args...) }
+
+// SimilarItems calls similar_items of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SimilarItems(args ...any) (Outputs, error) {
+	return e.Call("similar_items", args...)
+}
+
+// Simulate calls simulate of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Simulate(args ...any) (Outputs, error) {
+	return e.Call("simulate", args...)
+}
+
+// Sin calls sin of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Sin(args ...any) (Outputs, error) { return e.Call("sin", args...) }
+
+// Slice calls slice of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Slice(args ...any) (Outputs, error) { return e.Call("slice", args...) }
+
+// SlidingWindowInference calls sliding_window_inference of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SlidingWindowInference(args ...any) (Outputs, error) {
+	return e.Call("sliding_window_inference", args...)
+}
+
+// SmallMlp calls small_mlp of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SmallMlp(args ...any) (Outputs, error) {
+	return e.Call("small_mlp", args...)
+}
+
+// Smooth calls smooth of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Smooth(args ...any) (Outputs, error) { return e.Call("smooth", args...) }
+
+// SmoothL1Loss calls smooth_l1_loss of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SmoothL1Loss(args ...any) (Outputs, error) {
+	return e.Call("smooth_l1_loss", args...)
+}
+
+// Softmax calls softmax of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Softmax(args ...any) (Outputs, error) {
+	return e.Call("softmax", args...)
+}
+
+// Softmin calls softmin of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Softmin(args ...any) (Outputs, error) {
+	return e.Call("softmin", args...)
+}
+
+// Softplus calls softplus of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Softplus(args ...any) (Outputs, error) {
+	return e.Call("softplus", args...)
+}
+
+// Softshrink calls softshrink of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Softshrink(args ...any) (Outputs, error) {
+	return e.Call("softshrink", args...)
+}
+
+// Softsign calls softsign of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Softsign(args ...any) (Outputs, error) {
+	return e.Call("softsign", args...)
+}
+
+// Solve calls solve of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Solve(args ...any) (Outputs, error) { return e.Call("solve", args...) }
+
+// Sort calls sort of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Sort(args ...any) (Outputs, error) { return e.Call("sort", args...) }
+
+// SpectralConv1d calls spectral_conv1d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SpectralConv1d(args ...any) (Outputs, error) {
+	return e.Call("spectral_conv1d", args...)
+}
+
+// Split calls split of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Split(args ...any) (Outputs, error) { return e.Call("split", args...) }
+
+// SplitWindow calls split_window of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SplitWindow(args ...any) (Outputs, error) {
+	return e.Call("split_window", args...)
+}
+
+// Sqrt calls sqrt of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Sqrt(args ...any) (Outputs, error) { return e.Call("sqrt", args...) }
+
+// Square calls square of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Square(args ...any) (Outputs, error) { return e.Call("square", args...) }
+
+// Squeeze calls squeeze of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Squeeze(args ...any) (Outputs, error) {
+	return e.Call("squeeze", args...)
+}
+
+// SsdScan calls ssd_scan of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SsdScan(args ...any) (Outputs, error) {
+	return e.Call("ssd_scan", args...)
+}
+
+// Stack calls stack of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Stack(args ...any) (Outputs, error) { return e.Call("stack", args...) }
+
+// StagedDecisionFunction calls staged_decision_function of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) StagedDecisionFunction(args ...any) (Outputs, error) {
+	return e.Call("staged_decision_function", args...)
+}
+
+// StagedPredict calls staged_predict of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) StagedPredict(args ...any) (Outputs, error) {
+	return e.Call("staged_predict", args...)
+}
+
+// StagedPredictProba calls staged_predict_proba of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) StagedPredictProba(args ...any) (Outputs, error) {
+	return e.Call("staged_predict_proba", args...)
+}
+
+// StagedScore calls staged_score of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) StagedScore(args ...any) (Outputs, error) {
+	return e.Call("staged_score", args...)
+}
+
+// StandardExponential calls standard_exponential of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) StandardExponential(args ...any) (Outputs, error) {
+	return e.Call("standard_exponential", args...)
+}
+
+// StandardGamma calls standard_gamma of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) StandardGamma(args ...any) (Outputs, error) {
+	return e.Call("standard_gamma", args...)
+}
+
+// StandardNormal calls standard_normal of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) StandardNormal(args ...any) (Outputs, error) {
+	return e.Call("standard_normal", args...)
+}
+
+// StandardT calls standard_t of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) StandardT(args ...any) (Outputs, error) {
+	return e.Call("standard_t", args...)
+}
+
+// State calls state of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) State(args ...any) (Outputs, error) { return e.Call("state", args...) }
+
+// StateDict calls state_dict of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) StateDict(args ...any) (Outputs, error) {
+	return e.Call("state_dict", args...)
+}
+
+// Std calls std of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Std(args ...any) (Outputs, error) { return e.Call("std", args...) }
+
+// Step calls step of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Step(args ...any) (Outputs, error) { return e.Call("step", args...) }
+
+// StepAccumulated calls step_accumulated of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) StepAccumulated(args ...any) (Outputs, error) {
+	return e.Call("step_accumulated", args...)
+}
+
+// StepAllReduce calls step_all_reduce of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) StepAllReduce(args ...any) (Outputs, error) {
+	return e.Call("step_all_reduce", args...)
+}
+
+// StepDevice calls step_device of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) StepDevice(args ...any) (Outputs, error) {
+	return e.Call("step_device", args...)
+}
+
+// Stream calls stream of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Stream(args ...any) (Outputs, error) { return e.Call("stream", args...) }
+
+// StreamText calls stream_text of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) StreamText(args ...any) (Outputs, error) {
+	return e.Call("stream_text", args...)
+}
+
+// Sub calls sub of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Sub(args ...any) (Outputs, error) { return e.Call("sub", args...) }
+
+// Sum calls sum of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Sum(args ...any) (Outputs, error) { return e.Call("sum", args...) }
+
+// Summary calls summary of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Summary(args ...any) (Outputs, error) {
+	return e.Call("summary", args...)
+}
+
+// SurvivalFunctionAtTimes calls survival_function_at_times of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SurvivalFunctionAtTimes(args ...any) (Outputs, error) {
+	return e.Call("survival_function_at_times", args...)
+}
+
+// SyncState calls sync_state of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SyncState(args ...any) (Outputs, error) {
+	return e.Call("sync_state", args...)
+}
+
+// Take calls take of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Take(args ...any) (Outputs, error) { return e.Call("take", args...) }
+
+// Tanh calls tanh of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Tanh(args ...any) (Outputs, error) { return e.Call("tanh", args...) }
+
+// Tanhshrink calls tanhshrink of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Tanhshrink(args ...any) (Outputs, error) {
+	return e.Call("tanhshrink", args...)
+}
+
+// Threshold calls threshold of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Threshold(args ...any) (Outputs, error) {
+	return e.Call("threshold", args...)
+}
+
+// Tile calls tile of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Tile(args ...any) (Outputs, error) { return e.Call("tile", args...) }
+
+// To calls to of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) To(args ...any) (Outputs, error) { return e.Call("to", args...) }
+
+// ToDevice calls to_device of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ToDevice(args ...any) (Outputs, error) {
+	return e.Call("to_device", args...)
+}
+
+// ToDict calls to_dict of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ToDict(args ...any) (Outputs, error) {
+	return e.Call("to_dict", args...)
+}
+
+// ToNmtran calls to_nmtran of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ToNmtran(args ...any) (Outputs, error) {
+	return e.Call("to_nmtran", args...)
+}
+
+// Tokenizer calls tokenizer of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Tokenizer(args ...any) (Outputs, error) {
+	return e.Call("tokenizer", args...)
+}
+
+// Topk calls topk of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Topk(args ...any) (Outputs, error) { return e.Call("topk", args...) }
+
+// Train calls train of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Train(args ...any) (Outputs, error) { return e.Call("train", args...) }
+
+// TrainStep calls train_step of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) TrainStep(args ...any) (Outputs, error) {
+	return e.Call("train_step", args...)
+}
+
+// TrainStepFrom calls train_step_from of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) TrainStepFrom(args ...any) (Outputs, error) {
+	return e.Call("train_step_from", args...)
+}
+
+// TrainSteps calls train_steps of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) TrainSteps(args ...any) (Outputs, error) {
+	return e.Call("train_steps", args...)
+}
+
+// Transform calls transform of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Transform(args ...any) (Outputs, error) {
+	return e.Call("transform", args...)
+}
+
+// TransformerBlock calls transformer_block of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) TransformerBlock(args ...any) (Outputs, error) {
+	return e.Call("transformer_block", args...)
+}
+
+// TransformerDecoder calls transformer_decoder of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) TransformerDecoder(args ...any) (Outputs, error) {
+	return e.Call("transformer_decoder", args...)
+}
+
+// TransformerDecoderLayer calls transformer_decoder_layer of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) TransformerDecoderLayer(args ...any) (Outputs, error) {
+	return e.Call("transformer_decoder_layer", args...)
+}
+
+// TransformerEncoder calls transformer_encoder of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) TransformerEncoder(args ...any) (Outputs, error) {
+	return e.Call("transformer_encoder", args...)
+}
+
+// TransformerEncoderLayer calls transformer_encoder_layer of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) TransformerEncoderLayer(args ...any) (Outputs, error) {
+	return e.Call("transformer_encoder_layer", args...)
+}
+
+// Transpose calls transpose of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Transpose(args ...any) (Outputs, error) {
+	return e.Call("transpose", args...)
+}
+
+// TrapezoidScan calls trapezoid_scan of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) TrapezoidScan(args ...any) (Outputs, error) {
+	return e.Call("trapezoid_scan", args...)
+}
+
+// Tril calls tril of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Tril(args ...any) (Outputs, error) { return e.Call("tril", args...) }
+
+// Triu calls triu of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Triu(args ...any) (Outputs, error) { return e.Call("triu", args...) }
+
+// TwoPointCorrelation calls two_point_correlation of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) TwoPointCorrelation(args ...any) (Outputs, error) {
+	return e.Call("two_point_correlation", args...)
+}
+
+// Uniform calls uniform of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Uniform(args ...any) (Outputs, error) {
+	return e.Call("uniform", args...)
+}
+
+// UnpinWeights calls unpin_weights of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) UnpinWeights(args ...any) (Outputs, error) {
+	return e.Call("unpin_weights", args...)
+}
+
+// Unscale calls unscale_ of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Unscale(args ...any) (Outputs, error) {
+	return e.Call("unscale_", args...)
+}
+
+// Unsqueeze calls unsqueeze of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Unsqueeze(args ...any) (Outputs, error) {
+	return e.Call("unsqueeze", args...)
+}
+
+// Update calls update of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Update(args ...any) (Outputs, error) { return e.Call("update", args...) }
+
+// Upload calls upload of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Upload(args ...any) (Outputs, error) { return e.Call("upload", args...) }
+
+// Upsample calls upsample of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Upsample(args ...any) (Outputs, error) {
+	return e.Call("upsample", args...)
+}
+
+// Values calls values of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Values(args ...any) (Outputs, error) { return e.Call("values", args...) }
+
+// Var calls var of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Var(args ...any) (Outputs, error) { return e.Call("var", args...) }
+
+// Variogram calls variogram of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Variogram(args ...any) (Outputs, error) {
+	return e.Call("variogram", args...)
+}
+
+// VendorUsed calls vendor_used of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) VendorUsed(args ...any) (Outputs, error) {
+	return e.Call("vendor_used", args...)
+}
+
+// Vjp calls vjp of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Vjp(args ...any) (Outputs, error) { return e.Call("vjp", args...) }
+
+// VjpIf calls vjp_if of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) VjpIf(args ...any) (Outputs, error) { return e.Call("vjp_if", args...) }
+
+// VjpWhile calls vjp_while of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) VjpWhile(args ...any) (Outputs, error) {
+	return e.Call("vjp_while", args...)
+}
+
+// Where calls where of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Where(args ...any) (Outputs, error) { return e.Call("where", args...) }
+
+// WhileLoop calls while_loop of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) WhileLoop(args ...any) (Outputs, error) {
+	return e.Call("while_loop", args...)
+}
+
+// WriteRanks calls write_ranks of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) WriteRanks(args ...any) (Outputs, error) {
+	return e.Call("write_ranks", args...)
+}
+
+// WriteTokenizerJson calls write_tokenizer_json of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) WriteTokenizerJson(args ...any) (Outputs, error) {
+	return e.Call("write_tokenizer_json", args...)
+}
+
+// ZeroGrad calls zero_grad of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ZeroGrad(args ...any) (Outputs, error) {
+	return e.Call("zero_grad", args...)
+}
+
+// ZeroPad1d calls zero_pad1d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ZeroPad1d(args ...any) (Outputs, error) {
+	return e.Call("zero_pad1d", args...)
+}
+
+// ZeroPad2d calls zero_pad2d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ZeroPad2d(args ...any) (Outputs, error) {
+	return e.Call("zero_pad2d", args...)
+}
+
+// ZinbLogProb calls zinb_log_prob of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ZinbLogProb(args ...any) (Outputs, error) {
+	return e.Call("zinb_log_prob", args...)
 }

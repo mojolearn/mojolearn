@@ -2,7 +2,7 @@ function varargout = square(varargin)
 %SQUARE  A square wave of period 2 pi (scipy.signal.square): 1 over the share duty of the period, -1 over the rest. duty is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: square([0, 4]) is [1, -1].
 %   [y] = mojolearn.signal.square(t, duty, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     t: an array (F64). The times, an array of any shape.
+%     t: an array (F32/F64). The times, an array of any shape.
 %     duty: The share of the period that is 1, in [0, 1] (float, default 0.5).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: y

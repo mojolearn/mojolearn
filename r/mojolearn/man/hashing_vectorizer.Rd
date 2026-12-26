@@ -35,8 +35,8 @@ hashing_vectorizer(..., input = "content", encoding = "utf-8", decode_error = "s
 \describe{
 \item{\code{fit()}}{Only checks the parameters. Returns the vectorizer.}
 \item{\code{partial_fit()}}{Only checks the parameters. Returns the vectorizer.}
-\item{\code{transform()}}{The hashed document-term matrix of `X` (a list of documents): each token's MurmurHash3 (32-bit, seed 0) picks its column, with the hash's sign when alternate_sign; then the norm. CSR: indptr, indices, data, shape. Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The values, of the type `dtype` names. \code{shape}: (rows, n_features).}
-\item{\code{fit_transform()}}{fit, then transform. Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The values, of the type `dtype` names. \code{shape}: (rows, n_features).}
+\item{\code{transform()}}{The hashed document-term matrix of `X` (a list of documents): each token's MurmurHash3 (32-bit, seed 0) picks its column, with the hash's sign when alternate_sign; then the norm. CSR: indptr, indices, data, shape. Returns: \code{data}: The values, of the type `dtype` names. \code{indices}: Columns, ascending within a row. \code{indptr}: Row starts. \code{shape}: (rows, n_features).}
+\item{\code{fit_transform()}}{fit, then transform. Returns: \code{data}: The values, of the type `dtype` names. \code{indices}: Columns, ascending within a row. \code{indptr}: Row starts. \code{shape}: (rows, n_features).}
 }
 }
 \examples{

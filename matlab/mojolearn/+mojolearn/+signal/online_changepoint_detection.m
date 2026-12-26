@@ -2,7 +2,7 @@ function varargout = online_changepoint_detection(varargin)
 %ONLINE_CHANGEPOINT_DETECTION  Bayesian online change-point detection (Adams and MacKay 2007) with a constant hazard and a normal-gamma model: R, maxes.
 %   [R, maxes] = mojolearn.signal.online_changepoint_detection(data, lam, alpha, beta, kappa, mu, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     data: an array (F64). The samples, (n,) or (n, 1), float64.
+%     data: an array (F32/F64). The samples, (n,) or (n, 1), float64.
 %     lam: The hazard's mean run length (at least 1) (int|float, default 250.0).
 %     alpha: The prior's alpha (positive) (int|float, default 0.1).
 %     beta: The prior's beta (positive) (int|float, default 0.01).

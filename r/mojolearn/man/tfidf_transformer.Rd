@@ -19,8 +19,8 @@ tfidf_transformer(..., norm = "l2", use_idf = TRUE, smooth_idf = TRUE,
 \section{Methods}{
 \describe{
 \item{\code{fit()}}{Learn idf_ from `X`, a count matrix (dense or sparse) of shape (n_samples, n_features). Returns the transformer.}
-\item{\code{transform()}}{The TF or TF-IDF matrix of `X` as a sparse matrix (CSR: indptr, indices, data, shape), the weights computed in float32. Arguments: \code{copy}: Accepted for scikit-learn compatibility; transform always returns a new matrix (default TRUE). Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The weights. \code{shape}: (rows, columns).}
-\item{\code{fit_transform()}}{fit, then transform. Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The weights. \code{shape}: (rows, columns).}
+\item{\code{transform()}}{The TF or TF-IDF matrix of `X` as a sparse matrix (CSR: indptr, indices, data, shape), the weights computed in float32. Arguments: \code{copy}: Accepted for scikit-learn compatibility; transform always returns a new matrix (default TRUE). Returns: \code{data}: The weights. \code{indices}: Columns, ascending within a row. \code{indptr}: Row starts. \code{shape}: (rows, columns).}
+\item{\code{fit_transform()}}{fit, then transform. Returns: \code{data}: The weights. \code{indices}: Columns, ascending within a row. \code{indptr}: Row starts. \code{shape}: (rows, columns).}
 \item{\code{get_feature_names_out()}}{The names of the columns transform returns, as an array of str: the input feature names (x0, x1, ... when the fit saw no names). Raises before fit. Arguments: \code{input_features}: Input feature names; when given they must match the fitted features (default NULL).}
 }
 }

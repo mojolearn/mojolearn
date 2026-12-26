@@ -1291,10 +1291,10 @@ mojolearn_new PAGA "PAGA"
 def fit (m : PAGA) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 561 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
-/-- Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty. (Python's `connectivities_`, shape [k].) -/
+/-- Symmetric connectivity of every two groups joined by an edge, as a CSR graph (data, indices, indptr); the diagonal is empty. (Python's `connectivities_`, shape [k].) -/
 def connectivities_ (m : PAGA) : IO Value := Runtime.attr m.model "connectivities_"
 
-/-- The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data). (Python's `connectivities_tree_`, shape [k].) -/
+/-- The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (data, indices, indptr). (Python's `connectivities_tree_`, shape [k].) -/
 def connectivitiesTree_ (m : PAGA) : IO Value := Runtime.attr m.model "connectivities_tree_"
 
 /-- Number of nodes in each group. (Python's `group_sizes_`, shape [c].) -/
@@ -1381,7 +1381,7 @@ def Q_ (m : PhenoGraph) : IO Value := Runtime.attr m.model "Q_"
 /-- Louvain levels or Leiden iterations run. (Python's `n_iterations_`, shape scalar.) -/
 def nIterations_ (m : PhenoGraph) : IO Value := Runtime.attr m.model "n_iterations_"
 
-/-- The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row. (Python's `graph_`, shape [k].) -/
+/-- The symmetric weighted graph that was clustered, as a CSR graph (data, indices, indptr), columns sorted within each row. (Python's `graph_`, shape [k].) -/
 def graph_ (m : PhenoGraph) : IO Value := Runtime.attr m.model "graph_"
 
 mojolearn_common PhenoGraph "PhenoGraph"
@@ -2185,7 +2185,7 @@ structure Params where
   copyX : Arg := .unset
   /-- 'lloyd' (the default) or 'elkan', as scikit-learn takes them. Both run the same exact Lloyd iterations here: Elkan's method only skips distance computations by the triangle inequality and reaches the same centers, so the two give the same result. 'elkan' brings no speed difference here: every distance is computed on the device in one pass, which the triangle-inequality bookkeeping would slow down. One of: "lloyd", "elkan". Default: `"lloyd"`. -/
   algorithm : Arg := .unset
-  /-- 'euclidean' and 'l2_expanded' are the same: squared Euclidean distance, so `inertia_` and `transform` use squared distances. One of: "euclidean", "l2_expanded", "l2_sqrt_expanded". Default: `"euclidean"`. -/
+  /-- What the fit, `inertia_` and `score` add up for a row: with 'euclidean' and 'l2_expanded', which are the same, the squared Euclidean distance to its center, as scikit-learn does; with 'l2_sqrt_expanded' the distance itself. `transform` returns the Euclidean distance with each. One of: "euclidean", "l2_expanded", "l2_sqrt_expanded". Default: `"euclidean"`. -/
   metric : Arg := .unset
   /-- Selects the k-means++ seeding algorithm: `0.0` runs classic sequential k-means++, any positive value runs scalable k-means|| with this oversampling. Default: `2.0`. -/
   oversamplingFactor : Arg := .unset
@@ -2216,15 +2216,15 @@ def predict (m : KMeans) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
 def fitPredict (m : KMeans) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 599 "fit_predict" (Option.some X) Option.none sampleWeight kwargs
 
-/-- The distance from each row of `X` to every cluster centre: float32 of shape (n_samples, n_clusters), columns in the order of cluster_centers_. The distance is the model's metric: squared Euclidean for 'euclidean' and 'l2_expanded', Euclidean for 'l2_sqrt_expanded'. Raises an error before fit. -/
+/-- The Euclidean distance from each row of `X` to every cluster centre: float32 of shape (n_samples, n_clusters), columns in the order of cluster_centers_. It is the distance itself, not its square, whatever `metric` is. Raises an error before fit. -/
 def transform (m : KMeans) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 600 "transform" (Option.some X) Option.none Option.none kwargs
 
-/-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
+/-- Fit to `X`, then return `transform(X)`: the Euclidean distance from each row to every cluster centre, float32 of shape (n_samples, n_clusters). -/
 def fitTransform (m : KMeans) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 601 "fit_transform" (Option.some X) Option.none sampleWeight kwargs
 
-/-- Minus the inertia of `X` on the fitted centres: the sum over the rows of the distance to the nearest centre (in the model's metric), each row weighted by sample_weight when given, negated so that a higher score is better. Returns a float. Raises an error before fit. -/
+/-- Minus the inertia of `X` on the fitted centres: the sum over the rows of the squared Euclidean distance to the nearest centre (the distance itself with metric='l2_sqrt_expanded'), each row weighted by sample_weight when given, negated so that a higher score is better. Returns a float. Raises an error before fit. -/
 def score (m : KMeans) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 602 "score" (Option.some X) Option.none sampleWeight kwargs
 

@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 601
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 579351837432346461LL
+#define MOJOLEARN_SCHEMA_HASH 461026840832325608LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -2719,8 +2719,8 @@
  *   device                     device                 construct default null
  * CountVectorizer methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (X:given[1,n], y:batch[d,1]) -> self
- *   transform          MOJOLEARN_OP_TRANSFORM query 1 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data entry, shape I64)
- *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data entry, shape I64)
+ *   transform          MOJOLEARN_OP_TRANSFORM query 1 (X:given[1,n], y:batch[d,1]) -> (data entry, indices I32, indptr I64, shape I64)
+ *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (X:given[1,n], y:batch[d,1]) -> (data entry, indices I32, indptr I64, shape I64)
  *   inverse_transform  MOJOLEARN_OP_TRANSFORM query 3 (X:given[n,d]) -> (data U8, lengths I64, counts I64)
  *   get_feature_names_out MOJOLEARN_OP_TRANSFORM query 4 (, *, input_features=null) -> (data U8, lengths I64)
  * CountVectorizer attributes:
@@ -2759,8 +2759,8 @@
  *   device                     device                 construct default null
  * TfidfVectorizer methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (X:given[1,n], y:batch[d,1]) -> self
- *   transform          MOJOLEARN_OP_TRANSFORM query 1 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data entry, shape I64)
- *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data entry, shape I64)
+ *   transform          MOJOLEARN_OP_TRANSFORM query 1 (X:given[1,n], y:batch[d,1]) -> (data entry, indices I32, indptr I64, shape I64)
+ *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (X:given[1,n], y:batch[d,1]) -> (data entry, indices I32, indptr I64, shape I64)
  *   inverse_transform  MOJOLEARN_OP_TRANSFORM query 3 (X:given[n,d]) -> (data U8, lengths I64, counts I64)
  *   get_feature_names_out MOJOLEARN_OP_TRANSFORM query 4 (, *, input_features=null) -> (data U8, lengths I64)
  * TfidfVectorizer attributes:
@@ -2796,8 +2796,8 @@
  * HashingVectorizer methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (X:given[1,n]?, y:batch[d,1]?) -> self
  *   partial_fit        MOJOLEARN_OP_TRANSFORM query 6 (X:given[1,n]?, y:batch[d,1]?) -> self
- *   transform          MOJOLEARN_OP_TRANSFORM query 1 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data entry, shape I64)
- *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data entry, shape I64)
+ *   transform          MOJOLEARN_OP_TRANSFORM query 1 (X:given[1,n], y:batch[d,1]) -> (data entry, indices I32, indptr I64, shape I64)
+ *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (X:given[1,n], y:batch[d,1]) -> (data entry, indices I32, indptr I64, shape I64)
  * HashingVectorizer attributes:
  */
 
@@ -2815,8 +2815,8 @@
  *   device                     device                 construct default null
  * TfidfTransformer methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (X:given[n,d]) -> self
- *   transform          MOJOLEARN_OP_TRANSFORM query 1 (X:given[n,d], *, copy=true) -> (indptr I64, indices I32, data F64, shape I64)
- *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (X:given[n,d]) -> (indptr I64, indices I32, data F64, shape I64)
+ *   transform          MOJOLEARN_OP_TRANSFORM query 1 (X:given[n,d], *, copy=true) -> (data F64, indices I32, indptr I64, shape I64)
+ *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (X:given[n,d]) -> (data F64, indices I32, indptr I64, shape I64)
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
  * TfidfTransformer attributes:
  *   idf_                   MOJOLEARN_BLOCK_FAMILY+9 [n] F64
@@ -2837,7 +2837,7 @@
  *   device                     device                 construct default null
  * FeatureHasher methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (, *, X=null, *, y=null) -> self
- *   transform          MOJOLEARN_OP_TRANSFORM query 1 (, *, raw_X=null) -> (indptr I64, indices I32, data entry, shape I64)
+ *   transform          MOJOLEARN_OP_TRANSFORM query 1 (, *, raw_X=null) -> (data entry, indices I32, indptr I64, shape I64)
  * FeatureHasher attributes:
  */
 
@@ -6759,9 +6759,9 @@
  * NearestNeighbors methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   kneighbors         MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]?, *, n_neighbors=null, *, return_distance=true) -> (distances F32[n,k], indices I64[n,k])
- *   kneighbors_graph   MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d]?, *, n_neighbors=null, *, mode="connectivity") -> (indptr I32, indices I32, data F32)
+ *   kneighbors_graph   MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d]?, *, n_neighbors=null, *, mode="connectivity") -> (data F32, indices I32, indptr I32)
  *   radius_neighbors   MOJOLEARN_OP_PREDICT query 8 (X:F32[n,d]?, *, radius=null, *, return_distance=true, *, sort_results=false) -> (indptr I32, indices I64, distances F32)
- *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (indptr I32, indices I32, data F32)
+ *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (data F32, indices I32, indptr I32)
  * NearestNeighbors attributes:
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
  *   execution_             MOJOLEARN_BLOCK_FAMILY+26 [3] I32
@@ -6799,9 +6799,9 @@
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  *   kneighbors         MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]?, *, n_neighbors=null, *, return_distance=true) -> (distances F32[n,k], indices I64[n,k])
- *   kneighbors_graph   MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d]?, *, n_neighbors=null, *, mode="connectivity") -> (indptr I32, indices I32, data F32)
+ *   kneighbors_graph   MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d]?, *, n_neighbors=null, *, mode="connectivity") -> (data F32, indices I32, indptr I32)
  *   radius_neighbors   MOJOLEARN_OP_PREDICT query 8 (X:F32[n,d]?, *, radius=null, *, return_distance=true, *, sort_results=false) -> (indptr I32, indices I64, distances F32)
- *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (indptr I32, indices I32, data F32)
+ *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (data F32, indices I32, indptr I32)
  * KNeighborsClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
@@ -6842,9 +6842,9 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
  *   kneighbors         MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]?, *, n_neighbors=null, *, return_distance=true) -> (distances F32[n,k], indices I64[n,k])
- *   kneighbors_graph   MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d]?, *, n_neighbors=null, *, mode="connectivity") -> (indptr I32, indices I32, data F32)
+ *   kneighbors_graph   MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d]?, *, n_neighbors=null, *, mode="connectivity") -> (data F32, indices I32, indptr I32)
  *   radius_neighbors   MOJOLEARN_OP_PREDICT query 8 (X:F32[n,d]?, *, radius=null, *, return_distance=true, *, sort_results=false) -> (indptr I32, indices I64, distances F32)
- *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (indptr I32, indices I32, data F32)
+ *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (data F32, indices I32, indptr I32)
  * KNeighborsRegressor attributes:
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
  *   execution_             MOJOLEARN_BLOCK_FAMILY+26 [3] I32
@@ -6881,7 +6881,7 @@
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]?) -> F32[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  *   radius_neighbors   MOJOLEARN_OP_PREDICT query 8 (X:F32[n,d]?, *, radius=null, *, return_distance=true, *, sort_results=false) -> (indptr I32, indices I64, distances F32)
- *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (indptr I32, indices I32, data F32)
+ *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (data F32, indices I32, indptr I32)
  * RadiusNeighborsClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
@@ -6917,7 +6917,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]?) -> F32[n,t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
  *   radius_neighbors   MOJOLEARN_OP_PREDICT query 8 (X:F32[n,d]?, *, radius=null, *, return_distance=true, *, sort_results=false) -> (indptr I32, indices I64, distances F32)
- *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (indptr I32, indices I32, data F32)
+ *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (data F32, indices I32, indptr I32)
  * RadiusNeighborsRegressor attributes:
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
  *   execution_             MOJOLEARN_BLOCK_FAMILY+26 [3] I32
@@ -9195,7 +9195,7 @@
  *   append             MOJOLEARN_OP_TRANSFORM query 109 (, *, module=null) -> self
  *   train_step         MOJOLEARN_OP_TRANSFORM query 122 admit (X[], y[], lengths[], target_lengths[], *, seed=0, *, devices=null, *, logical_shards=null) -> (loss scalar)
  *   train_steps        MOJOLEARN_OP_TRANSFORM query 123 admit (X[], y[], lengths[], target_lengths[], *, seed=0, *, devices=null, *, logical_shards=null) -> (losses entry)
- *   loss_and_grads     MOJOLEARN_OP_TRANSFORM query 124 admit (X[], y[], lengths[], target_lengths[], *, seed=0) -> (loss scalar, grads entry)
+ *   loss_and_grads     MOJOLEARN_OP_TRANSFORM query 124 admit (X[], y[], lengths[], target_lengths[], *, seed=0, *, input_grad=false) -> (loss scalar, grads entry, input_grad entry)
  *   apply_gradients    MOJOLEARN_OP_TRANSFORM query 110 admit (grads[]) -> (self self)
  *   forward            MOJOLEARN_OP_TRANSFORM query 111 admit (X[], lengths[]) -> (output entry)
  *   evaluate           MOJOLEARN_OP_TRANSFORM query 112 admit (X[], y[], lengths[], target_lengths[]) -> (loss scalar)
@@ -9446,7 +9446,7 @@
  *   segment_max        MOJOLEARN_OP_PREDICT query 1116 admit (, *, data=null, *, segment_ids=null, *, num_segments=null) -> (result tensor)
  *   custom_op          MOJOLEARN_OP_PREDICT query 1260 admit (, *, forward=null, *, backward=null, *, saved=[], *, outputs=null) -> (op int)
  *   custom             MOJOLEARN_OP_PREDICT query 1261 admit (, *, op=null, *, inputs=null) -> (outputs tensors)
- *   function           MOJOLEARN_OP_PREDICT query 1263 admit (, *, function=null, *, arguments=null, *, inputs=null) -> (outputs tensors)
+ *   function           MOJOLEARN_OP_PREDICT query 1263 admit (arrays[], *, function=null, *, positional=null, *, arguments=null, *, inputs=null) -> (outputs tensors, names TEXT, leading int, classes TEXT, state int)
  *   function_value     MOJOLEARN_OP_PREDICT query 1264 admit (, *, h=null) -> (array entry)
  *   function_report    MOJOLEARN_OP_PREDICT query 1265 admit (, *, fields=null) -> (report TEXT)
  *   interpolate        MOJOLEARN_OP_PREDICT query 1150 admit (, *, x=null, *, size=null, *, scale_factor=null, *, mode="nearest", *, align_corners=null, *, recompute_scale_factor=null, *, antialias=false) -> (result tensor)
@@ -12825,7 +12825,7 @@
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n]
- *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d]) -> (indptr I64, indices I64)
+ *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d]) -> (indices I64, indptr I64)
  *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 91 (X:F32[n,d]) -> F64[n,c]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,t])
@@ -12879,7 +12879,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
  *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n]
- *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d]) -> (indptr I64, indices I64)
+ *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d]) -> (indices I64, indptr I64)
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,t])
  *   get_depth          MOJOLEARN_OP_PREDICT query 79 () -> I64
@@ -14684,7 +14684,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I64[n]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n]
  *   kneighbors         MOJOLEARN_OP_PREDICT query 120 (X:F32[n,d]?, *, n_neighbors=null, *, return_distance=true) -> (distances F32[n,k], indices I64[n,k])
- *   kneighbors_graph   MOJOLEARN_OP_PREDICT query 121 (X:F32[n,d]?, *, n_neighbors=null, *, mode="connectivity") -> (indptr I32, indices I32, data F32)
+ *   kneighbors_graph   MOJOLEARN_OP_PREDICT query 121 (X:F32[n,d]?, *, n_neighbors=null, *, mode="connectivity") -> (data F32, indices I32, indptr I32)
  *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n]
  * LocalOutlierFactor attributes:
  *   negative_outlier_factor_ MOJOLEARN_BLOCK_FAMILY+3 [n] F32
@@ -15425,7 +15425,7 @@
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n]
- *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d]) -> (indptr I64, indices I64)
+ *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d]) -> (indices I64, indptr I64)
  *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 91 (X:F32[n,d]) -> F64[n,c]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,t])
@@ -15478,7 +15478,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
  *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n]
- *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d]) -> (indptr I64, indices I64)
+ *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d]) -> (indices I64, indptr I64)
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,t])
  *   get_depth          MOJOLEARN_OP_PREDICT query 79 () -> I64
@@ -16087,10 +16087,10 @@
  *   mode                       enum                   fit       default "distance"
  * KNeighborsTransformer methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
- *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> (indptr I32, indices I32, data F32)
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> (indptr I32, indices I32, data F32)
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> (data F32, indices I32, indptr I32)
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> (data F32, indices I32, indptr I32)
  *   kneighbors         MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]?, *, n_neighbors=null, *, return_distance=true) -> (distances F32[n,k], indices I64[n,k])
- *   kneighbors_graph   MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d]?, *, n_neighbors=null, *, mode="connectivity") -> (indptr I32, indices I32, data F32)
+ *   kneighbors_graph   MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d]?, *, n_neighbors=null, *, mode="connectivity") -> (data F32, indices I32, indptr I32)
  *   get_feature_names_out names of _fit_X axis 0 (*, input_features=null) -> RESULT text "names"
  * KNeighborsTransformer attributes:
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
@@ -16122,10 +16122,10 @@
  *   mode                       enum                   fit       default "distance"
  * RadiusNeighborsTransformer methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
- *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> (indptr I32, indices I32, data F32)
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> (indptr I32, indices I32, data F32)
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> (data F32, indices I32, indptr I32)
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> (data F32, indices I32, indptr I32)
  *   radius_neighbors   MOJOLEARN_OP_PREDICT query 8 (X:F32[n,d]?, *, radius=null, *, return_distance=true, *, sort_results=false) -> (indptr I32, indices I64, distances F32)
- *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (indptr I32, indices I32, data F32)
+ *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (data F32, indices I32, indptr I32)
  *   get_feature_names_out names of _fit_X axis 0 (*, input_features=null) -> RESULT text "names"
  * RadiusNeighborsTransformer attributes:
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64

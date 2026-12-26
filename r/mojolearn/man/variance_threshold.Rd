@@ -4,11 +4,12 @@
 \title{Feature selector that removes low-variance features}
 \description{Feature selector that removes low-variance features. The estimator VarianceThreshold of the mojolearn core. Positions count from 1 as R counts: support.}
 \usage{
-variance_threshold(threshold = 0.0, device = NULL)
+variance_threshold(threshold = 0.0, ..., device = NULL)
 }
 \arguments{
 \item{threshold}{Columns with variance at or below this are removed (default 0.0).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{

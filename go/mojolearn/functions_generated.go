@@ -40086,7 +40086,7 @@ func SignalCusumDeviceNone() Option { return With("device", None()) }
 var fnSignalOnlineChangepointDetection = &function{path: "signal.online_changepoint_detection"}
 
 // SignalOnlineChangepointDetection is signal.online_changepoint_detection: Bayesian online change-point detection (Adams and MacKay 2007) with a constant hazard and a normal-gamma model: R, maxes.
-// Its arrays: data (F64).
+// Its arrays: data (F32/F64).
 // Its options: SignalOnlineChangepointDetectionLam, SignalOnlineChangepointDetectionAlpha, SignalOnlineChangepointDetectionBeta, SignalOnlineChangepointDetectionKappa, SignalOnlineChangepointDetectionMu, SignalOnlineChangepointDetectionDevice.
 // It returns the function's outputs by name: R (data), maxes (data).
 //
@@ -44659,7 +44659,7 @@ func SignalSavgolFilterDeviceNone() Option { return With("device", None()) }
 var fnSignalChirp = &function{path: "signal.chirp"}
 
 // SignalChirp is signal.chirp: A cosine whose frequency moves from f0 at time 0 to f1 at time t1 (scipy.signal.chirp), along a straight line, a parabola, an exponential or a hyperbola; with complex=True the complex exponential. The phase is reduced in turns before the cosine, so a late sample keeps its digits. float64 (complex128), the same bits on every device. Example: chirp([0, 1], 0, 1, 1) is [1, -1].
-// Its arrays: t (F64).
+// Its arrays: t (F32/F64).
 // Its options: SignalChirpF0, SignalChirpT1, SignalChirpF1, SignalChirpMethod, SignalChirpPhi, SignalChirpVertexZero, SignalChirpComplex, SignalChirpDevice.
 // It returns the function's outputs by name: y (data).
 //
@@ -44702,7 +44702,7 @@ func SignalChirpDeviceNone() Option { return With("device", None()) }
 var fnSignalGausspulse = &function{path: "signal.gausspulse"}
 
 // SignalGausspulse is signal.gausspulse: A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. t='cutoff' (t_text in another language than Python) answers one number instead, the time at which the envelope is down by tpr dB. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].
-// Its arrays: t (F64, nil: not given).
+// Its arrays: t (F32/F64, nil: not given).
 // Its options: SignalGausspulseFc, SignalGausspulseBw, SignalGausspulseBwr, SignalGausspulseTpr, SignalGausspulseRetquad, SignalGausspulseRetenv, SignalGausspulseTText, SignalGausspulseDevice.
 // It returns the function's outputs by name: yI (data), yQ (data), yenv (data).
 //
@@ -44750,7 +44750,7 @@ func SignalGausspulseDeviceNone() Option { return With("device", None()) }
 var fnSignalSawtooth = &function{path: "signal.sawtooth"}
 
 // SignalSawtooth is signal.sawtooth: A sawtooth or triangle wave of period 2 pi (scipy.signal.sawtooth): it rises from -1 to 1 over the share width of the period and falls back over the rest. width is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: sawtooth([0, 3.141592653589793]) is [-1, 0].
-// Its arrays: t (F64).
+// Its arrays: t (F32/F64).
 // Its options: SignalSawtoothWidth, SignalSawtoothDevice.
 // It returns the function's outputs by name: y (data).
 //
@@ -44775,7 +44775,7 @@ func SignalSawtoothDeviceNone() Option { return With("device", None()) }
 var fnSignalSquare = &function{path: "signal.square"}
 
 // SignalSquare is signal.square: A square wave of period 2 pi (scipy.signal.square): 1 over the share duty of the period, -1 over the rest. duty is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: square([0, 4]) is [1, -1].
-// Its arrays: t (F64).
+// Its arrays: t (F32/F64).
 // Its options: SignalSquareDuty, SignalSquareDevice.
 // It returns the function's outputs by name: y (data).
 //
@@ -44800,7 +44800,7 @@ func SignalSquareDeviceNone() Option { return With("device", None()) }
 var fnSignalSweepPoly = &function{path: "signal.sweep_poly"}
 
 // SignalSweepPoly is signal.sweep_poly: A cosine whose frequency at time t is the polynomial poly(t), highest power first (scipy.signal.sweep_poly). The phase is reduced in turns before the cosine, so a late sample keeps its digits. float64, the same bits on every device. Example: sweep_poly([0, 1], [1, 0]) is [1, -1].
-// Its arrays: t (F64).
+// Its arrays: t (F32/F64).
 // Its options: SignalSweepPolyPoly, SignalSweepPolyPhi, SignalSweepPolyDevice.
 // It returns the function's outputs by name: y (data).
 //

@@ -8,12 +8,12 @@ classdef GCNConv < mojolearn.Model
 %     in_channels: Features per input node (int, required).
 %     out_channels: Features per output node (int, required).
 %     improved: Self loops of weight 2 (A + 2I) (bool, default false).
+%     cached: Reuse the graph whenever the same edge arrays are passed, without reading their contents (bool, default false).
 %     add_self_loops: Add the remaining self loops before normalizing (bool, default true).
 %     normalize: Apply the symmetric normalization (bool, default true).
 %     bias: Add a learned bias (bool, default true).
 %     random_state: Seed of the Glorot-uniform weight. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
-%     cached: Reuse the graph whenever the same edge arrays are passed, without reading their contents (bool, default false).
 %     device: Where the computation runs; None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: forward, backward, state_dict, parameters, named_parameters, load_state_dict, set_cached
 %   Fitted attributes (properties): weight_, bias_, grad_weight_, grad_bias_, in_channels, out_channels, cached

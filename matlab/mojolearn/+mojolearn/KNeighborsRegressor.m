@@ -99,10 +99,10 @@ classdef KNeighborsRegressor < mojolearn.Model
             %     `n_samples_fit_` (int|None, default null).
             %   mode: 'connectivity' stores 1.0 for every neighbor, 'distance' its distance (str, default
             %     "connectivity").
+            %   Returns data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+            %   Returns indices: Column (fitted row) indices of the stored entries, nearest first.
             %   Returns indptr: Row starts of the CSR graph (n_queries + 1 values, row i's entries from i *
             %     n_neighbors).
-            %   Returns indices: Column (fitted row) indices of the stored entries, nearest first.
-            %   Returns data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
             [varargout{1:max(nargout, 1)}] = obj.apply_method('kneighbors_graph', varargin{:});
         end
 
@@ -126,9 +126,9 @@ classdef KNeighborsRegressor < mojolearn.Model
             %   mode: 'connectivity' stores 1.0 for every neighbor, 'distance' its distance (str, default
             %     "connectivity").
             %   sort_results: Store each row's entries by increasing distance (bool, default false).
-            %   Returns indptr: Row starts of the CSR graph (n_queries + 1 values).
-            %   Returns indices: Column (fitted row) indices of the stored entries.
             %   Returns data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+            %   Returns indices: Column (fitted row) indices of the stored entries.
+            %   Returns indptr: Row starts of the CSR graph (n_queries + 1 values).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('radius_neighbors_graph', varargin{:});
         end
     end

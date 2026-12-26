@@ -19,7 +19,7 @@ feature_hasher(n_features = 1048576, ..., input_type = "dict", dtype = "float64"
 \section{Methods}{
 \describe{
 \item{\code{fit()}}{Only checks the parameters. Returns the hasher. Arguments: \code{X}: Ignored (default NULL). \code{y}: Ignored (default NULL).}
-\item{\code{transform()}}{The hashed matrix of `raw_X`, a list of samples (input_type's form; also accepted as one JSON text of that list): each feature's MurmurHash3 (32-bit, seed 0) of its UTF-8 bytes picks its column (abs of the signed hash modulo n_features), its value signed by the hash when alternate_sign; equal columns in a row summed. CSR: indptr, indices, data, shape. Arguments: \code{raw_X}: The samples (required). Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The values, of the type `dtype` names. \code{shape}: (rows, n_features).}
+\item{\code{transform()}}{The hashed matrix of `raw_X`, a list of samples (input_type's form; also accepted as one JSON text of that list): each feature's MurmurHash3 (32-bit, seed 0) of its UTF-8 bytes picks its column (abs of the signed hash modulo n_features), its value signed by the hash when alternate_sign; equal columns in a row summed. CSR: indptr, indices, data, shape. Arguments: \code{raw_X}: The samples (required). Returns: \code{data}: The values, of the type `dtype` names. \code{indices}: Columns, ascending within a row. \code{indptr}: Row starts. \code{shape}: (rows, n_features).}
 }
 }
 \examples{

@@ -77,8 +77,8 @@ One public call is one member operation (serial by nature; the member's RUN is p
    GraphicalLassoCV.error_norm: a scalar query: no Member call for it
    MiniBatchNMF.fit_transform: the fit keywords are not offered on it (Member.fit_output takes none)
    PLSSVD.fit_transform: call form "result" (x_scores, y_scores): a fit through call_named (Member.fit_result): no generated wrapper yet
-   KNeighborsTransformer.fit_transform: call form "result" (indptr, indices, data): a fit through call_named (Member.fit_result): no generated wrapper yet
-   RadiusNeighborsTransformer.fit_transform: call form "result" (indptr, indices, data): a fit through call_named (Member.fit_result): no generated wrapper yet
+   KNeighborsTransformer.fit_transform: call form "result" (data, indices, indptr): a fit through call_named (Member.fit_result): no generated wrapper yet
+   RadiusNeighborsTransformer.fit_transform: call form "result" (data, indices, indptr): a fit through call_named (Member.fit_result): no generated wrapper yet
    MultivariateNormalModel: save / load: the model file does not serve this class
    LinearRegressionModel: save / load: the model file does not serve this class
    LogisticRegressionModel: save / load: the model file does not serve this class
@@ -375,7 +375,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 579351837432346461
+comptime MOJO_API_SCHEMA_HASH = 461026840832325608
 
 
 trait MojolearnModel:
@@ -5851,7 +5851,7 @@ struct LinearDiscriminantAnalysis(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, solver: String = "svd", shrinkage: Optional[Value] = None, priors: Optional[List[Float64]] = None, n_components: Optional[Int] = None, store_covariance: Bool = False, tol: Float64 = 0.0001, device: Optional[String] = None) raises:
+    def __init__(out self, solver: String = "svd", shrinkage: Optional[Value] = None, priors: Optional[List[Float64]] = None, n_components: Optional[Int] = None, store_covariance: Bool = False, tol: Float64 = 0.0001, *, device: Optional[String] = None) raises:
         """Linear discriminant analysis classifier and supervised dimensionality reduction (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: shrinkage=None, priors=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -16611,11 +16611,11 @@ struct PAGA(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def connectivities_(self) raises -> CSRAnswer:
-        """Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty: Python's CSR matrix (data, indices, indptr and its shape, as the core writes them)."""
+        """Symmetric connectivity of every two groups joined by an edge, as a CSR graph (data, indices, indptr); the diagonal is empty: Python's CSR matrix (data, indices, indptr and its shape, as the core writes them)."""
         return CSRAnswer(self.member.attribute_result(String("connectivities_")))
 
     def connectivities_tree_(self) raises -> CSRAnswer:
-        """The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data): Python's CSR matrix (data, indices, indptr and its shape, as the core writes them)."""
+        """The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (data, indices, indptr): Python's CSR matrix (data, indices, indptr and its shape, as the core writes them)."""
         return CSRAnswer(self.member.attribute_result(String("connectivities_tree_")))
 
     def group_sizes_(self) raises -> List[Float64]:
@@ -16714,7 +16714,7 @@ struct PhenoGraph(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_iterations_"))
 
     def graph_(self) raises -> CSRAnswer:
-        """The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row: Python's CSR matrix (data, indices, indptr and its shape, as the core writes them)."""
+        """The symmetric weighted graph that was clustered, as a CSR graph (data, indices, indptr), columns sorted within each row: Python's CSR matrix (data, indices, indptr and its shape, as the core writes them)."""
         return CSRAnswer(self.member.attribute_result(String("graph_")))
 
     @staticmethod
@@ -17797,23 +17797,23 @@ struct KMeans(MojolearnModelFile, Movable):
         return self.member.fit_output_list[DType.int32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0, MEMBER_OP_PREDICT, MEMBER_I32)
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`transform`: X -> F32[n,k]. The distance from each row of `X` to every cluster centre: float32 of shape (n_samples, n_clusters), columns in the order of cluster_centers_. The distance is the model's metric: squared Euclidean for 'euclidean' and 'l2_expanded', Euclidean for 'l2_sqrt_expanded'. Raises an error before fit."""
+        """`transform`: X -> F32[n,k]. The Euclidean distance from each row of `X` to every cluster centre: float32 of shape (n_samples, n_clusters), columns in the order of cluster_centers_. It is the distance itself, not its square, whatever `metric` is. Raises an error before fit."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`fit_transform`: X -> F32[n,k]."""
+        """`fit_transform`: X -> F32[n,k]. Fit to `X`, then return `transform(X)`: the Euclidean distance from each row to every cluster centre, float32 of shape (n_samples, n_clusters)."""
         return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Float32]:
-        """`fit_transform`: X, sample_weight -> F32[n,k]."""
+        """`fit_transform`: X, sample_weight -> F32[n,k]. Fit to `X`, then return `transform(X)`: the Euclidean distance from each row to every cluster centre, float32 of shape (n_samples, n_clusters)."""
         return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
-        """`score`: X -> F64. Minus the inertia of `X` on the fitted centres: the sum over the rows of the distance to the nearest centre (in the model's metric), each row weighted by sample_weight when given, negated so that a higher score is better. Returns a float. Raises an error before fit."""
+        """`score`: X -> F64. Minus the inertia of `X` on the fitted centres: the sum over the rows of the squared Euclidean distance to the nearest centre (the distance itself with metric='l2_sqrt_expanded'), each row weighted by sample_weight when given, negated so that a higher score is better. Returns a float. Raises an error before fit."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
 
     def score(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
-        """`score`: X, sample_weight -> F64. Minus the inertia of `X` on the fitted centres: the sum over the rows of the distance to the nearest centre (in the model's metric), each row weighted by sample_weight when given, negated so that a higher score is better. Returns a float. Raises an error before fit."""
+        """`score`: X, sample_weight -> F64. Minus the inertia of `X` on the fitted centres: the sum over the rows of the squared Euclidean distance to the nearest centre (the distance itself with metric='l2_sqrt_expanded'), each row weighted by sample_weight when given, negated so that a higher score is better. Returns a float. Raises an error before fit."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows))
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -20967,13 +20967,9 @@ struct UMAP(MojolearnModelFile, Movable):
         """Whether X had to be copied to C-order float32 (a scalar, U8, as float64)."""
         return self.member.attribute_as_f64(String("input_copied_"))[0]
 
-    def graph_(self, item: Int) raises -> List[Float64]:
-        """The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data): item `item`, float64 row-major."""
-        return self.member.attribute_item_f64(String("graph_"), item)
-
-    def graph__count(self) raises -> Int:
-        """The item count of graph_."""
-        return self.member.attribute_items(String("graph_"))
+    def graph_(self) raises -> CSRAnswer:
+        """The fuzzy simplicial set of the training rows in CSR form (data, indices, indptr): Python's CSR matrix (data, indices, indptr and its shape, as the core writes them)."""
+        return CSRAnswer(self.member.attribute_result(String("graph_")))
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -27388,7 +27384,7 @@ struct Conv2d(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, in_channels: Optional[Value] = None, out_channels: Optional[Value] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Int = 1, bias: Bool = True, padding_mode: String = "zeros", random_state: Seed = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, in_channels: Optional[Value] = None, out_channels: Optional[Value] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Int = 1, bias: Bool = True, padding_mode: String = "zeros", *, random_state: Seed = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """2-D convolution layer, as PyTorch's nn.Conv2d (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: in_channels=None, out_channels=None, kernel_size=None, stride=1, padding=0, dilation=1, random_state=None, input_shape=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -27663,7 +27659,7 @@ struct Conv1d(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, in_channels: Optional[Value] = None, out_channels: Optional[Value] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Int = 1, bias: Bool = True, padding_mode: String = "zeros", random_state: Seed = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, in_channels: Optional[Value] = None, out_channels: Optional[Value] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Int = 1, bias: Bool = True, padding_mode: String = "zeros", *, random_state: Seed = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """1-D convolution layer, as PyTorch's nn.Conv1d (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: in_channels=None, out_channels=None, kernel_size=None, stride=1, padding=0, dilation=1, random_state=None, input_shape=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -27942,7 +27938,7 @@ struct MaxPool2d(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, ceil_mode: Bool = False, count_include_pad: Bool = True, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, *, ceil_mode: Bool = False, count_include_pad: Bool = True, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """2-D max pooling layer, as PyTorch's nn.MaxPool2d (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: kernel_size=None, stride=None, padding=0, dilation=1, input_shape=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -28113,7 +28109,7 @@ struct AvgPool2d(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, ceil_mode: Bool = False, count_include_pad: Bool = True, divisor_override: Optional[Int] = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, ceil_mode: Bool = False, count_include_pad: Bool = True, divisor_override: Optional[Int] = None, *, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """2-D average pooling layer, as PyTorch's nn.AvgPool2d (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: kernel_size=None, stride=None, padding=0, input_shape=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -28268,7 +28264,7 @@ struct MaxPool1d(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, ceil_mode: Bool = False, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, *, ceil_mode: Bool = False, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """1-D max pooling layer, as PyTorch's nn.MaxPool1d (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: kernel_size=None, stride=None, padding=0, dilation=1, input_shape=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -28438,7 +28434,7 @@ struct AvgPool1d(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, ceil_mode: Bool = False, count_include_pad: Bool = True, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, ceil_mode: Bool = False, count_include_pad: Bool = True, *, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """1-D average pooling layer, as PyTorch's nn.AvgPool1d (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: kernel_size=None, stride=None, padding=0, input_shape=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -28592,7 +28588,7 @@ struct BatchNorm2d(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, num_features: Optional[Value] = None, eps: Float64 = 1e-05, momentum: Optional[Float64] = 0.1, affine: Bool = True, track_running_stats: Bool = True, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, num_features: Optional[Value] = None, eps: Float64 = 1e-05, momentum: Optional[Float64] = 0.1, affine: Bool = True, track_running_stats: Bool = True, *, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Batch normalization layer, as PyTorch's nn.BatchNorm2d (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: num_features=None, input_shape=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -28807,7 +28803,7 @@ struct BatchNorm1d(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, num_features: Optional[Value] = None, eps: Float64 = 1e-05, momentum: Optional[Float64] = 0.1, affine: Bool = True, track_running_stats: Bool = True, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, num_features: Optional[Value] = None, eps: Float64 = 1e-05, momentum: Optional[Float64] = 0.1, affine: Bool = True, track_running_stats: Bool = True, *, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Batch normalization layer, as PyTorch's nn.BatchNorm1d (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: num_features=None, input_shape=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29022,7 +29018,7 @@ struct Dropout2d(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, p: Float64 = 0.5, random_state: Seed = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, p: Float64 = 0.5, *, random_state: Seed = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Channel dropout layer, as PyTorch's nn.Dropout2d (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, input_shape=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29174,7 +29170,7 @@ struct AdaptiveAvgPool2d(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, output_size: Optional[Value] = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, output_size: Optional[Value] = None, *, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Adaptive average pooling layer, as PyTorch's nn.AdaptiveAvgPool2d (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: output_size=1, input_shape=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29290,7 +29286,7 @@ struct AdaptiveMaxPool2d(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, output_size: Optional[Value] = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, output_size: Optional[Value] = None, *, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Adaptive max pooling layer, as PyTorch's nn.AdaptiveMaxPool2d (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: output_size=1, input_shape=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29417,7 +29413,7 @@ struct BasicBlock(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, inplanes: Optional[Value] = None, planes: Optional[Value] = None, stride: Int = 1, downsample: Optional[Value] = None, random_state: Seed = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, inplanes: Optional[Value] = None, planes: Optional[Value] = None, stride: Int = 1, downsample: Optional[Value] = None, *, random_state: Seed = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """ResNet basic block, as torchvision's models.resnet.BasicBlock (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: inplanes=None, planes=None, downsample=None, random_state=None, input_shape=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29848,7 +29844,7 @@ struct GCNConv(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, in_channels: Optional[Value] = None, out_channels: Optional[Value] = None, improved: Bool = False, add_self_loops: Bool = True, normalize: Bool = True, bias: Bool = True, random_state: Seed = None, numeric_mode: Optional[String] = None, cached: Bool = False, device: Optional[String] = None) raises:
+    def __init__(out self, in_channels: Optional[Value] = None, out_channels: Optional[Value] = None, improved: Bool = False, cached: Bool = False, add_self_loops: Bool = True, normalize: Bool = True, bias: Bool = True, *, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: in_channels=None, out_channels=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29857,13 +29853,13 @@ struct GCNConv(MojolearnModel, Movable):
         if out_channels:
             put(keys, values, "out_channels", out_channels.value().named())
         put(keys, values, "improved", named_bool(improved))
+        put(keys, values, "cached", named_bool(cached))
         put(keys, values, "add_self_loops", named_bool(add_self_loops))
         put(keys, values, "normalize", named_bool(normalize))
         put(keys, values, "bias", named_bool(bias))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
-        put(keys, values, "cached", named_bool(cached))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("GCNConv"), keys^, values^)
 
@@ -29997,7 +29993,7 @@ struct SAGEConv(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, in_channels: Optional[Value] = None, out_channels: Optional[Value] = None, aggr: String = "mean", normalize: Bool = False, root_weight: Bool = True, bias: Bool = True, project: Bool = False, random_state: Seed = None, numeric_mode: Optional[String] = None, cached: Bool = False, device: Optional[String] = None) raises:
+    def __init__(out self, in_channels: Optional[Value] = None, out_channels: Optional[Value] = None, aggr: String = "mean", normalize: Bool = False, root_weight: Bool = True, project: Bool = False, bias: Bool = True, *, random_state: Seed = None, numeric_mode: Optional[String] = None, cached: Bool = False, device: Optional[String] = None) raises:
         """GraphSAGE layer, as PyTorch Geometric's SAGEConv: out = lin_l(aggr_j x_j) + lin_r(x_i) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: in_channels=None, out_channels=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -30008,8 +30004,8 @@ struct SAGEConv(MojolearnModel, Movable):
         put(keys, values, "aggr", named_text(aggr))
         put(keys, values, "normalize", named_bool(normalize))
         put(keys, values, "root_weight", named_bool(root_weight))
-        put(keys, values, "bias", named_bool(bias))
         put(keys, values, "project", named_bool(project))
+        put(keys, values, "bias", named_bool(bias))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
@@ -37595,8 +37591,8 @@ struct Sequential(MojolearnModelFile, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_TRANSFORM, 123, keys, values, arrays_, flags_, words_)
 
-    def loss_and_grads(mut self, X: MemberMatrix, y: MemberMatrix, lengths: MemberMatrix, target_lengths: MemberMatrix, *, seed: Seed = None) raises -> NamedOutputs:
-        """`loss_and_grads` (the Python method loss_and_grads): a typed core admission. Outputs: loss (scalar), grads (data)."""
+    def loss_and_grads(mut self, X: MemberMatrix, y: MemberMatrix, lengths: MemberMatrix, target_lengths: MemberMatrix, *, seed: Seed = None, input_grad: Optional[Bool] = None) raises -> NamedOutputs:
+        """`loss_and_grads` (the Python method loss_and_grads): a typed core admission. Outputs: loss (scalar), grads (data), input_grad (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -37607,7 +37603,11 @@ struct Sequential(MojolearnModelFile, Movable):
         if seed:
             keys.append(String("seed"))
             values.append(seed.value().named())
+        if input_grad:
+            keys.append(String("input_grad"))
+            values.append(named_bool(input_grad.value()))
         var flags_ = List[Bool]()
+        flags_.append(False)
         flags_.append(False)
         flags_.append(False)
         var words_ = List[Int64]()
@@ -40710,14 +40710,19 @@ struct Session(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1261, keys, values, arrays_, flags_, words_)
 
-    def function(mut self, *, function: Optional[String] = None, arguments: Optional[Value] = None, inputs: Optional[List[Int64]] = None) raises -> NamedOutputs:
-        """`function` (the Python method function): a typed core admission. Outputs: outputs (tensors)."""
+    def function(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, function: Optional[String] = None, positional: Optional[Value] = None, arguments: Optional[Value] = None, inputs: Optional[List[Int64]] = None) raises -> NamedOutputs:
+        """`function` (the Python method function): a typed core admission. Outputs: outputs (tensors), names (data), leading (int), classes (data), state (int); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         if function:
             keys.append(String("function"))
             values.append(named_text(function.value()))
+        if positional:
+            keys.append(String("positional"))
+            values.append(positional.value().named())
         if arguments:
             keys.append(String("arguments"))
             values.append(arguments.value().named())
@@ -40726,7 +40731,10 @@ struct Session(MojolearnModel, Movable):
             values.append(named_tensors(inputs.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
-        var words_ = List[Int64]()
+        flags_.append(False)
+        flags_.append(True)
+        flags_.append(False)
+        flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1263, keys, values, arrays_, flags_, words_)
 
     def function_value(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
@@ -46664,7 +46672,7 @@ struct TargetEncoder(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, categories: String = "auto", target_type: String = "auto", smooth: Optional[Value] = None, cv: Seed = None, shuffle: Bool = True, random_state: Seed = None, device: Optional[String] = None) raises:
+    def __init__(out self, categories: String = "auto", target_type: String = "auto", smooth: Optional[Value] = None, cv: Seed = None, shuffle: Bool = True, random_state: Seed = None, *, device: Optional[String] = None) raises:
         """Encode numeric categorical features by the target mean of each category (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: smooth='auto', cv=5, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -48800,7 +48808,7 @@ struct VarianceThreshold(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, threshold: Float64 = 0.0, device: Optional[String] = None) raises:
+    def __init__(out self, threshold: Float64 = 0.0, *, device: Optional[String] = None) raises:
         """Feature selector that removes low-variance features (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -60373,7 +60381,7 @@ struct AlternatingLeastSquares(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, factors: Int = 100, regularization: Float64 = 0.01, alpha: Float64 = 1.0, iterations: Int = 15, use_cg: Bool = False, calculate_training_loss: Bool = False, random_state: Seed = None, numeric_mode: Optional[String] = None, cg_steps: Int = 3, device: Optional[String] = None) raises:
+    def __init__(out self, factors: Int = 100, regularization: Float64 = 0.01, alpha: Float64 = 1.0, *, iterations: Int = 15, use_cg: Bool = False, calculate_training_loss: Bool = False, random_state: Seed = None, numeric_mode: Optional[String] = None, cg_steps: Int = 3, device: Optional[String] = None) raises:
         """Implicit-feedback matrix factorization by alternating least squares (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()

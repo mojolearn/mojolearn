@@ -10,8 +10,8 @@ classdef SAGEConv < mojolearn.Model
 %     aggr: 'mean', 'sum', 'add' or 'max' (str, default "mean").
 %     normalize: L2-normalize every output row (bool, default false).
 %     root_weight: Add lin_r(x_i) (bool, default true).
-%     bias: lin_l has a learned bias (bool, default true).
 %     project: Project the source features through relu(lin(x)) first (bool, default false).
+%     bias: lin_l has a learned bias (bool, default true).
 %     random_state: Seed of the weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     cached: Reuse the graph whenever the same edge array is passed, without reading its contents (bool, default false).

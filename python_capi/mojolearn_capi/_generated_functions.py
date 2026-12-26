@@ -39157,7 +39157,7 @@ def online_changepoint_detection(data, lam=_FD_F_signal_online_changepoint_detec
 
     Parameters
     ----------
-    data : array (F64)
+    data : array (F32/F64)
         The samples, (n,) or (n, 1), float64.
     lam : int or float, default=250.0
         The hazard's mean run length (at least 1).
@@ -43989,7 +43989,7 @@ def chirp(t, f0, t1, f1, method=_FD_F_signal_chirp[0], phi=_FD_F_signal_chirp[1]
 
     Parameters
     ----------
-    t : array (F64)
+    t : array (F32/F64)
         The times, an array of any shape.
     f0 : float
         The frequency at time 0.
@@ -44030,7 +44030,7 @@ def gausspulse(t, fc=_FD_F_signal_gausspulse[0], bw=_FD_F_signal_gausspulse[1], 
 
     Parameters
     ----------
-    t : array (F64), optional
+    t : array (F32/F64), optional
         The times, an array of any shape, or in Python 'cutoff'.
     fc : float, default=1000
         The centre frequency.
@@ -44075,7 +44075,7 @@ def sawtooth(t, width=_FD_F_signal_sawtooth[0], *, device=_FD_F_signal_sawtooth[
 
     Parameters
     ----------
-    t : array (F64)
+    t : array (F32/F64)
         The times, an array of any shape.
     width : float, default=1.0
         The share of the period that rises, in [0, 1]; 0.5 is a triangle wave.
@@ -44101,7 +44101,7 @@ def square(t, duty=_FD_F_signal_square[0], *, device=_FD_F_signal_square[1]):
 
     Parameters
     ----------
-    t : array (F64)
+    t : array (F32/F64)
         The times, an array of any shape.
     duty : float, default=0.5
         The share of the period that is 1, in [0, 1].
@@ -44127,7 +44127,7 @@ def sweep_poly(t, poly, phi=_FD_F_signal_sweep_poly[0], *, device=_FD_F_signal_s
 
     Parameters
     ----------
-    t : array (F64)
+    t : array (F32/F64)
         The times, an array of any shape.
     poly : int or float or list or tuple or array
         The frequency's coefficients, highest power first.

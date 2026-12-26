@@ -781,4 +781,2424 @@ def makeUnion (p : MakeUnionParams := {}) (kwargs : Kwargs := #[]) : IO FeatureU
 
 end FeatureUnion
 
+namespace SessionEstimator
+
+/-- Python's `abs` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def abs (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "abs" args kwargs
+
+/-- Python's `accuracy` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def accuracy (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "accuracy" args kwargs
+
+/-- Python's `adaptive_avg_pool1d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def adaptiveAvgPool1d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "adaptive_avg_pool1d" args kwargs
+
+/-- Python's `adaptive_avg_pool2d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def adaptiveAvgPool2d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "adaptive_avg_pool2d" args kwargs
+
+/-- Python's `adaptive_avg_pool3d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def adaptiveAvgPool3d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "adaptive_avg_pool3d" args kwargs
+
+/-- Python's `adaptive_max_pool1d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def adaptiveMaxPool1d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "adaptive_max_pool1d" args kwargs
+
+/-- Python's `adaptive_max_pool2d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def adaptiveMaxPool2d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "adaptive_max_pool2d" args kwargs
+
+/-- Python's `add` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def add (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "add" args kwargs
+
+/-- Python's `add_param_group` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def addParamGroup (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "add_param_group" args kwargs
+
+/-- Python's `add_seasonality` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def addSeasonality (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "add_seasonality" args kwargs
+
+/-- Python's `afno2d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def afno2d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "afno2d" args kwargs
+
+/-- Python's `aic` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def aic (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "aic" args kwargs
+
+/-- Python's `all` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def all (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "all" args kwargs
+
+/-- Python's `all_points_membership_vectors` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def allPointsMembershipVectors (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "all_points_membership_vectors" args kwargs
+
+/-- Python's `allocate_state` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def allocateState (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "allocate_state" args kwargs
+
+/-- Python's `any` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def any (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "any" args kwargs
+
+/-- Python's `append` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def append (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "append" args kwargs
+
+/-- Python's `apply` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def apply (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "apply" args kwargs
+
+/-- Python's `apply_gradient` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def applyGradient (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "apply_gradient" args kwargs
+
+/-- Python's `apply_gradients` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def applyGradients (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "apply_gradients" args kwargs
+
+/-- Python's `approximate_predict` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def approximatePredict (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "approximate_predict" args kwargs
+
+/-- Python's `arange` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def arange (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "arange" args kwargs
+
+/-- Python's `argmax` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def argmax (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "argmax" args kwargs
+
+/-- Python's `argmin` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def argmin (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "argmin" args kwargs
+
+/-- Python's `argsort` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def argsort (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "argsort" args kwargs
+
+/-- Python's `at_risk_counts` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def atRiskCounts (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "at_risk_counts" args kwargs
+
+/-- Python's `ate` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def ate (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "ate" args kwargs
+
+/-- Python's `ate_interval` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def ateInterval (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "ate_interval" args kwargs
+
+/-- Python's `att_interval` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def attInterval (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "att_interval" args kwargs
+
+/-- Python's `attention` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def attention (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "attention" args kwargs
+
+/-- Python's `attention_block` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def attentionBlock (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "attention_block" args kwargs
+
+/-- Python's `attention_stage_report` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def attentionStageReport (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "attention_stage_report" args kwargs
+
+/-- Python's `attention_step` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def attentionStep (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "attention_step" args kwargs
+
+/-- Python's `avg_pool1d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def avgPool1d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "avg_pool1d" args kwargs
+
+/-- Python's `avg_pool2d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def avgPool2d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "avg_pool2d" args kwargs
+
+/-- Python's `avg_pool3d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def avgPool3d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "avg_pool3d" args kwargs
+
+/-- Python's `backward` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def backward (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "backward" args kwargs
+
+/-- Python's `batch_norm` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def batchNorm (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "batch_norm" args kwargs
+
+/-- Python's `batch_norm1d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def batchNorm1d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "batch_norm1d" args kwargs
+
+/-- Python's `batch_norm2d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def batchNorm2d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "batch_norm2d" args kwargs
+
+/-- Python's `batch_norm3d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def batchNorm3d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "batch_norm3d" args kwargs
+
+/-- Python's `batches` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def batches (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "batches" args kwargs
+
+/-- Python's `beta` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def beta (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "beta" args kwargs
+
+/-- Python's `bic` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def bic (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "bic" args kwargs
+
+/-- Python's `binary_cross_entropy_with_logits` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def binaryCrossEntropyWithLogits (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "binary_cross_entropy_with_logits" args kwargs
+
+/-- Python's `binomial` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def binomial (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "binomial" args kwargs
+
+/-- Python's `bits_at` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def bitsAt (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "bits_at" args kwargs
+
+/-- Python's `blocks` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def blocks (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "blocks" args kwargs
+
+/-- Python's `branch` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def branch (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "branch" args kwargs
+
+/-- Python's `capture` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def capture (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "capture" args kwargs
+
+/-- Python's `cat` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def cat (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "cat" args kwargs
+
+/-- Python's `cdf` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def cdf (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "cdf" args kwargs
+
+/-- Python's `ceil` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def ceil (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "ceil" args kwargs
+
+/-- Python's `celu` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def celu (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "celu" args kwargs
+
+/-- Python's `check` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def check (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "check" args kwargs
+
+/-- Python's `checkpoint` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def checkpoint (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "checkpoint" args kwargs
+
+/-- Python's `checkpoint_names` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def checkpointNames (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "checkpoint_names" args kwargs
+
+/-- Python's `choice` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def choice (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "choice" args kwargs
+
+/-- Python's `clamp` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def clamp (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "clamp" args kwargs
+
+/-- Python's `clone_with_theta` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def cloneWithTheta (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "clone_with_theta" args kwargs
+
+/-- Python's `close` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def close (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "close" args kwargs
+
+/-- Python's `compute_residuals` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def computeResiduals (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "compute_residuals" args kwargs
+
+/-- Python's `concat` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def concat (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "concat" args kwargs
+
+/-- Python's `conf_int` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def confInt (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "conf_int" args kwargs
+
+/-- Python's `configure` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def configure (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "configure" args kwargs
+
+/-- Python's `conformalize` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def conformalize (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "conformalize" args kwargs
+
+/-- Python's `constant_pad1d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def constantPad1d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "constant_pad1d" args kwargs
+
+/-- Python's `constant_pad2d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def constantPad2d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "constant_pad2d" args kwargs
+
+/-- Python's `conv1d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def conv1d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "conv1d" args kwargs
+
+/-- Python's `conv2d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def conv2d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "conv2d" args kwargs
+
+/-- Python's `conv3d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def conv3d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "conv3d" args kwargs
+
+/-- Python's `conv_block` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def convBlock (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "conv_block" args kwargs
+
+/-- Python's `conv_linear` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def convLinear (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "conv_linear" args kwargs
+
+/-- Python's `conv_transpose1d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def convTranspose1d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "conv_transpose1d" args kwargs
+
+/-- Python's `conv_transpose2d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def convTranspose2d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "conv_transpose2d" args kwargs
+
+/-- Python's `conv_transpose3d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def convTranspose3d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "conv_transpose3d" args kwargs
+
+/-- Python's `copy` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def copy (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "copy" args kwargs
+
+/-- Python's `cos` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def cos (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "cos" args kwargs
+
+/-- Python's `cost_complexity_pruning_path` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def costComplexityPruningPath (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "cost_complexity_pruning_path" args kwargs
+
+/-- Python's `cov_params` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def covParams (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "cov_params" args kwargs
+
+/-- Python's `covariance` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def covariance (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "covariance" args kwargs
+
+/-- Python's `cross_entropy` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def crossEntropy (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "cross_entropy" args kwargs
+
+/-- Python's `ctc_loss` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def ctcLoss (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "ctc_loss" args kwargs
+
+/-- Python's `cummax` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def cummax (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "cummax" args kwargs
+
+/-- Python's `cummin` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def cummin (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "cummin" args kwargs
+
+/-- Python's `cumprod` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def cumprod (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "cumprod" args kwargs
+
+/-- Python's `cumsum` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def cumsum (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "cumsum" args kwargs
+
+/-- Python's `cumulative_density_at_times` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def cumulativeDensityAtTimes (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "cumulative_density_at_times" args kwargs
+
+/-- Python's `custom` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def custom (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "custom" args kwargs
+
+/-- Python's `custom_op` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def customOp (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "custom_op" args kwargs
+
+/-- Python's `data_bytes` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def dataBytes (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "data_bytes" args kwargs
+
+/-- Python's `data_schedule` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def dataSchedule (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "data_schedule" args kwargs
+
+/-- Python's `decision_function` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def decisionFunction (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "decision_function" args kwargs
+
+/-- Python's `decision_path` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def decisionPath (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "decision_path" args kwargs
+
+/-- Python's `decode` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def decode (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "decode" args kwargs
+
+/-- Python's `decode_batch` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def decodeBatch (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "decode_batch" args kwargs
+
+/-- Python's `decode_bytes` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def decodeBytes (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "decode_bytes" args kwargs
+
+/-- Python's `decode_bytes_batch` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def decodeBytesBatch (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "decode_bytes_batch" args kwargs
+
+/-- Python's `decode_session` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def decodeSession (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "decode_session" args kwargs
+
+/-- Python's `describe` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def describe (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "describe" args kwargs
+
+/-- Python's `detach` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def detach (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "detach" args kwargs
+
+/-- Python's `diag` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def diag (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "diag" args kwargs
+
+/-- Python's `digamma` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def digamma (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "digamma" args kwargs
+
+/-- Python's `dirichlet` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def dirichlet (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "dirichlet" args kwargs
+
+/-- Python's `discard` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def discard (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "discard" args kwargs
+
+/-- Python's `distribute` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def distribute (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "distribute" args kwargs
+
+/-- Python's `div` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def div (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "div" args kwargs
+
+/-- Python's `dmpnn` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def dmpnn (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "dmpnn" args kwargs
+
+/-- Python's `drain_events` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def drainEvents (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "drain_events" args kwargs
+
+/-- Python's `dropout` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def dropout (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "dropout" args kwargs
+
+/-- Python's `dropout_backward` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def dropoutBackward (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "dropout_backward" args kwargs
+
+/-- Python's `dropout_backward_tensor` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def dropoutBackwardTensor (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "dropout_backward_tensor" args kwargs
+
+/-- Python's `dropout_tensor` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def dropoutTensor (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "dropout_tensor" args kwargs
+
+/-- Python's `effect` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def effect (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "effect" args kwargs
+
+/-- Python's `einsum` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def einsum (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "einsum" args kwargs
+
+/-- Python's `elu` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def elu (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "elu" args kwargs
+
+/-- Python's `embedding` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def embedding (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "embedding" args kwargs
+
+/-- Python's `encode` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def encode (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "encode" args kwargs
+
+/-- Python's `encode_batch` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def encodeBatch (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "encode_batch" args kwargs
+
+/-- Python's `encode_bytes` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def encodeBytes (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "encode_bytes" args kwargs
+
+/-- Python's `eq` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def eq (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "eq" args kwargs
+
+/-- Python's `equal` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def equal (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "equal" args kwargs
+
+/-- Python's `erf` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def erf (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "erf" args kwargs
+
+/-- Python's `error_norm` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def errorNorm (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "error_norm" args kwargs
+
+/-- Python's `estimate_ate` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def estimateAte (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "estimate_ate" args kwargs
+
+/-- Python's `estimate_att` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def estimateAtt (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "estimate_att" args kwargs
+
+/-- Python's `eval` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def eval (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "eval" args kwargs
+
+/-- Python's `evaluate` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def evaluate (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "evaluate" args kwargs
+
+/-- Python's `execute` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def execute (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "execute" args kwargs
+
+/-- Python's `execution_profile_begin` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def executionProfileBegin (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "execution_profile_begin" args kwargs
+
+/-- Python's `execution_profile_end` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def executionProfileEnd (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "execution_profile_end" args kwargs
+
+/-- Python's `exp` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def exp (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "exp" args kwargs
+
+/-- Python's `expand` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def expand (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "expand" args kwargs
+
+/-- Python's `exponential` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def exponential (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "exponential" args kwargs
+
+/-- Python's `export_checkpoint_binary` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def exportCheckpointBinary (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "export_checkpoint_binary" args kwargs
+
+/-- Python's `export_gradients` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def exportGradients (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "export_gradients" args kwargs
+
+/-- Python's `export_state` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def exportState (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "export_state" args kwargs
+
+/-- Python's `extend` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def extend (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "extend" args kwargs
+
+/-- Python's `eye` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def eye (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "eye" args kwargs
+
+/-- Python's `fast_forward` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def fastForward (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "fast_forward" args kwargs
+
+/-- Python's `fft` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def fft (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "fft" args kwargs
+
+/-- Python's `fft2` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def fft2 (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "fft2" args kwargs
+
+/-- Python's `fftn` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def fftn (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "fftn" args kwargs
+
+/-- Python's `fill_space` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def fillSpace (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "fill_space" args kwargs
+
+/-- Python's `filter` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def filter (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "filter" args kwargs
+
+/-- Python's `filter_information` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def filterInformation (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "filter_information" args kwargs
+
+/-- Python's `filter_update` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def filterUpdate (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "filter_update" args kwargs
+
+/-- Python's `fit` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def fit (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "fit" args kwargs
+
+/-- Python's `fit_conformalize` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def fitConformalize (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "fit_conformalize" args kwargs
+
+/-- Python's `fit_corr_param` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def fitCorrParam (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "fit_corr_param" args kwargs
+
+/-- Python's `fit_if` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def fitIf (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "fit_if" args kwargs
+
+/-- Python's `fit_predict` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def fitPredict (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "fit_predict" args kwargs
+
+/-- Python's `fit_right_censoring` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def fitRightCensoring (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "fit_right_censoring" args kwargs
+
+/-- Python's `fit_transform` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def fitTransform (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "fit_transform" args kwargs
+
+/-- Python's `flatten` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def flatten (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "flatten" args kwargs
+
+/-- Python's `flip` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def flip (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "flip" args kwargs
+
+/-- Python's `floor` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def floor (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "floor" args kwargs
+
+/-- Python's `fold_add` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def foldAdd (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "fold_add" args kwargs
+
+/-- Python's `fold_export` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def foldExport (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "fold_export" args kwargs
+
+/-- Python's `fold_reset` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def foldReset (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "fold_reset" args kwargs
+
+/-- Python's `forecast` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def forecast (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "forecast" args kwargs
+
+/-- Python's `forward` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def forward (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "forward" args kwargs
+
+/-- Python's `free` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def free (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "free" args kwargs
+
+/-- Python's `full` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def full (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "full" args kwargs
+
+/-- Python's `function_report` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def functionReport (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "function_report" args kwargs
+
+/-- Python's `function_value` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def functionValue (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "function_value" args kwargs
+
+/-- Python's `gamma` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def gamma (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "gamma" args kwargs
+
+/-- Python's `gamma_sample` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def gammaSample (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "gamma_sample" args kwargs
+
+/-- Python's `gat_conv` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def gatConv (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "gat_conv" args kwargs
+
+/-- Python's `gated` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def gated (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "gated" args kwargs
+
+/-- Python's `gather` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def gather (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "gather" args kwargs
+
+/-- Python's `gcn_conv` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def gcnConv (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "gcn_conv" args kwargs
+
+/-- Python's `gelu` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def gelu (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "gelu" args kwargs
+
+/-- Python's `generate` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def generate (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "generate" args kwargs
+
+/-- Python's `generate_text` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def generateText (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "generate_text" args kwargs
+
+/-- Python's `get` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def get (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get" args kwargs
+
+/-- Python's `get_backoff_factor` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getBackoffFactor (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_backoff_factor" args kwargs
+
+/-- Python's `get_covariance` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getCovariance (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_covariance" args kwargs
+
+/-- Python's `get_depth` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getDepth (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_depth" args kwargs
+
+/-- Python's `get_elbo` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getElbo (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_elbo" args kwargs
+
+/-- Python's `get_extra_fields` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getExtraFields (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_extra_fields" args kwargs
+
+/-- Python's `get_feature_names_out` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getFeatureNamesOut (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_feature_names_out" args kwargs
+
+/-- Python's `get_growth_factor` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getGrowthFactor (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_growth_factor" args kwargs
+
+/-- Python's `get_growth_interval` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getGrowthInterval (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_growth_interval" args kwargs
+
+/-- Python's `get_indices` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getIndices (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_indices" args kwargs
+
+/-- Python's `get_last_lr` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getLastLr (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_last_lr" args kwargs
+
+/-- Python's `get_latent_representation` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getLatentRepresentation (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_latent_representation" args kwargs
+
+/-- Python's `get_leaf_values` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getLeafValues (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_leaf_values" args kwargs
+
+/-- Python's `get_level` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getLevel (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_level" args kwargs
+
+/-- Python's `get_marginal_ll` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getMarginalLl (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_marginal_ll" args kwargs
+
+/-- Python's `get_n_leaves` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getNLeaves (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_n_leaves" args kwargs
+
+/-- Python's `get_n_splits` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getNSplits (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_n_splits" args kwargs
+
+/-- Python's `get_normalized_expression` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getNormalizedExpression (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_normalized_expression" args kwargs
+
+/-- Python's `get_precision` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getPrecision (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_precision" args kwargs
+
+/-- Python's `get_reconstruction_error` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getReconstructionError (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_reconstruction_error" args kwargs
+
+/-- Python's `get_samples` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getSamples (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_samples" args kwargs
+
+/-- Python's `get_scale` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getScale (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_scale" args kwargs
+
+/-- Python's `get_season` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getSeason (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_season" args kwargs
+
+/-- Python's `get_shape` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getShape (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_shape" args kwargs
+
+/-- Python's `get_state` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getState (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_state" args kwargs
+
+/-- Python's `get_submatrix` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getSubmatrix (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_submatrix" args kwargs
+
+/-- Python's `get_support` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getSupport (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_support" args kwargs
+
+/-- Python's `get_support_indices` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getSupportIndices (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_support_indices" args kwargs
+
+/-- Python's `get_tree_leaf_counts` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getTreeLeafCounts (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_tree_leaf_counts" args kwargs
+
+/-- Python's `get_trend` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getTrend (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_trend" args kwargs
+
+/-- Python's `gibbs` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def gibbs (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "gibbs" args kwargs
+
+/-- Python's `gin_conv` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def ginConv (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "gin_conv" args kwargs
+
+/-- Python's `global_max_pool` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def globalMaxPool (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "global_max_pool" args kwargs
+
+/-- Python's `glu` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def glu (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "glu" args kwargs
+
+/-- Python's `grad` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def grad (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "grad" args kwargs
+
+/-- Python's `grad_tensor` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def gradTensor (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "grad_tensor" args kwargs
+
+/-- Python's `gradient_report` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def gradientReport (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "gradient_report" args kwargs
+
+/-- Python's `grads_to_device` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def gradsToDevice (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "grads_to_device" args kwargs
+
+/-- Python's `grads_to_host` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def gradsToHost (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "grads_to_host" args kwargs
+
+/-- Python's `greater` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def greater (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "greater" args kwargs
+
+/-- Python's `greater_equal` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def greaterEqual (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "greater_equal" args kwargs
+
+/-- Python's `group_norm` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def groupNorm (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "group_norm" args kwargs
+
+/-- Python's `gru` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def gru (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "gru" args kwargs
+
+/-- Python's `hardshrink` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def hardshrink (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "hardshrink" args kwargs
+
+/-- Python's `hardsigmoid` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def hardsigmoid (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "hardsigmoid" args kwargs
+
+/-- Python's `hardswish` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def hardswish (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "hardswish" args kwargs
+
+/-- Python's `hardtanh` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def hardtanh (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "hardtanh" args kwargs
+
+/-- Python's `hidden_sequence` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def hiddenSequence (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "hidden_sequence" args kwargs
+
+/-- Python's `huber_loss` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def huberLoss (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "huber_loss" args kwargs
+
+/-- Python's `hvp` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def hvp (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "hvp" args kwargs
+
+/-- Python's `identity` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def identity (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "identity" args kwargs
+
+/-- Python's `ids` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def ids (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "ids" args kwargs
+
+/-- Python's `ifft` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def ifft (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "ifft" args kwargs
+
+/-- Python's `ifft2` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def ifft2 (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "ifft2" args kwargs
+
+/-- Python's `ifftn` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def ifftn (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "ifftn" args kwargs
+
+/-- Python's `index` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def index (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "index" args kwargs
+
+/-- Python's `index_select` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def indexSelect (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "index_select" args kwargs
+
+/-- Python's `info` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def info (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "info" args kwargs
+
+/-- Python's `inspect` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def inspect (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "inspect" args kwargs
+
+/-- Python's `instance_norm` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def instanceNorm (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "instance_norm" args kwargs
+
+/-- Python's `instance_norm1d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def instanceNorm1d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "instance_norm1d" args kwargs
+
+/-- Python's `instance_norm2d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def instanceNorm2d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "instance_norm2d" args kwargs
+
+/-- Python's `instance_norm3d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def instanceNorm3d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "instance_norm3d" args kwargs
+
+/-- Python's `integers` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def integers (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "integers" args kwargs
+
+/-- Python's `interpolate` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def interpolate (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "interpolate" args kwargs
+
+/-- Python's `inverse_transform` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def inverseTransform (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "inverse_transform" args kwargs
+
+/-- Python's `io_layout` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def ioLayout (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "io_layout" args kwargs
+
+/-- Python's `irfft` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def irfft (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "irfft" args kwargs
+
+/-- Python's `irfft2` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def irfft2 (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "irfft2" args kwargs
+
+/-- Python's `irfftn` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def irfftn (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "irfftn" args kwargs
+
+/-- Python's `is_enabled` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def isEnabled (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "is_enabled" args kwargs
+
+/-- Python's `is_stationary` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def isStationary (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "is_stationary" args kwargs
+
+/-- Python's `join` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def join (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "join" args kwargs
+
+/-- Python's `jvp` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def jvp (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "jvp" args kwargs
+
+/-- Python's `kernel_density` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def kernelDensity (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "kernel_density" args kwargs
+
+/-- Python's `keys` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def keys (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "keys" args kwargs
+
+/-- Python's `kl_div` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def klDiv (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "kl_div" args kwargs
+
+/-- Python's `kneighbors` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def kneighbors (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "kneighbors" args kwargs
+
+/-- Python's `kneighbors_graph` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def kneighborsGraph (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "kneighbors_graph" args kwargs
+
+/-- Python's `l1_loss` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def l1Loss (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "l1_loss" args kwargs
+
+/-- Python's `latent_mean_and_variance` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def latentMeanAndVariance (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "latent_mean_and_variance" args kwargs
+
+/-- Python's `layer_norm` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def layerNorm (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "layer_norm" args kwargs
+
+/-- Python's `layer_state` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def layerState (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "layer_state" args kwargs
+
+/-- Python's `layer_weights` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def layerWeights (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "layer_weights" args kwargs
+
+/-- Python's `layers` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def layers (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "layers" args kwargs
+
+/-- Python's `leaky_relu` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def leakyRelu (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "leaky_relu" args kwargs
+
+/-- Python's `learning_rate` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def learningRate (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "learning_rate" args kwargs
+
+/-- Python's `learning_rates` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def learningRates (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "learning_rates" args kwargs
+
+/-- Python's `leave` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def leave (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "leave" args kwargs
+
+/-- Python's `less` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def less (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "less" args kwargs
+
+/-- Python's `less_equal` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def lessEqual (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "less_equal" args kwargs
+
+/-- Python's `lgamma` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def lgamma (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "lgamma" args kwargs
+
+/-- Python's `linear` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def linear (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "linear" args kwargs
+
+/-- Python's `lm_alive` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def lmAlive (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "lm_alive" args kwargs
+
+/-- Python's `lm_embedding` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def lmEmbedding (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "lm_embedding" args kwargs
+
+/-- Python's `lm_head` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def lmHead (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "lm_head" args kwargs
+
+/-- Python's `lm_head_loss` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def lmHeadLoss (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "lm_head_loss" args kwargs
+
+/-- Python's `lm_pick` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def lmPick (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "lm_pick" args kwargs
+
+/-- Python's `lm_rows` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def lmRows (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "lm_rows" args kwargs
+
+/-- Python's `load_control` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def loadControl (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "load_control" args kwargs
+
+/-- Python's `load_distributed` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def loadDistributed (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "load_distributed" args kwargs
+
+/-- Python's `load_layers` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def loadLayers (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "load_layers" args kwargs
+
+/-- Python's `load_optimizer_state` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def loadOptimizerState (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "load_optimizer_state" args kwargs
+
+/-- Python's `load_optimizer_state_dict` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def loadOptimizerStateDict (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "load_optimizer_state_dict" args kwargs
+
+/-- Python's `load_parameters` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def loadParameters (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "load_parameters" args kwargs
+
+/-- Python's `load_partitioned` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def loadPartitioned (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "load_partitioned" args kwargs
+
+/-- Python's `load_program` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def loadProgram (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "load_program" args kwargs
+
+/-- Python's `load_registry` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def loadRegistry (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "load_registry" args kwargs
+
+/-- Python's `load_state` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def loadState (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "load_state" args kwargs
+
+/-- Python's `load_state_dict` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def loadStateDict (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "load_state_dict" args kwargs
+
+/-- Python's `load_training` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def loadTraining (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "load_training" args kwargs
+
+/-- Python's `load_weights` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def loadWeights (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "load_weights" args kwargs
+
+/-- Python's `log` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def log (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "log" args kwargs
+
+/-- Python's `log_likelihood_ratio_test` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def logLikelihoodRatioTest (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "log_likelihood_ratio_test" args kwargs
+
+/-- Python's `log_loss` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def logLoss (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "log_loss" args kwargs
+
+/-- Python's `log_marginal_likelihood` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def logMarginalLikelihood (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "log_marginal_likelihood" args kwargs
+
+/-- Python's `log_softmax` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def logSoftmax (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "log_softmax" args kwargs
+
+/-- Python's `logical_and` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def logicalAnd (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "logical_and" args kwargs
+
+/-- Python's `logical_not` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def logicalNot (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "logical_not" args kwargs
+
+/-- Python's `logical_or` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def logicalOr (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "logical_or" args kwargs
+
+/-- Python's `logical_xor` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def logicalXor (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "logical_xor" args kwargs
+
+/-- Python's `logits` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def logits (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "logits" args kwargs
+
+/-- Python's `loglikelihood` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def loglikelihood (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "loglikelihood" args kwargs
+
+/-- Python's `lognormal` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def lognormal (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "lognormal" args kwargs
+
+/-- Python's `logpdf` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def logpdf (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "logpdf" args kwargs
+
+/-- Python's `logsigmoid` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def logsigmoid (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "logsigmoid" args kwargs
+
+/-- Python's `logsumexp` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def logsumexp (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "logsumexp" args kwargs
+
+/-- Python's `loss_and_grads` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def lossAndGrads (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "loss_and_grads" args kwargs
+
+/-- Python's `loss_bits` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def lossBits (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "loss_bits" args kwargs
+
+/-- Python's `lr_at` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def lrAt (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "lr_at" args kwargs
+
+/-- Python's `lr_values` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def lrValues (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "lr_values" args kwargs
+
+/-- Python's `lrs` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def lrs (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "lrs" args kwargs
+
+/-- Python's `lstm` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def lstm (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "lstm" args kwargs
+
+/-- Python's `mahalanobis` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def mahalanobis (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "mahalanobis" args kwargs
+
+/-- Python's `mamba1_block` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def mamba1Block (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "mamba1_block" args kwargs
+
+/-- Python's `mamba2_block` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def mamba2Block (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "mamba2_block" args kwargs
+
+/-- Python's `mamba3_block` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def mamba3Block (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "mamba3_block" args kwargs
+
+/-- Python's `mamba_block` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def mambaBlock (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "mamba_block" args kwargs
+
+/-- Python's `mamba_step` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def mambaStep (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "mamba_step" args kwargs
+
+/-- Python's `masked_fill` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def maskedFill (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "masked_fill" args kwargs
+
+/-- Python's `match` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def match_ (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "match" args kwargs
+
+/-- Python's `matmul` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def matmul (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "matmul" args kwargs
+
+/-- Python's `max` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def max (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "max" args kwargs
+
+/-- Python's `max_pool1d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def maxPool1d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "max_pool1d" args kwargs
+
+/-- Python's `max_pool2d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def maxPool2d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "max_pool2d" args kwargs
+
+/-- Python's `max_pool3d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def maxPool3d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "max_pool3d" args kwargs
+
+/-- Python's `maximum` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def maximum (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "maximum" args kwargs
+
+/-- Python's `mean` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def mean (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "mean" args kwargs
+
+/-- Python's `membership_vector` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def membershipVector (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "membership_vector" args kwargs
+
+/-- Python's `mesh_block` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def meshBlock (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "mesh_block" args kwargs
+
+/-- Python's `min` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def min (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "min" args kwargs
+
+/-- Python's `minimum` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def minimum (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "minimum" args kwargs
+
+/-- Python's `mish` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def mish (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "mish" args kwargs
+
+/-- Python's `model_ownership` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def modelOwnership (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "model_ownership" args kwargs
+
+/-- Python's `moe` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def moe (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "moe" args kwargs
+
+/-- Python's `mse_loss` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def mseLoss (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "mse_loss" args kwargs
+
+/-- Python's `mul` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def mul (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "mul" args kwargs
+
+/-- Python's `multihead_attention` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def multiheadAttention (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "multihead_attention" args kwargs
+
+/-- Python's `multiply` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def multiply (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "multiply" args kwargs
+
+/-- Python's `multivariate_normal` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def multivariateNormal (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "multivariate_normal" args kwargs
+
+/-- Python's `named_parameters` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def namedParameters (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "named_parameters" args kwargs
+
+/-- Python's `names` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def names (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "names" args kwargs
+
+/-- Python's `narrow` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def narrow (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "narrow" args kwargs
+
+/-- Python's `nb_log_prob` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def nbLogProb (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "nb_log_prob" args kwargs
+
+/-- Python's `neg` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def neg (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "neg" args kwargs
+
+/-- Python's `next_bytes` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def nextBytes (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "next_bytes" args kwargs
+
+/-- Python's `next_records` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def nextRecords (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "next_records" args kwargs
+
+/-- Python's `next_stream` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def nextStream (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "next_stream" args kwargs
+
+/-- Python's `next_tokens` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def nextTokens (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "next_tokens" args kwargs
+
+/-- Python's `nll_loss` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def nllLoss (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "nll_loss" args kwargs
+
+/-- Python's `nn_conv` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def nnConv (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "nn_conv" args kwargs
+
+/-- Python's `non_max_suppression` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def nonMaxSuppression (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "non_max_suppression" args kwargs
+
+/-- Python's `normal` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def normal (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "normal" args kwargs
+
+/-- Python's `not_equal` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def notEqual (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "not_equal" args kwargs
+
+/-- Python's `numeric_mode_used` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def numericModeUsed (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "numeric_mode_used" args kwargs
+
+/-- Python's `numpy` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def numpy (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "numpy" args kwargs
+
+/-- Python's `one_hot` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def oneHot (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "one_hot" args kwargs
+
+/-- Python's `optimizer` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def optimizer (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "optimizer" args kwargs
+
+/-- Python's `optimizer_ownership` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def optimizerOwnership (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "optimizer_ownership" args kwargs
+
+/-- Python's `optimizer_state` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def optimizerState (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "optimizer_state" args kwargs
+
+/-- Python's `optimizer_state_dict` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def optimizerStateDict (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "optimizer_state_dict" args kwargs
+
+/-- Python's `outer` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def outer (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "outer" args kwargs
+
+/-- Python's `pad` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def pad (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "pad" args kwargs
+
+/-- Python's `parallel` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def parallel (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "parallel" args kwargs
+
+/-- Python's `param_device` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def paramDevice (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "param_device" args kwargs
+
+/-- Python's `param_group_optimizer` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def paramGroupOptimizer (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "param_group_optimizer" args kwargs
+
+/-- Python's `param_groups` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def paramGroups (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "param_groups" args kwargs
+
+/-- Python's `parameter_registry` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def parameterRegistry (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "parameter_registry" args kwargs
+
+/-- Python's `parameters` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def parameters (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "parameters" args kwargs
+
+/-- Python's `parameters_sha256` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def parametersSha256 (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "parameters_sha256" args kwargs
+
+/-- Python's `params_resident_available` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def paramsResidentAvailable (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "params_resident_available" args kwargs
+
+/-- Python's `params_to_device` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def paramsToDevice (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "params_to_device" args kwargs
+
+/-- Python's `params_to_host` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def paramsToHost (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "params_to_host" args kwargs
+
+/-- Python's `partial_fit` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def partialFit (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "partial_fit" args kwargs
+
+/-- Python's `partition` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def partition (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "partition" args kwargs
+
+/-- Python's `pdf` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def pdf (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "pdf" args kwargs
+
+/-- Python's `percentile` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def percentile (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "percentile" args kwargs
+
+/-- Python's `permutation` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def permutation (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "permutation" args kwargs
+
+/-- Python's `permute` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def permute (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "permute" args kwargs
+
+/-- Python's `perplexity` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def perplexity (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "perplexity" args kwargs
+
+/-- Python's `pin_weights` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def pinWeights (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "pin_weights" args kwargs
+
+/-- Python's `pixel_shuffle` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def pixelShuffle (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "pixel_shuffle" args kwargs
+
+/-- Python's `pixel_unshuffle` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def pixelUnshuffle (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "pixel_unshuffle" args kwargs
+
+/-- Python's `poisson` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def poisson (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "poisson" args kwargs
+
+/-- Python's `poisson_log_prob` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def poissonLogProb (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "poisson_log_prob" args kwargs
+
+/-- Python's `poisson_sample` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def poissonSample (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "poisson_sample" args kwargs
+
+/-- Python's `positional_encoding` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def positionalEncoding (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "positional_encoding" args kwargs
+
+/-- Python's `posterior_predictive_sample` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def posteriorPredictiveSample (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "posterior_predictive_sample" args kwargs
+
+/-- Python's `pow` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def pow (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "pow" args kwargs
+
+/-- Python's `predict` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predict (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict" args kwargs
+
+/-- Python's `predict_classes` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictClasses (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_classes" args kwargs
+
+/-- Python's `predict_cov` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictCov (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_cov" args kwargs
+
+/-- Python's `predict_cumulative_hazard` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictCumulativeHazard (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_cumulative_hazard" args kwargs
+
+/-- Python's `predict_cumulative_hazard_function` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictCumulativeHazardFunction (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_cumulative_hazard_function" args kwargs
+
+/-- Python's `predict_cumulative_incidence` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictCumulativeIncidence (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_cumulative_incidence" args kwargs
+
+/-- Python's `predict_expectation` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictExpectation (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_expectation" args kwargs
+
+/-- Python's `predict_f` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictF (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_f" args kwargs
+
+/-- Python's `predict_interval` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictInterval (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_interval" args kwargs
+
+/-- Python's `predict_joint_log_proba` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictJointLogProba (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_joint_log_proba" args kwargs
+
+/-- Python's `predict_labels` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictLabels (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_labels" args kwargs
+
+/-- Python's `predict_log_partial_hazard` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictLogPartialHazard (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_log_partial_hazard" args kwargs
+
+/-- Python's `predict_log_proba` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictLogProba (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_log_proba" args kwargs
+
+/-- Python's `predict_median` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictMedian (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_median" args kwargs
+
+/-- Python's `predict_partial_hazard` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictPartialHazard (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_partial_hazard" args kwargs
+
+/-- Python's `predict_percentile` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictPercentile (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_percentile" args kwargs
+
+/-- Python's `predict_proba` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictProba (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_proba" args kwargs
+
+/-- Python's `predict_set` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictSet (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_set" args kwargs
+
+/-- Python's `predict_std` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictStd (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_std" args kwargs
+
+/-- Python's `predict_survival_function` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictSurvivalFunction (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_survival_function" args kwargs
+
+/-- Python's `predict_with_leaves` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictWithLeaves (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_with_leaves" args kwargs
+
+/-- Python's `predict_y` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def predictY (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "predict_y" args kwargs
+
+/-- Python's `prefetch` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def prefetch (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "prefetch" args kwargs
+
+/-- Python's `prelu` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def prelu (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "prelu" args kwargs
+
+/-- Python's `pretokenize` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def pretokenize (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "pretokenize" args kwargs
+
+/-- Python's `profile` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def profile (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "profile" args kwargs
+
+/-- Python's `profile_jitter` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def profileJitter (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "profile_jitter" args kwargs
+
+/-- Python's `profile_report` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def profileReport (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "profile_report" args kwargs
+
+/-- Python's `profile_reset` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def profileReset (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "profile_reset" args kwargs
+
+/-- Python's `pseudotime` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def pseudotime (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "pseudotime" args kwargs
+
+/-- Python's `query` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def query (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "query" args kwargs
+
+/-- Python's `query_radius` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def queryRadius (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "query_radius" args kwargs
+
+/-- Python's `radius_neighbors` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def radiusNeighbors (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "radius_neighbors" args kwargs
+
+/-- Python's `radius_neighbors_graph` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def radiusNeighborsGraph (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "radius_neighbors_graph" args kwargs
+
+/-- Python's `randn_like` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def randnLike (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "randn_like" args kwargs
+
+/-- Python's `random` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def random (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "random" args kwargs
+
+/-- Python's `random_base2` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def randomBase2 (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "random_base2" args kwargs
+
+/-- Python's `randperm` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def randperm (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "randperm" args kwargs
+
+/-- Python's `read` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def read (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "read" args kwargs
+
+/-- Python's `reciprocal` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def reciprocal (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "reciprocal" args kwargs
+
+/-- Python's `recommend` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def recommend (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "recommend" args kwargs
+
+/-- Python's `reconstruct` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def reconstruct (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "reconstruct" args kwargs
+
+/-- Python's `reconstruction_error` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def reconstructionError (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "reconstruction_error" args kwargs
+
+/-- Python's `reflection_pad1d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def reflectionPad1d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "reflection_pad1d" args kwargs
+
+/-- Python's `reflection_pad2d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def reflectionPad2d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "reflection_pad2d" args kwargs
+
+/-- Python's `relu` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def relu (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "relu" args kwargs
+
+/-- Python's `relu6` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def relu6 (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "relu6" args kwargs
+
+/-- Python's `render_ranks` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def renderRanks (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "render_ranks" args kwargs
+
+/-- Python's `render_tokenizer_json` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def renderTokenizerJson (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "render_tokenizer_json" args kwargs
+
+/-- Python's `repeat_interleave` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def repeatInterleave (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "repeat_interleave" args kwargs
+
+/-- Python's `repeat` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def repeat_ (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "repeat" args kwargs
+
+/-- Python's `replication_pad1d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def replicationPad1d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "replication_pad1d" args kwargs
+
+/-- Python's `replication_pad2d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def replicationPad2d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "replication_pad2d" args kwargs
+
+/-- Python's `reset` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def reset (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "reset" args kwargs
+
+/-- Python's `reset_state` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def resetState (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "reset_state" args kwargs
+
+/-- Python's `reshape` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def reshape (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "reshape" args kwargs
+
+/-- Python's `residency` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def residency (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "residency" args kwargs
+
+/-- Python's `residual` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def residual (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "residual" args kwargs
+
+/-- Python's `residual_block` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def residualBlock (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "residual_block" args kwargs
+
+/-- Python's `restrict` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def restrict (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "restrict" args kwargs
+
+/-- Python's `resume_generation` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def resumeGeneration (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "resume_generation" args kwargs
+
+/-- Python's `rfft` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def rfft (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "rfft" args kwargs
+
+/-- Python's `rfft2` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def rfft2 (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "rfft2" args kwargs
+
+/-- Python's `rfftn` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def rfftn (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "rfftn" args kwargs
+
+/-- Python's `rms_norm` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def rmsNorm (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "rms_norm" args kwargs
+
+/-- Python's `rnn` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def rnn (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "rnn" args kwargs
+
+/-- Python's `roc_auc` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def rocAuc (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "roc_auc" args kwargs
+
+/-- Python's `roll` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def roll (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "roll" args kwargs
+
+/-- Python's `rotary` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def rotary (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "rotary" args kwargs
+
+/-- Python's `round` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def round (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "round" args kwargs
+
+/-- Python's `rsqrt` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def rsqrt (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "rsqrt" args kwargs
+
+/-- Python's `run` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def run (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "run" args kwargs
+
+/-- Python's `run_dynamic` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def runDynamic (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "run_dynamic" args kwargs
+
+/-- Python's `run_if` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def runIf (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "run_if" args kwargs
+
+/-- Python's `run_metadata` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def runMetadata (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "run_metadata" args kwargs
+
+/-- Python's `run_torch` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def runTorch (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "run_torch" args kwargs
+
+/-- Python's `rvs` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def rvs (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "rvs" args kwargs
+
+/-- Python's `sage_conv` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def sageConv (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "sage_conv" args kwargs
+
+/-- Python's `sample` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def sample (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "sample" args kwargs
+
+/-- Python's `sample_y` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def sampleY (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "sample_y" args kwargs
+
+/-- Python's `save` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def save (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "save" args kwargs
+
+/-- Python's `save_control` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def saveControl (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "save_control" args kwargs
+
+/-- Python's `save_state` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def saveState (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "save_state" args kwargs
+
+/-- Python's `save_training` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def saveTraining (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "save_training" args kwargs
+
+/-- Python's `scalar` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def scalar (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "scalar" args kwargs
+
+/-- Python's `scale` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def scale (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "scale" args kwargs
+
+/-- Python's `scan` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def scan (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "scan" args kwargs
+
+/-- Python's `scatter` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def scatter (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "scatter" args kwargs
+
+/-- Python's `scatter_add` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def scatterAdd (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "scatter_add" args kwargs
+
+/-- Python's `scatter_nd` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def scatterNd (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "scatter_nd" args kwargs
+
+/-- Python's `scatter_reduce` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def scatterReduce (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "scatter_reduce" args kwargs
+
+/-- Python's `scheduler_step` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def schedulerStep (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "scheduler_step" args kwargs
+
+/-- Python's `score` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def score (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "score" args kwargs
+
+/-- Python's `score_samples` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def scoreSamples (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "score_samples" args kwargs
+
+/-- Python's `search` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def search (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "search" args kwargs
+
+/-- Python's `segment_max` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def segmentMax (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "segment_max" args kwargs
+
+/-- Python's `segment_mean` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def segmentMean (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "segment_mean" args kwargs
+
+/-- Python's `segment_sum` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def segmentSum (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "segment_sum" args kwargs
+
+/-- Python's `selective_scan` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def selectiveScan (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "selective_scan" args kwargs
+
+/-- Python's `selu` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def selu (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "selu" args kwargs
+
+/-- Python's `sequence_mask` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def sequenceMask (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "sequence_mask" args kwargs
+
+/-- Python's `session_info` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def sessionInfo (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "session_info" args kwargs
+
+/-- Python's `set` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def set (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set" args kwargs
+
+/-- Python's `set_backoff_factor` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def setBackoffFactor (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set_backoff_factor" args kwargs
+
+/-- Python's `set_cached` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def setCached (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set_cached" args kwargs
+
+/-- Python's `set_estimators` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def setEstimators (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set_estimators" args kwargs
+
+/-- Python's `set_exp_avg` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def setExpAvg (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set_exp_avg" args kwargs
+
+/-- Python's `set_exp_avg_sq` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def setExpAvgSq (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set_exp_avg_sq" args kwargs
+
+/-- Python's `set_flags` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def setFlags (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set_flags" args kwargs
+
+/-- Python's `set_group_option` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def setGroupOption (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set_group_option" args kwargs
+
+/-- Python's `set_growth_factor` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def setGrowthFactor (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set_growth_factor" args kwargs
+
+/-- Python's `set_growth_interval` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def setGrowthInterval (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set_growth_interval" args kwargs
+
+/-- Python's `set_indices` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def setIndices (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set_indices" args kwargs
+
+/-- Python's `set_input_states` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def setInputStates (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set_input_states" args kwargs
+
+/-- Python's `set_layer_state` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def setLayerState (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set_layer_state" args kwargs
+
+/-- Python's `set_lr` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def setLr (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set_lr" args kwargs
+
+/-- Python's `set_state` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def setState (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set_state" args kwargs
+
+/-- Python's `set_t` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def setT (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set_t" args kwargs
+
+/-- Python's `set_weights` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def setWeights (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "set_weights" args kwargs
+
+/-- Python's `shap_interaction_values` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def shapInteractionValues (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "shap_interaction_values" args kwargs
+
+/-- Python's `shap_values` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def shapValues (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "shap_values" args kwargs
+
+/-- Python's `shape` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def shape (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "shape" args kwargs
+
+/-- Python's `shard_gradient` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def shardGradient (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "shard_gradient" args kwargs
+
+/-- Python's `shard_gradient_fold` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def shardGradientFold (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "shard_gradient_fold" args kwargs
+
+/-- Python's `sigmoid` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def sigmoid (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "sigmoid" args kwargs
+
+/-- Python's `sign` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def sign (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "sign" args kwargs
+
+/-- Python's `silu` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def silu (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "silu" args kwargs
+
+/-- Python's `similar_items` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def similarItems (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "similar_items" args kwargs
+
+/-- Python's `simulate` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def simulate (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "simulate" args kwargs
+
+/-- Python's `sin` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def sin (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "sin" args kwargs
+
+/-- Python's `slice` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def slice (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "slice" args kwargs
+
+/-- Python's `sliding_window_inference` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def slidingWindowInference (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "sliding_window_inference" args kwargs
+
+/-- Python's `small_mlp` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def smallMlp (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "small_mlp" args kwargs
+
+/-- Python's `smooth` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def smooth (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "smooth" args kwargs
+
+/-- Python's `smooth_l1_loss` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def smoothL1Loss (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "smooth_l1_loss" args kwargs
+
+/-- Python's `softmax` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def softmax (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "softmax" args kwargs
+
+/-- Python's `softmin` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def softmin (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "softmin" args kwargs
+
+/-- Python's `softplus` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def softplus (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "softplus" args kwargs
+
+/-- Python's `softshrink` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def softshrink (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "softshrink" args kwargs
+
+/-- Python's `softsign` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def softsign (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "softsign" args kwargs
+
+/-- Python's `solve` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def solve (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "solve" args kwargs
+
+/-- Python's `sort` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def sort (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "sort" args kwargs
+
+/-- Python's `spectral_conv1d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def spectralConv1d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "spectral_conv1d" args kwargs
+
+/-- Python's `split` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def split (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "split" args kwargs
+
+/-- Python's `split_window` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def splitWindow (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "split_window" args kwargs
+
+/-- Python's `sqrt` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def sqrt (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "sqrt" args kwargs
+
+/-- Python's `square` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def square (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "square" args kwargs
+
+/-- Python's `squeeze` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def squeeze (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "squeeze" args kwargs
+
+/-- Python's `ssd_scan` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def ssdScan (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "ssd_scan" args kwargs
+
+/-- Python's `stack` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def stack (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "stack" args kwargs
+
+/-- Python's `staged_decision_function` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def stagedDecisionFunction (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "staged_decision_function" args kwargs
+
+/-- Python's `staged_predict` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def stagedPredict (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "staged_predict" args kwargs
+
+/-- Python's `staged_predict_proba` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def stagedPredictProba (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "staged_predict_proba" args kwargs
+
+/-- Python's `staged_score` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def stagedScore (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "staged_score" args kwargs
+
+/-- Python's `standard_exponential` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def standardExponential (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "standard_exponential" args kwargs
+
+/-- Python's `standard_gamma` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def standardGamma (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "standard_gamma" args kwargs
+
+/-- Python's `standard_normal` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def standardNormal (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "standard_normal" args kwargs
+
+/-- Python's `standard_t` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def standardT (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "standard_t" args kwargs
+
+/-- Python's `state` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def state (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "state" args kwargs
+
+/-- Python's `state_dict` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def stateDict (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "state_dict" args kwargs
+
+/-- Python's `std` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def std (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "std" args kwargs
+
+/-- Python's `step` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def step (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "step" args kwargs
+
+/-- Python's `step_accumulated` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def stepAccumulated (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "step_accumulated" args kwargs
+
+/-- Python's `step_all_reduce` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def stepAllReduce (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "step_all_reduce" args kwargs
+
+/-- Python's `step_device` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def stepDevice (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "step_device" args kwargs
+
+/-- Python's `stream` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def stream (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "stream" args kwargs
+
+/-- Python's `stream_text` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def streamText (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "stream_text" args kwargs
+
+/-- Python's `sub` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def sub (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "sub" args kwargs
+
+/-- Python's `sum` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def sum (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "sum" args kwargs
+
+/-- Python's `summary` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def summary (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "summary" args kwargs
+
+/-- Python's `survival_function_at_times` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def survivalFunctionAtTimes (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "survival_function_at_times" args kwargs
+
+/-- Python's `sync_state` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def syncState (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "sync_state" args kwargs
+
+/-- Python's `take` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def take (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "take" args kwargs
+
+/-- Python's `tanh` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def tanh (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "tanh" args kwargs
+
+/-- Python's `tanhshrink` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def tanhshrink (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "tanhshrink" args kwargs
+
+/-- Python's `threshold` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def threshold (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "threshold" args kwargs
+
+/-- Python's `tile` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def tile (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "tile" args kwargs
+
+/-- Python's `to` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def to (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "to" args kwargs
+
+/-- Python's `to_device` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def toDevice (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "to_device" args kwargs
+
+/-- Python's `to_dict` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def toDict (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "to_dict" args kwargs
+
+/-- Python's `to_nmtran` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def toNmtran (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "to_nmtran" args kwargs
+
+/-- Python's `tokenizer` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def tokenizer (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "tokenizer" args kwargs
+
+/-- Python's `topk` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def topk (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "topk" args kwargs
+
+/-- Python's `train` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def train (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "train" args kwargs
+
+/-- Python's `train_step` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def trainStep (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "train_step" args kwargs
+
+/-- Python's `train_step_from` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def trainStepFrom (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "train_step_from" args kwargs
+
+/-- Python's `train_steps` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def trainSteps (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "train_steps" args kwargs
+
+/-- Python's `transform` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def transform (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "transform" args kwargs
+
+/-- Python's `transformer_block` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def transformerBlock (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "transformer_block" args kwargs
+
+/-- Python's `transformer_decoder` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def transformerDecoder (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "transformer_decoder" args kwargs
+
+/-- Python's `transformer_decoder_layer` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def transformerDecoderLayer (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "transformer_decoder_layer" args kwargs
+
+/-- Python's `transformer_encoder` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def transformerEncoder (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "transformer_encoder" args kwargs
+
+/-- Python's `transformer_encoder_layer` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def transformerEncoderLayer (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "transformer_encoder_layer" args kwargs
+
+/-- Python's `transpose` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def transpose (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "transpose" args kwargs
+
+/-- Python's `trapezoid_scan` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def trapezoidScan (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "trapezoid_scan" args kwargs
+
+/-- Python's `tril` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def tril (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "tril" args kwargs
+
+/-- Python's `triu` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def triu (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "triu" args kwargs
+
+/-- Python's `two_point_correlation` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def twoPointCorrelation (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "two_point_correlation" args kwargs
+
+/-- Python's `uniform` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def uniform (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "uniform" args kwargs
+
+/-- Python's `unpin_weights` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def unpinWeights (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "unpin_weights" args kwargs
+
+/-- Python's `unscale_` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def unscale_ (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "unscale_" args kwargs
+
+/-- Python's `unsqueeze` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def unsqueeze (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "unsqueeze" args kwargs
+
+/-- Python's `update` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def update (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "update" args kwargs
+
+/-- Python's `upload` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def upload (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "upload" args kwargs
+
+/-- Python's `upsample` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def upsample (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "upsample" args kwargs
+
+/-- Python's `values` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def values (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "values" args kwargs
+
+/-- Python's `var` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def var (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "var" args kwargs
+
+/-- Python's `variogram` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def variogram (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "variogram" args kwargs
+
+/-- Python's `vendor_used` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def vendorUsed (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "vendor_used" args kwargs
+
+/-- Python's `vjp` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def vjp (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "vjp" args kwargs
+
+/-- Python's `vjp_if` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def vjpIf (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "vjp_if" args kwargs
+
+/-- Python's `vjp_while` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def vjpWhile (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "vjp_while" args kwargs
+
+/-- Python's `where` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def where_ (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "where" args kwargs
+
+/-- Python's `while_loop` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def whileLoop (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "while_loop" args kwargs
+
+/-- Python's `write_ranks` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def writeRanks (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "write_ranks" args kwargs
+
+/-- Python's `write_tokenizer_json` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def writeTokenizerJson (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "write_tokenizer_json" args kwargs
+
+/-- Python's `zero_grad` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def zeroGrad (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "zero_grad" args kwargs
+
+/-- Python's `zero_pad1d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def zeroPad1d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "zero_pad1d" args kwargs
+
+/-- Python's `zero_pad2d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def zeroPad2d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "zero_pad2d" args kwargs
+
+/-- Python's `zinb_log_prob` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def zinbLogProb (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "zinb_log_prob" args kwargs
+
+end SessionEstimator
+
 end Mojolearn

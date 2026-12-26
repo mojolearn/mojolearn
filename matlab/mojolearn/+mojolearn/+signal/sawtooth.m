@@ -2,7 +2,7 @@ function varargout = sawtooth(varargin)
 %SAWTOOTH  A sawtooth or triangle wave of period 2 pi (scipy.signal.sawtooth): it rises from -1 to 1 over the share width of the period and falls back over the rest. width is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: sawtooth([0, 3.141592653589793]) is [-1, 0].
 %   [y] = mojolearn.signal.sawtooth(t, width, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     t: an array (F64). The times, an array of any shape.
+%     t: an array (F32/F64). The times, an array of any shape.
 %     width: The share of the period that rises, in [0, 1]; 0.5 is a triangle wave (float, default 1.0).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: y

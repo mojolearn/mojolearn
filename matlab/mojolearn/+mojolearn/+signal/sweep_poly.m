@@ -2,7 +2,7 @@ function varargout = sweep_poly(varargin)
 %SWEEP_POLY  A cosine whose frequency at time t is the polynomial poly(t), highest power first (scipy.signal.sweep_poly). The phase is reduced in turns before the cosine, so a late sample keeps its digits. float64, the same bits on every device. Example: sweep_poly([0, 1], [1, 0]) is [1, -1].
 %   [y] = mojolearn.signal.sweep_poly(t, poly, phi, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     t: an array (F64). The times, an array of any shape.
+%     t: an array (F32/F64). The times, an array of any shape.
 %     poly: The frequency's coefficients, highest power first (int|float|list|tuple|array, required).
 %     phi: The phase at time 0, in degrees (float, default 0.0).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

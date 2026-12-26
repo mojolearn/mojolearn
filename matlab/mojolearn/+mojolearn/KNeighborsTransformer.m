@@ -83,9 +83,9 @@ classdef KNeighborsTransformer < mojolearn.Model
             %   n_neighbors: Neighbors per query; None uses the constructor's `n_neighbors` (int|None, default null).
             %   mode: 'connectivity' stores 1.0 for every neighbor, 'distance' its distance (str, default
             %     "connectivity").
-            %   Returns indptr: Row starts of the CSR graph (n_queries + 1 values).
-            %   Returns indices: Column (fitted row) indices of the stored entries, nearest first.
             %   Returns data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+            %   Returns indices: Column (fitted row) indices of the stored entries, nearest first.
+            %   Returns indptr: Row starts of the CSR graph (n_queries + 1 values).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('kneighbors_graph', varargin{:});
         end
 

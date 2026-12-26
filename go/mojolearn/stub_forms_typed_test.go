@@ -65,6 +65,89 @@ func typedFaults(record string, expect []typedLine) []string {
 	return faults
 }
 
+func TestAnEstimatorInASession(t *testing.T) {
+	s, err := NewSession(SessionParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Release()
+	id, err := s.Tensor(Vector([]float64{1, 2}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := s.TensorOf(id)
+	est, err := PCAIn(s, PCAParams{Copy: Some(false), SvdSolver: Some("covariance_eigh"), Tol: Some(0.5), NOversamples: Some(2)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := stubLast(t)
+	typedCheck(t, record, []typedLine{{"value function", []string{"kind=TEXT", "text=PCA"}}, {"value arguments", []string{"tcopy,b0", "tsvd_solver,tcovariance_eigh", "ttol,f0.5", "tn_oversamples,i2"}}})
+	for _, name := range []string{"n_components", "whiten", "iterated_power", "power_iteration_normalizer", "random_state", "numeric_mode", "device", "devices"} {
+		if strings.Contains(record, "t"+name+",") {
+			t.Errorf("%s is not given, and was sent", name)
+		}
+	}
+	if _, err := est.Fit(x); err != nil || est.Tensor.ID != 12 {
+		t.Fatalf("Fit: %v %v", est, err)
+	}
+	typedCheck(t, stubLast(t), []typedLine{{"value function", []string{"kind=TEXT", "text=PCA.fit"}}, {"value positional", []string{"#11,#1"}}})
+	if got, err := est.Transform(x); err != nil || len(got) != 1 || got[0].Array.(SessionTensor).ID != 13 {
+		t.Fatalf("est.Transform(x): %v %v", got, err)
+	}
+	typedCheck(t, stubLast(t), []typedLine{{"value function", []string{"kind=TEXT", "text=PCA.transform"}}, {"value positional", []string{"#12,#1"}}})
+	if got, err := est.FitTransform(x); err != nil || len(got) != 1 || got[0].Array.(SessionTensor).ID != 14 {
+		t.Fatalf("est.FitTransform(x): %v %v", got, err)
+	}
+	typedCheck(t, stubLast(t), []typedLine{{"value function", []string{"kind=TEXT", "text=PCA.fit_transform"}}, {"value positional", []string{"#12,#1"}}})
+	if got, err := est.Attribute("components_"); err != nil || len(got) != 1 || got[0].Array.(SessionTensor).ID != 16 {
+		t.Fatalf("est.Attribute(components_): %v %v", got, err)
+	}
+	typedCheck(t, stubLast(t), []typedLine{{"value function", []string{"kind=TEXT", "text=PCA.components_"}}, {"value positional", []string{"#15"}}})
+	if _, err := est.Predict(x); err == nil || !strings.Contains(err.Error(), "'PCA' object has no attribute 'predict'") {
+		t.Errorf("a member it has not: %v", err)
+	}
+	// PLANTED: a call that lost its keywords does not pass the check above
+	if _, err := PCAIn(s, PCAParams{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(typedFaults(stubLast(t), []typedLine{{"value function", []string{"kind=TEXT", "text=PCA"}}, {"value arguments", []string{"tcopy,b0", "tsvd_solver,tcovariance_eigh", "ttol,f0.5", "tn_oversamples,i2"}}})) == 0 {
+		t.Error("a lost keyword is not caught")
+	}
+}
+
+func TestAnArrayOfTheCallersInASession(t *testing.T) {
+	s, err := NewSession(SessionParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Release()
+	if _, err := Median(Vector([]float64{1.0, 2.0, 3.0}), InSession(s)); err != nil {
+		t.Fatal(err)
+	}
+	typedCheck(t, stubLast(t), []typedLine{{"value function", []string{"text=median"}}, {"value arguments", []string{"ta,A0"}}, {"array", []string{"rank=1", "shape=3", "sum=6"}}})
+}
+
+func TestSeveralOutputsInASession(t *testing.T) {
+	s, err := NewSession(SessionParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Release()
+	got, err := StatsTtest1samp(s.TensorOf(1), s.TensorOf(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].Name != "statistic" || got[0].Array.(SessionTensor).ID != 21 {
+		t.Errorf("statistic: %v", got[0])
+	}
+	if got[1].Name != "pvalue" || got[1].Array.(SessionTensor).ID != 22 {
+		t.Errorf("pvalue: %v", got[1])
+	}
+	if got[2].Name != "df" || got[2].Array.(SessionTensor).ID != 23 {
+		t.Errorf("df: %v", got[2])
+	}
+}
+
 func TestStubFormsTypedEntries(t *testing.T) {
 	cases := []struct {
 		name   string

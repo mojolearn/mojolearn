@@ -40,8 +40,8 @@ tfidf_vectorizer(..., input = "content", encoding = "utf-8", decode_error = "str
 \section{Methods}{
 \describe{
 \item{\code{fit()}}{Learn the vocabulary and the idf of `raw_documents`. Returns the vectorizer.}
-\item{\code{transform()}}{The TF-IDF matrix of `raw_documents` (CSR: indptr, indices, data, shape). Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The TF-IDF weights, of the type `dtype` names. \code{shape}: (rows, columns).}
-\item{\code{fit_transform()}}{fit, then the TF-IDF matrix of the same documents. Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The TF-IDF weights, of the type `dtype` names. \code{shape}: (rows, columns).}
+\item{\code{transform()}}{The TF-IDF matrix of `raw_documents` (CSR: indptr, indices, data, shape). Returns: \code{data}: The TF-IDF weights, of the type `dtype` names. \code{indices}: Columns, ascending within a row. \code{indptr}: Row starts. \code{shape}: (rows, columns).}
+\item{\code{fit_transform()}}{fit, then the TF-IDF matrix of the same documents. Returns: \code{data}: The TF-IDF weights, of the type `dtype` names. \code{indices}: Columns, ascending within a row. \code{indptr}: Row starts. \code{shape}: (rows, columns).}
 \item{\code{inverse_transform()}}{The terms of each row's nonzero entries of `X`, one list per row. Returns: \code{data}: Every term, back to back. \code{lengths}: Each term's byte count. \code{counts}: Each row's term count.}
 \item{\code{get_feature_names_out()}}{The features' names in column order, as a list of str. Arguments: \code{input_features}: Not used (default NULL). Returns: \code{data}: The names, back to back. \code{lengths}: Each name's byte count.}
 }

@@ -40,132 +40,626 @@ fn stub_forms_typed_entries() {
     let state = mojolearn::KMeans::builder().build().unwrap();
     mojolearn::functions::neighbors_graph(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).n_neighbors(2).method("ivf").set_op_mix_ratio(Value::Float(0.5)).call().unwrap_or_else(|e| panic!("neighbors_graph: {e}"));
     check("neighbors_graph", &record_last(), &[("function neighbors_graph", &[] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value n_neighbors", &["kind=INT", "integer=2"] as &[&str]), ("value method", &["kind=TEXT", "text=ivf"] as &[&str]), ("value set_op_mix_ratio", &["kind=FLOAT", "number=0.5"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::neighbors_graph(mojolearn::SessionTensor(x)).n_neighbors(2).method("ivf").set_op_mix_ratio(Value::Float(0.5)).call_in(&s).unwrap_or_else(|e| panic!("neighbors_graph: {e}"));
+        check("neighbors_graph in a session", &record_last(), &[("value function", &["kind=TEXT", "text=neighbors_graph"] as &[&str]), ("value arguments", &["tX,#1", "tn_neighbors,i2", "tmethod,tivf", "tset_op_mix_ratio,f0.5"] as &[&str])]);
+    }
     mojolearn::functions::quantile(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap()).overwrite_input(true).method("inverted_cdf").call().unwrap_or_else(|e| panic!("quantile: {e}"));
     check("quantile", &record_last(), &[("function quantile", &[] as &[&str]), ("array a", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array q", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("value overwrite_input", &["kind=BOOL", "number=1"] as &[&str]), ("value method", &["kind=TEXT", "text=inverted_cdf"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::quantile(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).overwrite_input(true).method("inverted_cdf").call_in(&s).unwrap_or_else(|e| panic!("quantile: {e}"));
+        check("quantile in a session", &record_last(), &[("value function", &["kind=TEXT", "text=quantile"] as &[&str]), ("value arguments", &["ta,#1", "tq,#1", "toverwrite_input,b1", "tmethod,tinverted_cdf"] as &[&str])]);
+    }
     mojolearn::functions::median(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap()).overwrite_input(true).call().unwrap_or_else(|e| panic!("median: {e}"));
     check("median", &record_last(), &[("function median", &[] as &[&str]), ("array a", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("value overwrite_input", &["kind=BOOL", "number=1"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::median(mojolearn::SessionTensor(x)).overwrite_input(true).call_in(&s).unwrap_or_else(|e| panic!("median: {e}"));
+        check("median in a session", &record_last(), &[("value function", &["kind=TEXT", "text=median"] as &[&str]), ("value arguments", &["ta,#1", "toverwrite_input,b1"] as &[&str])]);
+    }
     mojolearn::functions::cumsum(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap()).axis(Some(2)).dtype(Some("float32")).call().unwrap_or_else(|e| panic!("cumsum: {e}"));
     check("cumsum", &record_last(), &[("function cumsum", &[] as &[&str]), ("array a", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("value axis", &["kind=INT", "integer=2"] as &[&str]), ("value dtype", &["kind=TEXT", "text=float32"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cumsum(mojolearn::SessionTensor(x)).axis(Some(2)).dtype(Some("float32")).call_in(&s).unwrap_or_else(|e| panic!("cumsum: {e}"));
+        check("cumsum in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cumsum"] as &[&str]), ("value arguments", &["ta,#1", "taxis,i2", "tdtype,tfloat32"] as &[&str])]);
+    }
     mojolearn::functions::astro::quaternion_multiply(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap()).scalar_first(true).call().unwrap_or_else(|e| panic!("astro.quaternion_multiply: {e}"));
     check("astro.quaternion_multiply", &record_last(), &[("function astro.quaternion_multiply", &[] as &[&str]), ("array p", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array q", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("value scalar_first", &["kind=BOOL", "number=1"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::astro::quaternion_multiply(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).scalar_first(true).call_in(&s).unwrap_or_else(|e| panic!("astro.quaternion_multiply: {e}"));
+        check("astro.quaternion_multiply in a session", &record_last(), &[("value function", &["kind=TEXT", "text=astro.quaternion_multiply"] as &[&str]), ("value arguments", &["tp,#1", "tq,#1", "tscalar_first,b1"] as &[&str])]);
+    }
     mojolearn::functions::astro::quaternion_slerp(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap()).scalar_first(true).call().unwrap_or_else(|e| panic!("astro.quaternion_slerp: {e}"));
     check("astro.quaternion_slerp", &record_last(), &[("function astro.quaternion_slerp", &[] as &[&str]), ("array q0", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array q1", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array t", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("value scalar_first", &["kind=BOOL", "number=1"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::astro::quaternion_slerp(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).scalar_first(true).call_in(&s).unwrap_or_else(|e| panic!("astro.quaternion_slerp: {e}"));
+        check("astro.quaternion_slerp in a session", &record_last(), &[("value function", &["kind=TEXT", "text=astro.quaternion_slerp"] as &[&str]), ("value arguments", &["tq0,#1", "tq1,#1", "tt,#1", "tscalar_first,b1"] as &[&str])]);
+    }
     mojolearn::functions::astro::quaternion_to_euler(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), "a").degrees(true).call().unwrap_or_else(|e| panic!("astro.quaternion_to_euler: {e}"));
     check("astro.quaternion_to_euler", &record_last(), &[("function astro.quaternion_to_euler", &[] as &[&str]), ("array q", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("value seq", &["kind=TEXT", "text=a"] as &[&str]), ("value degrees", &["kind=BOOL", "number=1"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::astro::quaternion_to_euler(mojolearn::SessionTensor(x), "a").degrees(true).call_in(&s).unwrap_or_else(|e| panic!("astro.quaternion_to_euler: {e}"));
+        check("astro.quaternion_to_euler in a session", &record_last(), &[("value function", &["kind=TEXT", "text=astro.quaternion_to_euler"] as &[&str]), ("value arguments", &["tq,#1", "tseq,ta", "tdegrees,b1"] as &[&str])]);
+    }
     mojolearn::functions::astro::geodetic2ecef(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap()).deg(false).call().unwrap_or_else(|e| panic!("astro.geodetic2ecef: {e}"));
     check("astro.geodetic2ecef", &record_last(), &[("function astro.geodetic2ecef", &[] as &[&str]), ("array lat", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array lon", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array alt", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("value deg", &["kind=BOOL", "number=0"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::astro::geodetic2ecef(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).deg(false).call_in(&s).unwrap_or_else(|e| panic!("astro.geodetic2ecef: {e}"));
+        check("astro.geodetic2ecef in a session", &record_last(), &[("value function", &["kind=TEXT", "text=astro.geodetic2ecef"] as &[&str]), ("value arguments", &["tlat,#1", "tlon,#1", "talt,#1", "tdeg,b0"] as &[&str])]);
+    }
     mojolearn::functions::astro::eci_to_ecef(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap(), ArrayRef::new(&[31.0f64, 32.0, 33.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("astro.eci_to_ecef: {e}"));
     check("astro.eci_to_ecef", &record_last(), &[("function astro.eci_to_ecef", &[] as &[&str]), ("array x", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array y", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array z", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("array era", &["rank=1", "shape=3", "sum=96"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::astro::eci_to_ecef(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("astro.eci_to_ecef: {e}"));
+        check("astro.eci_to_ecef in a session", &record_last(), &[("value function", &["kind=TEXT", "text=astro.eci_to_ecef"] as &[&str]), ("value arguments", &["tx,#1", "ty,#1", "tz,#1", "tera,#1"] as &[&str])]);
+    }
     mojolearn::functions::astro::earth_rotation_angle(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("astro.earth_rotation_angle: {e}"));
     check("astro.earth_rotation_angle", &record_last(), &[("function astro.earth_rotation_angle", &[] as &[&str]), ("array jd_day", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array jd_fraction", &["rank=1", "shape=3", "sum=36"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::astro::earth_rotation_angle(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("astro.earth_rotation_angle: {e}"));
+        check("astro.earth_rotation_angle in a session", &record_last(), &[("value function", &["kind=TEXT", "text=astro.earth_rotation_angle"] as &[&str]), ("value arguments", &["tjd_day,#1", "tjd_fraction,#1"] as &[&str])]);
+    }
     mojolearn::functions::astro::haversine_distance(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap(), ArrayRef::new(&[31.0f64, 32.0, 33.0], &[3]).unwrap()).radius(0.5).deg(false).call().unwrap_or_else(|e| panic!("astro.haversine_distance: {e}"));
     check("astro.haversine_distance", &record_last(), &[("function astro.haversine_distance", &[] as &[&str]), ("array lat1", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array lon1", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array lat2", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("array lon2", &["rank=1", "shape=3", "sum=96"] as &[&str]), ("value radius", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value deg", &["kind=BOOL", "number=0"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::astro::haversine_distance(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).radius(0.5).deg(false).call_in(&s).unwrap_or_else(|e| panic!("astro.haversine_distance: {e}"));
+        check("astro.haversine_distance in a session", &record_last(), &[("value function", &["kind=TEXT", "text=astro.haversine_distance"] as &[&str]), ("value arguments", &["tlat1,#1", "tlon1,#1", "tlat2,#1", "tlon2,#1", "tradius,f0.5", "tdeg,b0"] as &[&str])]);
+    }
     mojolearn::functions::astro::vincenty_inverse(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap(), ArrayRef::new(&[31.0f64, 32.0, 33.0], &[3]).unwrap()).deg(false).tol(0.5).max_iter(2).call().unwrap_or_else(|e| panic!("astro.vincenty_inverse: {e}"));
     check("astro.vincenty_inverse", &record_last(), &[("function astro.vincenty_inverse", &[] as &[&str]), ("array lat1", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array lon1", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array lat2", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("array lon2", &["rank=1", "shape=3", "sum=96"] as &[&str]), ("value deg", &["kind=BOOL", "number=0"] as &[&str]), ("value tol", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value max_iter", &["kind=INT", "integer=2"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::astro::vincenty_inverse(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).deg(false).tol(0.5).max_iter(2).call_in(&s).unwrap_or_else(|e| panic!("astro.vincenty_inverse: {e}"));
+        check("astro.vincenty_inverse in a session", &record_last(), &[("value function", &["kind=TEXT", "text=astro.vincenty_inverse"] as &[&str]), ("value arguments", &["tlat1,#1", "tlon1,#1", "tlat2,#1", "tlon2,#1", "tdeg,b0", "ttol,f0.5", "tmax_iter,i2"] as &[&str])]);
+    }
     mojolearn::functions::astro::kepler_to_state(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap(), ArrayRef::new(&[31.0f64, 32.0, 33.0], &[3]).unwrap(), ArrayRef::new(&[41.0f64, 42.0, 43.0], &[3]).unwrap(), ArrayRef::new(&[51.0f64, 52.0, 53.0], &[3]).unwrap()).mu(0.5).deg(true).call().unwrap_or_else(|e| panic!("astro.kepler_to_state: {e}"));
     check("astro.kepler_to_state", &record_last(), &[("function astro.kepler_to_state", &[] as &[&str]), ("array a", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array ecc", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array inc", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("array raan", &["rank=1", "shape=3", "sum=96"] as &[&str]), ("array argp", &["rank=1", "shape=3", "sum=126"] as &[&str]), ("array nu", &["rank=1", "shape=3", "sum=156"] as &[&str]), ("value mu", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value deg", &["kind=BOOL", "number=1"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::astro::kepler_to_state(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).mu(0.5).deg(true).call_in(&s).unwrap_or_else(|e| panic!("astro.kepler_to_state: {e}"));
+        check("astro.kepler_to_state in a session", &record_last(), &[("value function", &["kind=TEXT", "text=astro.kepler_to_state"] as &[&str]), ("value arguments", &["ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tmu,f0.5", "tdeg,b1"] as &[&str])]);
+    }
     mojolearn::functions::astro::state_to_kepler(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap()).mu(0.5).deg(true).call().unwrap_or_else(|e| panic!("astro.state_to_kepler: {e}"));
     check("astro.state_to_kepler", &record_last(), &[("function astro.state_to_kepler", &[] as &[&str]), ("array r", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array v", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("value mu", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value deg", &["kind=BOOL", "number=1"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::astro::state_to_kepler(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).mu(0.5).deg(true).call_in(&s).unwrap_or_else(|e| panic!("astro.state_to_kepler: {e}"));
+        check("astro.state_to_kepler in a session", &record_last(), &[("value function", &["kind=TEXT", "text=astro.state_to_kepler"] as &[&str]), ("value arguments", &["tr,#1", "tv,#1", "tmu,f0.5", "tdeg,b1"] as &[&str])]);
+    }
     mojolearn::functions::astro::kepler_propagate(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap()).mu(0.5).newton_iterations(2).call().unwrap_or_else(|e| panic!("astro.kepler_propagate: {e}"));
     check("astro.kepler_propagate", &record_last(), &[("function astro.kepler_propagate", &[] as &[&str]), ("array r0", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array v0", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array t", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("value mu", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value newton_iterations", &["kind=INT", "integer=2"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::astro::kepler_propagate(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).mu(0.5).newton_iterations(2).call_in(&s).unwrap_or_else(|e| panic!("astro.kepler_propagate: {e}"));
+        check("astro.kepler_propagate in a session", &record_last(), &[("value function", &["kind=TEXT", "text=astro.kepler_propagate"] as &[&str]), ("value arguments", &["tr0,#1", "tv0,#1", "tt,#1", "tmu,f0.5", "tnewton_iterations,i2"] as &[&str])]);
+    }
     mojolearn::functions::astro::propagate_orbits(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap()).method("a").t0(0.5).max_steps(2).call().unwrap_or_else(|e| panic!("astro.propagate_orbits: {e}"));
     check("astro.propagate_orbits", &record_last(), &[("function astro.propagate_orbits", &[] as &[&str]), ("array r0", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array v0", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array t_eval", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("value method", &["kind=TEXT", "text=a"] as &[&str]), ("value t0", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value max_steps", &["kind=INT", "integer=2"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::astro::propagate_orbits(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).method("a").t0(0.5).max_steps(2).call_in(&s).unwrap_or_else(|e| panic!("astro.propagate_orbits: {e}"));
+        check("astro.propagate_orbits in a session", &record_last(), &[("value function", &["kind=TEXT", "text=astro.propagate_orbits"] as &[&str]), ("value arguments", &["tr0,#1", "tv0,#1", "tt_eval,#1", "tmethod,ta", "tt0,f0.5", "tmax_steps,i2"] as &[&str])]);
+    }
     mojolearn::functions::bayes::rhat(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap()).method("split").call().unwrap_or_else(|e| panic!("bayes.rhat: {e}"));
     check("bayes.rhat", &record_last(), &[("function bayes.rhat", &[] as &[&str]), ("array data", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("value method", &["kind=TEXT", "text=split"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::bayes::rhat(mojolearn::SessionTensor(x)).method("split").call_in(&s).unwrap_or_else(|e| panic!("bayes.rhat: {e}"));
+        check("bayes.rhat in a session", &record_last(), &[("value function", &["kind=TEXT", "text=bayes.rhat"] as &[&str]), ("value arguments", &["tdata,#1", "tmethod,tsplit"] as &[&str])]);
+    }
     mojolearn::functions::bayes::summary(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("bayes.summary: {e}"));
     check("bayes.summary", &record_last(), &[("function bayes.summary", &[] as &[&str]), ("array data", &["rank=1", "shape=3", "sum=6"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::bayes::summary(mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("bayes.summary: {e}"));
+        check("bayes.summary in a session", &record_last(), &[("value function", &["kind=TEXT", "text=bayes.summary"] as &[&str]), ("value arguments", &["tdata,#1"] as &[&str])]);
+    }
     mojolearn::functions::ecg::calc_rr(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).fs(Value::Float(0.5)).qrs_units("seconds").call().unwrap_or_else(|e| panic!("ecg.calc_rr: {e}"));
     check("ecg.calc_rr", &record_last(), &[("function ecg.calc_rr", &[] as &[&str]), ("array qrs_locs", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value fs", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value qrs_units", &["kind=TEXT", "text=seconds"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::ecg::calc_rr(mojolearn::SessionTensor(x)).fs(Value::Float(0.5)).qrs_units("seconds").call_in(&s).unwrap_or_else(|e| panic!("ecg.calc_rr: {e}"));
+        check("ecg.calc_rr in a session", &record_last(), &[("value function", &["kind=TEXT", "text=ecg.calc_rr"] as &[&str]), ("value arguments", &["tqrs_locs,#1", "tfs,f0.5", "tqrs_units,tseconds"] as &[&str])]);
+    }
     mojolearn::functions::ecg::calc_mean_hr(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).fs(Value::Float(0.5)).rr_units("seconds").call().unwrap_or_else(|e| panic!("ecg.calc_mean_hr: {e}"));
     check("ecg.calc_mean_hr", &record_last(), &[("function ecg.calc_mean_hr", &[] as &[&str]), ("array rr", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value fs", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value rr_units", &["kind=TEXT", "text=seconds"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::ecg::calc_mean_hr(mojolearn::SessionTensor(x)).fs(Value::Float(0.5)).rr_units("seconds").call_in(&s).unwrap_or_else(|e| panic!("ecg.calc_mean_hr: {e}"));
+        check("ecg.calc_mean_hr in a session", &record_last(), &[("value function", &["kind=TEXT", "text=ecg.calc_mean_hr"] as &[&str]), ("value arguments", &["trr,#1", "tfs,f0.5", "trr_units,tseconds"] as &[&str])]);
+    }
     mojolearn::functions::ecg::hrv_time_domain(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap(), Value::Float(0.5)).call().unwrap_or_else(|e| panic!("ecg.hrv_time_domain: {e}"));
     check("ecg.hrv_time_domain", &record_last(), &[("function ecg.hrv_time_domain", &[] as &[&str]), ("array qrs_locs", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value fs", &["kind=FLOAT", "number=0.5"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::ecg::hrv_time_domain(mojolearn::SessionTensor(x), Value::Float(0.5)).call_in(&s).unwrap_or_else(|e| panic!("ecg.hrv_time_domain: {e}"));
+        check("ecg.hrv_time_domain in a session", &record_last(), &[("value function", &["kind=TEXT", "text=ecg.hrv_time_domain"] as &[&str]), ("value arguments", &["tqrs_locs,#1", "tfs,f0.5"] as &[&str])]);
+    }
     mojolearn::functions::survival::proportional_hazard_test(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap(), ArrayRef::new(&[31.0f64, 32.0, 33.0], &[3]).unwrap(), ArrayRef::new(&[41.0f64, 42.0, 43.0], &[3]).unwrap(), ArrayRef::new(&[51.0f64, 52.0, 53.0, 54.0], &[2, 2]).unwrap(), ArrayRef::new(&[61.0f64, 62.0, 63.0], &[3]).unwrap(), ArrayRef::new(&[71.0f64, 72.0, 73.0], &[3]).unwrap(), ArrayRef::new(&[81.0f64, 82.0, 83.0], &[3]).unwrap()).ties("breslow").weights(ArrayRef::new(&[91.0f64, 92.0, 93.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("survival.proportional_hazard_test: {e}"));
     check("survival.proportional_hazard_test", &record_last(), &[("function survival.proportional_hazard_test", &[] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("array start", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array stop", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("array event", &["rank=1", "shape=3", "sum=96"] as &[&str]), ("array params", &["rank=1", "shape=3", "sum=126"] as &[&str]), ("array variance_matrix", &["rank=2", "shape=2x2", "sum=210"] as &[&str]), ("array norm_mean", &["rank=1", "shape=3", "sum=186"] as &[&str]), ("array norm_std", &["rank=1", "shape=3", "sum=216"] as &[&str]), ("array standard_errors", &["rank=1", "shape=3", "sum=246"] as &[&str]), ("array weights", &["rank=1", "shape=3", "sum=276"] as &[&str]), ("value ties", &["kind=TEXT", "text=breslow"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::survival::proportional_hazard_test(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).ties("breslow").weights(mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("survival.proportional_hazard_test: {e}"));
+        check("survival.proportional_hazard_test in a session", &record_last(), &[("value function", &["kind=TEXT", "text=survival.proportional_hazard_test"] as &[&str]), ("value arguments", &["tX,#1", "tstart,#1", "tstop,#1", "tevent,#1", "tparams,#1", "tvariance_matrix,#1", "tnorm_mean,#1", "tnorm_std,#1", "tstandard_errors,#1", "tweights,#1", "tties,tbreslow"] as &[&str])]);
+    }
     mojolearn::functions::survival::survival_along_path(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap(), ArrayRef::new(&[31.0f64, 32.0, 33.0, 34.0], &[2, 2]).unwrap(), ArrayRef::new(&[41.0f64, 42.0, 43.0], &[3]).unwrap(), ArrayRef::new(&[51.0f64, 52.0, 53.0], &[3]).unwrap(), ArrayRef::new(&[61.0f64, 62.0, 63.0], &[3]).unwrap(), ArrayRef::new(&[71.0f64, 72.0, 73.0, 74.0], &[2, 2]).unwrap(), ArrayRef::new(&[81.0f64, 82.0, 83.0], &[3]).unwrap()).strata(ArrayRef::new(&[91.0f64, 92.0, 93.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("survival.survival_along_path: {e}"));
     check("survival.survival_along_path", &record_last(), &[("function survival.survival_along_path", &[] as &[&str]), ("array path_id", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array start", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array stop", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=130"] as &[&str]), ("array norm_mean", &["rank=1", "shape=3", "sum=126"] as &[&str]), ("array params", &["rank=1", "shape=3", "sum=156"] as &[&str]), ("array baseline_timeline", &["rank=1", "shape=3", "sum=186"] as &[&str]), ("array baseline_cumulative_hazard", &["rank=2", "shape=2x2", "sum=290"] as &[&str]), ("array times", &["rank=1", "shape=3", "sum=246"] as &[&str]), ("array strata", &["rank=1", "shape=3", "sum=276"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::survival::survival_along_path(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).strata(mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("survival.survival_along_path: {e}"));
+        check("survival.survival_along_path in a session", &record_last(), &[("value function", &["kind=TEXT", "text=survival.survival_along_path"] as &[&str]), ("value arguments", &["tpath_id,#1", "tstart,#1", "tstop,#1", "tX,#1", "tnorm_mean,#1", "tparams,#1", "tbaseline_timeline,#1", "tbaseline_cumulative_hazard,#1", "ttimes,#1", "tstrata,#1"] as &[&str])]);
+    }
     mojolearn::functions::survival::concordance_index_time_varying(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap(), ArrayRef::new(&[31.0f64, 32.0, 33.0], &[3]).unwrap()).strata(ArrayRef::new(&[41.0f64, 42.0, 43.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("survival.concordance_index_time_varying: {e}"));
     check("survival.concordance_index_time_varying", &record_last(), &[("function survival.concordance_index_time_varying", &[] as &[&str]), ("array start", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array stop", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array event", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("array predicted_scores", &["rank=1", "shape=3", "sum=96"] as &[&str]), ("array strata", &["rank=1", "shape=3", "sum=126"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::survival::concordance_index_time_varying(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).strata(mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("survival.concordance_index_time_varying: {e}"));
+        check("survival.concordance_index_time_varying in a session", &record_last(), &[("value function", &["kind=TEXT", "text=survival.concordance_index_time_varying"] as &[&str]), ("value arguments", &["tstart,#1", "tstop,#1", "tevent,#1", "tpredicted_scores,#1", "tstrata,#1"] as &[&str])]);
+    }
     mojolearn::functions::survival::cox_elastic_net_path(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap()).n_alphas(2).alpha_min_ratio(Value::Float(0.5)).normalize(true).ties("efron").event_observed(ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("survival.cox_elastic_net_path: {e}"));
     check("survival.cox_elastic_net_path", &record_last(), &[("function survival.cox_elastic_net_path", &[] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("array durations", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array event_observed", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("value n_alphas", &["kind=INT", "integer=2"] as &[&str]), ("value alpha_min_ratio", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value normalize", &["kind=BOOL", "number=1"] as &[&str]), ("value ties", &["kind=TEXT", "text=efron"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::survival::cox_elastic_net_path(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).n_alphas(2).alpha_min_ratio(Value::Float(0.5)).normalize(true).ties("efron").event_observed(mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("survival.cox_elastic_net_path: {e}"));
+        check("survival.cox_elastic_net_path in a session", &record_last(), &[("value function", &["kind=TEXT", "text=survival.cox_elastic_net_path"] as &[&str]), ("value arguments", &["tX,#1", "tdurations,#1", "tevent_observed,#1", "tn_alphas,i2", "talpha_min_ratio,f0.5", "tnormalize,b1", "tties,tefron"] as &[&str])]);
+    }
     mojolearn::functions::calibration::calibration_curve(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap()).n_bins(2).strategy("quantile").call().unwrap_or_else(|e| panic!("calibration.calibration_curve: {e}"));
     check("calibration.calibration_curve", &record_last(), &[("function calibration.calibration_curve", &[] as &[&str]), ("array y_true", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array y_prob", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("value n_bins", &["kind=INT", "integer=2"] as &[&str]), ("value strategy", &["kind=TEXT", "text=quantile"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::calibration::calibration_curve(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).n_bins(2).strategy("quantile").call_in(&s).unwrap_or_else(|e| panic!("calibration.calibration_curve: {e}"));
+        check("calibration.calibration_curve in a session", &record_last(), &[("value function", &["kind=TEXT", "text=calibration.calibration_curve"] as &[&str]), ("value arguments", &["ty_true,#1", "ty_prob,#1", "tn_bins,i2", "tstrategy,tquantile"] as &[&str])]);
+    }
     mojolearn::functions::causal::trim_propensity(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap()).method("bounds").call().unwrap_or_else(|e| panic!("causal.trim_propensity: {e}"));
     check("causal.trim_propensity", &record_last(), &[("function causal.trim_propensity", &[] as &[&str]), ("array propensity", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("value method", &["kind=TEXT", "text=bounds"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::causal::trim_propensity(mojolearn::SessionTensor(x)).method("bounds").call_in(&s).unwrap_or_else(|e| panic!("causal.trim_propensity: {e}"));
+        check("causal.trim_propensity in a session", &record_last(), &[("value function", &["kind=TEXT", "text=causal.trim_propensity"] as &[&str]), ("value arguments", &["tpropensity,#1", "tmethod,tbounds"] as &[&str])]);
+    }
     mojolearn::functions::causal::perfect_uplift_curve(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("causal.perfect_uplift_curve: {e}"));
     check("causal.perfect_uplift_curve", &record_last(), &[("function causal.perfect_uplift_curve", &[] as &[&str]), ("array y_true", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array treatment", &["rank=1", "shape=3", "sum=36"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::causal::perfect_uplift_curve(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("causal.perfect_uplift_curve: {e}"));
+        check("causal.perfect_uplift_curve in a session", &record_last(), &[("value function", &["kind=TEXT", "text=causal.perfect_uplift_curve"] as &[&str]), ("value arguments", &["ty_true,#1", "ttreatment,#1"] as &[&str])]);
+    }
     mojolearn::functions::causal::perfect_qini_curve(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap()).negative_effect(false).call().unwrap_or_else(|e| panic!("causal.perfect_qini_curve: {e}"));
     check("causal.perfect_qini_curve", &record_last(), &[("function causal.perfect_qini_curve", &[] as &[&str]), ("array y_true", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array treatment", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("value negative_effect", &["kind=BOOL", "number=0"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::causal::perfect_qini_curve(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).negative_effect(false).call_in(&s).unwrap_or_else(|e| panic!("causal.perfect_qini_curve: {e}"));
+        check("causal.perfect_qini_curve in a session", &record_last(), &[("value function", &["kind=TEXT", "text=causal.perfect_qini_curve"] as &[&str]), ("value arguments", &["ty_true,#1", "ttreatment,#1", "tnegative_effect,b0"] as &[&str])]);
+    }
     mojolearn::functions::causal::uplift_auc_score(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("causal.uplift_auc_score: {e}"));
     check("causal.uplift_auc_score", &record_last(), &[("function causal.uplift_auc_score", &[] as &[&str]), ("array y_true", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array uplift", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array treatment", &["rank=1", "shape=3", "sum=66"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::causal::uplift_auc_score(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("causal.uplift_auc_score: {e}"));
+        check("causal.uplift_auc_score in a session", &record_last(), &[("value function", &["kind=TEXT", "text=causal.uplift_auc_score"] as &[&str]), ("value arguments", &["ty_true,#1", "tuplift,#1", "ttreatment,#1"] as &[&str])]);
+    }
     mojolearn::functions::causal::qini_auc_score(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap()).negative_effect(false).call().unwrap_or_else(|e| panic!("causal.qini_auc_score: {e}"));
     check("causal.qini_auc_score", &record_last(), &[("function causal.qini_auc_score", &[] as &[&str]), ("array y_true", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array uplift", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array treatment", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("value negative_effect", &["kind=BOOL", "number=0"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::causal::qini_auc_score(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).negative_effect(false).call_in(&s).unwrap_or_else(|e| panic!("causal.qini_auc_score: {e}"));
+        check("causal.qini_auc_score in a session", &record_last(), &[("value function", &["kind=TEXT", "text=causal.qini_auc_score"] as &[&str]), ("value arguments", &["ty_true,#1", "tuplift,#1", "ttreatment,#1", "tnegative_effect,b0"] as &[&str])]);
+    }
     mojolearn::functions::chem::read_smiles(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).call().unwrap_or_else(|e| panic!("chem.read_smiles: {e}"));
     check("chem.read_smiles", &record_last(), &[("function chem.read_smiles", &[] as &[&str]), ("array smiles", &["rank=2", "shape=2x2", "sum=10"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::chem::read_smiles(mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("chem.read_smiles: {e}"));
+        check("chem.read_smiles in a session", &record_last(), &[("value function", &["kind=TEXT", "text=chem.read_smiles"] as &[&str]), ("value arguments", &["tsmiles,#1"] as &[&str])]);
+    }
     mojolearn::functions::cluster::k_means(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap(), 2).max_iter(2).tol(0.5).copy_x(false).algorithm("elkan").sample_weight(ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("cluster.k_means: {e}"));
     check("cluster.k_means", &record_last(), &[("function cluster.k_means", &[] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("array sample_weight", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("value n_clusters", &["kind=INT", "integer=2"] as &[&str]), ("value max_iter", &["kind=INT", "integer=2"] as &[&str]), ("value tol", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value copy_x", &["kind=BOOL", "number=0"] as &[&str]), ("value algorithm", &["kind=TEXT", "text=elkan"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cluster::k_means(mojolearn::SessionTensor(x), 2).max_iter(2).tol(0.5).copy_x(false).algorithm("elkan").sample_weight(mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("cluster.k_means: {e}"));
+        check("cluster.k_means in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cluster.k_means"] as &[&str]), ("value arguments", &["tX,#1", "tsample_weight,#1", "tn_clusters,i2", "tmax_iter,i2", "ttol,f0.5", "tcopy_x,b0", "talgorithm,telkan"] as &[&str])]);
+    }
     mojolearn::functions::cluster::dbscan(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).eps(0.25).min_samples(2).metric("euclidean").sample_weight(ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("cluster.dbscan: {e}"));
     check("cluster.dbscan", &record_last(), &[("function cluster.dbscan", &[] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("array sample_weight", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("value eps", &["kind=FLOAT", "number=0.25"] as &[&str]), ("value min_samples", &["kind=INT", "integer=2"] as &[&str]), ("value metric", &["kind=TEXT", "text=euclidean"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cluster::dbscan(mojolearn::SessionTensor(x)).eps(0.25).min_samples(2).metric("euclidean").sample_weight(mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("cluster.dbscan: {e}"));
+        check("cluster.dbscan in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cluster.dbscan"] as &[&str]), ("value arguments", &["tX,#1", "tsample_weight,#1", "teps,f0.25", "tmin_samples,i2", "tmetric,teuclidean"] as &[&str])]);
+    }
     mojolearn::functions::cluster::affinity_propagation(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).convergence_iter(2).damping(0.25).copy(false).call().unwrap_or_else(|e| panic!("cluster.affinity_propagation: {e}"));
     check("cluster.affinity_propagation", &record_last(), &[("function cluster.affinity_propagation", &[] as &[&str]), ("array S", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value convergence_iter", &["kind=INT", "integer=2"] as &[&str]), ("value damping", &["kind=FLOAT", "number=0.25"] as &[&str]), ("value copy", &["kind=BOOL", "number=0"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cluster::affinity_propagation(mojolearn::SessionTensor(x)).convergence_iter(2).damping(0.25).copy(false).call_in(&s).unwrap_or_else(|e| panic!("cluster.affinity_propagation: {e}"));
+        check("cluster.affinity_propagation in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cluster.affinity_propagation"] as &[&str]), ("value arguments", &["tS,#1", "tconvergence_iter,i2", "tdamping,f0.25", "tcopy,b0"] as &[&str])]);
+    }
     mojolearn::functions::cluster::mean_shift(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).bandwidth(Some(0.5)).bin_seeding(true).min_bin_freq(2).seeds(ArrayRef::new(&[11.0f64, 12.0, 13.0, 14.0], &[2, 2]).unwrap()).call().unwrap_or_else(|e| panic!("cluster.mean_shift: {e}"));
     check("cluster.mean_shift", &record_last(), &[("function cluster.mean_shift", &[] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("array seeds", &["rank=2", "shape=2x2", "sum=50"] as &[&str]), ("value bandwidth", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value bin_seeding", &["kind=BOOL", "number=1"] as &[&str]), ("value min_bin_freq", &["kind=INT", "integer=2"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cluster::mean_shift(mojolearn::SessionTensor(x)).bandwidth(Some(0.5)).bin_seeding(true).min_bin_freq(2).seeds(mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("cluster.mean_shift: {e}"));
+        check("cluster.mean_shift in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cluster.mean_shift"] as &[&str]), ("value arguments", &["tX,#1", "tseeds,#1", "tbandwidth,f0.5", "tbin_seeding,b1", "tmin_bin_freq,i2"] as &[&str])]);
+    }
     mojolearn::functions::cluster::spectral_clustering(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).n_clusters(2).eigen_solver(Some("arpack")).verbose(true).call().unwrap_or_else(|e| panic!("cluster.spectral_clustering: {e}"));
     check("cluster.spectral_clustering", &record_last(), &[("function cluster.spectral_clustering", &[] as &[&str]), ("array affinity", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value n_clusters", &["kind=INT", "integer=2"] as &[&str]), ("value eigen_solver", &["kind=TEXT", "text=arpack"] as &[&str]), ("value verbose", &["kind=BOOL", "number=1"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cluster::spectral_clustering(mojolearn::SessionTensor(x)).n_clusters(2).eigen_solver(Some("arpack")).verbose(true).call_in(&s).unwrap_or_else(|e| panic!("cluster.spectral_clustering: {e}"));
+        check("cluster.spectral_clustering in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cluster.spectral_clustering"] as &[&str]), ("value arguments", &["taffinity,#1", "tn_clusters,i2", "teigen_solver,tarpack", "tverbose,b1"] as &[&str])]);
+    }
     mojolearn::functions::cluster::compute_optics_graph(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap(), Value::Float(0.5), 0.5, "minkowski", 0.5, "auto", 2).n_jobs(Some(2)).call().unwrap_or_else(|e| panic!("cluster.compute_optics_graph: {e}"));
     check("cluster.compute_optics_graph", &record_last(), &[("function cluster.compute_optics_graph", &[] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value min_samples", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value max_eps", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value metric", &["kind=TEXT", "text=minkowski"] as &[&str]), ("value p", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value algorithm", &["kind=TEXT", "text=auto"] as &[&str]), ("value leaf_size", &["kind=INT", "integer=2"] as &[&str]), ("value n_jobs", &["kind=INT", "integer=2"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cluster::compute_optics_graph(mojolearn::SessionTensor(x), Value::Float(0.5), 0.5, "minkowski", 0.5, "auto", 2).n_jobs(Some(2)).call_in(&s).unwrap_or_else(|e| panic!("cluster.compute_optics_graph: {e}"));
+        check("cluster.compute_optics_graph in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cluster.compute_optics_graph"] as &[&str]), ("value arguments", &["tX,#1", "tmin_samples,f0.5", "tmax_eps,f0.5", "tmetric,tminkowski", "tp,f0.5", "talgorithm,tauto", "tleaf_size,i2", "tn_jobs,i2"] as &[&str])]);
+    }
     mojolearn::functions::cluster::ward_tree(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).n_clusters(Some(2)).return_distance(true).connectivity(ArrayRef::new(&[11.0f64, 12.0, 13.0, 14.0], &[2, 2]).unwrap()).call().unwrap_or_else(|e| panic!("cluster.ward_tree: {e}"));
     check("cluster.ward_tree", &record_last(), &[("function cluster.ward_tree", &[] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("array connectivity", &["rank=2", "shape=2x2", "sum=50"] as &[&str]), ("value n_clusters", &["kind=INT", "integer=2"] as &[&str]), ("value return_distance", &["kind=BOOL", "number=1"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cluster::ward_tree(mojolearn::SessionTensor(x)).n_clusters(Some(2)).return_distance(true).connectivity(mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("cluster.ward_tree: {e}"));
+        check("cluster.ward_tree in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cluster.ward_tree"] as &[&str]), ("value arguments", &["tX,#1", "tconnectivity,#1", "tn_clusters,i2", "treturn_distance,b1"] as &[&str])]);
+    }
     mojolearn::functions::cluster::linkage_tree(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).n_clusters(Some(2)).linkage("average").return_distance(true).connectivity(ArrayRef::new(&[11.0f64, 12.0, 13.0, 14.0], &[2, 2]).unwrap()).call().unwrap_or_else(|e| panic!("cluster.linkage_tree: {e}"));
     check("cluster.linkage_tree", &record_last(), &[("function cluster.linkage_tree", &[] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("array connectivity", &["rank=2", "shape=2x2", "sum=50"] as &[&str]), ("value n_clusters", &["kind=INT", "integer=2"] as &[&str]), ("value linkage", &["kind=TEXT", "text=average"] as &[&str]), ("value return_distance", &["kind=BOOL", "number=1"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cluster::linkage_tree(mojolearn::SessionTensor(x)).n_clusters(Some(2)).linkage("average").return_distance(true).connectivity(mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("cluster.linkage_tree: {e}"));
+        check("cluster.linkage_tree in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cluster.linkage_tree"] as &[&str]), ("value arguments", &["tX,#1", "tconnectivity,#1", "tn_clusters,i2", "tlinkage,taverage", "treturn_distance,b1"] as &[&str])]);
+    }
     mojolearn::functions::cluster::kmeans_plusplus(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap(), 2).n_local_trials(Some(2)).sample_weight(ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("cluster.kmeans_plusplus: {e}"));
     check("cluster.kmeans_plusplus", &record_last(), &[("function cluster.kmeans_plusplus", &[] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("array sample_weight", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("value n_clusters", &["kind=INT", "integer=2"] as &[&str]), ("value n_local_trials", &["kind=INT", "integer=2"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cluster::kmeans_plusplus(mojolearn::SessionTensor(x), 2).n_local_trials(Some(2)).sample_weight(mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("cluster.kmeans_plusplus: {e}"));
+        check("cluster.kmeans_plusplus in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cluster.kmeans_plusplus"] as &[&str]), ("value arguments", &["tX,#1", "tsample_weight,#1", "tn_clusters,i2", "tn_local_trials,i2"] as &[&str])]);
+    }
     mojolearn::functions::cluster::estimate_bandwidth(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).quantile(0.5).n_samples(Some(2)).call().unwrap_or_else(|e| panic!("cluster.estimate_bandwidth: {e}"));
     check("cluster.estimate_bandwidth", &record_last(), &[("function cluster.estimate_bandwidth", &[] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value quantile", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value n_samples", &["kind=INT", "integer=2"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cluster::estimate_bandwidth(mojolearn::SessionTensor(x)).quantile(0.5).n_samples(Some(2)).call_in(&s).unwrap_or_else(|e| panic!("cluster.estimate_bandwidth: {e}"));
+        check("cluster.estimate_bandwidth in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cluster.estimate_bandwidth"] as &[&str]), ("value arguments", &["tX,#1", "tquantile,f0.5", "tn_samples,i2"] as &[&str])]);
+    }
     mojolearn::functions::cluster::get_bin_seeds(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap(), 0.5).min_bin_freq(2).call().unwrap_or_else(|e| panic!("cluster.get_bin_seeds: {e}"));
     check("cluster.get_bin_seeds", &record_last(), &[("function cluster.get_bin_seeds", &[] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value bin_size", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value min_bin_freq", &["kind=INT", "integer=2"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cluster::get_bin_seeds(mojolearn::SessionTensor(x), 0.5).min_bin_freq(2).call_in(&s).unwrap_or_else(|e| panic!("cluster.get_bin_seeds: {e}"));
+        check("cluster.get_bin_seeds in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cluster.get_bin_seeds"] as &[&str]), ("value arguments", &["tX,#1", "tbin_size,f0.5", "tmin_bin_freq,i2"] as &[&str])]);
+    }
     mojolearn::functions::cluster::cluster_optics_dbscan(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap(), 0.5).call().unwrap_or_else(|e| panic!("cluster.cluster_optics_dbscan: {e}"));
     check("cluster.cluster_optics_dbscan", &record_last(), &[("function cluster.cluster_optics_dbscan", &[] as &[&str]), ("array reachability", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array core_distances", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array ordering", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("value eps", &["kind=FLOAT", "number=0.5"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cluster::cluster_optics_dbscan(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), 0.5).call_in(&s).unwrap_or_else(|e| panic!("cluster.cluster_optics_dbscan: {e}"));
+        check("cluster.cluster_optics_dbscan in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cluster.cluster_optics_dbscan"] as &[&str]), ("value arguments", &["treachability,#1", "tcore_distances,#1", "tordering,#1", "teps,f0.5"] as &[&str])]);
+    }
     mojolearn::functions::cluster::cluster_optics_xi(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap(), Value::Float(0.5)).min_cluster_size(Value::Float(0.5)).predecessor_correction(false).call().unwrap_or_else(|e| panic!("cluster.cluster_optics_xi: {e}"));
     check("cluster.cluster_optics_xi", &record_last(), &[("function cluster.cluster_optics_xi", &[] as &[&str]), ("array reachability", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array predecessor", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array ordering", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("value min_samples", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value min_cluster_size", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value predecessor_correction", &["kind=BOOL", "number=0"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cluster::cluster_optics_xi(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), Value::Float(0.5)).min_cluster_size(Value::Float(0.5)).predecessor_correction(false).call_in(&s).unwrap_or_else(|e| panic!("cluster.cluster_optics_xi: {e}"));
+        check("cluster.cluster_optics_xi in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cluster.cluster_optics_xi"] as &[&str]), ("value arguments", &["treachability,#1", "tpredecessor,#1", "tordering,#1", "tmin_samples,f0.5", "tmin_cluster_size,f0.5", "tpredecessor_correction,b0"] as &[&str])]);
+    }
     mojolearn::functions::cluster::vq::whiten(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("cluster.vq.whiten: {e}"));
     check("cluster.vq.whiten", &record_last(), &[("function cluster.vq.whiten", &[] as &[&str]), ("array obs", &["rank=1", "shape=3", "sum=6"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cluster::vq::whiten(mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("cluster.vq.whiten: {e}"));
+        check("cluster.vq.whiten in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cluster.vq.whiten"] as &[&str]), ("value arguments", &["tobs,#1"] as &[&str])]);
+    }
     mojolearn::functions::conformal::split_conformal_interval(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap()).conformity_score("residual_normalized").allow_infinite_bounds(true).sigma(ArrayRef::new(&[31.0f64, 32.0, 33.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("conformal.split_conformal_interval: {e}"));
     check("conformal.split_conformal_interval", &record_last(), &[("function conformal.split_conformal_interval", &[] as &[&str]), ("array y_pred", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array y_conformalize", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array y_pred_conformalize", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("array sigma", &["rank=1", "shape=3", "sum=96"] as &[&str]), ("value conformity_score", &["kind=TEXT", "text=residual_normalized"] as &[&str]), ("value allow_infinite_bounds", &["kind=BOOL", "number=1"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::conformal::split_conformal_interval(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).conformity_score("residual_normalized").allow_infinite_bounds(true).sigma(mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("conformal.split_conformal_interval: {e}"));
+        check("conformal.split_conformal_interval in a session", &record_last(), &[("value function", &["kind=TEXT", "text=conformal.split_conformal_interval"] as &[&str]), ("value arguments", &["ty_pred,#1", "ty_conformalize,#1", "ty_pred_conformalize,#1", "tsigma,#1", "tconformity_score,tresidual_normalized", "tallow_infinite_bounds,b1"] as &[&str])]);
+    }
     mojolearn::functions::conformal::split_conformal_set(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0, 24.0], &[2, 2]).unwrap()).conformity_score("aps").k_reg(Some(2)).lambda_reg(Value::Float(0.5)).call().unwrap_or_else(|e| panic!("conformal.split_conformal_set: {e}"));
     check("conformal.split_conformal_set", &record_last(), &[("function conformal.split_conformal_set", &[] as &[&str]), ("array y_pred_proba", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("array y_conformalize", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array y_pred_proba_conformalize", &["rank=2", "shape=2x2", "sum=90"] as &[&str]), ("value conformity_score", &["kind=TEXT", "text=aps"] as &[&str]), ("value k_reg", &["kind=INT", "integer=2"] as &[&str]), ("value lambda_reg", &["kind=FLOAT", "number=0.5"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::conformal::split_conformal_set(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).conformity_score("aps").k_reg(Some(2)).lambda_reg(Value::Float(0.5)).call_in(&s).unwrap_or_else(|e| panic!("conformal.split_conformal_set: {e}"));
+        check("conformal.split_conformal_set in a session", &record_last(), &[("value function", &["kind=TEXT", "text=conformal.split_conformal_set"] as &[&str]), ("value arguments", &["ty_pred_proba,#1", "ty_conformalize,#1", "ty_pred_proba_conformalize,#1", "tconformity_score,taps", "tk_reg,i2", "tlambda_reg,f0.5"] as &[&str])]);
+    }
     mojolearn::functions::conformal::conformal_folds(2).n_splits(2).call().unwrap_or_else(|e| panic!("conformal.conformal_folds: {e}"));
     check("conformal.conformal_folds", &record_last(), &[("function conformal.conformal_folds", &[] as &[&str]), ("value n_samples", &["kind=INT", "integer=2"] as &[&str]), ("value n_splits", &["kind=INT", "integer=2"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::conformal::conformal_folds(2).n_splits(2).call_in(&s).unwrap_or_else(|e| panic!("conformal.conformal_folds: {e}"));
+        check("conformal.conformal_folds in a session", &record_last(), &[("value function", &["kind=TEXT", "text=conformal.conformal_folds"] as &[&str]), ("value arguments", &["tn_samples,i2", "tn_splits,i2"] as &[&str])]);
+    }
     mojolearn::functions::conformal::adaptive_conformal_interval(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap()).gamma(Value::Float(0.5)).window(Some(2)).call().unwrap_or_else(|e| panic!("conformal.adaptive_conformal_interval: {e}"));
     check("conformal.adaptive_conformal_interval", &record_last(), &[("function conformal.adaptive_conformal_interval", &[] as &[&str]), ("array y_true", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array y_pred", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("value gamma", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value window", &["kind=INT", "integer=2"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::conformal::adaptive_conformal_interval(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).gamma(Value::Float(0.5)).window(Some(2)).call_in(&s).unwrap_or_else(|e| panic!("conformal.adaptive_conformal_interval: {e}"));
+        check("conformal.adaptive_conformal_interval in a session", &record_last(), &[("value function", &["kind=TEXT", "text=conformal.adaptive_conformal_interval"] as &[&str]), ("value arguments", &["ty_true,#1", "ty_pred,#1", "tgamma,f0.5", "twindow,i2"] as &[&str])]);
+    }
     mojolearn::functions::covariance::shrunk_covariance(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).shrinkage(0.5).call().unwrap_or_else(|e| panic!("covariance.shrunk_covariance: {e}"));
     check("covariance.shrunk_covariance", &record_last(), &[("function covariance.shrunk_covariance", &[] as &[&str]), ("array emp_cov", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value shrinkage", &["kind=FLOAT", "number=0.5"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::covariance::shrunk_covariance(mojolearn::SessionTensor(x)).shrinkage(0.5).call_in(&s).unwrap_or_else(|e| panic!("covariance.shrunk_covariance: {e}"));
+        check("covariance.shrunk_covariance in a session", &record_last(), &[("value function", &["kind=TEXT", "text=covariance.shrunk_covariance"] as &[&str]), ("value arguments", &["temp_cov,#1", "tshrinkage,f0.5"] as &[&str])]);
+    }
     mojolearn::functions::covariance::ledoit_wolf(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).assume_centered(true).block_size(2).call().unwrap_or_else(|e| panic!("covariance.ledoit_wolf: {e}"));
     check("covariance.ledoit_wolf", &record_last(), &[("function covariance.ledoit_wolf", &[] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value assume_centered", &["kind=BOOL", "number=1"] as &[&str]), ("value block_size", &["kind=INT", "integer=2"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::covariance::ledoit_wolf(mojolearn::SessionTensor(x)).assume_centered(true).block_size(2).call_in(&s).unwrap_or_else(|e| panic!("covariance.ledoit_wolf: {e}"));
+        check("covariance.ledoit_wolf in a session", &record_last(), &[("value function", &["kind=TEXT", "text=covariance.ledoit_wolf"] as &[&str]), ("value arguments", &["tX,#1", "tassume_centered,b1", "tblock_size,i2"] as &[&str])]);
+    }
     mojolearn::functions::covariance::ledoit_wolf_shrinkage(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).assume_centered(true).block_size(2).call().unwrap_or_else(|e| panic!("covariance.ledoit_wolf_shrinkage: {e}"));
     check("covariance.ledoit_wolf_shrinkage", &record_last(), &[("function covariance.ledoit_wolf_shrinkage", &[] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value assume_centered", &["kind=BOOL", "number=1"] as &[&str]), ("value block_size", &["kind=INT", "integer=2"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::covariance::ledoit_wolf_shrinkage(mojolearn::SessionTensor(x)).assume_centered(true).block_size(2).call_in(&s).unwrap_or_else(|e| panic!("covariance.ledoit_wolf_shrinkage: {e}"));
+        check("covariance.ledoit_wolf_shrinkage in a session", &record_last(), &[("value function", &["kind=TEXT", "text=covariance.ledoit_wolf_shrinkage"] as &[&str]), ("value arguments", &["tX,#1", "tassume_centered,b1", "tblock_size,i2"] as &[&str])]);
+    }
     mojolearn::functions::covariance::oas(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).assume_centered(true).call().unwrap_or_else(|e| panic!("covariance.oas: {e}"));
     check("covariance.oas", &record_last(), &[("function covariance.oas", &[] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value assume_centered", &["kind=BOOL", "number=1"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::covariance::oas(mojolearn::SessionTensor(x)).assume_centered(true).call_in(&s).unwrap_or_else(|e| panic!("covariance.oas: {e}"));
+        check("covariance.oas in a session", &record_last(), &[("value function", &["kind=TEXT", "text=covariance.oas"] as &[&str]), ("value arguments", &["tX,#1", "tassume_centered,b1"] as &[&str])]);
+    }
     mojolearn::functions::covariance::log_likelihood(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0, 14.0], &[2, 2]).unwrap()).call().unwrap_or_else(|e| panic!("covariance.log_likelihood: {e}"));
     check("covariance.log_likelihood", &record_last(), &[("function covariance.log_likelihood", &[] as &[&str]), ("array emp_cov", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("array precision", &["rank=2", "shape=2x2", "sum=50"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::covariance::log_likelihood(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("covariance.log_likelihood: {e}"));
+        check("covariance.log_likelihood in a session", &record_last(), &[("value function", &["kind=TEXT", "text=covariance.log_likelihood"] as &[&str]), ("value arguments", &["temp_cov,#1", "tprecision,#1"] as &[&str])]);
+    }
     mojolearn::functions::covariance::graphical_lasso(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap(), 0.5).tol(0.5).max_iter(2).return_costs(true).call().unwrap_or_else(|e| panic!("covariance.graphical_lasso: {e}"));
     check("covariance.graphical_lasso", &record_last(), &[("function covariance.graphical_lasso", &[] as &[&str]), ("array emp_cov", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value alpha", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value tol", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value max_iter", &["kind=INT", "integer=2"] as &[&str]), ("value return_costs", &["kind=BOOL", "number=1"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::covariance::graphical_lasso(mojolearn::SessionTensor(x), 0.5).tol(0.5).max_iter(2).return_costs(true).call_in(&s).unwrap_or_else(|e| panic!("covariance.graphical_lasso: {e}"));
+        check("covariance.graphical_lasso in a session", &record_last(), &[("value function", &["kind=TEXT", "text=covariance.graphical_lasso"] as &[&str]), ("value arguments", &["temp_cov,#1", "talpha,f0.5", "ttol,f0.5", "tmax_iter,i2", "treturn_costs,b1"] as &[&str])]);
+    }
     mojolearn::functions::covariance::fast_mcd(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).support_fraction(Some(0.5)).call().unwrap_or_else(|e| panic!("covariance.fast_mcd: {e}"));
     check("covariance.fast_mcd", &record_last(), &[("function covariance.fast_mcd", &[] as &[&str]), ("array X", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value support_fraction", &["kind=FLOAT", "number=0.5"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::covariance::fast_mcd(mojolearn::SessionTensor(x)).support_fraction(Some(0.5)).call_in(&s).unwrap_or_else(|e| panic!("covariance.fast_mcd: {e}"));
+        check("covariance.fast_mcd in a session", &record_last(), &[("value function", &["kind=TEXT", "text=covariance.fast_mcd"] as &[&str]), ("value arguments", &["tX,#1", "tsupport_fraction,f0.5"] as &[&str])]);
+    }
     mojolearn::functions::cross_vendor::ordered_fold().prefix(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("cross_vendor.ordered_fold: {e}"));
     check("cross_vendor.ordered_fold", &record_last(), &[("function cross_vendor.ordered_fold", &[] as &[&str]), ("array prefix", &["rank=1", "shape=3", "sum=6"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cross_vendor::ordered_fold().prefix(mojolearn::SessionTensor(x)).call_in(&s).unwrap_or_else(|e| panic!("cross_vendor.ordered_fold: {e}"));
+        check("cross_vendor.ordered_fold in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cross_vendor.ordered_fold"] as &[&str]), ("value arguments", &["tprefix,#1"] as &[&str])]);
+    }
     mojolearn::functions::cross_vendor::state_hash().call().unwrap_or_else(|e| panic!("cross_vendor.state_hash: {e}"));
     check("cross_vendor.state_hash", &record_last(), &[("function cross_vendor.state_hash", &[] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::cross_vendor::state_hash().call_in(&s).unwrap_or_else(|e| panic!("cross_vendor.state_hash: {e}"));
+        check("cross_vendor.state_hash in a session", &record_last(), &[("value function", &["kind=TEXT", "text=cross_vendor.state_hash"] as &[&str]), ("value arguments", &[] as &[&str])]);
+    }
     mojolearn::functions::sparse::csgraph::connected_components(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).connection("strong").call().unwrap_or_else(|e| panic!("sparse.csgraph.connected_components: {e}"));
     check("sparse.csgraph.connected_components", &record_last(), &[("function sparse.csgraph.connected_components", &[] as &[&str]), ("array csgraph", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value connection", &["kind=TEXT", "text=strong"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::sparse::csgraph::connected_components(mojolearn::SessionTensor(x)).connection("strong").call_in(&s).unwrap_or_else(|e| panic!("sparse.csgraph.connected_components: {e}"));
+        check("sparse.csgraph.connected_components in a session", &record_last(), &[("value function", &["kind=TEXT", "text=sparse.csgraph.connected_components"] as &[&str]), ("value arguments", &["tcsgraph,#1", "tconnection,tstrong"] as &[&str])]);
+    }
     mojolearn::functions::sparse::csgraph::breadth_first_tree(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap(), 2).directed(false).call().unwrap_or_else(|e| panic!("sparse.csgraph.breadth_first_tree: {e}"));
     check("sparse.csgraph.breadth_first_tree", &record_last(), &[("function sparse.csgraph.breadth_first_tree", &[] as &[&str]), ("array csgraph", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value i_start", &["kind=INT", "integer=2"] as &[&str]), ("value directed", &["kind=BOOL", "number=0"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::sparse::csgraph::breadth_first_tree(mojolearn::SessionTensor(x), 2).directed(false).call_in(&s).unwrap_or_else(|e| panic!("sparse.csgraph.breadth_first_tree: {e}"));
+        check("sparse.csgraph.breadth_first_tree in a session", &record_last(), &[("value function", &["kind=TEXT", "text=sparse.csgraph.breadth_first_tree"] as &[&str]), ("value arguments", &["tcsgraph,#1", "ti_start,i2", "tdirected,b0"] as &[&str])]);
+    }
     mojolearn::functions::sparse::csgraph::construct_dist_matrix(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0, 14.0], &[2, 2]).unwrap()).directed(false).null_value(0.5).call().unwrap_or_else(|e| panic!("sparse.csgraph.construct_dist_matrix: {e}"));
     check("sparse.csgraph.construct_dist_matrix", &record_last(), &[("function sparse.csgraph.construct_dist_matrix", &[] as &[&str]), ("array graph", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("array predecessors", &["rank=2", "shape=2x2", "sum=50"] as &[&str]), ("value directed", &["kind=BOOL", "number=0"] as &[&str]), ("value null_value", &["kind=FLOAT", "number=0.5"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::sparse::csgraph::construct_dist_matrix(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).directed(false).null_value(0.5).call_in(&s).unwrap_or_else(|e| panic!("sparse.csgraph.construct_dist_matrix: {e}"));
+        check("sparse.csgraph.construct_dist_matrix in a session", &record_last(), &[("value function", &["kind=TEXT", "text=sparse.csgraph.construct_dist_matrix"] as &[&str]), ("value arguments", &["tgraph,#1", "tpredecessors,#1", "tdirected,b0", "tnull_value,f0.5"] as &[&str])]);
+    }
     mojolearn::functions::sparse::csgraph::csgraph_from_dense(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).null_value(0.5).nan_null(false).call().unwrap_or_else(|e| panic!("sparse.csgraph.csgraph_from_dense: {e}"));
     check("sparse.csgraph.csgraph_from_dense", &record_last(), &[("function sparse.csgraph.csgraph_from_dense", &[] as &[&str]), ("array graph", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value null_value", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value nan_null", &["kind=BOOL", "number=0"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::sparse::csgraph::csgraph_from_dense(mojolearn::SessionTensor(x)).null_value(0.5).nan_null(false).call_in(&s).unwrap_or_else(|e| panic!("sparse.csgraph.csgraph_from_dense: {e}"));
+        check("sparse.csgraph.csgraph_from_dense in a session", &record_last(), &[("value function", &["kind=TEXT", "text=sparse.csgraph.csgraph_from_dense"] as &[&str]), ("value arguments", &["tgraph,#1", "tnull_value,f0.5", "tnan_null,b0"] as &[&str])]);
+    }
     mojolearn::functions::sparse::csgraph::yen(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap(), 2, 2, 2).directed(false).call().unwrap_or_else(|e| panic!("sparse.csgraph.yen: {e}"));
     check("sparse.csgraph.yen", &record_last(), &[("function sparse.csgraph.yen", &[] as &[&str]), ("array csgraph", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value source", &["kind=INT", "integer=2"] as &[&str]), ("value sink", &["kind=INT", "integer=2"] as &[&str]), ("value K", &["kind=INT", "integer=2"] as &[&str]), ("value directed", &["kind=BOOL", "number=0"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::sparse::csgraph::yen(mojolearn::SessionTensor(x), 2, 2, 2).directed(false).call_in(&s).unwrap_or_else(|e| panic!("sparse.csgraph.yen: {e}"));
+        check("sparse.csgraph.yen in a session", &record_last(), &[("value function", &["kind=TEXT", "text=sparse.csgraph.yen"] as &[&str]), ("value arguments", &["tcsgraph,#1", "tsource,i2", "tsink,i2", "tK,i2", "tdirected,b0"] as &[&str])]);
+    }
+    {
+        // an estimator in a session
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let x = mojolearn::SessionTensor(x);
+        let mut est = s.make(mojolearn::PCA::builder().copy(false).svd_solver("covariance_eigh").tol(0.5).n_oversamples(2)).unwrap();
+        check("made", &record_last(), &[("value function", &["kind=TEXT", "text=PCA"] as &[&str]), ("value arguments", &["tcopy,b0", "tsvd_solver,tcovariance_eigh", "ttol,f0.5", "tn_oversamples,i2"] as &[&str])]);
+        assert!(!record_last().contains("tn_components,"));
+        assert!(!record_last().contains("twhiten,"));
+        assert!(!record_last().contains("titerated_power,"));
+        assert!(!record_last().contains("tpower_iteration_normalizer,"));
+        assert!(!record_last().contains("trandom_state,"));
+        assert!(!record_last().contains("tnumeric_mode,"));
+        assert!(!record_last().contains("tdevice,"));
+        assert!(!record_last().contains("tdevices,"));
+        assert_eq!(est.fit([x]).unwrap().state, Some(12));
+        check("fit", &record_last(), &[("value function", &["kind=TEXT", "text=PCA.fit"] as &[&str]), ("value positional", &["#11,#1"] as &[&str])]);
+        assert_eq!(est.transform([x]).unwrap().tensors, [13]);
+        check("transform", &record_last(), &[("value function", &["kind=TEXT", "text=PCA.transform"] as &[&str]), ("value positional", &["#12,#1"] as &[&str])]);
+        assert_eq!(est.fit_transform([x]).unwrap().tensors, [14]);
+        check("fit_transform", &record_last(), &[("value function", &["kind=TEXT", "text=PCA.fit_transform"] as &[&str]), ("value positional", &["#12,#1"] as &[&str])]);
+        assert_eq!(est.attribute("components_").unwrap().tensors, [16]);
+        check("read", &record_last(), &[("value function", &["kind=TEXT", "text=PCA.components_"] as &[&str]), ("value positional", &["#15"] as &[&str])]);
+        let refused = est.predict([x]).unwrap_err().to_string();
+        assert!(refused.contains("'PCA' object has no attribute 'predict'"), "{refused}");
+        // PLANTED: a call that lost its keywords does not pass the check above
+        s.make(mojolearn::PCA::builder()).unwrap();
+        let lost = record_last();
+        assert!(std::panic::catch_unwind(move || check("planted", &lost, &[("value function", &["kind=TEXT", "text=PCA"] as &[&str]), ("value arguments", &["tcopy,b0", "tsvd_solver,tcovariance_eigh", "ttol,f0.5", "tn_oversamples,i2"] as &[&str])])).is_err());
+    }
+    {
+        // an array of the caller's in a session
+        let s = mojolearn::Session::builder().build().unwrap();
+        let data = [1.0f64, 2.0f64, 3.0f64];
+        let _ = mojolearn::functions::median(ArrayRef::new(&data, &[3]).unwrap()).call_in(&s).unwrap();
+        check("an array", &record_last(), &[("value function", &["text=median"] as &[&str]), ("value arguments", &["ta,A0"] as &[&str]), ("array", &["rank=1", "shape=3", "sum=6"] as &[&str])]);
+    }
+    {
+        // several outputs in a session
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = mojolearn::SessionTensor(1);
+        let answer = mojolearn::stats::ttest_1samp(x, x).call_in(&s).unwrap();
+        assert_eq!((answer.tensors[0], answer.get("statistic")), (21, Some(21)));
+        assert_eq!((answer.tensors[1], answer.get("pvalue")), (22, Some(22)));
+        assert_eq!((answer.tensors[2], answer.get("df")), (23, Some(23)));
+    }
     let made = mojolearn::IVFPQIndex::builder().n_lists(2).n_probes(2).pq_dim(2).build().unwrap_or_else(|e| panic!("IVFPQIndex: {e}"));
     check("IVFPQIndex", &record_last(), &[("construct IVFPQIndex", &[] as &[&str]), ("value n_lists", &["kind=INT", "integer=2"] as &[&str]), ("value n_probes", &["kind=INT", "integer=2"] as &[&str]), ("value pq_dim", &["kind=INT", "integer=2"] as &[&str])]);
     drop(made);

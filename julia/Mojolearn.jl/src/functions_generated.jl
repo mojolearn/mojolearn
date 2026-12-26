@@ -26867,7 +26867,7 @@ cusum(x; target = Mojolearn._UNSET, k = Mojolearn._UNSET, axis = Mojolearn._UNSE
 
 Bayesian online change-point detection (Adams and MacKay 2007) with a constant hazard and a normal-gamma model: R, maxes.
 
-- `data`: an array (F64). The samples, (n,) or (n, 1), float64.
+- `data`: an array (F32/F64). The samples, (n,) or (n, 1), float64.
 - `lam` (default `250.0`): The hazard's mean run length (at least 1).
 - `alpha` (default `0.1`): The prior's alpha (positive).
 - `beta` (default `0.01`): The prior's beta (positive).
@@ -29399,7 +29399,7 @@ savgol_filter(x; window_length, polyorder, deriv = Mojolearn._UNSET, delta = Moj
 
 A cosine whose frequency moves from f0 at time 0 to f1 at time t1 (scipy.signal.chirp), along a straight line, a parabola, an exponential or a hyperbola; with complex=True the complex exponential. The phase is reduced in turns before the cosine, so a late sample keeps its digits. float64 (complex128), the same bits on every device. Example: chirp([0, 1], 0, 1, 1) is [1, -1].
 
-- `t`: an array (F64). The times, an array of any shape.
+- `t`: an array (F32/F64). The times, an array of any shape.
 - `f0` (required): The frequency at time 0.
 - `t1` (required): The time at which the frequency is f1.
 - `f1` (required): The frequency at time t1.
@@ -29420,7 +29420,7 @@ chirp(t; f0, t1, f1, method = Mojolearn._UNSET, phi = Mojolearn._UNSET, vertex_z
 
 A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. t='cutoff' (t_text in another language than Python) answers one number instead, the time at which the envelope is down by tpr dB. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].
 
-- `t`: an array (F64), optional. The times, an array of any shape, or in Python 'cutoff'.
+- `t`: an array (F32/F64), optional. The times, an array of any shape, or in Python 'cutoff'.
 - `fc` (default `1000`): The centre frequency.
 - `bw` (default `0.5`): The bandwidth as a fraction of fc, positive.
 - `bwr` (default `-6`): The level at the edges of the bandwidth, in dB, negative.
@@ -29443,7 +29443,7 @@ gausspulse(t; fc = Mojolearn._UNSET, bw = Mojolearn._UNSET, bwr = Mojolearn._UNS
 
 A sawtooth or triangle wave of period 2 pi (scipy.signal.sawtooth): it rises from -1 to 1 over the share width of the period and falls back over the rest. width is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: sawtooth([0, 3.141592653589793]) is [-1, 0].
 
-- `t`: an array (F64). The times, an array of any shape.
+- `t`: an array (F32/F64). The times, an array of any shape.
 - `width` (default `1.0`): The share of the period that rises, in [0, 1]; 0.5 is a triangle wave.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -29458,7 +29458,7 @@ sawtooth(t; width = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mo
 
 A square wave of period 2 pi (scipy.signal.square): 1 over the share duty of the period, -1 over the rest. duty is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: square([0, 4]) is [1, -1].
 
-- `t`: an array (F64). The times, an array of any shape.
+- `t`: an array (F32/F64). The times, an array of any shape.
 - `duty` (default `0.5`): The share of the period that is 1, in [0, 1].
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -29473,7 +29473,7 @@ square(t; duty = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojol
 
 A cosine whose frequency at time t is the polynomial poly(t), highest power first (scipy.signal.sweep_poly). The phase is reduced in turns before the cosine, so a late sample keeps its digits. float64, the same bits on every device. Example: sweep_poly([0, 1], [1, 0]) is [1, -1].
 
-- `t`: an array (F64). The times, an array of any shape.
+- `t`: an array (F32/F64). The times, an array of any shape.
 - `poly` (required): The frequency's coefficients, highest power first.
 - `phi` (default `0.0`): The phase at time 0, in degrees.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.

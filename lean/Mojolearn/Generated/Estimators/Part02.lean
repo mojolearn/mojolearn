@@ -478,13 +478,13 @@ mojolearn_new CountVectorizer "CountVectorizer"
 def fit (m : CountVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 359 "fit" Option.none Option.none Option.none 3 X kwargs (#[]) #[("fit", 6)]
 
-/-- The document-term matrix of `raw_documents` on the fitted (or given) vocabulary, as a sparse matrix in CSR form: indptr (rows + 1), indices (each row's columns, ascending), data (the counts) and shape. Outputs: `indptr`: Row starts (rows + 1 values); `indices`: Each stored entry's column, ascending within a row; `data`: The counts, of the type `dtype` names; `shape`: (rows, columns). -/
+/-- The document-term matrix of `raw_documents` on the fitted (or given) vocabulary, as a sparse matrix in CSR form: indptr (rows + 1), indices (each row's columns, ascending), data (the counts) and shape. Outputs: `data`: The counts, of the type `dtype` names; `indices`: Each stored entry's column, ascending within a row; `indptr`: Row starts (rows + 1 values); `shape`: (rows, columns). -/
 def transform (m : CountVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 360 "transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("indptr", 0), ("indices", 0), ("data", 0), ("shape", 0)]
+  Runtime.callRich m.model 360 "transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
 
-/-- fit, then the document-term matrix of the same documents (counted once). Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The counts, of the type `dtype` names; `shape`: (rows, columns). -/
+/-- fit, then the document-term matrix of the same documents (counted once). Outputs: `data`: The counts, of the type `dtype` names; `indices`: Columns, ascending within a row; `indptr`: Row starts; `shape`: (rows, columns). -/
 def fitTransform (m : CountVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 361 "fit_transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("indptr", 0), ("indices", 0), ("data", 0), ("shape", 0)]
+  Runtime.callRich m.model 361 "fit_transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
 
 /-- The terms of each row's nonzero entries of `X` (a matrix of the vocabulary's columns, dense or sparse), one list per row in column order. Outputs: `data`: Every term, back to back; `lengths`: Each term's byte count; `counts`: Each row's term count. -/
 def inverseTransform (m : CountVectorizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -570,13 +570,13 @@ mojolearn_new TfidfVectorizer "TfidfVectorizer"
 def fit (m : TfidfVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 364 "fit" Option.none Option.none Option.none 3 X kwargs (#[]) #[("fit", 6)]
 
-/-- The TF-IDF matrix of `raw_documents` (CSR: indptr, indices, data, shape). Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The TF-IDF weights, of the type `dtype` names; `shape`: (rows, columns). -/
+/-- The TF-IDF matrix of `raw_documents` (CSR: indptr, indices, data, shape). Outputs: `data`: The TF-IDF weights, of the type `dtype` names; `indices`: Columns, ascending within a row; `indptr`: Row starts; `shape`: (rows, columns). -/
 def transform (m : TfidfVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 365 "transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("indptr", 0), ("indices", 0), ("data", 0), ("shape", 0)]
+  Runtime.callRich m.model 365 "transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
 
-/-- fit, then the TF-IDF matrix of the same documents. Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The TF-IDF weights, of the type `dtype` names; `shape`: (rows, columns). -/
+/-- fit, then the TF-IDF matrix of the same documents. Outputs: `data`: The TF-IDF weights, of the type `dtype` names; `indices`: Columns, ascending within a row; `indptr`: Row starts; `shape`: (rows, columns). -/
 def fitTransform (m : TfidfVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 366 "fit_transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("indptr", 0), ("indices", 0), ("data", 0), ("shape", 0)]
+  Runtime.callRich m.model 366 "fit_transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
 
 /-- The terms of each row's nonzero entries of `X`, one list per row. Outputs: `data`: Every term, back to back; `lengths`: Each term's byte count; `counts`: Each row's term count. -/
 def inverseTransform (m : TfidfVectorizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -659,13 +659,13 @@ def fit (m : HashingVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : I
 def partialFit (m : HashingVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 370 "partial_fit" Option.none Option.none Option.none 3 X kwargs (#[]) #[("partial_fit", 6)]
 
-/-- The hashed document-term matrix of `X` (a list of documents): each token's MurmurHash3 (32-bit, seed 0) picks its column, with the hash's sign when alternate_sign; then the norm. CSR: indptr, indices, data, shape. Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The values, of the type `dtype` names; `shape`: (rows, n_features). -/
+/-- The hashed document-term matrix of `X` (a list of documents): each token's MurmurHash3 (32-bit, seed 0) picks its column, with the hash's sign when alternate_sign; then the norm. CSR: indptr, indices, data, shape. Outputs: `data`: The values, of the type `dtype` names; `indices`: Columns, ascending within a row; `indptr`: Row starts; `shape`: (rows, n_features). -/
 def transform (m : HashingVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 371 "transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("indptr", 0), ("indices", 0), ("data", 0), ("shape", 0)]
+  Runtime.callRich m.model 371 "transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
 
-/-- fit, then transform. Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The values, of the type `dtype` names; `shape`: (rows, n_features). -/
+/-- fit, then transform. Outputs: `data`: The values, of the type `dtype` names; `indices`: Columns, ascending within a row; `indptr`: Row starts; `shape`: (rows, n_features). -/
 def fitTransform (m : HashingVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 372 "fit_transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("indptr", 0), ("indices", 0), ("data", 0), ("shape", 0)]
+  Runtime.callRich m.model 372 "fit_transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
 
 mojolearn_common HashingVectorizer "HashingVectorizer"
 
@@ -703,11 +703,11 @@ mojolearn_new TfidfTransformer "TfidfTransformer"
 def fit (m : TfidfTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 373 "fit" (Option.some X) Option.none Option.none kwargs
 
-/-- The TF or TF-IDF matrix of `X` as a sparse matrix (CSR: indptr, indices, data, shape), the weights computed in float32. Keywords: `copy` (default true): Accepted for scikit-learn compatibility; transform always returns a new matrix. Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The weights; `shape`: (rows, columns). -/
+/-- The TF or TF-IDF matrix of `X` as a sparse matrix (CSR: indptr, indices, data, shape), the weights computed in float32. Keywords: `copy` (default true): Accepted for scikit-learn compatibility; transform always returns a new matrix. Outputs: `data`: The weights; `indices`: Columns, ascending within a row; `indptr`: Row starts; `shape`: (rows, columns). -/
 def transform (m : TfidfTransformer) (X : NDArray) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 374 "transform" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
 
-/-- fit, then transform. Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The weights; `shape`: (rows, columns). -/
+/-- fit, then transform. Outputs: `data`: The weights; `indices`: Columns, ascending within a row; `indptr`: Row starts; `shape`: (rows, columns). -/
 def fitTransform (m : TfidfTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 375 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
@@ -757,7 +757,7 @@ mojolearn_new FeatureHasher "FeatureHasher"
 def fit (m : FeatureHasher) (X : Arg := .unset) (y : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 377 "fit" Option.none Option.none Option.none (Runtime.given #[("X", X), ("y", y)] kwargs)
 
-/-- The hashed matrix of `raw_X`, a list of samples (input_type's form; also accepted as one JSON text of that list): each feature's MurmurHash3 (32-bit, seed 0) of its UTF-8 bytes picks its column (abs of the signed hash modulo n_features), its value signed by the hash when alternate_sign; equal columns in a row summed. CSR: indptr, indices, data, shape. Keywords: `raw_X` (required): The samples. Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The values, of the type `dtype` names; `shape`: (rows, n_features). -/
+/-- The hashed matrix of `raw_X`, a list of samples (input_type's form; also accepted as one JSON text of that list): each feature's MurmurHash3 (32-bit, seed 0) of its UTF-8 bytes picks its column (abs of the signed hash modulo n_features), its value signed by the hash when alternate_sign; equal columns in a row summed. CSR: indptr, indices, data, shape. Keywords: `raw_X` (required): The samples. Outputs: `data`: The values, of the type `dtype` names; `indices`: Columns, ascending within a row; `indptr`: Row starts; `shape`: (rows, n_features). -/
 def transform (m : FeatureHasher) (rawX : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 378 "transform" Option.none Option.none Option.none (Runtime.given #[("raw_X", rawX)] kwargs)
 

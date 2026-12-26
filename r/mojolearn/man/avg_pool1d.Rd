@@ -5,7 +5,7 @@
 \description{1-D average pooling layer, as PyTorch's nn.AvgPool1d. The estimator AvgPool1d of the mojolearn core.}
 \usage{
 avg_pool1d(kernel_size, stride = NULL, padding = 0, ceil_mode = FALSE,
-    count_include_pad = TRUE, input_shape = NULL, numeric_mode = NULL, device = NULL)
+    count_include_pad = TRUE, ..., input_shape = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{kernel_size}{The window length (required).}
@@ -16,6 +16,7 @@ avg_pool1d(kernel_size, stride = NULL, padding = 0, ceil_mode = FALSE,
 \item{input_shape}{(C, 1, L) of the rows transform takes (default NULL).}
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the computation runs; None uses this library's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{

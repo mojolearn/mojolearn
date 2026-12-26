@@ -850,7 +850,7 @@ def nFeaturesIn_ (m : UMAP) : IO Value := Runtime.attr m.model "n_features_in_"
 /-- Whether X had to be copied to C-order float32. (Python's `input_copied_`, shape scalar.) -/
 def inputCopied_ (m : UMAP) : IO Value := Runtime.attr m.model "input_copied_"
 
-/-- The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data). (Python's `graph_`, shape [k].) -/
+/-- The fuzzy simplicial set of the training rows in CSR form (data, indices, indptr). (Python's `graph_`, shape [k].) -/
 def graph_ (m : UMAP) : IO Value := Runtime.attr m.model "graph_"
 
 mojolearn_common UMAP "UMAP"

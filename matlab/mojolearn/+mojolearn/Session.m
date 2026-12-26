@@ -8,13 +8,3548 @@ classdef Session < mojolearn.Model
 %     record: Record each operation so backward can differentiate the composition (bool, default false).
 %     numeric_mode: Numeric mode: None uses the library's (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the session runs: None on this library's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
-%   Methods: close, reset, free, gradient_report, execution_profile_begin, execution_profile_end, profile_reset, profile_report, tensor, upload, ids, state, shape, numpy, scalar, full, copy_, detach, matmul, add, sub, mul, div, relu, sigmoid, tanh, exp, log, sqrt, scale, transpose_, permute, reshape_, flatten, squeeze, unsqueeze, sum, mean, max, softmax, log_softmax, cat_, split, take, conv2d, max_pool2d, avg_pool2d, erf, gelu, softplus, silu, leaky_relu, elu, hardsigmoid, hardswish, abs, floor, ceil, round, sin, cos, sign, reciprocal, pow, minimum, maximum, where, eq_, equal, not_equal, greater, greater_equal, less, less_equal, logical_not, logical_and, logical_or, expand, argmax, pad, any, all, cumsum, index, linear, layer_norm, dropout, rms_norm, rotary, mamba_block, mamba_step, attention_block, attention_step, small_mlp, lm_head_loss, lstm, gru, rnn, conv_block, conv_linear, lm_embedding, lm_rows, lm_pick, lm_alive, randperm, embedding, mse_loss, l1_loss, huber_loss, cross_entropy, accuracy, log_loss, roc_auc, backward, grad, grad_tensor, vjp, jvp, hvp, capture, run, scan, checkpoint, load_control, load_training, load_program, load_partitioned, load_distributed, save_state, load_state, load_weights, zero_grad, optimizer, step, scheduler_step, learning_rate, optimizer_state, load_optimizer_state, attention, param_group_optimizer, learning_rates, optimizer_state_dict, load_optimizer_state_dict, scatter_add, segment_sum, segment_mean, segment_max, custom_op, custom, function_, function_value, function_report, interpolate, pixel_shuffle, pixel_unshuffle, conv1d, conv3d, conv_transpose1d, conv_transpose2d, conv_transpose3d, max_pool1d, avg_pool1d, max_pool3d, avg_pool3d, adaptive_avg_pool1d, adaptive_avg_pool2d, adaptive_avg_pool3d, adaptive_max_pool1d, adaptive_max_pool2d, sequence_mask, topk, gather, logsumexp, flip, einsum, stack, slice, index_select, roll, tile, repeat, repeat_interleave, tril, triu, masked_fill, clamp, logical_xor, one_hot, min, argmin, var, std, sort_, argsort, cumprod, cummax, cummin, scatter, scatter_reduce, neg, square, rsqrt, outer, arange, eye, scatter_nd, non_max_suppression, lgamma, digamma, randn_like, nb_log_prob, zinb_log_prob, poisson_log_prob, gamma_sample, poisson_sample, fft, ifft, rfft, irfft, fftn, ifftn, rfftn, irfftn, fft2, ifft2, rfft2, irfft2, afno2d, batch_norm, group_norm, instance_norm, prelu, mish, multihead_attention, positional_encoding, smooth_l1_loss, nll_loss, kl_div, binary_cross_entropy_with_logits, ctc_loss, selective_scan, ssd_scan, trapezoid_scan, nn_conv, dmpnn, mesh_block
+%   Methods: close, reset, free, gradient_report, execution_profile_begin, execution_profile_end, profile_reset, profile_report, tensor, upload, ids, state, shape, numpy, scalar, full, copy_, detach, matmul, add, sub, mul, div, relu, sigmoid, tanh, exp, log, sqrt, scale, transpose_, permute, reshape_, flatten, squeeze, unsqueeze, sum, mean, max, softmax, log_softmax, cat_, split, take, conv2d, max_pool2d, avg_pool2d, erf, gelu, softplus, silu, leaky_relu, elu, hardsigmoid, hardswish, abs, floor, ceil, round, sin, cos, sign, reciprocal, pow, minimum, maximum, where, eq_, equal, not_equal, greater, greater_equal, less, less_equal, logical_not, logical_and, logical_or, expand, argmax, pad, any, all, cumsum, index, linear, layer_norm, dropout, rms_norm, rotary, mamba_block, mamba_step, attention_block, attention_step, small_mlp, lm_head_loss, lstm, gru, rnn, conv_block, conv_linear, lm_embedding, lm_rows, lm_pick, lm_alive, randperm, embedding, mse_loss, l1_loss, huber_loss, cross_entropy, accuracy, log_loss, roc_auc, backward, grad, grad_tensor, vjp, jvp, hvp, capture, run, scan, checkpoint, load_control, load_training, load_program, load_partitioned, load_distributed, save_state, load_state, load_weights, zero_grad, optimizer, step, scheduler_step, learning_rate, optimizer_state, load_optimizer_state, attention, param_group_optimizer, learning_rates, optimizer_state_dict, load_optimizer_state_dict, scatter_add, segment_sum, segment_mean, segment_max, custom_op, custom, function_value, function_report, interpolate, pixel_shuffle, pixel_unshuffle, conv1d, conv3d, conv_transpose1d, conv_transpose2d, conv_transpose3d, max_pool1d, avg_pool1d, max_pool3d, avg_pool3d, adaptive_avg_pool1d, adaptive_avg_pool2d, adaptive_avg_pool3d, adaptive_max_pool1d, adaptive_max_pool2d, sequence_mask, topk, gather, logsumexp, flip, einsum, stack, slice, index_select, roll, tile, repeat, repeat_interleave, tril, triu, masked_fill, clamp, logical_xor, one_hot, min, argmin, var, std, sort_, argsort, cumprod, cummax, cummin, scatter, scatter_reduce, neg, square, rsqrt, outer, arange, eye, scatter_nd, non_max_suppression, lgamma, digamma, randn_like, nb_log_prob, zinb_log_prob, poisson_log_prob, gamma_sample, poisson_sample, fft, ifft, rfft, irfft, fftn, ifftn, rfftn, irfftn, fft2, ifft2, rfft2, irfft2, afno2d, batch_norm, group_norm, instance_norm, prelu, mish, multihead_attention, positional_encoding, smooth_l1_loss, nll_loss, kl_div, binary_cross_entropy_with_logits, ctc_loss, selective_scan, ssd_scan, trapezoid_scan, nn_conv, dmpnn, mesh_block
+%   The library's functions, by their references' names, on the session's tensors (help mojolearn.SessionFunctions): LanguageModelTrainer, adapters, astro, base, bayes, calibration, causal, chem, cluster, compose, conformal, covariance, cross_vendor, datasets, decomposition, diagnostics, ecg, ensemble, exporters, feature_extraction, feature_selection, image, importers, inspection, integrate, isotonic, linalg, linear_model, lm_corpus, lowbit, manifold, mcrisk, medimg, metrics, model_selection, models, ndimage, neighbors, neuralops, nn, ops, optimize, parallel_training, pde, pharmacometrics, pharmadev, portfolio, preprocessing, random_projection, resample, signal, sparse, spatial, special, stats, survival, svm, training, tree, utils, verification, array_astype, array_reduce, brier_score, characteristic_stability_index, check, check_verdict, cite, co_occurrence, concordance_index, concordance_index_censored, concordance_index_ipcw, conformance_diff, conformance_export, conformance_validate, cumulative_dynamic_auc, device_plan_log, digest, fingerprint_distances, fingerprint_kneighbors, fingerprint_radius_neighbors_graph, get_config, gpu_arch, gpu_arch_how, integrated_brier_score, knn_graph, kpss_test, layer_norm_backward, layer_norm_forward, logistic_conf_int, logistic_inference, logrank_test, median, minmax_similarity, multivariate_logrank_test, nanmedian, nanpercentile, nanquantile, neighbors_graph, nhood_enrichment, numeric_mode, numeric_profile, numeric_profile_measured, numeric_profiles, percentile, population_stability_index, quantile, rank_genes_groups, recipe, refine, resident_close, resident_open, resident_stats, ripley, runtime_report, scorecard_ks, scorecard_points, scorecard_score, select_d, select_features_by_iv, set_config, set_numeric_mode, set_numeric_profile, shared_neighbors_graph, spatial_autocorr, spatial_neighbors, standard_bins, tanimoto_similarity, vario_estimate, vendor, woe_binning, woe_transform, fft, interpolate
+%   Its estimators, by their classes' names, made in the session (help mojolearn.SessionEstimator): pca = s.PCA('n_components', 3); pca.fit(x)
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
+
+    properties (Dependent)
+        LanguageModelTrainer  % LanguageModelTrainer on the session's tensors.
+        adapters  % adapters on the session's tensors.
+        astro  % astro on the session's tensors.
+        base  % base on the session's tensors.
+        bayes  % bayes on the session's tensors.
+        calibration  % calibration on the session's tensors.
+        causal  % causal on the session's tensors.
+        chem  % chem on the session's tensors.
+        cluster  % cluster on the session's tensors.
+        compose  % compose on the session's tensors.
+        conformal  % conformal on the session's tensors.
+        covariance  % covariance on the session's tensors.
+        cross_vendor  % cross_vendor on the session's tensors.
+        datasets  % datasets on the session's tensors.
+        decomposition  % decomposition on the session's tensors.
+        diagnostics  % diagnostics on the session's tensors.
+        ecg  % ecg on the session's tensors.
+        ensemble  % ensemble on the session's tensors.
+        exporters  % exporters on the session's tensors.
+        feature_extraction  % feature_extraction on the session's tensors.
+        feature_selection  % feature_selection on the session's tensors.
+        image  % image on the session's tensors.
+        importers  % importers on the session's tensors.
+        inspection  % inspection on the session's tensors.
+        integrate  % integrate on the session's tensors.
+        isotonic  % isotonic on the session's tensors.
+        linalg  % linalg on the session's tensors.
+        linear_model  % linear_model on the session's tensors.
+        lm_corpus  % lm_corpus on the session's tensors.
+        lowbit  % lowbit on the session's tensors.
+        manifold  % manifold on the session's tensors.
+        mcrisk  % mcrisk on the session's tensors.
+        medimg  % medimg on the session's tensors.
+        metrics  % metrics on the session's tensors.
+        model_selection  % model_selection on the session's tensors.
+        models  % models on the session's tensors.
+        ndimage  % ndimage on the session's tensors.
+        neighbors  % neighbors on the session's tensors.
+        neuralops  % neuralops on the session's tensors.
+        nn  % nn on the session's tensors.
+        ops  % ops on the session's tensors.
+        optimize  % optimize on the session's tensors.
+        parallel_training  % parallel_training on the session's tensors.
+        pde  % pde on the session's tensors.
+        pharmacometrics  % pharmacometrics on the session's tensors.
+        pharmadev  % pharmadev on the session's tensors.
+        portfolio  % portfolio on the session's tensors.
+        preprocessing  % preprocessing on the session's tensors.
+        random_projection  % random_projection on the session's tensors.
+        resample  % resample on the session's tensors.
+        signal  % signal on the session's tensors.
+        sparse  % sparse on the session's tensors.
+        spatial  % spatial on the session's tensors.
+        special  % special on the session's tensors.
+        stats  % stats on the session's tensors.
+        survival  % survival on the session's tensors.
+        svm  % svm on the session's tensors.
+        training  % training on the session's tensors.
+        tree  % tree on the session's tensors.
+        utils  % utils on the session's tensors.
+        verification  % verification on the session's tensors.
+        array_astype  % array_astype on the session's tensors.
+        array_reduce  % array_reduce on the session's tensors.
+        brier_score  % brier_score on the session's tensors.
+        characteristic_stability_index  % characteristic_stability_index on the session's tensors.
+        check  % check on the session's tensors.
+        check_verdict  % check_verdict on the session's tensors.
+        cite  % cite on the session's tensors.
+        co_occurrence  % co_occurrence on the session's tensors.
+        concordance_index  % concordance_index on the session's tensors.
+        concordance_index_censored  % concordance_index_censored on the session's tensors.
+        concordance_index_ipcw  % concordance_index_ipcw on the session's tensors.
+        conformance_diff  % conformance_diff on the session's tensors.
+        conformance_export  % conformance_export on the session's tensors.
+        conformance_validate  % conformance_validate on the session's tensors.
+        cumulative_dynamic_auc  % cumulative_dynamic_auc on the session's tensors.
+        device_plan_log  % device_plan_log on the session's tensors.
+        digest  % digest on the session's tensors.
+        fingerprint_distances  % fingerprint_distances on the session's tensors.
+        fingerprint_kneighbors  % fingerprint_kneighbors on the session's tensors.
+        fingerprint_radius_neighbors_graph  % fingerprint_radius_neighbors_graph on the session's tensors.
+        get_config  % get_config on the session's tensors.
+        gpu_arch  % gpu_arch on the session's tensors.
+        gpu_arch_how  % gpu_arch_how on the session's tensors.
+        integrated_brier_score  % integrated_brier_score on the session's tensors.
+        knn_graph  % knn_graph on the session's tensors.
+        kpss_test  % kpss_test on the session's tensors.
+        layer_norm_backward  % layer_norm_backward on the session's tensors.
+        layer_norm_forward  % layer_norm_forward on the session's tensors.
+        logistic_conf_int  % logistic_conf_int on the session's tensors.
+        logistic_inference  % logistic_inference on the session's tensors.
+        logrank_test  % logrank_test on the session's tensors.
+        median  % median on the session's tensors.
+        minmax_similarity  % minmax_similarity on the session's tensors.
+        multivariate_logrank_test  % multivariate_logrank_test on the session's tensors.
+        nanmedian  % nanmedian on the session's tensors.
+        nanpercentile  % nanpercentile on the session's tensors.
+        nanquantile  % nanquantile on the session's tensors.
+        neighbors_graph  % neighbors_graph on the session's tensors.
+        nhood_enrichment  % nhood_enrichment on the session's tensors.
+        numeric_mode  % numeric_mode on the session's tensors.
+        numeric_profile  % numeric_profile on the session's tensors.
+        numeric_profile_measured  % numeric_profile_measured on the session's tensors.
+        numeric_profiles  % numeric_profiles on the session's tensors.
+        percentile  % percentile on the session's tensors.
+        population_stability_index  % population_stability_index on the session's tensors.
+        quantile  % quantile on the session's tensors.
+        rank_genes_groups  % rank_genes_groups on the session's tensors.
+        recipe  % recipe on the session's tensors.
+        refine  % refine on the session's tensors.
+        resident_close  % resident_close on the session's tensors.
+        resident_open  % resident_open on the session's tensors.
+        resident_stats  % resident_stats on the session's tensors.
+        ripley  % ripley on the session's tensors.
+        runtime_report  % runtime_report on the session's tensors.
+        scorecard_ks  % scorecard_ks on the session's tensors.
+        scorecard_points  % scorecard_points on the session's tensors.
+        scorecard_score  % scorecard_score on the session's tensors.
+        select_d  % select_d on the session's tensors.
+        select_features_by_iv  % select_features_by_iv on the session's tensors.
+        set_config  % set_config on the session's tensors.
+        set_numeric_mode  % set_numeric_mode on the session's tensors.
+        set_numeric_profile  % set_numeric_profile on the session's tensors.
+        shared_neighbors_graph  % shared_neighbors_graph on the session's tensors.
+        spatial_autocorr  % spatial_autocorr on the session's tensors.
+        spatial_neighbors  % spatial_neighbors on the session's tensors.
+        standard_bins  % standard_bins on the session's tensors.
+        tanimoto_similarity  % tanimoto_similarity on the session's tensors.
+        vario_estimate  % vario_estimate on the session's tensors.
+        vendor  % vendor on the session's tensors.
+        woe_binning  % woe_binning on the session's tensors.
+        woe_transform  % woe_transform on the session's tensors.
+        AFNO2D  % AFNO2D on the session's tensors.
+        ARDRegression  % ARDRegression on the session's tensors.
+        ARIMA  % ARIMA on the session's tensors.
+        AalenJohansenFitter  % AalenJohansenFitter on the session's tensors.
+        AdaBoostClassifier  % AdaBoostClassifier on the session's tensors.
+        AdaBoostRegressor  % AdaBoostRegressor on the session's tensors.
+        Adadelta  % Adadelta on the session's tensors.
+        Adafactor  % Adafactor on the session's tensors.
+        Adagrad  % Adagrad on the session's tensors.
+        Adam  % Adam on the session's tensors.
+        AdamW  % AdamW on the session's tensors.
+        Adamax  % Adamax on the session's tensors.
+        AdaptiveAvgPool1d  % AdaptiveAvgPool1d on the session's tensors.
+        AdaptiveAvgPool2d  % AdaptiveAvgPool2d on the session's tensors.
+        AdaptiveAvgPool3d  % AdaptiveAvgPool3d on the session's tensors.
+        AdaptiveMaxPool1d  % AdaptiveMaxPool1d on the session's tensors.
+        AdaptiveMaxPool2d  % AdaptiveMaxPool2d on the session's tensors.
+        AdditiveChi2Sampler  % AdditiveChi2Sampler on the session's tensors.
+        AffinityPropagation  % AffinityPropagation on the session's tensors.
+        AgglomerativeClustering  % AgglomerativeClustering on the session's tensors.
+        AlternatingLeastSquares  % AlternatingLeastSquares on the session's tensors.
+        Anderson  % Anderson on the session's tensors.
+        ArcsinhTransformer  % ArcsinhTransformer on the session's tensors.
+        AutoARIMA  % AutoARIMA on the session's tensors.
+        AutoTheta  % AutoTheta on the session's tensors.
+        Autoregressive  % Autoregressive on the session's tensors.
+        AvgPool1d  % AvgPool1d on the session's tensors.
+        AvgPool2d  % AvgPool2d on the session's tensors.
+        AvgPool3d  % AvgPool3d on the session's tensors.
+        BCELoss  % BCELoss on the session's tensors.
+        BCEWithLogitsLoss  % BCEWithLogitsLoss on the session's tensors.
+        BaggingClassifier  % BaggingClassifier on the session's tensors.
+        BaggingRegressor  % BaggingRegressor on the session's tensors.
+        BallTree  % BallTree on the session's tensors.
+        BasicBlock  % BasicBlock on the session's tensors.
+        BatchFeed  % BatchFeed on the session's tensors.
+        BatchNorm1d  % BatchNorm1d on the session's tensors.
+        BatchNorm2d  % BatchNorm2d on the session's tensors.
+        BatchNorm3d  % BatchNorm3d on the session's tensors.
+        BatchSource  % BatchSource on the session's tensors.
+        BayesianGaussianMixture  % BayesianGaussianMixture on the session's tensors.
+        BayesianRidge  % BayesianRidge on the session's tensors.
+        BearingsOnly  % BearingsOnly on the session's tensors.
+        BernoulliNB  % BernoulliNB on the session's tensors.
+        BernoulliRBM  % BernoulliRBM on the session's tensors.
+        Binarizer  % Binarizer on the session's tensors.
+        Binomial  % Binomial on the session's tensors.
+        Birch  % Birch on the session's tensors.
+        BisectingKMeans  % BisectingKMeans on the session's tensors.
+        BootstrapMethod  % BootstrapMethod on the session's tensors.
+        BpeTokenizer  % BpeTokenizer on the session's tensors.
+        BpeVocabularyTrainer  % BpeVocabularyTrainer on the session's tensors.
+        BroydenFirst  % BroydenFirst on the session's tensors.
+        BroydenSecond  % BroydenSecond on the session's tensors.
+        CCA  % CCA on the session's tensors.
+        CELU  % CELU on the session's tensors.
+        CNNClassifier  % CNNClassifier on the session's tensors.
+        CSP  % CSP on the session's tensors.
+        CTCLoss  % CTCLoss on the session's tensors.
+        CagraIndex  % CagraIndex on the session's tensors.
+        CalibratedClassifierCV  % CalibratedClassifierCV on the session's tensors.
+        CategoricalHMM  % CategoricalHMM on the session's tensors.
+        CategoricalNB  % CategoricalNB on the session's tensors.
+        CausalLM  % CausalLM on the session's tensors.
+        CausalLMState  % CausalLMState on the session's tensors.
+        CauseSpecificCoxFitter  % CauseSpecificCoxFitter on the session's tensors.
+        ChainedScheduler  % ChainedScheduler on the session's tensors.
+        Checkpoint  % Checkpoint on the session's tensors.
+        Cholesky  % Cholesky on the session's tensors.
+        ClassicalMDS  % ClassicalMDS on the session's tensors.
+        ClassifierChain  % ClassifierChain on the session's tensors.
+        ClaytonCopula  % ClaytonCopula on the session's tensors.
+        ClippedStandardScaler  % ClippedStandardScaler on the session's tensors.
+        ColumnTransformer  % ColumnTransformer on the session's tensors.
+        ComBat  % ComBat on the session's tensors.
+        ComplementNB  % ComplementNB on the session's tensors.
+        CompoundKernel  % CompoundKernel on the session's tensors.
+        ConformalizedQuantileRegressor  % ConformalizedQuantileRegressor on the session's tensors.
+        ConstantKernel  % ConstantKernel on the session's tensors.
+        ConstantLR  % ConstantLR on the session's tensors.
+        ConstantPad1d  % ConstantPad1d on the session's tensors.
+        ConstantPad2d  % ConstantPad2d on the session's tensors.
+        ConstantWithWarmupLR  % ConstantWithWarmupLR on the session's tensors.
+        Conv1d  % Conv1d on the session's tensors.
+        Conv2d  % Conv2d on the session's tensors.
+        Conv3d  % Conv3d on the session's tensors.
+        ConvTranspose1d  % ConvTranspose1d on the session's tensors.
+        ConvTranspose2d  % ConvTranspose2d on the session's tensors.
+        ConvTranspose3d  % ConvTranspose3d on the session's tensors.
+        Coordinator  % Coordinator on the session's tensors.
+        CosineAnnealingLR  % CosineAnnealingLR on the session's tensors.
+        CosineAnnealingWarmRestarts  % CosineAnnealingWarmRestarts on the session's tensors.
+        CountVectorizer  % CountVectorizer on the session's tensors.
+        CoxPHFitter  % CoxPHFitter on the session's tensors.
+        CoxTimeVaryingFitter  % CoxTimeVaryingFitter on the session's tensors.
+        CrossConformalRegressor  % CrossConformalRegressor on the session's tensors.
+        CrossEntropyLoss  % CrossEntropyLoss on the session's tensors.
+        CrostonClassic  % CrostonClassic on the session's tensors.
+        CrostonOptimized  % CrostonOptimized on the session's tensors.
+        CrostonSBA  % CrostonSBA on the session's tensors.
+        CyclicLR  % CyclicLR on the session's tensors.
+        DARTClassifier  % DARTClassifier on the session's tensors.
+        DARTRegressor  % DARTRegressor on the session's tensors.
+        DBSCAN  % DBSCAN on the session's tensors.
+        DRLearner  % DRLearner on the session's tensors.
+        DecisionTreeClassifier  % DecisionTreeClassifier on the session's tensors.
+        DecisionTreeRegressor  % DecisionTreeRegressor on the session's tensors.
+        DiagBroyden  % DiagBroyden on the session's tensors.
+        DiceCELoss  % DiceCELoss on the session's tensors.
+        DiceLoss  % DiceLoss on the session's tensors.
+        DictVectorizer  % DictVectorizer on the session's tensors.
+        DictionaryLearning  % DictionaryLearning on the session's tensors.
+        DiffusionMap  % DiffusionMap on the session's tensors.
+        DistributedProgram  % DistributedProgram on the session's tensors.
+        DotProduct  % DotProduct on the session's tensors.
+        Dropout  % Dropout on the session's tensors.
+        Dropout2d  % Dropout2d on the session's tensors.
+        DummyClassifier  % DummyClassifier on the session's tensors.
+        DummyRegressor  % DummyRegressor on the session's tensors.
+        DynamicOptimizedTheta  % DynamicOptimizedTheta on the session's tensors.
+        DynamicTheta  % DynamicTheta on the session's tensors.
+        ELU  % ELU on the session's tensors.
+        ETS  % ETS on the session's tensors.
+        ElasticNet  % ElasticNet on the session's tensors.
+        ElasticNetCV  % ElasticNetCV on the session's tensors.
+        EllipticEnvelope  % EllipticEnvelope on the session's tensors.
+        Embedding  % Embedding on the session's tensors.
+        EmpiricalCovariance  % EmpiricalCovariance on the session's tensors.
+        Exchangeable  % Exchangeable on the session's tensors.
+        ExcitingMixing  % ExcitingMixing on the session's tensors.
+        ExpSineSquared  % ExpSineSquared on the session's tensors.
+        ExperimentalTwoLevelFeatureFreq  % ExperimentalTwoLevelFeatureFreq on the session's tensors.
+        ExponentialAFTFitter  % ExponentialAFTFitter on the session's tensors.
+        ExponentialLR  % ExponentialLR on the session's tensors.
+        ExponentialSmoothing  % ExponentialSmoothing on the session's tensors.
+        Exponentiation  % Exponentiation on the session's tensors.
+        ExtendedKalmanFilter  % ExtendedKalmanFilter on the session's tensors.
+        ExtraTreeClassifier  % ExtraTreeClassifier on the session's tensors.
+        ExtraTreeRegressor  % ExtraTreeRegressor on the session's tensors.
+        ExtraTreesClassifier  % ExtraTreesClassifier on the session's tensors.
+        ExtraTreesRegressor  % ExtraTreesRegressor on the session's tensors.
+        FactorAnalysis  % FactorAnalysis on the session's tensors.
+        FastICA  % FastICA on the session's tensors.
+        FeatureAgglomeration  % FeatureAgglomeration on the session's tensors.
+        FeatureHasher  % FeatureHasher on the session's tensors.
+        FeatureUnion  % FeatureUnion on the session's tensors.
+        FineGrayFitter  % FineGrayFitter on the session's tensors.
+        FixedThresholdClassifier  % FixedThresholdClassifier on the session's tensors.
+        Flatten  % Flatten on the session's tensors.
+        FlowSOM  % FlowSOM on the session's tensors.
+        FrankCopula  % FrankCopula on the session's tensors.
+        FrozenEstimator  % FrozenEstimator on the session's tensors.
+        FunctionTransformer  % FunctionTransformer on the session's tensors.
+        GARCH  % GARCH on the session's tensors.
+        GCNConv  % GCNConv on the session's tensors.
+        GEE  % GEE on the session's tensors.
+        GELU  % GELU on the session's tensors.
+        GLU  % GLU on the session's tensors.
+        GRU  % GRU on the session's tensors.
+        GRUClassifier  % GRUClassifier on the session's tensors.
+        GRURegressor  % GRURegressor on the session's tensors.
+        GammaRegressor  % GammaRegressor on the session's tensors.
+        Gaussian  % Gaussian on the session's tensors.
+        GaussianCopula  % GaussianCopula on the session's tensors.
+        GaussianHMM  % GaussianHMM on the session's tensors.
+        GaussianMixture  % GaussianMixture on the session's tensors.
+        GaussianNB  % GaussianNB on the session's tensors.
+        GaussianProcessClassifier  % GaussianProcessClassifier on the session's tensors.
+        GaussianProcessRegressor  % GaussianProcessRegressor on the session's tensors.
+        GaussianRandomProjection  % GaussianRandomProjection on the session's tensors.
+        GenerationStream  % GenerationStream on the session's tensors.
+        Generator  % Generator on the session's tensors.
+        GenericUnivariateSelect  % GenericUnivariateSelect on the session's tensors.
+        GradScaler  % GradScaler on the session's tensors.
+        GradientBoosting  % GradientBoosting on the session's tensors.
+        GradientBoostingClassifier  % GradientBoostingClassifier on the session's tensors.
+        GradientBoostingRegressor  % GradientBoostingRegressor on the session's tensors.
+        GraphIR  % GraphIR on the session's tensors.
+        GraphicalLasso  % GraphicalLasso on the session's tensors.
+        GraphicalLassoCV  % GraphicalLassoCV on the session's tensors.
+        GridSearchCV  % GridSearchCV on the session's tensors.
+        GroupKFold  % GroupKFold on the session's tensors.
+        GroupNorm  % GroupNorm on the session's tensors.
+        GroupShuffleSplit  % GroupShuffleSplit on the session's tensors.
+        GumbelCopula  % GumbelCopula on the session's tensors.
+        HDBSCAN  % HDBSCAN on the session's tensors.
+        HFConfig  % HFConfig on the session's tensors.
+        HMC  % HMC on the session's tensors.
+        Halton  % Halton on the session's tensors.
+        HalvingGridSearchCV  % HalvingGridSearchCV on the session's tensors.
+        HalvingRandomSearchCV  % HalvingRandomSearchCV on the session's tensors.
+        Hardshrink  % Hardshrink on the session's tensors.
+        Hardsigmoid  % Hardsigmoid on the session's tensors.
+        Hardswish  % Hardswish on the session's tensors.
+        Hardtanh  % Hardtanh on the session's tensors.
+        Harmony  % Harmony on the session's tensors.
+        HashingVectorizer  % HashingVectorizer on the session's tensors.
+        HierarchicalNormalModel  % HierarchicalNormalModel on the session's tensors.
+        HighlyVariableGenes  % HighlyVariableGenes on the session's tensors.
+        HingeEmbeddingLoss  % HingeEmbeddingLoss on the session's tensors.
+        HistGradientBoostingClassifier  % HistGradientBoostingClassifier on the session's tensors.
+        HistGradientBoostingRegressor  % HistGradientBoostingRegressor on the session's tensors.
+        HuberLoss  % HuberLoss on the session's tensors.
+        HuberRegressor  % HuberRegressor on the session's tensors.
+        IPWEstimator  % IPWEstimator on the session's tensors.
+        IVFIndex  % IVFIndex on the session's tensors.
+        IVFPQIndex  % IVFPQIndex on the session's tensors.
+        IVFRaBitQIndex  % IVFRaBitQIndex on the session's tensors.
+        IVFSQIndex  % IVFSQIndex on the session's tensors.
+        Identity  % Identity on the session's tensors.
+        ImportedProgram  % ImportedProgram on the session's tensors.
+        ImportedTreeModel  % ImportedTreeModel on the session's tensors.
+        IncrementalPCA  % IncrementalPCA on the session's tensors.
+        Independence  % Independence on the session's tensors.
+        InstanceNorm1d  % InstanceNorm1d on the session's tensors.
+        InstanceNorm2d  % InstanceNorm2d on the session's tensors.
+        InstanceNorm3d  % InstanceNorm3d on the session's tensors.
+        InverseJacobian  % InverseJacobian on the session's tensors.
+        InverseRealSHT  % InverseRealSHT on the session's tensors.
+        InverseRealVectorSHT  % InverseRealVectorSHT on the session's tensors.
+        IsolationForest  % IsolationForest on the session's tensors.
+        Isomap  % Isomap on the session's tensors.
+        IsotonicRegression  % IsotonicRegression on the session's tensors.
+        IterativeImputer  % IterativeImputer on the session's tensors.
+        KBinsDiscretizer  % KBinsDiscretizer on the session's tensors.
+        KDTree  % KDTree on the session's tensors.
+        KFold  % KFold on the session's tensors.
+        KLDivLoss  % KLDivLoss on the session's tensors.
+        KMeans  % KMeans on the session's tensors.
+        KNNImputer  % KNNImputer on the session's tensors.
+        KNeighborsClassifier  % KNeighborsClassifier on the session's tensors.
+        KNeighborsRegressor  % KNeighborsRegressor on the session's tensors.
+        KNeighborsTransformer  % KNeighborsTransformer on the session's tensors.
+        KalmanFilter  % KalmanFilter on the session's tensors.
+        KaplanMeierFitter  % KaplanMeierFitter on the session's tensors.
+        KernelCenterer  % KernelCenterer on the session's tensors.
+        KernelDensity  % KernelDensity on the session's tensors.
+        KernelExplainer  % KernelExplainer on the session's tensors.
+        KernelPCA  % KernelPCA on the session's tensors.
+        KernelRidge  % KernelRidge on the session's tensors.
+        KrylovJacobian  % KrylovJacobian on the session's tensors.
+        L1Loss  % L1Loss on the session's tensors.
+        LAMB  % LAMB on the session's tensors.
+        LSTM  % LSTM on the session's tensors.
+        LSTMClassifier  % LSTMClassifier on the session's tensors.
+        LSTMRegressor  % LSTMRegressor on the session's tensors.
+        LabelBinarizer  % LabelBinarizer on the session's tensors.
+        LabelEncoder  % LabelEncoder on the session's tensors.
+        LabelPropagation  % LabelPropagation on the session's tensors.
+        LabelSpreading  % LabelSpreading on the session's tensors.
+        LambdaLR  % LambdaLR on the session's tensors.
+        LanguageModelConfig  % LanguageModelConfig on the session's tensors.
+        Lars  % Lars on the session's tensors.
+        LarsCV  % LarsCV on the session's tensors.
+        Lasso  % Lasso on the session's tensors.
+        LassoCV  % LassoCV on the session's tensors.
+        LassoLars  % LassoLars on the session's tensors.
+        LassoLarsCV  % LassoLarsCV on the session's tensors.
+        LassoLarsIC  % LassoLarsIC on the session's tensors.
+        LatentDirichletAllocation  % LatentDirichletAllocation on the session's tensors.
+        LatinHypercube  % LatinHypercube on the session's tensors.
+        LayerNorm  % LayerNorm on the session's tensors.
+        LazyConv1d  % LazyConv1d on the session's tensors.
+        LazyConv2d  % LazyConv2d on the session's tensors.
+        LazyConv3d  % LazyConv3d on the session's tensors.
+        LazyConvTranspose1d  % LazyConvTranspose1d on the session's tensors.
+        LazyConvTranspose2d  % LazyConvTranspose2d on the session's tensors.
+        LazyConvTranspose3d  % LazyConvTranspose3d on the session's tensors.
+        LazyLinear  % LazyLinear on the session's tensors.
+        LeakyReLU  % LeakyReLU on the session's tensors.
+        LearningRateTable  % LearningRateTable on the session's tensors.
+        LeaveOneGroupOut  % LeaveOneGroupOut on the session's tensors.
+        LeaveOneOut  % LeaveOneOut on the session's tensors.
+        LeavePGroupsOut  % LeavePGroupsOut on the session's tensors.
+        LeavePOut  % LeavePOut on the session's tensors.
+        LedoitWolf  % LedoitWolf on the session's tensors.
+        Leiden  % Leiden on the session's tensors.
+        Linear  % Linear on the session's tensors.
+        LinearDiscriminantAnalysis  % LinearDiscriminantAnalysis on the session's tensors.
+        LinearGauss  % LinearGauss on the session's tensors.
+        LinearLR  % LinearLR on the session's tensors.
+        LinearMixing  % LinearMixing on the session's tensors.
+        LinearRegression  % LinearRegression on the session's tensors.
+        LinearRegressionModel  % LinearRegressionModel on the session's tensors.
+        LinearSVC  % LinearSVC on the session's tensors.
+        LinearSVR  % LinearSVR on the session's tensors.
+        Lion  % Lion on the session's tensors.
+        LocalOutlierFactor  % LocalOutlierFactor on the session's tensors.
+        LocallyLinearEmbedding  % LocallyLinearEmbedding on the session's tensors.
+        Log1pTransformer  % Log1pTransformer on the session's tensors.
+        LogLogisticAFTFitter  % LogLogisticAFTFitter on the session's tensors.
+        LogNormalAFTFitter  % LogNormalAFTFitter on the session's tensors.
+        LogSigmoid  % LogSigmoid on the session's tensors.
+        LogSoftmax  % LogSoftmax on the session's tensors.
+        LogisticRegression  % LogisticRegression on the session's tensors.
+        LogisticRegressionCV  % LogisticRegressionCV on the session's tensors.
+        LogisticRegressionModel  % LogisticRegressionModel on the session's tensors.
+        LogisticRegressionPropensityModel  % LogisticRegressionPropensityModel on the session's tensors.
+        Louvain  % Louvain on the session's tensors.
+        MCMC  % MCMC on the session's tensors.
+        MDS  % MDS on the session's tensors.
+        MLPClassifier  % MLPClassifier on the session's tensors.
+        MLPRegressor  % MLPRegressor on the session's tensors.
+        MSELoss  % MSELoss on the session's tensors.
+        MVLinearGauss  % MVLinearGauss on the session's tensors.
+        Mamba1Block  % Mamba1Block on the session's tensors.
+        Mamba1DecodeSession  % Mamba1DecodeSession on the session's tensors.
+        Mamba1State  % Mamba1State on the session's tensors.
+        Mamba2Block  % Mamba2Block on the session's tensors.
+        Mamba2DecodeSession  % Mamba2DecodeSession on the session's tensors.
+        Mamba2State  % Mamba2State on the session's tensors.
+        Mamba3Block  % Mamba3Block on the session's tensors.
+        Mamba3DecodeSession  % Mamba3DecodeSession on the session's tensors.
+        Mamba3State  % Mamba3State on the session's tensors.
+        Matern  % Matern on the session's tensors.
+        MaxAbsScaler  % MaxAbsScaler on the session's tensors.
+        MaxPool1d  % MaxPool1d on the session's tensors.
+        MaxPool2d  % MaxPool2d on the session's tensors.
+        MaxPool3d  % MaxPool3d on the session's tensors.
+        MeanShift  % MeanShift on the session's tensors.
+        MinCovDet  % MinCovDet on the session's tensors.
+        MinMaxKernel  % MinMaxKernel on the session's tensors.
+        MinMaxScaler  % MinMaxScaler on the session's tensors.
+        MiniBatchDictionaryLearning  % MiniBatchDictionaryLearning on the session's tensors.
+        MiniBatchKMeans  % MiniBatchKMeans on the session's tensors.
+        MiniBatchNMF  % MiniBatchNMF on the session's tensors.
+        MiniBatchSparsePCA  % MiniBatchSparsePCA on the session's tensors.
+        Mish  % Mish on the session's tensors.
+        MissingIndicator  % MissingIndicator on the session's tensors.
+        MixedGLM  % MixedGLM on the session's tensors.
+        MixedLM  % MixedLM on the session's tensors.
+        MoEBlock  % MoEBlock on the session's tensors.
+        ModelPlan  % ModelPlan on the session's tensors.
+        MonteCarloMethod  % MonteCarloMethod on the session's tensors.
+        MultiLabelBinarizer  % MultiLabelBinarizer on the session's tensors.
+        MultiLabelSoftMarginLoss  % MultiLabelSoftMarginLoss on the session's tensors.
+        MultiMarginLoss  % MultiMarginLoss on the session's tensors.
+        MultiOutputClassifier  % MultiOutputClassifier on the session's tensors.
+        MultiOutputRegressor  % MultiOutputRegressor on the session's tensors.
+        MultiStepLR  % MultiStepLR on the session's tensors.
+        MultiTaskElasticNet  % MultiTaskElasticNet on the session's tensors.
+        MultiTaskElasticNetCV  % MultiTaskElasticNetCV on the session's tensors.
+        MultiTaskLasso  % MultiTaskLasso on the session's tensors.
+        MultiTaskLassoCV  % MultiTaskLassoCV on the session's tensors.
+        MultiheadAttention  % MultiheadAttention on the session's tensors.
+        MultinomialNB  % MultinomialNB on the session's tensors.
+        MultinomialQMC  % MultinomialQMC on the session's tensors.
+        MultiplicativeLR  % MultiplicativeLR on the session's tensors.
+        MultivariateNormalModel  % MultivariateNormalModel on the session's tensors.
+        MultivariateNormalQMC  % MultivariateNormalQMC on the session's tensors.
+        NAdam  % NAdam on the session's tensors.
+        NLLLoss  % NLLLoss on the session's tensors.
+        NMF  % NMF on the session's tensors.
+        NUTS  % NUTS on the session's tensors.
+        NearestCentroid  % NearestCentroid on the session's tensors.
+        NearestNeighborMatch  % NearestNeighborMatch on the session's tensors.
+        NearestNeighbors  % NearestNeighbors on the session's tensors.
+        NeighborhoodComponentsAnalysis  % NeighborhoodComponentsAnalysis on the session's tensors.
+        NonlinearConstraint  % NonlinearConstraint on the session's tensors.
+        NonlinearMixedEffects  % NonlinearMixedEffects on the session's tensors.
+        Normalizer  % Normalizer on the session's tensors.
+        NuSVC  % NuSVC on the session's tensors.
+        NuSVR  % NuSVR on the session's tensors.
+        Nystroem  % Nystroem on the session's tensors.
+        OAS  % OAS on the session's tensors.
+        OPTICS  % OPTICS on the session's tensors.
+        OneClassSVM  % OneClassSVM on the session's tensors.
+        OneCycleLR  % OneCycleLR on the session's tensors.
+        OneHotEncoder  % OneHotEncoder on the session's tensors.
+        OneVsOneClassifier  % OneVsOneClassifier on the session's tensors.
+        OneVsRestClassifier  % OneVsRestClassifier on the session's tensors.
+        OptimizedTheta  % OptimizedTheta on the session's tensors.
+        OrderedRMSE  % OrderedRMSE on the session's tensors.
+        OrdinalEncoder  % OrdinalEncoder on the session's tensors.
+        OrdinaryKriging  % OrdinaryKriging on the session's tensors.
+        OrdinaryKriging3D  % OrdinaryKriging3D on the session's tensors.
+        OrthogonalMatchingPursuit  % OrthogonalMatchingPursuit on the session's tensors.
+        OrthogonalMatchingPursuitCV  % OrthogonalMatchingPursuitCV on the session's tensors.
+        OutputCodeClassifier  % OutputCodeClassifier on the session's tensors.
+        PAGA  % PAGA on the session's tensors.
+        PCA  % PCA on the session's tensors.
+        PLSCanonical  % PLSCanonical on the session's tensors.
+        PLSRegression  % PLSRegression on the session's tensors.
+        PLSSVD  % PLSSVD on the session's tensors.
+        PReLU  % PReLU on the session's tensors.
+        PageRank  % PageRank on the session's tensors.
+        PairwiseKernel  % PairwiseKernel on the session's tensors.
+        ParamGroup  % ParamGroup on the session's tensors.
+        ParameterGrid  % ParameterGrid on the session's tensors.
+        ParameterSampler  % ParameterSampler on the session's tensors.
+        ParticleFilter  % ParticleFilter on the session's tensors.
+        PartitionedProgram  % PartitionedProgram on the session's tensors.
+        PassiveAggressiveClassifier  % PassiveAggressiveClassifier on the session's tensors.
+        PassiveAggressiveRegressor  % PassiveAggressiveRegressor on the session's tensors.
+        PatchExtractor  % PatchExtractor on the session's tensors.
+        Pelt  % Pelt on the session's tensors.
+        Perceptron  % Perceptron on the session's tensors.
+        PermutationExplainer  % PermutationExplainer on the session's tensors.
+        PermutationMethod  % PermutationMethod on the session's tensors.
+        PhenoGraph  % PhenoGraph on the session's tensors.
+        Pipeline  % Pipeline on the session's tensors.
+        PixelShuffle  % PixelShuffle on the session's tensors.
+        PixelUnshuffle  % PixelUnshuffle on the session's tensors.
+        Poisson  % Poisson on the session's tensors.
+        PoissonDisk  % PoissonDisk on the session's tensors.
+        PoissonNLLLoss  % PoissonNLLLoss on the session's tensors.
+        PoissonRegressor  % PoissonRegressor on the session's tensors.
+        PolynomialCountSketch  % PolynomialCountSketch on the session's tensors.
+        PolynomialFeatures  % PolynomialFeatures on the session's tensors.
+        PolynomialLR  % PolynomialLR on the session's tensors.
+        PowerTransformer  % PowerTransformer on the session's tensors.
+        PredefinedSplit  % PredefinedSplit on the session's tensors.
+        Product  % Product on the session's tensors.
+        Program  % Program on the session's tensors.
+        ProphetForecaster  % ProphetForecaster on the session's tensors.
+        QNRegressor  % QNRegressor on the session's tensors.
+        QuadraticDiscriminantAnalysis  % QuadraticDiscriminantAnalysis on the session's tensors.
+        QuantileRegressor  % QuantileRegressor on the session's tensors.
+        QuantileTransformer  % QuantileTransformer on the session's tensors.
+        RANSACRegressor  % RANSACRegressor on the session's tensors.
+        RAdam  % RAdam on the session's tensors.
+        RBF  % RBF on the session's tensors.
+        RBFSampler  % RBFSampler on the session's tensors.
+        RFE  % RFE on the session's tensors.
+        RFECV  % RFECV on the session's tensors.
+        RMSNorm  % RMSNorm on the session's tensors.
+        RMSprop  % RMSprop on the session's tensors.
+        RNN  % RNN on the session's tensors.
+        RNNClassifier  % RNNClassifier on the session's tensors.
+        RNNRegressor  % RNNRegressor on the session's tensors.
+        RadiusNeighborsClassifier  % RadiusNeighborsClassifier on the session's tensors.
+        RadiusNeighborsRegressor  % RadiusNeighborsRegressor on the session's tensors.
+        RadiusNeighborsTransformer  % RadiusNeighborsTransformer on the session's tensors.
+        RandomForestClassifier  % RandomForestClassifier on the session's tensors.
+        RandomForestRegressor  % RandomForestRegressor on the session's tensors.
+        RandomStream  % RandomStream on the session's tensors.
+        RandomSurvivalForest  % RandomSurvivalForest on the session's tensors.
+        RandomTreesEmbedding  % RandomTreesEmbedding on the session's tensors.
+        RandomWalkMetropolis  % RandomWalkMetropolis on the session's tensors.
+        RandomizedSearchCV  % RandomizedSearchCV on the session's tensors.
+        RationalQuadratic  % RationalQuadratic on the session's tensors.
+        ReLU  % ReLU on the session's tensors.
+        ReLU6  % ReLU6 on the session's tensors.
+        RealSHT  % RealSHT on the session's tensors.
+        RealVectorSHT  % RealVectorSHT on the session's tensors.
+        ReduceLROnPlateau  % ReduceLROnPlateau on the session's tensors.
+        ReflectionPad1d  % ReflectionPad1d on the session's tensors.
+        ReflectionPad2d  % ReflectionPad2d on the session's tensors.
+        RegressOut  % RegressOut on the session's tensors.
+        RegressorChain  % RegressorChain on the session's tensors.
+        RepeatedKFold  % RepeatedKFold on the session's tensors.
+        RepeatedStratifiedKFold  % RepeatedStratifiedKFold on the session's tensors.
+        ReplicationPad1d  % ReplicationPad1d on the session's tensors.
+        ReplicationPad2d  % ReplicationPad2d on the session's tensors.
+        Ridge  % Ridge on the session's tensors.
+        RidgeCV  % RidgeCV on the session's tensors.
+        RidgeClassifier  % RidgeClassifier on the session's tensors.
+        RidgeClassifierCV  % RidgeClassifierCV on the session's tensors.
+        RobustScaler  % RobustScaler on the session's tensors.
+        SAGEConv  % SAGEConv on the session's tensors.
+        SCVI  % SCVI on the session's tensors.
+        SELU  % SELU on the session's tensors.
+        SGD  % SGD on the session's tensors.
+        SGDClassifier  % SGDClassifier on the session's tensors.
+        SGDOneClassSVM  % SGDOneClassSVM on the session's tensors.
+        SGDRegressor  % SGDRegressor on the session's tensors.
+        SLearner  % SLearner on the session's tensors.
+        SPoC  % SPoC on the session's tensors.
+        STL  % STL on the session's tensors.
+        SVC  % SVC on the session's tensors.
+        SVGP  % SVGP on the session's tensors.
+        SVR  % SVR on the session's tensors.
+        SafetensorsFile  % SafetensorsFile on the session's tensors.
+        Scrublet  % Scrublet on the session's tensors.
+        SelectFdr  % SelectFdr on the session's tensors.
+        SelectFpr  % SelectFpr on the session's tensors.
+        SelectFromModel  % SelectFromModel on the session's tensors.
+        SelectFwe  % SelectFwe on the session's tensors.
+        SelectKBest  % SelectKBest on the session's tensors.
+        SelectPercentile  % SelectPercentile on the session's tensors.
+        SelfOrganizingMap  % SelfOrganizingMap on the session's tensors.
+        SelfTrainingClassifier  % SelfTrainingClassifier on the session's tensors.
+        Sequential  % Sequential on the session's tensors.
+        SequentialFeatureSelector  % SequentialFeatureSelector on the session's tensors.
+        SequentialLR  % SequentialLR on the session's tensors.
+        ShrunkCovariance  % ShrunkCovariance on the session's tensors.
+        ShuffleSplit  % ShuffleSplit on the session's tensors.
+        SiLU  % SiLU on the session's tensors.
+        Sigmoid  % Sigmoid on the session's tensors.
+        SimpleImputer  % SimpleImputer on the session's tensors.
+        SimpleKriging  % SimpleKriging on the session's tensors.
+        SingleCellData  % SingleCellData on the session's tensors.
+        SkewedChi2Sampler  % SkewedChi2Sampler on the session's tensors.
+        SmoothL1Loss  % SmoothL1Loss on the session's tensors.
+        Sobol  % Sobol on the session's tensors.
+        SoftMarginLoss  % SoftMarginLoss on the session's tensors.
+        Softmax  % Softmax on the session's tensors.
+        Softmin  % Softmin on the session's tensors.
+        Softplus  % Softplus on the session's tensors.
+        Softshrink  % Softshrink on the session's tensors.
+        Softsign  % Softsign on the session's tensors.
+        SparseCoder  % SparseCoder on the session's tensors.
+        SparsePCA  % SparsePCA on the session's tensors.
+        SparseRandomProjection  % SparseRandomProjection on the session's tensors.
+        SpectralBiclustering  % SpectralBiclustering on the session's tensors.
+        SpectralClustering  % SpectralClustering on the session's tensors.
+        SpectralCoclustering  % SpectralCoclustering on the session's tensors.
+        SpectralEmbedding  % SpectralEmbedding on the session's tensors.
+        SplineTransformer  % SplineTransformer on the session's tensors.
+        SplitConformalClassifier  % SplitConformalClassifier on the session's tensors.
+        SplitConformalRegressor  % SplitConformalRegressor on the session's tensors.
+        StackingClassifier  % StackingClassifier on the session's tensors.
+        StackingRegressor  % StackingRegressor on the session's tensors.
+        StandardScaler  % StandardScaler on the session's tensors.
+        StepLR  % StepLR on the session's tensors.
+        StochVol  % StochVol on the session's tensors.
+        StratifiedGroupKFold  % StratifiedGroupKFold on the session's tensors.
+        StratifiedKFold  % StratifiedKFold on the session's tensors.
+        StratifiedShuffleSplit  % StratifiedShuffleSplit on the session's tensors.
+        StudentTCopula  % StudentTCopula on the session's tensors.
+        Sum  % Sum on the session's tensors.
+        TLearner  % TLearner on the session's tensors.
+        TSNE  % TSNE on the session's tensors.
+        Tanh  % Tanh on the session's tensors.
+        Tanhshrink  % Tanhshrink on the session's tensors.
+        TanimotoKernel  % TanimotoKernel on the session's tensors.
+        TargetEncoder  % TargetEncoder on the session's tensors.
+        TensorInfo  % TensorInfo on the session's tensors.
+        TfidfTransformer  % TfidfTransformer on the session's tensors.
+        TfidfVectorizer  % TfidfVectorizer on the session's tensors.
+        TheilSenRegressor  % TheilSenRegressor on the session's tensors.
+        Theta  % Theta on the session's tensors.
+        Threshold  % Threshold on the session's tensors.
+        TimeSeriesSplit  % TimeSeriesSplit on the session's tensors.
+        TokenBatches  % TokenBatches on the session's tensors.
+        TokenCrossEntropyLoss  % TokenCrossEntropyLoss on the session's tensors.
+        TokenizedCorpus  % TokenizedCorpus on the session's tensors.
+        Tokenizer  % Tokenizer on the session's tensors.
+        TotalCountNormalizer  % TotalCountNormalizer on the session's tensors.
+        TrainedBpeVocabulary  % TrainedBpeVocabulary on the session's tensors.
+        TransformedTargetRegressor  % TransformedTargetRegressor on the session's tensors.
+        TransformerBlock  % TransformerBlock on the session's tensors.
+        TransformerDecodeSession  % TransformerDecodeSession on the session's tensors.
+        TransformerDecoderLayer  % TransformerDecoderLayer on the session's tensors.
+        TransformerEncoderLayer  % TransformerEncoderLayer on the session's tensors.
+        TransformerState  % TransformerState on the session's tensors.
+        TreeExplainer  % TreeExplainer on the session's tensors.
+        TruncatedSVD  % TruncatedSVD on the session's tensors.
+        TunedThresholdClassifierCV  % TunedThresholdClassifierCV on the session's tensors.
+        TweedieRegressor  % TweedieRegressor on the session's tensors.
+        UMAP  % UMAP on the session's tensors.
+        UniversalKriging  % UniversalKriging on the session's tensors.
+        UnobservedComponents  % UnobservedComponents on the session's tensors.
+        UnscentedKalmanFilter  % UnscentedKalmanFilter on the session's tensors.
+        Upsample  % Upsample on the session's tensors.
+        UserModel  % UserModel on the session's tensors.
+        UserObjective  % UserObjective on the session's tensors.
+        UserStateSpace  % UserStateSpace on the session's tensors.
+        VAR  % VAR on the session's tensors.
+        VarianceThreshold  % VarianceThreshold on the session's tensors.
+        VariogramModel  % VariogramModel on the session's tensors.
+        VotingClassifier  % VotingClassifier on the session's tensors.
+        VotingRegressor  % VotingRegressor on the session's tensors.
+        WarmupCosineLR  % WarmupCosineLR on the session's tensors.
+        WarmupLinearLR  % WarmupLinearLR on the session's tensors.
+        WaveletPacket  % WaveletPacket on the session's tensors.
+        WeibullAFTFitter  % WeibullAFTFitter on the session's tensors.
+        WhiteKernel  % WhiteKernel on the session's tensors.
+        Worker  % Worker on the session's tensors.
+        XLearner  % XLearner on the session's tensors.
+        Xdawn  % Xdawn on the session's tensors.
+        ZeroPad1d  % ZeroPad1d on the session's tensors.
+        ZeroPad2d  % ZeroPad2d on the session's tensors.
+        make_scorer  % make_scorer on the session's tensors.
+    end
 
     methods
         function obj = Session(varargin)
             obj@mojolearn.Model('Session', varargin{:});
+        end
+
+        function v = get.LanguageModelTrainer(obj)
+            v = mojolearn.SessionFunctions(obj, 'LanguageModelTrainer');
+        end
+
+        function v = get.adapters(obj)
+            v = mojolearn.SessionFunctions(obj, 'adapters');
+        end
+
+        function v = get.astro(obj)
+            v = mojolearn.SessionFunctions(obj, 'astro');
+        end
+
+        function v = get.base(obj)
+            v = mojolearn.SessionFunctions(obj, 'base');
+        end
+
+        function v = get.bayes(obj)
+            v = mojolearn.SessionFunctions(obj, 'bayes');
+        end
+
+        function v = get.calibration(obj)
+            v = mojolearn.SessionFunctions(obj, 'calibration');
+        end
+
+        function v = get.causal(obj)
+            v = mojolearn.SessionFunctions(obj, 'causal');
+        end
+
+        function v = get.chem(obj)
+            v = mojolearn.SessionFunctions(obj, 'chem');
+        end
+
+        function v = get.cluster(obj)
+            v = mojolearn.SessionFunctions(obj, 'cluster');
+        end
+
+        function v = get.compose(obj)
+            v = mojolearn.SessionFunctions(obj, 'compose');
+        end
+
+        function v = get.conformal(obj)
+            v = mojolearn.SessionFunctions(obj, 'conformal');
+        end
+
+        function v = get.covariance(obj)
+            v = mojolearn.SessionFunctions(obj, 'covariance');
+        end
+
+        function v = get.cross_vendor(obj)
+            v = mojolearn.SessionFunctions(obj, 'cross_vendor');
+        end
+
+        function v = get.datasets(obj)
+            v = mojolearn.SessionFunctions(obj, 'datasets');
+        end
+
+        function v = get.decomposition(obj)
+            v = mojolearn.SessionFunctions(obj, 'decomposition');
+        end
+
+        function v = get.diagnostics(obj)
+            v = mojolearn.SessionFunctions(obj, 'diagnostics');
+        end
+
+        function v = get.ecg(obj)
+            v = mojolearn.SessionFunctions(obj, 'ecg');
+        end
+
+        function v = get.ensemble(obj)
+            v = mojolearn.SessionFunctions(obj, 'ensemble');
+        end
+
+        function v = get.exporters(obj)
+            v = mojolearn.SessionFunctions(obj, 'exporters');
+        end
+
+        function v = get.feature_extraction(obj)
+            v = mojolearn.SessionFunctions(obj, 'feature_extraction');
+        end
+
+        function v = get.feature_selection(obj)
+            v = mojolearn.SessionFunctions(obj, 'feature_selection');
+        end
+
+        function v = get.image(obj)
+            v = mojolearn.SessionFunctions(obj, 'image');
+        end
+
+        function v = get.importers(obj)
+            v = mojolearn.SessionFunctions(obj, 'importers');
+        end
+
+        function v = get.inspection(obj)
+            v = mojolearn.SessionFunctions(obj, 'inspection');
+        end
+
+        function v = get.integrate(obj)
+            v = mojolearn.SessionFunctions(obj, 'integrate');
+        end
+
+        function v = get.isotonic(obj)
+            v = mojolearn.SessionFunctions(obj, 'isotonic');
+        end
+
+        function v = get.linalg(obj)
+            v = mojolearn.SessionFunctions(obj, 'linalg');
+        end
+
+        function v = get.linear_model(obj)
+            v = mojolearn.SessionFunctions(obj, 'linear_model');
+        end
+
+        function v = get.lm_corpus(obj)
+            v = mojolearn.SessionFunctions(obj, 'lm_corpus');
+        end
+
+        function v = get.lowbit(obj)
+            v = mojolearn.SessionFunctions(obj, 'lowbit');
+        end
+
+        function v = get.manifold(obj)
+            v = mojolearn.SessionFunctions(obj, 'manifold');
+        end
+
+        function v = get.mcrisk(obj)
+            v = mojolearn.SessionFunctions(obj, 'mcrisk');
+        end
+
+        function v = get.medimg(obj)
+            v = mojolearn.SessionFunctions(obj, 'medimg');
+        end
+
+        function v = get.metrics(obj)
+            v = mojolearn.SessionFunctions(obj, 'metrics');
+        end
+
+        function v = get.model_selection(obj)
+            v = mojolearn.SessionFunctions(obj, 'model_selection');
+        end
+
+        function v = get.models(obj)
+            v = mojolearn.SessionFunctions(obj, 'models');
+        end
+
+        function v = get.ndimage(obj)
+            v = mojolearn.SessionFunctions(obj, 'ndimage');
+        end
+
+        function v = get.neighbors(obj)
+            v = mojolearn.SessionFunctions(obj, 'neighbors');
+        end
+
+        function v = get.neuralops(obj)
+            v = mojolearn.SessionFunctions(obj, 'neuralops');
+        end
+
+        function v = get.nn(obj)
+            v = mojolearn.SessionFunctions(obj, 'nn');
+        end
+
+        function v = get.ops(obj)
+            v = mojolearn.SessionFunctions(obj, 'ops');
+        end
+
+        function v = get.optimize(obj)
+            v = mojolearn.SessionFunctions(obj, 'optimize');
+        end
+
+        function v = get.parallel_training(obj)
+            v = mojolearn.SessionFunctions(obj, 'parallel_training');
+        end
+
+        function v = get.pde(obj)
+            v = mojolearn.SessionFunctions(obj, 'pde');
+        end
+
+        function v = get.pharmacometrics(obj)
+            v = mojolearn.SessionFunctions(obj, 'pharmacometrics');
+        end
+
+        function v = get.pharmadev(obj)
+            v = mojolearn.SessionFunctions(obj, 'pharmadev');
+        end
+
+        function v = get.portfolio(obj)
+            v = mojolearn.SessionFunctions(obj, 'portfolio');
+        end
+
+        function v = get.preprocessing(obj)
+            v = mojolearn.SessionFunctions(obj, 'preprocessing');
+        end
+
+        function v = get.random_projection(obj)
+            v = mojolearn.SessionFunctions(obj, 'random_projection');
+        end
+
+        function v = get.resample(obj)
+            v = mojolearn.SessionFunctions(obj, 'resample');
+        end
+
+        function v = get.signal(obj)
+            v = mojolearn.SessionFunctions(obj, 'signal');
+        end
+
+        function v = get.sparse(obj)
+            v = mojolearn.SessionFunctions(obj, 'sparse');
+        end
+
+        function v = get.spatial(obj)
+            v = mojolearn.SessionFunctions(obj, 'spatial');
+        end
+
+        function v = get.special(obj)
+            v = mojolearn.SessionFunctions(obj, 'special');
+        end
+
+        function v = get.stats(obj)
+            v = mojolearn.SessionFunctions(obj, 'stats');
+        end
+
+        function v = get.survival(obj)
+            v = mojolearn.SessionFunctions(obj, 'survival');
+        end
+
+        function v = get.svm(obj)
+            v = mojolearn.SessionFunctions(obj, 'svm');
+        end
+
+        function v = get.training(obj)
+            v = mojolearn.SessionFunctions(obj, 'training');
+        end
+
+        function v = get.tree(obj)
+            v = mojolearn.SessionFunctions(obj, 'tree');
+        end
+
+        function v = get.utils(obj)
+            v = mojolearn.SessionFunctions(obj, 'utils');
+        end
+
+        function v = get.verification(obj)
+            v = mojolearn.SessionFunctions(obj, 'verification');
+        end
+
+        function v = get.array_astype(obj)
+            v = mojolearn.SessionFunctions(obj, 'array_astype');
+        end
+
+        function v = get.array_reduce(obj)
+            v = mojolearn.SessionFunctions(obj, 'array_reduce');
+        end
+
+        function v = get.brier_score(obj)
+            v = mojolearn.SessionFunctions(obj, 'brier_score');
+        end
+
+        function v = get.characteristic_stability_index(obj)
+            v = mojolearn.SessionFunctions(obj, 'characteristic_stability_index');
+        end
+
+        function v = get.check(obj)
+            v = mojolearn.SessionFunctions(obj, 'check');
+        end
+
+        function v = get.check_verdict(obj)
+            v = mojolearn.SessionFunctions(obj, 'check_verdict');
+        end
+
+        function v = get.cite(obj)
+            v = mojolearn.SessionFunctions(obj, 'cite');
+        end
+
+        function v = get.co_occurrence(obj)
+            v = mojolearn.SessionFunctions(obj, 'co_occurrence');
+        end
+
+        function v = get.concordance_index(obj)
+            v = mojolearn.SessionFunctions(obj, 'concordance_index');
+        end
+
+        function v = get.concordance_index_censored(obj)
+            v = mojolearn.SessionFunctions(obj, 'concordance_index_censored');
+        end
+
+        function v = get.concordance_index_ipcw(obj)
+            v = mojolearn.SessionFunctions(obj, 'concordance_index_ipcw');
+        end
+
+        function v = get.conformance_diff(obj)
+            v = mojolearn.SessionFunctions(obj, 'conformance_diff');
+        end
+
+        function v = get.conformance_export(obj)
+            v = mojolearn.SessionFunctions(obj, 'conformance_export');
+        end
+
+        function v = get.conformance_validate(obj)
+            v = mojolearn.SessionFunctions(obj, 'conformance_validate');
+        end
+
+        function v = get.cumulative_dynamic_auc(obj)
+            v = mojolearn.SessionFunctions(obj, 'cumulative_dynamic_auc');
+        end
+
+        function v = get.device_plan_log(obj)
+            v = mojolearn.SessionFunctions(obj, 'device_plan_log');
+        end
+
+        function v = get.digest(obj)
+            v = mojolearn.SessionFunctions(obj, 'digest');
+        end
+
+        function v = get.fingerprint_distances(obj)
+            v = mojolearn.SessionFunctions(obj, 'fingerprint_distances');
+        end
+
+        function v = get.fingerprint_kneighbors(obj)
+            v = mojolearn.SessionFunctions(obj, 'fingerprint_kneighbors');
+        end
+
+        function v = get.fingerprint_radius_neighbors_graph(obj)
+            v = mojolearn.SessionFunctions(obj, 'fingerprint_radius_neighbors_graph');
+        end
+
+        function v = get.get_config(obj)
+            v = mojolearn.SessionFunctions(obj, 'get_config');
+        end
+
+        function v = get.gpu_arch(obj)
+            v = mojolearn.SessionFunctions(obj, 'gpu_arch');
+        end
+
+        function v = get.gpu_arch_how(obj)
+            v = mojolearn.SessionFunctions(obj, 'gpu_arch_how');
+        end
+
+        function v = get.integrated_brier_score(obj)
+            v = mojolearn.SessionFunctions(obj, 'integrated_brier_score');
+        end
+
+        function v = get.knn_graph(obj)
+            v = mojolearn.SessionFunctions(obj, 'knn_graph');
+        end
+
+        function v = get.kpss_test(obj)
+            v = mojolearn.SessionFunctions(obj, 'kpss_test');
+        end
+
+        function v = get.layer_norm_backward(obj)
+            v = mojolearn.SessionFunctions(obj, 'layer_norm_backward');
+        end
+
+        function v = get.layer_norm_forward(obj)
+            v = mojolearn.SessionFunctions(obj, 'layer_norm_forward');
+        end
+
+        function v = get.logistic_conf_int(obj)
+            v = mojolearn.SessionFunctions(obj, 'logistic_conf_int');
+        end
+
+        function v = get.logistic_inference(obj)
+            v = mojolearn.SessionFunctions(obj, 'logistic_inference');
+        end
+
+        function v = get.logrank_test(obj)
+            v = mojolearn.SessionFunctions(obj, 'logrank_test');
+        end
+
+        function v = get.median(obj)
+            v = mojolearn.SessionFunctions(obj, 'median');
+        end
+
+        function v = get.minmax_similarity(obj)
+            v = mojolearn.SessionFunctions(obj, 'minmax_similarity');
+        end
+
+        function v = get.multivariate_logrank_test(obj)
+            v = mojolearn.SessionFunctions(obj, 'multivariate_logrank_test');
+        end
+
+        function v = get.nanmedian(obj)
+            v = mojolearn.SessionFunctions(obj, 'nanmedian');
+        end
+
+        function v = get.nanpercentile(obj)
+            v = mojolearn.SessionFunctions(obj, 'nanpercentile');
+        end
+
+        function v = get.nanquantile(obj)
+            v = mojolearn.SessionFunctions(obj, 'nanquantile');
+        end
+
+        function v = get.neighbors_graph(obj)
+            v = mojolearn.SessionFunctions(obj, 'neighbors_graph');
+        end
+
+        function v = get.nhood_enrichment(obj)
+            v = mojolearn.SessionFunctions(obj, 'nhood_enrichment');
+        end
+
+        function v = get.numeric_mode(obj)
+            v = mojolearn.SessionFunctions(obj, 'numeric_mode');
+        end
+
+        function v = get.numeric_profile(obj)
+            v = mojolearn.SessionFunctions(obj, 'numeric_profile');
+        end
+
+        function v = get.numeric_profile_measured(obj)
+            v = mojolearn.SessionFunctions(obj, 'numeric_profile_measured');
+        end
+
+        function v = get.numeric_profiles(obj)
+            v = mojolearn.SessionFunctions(obj, 'numeric_profiles');
+        end
+
+        function v = get.percentile(obj)
+            v = mojolearn.SessionFunctions(obj, 'percentile');
+        end
+
+        function v = get.population_stability_index(obj)
+            v = mojolearn.SessionFunctions(obj, 'population_stability_index');
+        end
+
+        function v = get.quantile(obj)
+            v = mojolearn.SessionFunctions(obj, 'quantile');
+        end
+
+        function v = get.rank_genes_groups(obj)
+            v = mojolearn.SessionFunctions(obj, 'rank_genes_groups');
+        end
+
+        function v = get.recipe(obj)
+            v = mojolearn.SessionFunctions(obj, 'recipe');
+        end
+
+        function v = get.refine(obj)
+            v = mojolearn.SessionFunctions(obj, 'refine');
+        end
+
+        function v = get.resident_close(obj)
+            v = mojolearn.SessionFunctions(obj, 'resident_close');
+        end
+
+        function v = get.resident_open(obj)
+            v = mojolearn.SessionFunctions(obj, 'resident_open');
+        end
+
+        function v = get.resident_stats(obj)
+            v = mojolearn.SessionFunctions(obj, 'resident_stats');
+        end
+
+        function v = get.ripley(obj)
+            v = mojolearn.SessionFunctions(obj, 'ripley');
+        end
+
+        function v = get.runtime_report(obj)
+            v = mojolearn.SessionFunctions(obj, 'runtime_report');
+        end
+
+        function v = get.scorecard_ks(obj)
+            v = mojolearn.SessionFunctions(obj, 'scorecard_ks');
+        end
+
+        function v = get.scorecard_points(obj)
+            v = mojolearn.SessionFunctions(obj, 'scorecard_points');
+        end
+
+        function v = get.scorecard_score(obj)
+            v = mojolearn.SessionFunctions(obj, 'scorecard_score');
+        end
+
+        function v = get.select_d(obj)
+            v = mojolearn.SessionFunctions(obj, 'select_d');
+        end
+
+        function v = get.select_features_by_iv(obj)
+            v = mojolearn.SessionFunctions(obj, 'select_features_by_iv');
+        end
+
+        function v = get.set_config(obj)
+            v = mojolearn.SessionFunctions(obj, 'set_config');
+        end
+
+        function v = get.set_numeric_mode(obj)
+            v = mojolearn.SessionFunctions(obj, 'set_numeric_mode');
+        end
+
+        function v = get.set_numeric_profile(obj)
+            v = mojolearn.SessionFunctions(obj, 'set_numeric_profile');
+        end
+
+        function v = get.shared_neighbors_graph(obj)
+            v = mojolearn.SessionFunctions(obj, 'shared_neighbors_graph');
+        end
+
+        function v = get.spatial_autocorr(obj)
+            v = mojolearn.SessionFunctions(obj, 'spatial_autocorr');
+        end
+
+        function v = get.spatial_neighbors(obj)
+            v = mojolearn.SessionFunctions(obj, 'spatial_neighbors');
+        end
+
+        function v = get.standard_bins(obj)
+            v = mojolearn.SessionFunctions(obj, 'standard_bins');
+        end
+
+        function v = get.tanimoto_similarity(obj)
+            v = mojolearn.SessionFunctions(obj, 'tanimoto_similarity');
+        end
+
+        function v = get.vario_estimate(obj)
+            v = mojolearn.SessionFunctions(obj, 'vario_estimate');
+        end
+
+        function v = get.vendor(obj)
+            v = mojolearn.SessionFunctions(obj, 'vendor');
+        end
+
+        function v = get.woe_binning(obj)
+            v = mojolearn.SessionFunctions(obj, 'woe_binning');
+        end
+
+        function v = get.woe_transform(obj)
+            v = mojolearn.SessionFunctions(obj, 'woe_transform');
+        end
+
+        function v = get.AFNO2D(obj)
+            v = mojolearn.SessionFunctions(obj, 'AFNO2D');
+        end
+
+        function v = get.ARDRegression(obj)
+            v = mojolearn.SessionFunctions(obj, 'ARDRegression');
+        end
+
+        function v = get.ARIMA(obj)
+            v = mojolearn.SessionFunctions(obj, 'ARIMA');
+        end
+
+        function v = get.AalenJohansenFitter(obj)
+            v = mojolearn.SessionFunctions(obj, 'AalenJohansenFitter');
+        end
+
+        function v = get.AdaBoostClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'AdaBoostClassifier');
+        end
+
+        function v = get.AdaBoostRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'AdaBoostRegressor');
+        end
+
+        function v = get.Adadelta(obj)
+            v = mojolearn.SessionFunctions(obj, 'Adadelta');
+        end
+
+        function v = get.Adafactor(obj)
+            v = mojolearn.SessionFunctions(obj, 'Adafactor');
+        end
+
+        function v = get.Adagrad(obj)
+            v = mojolearn.SessionFunctions(obj, 'Adagrad');
+        end
+
+        function v = get.Adam(obj)
+            v = mojolearn.SessionFunctions(obj, 'Adam');
+        end
+
+        function v = get.AdamW(obj)
+            v = mojolearn.SessionFunctions(obj, 'AdamW');
+        end
+
+        function v = get.Adamax(obj)
+            v = mojolearn.SessionFunctions(obj, 'Adamax');
+        end
+
+        function v = get.AdaptiveAvgPool1d(obj)
+            v = mojolearn.SessionFunctions(obj, 'AdaptiveAvgPool1d');
+        end
+
+        function v = get.AdaptiveAvgPool2d(obj)
+            v = mojolearn.SessionFunctions(obj, 'AdaptiveAvgPool2d');
+        end
+
+        function v = get.AdaptiveAvgPool3d(obj)
+            v = mojolearn.SessionFunctions(obj, 'AdaptiveAvgPool3d');
+        end
+
+        function v = get.AdaptiveMaxPool1d(obj)
+            v = mojolearn.SessionFunctions(obj, 'AdaptiveMaxPool1d');
+        end
+
+        function v = get.AdaptiveMaxPool2d(obj)
+            v = mojolearn.SessionFunctions(obj, 'AdaptiveMaxPool2d');
+        end
+
+        function v = get.AdditiveChi2Sampler(obj)
+            v = mojolearn.SessionFunctions(obj, 'AdditiveChi2Sampler');
+        end
+
+        function v = get.AffinityPropagation(obj)
+            v = mojolearn.SessionFunctions(obj, 'AffinityPropagation');
+        end
+
+        function v = get.AgglomerativeClustering(obj)
+            v = mojolearn.SessionFunctions(obj, 'AgglomerativeClustering');
+        end
+
+        function v = get.AlternatingLeastSquares(obj)
+            v = mojolearn.SessionFunctions(obj, 'AlternatingLeastSquares');
+        end
+
+        function v = get.Anderson(obj)
+            v = mojolearn.SessionFunctions(obj, 'Anderson');
+        end
+
+        function v = get.ArcsinhTransformer(obj)
+            v = mojolearn.SessionFunctions(obj, 'ArcsinhTransformer');
+        end
+
+        function v = get.AutoARIMA(obj)
+            v = mojolearn.SessionFunctions(obj, 'AutoARIMA');
+        end
+
+        function v = get.AutoTheta(obj)
+            v = mojolearn.SessionFunctions(obj, 'AutoTheta');
+        end
+
+        function v = get.Autoregressive(obj)
+            v = mojolearn.SessionFunctions(obj, 'Autoregressive');
+        end
+
+        function v = get.AvgPool1d(obj)
+            v = mojolearn.SessionFunctions(obj, 'AvgPool1d');
+        end
+
+        function v = get.AvgPool2d(obj)
+            v = mojolearn.SessionFunctions(obj, 'AvgPool2d');
+        end
+
+        function v = get.AvgPool3d(obj)
+            v = mojolearn.SessionFunctions(obj, 'AvgPool3d');
+        end
+
+        function v = get.BCELoss(obj)
+            v = mojolearn.SessionFunctions(obj, 'BCELoss');
+        end
+
+        function v = get.BCEWithLogitsLoss(obj)
+            v = mojolearn.SessionFunctions(obj, 'BCEWithLogitsLoss');
+        end
+
+        function v = get.BaggingClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'BaggingClassifier');
+        end
+
+        function v = get.BaggingRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'BaggingRegressor');
+        end
+
+        function v = get.BallTree(obj)
+            v = mojolearn.SessionFunctions(obj, 'BallTree');
+        end
+
+        function v = get.BasicBlock(obj)
+            v = mojolearn.SessionFunctions(obj, 'BasicBlock');
+        end
+
+        function v = get.BatchFeed(obj)
+            v = mojolearn.SessionFunctions(obj, 'BatchFeed');
+        end
+
+        function v = get.BatchNorm1d(obj)
+            v = mojolearn.SessionFunctions(obj, 'BatchNorm1d');
+        end
+
+        function v = get.BatchNorm2d(obj)
+            v = mojolearn.SessionFunctions(obj, 'BatchNorm2d');
+        end
+
+        function v = get.BatchNorm3d(obj)
+            v = mojolearn.SessionFunctions(obj, 'BatchNorm3d');
+        end
+
+        function v = get.BatchSource(obj)
+            v = mojolearn.SessionFunctions(obj, 'BatchSource');
+        end
+
+        function v = get.BayesianGaussianMixture(obj)
+            v = mojolearn.SessionFunctions(obj, 'BayesianGaussianMixture');
+        end
+
+        function v = get.BayesianRidge(obj)
+            v = mojolearn.SessionFunctions(obj, 'BayesianRidge');
+        end
+
+        function v = get.BearingsOnly(obj)
+            v = mojolearn.SessionFunctions(obj, 'BearingsOnly');
+        end
+
+        function v = get.BernoulliNB(obj)
+            v = mojolearn.SessionFunctions(obj, 'BernoulliNB');
+        end
+
+        function v = get.BernoulliRBM(obj)
+            v = mojolearn.SessionFunctions(obj, 'BernoulliRBM');
+        end
+
+        function v = get.Binarizer(obj)
+            v = mojolearn.SessionFunctions(obj, 'Binarizer');
+        end
+
+        function v = get.Binomial(obj)
+            v = mojolearn.SessionFunctions(obj, 'Binomial');
+        end
+
+        function v = get.Birch(obj)
+            v = mojolearn.SessionFunctions(obj, 'Birch');
+        end
+
+        function v = get.BisectingKMeans(obj)
+            v = mojolearn.SessionFunctions(obj, 'BisectingKMeans');
+        end
+
+        function v = get.BootstrapMethod(obj)
+            v = mojolearn.SessionFunctions(obj, 'BootstrapMethod');
+        end
+
+        function v = get.BpeTokenizer(obj)
+            v = mojolearn.SessionFunctions(obj, 'BpeTokenizer');
+        end
+
+        function v = get.BpeVocabularyTrainer(obj)
+            v = mojolearn.SessionFunctions(obj, 'BpeVocabularyTrainer');
+        end
+
+        function v = get.BroydenFirst(obj)
+            v = mojolearn.SessionFunctions(obj, 'BroydenFirst');
+        end
+
+        function v = get.BroydenSecond(obj)
+            v = mojolearn.SessionFunctions(obj, 'BroydenSecond');
+        end
+
+        function v = get.CCA(obj)
+            v = mojolearn.SessionFunctions(obj, 'CCA');
+        end
+
+        function v = get.CELU(obj)
+            v = mojolearn.SessionFunctions(obj, 'CELU');
+        end
+
+        function v = get.CNNClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'CNNClassifier');
+        end
+
+        function v = get.CSP(obj)
+            v = mojolearn.SessionFunctions(obj, 'CSP');
+        end
+
+        function v = get.CTCLoss(obj)
+            v = mojolearn.SessionFunctions(obj, 'CTCLoss');
+        end
+
+        function v = get.CagraIndex(obj)
+            v = mojolearn.SessionFunctions(obj, 'CagraIndex');
+        end
+
+        function v = get.CalibratedClassifierCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'CalibratedClassifierCV');
+        end
+
+        function v = get.CategoricalHMM(obj)
+            v = mojolearn.SessionFunctions(obj, 'CategoricalHMM');
+        end
+
+        function v = get.CategoricalNB(obj)
+            v = mojolearn.SessionFunctions(obj, 'CategoricalNB');
+        end
+
+        function v = get.CausalLM(obj)
+            v = mojolearn.SessionFunctions(obj, 'CausalLM');
+        end
+
+        function v = get.CausalLMState(obj)
+            v = mojolearn.SessionFunctions(obj, 'CausalLMState');
+        end
+
+        function v = get.CauseSpecificCoxFitter(obj)
+            v = mojolearn.SessionFunctions(obj, 'CauseSpecificCoxFitter');
+        end
+
+        function v = get.ChainedScheduler(obj)
+            v = mojolearn.SessionFunctions(obj, 'ChainedScheduler');
+        end
+
+        function v = get.Checkpoint(obj)
+            v = mojolearn.SessionFunctions(obj, 'Checkpoint');
+        end
+
+        function v = get.Cholesky(obj)
+            v = mojolearn.SessionFunctions(obj, 'Cholesky');
+        end
+
+        function v = get.ClassicalMDS(obj)
+            v = mojolearn.SessionFunctions(obj, 'ClassicalMDS');
+        end
+
+        function v = get.ClassifierChain(obj)
+            v = mojolearn.SessionFunctions(obj, 'ClassifierChain');
+        end
+
+        function v = get.ClaytonCopula(obj)
+            v = mojolearn.SessionFunctions(obj, 'ClaytonCopula');
+        end
+
+        function v = get.ClippedStandardScaler(obj)
+            v = mojolearn.SessionFunctions(obj, 'ClippedStandardScaler');
+        end
+
+        function v = get.ColumnTransformer(obj)
+            v = mojolearn.SessionFunctions(obj, 'ColumnTransformer');
+        end
+
+        function v = get.ComBat(obj)
+            v = mojolearn.SessionFunctions(obj, 'ComBat');
+        end
+
+        function v = get.ComplementNB(obj)
+            v = mojolearn.SessionFunctions(obj, 'ComplementNB');
+        end
+
+        function v = get.CompoundKernel(obj)
+            v = mojolearn.SessionFunctions(obj, 'CompoundKernel');
+        end
+
+        function v = get.ConformalizedQuantileRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'ConformalizedQuantileRegressor');
+        end
+
+        function v = get.ConstantKernel(obj)
+            v = mojolearn.SessionFunctions(obj, 'ConstantKernel');
+        end
+
+        function v = get.ConstantLR(obj)
+            v = mojolearn.SessionFunctions(obj, 'ConstantLR');
+        end
+
+        function v = get.ConstantPad1d(obj)
+            v = mojolearn.SessionFunctions(obj, 'ConstantPad1d');
+        end
+
+        function v = get.ConstantPad2d(obj)
+            v = mojolearn.SessionFunctions(obj, 'ConstantPad2d');
+        end
+
+        function v = get.ConstantWithWarmupLR(obj)
+            v = mojolearn.SessionFunctions(obj, 'ConstantWithWarmupLR');
+        end
+
+        function v = get.Conv1d(obj)
+            v = mojolearn.SessionFunctions(obj, 'Conv1d');
+        end
+
+        function v = get.Conv2d(obj)
+            v = mojolearn.SessionFunctions(obj, 'Conv2d');
+        end
+
+        function v = get.Conv3d(obj)
+            v = mojolearn.SessionFunctions(obj, 'Conv3d');
+        end
+
+        function v = get.ConvTranspose1d(obj)
+            v = mojolearn.SessionFunctions(obj, 'ConvTranspose1d');
+        end
+
+        function v = get.ConvTranspose2d(obj)
+            v = mojolearn.SessionFunctions(obj, 'ConvTranspose2d');
+        end
+
+        function v = get.ConvTranspose3d(obj)
+            v = mojolearn.SessionFunctions(obj, 'ConvTranspose3d');
+        end
+
+        function v = get.Coordinator(obj)
+            v = mojolearn.SessionFunctions(obj, 'Coordinator');
+        end
+
+        function v = get.CosineAnnealingLR(obj)
+            v = mojolearn.SessionFunctions(obj, 'CosineAnnealingLR');
+        end
+
+        function v = get.CosineAnnealingWarmRestarts(obj)
+            v = mojolearn.SessionFunctions(obj, 'CosineAnnealingWarmRestarts');
+        end
+
+        function v = get.CountVectorizer(obj)
+            v = mojolearn.SessionFunctions(obj, 'CountVectorizer');
+        end
+
+        function v = get.CoxPHFitter(obj)
+            v = mojolearn.SessionFunctions(obj, 'CoxPHFitter');
+        end
+
+        function v = get.CoxTimeVaryingFitter(obj)
+            v = mojolearn.SessionFunctions(obj, 'CoxTimeVaryingFitter');
+        end
+
+        function v = get.CrossConformalRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'CrossConformalRegressor');
+        end
+
+        function v = get.CrossEntropyLoss(obj)
+            v = mojolearn.SessionFunctions(obj, 'CrossEntropyLoss');
+        end
+
+        function v = get.CrostonClassic(obj)
+            v = mojolearn.SessionFunctions(obj, 'CrostonClassic');
+        end
+
+        function v = get.CrostonOptimized(obj)
+            v = mojolearn.SessionFunctions(obj, 'CrostonOptimized');
+        end
+
+        function v = get.CrostonSBA(obj)
+            v = mojolearn.SessionFunctions(obj, 'CrostonSBA');
+        end
+
+        function v = get.CyclicLR(obj)
+            v = mojolearn.SessionFunctions(obj, 'CyclicLR');
+        end
+
+        function v = get.DARTClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'DARTClassifier');
+        end
+
+        function v = get.DARTRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'DARTRegressor');
+        end
+
+        function v = get.DBSCAN(obj)
+            v = mojolearn.SessionFunctions(obj, 'DBSCAN');
+        end
+
+        function v = get.DRLearner(obj)
+            v = mojolearn.SessionFunctions(obj, 'DRLearner');
+        end
+
+        function v = get.DecisionTreeClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'DecisionTreeClassifier');
+        end
+
+        function v = get.DecisionTreeRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'DecisionTreeRegressor');
+        end
+
+        function v = get.DiagBroyden(obj)
+            v = mojolearn.SessionFunctions(obj, 'DiagBroyden');
+        end
+
+        function v = get.DiceCELoss(obj)
+            v = mojolearn.SessionFunctions(obj, 'DiceCELoss');
+        end
+
+        function v = get.DiceLoss(obj)
+            v = mojolearn.SessionFunctions(obj, 'DiceLoss');
+        end
+
+        function v = get.DictVectorizer(obj)
+            v = mojolearn.SessionFunctions(obj, 'DictVectorizer');
+        end
+
+        function v = get.DictionaryLearning(obj)
+            v = mojolearn.SessionFunctions(obj, 'DictionaryLearning');
+        end
+
+        function v = get.DiffusionMap(obj)
+            v = mojolearn.SessionFunctions(obj, 'DiffusionMap');
+        end
+
+        function v = get.DistributedProgram(obj)
+            v = mojolearn.SessionFunctions(obj, 'DistributedProgram');
+        end
+
+        function v = get.DotProduct(obj)
+            v = mojolearn.SessionFunctions(obj, 'DotProduct');
+        end
+
+        function v = get.Dropout(obj)
+            v = mojolearn.SessionFunctions(obj, 'Dropout');
+        end
+
+        function v = get.Dropout2d(obj)
+            v = mojolearn.SessionFunctions(obj, 'Dropout2d');
+        end
+
+        function v = get.DummyClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'DummyClassifier');
+        end
+
+        function v = get.DummyRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'DummyRegressor');
+        end
+
+        function v = get.DynamicOptimizedTheta(obj)
+            v = mojolearn.SessionFunctions(obj, 'DynamicOptimizedTheta');
+        end
+
+        function v = get.DynamicTheta(obj)
+            v = mojolearn.SessionFunctions(obj, 'DynamicTheta');
+        end
+
+        function v = get.ELU(obj)
+            v = mojolearn.SessionFunctions(obj, 'ELU');
+        end
+
+        function v = get.ETS(obj)
+            v = mojolearn.SessionFunctions(obj, 'ETS');
+        end
+
+        function v = get.ElasticNet(obj)
+            v = mojolearn.SessionFunctions(obj, 'ElasticNet');
+        end
+
+        function v = get.ElasticNetCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'ElasticNetCV');
+        end
+
+        function v = get.EllipticEnvelope(obj)
+            v = mojolearn.SessionFunctions(obj, 'EllipticEnvelope');
+        end
+
+        function v = get.Embedding(obj)
+            v = mojolearn.SessionFunctions(obj, 'Embedding');
+        end
+
+        function v = get.EmpiricalCovariance(obj)
+            v = mojolearn.SessionFunctions(obj, 'EmpiricalCovariance');
+        end
+
+        function v = get.Exchangeable(obj)
+            v = mojolearn.SessionFunctions(obj, 'Exchangeable');
+        end
+
+        function v = get.ExcitingMixing(obj)
+            v = mojolearn.SessionFunctions(obj, 'ExcitingMixing');
+        end
+
+        function v = get.ExpSineSquared(obj)
+            v = mojolearn.SessionFunctions(obj, 'ExpSineSquared');
+        end
+
+        function v = get.ExperimentalTwoLevelFeatureFreq(obj)
+            v = mojolearn.SessionFunctions(obj, 'ExperimentalTwoLevelFeatureFreq');
+        end
+
+        function v = get.ExponentialAFTFitter(obj)
+            v = mojolearn.SessionFunctions(obj, 'ExponentialAFTFitter');
+        end
+
+        function v = get.ExponentialLR(obj)
+            v = mojolearn.SessionFunctions(obj, 'ExponentialLR');
+        end
+
+        function v = get.ExponentialSmoothing(obj)
+            v = mojolearn.SessionFunctions(obj, 'ExponentialSmoothing');
+        end
+
+        function v = get.Exponentiation(obj)
+            v = mojolearn.SessionFunctions(obj, 'Exponentiation');
+        end
+
+        function v = get.ExtendedKalmanFilter(obj)
+            v = mojolearn.SessionFunctions(obj, 'ExtendedKalmanFilter');
+        end
+
+        function v = get.ExtraTreeClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'ExtraTreeClassifier');
+        end
+
+        function v = get.ExtraTreeRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'ExtraTreeRegressor');
+        end
+
+        function v = get.ExtraTreesClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'ExtraTreesClassifier');
+        end
+
+        function v = get.ExtraTreesRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'ExtraTreesRegressor');
+        end
+
+        function v = get.FactorAnalysis(obj)
+            v = mojolearn.SessionFunctions(obj, 'FactorAnalysis');
+        end
+
+        function v = get.FastICA(obj)
+            v = mojolearn.SessionFunctions(obj, 'FastICA');
+        end
+
+        function v = get.FeatureAgglomeration(obj)
+            v = mojolearn.SessionFunctions(obj, 'FeatureAgglomeration');
+        end
+
+        function v = get.FeatureHasher(obj)
+            v = mojolearn.SessionFunctions(obj, 'FeatureHasher');
+        end
+
+        function v = get.FeatureUnion(obj)
+            v = mojolearn.SessionFunctions(obj, 'FeatureUnion');
+        end
+
+        function v = get.FineGrayFitter(obj)
+            v = mojolearn.SessionFunctions(obj, 'FineGrayFitter');
+        end
+
+        function v = get.FixedThresholdClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'FixedThresholdClassifier');
+        end
+
+        function v = get.Flatten(obj)
+            v = mojolearn.SessionFunctions(obj, 'Flatten');
+        end
+
+        function v = get.FlowSOM(obj)
+            v = mojolearn.SessionFunctions(obj, 'FlowSOM');
+        end
+
+        function v = get.FrankCopula(obj)
+            v = mojolearn.SessionFunctions(obj, 'FrankCopula');
+        end
+
+        function v = get.FrozenEstimator(obj)
+            v = mojolearn.SessionFunctions(obj, 'FrozenEstimator');
+        end
+
+        function v = get.FunctionTransformer(obj)
+            v = mojolearn.SessionFunctions(obj, 'FunctionTransformer');
+        end
+
+        function v = get.GARCH(obj)
+            v = mojolearn.SessionFunctions(obj, 'GARCH');
+        end
+
+        function v = get.GCNConv(obj)
+            v = mojolearn.SessionFunctions(obj, 'GCNConv');
+        end
+
+        function v = get.GEE(obj)
+            v = mojolearn.SessionFunctions(obj, 'GEE');
+        end
+
+        function v = get.GELU(obj)
+            v = mojolearn.SessionFunctions(obj, 'GELU');
+        end
+
+        function v = get.GLU(obj)
+            v = mojolearn.SessionFunctions(obj, 'GLU');
+        end
+
+        function v = get.GRU(obj)
+            v = mojolearn.SessionFunctions(obj, 'GRU');
+        end
+
+        function v = get.GRUClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'GRUClassifier');
+        end
+
+        function v = get.GRURegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'GRURegressor');
+        end
+
+        function v = get.GammaRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'GammaRegressor');
+        end
+
+        function v = get.Gaussian(obj)
+            v = mojolearn.SessionFunctions(obj, 'Gaussian');
+        end
+
+        function v = get.GaussianCopula(obj)
+            v = mojolearn.SessionFunctions(obj, 'GaussianCopula');
+        end
+
+        function v = get.GaussianHMM(obj)
+            v = mojolearn.SessionFunctions(obj, 'GaussianHMM');
+        end
+
+        function v = get.GaussianMixture(obj)
+            v = mojolearn.SessionFunctions(obj, 'GaussianMixture');
+        end
+
+        function v = get.GaussianNB(obj)
+            v = mojolearn.SessionFunctions(obj, 'GaussianNB');
+        end
+
+        function v = get.GaussianProcessClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'GaussianProcessClassifier');
+        end
+
+        function v = get.GaussianProcessRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'GaussianProcessRegressor');
+        end
+
+        function v = get.GaussianRandomProjection(obj)
+            v = mojolearn.SessionFunctions(obj, 'GaussianRandomProjection');
+        end
+
+        function v = get.GenerationStream(obj)
+            v = mojolearn.SessionFunctions(obj, 'GenerationStream');
+        end
+
+        function v = get.Generator(obj)
+            v = mojolearn.SessionFunctions(obj, 'Generator');
+        end
+
+        function v = get.GenericUnivariateSelect(obj)
+            v = mojolearn.SessionFunctions(obj, 'GenericUnivariateSelect');
+        end
+
+        function v = get.GradScaler(obj)
+            v = mojolearn.SessionFunctions(obj, 'GradScaler');
+        end
+
+        function v = get.GradientBoosting(obj)
+            v = mojolearn.SessionFunctions(obj, 'GradientBoosting');
+        end
+
+        function v = get.GradientBoostingClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'GradientBoostingClassifier');
+        end
+
+        function v = get.GradientBoostingRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'GradientBoostingRegressor');
+        end
+
+        function v = get.GraphIR(obj)
+            v = mojolearn.SessionFunctions(obj, 'GraphIR');
+        end
+
+        function v = get.GraphicalLasso(obj)
+            v = mojolearn.SessionFunctions(obj, 'GraphicalLasso');
+        end
+
+        function v = get.GraphicalLassoCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'GraphicalLassoCV');
+        end
+
+        function v = get.GridSearchCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'GridSearchCV');
+        end
+
+        function v = get.GroupKFold(obj)
+            v = mojolearn.SessionFunctions(obj, 'GroupKFold');
+        end
+
+        function v = get.GroupNorm(obj)
+            v = mojolearn.SessionFunctions(obj, 'GroupNorm');
+        end
+
+        function v = get.GroupShuffleSplit(obj)
+            v = mojolearn.SessionFunctions(obj, 'GroupShuffleSplit');
+        end
+
+        function v = get.GumbelCopula(obj)
+            v = mojolearn.SessionFunctions(obj, 'GumbelCopula');
+        end
+
+        function v = get.HDBSCAN(obj)
+            v = mojolearn.SessionFunctions(obj, 'HDBSCAN');
+        end
+
+        function v = get.HFConfig(obj)
+            v = mojolearn.SessionFunctions(obj, 'HFConfig');
+        end
+
+        function v = get.HMC(obj)
+            v = mojolearn.SessionFunctions(obj, 'HMC');
+        end
+
+        function v = get.Halton(obj)
+            v = mojolearn.SessionFunctions(obj, 'Halton');
+        end
+
+        function v = get.HalvingGridSearchCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'HalvingGridSearchCV');
+        end
+
+        function v = get.HalvingRandomSearchCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'HalvingRandomSearchCV');
+        end
+
+        function v = get.Hardshrink(obj)
+            v = mojolearn.SessionFunctions(obj, 'Hardshrink');
+        end
+
+        function v = get.Hardsigmoid(obj)
+            v = mojolearn.SessionFunctions(obj, 'Hardsigmoid');
+        end
+
+        function v = get.Hardswish(obj)
+            v = mojolearn.SessionFunctions(obj, 'Hardswish');
+        end
+
+        function v = get.Hardtanh(obj)
+            v = mojolearn.SessionFunctions(obj, 'Hardtanh');
+        end
+
+        function v = get.Harmony(obj)
+            v = mojolearn.SessionFunctions(obj, 'Harmony');
+        end
+
+        function v = get.HashingVectorizer(obj)
+            v = mojolearn.SessionFunctions(obj, 'HashingVectorizer');
+        end
+
+        function v = get.HierarchicalNormalModel(obj)
+            v = mojolearn.SessionFunctions(obj, 'HierarchicalNormalModel');
+        end
+
+        function v = get.HighlyVariableGenes(obj)
+            v = mojolearn.SessionFunctions(obj, 'HighlyVariableGenes');
+        end
+
+        function v = get.HingeEmbeddingLoss(obj)
+            v = mojolearn.SessionFunctions(obj, 'HingeEmbeddingLoss');
+        end
+
+        function v = get.HistGradientBoostingClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'HistGradientBoostingClassifier');
+        end
+
+        function v = get.HistGradientBoostingRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'HistGradientBoostingRegressor');
+        end
+
+        function v = get.HuberLoss(obj)
+            v = mojolearn.SessionFunctions(obj, 'HuberLoss');
+        end
+
+        function v = get.HuberRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'HuberRegressor');
+        end
+
+        function v = get.IPWEstimator(obj)
+            v = mojolearn.SessionFunctions(obj, 'IPWEstimator');
+        end
+
+        function v = get.IVFIndex(obj)
+            v = mojolearn.SessionFunctions(obj, 'IVFIndex');
+        end
+
+        function v = get.IVFPQIndex(obj)
+            v = mojolearn.SessionFunctions(obj, 'IVFPQIndex');
+        end
+
+        function v = get.IVFRaBitQIndex(obj)
+            v = mojolearn.SessionFunctions(obj, 'IVFRaBitQIndex');
+        end
+
+        function v = get.IVFSQIndex(obj)
+            v = mojolearn.SessionFunctions(obj, 'IVFSQIndex');
+        end
+
+        function v = get.Identity(obj)
+            v = mojolearn.SessionFunctions(obj, 'Identity');
+        end
+
+        function v = get.ImportedProgram(obj)
+            v = mojolearn.SessionFunctions(obj, 'ImportedProgram');
+        end
+
+        function v = get.ImportedTreeModel(obj)
+            v = mojolearn.SessionFunctions(obj, 'ImportedTreeModel');
+        end
+
+        function v = get.IncrementalPCA(obj)
+            v = mojolearn.SessionFunctions(obj, 'IncrementalPCA');
+        end
+
+        function v = get.Independence(obj)
+            v = mojolearn.SessionFunctions(obj, 'Independence');
+        end
+
+        function v = get.InstanceNorm1d(obj)
+            v = mojolearn.SessionFunctions(obj, 'InstanceNorm1d');
+        end
+
+        function v = get.InstanceNorm2d(obj)
+            v = mojolearn.SessionFunctions(obj, 'InstanceNorm2d');
+        end
+
+        function v = get.InstanceNorm3d(obj)
+            v = mojolearn.SessionFunctions(obj, 'InstanceNorm3d');
+        end
+
+        function v = get.InverseJacobian(obj)
+            v = mojolearn.SessionFunctions(obj, 'InverseJacobian');
+        end
+
+        function v = get.InverseRealSHT(obj)
+            v = mojolearn.SessionFunctions(obj, 'InverseRealSHT');
+        end
+
+        function v = get.InverseRealVectorSHT(obj)
+            v = mojolearn.SessionFunctions(obj, 'InverseRealVectorSHT');
+        end
+
+        function v = get.IsolationForest(obj)
+            v = mojolearn.SessionFunctions(obj, 'IsolationForest');
+        end
+
+        function v = get.Isomap(obj)
+            v = mojolearn.SessionFunctions(obj, 'Isomap');
+        end
+
+        function v = get.IsotonicRegression(obj)
+            v = mojolearn.SessionFunctions(obj, 'IsotonicRegression');
+        end
+
+        function v = get.IterativeImputer(obj)
+            v = mojolearn.SessionFunctions(obj, 'IterativeImputer');
+        end
+
+        function v = get.KBinsDiscretizer(obj)
+            v = mojolearn.SessionFunctions(obj, 'KBinsDiscretizer');
+        end
+
+        function v = get.KDTree(obj)
+            v = mojolearn.SessionFunctions(obj, 'KDTree');
+        end
+
+        function v = get.KFold(obj)
+            v = mojolearn.SessionFunctions(obj, 'KFold');
+        end
+
+        function v = get.KLDivLoss(obj)
+            v = mojolearn.SessionFunctions(obj, 'KLDivLoss');
+        end
+
+        function v = get.KMeans(obj)
+            v = mojolearn.SessionFunctions(obj, 'KMeans');
+        end
+
+        function v = get.KNNImputer(obj)
+            v = mojolearn.SessionFunctions(obj, 'KNNImputer');
+        end
+
+        function v = get.KNeighborsClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'KNeighborsClassifier');
+        end
+
+        function v = get.KNeighborsRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'KNeighborsRegressor');
+        end
+
+        function v = get.KNeighborsTransformer(obj)
+            v = mojolearn.SessionFunctions(obj, 'KNeighborsTransformer');
+        end
+
+        function v = get.KalmanFilter(obj)
+            v = mojolearn.SessionFunctions(obj, 'KalmanFilter');
+        end
+
+        function v = get.KaplanMeierFitter(obj)
+            v = mojolearn.SessionFunctions(obj, 'KaplanMeierFitter');
+        end
+
+        function v = get.KernelCenterer(obj)
+            v = mojolearn.SessionFunctions(obj, 'KernelCenterer');
+        end
+
+        function v = get.KernelDensity(obj)
+            v = mojolearn.SessionFunctions(obj, 'KernelDensity');
+        end
+
+        function v = get.KernelExplainer(obj)
+            v = mojolearn.SessionFunctions(obj, 'KernelExplainer');
+        end
+
+        function v = get.KernelPCA(obj)
+            v = mojolearn.SessionFunctions(obj, 'KernelPCA');
+        end
+
+        function v = get.KernelRidge(obj)
+            v = mojolearn.SessionFunctions(obj, 'KernelRidge');
+        end
+
+        function v = get.KrylovJacobian(obj)
+            v = mojolearn.SessionFunctions(obj, 'KrylovJacobian');
+        end
+
+        function v = get.L1Loss(obj)
+            v = mojolearn.SessionFunctions(obj, 'L1Loss');
+        end
+
+        function v = get.LAMB(obj)
+            v = mojolearn.SessionFunctions(obj, 'LAMB');
+        end
+
+        function v = get.LSTM(obj)
+            v = mojolearn.SessionFunctions(obj, 'LSTM');
+        end
+
+        function v = get.LSTMClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'LSTMClassifier');
+        end
+
+        function v = get.LSTMRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'LSTMRegressor');
+        end
+
+        function v = get.LabelBinarizer(obj)
+            v = mojolearn.SessionFunctions(obj, 'LabelBinarizer');
+        end
+
+        function v = get.LabelEncoder(obj)
+            v = mojolearn.SessionFunctions(obj, 'LabelEncoder');
+        end
+
+        function v = get.LabelPropagation(obj)
+            v = mojolearn.SessionFunctions(obj, 'LabelPropagation');
+        end
+
+        function v = get.LabelSpreading(obj)
+            v = mojolearn.SessionFunctions(obj, 'LabelSpreading');
+        end
+
+        function v = get.LambdaLR(obj)
+            v = mojolearn.SessionFunctions(obj, 'LambdaLR');
+        end
+
+        function v = get.LanguageModelConfig(obj)
+            v = mojolearn.SessionFunctions(obj, 'LanguageModelConfig');
+        end
+
+        function v = get.Lars(obj)
+            v = mojolearn.SessionFunctions(obj, 'Lars');
+        end
+
+        function v = get.LarsCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'LarsCV');
+        end
+
+        function v = get.Lasso(obj)
+            v = mojolearn.SessionFunctions(obj, 'Lasso');
+        end
+
+        function v = get.LassoCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'LassoCV');
+        end
+
+        function v = get.LassoLars(obj)
+            v = mojolearn.SessionFunctions(obj, 'LassoLars');
+        end
+
+        function v = get.LassoLarsCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'LassoLarsCV');
+        end
+
+        function v = get.LassoLarsIC(obj)
+            v = mojolearn.SessionFunctions(obj, 'LassoLarsIC');
+        end
+
+        function v = get.LatentDirichletAllocation(obj)
+            v = mojolearn.SessionFunctions(obj, 'LatentDirichletAllocation');
+        end
+
+        function v = get.LatinHypercube(obj)
+            v = mojolearn.SessionFunctions(obj, 'LatinHypercube');
+        end
+
+        function v = get.LayerNorm(obj)
+            v = mojolearn.SessionFunctions(obj, 'LayerNorm');
+        end
+
+        function v = get.LazyConv1d(obj)
+            v = mojolearn.SessionFunctions(obj, 'LazyConv1d');
+        end
+
+        function v = get.LazyConv2d(obj)
+            v = mojolearn.SessionFunctions(obj, 'LazyConv2d');
+        end
+
+        function v = get.LazyConv3d(obj)
+            v = mojolearn.SessionFunctions(obj, 'LazyConv3d');
+        end
+
+        function v = get.LazyConvTranspose1d(obj)
+            v = mojolearn.SessionFunctions(obj, 'LazyConvTranspose1d');
+        end
+
+        function v = get.LazyConvTranspose2d(obj)
+            v = mojolearn.SessionFunctions(obj, 'LazyConvTranspose2d');
+        end
+
+        function v = get.LazyConvTranspose3d(obj)
+            v = mojolearn.SessionFunctions(obj, 'LazyConvTranspose3d');
+        end
+
+        function v = get.LazyLinear(obj)
+            v = mojolearn.SessionFunctions(obj, 'LazyLinear');
+        end
+
+        function v = get.LeakyReLU(obj)
+            v = mojolearn.SessionFunctions(obj, 'LeakyReLU');
+        end
+
+        function v = get.LearningRateTable(obj)
+            v = mojolearn.SessionFunctions(obj, 'LearningRateTable');
+        end
+
+        function v = get.LeaveOneGroupOut(obj)
+            v = mojolearn.SessionFunctions(obj, 'LeaveOneGroupOut');
+        end
+
+        function v = get.LeaveOneOut(obj)
+            v = mojolearn.SessionFunctions(obj, 'LeaveOneOut');
+        end
+
+        function v = get.LeavePGroupsOut(obj)
+            v = mojolearn.SessionFunctions(obj, 'LeavePGroupsOut');
+        end
+
+        function v = get.LeavePOut(obj)
+            v = mojolearn.SessionFunctions(obj, 'LeavePOut');
+        end
+
+        function v = get.LedoitWolf(obj)
+            v = mojolearn.SessionFunctions(obj, 'LedoitWolf');
+        end
+
+        function v = get.Leiden(obj)
+            v = mojolearn.SessionFunctions(obj, 'Leiden');
+        end
+
+        function v = get.Linear(obj)
+            v = mojolearn.SessionFunctions(obj, 'Linear');
+        end
+
+        function v = get.LinearDiscriminantAnalysis(obj)
+            v = mojolearn.SessionFunctions(obj, 'LinearDiscriminantAnalysis');
+        end
+
+        function v = get.LinearGauss(obj)
+            v = mojolearn.SessionFunctions(obj, 'LinearGauss');
+        end
+
+        function v = get.LinearLR(obj)
+            v = mojolearn.SessionFunctions(obj, 'LinearLR');
+        end
+
+        function v = get.LinearMixing(obj)
+            v = mojolearn.SessionFunctions(obj, 'LinearMixing');
+        end
+
+        function v = get.LinearRegression(obj)
+            v = mojolearn.SessionFunctions(obj, 'LinearRegression');
+        end
+
+        function v = get.LinearRegressionModel(obj)
+            v = mojolearn.SessionFunctions(obj, 'LinearRegressionModel');
+        end
+
+        function v = get.LinearSVC(obj)
+            v = mojolearn.SessionFunctions(obj, 'LinearSVC');
+        end
+
+        function v = get.LinearSVR(obj)
+            v = mojolearn.SessionFunctions(obj, 'LinearSVR');
+        end
+
+        function v = get.Lion(obj)
+            v = mojolearn.SessionFunctions(obj, 'Lion');
+        end
+
+        function v = get.LocalOutlierFactor(obj)
+            v = mojolearn.SessionFunctions(obj, 'LocalOutlierFactor');
+        end
+
+        function v = get.LocallyLinearEmbedding(obj)
+            v = mojolearn.SessionFunctions(obj, 'LocallyLinearEmbedding');
+        end
+
+        function v = get.Log1pTransformer(obj)
+            v = mojolearn.SessionFunctions(obj, 'Log1pTransformer');
+        end
+
+        function v = get.LogLogisticAFTFitter(obj)
+            v = mojolearn.SessionFunctions(obj, 'LogLogisticAFTFitter');
+        end
+
+        function v = get.LogNormalAFTFitter(obj)
+            v = mojolearn.SessionFunctions(obj, 'LogNormalAFTFitter');
+        end
+
+        function v = get.LogSigmoid(obj)
+            v = mojolearn.SessionFunctions(obj, 'LogSigmoid');
+        end
+
+        function v = get.LogSoftmax(obj)
+            v = mojolearn.SessionFunctions(obj, 'LogSoftmax');
+        end
+
+        function v = get.LogisticRegression(obj)
+            v = mojolearn.SessionFunctions(obj, 'LogisticRegression');
+        end
+
+        function v = get.LogisticRegressionCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'LogisticRegressionCV');
+        end
+
+        function v = get.LogisticRegressionModel(obj)
+            v = mojolearn.SessionFunctions(obj, 'LogisticRegressionModel');
+        end
+
+        function v = get.LogisticRegressionPropensityModel(obj)
+            v = mojolearn.SessionFunctions(obj, 'LogisticRegressionPropensityModel');
+        end
+
+        function v = get.Louvain(obj)
+            v = mojolearn.SessionFunctions(obj, 'Louvain');
+        end
+
+        function v = get.MCMC(obj)
+            v = mojolearn.SessionFunctions(obj, 'MCMC');
+        end
+
+        function v = get.MDS(obj)
+            v = mojolearn.SessionFunctions(obj, 'MDS');
+        end
+
+        function v = get.MLPClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'MLPClassifier');
+        end
+
+        function v = get.MLPRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'MLPRegressor');
+        end
+
+        function v = get.MSELoss(obj)
+            v = mojolearn.SessionFunctions(obj, 'MSELoss');
+        end
+
+        function v = get.MVLinearGauss(obj)
+            v = mojolearn.SessionFunctions(obj, 'MVLinearGauss');
+        end
+
+        function v = get.Mamba1Block(obj)
+            v = mojolearn.SessionFunctions(obj, 'Mamba1Block');
+        end
+
+        function v = get.Mamba1DecodeSession(obj)
+            v = mojolearn.SessionFunctions(obj, 'Mamba1DecodeSession');
+        end
+
+        function v = get.Mamba1State(obj)
+            v = mojolearn.SessionFunctions(obj, 'Mamba1State');
+        end
+
+        function v = get.Mamba2Block(obj)
+            v = mojolearn.SessionFunctions(obj, 'Mamba2Block');
+        end
+
+        function v = get.Mamba2DecodeSession(obj)
+            v = mojolearn.SessionFunctions(obj, 'Mamba2DecodeSession');
+        end
+
+        function v = get.Mamba2State(obj)
+            v = mojolearn.SessionFunctions(obj, 'Mamba2State');
+        end
+
+        function v = get.Mamba3Block(obj)
+            v = mojolearn.SessionFunctions(obj, 'Mamba3Block');
+        end
+
+        function v = get.Mamba3DecodeSession(obj)
+            v = mojolearn.SessionFunctions(obj, 'Mamba3DecodeSession');
+        end
+
+        function v = get.Mamba3State(obj)
+            v = mojolearn.SessionFunctions(obj, 'Mamba3State');
+        end
+
+        function v = get.Matern(obj)
+            v = mojolearn.SessionFunctions(obj, 'Matern');
+        end
+
+        function v = get.MaxAbsScaler(obj)
+            v = mojolearn.SessionFunctions(obj, 'MaxAbsScaler');
+        end
+
+        function v = get.MaxPool1d(obj)
+            v = mojolearn.SessionFunctions(obj, 'MaxPool1d');
+        end
+
+        function v = get.MaxPool2d(obj)
+            v = mojolearn.SessionFunctions(obj, 'MaxPool2d');
+        end
+
+        function v = get.MaxPool3d(obj)
+            v = mojolearn.SessionFunctions(obj, 'MaxPool3d');
+        end
+
+        function v = get.MeanShift(obj)
+            v = mojolearn.SessionFunctions(obj, 'MeanShift');
+        end
+
+        function v = get.MinCovDet(obj)
+            v = mojolearn.SessionFunctions(obj, 'MinCovDet');
+        end
+
+        function v = get.MinMaxKernel(obj)
+            v = mojolearn.SessionFunctions(obj, 'MinMaxKernel');
+        end
+
+        function v = get.MinMaxScaler(obj)
+            v = mojolearn.SessionFunctions(obj, 'MinMaxScaler');
+        end
+
+        function v = get.MiniBatchDictionaryLearning(obj)
+            v = mojolearn.SessionFunctions(obj, 'MiniBatchDictionaryLearning');
+        end
+
+        function v = get.MiniBatchKMeans(obj)
+            v = mojolearn.SessionFunctions(obj, 'MiniBatchKMeans');
+        end
+
+        function v = get.MiniBatchNMF(obj)
+            v = mojolearn.SessionFunctions(obj, 'MiniBatchNMF');
+        end
+
+        function v = get.MiniBatchSparsePCA(obj)
+            v = mojolearn.SessionFunctions(obj, 'MiniBatchSparsePCA');
+        end
+
+        function v = get.Mish(obj)
+            v = mojolearn.SessionFunctions(obj, 'Mish');
+        end
+
+        function v = get.MissingIndicator(obj)
+            v = mojolearn.SessionFunctions(obj, 'MissingIndicator');
+        end
+
+        function v = get.MixedGLM(obj)
+            v = mojolearn.SessionFunctions(obj, 'MixedGLM');
+        end
+
+        function v = get.MixedLM(obj)
+            v = mojolearn.SessionFunctions(obj, 'MixedLM');
+        end
+
+        function v = get.MoEBlock(obj)
+            v = mojolearn.SessionFunctions(obj, 'MoEBlock');
+        end
+
+        function v = get.ModelPlan(obj)
+            v = mojolearn.SessionFunctions(obj, 'ModelPlan');
+        end
+
+        function v = get.MonteCarloMethod(obj)
+            v = mojolearn.SessionFunctions(obj, 'MonteCarloMethod');
+        end
+
+        function v = get.MultiLabelBinarizer(obj)
+            v = mojolearn.SessionFunctions(obj, 'MultiLabelBinarizer');
+        end
+
+        function v = get.MultiLabelSoftMarginLoss(obj)
+            v = mojolearn.SessionFunctions(obj, 'MultiLabelSoftMarginLoss');
+        end
+
+        function v = get.MultiMarginLoss(obj)
+            v = mojolearn.SessionFunctions(obj, 'MultiMarginLoss');
+        end
+
+        function v = get.MultiOutputClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'MultiOutputClassifier');
+        end
+
+        function v = get.MultiOutputRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'MultiOutputRegressor');
+        end
+
+        function v = get.MultiStepLR(obj)
+            v = mojolearn.SessionFunctions(obj, 'MultiStepLR');
+        end
+
+        function v = get.MultiTaskElasticNet(obj)
+            v = mojolearn.SessionFunctions(obj, 'MultiTaskElasticNet');
+        end
+
+        function v = get.MultiTaskElasticNetCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'MultiTaskElasticNetCV');
+        end
+
+        function v = get.MultiTaskLasso(obj)
+            v = mojolearn.SessionFunctions(obj, 'MultiTaskLasso');
+        end
+
+        function v = get.MultiTaskLassoCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'MultiTaskLassoCV');
+        end
+
+        function v = get.MultiheadAttention(obj)
+            v = mojolearn.SessionFunctions(obj, 'MultiheadAttention');
+        end
+
+        function v = get.MultinomialNB(obj)
+            v = mojolearn.SessionFunctions(obj, 'MultinomialNB');
+        end
+
+        function v = get.MultinomialQMC(obj)
+            v = mojolearn.SessionFunctions(obj, 'MultinomialQMC');
+        end
+
+        function v = get.MultiplicativeLR(obj)
+            v = mojolearn.SessionFunctions(obj, 'MultiplicativeLR');
+        end
+
+        function v = get.MultivariateNormalModel(obj)
+            v = mojolearn.SessionFunctions(obj, 'MultivariateNormalModel');
+        end
+
+        function v = get.MultivariateNormalQMC(obj)
+            v = mojolearn.SessionFunctions(obj, 'MultivariateNormalQMC');
+        end
+
+        function v = get.NAdam(obj)
+            v = mojolearn.SessionFunctions(obj, 'NAdam');
+        end
+
+        function v = get.NLLLoss(obj)
+            v = mojolearn.SessionFunctions(obj, 'NLLLoss');
+        end
+
+        function v = get.NMF(obj)
+            v = mojolearn.SessionFunctions(obj, 'NMF');
+        end
+
+        function v = get.NUTS(obj)
+            v = mojolearn.SessionFunctions(obj, 'NUTS');
+        end
+
+        function v = get.NearestCentroid(obj)
+            v = mojolearn.SessionFunctions(obj, 'NearestCentroid');
+        end
+
+        function v = get.NearestNeighborMatch(obj)
+            v = mojolearn.SessionFunctions(obj, 'NearestNeighborMatch');
+        end
+
+        function v = get.NearestNeighbors(obj)
+            v = mojolearn.SessionFunctions(obj, 'NearestNeighbors');
+        end
+
+        function v = get.NeighborhoodComponentsAnalysis(obj)
+            v = mojolearn.SessionFunctions(obj, 'NeighborhoodComponentsAnalysis');
+        end
+
+        function v = get.NonlinearConstraint(obj)
+            v = mojolearn.SessionFunctions(obj, 'NonlinearConstraint');
+        end
+
+        function v = get.NonlinearMixedEffects(obj)
+            v = mojolearn.SessionFunctions(obj, 'NonlinearMixedEffects');
+        end
+
+        function v = get.Normalizer(obj)
+            v = mojolearn.SessionFunctions(obj, 'Normalizer');
+        end
+
+        function v = get.NuSVC(obj)
+            v = mojolearn.SessionFunctions(obj, 'NuSVC');
+        end
+
+        function v = get.NuSVR(obj)
+            v = mojolearn.SessionFunctions(obj, 'NuSVR');
+        end
+
+        function v = get.Nystroem(obj)
+            v = mojolearn.SessionFunctions(obj, 'Nystroem');
+        end
+
+        function v = get.OAS(obj)
+            v = mojolearn.SessionFunctions(obj, 'OAS');
+        end
+
+        function v = get.OPTICS(obj)
+            v = mojolearn.SessionFunctions(obj, 'OPTICS');
+        end
+
+        function v = get.OneClassSVM(obj)
+            v = mojolearn.SessionFunctions(obj, 'OneClassSVM');
+        end
+
+        function v = get.OneCycleLR(obj)
+            v = mojolearn.SessionFunctions(obj, 'OneCycleLR');
+        end
+
+        function v = get.OneHotEncoder(obj)
+            v = mojolearn.SessionFunctions(obj, 'OneHotEncoder');
+        end
+
+        function v = get.OneVsOneClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'OneVsOneClassifier');
+        end
+
+        function v = get.OneVsRestClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'OneVsRestClassifier');
+        end
+
+        function v = get.OptimizedTheta(obj)
+            v = mojolearn.SessionFunctions(obj, 'OptimizedTheta');
+        end
+
+        function v = get.OrderedRMSE(obj)
+            v = mojolearn.SessionFunctions(obj, 'OrderedRMSE');
+        end
+
+        function v = get.OrdinalEncoder(obj)
+            v = mojolearn.SessionFunctions(obj, 'OrdinalEncoder');
+        end
+
+        function v = get.OrdinaryKriging(obj)
+            v = mojolearn.SessionFunctions(obj, 'OrdinaryKriging');
+        end
+
+        function v = get.OrdinaryKriging3D(obj)
+            v = mojolearn.SessionFunctions(obj, 'OrdinaryKriging3D');
+        end
+
+        function v = get.OrthogonalMatchingPursuit(obj)
+            v = mojolearn.SessionFunctions(obj, 'OrthogonalMatchingPursuit');
+        end
+
+        function v = get.OrthogonalMatchingPursuitCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'OrthogonalMatchingPursuitCV');
+        end
+
+        function v = get.OutputCodeClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'OutputCodeClassifier');
+        end
+
+        function v = get.PAGA(obj)
+            v = mojolearn.SessionFunctions(obj, 'PAGA');
+        end
+
+        function v = get.PCA(obj)
+            v = mojolearn.SessionFunctions(obj, 'PCA');
+        end
+
+        function v = get.PLSCanonical(obj)
+            v = mojolearn.SessionFunctions(obj, 'PLSCanonical');
+        end
+
+        function v = get.PLSRegression(obj)
+            v = mojolearn.SessionFunctions(obj, 'PLSRegression');
+        end
+
+        function v = get.PLSSVD(obj)
+            v = mojolearn.SessionFunctions(obj, 'PLSSVD');
+        end
+
+        function v = get.PReLU(obj)
+            v = mojolearn.SessionFunctions(obj, 'PReLU');
+        end
+
+        function v = get.PageRank(obj)
+            v = mojolearn.SessionFunctions(obj, 'PageRank');
+        end
+
+        function v = get.PairwiseKernel(obj)
+            v = mojolearn.SessionFunctions(obj, 'PairwiseKernel');
+        end
+
+        function v = get.ParamGroup(obj)
+            v = mojolearn.SessionFunctions(obj, 'ParamGroup');
+        end
+
+        function v = get.ParameterGrid(obj)
+            v = mojolearn.SessionFunctions(obj, 'ParameterGrid');
+        end
+
+        function v = get.ParameterSampler(obj)
+            v = mojolearn.SessionFunctions(obj, 'ParameterSampler');
+        end
+
+        function v = get.ParticleFilter(obj)
+            v = mojolearn.SessionFunctions(obj, 'ParticleFilter');
+        end
+
+        function v = get.PartitionedProgram(obj)
+            v = mojolearn.SessionFunctions(obj, 'PartitionedProgram');
+        end
+
+        function v = get.PassiveAggressiveClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'PassiveAggressiveClassifier');
+        end
+
+        function v = get.PassiveAggressiveRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'PassiveAggressiveRegressor');
+        end
+
+        function v = get.PatchExtractor(obj)
+            v = mojolearn.SessionFunctions(obj, 'PatchExtractor');
+        end
+
+        function v = get.Pelt(obj)
+            v = mojolearn.SessionFunctions(obj, 'Pelt');
+        end
+
+        function v = get.Perceptron(obj)
+            v = mojolearn.SessionFunctions(obj, 'Perceptron');
+        end
+
+        function v = get.PermutationExplainer(obj)
+            v = mojolearn.SessionFunctions(obj, 'PermutationExplainer');
+        end
+
+        function v = get.PermutationMethod(obj)
+            v = mojolearn.SessionFunctions(obj, 'PermutationMethod');
+        end
+
+        function v = get.PhenoGraph(obj)
+            v = mojolearn.SessionFunctions(obj, 'PhenoGraph');
+        end
+
+        function v = get.Pipeline(obj)
+            v = mojolearn.SessionFunctions(obj, 'Pipeline');
+        end
+
+        function v = get.PixelShuffle(obj)
+            v = mojolearn.SessionFunctions(obj, 'PixelShuffle');
+        end
+
+        function v = get.PixelUnshuffle(obj)
+            v = mojolearn.SessionFunctions(obj, 'PixelUnshuffle');
+        end
+
+        function v = get.Poisson(obj)
+            v = mojolearn.SessionFunctions(obj, 'Poisson');
+        end
+
+        function v = get.PoissonDisk(obj)
+            v = mojolearn.SessionFunctions(obj, 'PoissonDisk');
+        end
+
+        function v = get.PoissonNLLLoss(obj)
+            v = mojolearn.SessionFunctions(obj, 'PoissonNLLLoss');
+        end
+
+        function v = get.PoissonRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'PoissonRegressor');
+        end
+
+        function v = get.PolynomialCountSketch(obj)
+            v = mojolearn.SessionFunctions(obj, 'PolynomialCountSketch');
+        end
+
+        function v = get.PolynomialFeatures(obj)
+            v = mojolearn.SessionFunctions(obj, 'PolynomialFeatures');
+        end
+
+        function v = get.PolynomialLR(obj)
+            v = mojolearn.SessionFunctions(obj, 'PolynomialLR');
+        end
+
+        function v = get.PowerTransformer(obj)
+            v = mojolearn.SessionFunctions(obj, 'PowerTransformer');
+        end
+
+        function v = get.PredefinedSplit(obj)
+            v = mojolearn.SessionFunctions(obj, 'PredefinedSplit');
+        end
+
+        function v = get.Product(obj)
+            v = mojolearn.SessionFunctions(obj, 'Product');
+        end
+
+        function v = get.Program(obj)
+            v = mojolearn.SessionFunctions(obj, 'Program');
+        end
+
+        function v = get.ProphetForecaster(obj)
+            v = mojolearn.SessionFunctions(obj, 'ProphetForecaster');
+        end
+
+        function v = get.QNRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'QNRegressor');
+        end
+
+        function v = get.QuadraticDiscriminantAnalysis(obj)
+            v = mojolearn.SessionFunctions(obj, 'QuadraticDiscriminantAnalysis');
+        end
+
+        function v = get.QuantileRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'QuantileRegressor');
+        end
+
+        function v = get.QuantileTransformer(obj)
+            v = mojolearn.SessionFunctions(obj, 'QuantileTransformer');
+        end
+
+        function v = get.RANSACRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'RANSACRegressor');
+        end
+
+        function v = get.RAdam(obj)
+            v = mojolearn.SessionFunctions(obj, 'RAdam');
+        end
+
+        function v = get.RBF(obj)
+            v = mojolearn.SessionFunctions(obj, 'RBF');
+        end
+
+        function v = get.RBFSampler(obj)
+            v = mojolearn.SessionFunctions(obj, 'RBFSampler');
+        end
+
+        function v = get.RFE(obj)
+            v = mojolearn.SessionFunctions(obj, 'RFE');
+        end
+
+        function v = get.RFECV(obj)
+            v = mojolearn.SessionFunctions(obj, 'RFECV');
+        end
+
+        function v = get.RMSNorm(obj)
+            v = mojolearn.SessionFunctions(obj, 'RMSNorm');
+        end
+
+        function v = get.RMSprop(obj)
+            v = mojolearn.SessionFunctions(obj, 'RMSprop');
+        end
+
+        function v = get.RNN(obj)
+            v = mojolearn.SessionFunctions(obj, 'RNN');
+        end
+
+        function v = get.RNNClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'RNNClassifier');
+        end
+
+        function v = get.RNNRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'RNNRegressor');
+        end
+
+        function v = get.RadiusNeighborsClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'RadiusNeighborsClassifier');
+        end
+
+        function v = get.RadiusNeighborsRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'RadiusNeighborsRegressor');
+        end
+
+        function v = get.RadiusNeighborsTransformer(obj)
+            v = mojolearn.SessionFunctions(obj, 'RadiusNeighborsTransformer');
+        end
+
+        function v = get.RandomForestClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'RandomForestClassifier');
+        end
+
+        function v = get.RandomForestRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'RandomForestRegressor');
+        end
+
+        function v = get.RandomStream(obj)
+            v = mojolearn.SessionFunctions(obj, 'RandomStream');
+        end
+
+        function v = get.RandomSurvivalForest(obj)
+            v = mojolearn.SessionFunctions(obj, 'RandomSurvivalForest');
+        end
+
+        function v = get.RandomTreesEmbedding(obj)
+            v = mojolearn.SessionFunctions(obj, 'RandomTreesEmbedding');
+        end
+
+        function v = get.RandomWalkMetropolis(obj)
+            v = mojolearn.SessionFunctions(obj, 'RandomWalkMetropolis');
+        end
+
+        function v = get.RandomizedSearchCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'RandomizedSearchCV');
+        end
+
+        function v = get.RationalQuadratic(obj)
+            v = mojolearn.SessionFunctions(obj, 'RationalQuadratic');
+        end
+
+        function v = get.ReLU(obj)
+            v = mojolearn.SessionFunctions(obj, 'ReLU');
+        end
+
+        function v = get.ReLU6(obj)
+            v = mojolearn.SessionFunctions(obj, 'ReLU6');
+        end
+
+        function v = get.RealSHT(obj)
+            v = mojolearn.SessionFunctions(obj, 'RealSHT');
+        end
+
+        function v = get.RealVectorSHT(obj)
+            v = mojolearn.SessionFunctions(obj, 'RealVectorSHT');
+        end
+
+        function v = get.ReduceLROnPlateau(obj)
+            v = mojolearn.SessionFunctions(obj, 'ReduceLROnPlateau');
+        end
+
+        function v = get.ReflectionPad1d(obj)
+            v = mojolearn.SessionFunctions(obj, 'ReflectionPad1d');
+        end
+
+        function v = get.ReflectionPad2d(obj)
+            v = mojolearn.SessionFunctions(obj, 'ReflectionPad2d');
+        end
+
+        function v = get.RegressOut(obj)
+            v = mojolearn.SessionFunctions(obj, 'RegressOut');
+        end
+
+        function v = get.RegressorChain(obj)
+            v = mojolearn.SessionFunctions(obj, 'RegressorChain');
+        end
+
+        function v = get.RepeatedKFold(obj)
+            v = mojolearn.SessionFunctions(obj, 'RepeatedKFold');
+        end
+
+        function v = get.RepeatedStratifiedKFold(obj)
+            v = mojolearn.SessionFunctions(obj, 'RepeatedStratifiedKFold');
+        end
+
+        function v = get.ReplicationPad1d(obj)
+            v = mojolearn.SessionFunctions(obj, 'ReplicationPad1d');
+        end
+
+        function v = get.ReplicationPad2d(obj)
+            v = mojolearn.SessionFunctions(obj, 'ReplicationPad2d');
+        end
+
+        function v = get.Ridge(obj)
+            v = mojolearn.SessionFunctions(obj, 'Ridge');
+        end
+
+        function v = get.RidgeCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'RidgeCV');
+        end
+
+        function v = get.RidgeClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'RidgeClassifier');
+        end
+
+        function v = get.RidgeClassifierCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'RidgeClassifierCV');
+        end
+
+        function v = get.RobustScaler(obj)
+            v = mojolearn.SessionFunctions(obj, 'RobustScaler');
+        end
+
+        function v = get.SAGEConv(obj)
+            v = mojolearn.SessionFunctions(obj, 'SAGEConv');
+        end
+
+        function v = get.SCVI(obj)
+            v = mojolearn.SessionFunctions(obj, 'SCVI');
+        end
+
+        function v = get.SELU(obj)
+            v = mojolearn.SessionFunctions(obj, 'SELU');
+        end
+
+        function v = get.SGD(obj)
+            v = mojolearn.SessionFunctions(obj, 'SGD');
+        end
+
+        function v = get.SGDClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'SGDClassifier');
+        end
+
+        function v = get.SGDOneClassSVM(obj)
+            v = mojolearn.SessionFunctions(obj, 'SGDOneClassSVM');
+        end
+
+        function v = get.SGDRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'SGDRegressor');
+        end
+
+        function v = get.SLearner(obj)
+            v = mojolearn.SessionFunctions(obj, 'SLearner');
+        end
+
+        function v = get.SPoC(obj)
+            v = mojolearn.SessionFunctions(obj, 'SPoC');
+        end
+
+        function v = get.STL(obj)
+            v = mojolearn.SessionFunctions(obj, 'STL');
+        end
+
+        function v = get.SVC(obj)
+            v = mojolearn.SessionFunctions(obj, 'SVC');
+        end
+
+        function v = get.SVGP(obj)
+            v = mojolearn.SessionFunctions(obj, 'SVGP');
+        end
+
+        function v = get.SVR(obj)
+            v = mojolearn.SessionFunctions(obj, 'SVR');
+        end
+
+        function v = get.SafetensorsFile(obj)
+            v = mojolearn.SessionFunctions(obj, 'SafetensorsFile');
+        end
+
+        function v = get.Scrublet(obj)
+            v = mojolearn.SessionFunctions(obj, 'Scrublet');
+        end
+
+        function v = get.SelectFdr(obj)
+            v = mojolearn.SessionFunctions(obj, 'SelectFdr');
+        end
+
+        function v = get.SelectFpr(obj)
+            v = mojolearn.SessionFunctions(obj, 'SelectFpr');
+        end
+
+        function v = get.SelectFromModel(obj)
+            v = mojolearn.SessionFunctions(obj, 'SelectFromModel');
+        end
+
+        function v = get.SelectFwe(obj)
+            v = mojolearn.SessionFunctions(obj, 'SelectFwe');
+        end
+
+        function v = get.SelectKBest(obj)
+            v = mojolearn.SessionFunctions(obj, 'SelectKBest');
+        end
+
+        function v = get.SelectPercentile(obj)
+            v = mojolearn.SessionFunctions(obj, 'SelectPercentile');
+        end
+
+        function v = get.SelfOrganizingMap(obj)
+            v = mojolearn.SessionFunctions(obj, 'SelfOrganizingMap');
+        end
+
+        function v = get.SelfTrainingClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'SelfTrainingClassifier');
+        end
+
+        function v = get.Sequential(obj)
+            v = mojolearn.SessionFunctions(obj, 'Sequential');
+        end
+
+        function v = get.SequentialFeatureSelector(obj)
+            v = mojolearn.SessionFunctions(obj, 'SequentialFeatureSelector');
+        end
+
+        function v = get.SequentialLR(obj)
+            v = mojolearn.SessionFunctions(obj, 'SequentialLR');
+        end
+
+        function v = get.ShrunkCovariance(obj)
+            v = mojolearn.SessionFunctions(obj, 'ShrunkCovariance');
+        end
+
+        function v = get.ShuffleSplit(obj)
+            v = mojolearn.SessionFunctions(obj, 'ShuffleSplit');
+        end
+
+        function v = get.SiLU(obj)
+            v = mojolearn.SessionFunctions(obj, 'SiLU');
+        end
+
+        function v = get.Sigmoid(obj)
+            v = mojolearn.SessionFunctions(obj, 'Sigmoid');
+        end
+
+        function v = get.SimpleImputer(obj)
+            v = mojolearn.SessionFunctions(obj, 'SimpleImputer');
+        end
+
+        function v = get.SimpleKriging(obj)
+            v = mojolearn.SessionFunctions(obj, 'SimpleKriging');
+        end
+
+        function v = get.SingleCellData(obj)
+            v = mojolearn.SessionFunctions(obj, 'SingleCellData');
+        end
+
+        function v = get.SkewedChi2Sampler(obj)
+            v = mojolearn.SessionFunctions(obj, 'SkewedChi2Sampler');
+        end
+
+        function v = get.SmoothL1Loss(obj)
+            v = mojolearn.SessionFunctions(obj, 'SmoothL1Loss');
+        end
+
+        function v = get.Sobol(obj)
+            v = mojolearn.SessionFunctions(obj, 'Sobol');
+        end
+
+        function v = get.SoftMarginLoss(obj)
+            v = mojolearn.SessionFunctions(obj, 'SoftMarginLoss');
+        end
+
+        function v = get.Softmax(obj)
+            v = mojolearn.SessionFunctions(obj, 'Softmax');
+        end
+
+        function v = get.Softmin(obj)
+            v = mojolearn.SessionFunctions(obj, 'Softmin');
+        end
+
+        function v = get.Softplus(obj)
+            v = mojolearn.SessionFunctions(obj, 'Softplus');
+        end
+
+        function v = get.Softshrink(obj)
+            v = mojolearn.SessionFunctions(obj, 'Softshrink');
+        end
+
+        function v = get.Softsign(obj)
+            v = mojolearn.SessionFunctions(obj, 'Softsign');
+        end
+
+        function v = get.SparseCoder(obj)
+            v = mojolearn.SessionFunctions(obj, 'SparseCoder');
+        end
+
+        function v = get.SparsePCA(obj)
+            v = mojolearn.SessionFunctions(obj, 'SparsePCA');
+        end
+
+        function v = get.SparseRandomProjection(obj)
+            v = mojolearn.SessionFunctions(obj, 'SparseRandomProjection');
+        end
+
+        function v = get.SpectralBiclustering(obj)
+            v = mojolearn.SessionFunctions(obj, 'SpectralBiclustering');
+        end
+
+        function v = get.SpectralClustering(obj)
+            v = mojolearn.SessionFunctions(obj, 'SpectralClustering');
+        end
+
+        function v = get.SpectralCoclustering(obj)
+            v = mojolearn.SessionFunctions(obj, 'SpectralCoclustering');
+        end
+
+        function v = get.SpectralEmbedding(obj)
+            v = mojolearn.SessionFunctions(obj, 'SpectralEmbedding');
+        end
+
+        function v = get.SplineTransformer(obj)
+            v = mojolearn.SessionFunctions(obj, 'SplineTransformer');
+        end
+
+        function v = get.SplitConformalClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'SplitConformalClassifier');
+        end
+
+        function v = get.SplitConformalRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'SplitConformalRegressor');
+        end
+
+        function v = get.StackingClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'StackingClassifier');
+        end
+
+        function v = get.StackingRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'StackingRegressor');
+        end
+
+        function v = get.StandardScaler(obj)
+            v = mojolearn.SessionFunctions(obj, 'StandardScaler');
+        end
+
+        function v = get.StepLR(obj)
+            v = mojolearn.SessionFunctions(obj, 'StepLR');
+        end
+
+        function v = get.StochVol(obj)
+            v = mojolearn.SessionFunctions(obj, 'StochVol');
+        end
+
+        function v = get.StratifiedGroupKFold(obj)
+            v = mojolearn.SessionFunctions(obj, 'StratifiedGroupKFold');
+        end
+
+        function v = get.StratifiedKFold(obj)
+            v = mojolearn.SessionFunctions(obj, 'StratifiedKFold');
+        end
+
+        function v = get.StratifiedShuffleSplit(obj)
+            v = mojolearn.SessionFunctions(obj, 'StratifiedShuffleSplit');
+        end
+
+        function v = get.StudentTCopula(obj)
+            v = mojolearn.SessionFunctions(obj, 'StudentTCopula');
+        end
+
+        function v = get.Sum(obj)
+            v = mojolearn.SessionFunctions(obj, 'Sum');
+        end
+
+        function v = get.TLearner(obj)
+            v = mojolearn.SessionFunctions(obj, 'TLearner');
+        end
+
+        function v = get.TSNE(obj)
+            v = mojolearn.SessionFunctions(obj, 'TSNE');
+        end
+
+        function v = get.Tanh(obj)
+            v = mojolearn.SessionFunctions(obj, 'Tanh');
+        end
+
+        function v = get.Tanhshrink(obj)
+            v = mojolearn.SessionFunctions(obj, 'Tanhshrink');
+        end
+
+        function v = get.TanimotoKernel(obj)
+            v = mojolearn.SessionFunctions(obj, 'TanimotoKernel');
+        end
+
+        function v = get.TargetEncoder(obj)
+            v = mojolearn.SessionFunctions(obj, 'TargetEncoder');
+        end
+
+        function v = get.TensorInfo(obj)
+            v = mojolearn.SessionFunctions(obj, 'TensorInfo');
+        end
+
+        function v = get.TfidfTransformer(obj)
+            v = mojolearn.SessionFunctions(obj, 'TfidfTransformer');
+        end
+
+        function v = get.TfidfVectorizer(obj)
+            v = mojolearn.SessionFunctions(obj, 'TfidfVectorizer');
+        end
+
+        function v = get.TheilSenRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'TheilSenRegressor');
+        end
+
+        function v = get.Theta(obj)
+            v = mojolearn.SessionFunctions(obj, 'Theta');
+        end
+
+        function v = get.Threshold(obj)
+            v = mojolearn.SessionFunctions(obj, 'Threshold');
+        end
+
+        function v = get.TimeSeriesSplit(obj)
+            v = mojolearn.SessionFunctions(obj, 'TimeSeriesSplit');
+        end
+
+        function v = get.TokenBatches(obj)
+            v = mojolearn.SessionFunctions(obj, 'TokenBatches');
+        end
+
+        function v = get.TokenCrossEntropyLoss(obj)
+            v = mojolearn.SessionFunctions(obj, 'TokenCrossEntropyLoss');
+        end
+
+        function v = get.TokenizedCorpus(obj)
+            v = mojolearn.SessionFunctions(obj, 'TokenizedCorpus');
+        end
+
+        function v = get.Tokenizer(obj)
+            v = mojolearn.SessionFunctions(obj, 'Tokenizer');
+        end
+
+        function v = get.TotalCountNormalizer(obj)
+            v = mojolearn.SessionFunctions(obj, 'TotalCountNormalizer');
+        end
+
+        function v = get.TrainedBpeVocabulary(obj)
+            v = mojolearn.SessionFunctions(obj, 'TrainedBpeVocabulary');
+        end
+
+        function v = get.TransformedTargetRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'TransformedTargetRegressor');
+        end
+
+        function v = get.TransformerBlock(obj)
+            v = mojolearn.SessionFunctions(obj, 'TransformerBlock');
+        end
+
+        function v = get.TransformerDecodeSession(obj)
+            v = mojolearn.SessionFunctions(obj, 'TransformerDecodeSession');
+        end
+
+        function v = get.TransformerDecoderLayer(obj)
+            v = mojolearn.SessionFunctions(obj, 'TransformerDecoderLayer');
+        end
+
+        function v = get.TransformerEncoderLayer(obj)
+            v = mojolearn.SessionFunctions(obj, 'TransformerEncoderLayer');
+        end
+
+        function v = get.TransformerState(obj)
+            v = mojolearn.SessionFunctions(obj, 'TransformerState');
+        end
+
+        function v = get.TreeExplainer(obj)
+            v = mojolearn.SessionFunctions(obj, 'TreeExplainer');
+        end
+
+        function v = get.TruncatedSVD(obj)
+            v = mojolearn.SessionFunctions(obj, 'TruncatedSVD');
+        end
+
+        function v = get.TunedThresholdClassifierCV(obj)
+            v = mojolearn.SessionFunctions(obj, 'TunedThresholdClassifierCV');
+        end
+
+        function v = get.TweedieRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'TweedieRegressor');
+        end
+
+        function v = get.UMAP(obj)
+            v = mojolearn.SessionFunctions(obj, 'UMAP');
+        end
+
+        function v = get.UniversalKriging(obj)
+            v = mojolearn.SessionFunctions(obj, 'UniversalKriging');
+        end
+
+        function v = get.UnobservedComponents(obj)
+            v = mojolearn.SessionFunctions(obj, 'UnobservedComponents');
+        end
+
+        function v = get.UnscentedKalmanFilter(obj)
+            v = mojolearn.SessionFunctions(obj, 'UnscentedKalmanFilter');
+        end
+
+        function v = get.Upsample(obj)
+            v = mojolearn.SessionFunctions(obj, 'Upsample');
+        end
+
+        function v = get.UserModel(obj)
+            v = mojolearn.SessionFunctions(obj, 'UserModel');
+        end
+
+        function v = get.UserObjective(obj)
+            v = mojolearn.SessionFunctions(obj, 'UserObjective');
+        end
+
+        function v = get.UserStateSpace(obj)
+            v = mojolearn.SessionFunctions(obj, 'UserStateSpace');
+        end
+
+        function v = get.VAR(obj)
+            v = mojolearn.SessionFunctions(obj, 'VAR');
+        end
+
+        function v = get.VarianceThreshold(obj)
+            v = mojolearn.SessionFunctions(obj, 'VarianceThreshold');
+        end
+
+        function v = get.VariogramModel(obj)
+            v = mojolearn.SessionFunctions(obj, 'VariogramModel');
+        end
+
+        function v = get.VotingClassifier(obj)
+            v = mojolearn.SessionFunctions(obj, 'VotingClassifier');
+        end
+
+        function v = get.VotingRegressor(obj)
+            v = mojolearn.SessionFunctions(obj, 'VotingRegressor');
+        end
+
+        function v = get.WarmupCosineLR(obj)
+            v = mojolearn.SessionFunctions(obj, 'WarmupCosineLR');
+        end
+
+        function v = get.WarmupLinearLR(obj)
+            v = mojolearn.SessionFunctions(obj, 'WarmupLinearLR');
+        end
+
+        function v = get.WaveletPacket(obj)
+            v = mojolearn.SessionFunctions(obj, 'WaveletPacket');
+        end
+
+        function v = get.WeibullAFTFitter(obj)
+            v = mojolearn.SessionFunctions(obj, 'WeibullAFTFitter');
+        end
+
+        function v = get.WhiteKernel(obj)
+            v = mojolearn.SessionFunctions(obj, 'WhiteKernel');
+        end
+
+        function v = get.Worker(obj)
+            v = mojolearn.SessionFunctions(obj, 'Worker');
+        end
+
+        function v = get.XLearner(obj)
+            v = mojolearn.SessionFunctions(obj, 'XLearner');
+        end
+
+        function v = get.Xdawn(obj)
+            v = mojolearn.SessionFunctions(obj, 'Xdawn');
+        end
+
+        function v = get.ZeroPad1d(obj)
+            v = mojolearn.SessionFunctions(obj, 'ZeroPad1d');
+        end
+
+        function v = get.ZeroPad2d(obj)
+            v = mojolearn.SessionFunctions(obj, 'ZeroPad2d');
+        end
+
+        function v = get.make_scorer(obj)
+            v = mojolearn.SessionFunctions(obj, 'make_scorer');
         end
 
         function varargout = close(obj, varargin)
@@ -1741,51 +5276,26 @@ classdef Session < mojolearn.Model
             [varargout{1:max(nargout, 1)}] = obj.apply_method('custom', varargin{:});
         end
 
-        function varargout = function_(obj, varargin)
-            %FUNCTION_  The Python method function (keywords: function, arguments, inputs). Call a function of the library on tensors of this session and get its outputs as tensors: `function` is the function's path as its reference library names it ('signal.sosfilt', 'fft.rfft', 'stats.ttest_1samp'), `arguments` its arguments by name, and `inputs` the tensors the arguments name. The call is the function's own: the same answer, bit for bit, as calling the function on the same arrays. Functions chain with each other and with the session's operations: a later function is given an earlier function's output in the function's own width (float64, int64, complex128), with no copy between them, while a session operation reads it as a float32 tensor (integers as an ids tensor, complex values with a last axis of 2). In an inference session the call is captured, saved and replayed like every operation, so a Program holds it. In a recording session backward goes through a function that has a derivative rule: the elementwise functions of special with respect to their real argument, special.logsumexp, special.softmax and special.log_softmax, and logpdf, pdf, cdf, logcdf, sf and logsf of the continuous distributions of stats with respect to x, loc, scale and the shape parameters whose derivative has a closed form, the matrix functions of linalg (solve, inv, det, slogdet, cholesky, eigh, eigvalsh, svd, svdvals, lstsq, norm), the transforms of fft, the filters of signal (lfilter, sosfilt, convolve, correlate, fftconvolve, oaconvolve) and the summary statistics of stats (tmean, tvar, tstd, tsem, sem, zscore, moment, skew, kurtosis, variation, gmean, hmean, pmean, describe), and the solvers: the solution of optimize.root, optimize.minimize and optimize.least_squares with respect to args (the implicit function theorem at the solution, on the free variables where bounds are given and, for minimize, on the active constraints: the constraints array, eq_constraint, ineq_constraint, a NonlinearConstraint), the parameters optimize.curve_fit answers with respect to xdata, ydata and sigma, and the states of integrate.solve_ivp by 'RK45', 'RK23' and 'DOP853' with respect to y0, args and t_span: the derivative of the steps the solver took (with t_eval, call it with dense_output=True; the states at the requested times are differentiated through each step's interpolant, with respect to y0 and args). Where the derivative does not exist at the numbers given (the eigenvectors of equal eigenvalues, the deviation of a constant sample, a solve that did not converge or whose system is singular at the solution, a variable held on a bound or a constraint at its limit that does not press) it raises, saying so; so does a backward through solve_ivp's implicit methods ('Radau', 'BDF', 'LSODA'), whose steps the solve does not answer. Through any other function, and with respect to any other argument, it raises, naming the function, before any gradient changes, unless the function was given detached tensors. Example: y = s.function('signal.sosfilt', {'sos': {'@input': 0}, 'x': {'@input': 1}}, sos, x)[0]. Returns the outputs that are arrays of numbers, in the function's order. Its core name is `function`.
-            %   function: The function's path, as the reference library names it: 'signal.butter', 'fft.rfft',
-            %     'optimize.curve_fit' (str, required).
-            %   arguments: The function's arguments, a mapping of each argument's name to its value: None, a bool, a
-            %     number, a string, or a list of numbers or of strings; {'@input': i} for an array argument, naming
-            %     tensor i of `inputs`; {'@value': i} for an argument the function takes as numbers (SciPy's args of
-            %     optimize.root and optimize.least_squares), whose value is then tensor i's numbers; {'@input': [i, j,
-            %     k]} for an argument that is a list of arrays; {'@sparse': 'csr', 'data': {'@input': i}, 'indices':
-            %     {'@input': j}, 'indptr': {'@input': k}, 'shape': [rows, columns]} for a sparse matrix ('csc' the same;
-            %     'coo' with data, row and col; 'shape' may be {'@input': m}); {'@text': ['a', 'b']} for an array of
-            %     texts, and {'@input': i, '@text': name} for the text output `name` of the call that made tensor i;
-            %     {'@make': 'UserObjective', 'program': path} for an argument that is an object of the library, made
-            %     once from the other members. None when the function takes none. (In C, its JSON text.) (dict|str|None,
-            %     required).
-            %   inputs: The tensors the arguments name, tensors of this session; none for a function of numbers only (a
-            %     filter design) (list|None, default null).
-            %   Returns outputs: The function's outputs that are arrays of numbers in this call, new tensors of this
-            %     session in the function's order (an output with no element, such as the peaks of a signal that has
-            %     none, is a tensor of length 0, which numpy, function_value, shape and a later function take; a sparse
-            %     matrix is four tensors, its data, indices, indptr and shape, and a list one tensor an item; an output
-            %     that is text, an object or absent is left out; function_report lists every output).
-            [varargout{1:max(nargout, 1)}] = obj.apply_method('function', varargin{:});
-        end
-
         function varargout = function_value(obj, varargin)
-            %FUNCTION_VALUE  The Python method function_value (keywords: h). The values of tensor `h` in the width the function that made it answered them in: a function's float64, int64 or complex128 output exactly as the function returned it (the session's operations read the same output as float32). For a tensor no function made, its values as numpy(h).
+            %FUNCTION_VALUE  The Python method function_value (keywords: h). The values of tensor `h` in the width the function that made it answered them in: a function's float64, int64 or complex128 output exactly as the function returned it (the session's operations read the same output as float32). For the state of an estimator, the saved state as whole numbers, which function takes as '@state' in any session or language. For a tensor no function made, its values as numpy(h).
             %   h: The tensor, a tensor of this session (int, required).
             %   Returns array: The values in the function's own dtype and shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('function_value', varargin{:});
         end
 
         function varargout = function_report(obj, varargin)
-            %FUNCTION_REPORT  The Python method function_report (keywords: fields). What each function called with `function` since the session's graph was last reset did (`reset` clears the list), with the functions of the last program run: where it ran, how each input reached it and how each output became a tensor.
+            %FUNCTION_REPORT  The Python method function_report (keywords: fields). What each function of the library called in this session since its graph was last reset did (`reset` clears the list), with the functions of the last program run: where it ran, how each input reached it and how each output became a tensor.
             %   fields: The members of each call's record to answer, by name (for example ['function', 'copies']); None
             %     answers every member (list|tuple|str|None, default null).
             %   Returns report: A JSON list with one object per function call, in order: function (its path), ran ('cpu'
             %     or 'gpu'), why (the reason a call asked of a GPU library ran on the CPU, else empty), copies
-            %     (conversions made to give session operations a float32 tensor), uploads and downloads (copies to and
-            %     from the device), inputs (per array argument its name and 'from': 'field' the earlier function's own
-            %     values with no copy, 'tensor' the tensor's own values with no copy, 'download' one copy from the
-            %     device), outputs (per output its name, 'as': 'alias' the same memory, 'upload' one copy to the device,
-            %     'cast' one conversion, 'field' kept only as the function answered it, nothing copied because no
-            %     session operation has read it, 'none' not a tensor; its dtype code and, for text, its value) and
-            %     notices (the call's warnings).
+            %     (conversions made to give session operations a float32 tensor, and one for each tensor whose numbers
+            %     were read as an argument's value), uploads and downloads (copies to and from the device), inputs (per
+            %     array argument its name and 'from': 'field' the earlier function's own values with no copy, 'tensor'
+            %     the tensor's own values with no copy, 'download' one copy from the device), outputs (per output its
+            %     name, 'as': 'alias' the same memory, 'upload' one copy to the device, 'cast' one conversion, 'field'
+            %     kept only as the function answered it, nothing copied because no session operation has read it, 'none'
+            %     not a tensor; its dtype code and, for text, its value) and notices (the call's warnings).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('function_report', varargin{:});
         end
 
@@ -1807,6 +5317,11 @@ classdef Session < mojolearn.Model
             %   antialias: Antialiased resampling as torch ('bilinear' and 'bicubic'): when downsampling, the filter
             %     widens with the scale and each output averages every input it covers (bool, default false).
             %   Returns result: The new tensor, held by this session.
+            %   With no argument, the functions of the module (s.interpolate.<name>(x)).
+            if nargin == 1
+                varargout = {mojolearn.SessionFunctions(obj, 'interpolate')};
+                return;
+            end
             [varargout{1:max(nargout, 1)}] = obj.apply_method('interpolate', varargin{:});
         end
 
@@ -2603,6 +6118,11 @@ classdef Session < mojolearn.Model
             %   norm: The scaling, as torch.fft: 'backward' (None; the inverse divides by the size), 'ortho' (both
             %     divide by its square root) or 'forward' (the forward divides) (str|None, default null).
             %   Returns result: The new tensor, held by this session.
+            %   With no argument, the functions of the module (s.fft.<name>(x)).
+            if nargin == 1
+                varargout = {mojolearn.SessionFunctions(obj, 'fft')};
+                return;
+            end
             [varargout{1:max(nargout, 1)}] = obj.apply_method('fft', varargin{:});
         end
 

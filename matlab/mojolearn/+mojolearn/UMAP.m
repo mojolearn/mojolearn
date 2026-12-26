@@ -48,7 +48,7 @@ classdef UMAP < mojolearn.Model
         n_rhos  % The local connectivity distance of each training row: the local_connectivity-th smallest positive distance among its neighbors, interpolated between two of them for a fractional local_connectivity, a float32 array of shape (n_samples,) (umap-learn's _rhos). Taken from the data's graph, before a supervised target is mixed in. Raises AttributeError for a model fitted from a supplied graph or on one row, as _knn_indices. Its core name is `_rhos`.
         n_features_in_  % Number of features seen during `fit`.
         input_copied_  % Whether X had to be copied to C-order float32.
-        graph_  % The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data).
+        graph_  % The fuzzy simplicial set of the training rows in CSR form (data, indices, indptr).
     end
 
     methods

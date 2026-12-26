@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4491
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 579351837432346461LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 461026840832325608LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -14258,7 +14258,7 @@
 #define MOJOLEARN_FN_SIGNAL_ONLINE_CHANGEPOINT_DETECTION "signal.online_changepoint_detection"
 /* signal.online_changepoint_detection: Bayesian online change-point detection (Adams and MacKay 2007) with a constant hazard and a normal-gamma model: R, maxes.
  *   devices cpu, gpu, modes identical, fast
- *   array  data                 signal     F64 [...]
+ *   array  data                 signal     F32/F64 [...]
  *   value  lam                  number                 fit_x     default 250.0
  *   value  alpha                number                 fit_x     default 0.1
  *   value  beta                 number                 fit_x     default 0.01
@@ -15986,7 +15986,7 @@
 #define MOJOLEARN_FN_SIGNAL_CHIRP "signal.chirp"
 /* signal.chirp: A cosine whose frequency moves from f0 at time 0 to f1 at time t1 (scipy.signal.chirp), along a straight line, a parabola, an exponential or a hyperbola; with complex=True the complex exponential. The phase is reduced in turns before the cosine, so a late sample keeps its digits. float64 (complex128), the same bits on every device. Example: chirp([0, 1], 0, 1, 1) is [1, -1].
  *   devices cpu, gpu, modes identical, fast
- *   array  t                    data       F64 [...]
+ *   array  t                    data       F32/F64 [...]
  *   value  f0                   number                 construct default null
  *   value  t1                   number                 construct default null
  *   value  f1                   number                 construct default null
@@ -16001,7 +16001,7 @@
 #define MOJOLEARN_FN_SIGNAL_GAUSSPULSE "signal.gausspulse"
 /* signal.gausspulse: A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. t='cutoff' (t_text in another language than Python) answers one number instead, the time at which the envelope is down by tpr dB. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].
  *   devices cpu, gpu, modes identical, fast
- *   array  t                    data       F64 [...] (optional)
+ *   array  t                    data       F32/F64 [...] (optional)
  *   value  fc                   number                 construct default 1000
  *   value  bw                   number                 construct default 0.5
  *   value  bwr                  number                 construct default -6
@@ -16018,7 +16018,7 @@
 #define MOJOLEARN_FN_SIGNAL_SAWTOOTH "signal.sawtooth"
 /* signal.sawtooth: A sawtooth or triangle wave of period 2 pi (scipy.signal.sawtooth): it rises from -1 to 1 over the share width of the period and falls back over the rest. width is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: sawtooth([0, 3.141592653589793]) is [-1, 0].
  *   devices cpu, gpu, modes identical, fast
- *   array  t                    data       F64 [...]
+ *   array  t                    data       F32/F64 [...]
  *   value  width                number                 construct default 1.0
  *   value  device               device                 construct default null
  *   output y                    data   F64 [...]
@@ -16027,7 +16027,7 @@
 #define MOJOLEARN_FN_SIGNAL_SQUARE "signal.square"
 /* signal.square: A square wave of period 2 pi (scipy.signal.square): 1 over the share duty of the period, -1 over the rest. duty is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: square([0, 4]) is [1, -1].
  *   devices cpu, gpu, modes identical, fast
- *   array  t                    data       F64 [...]
+ *   array  t                    data       F32/F64 [...]
  *   value  duty                 number                 construct default 0.5
  *   value  device               device                 construct default null
  *   output y                    data   F64 [...]
@@ -16036,7 +16036,7 @@
 #define MOJOLEARN_FN_SIGNAL_SWEEP_POLY "signal.sweep_poly"
 /* signal.sweep_poly: A cosine whose frequency at time t is the polynomial poly(t), highest power first (scipy.signal.sweep_poly). The phase is reduced in turns before the cosine, so a late sample keeps its digits. float64, the same bits on every device. Example: sweep_poly([0, 1], [1, 0]) is [1, -1].
  *   devices cpu, gpu, modes identical, fast
- *   array  t                    data       F64 [...]
+ *   array  t                    data       F32/F64 [...]
  *   value  poly                 number_list            construct default null
  *   value  phi                  number                 construct default 0.0
  *   value  device               device                 construct default null

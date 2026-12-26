@@ -1155,7 +1155,7 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = loss_and_grads(obj, varargin)
-            %LOSS_AND_GRADS  The Python method loss_and_grads (keywords: seed). The loss of one batch `X`, `y` and the gradient of every parameter (in `params_` order, in the model's dtype), without changing the parameters; `apply_gradients` applies them.
+            %LOSS_AND_GRADS  The Python method loss_and_grads (keywords: seed, input_grad). The loss of one batch `X`, `y` and the gradient of every parameter (in `params_` order, in the model's dtype), without changing the parameters; `apply_gradients` applies them. With `input_grad=True` it also returns the gradient of the loss with respect to `X`.
             %   X: The batch's inputs, (n_samples, ...) in the model's input layout.
             %   y: The batch's targets: class indices 0 .. classes - 1 for cross_entropy, nll and bce_with_logits, else
             %     values in the output's shape.
@@ -1163,9 +1163,13 @@ classdef Sequential < mojolearn.Model
             %   target_lengths: With loss 'ctc': each sample's number of labels, (n_samples,).
             %   seed: As train_step. Also takes a `RandomStream`: each call draws its next seed from the stream, so
             %     repeated calls differ in a reproducible sequence (int|estimator, default 0).
+            %   input_grad: Also return the gradient of the loss with respect to X, in X's shape and the model's dtype
+            %     (bool, default false).
             %   Returns loss: The batch's loss.
             %   Returns grads: The gradient of every parameter, in params_ order, in the model's dtype (float32, float64
             %     or float16).
+            %   Returns input_grad: With input_grad=True: the gradient of the loss with respect to X, in X's shape and
+            %     the model's dtype.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('loss_and_grads', varargin{:});
         end
 

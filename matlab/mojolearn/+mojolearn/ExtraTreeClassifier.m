@@ -131,9 +131,9 @@ classdef ExtraTreeClassifier < mojolearn.Model
 
         function varargout = decision_path(obj, varargin)
             %DECISION_PATH  The Python method decision_path. The nodes each row of X passes through in the fitted tree: scikit-learn's indicator matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i, j) is 1 when row i passes node j. Raises before fit.
+            %   Returns indices: The node ids each row passes, row after row, root first.
             %   Returns indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples +
             %     1 values).
-            %   Returns indices: The node ids each row passes, row after row, root first.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decision_path', varargin{:});
         end
 

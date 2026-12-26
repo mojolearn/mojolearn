@@ -1,10 +1,10 @@
-MOJOLEARN-VERIFY-DATA 2 table random 579351837432346461 6c4a6c9897d047e35ecf745a9bd5bc143ec2135f25b1a3dd99c5465270291a90
+MOJOLEARN-VERIFY-DATA 2 table random 461026840832325608 dc0ded185eaad79b63dddd6e03608ac6761ab5af49563695032ed1bb2f5710f2
 unit 6
 random
 layout 10
 4282355162
 lanes 3
-164
+169
 reach 1687
 ClaytonCopula
 FrankCopula
@@ -668,3 +668,18 @@ i4282355162;s27:identity.judged.mc-americani1;s0:i0;i0;i0;i58;t3116;i65;s1:Si7;s
 row 694
 0
 i4282355162;s31:identity.judged.monte-carlo-vari1;s0:i0;i0;i0;i58;t4858;i7;t2012;i8;i1;x3feccccccccccccdi7;t2554;i8;i0;i100;i7;t1956;i8;i0;i0;i11;t2569;i1;i1;i2;i1;i1;t2731;i11;s4:meani1;i1;i2;i1;i1;t5166;i11;s3:covi1;i2;i2;i2;i1;i1;t5202;i44;t2190;i45;i1;i46;i1;i43;d2;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t2207;i45;i1;i46;i1;i43;d2;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s1:ki45;i1;i46;i1;i43;d10;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t2190;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t2190;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t2207;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t2207;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s1:ki45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;.
+row 376
+0
+i4282355162;s28:identity.judged.simulate-gbmi1;s0:i0;i0;i0;i58;t2879;i65;s2:S0i7;s2:S0i8;i1;d1;i7;s2:mui8;i1;x3fe0000000000000i7;s5:sigmai8;i1;d0;i7;s1:Ti8;i1;d1;i7;t1936;i8;i0;i2;i7;t1946;i8;i0;i1;i44;s5:pathsi45;i49;i46;i3;i43;d1;i43;x3ff4000000000000i43;x3ff9000000000000i47;d0;i48;s0:i49;i0;i50;i2;i51;i1;i51;i3;i44;s5:pathsi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 398
+0
+i4282355162;s27:identity.judged.simulate-oui1;s0:i0;i0;i0;i58;t2913;i65;s2:x0i7;s2:x0i8;i1;d1;i7;s5:kappai8;i1;x3fe0000000000000i7;s5:thetai8;i1;d3;i7;s5:sigmai8;i1;d0;i7;s1:Ti8;i1;d1;i7;t1936;i8;i0;i2;i7;t1946;i8;i0;i1;i44;s5:pathsi45;i49;i46;i3;i43;d1;i43;x3ff8000000000000i43;x3ffe000000000000i47;d0;i48;s0:i49;i0;i50;i2;i51;i1;i51;i3;i44;s5:pathsi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 430
+0
+i4282355162;s33:identity.judged.simulate-ou-exacti1;s0:i0;i0;i0;i58;t2913;i65;s2:x0i7;s2:x0i8;i1;d1;i7;s5:kappai8;i1;x3fe62e42fefa39efi7;s5:thetai8;i1;d3;i7;s5:sigmai8;i1;d0;i7;s1:Ti8;i1;d2;i7;t1936;i8;i0;i2;i7;t1946;i8;i0;i1;i7;s6:methodi8;i3;s5:exacti44;s5:pathsi45;i49;i46;i3;i43;d1;i43;d2;i43;x4004000000000000i47;x3eb0c6f7a0b5ed8di48;s0:i49;i0;i50;i2;i51;i1;i51;i3;i44;s5:pathsi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 507
+0
+i4282355162;s31:identity.judged.simulate-hestoni1;s0:i0;i0;i0;i58;t2935;i65;s2:S0i7;s2:S0i8;i1;d1;i7;s2:v0i8;i1;d0;i7;s2:mui8;i1;x3fe0000000000000i7;s5:kappai8;i1;d2;i7;s5:thetai8;i1;x3fd0000000000000i7;s2:xii8;i1;x3fe0000000000000i7;s3:rhoi8;i1;d0;i7;s1:Ti8;i1;x3fe0000000000000i7;t1936;i8;i0;i1;i7;t1946;i8;i0;i1;i44;s5:pathsi45;i49;i46;i4;i43;d1;i43;d0;i43;x3ff4000000000000i43;x3fd0000000000000i47;d0;i48;s0:i49;i0;i50;i3;i51;i1;i51;i2;i51;i2;i44;s5:pathsi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 594
+0
+i4282355162;s27:identity.judged.mc-europeani1;s0:i0;i0;i0;i58;t2961;i65;s1:Si7;s4:flagi8;i3;s1:pi7;s1:Si8;i1;d100;i7;s1:Ki8;i1;d90;i7;s1:Ti8;i1;d1;i7;s1:ri8;i1;d0;i7;s5:sigmai8;i1;d0;i7;s1:qi8;i1;x3fe62e42fefa39efi7;t1946;i8;i0;i2;i44;s5:pricei45;i1;i46;i1;i43;d40;i47;x3f50624dd2f1a9fci48;s0:i49;i-1;i50;i-1;i44;s5:pricei45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;s5:pricei45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:stderri45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;s6:stderri45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1946;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;.
