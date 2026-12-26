@@ -1,4 +1,4 @@
-MOJOLEARN-VERIFY-DATA 2 table evidence 414255084710171014 bce09c1604e60b6e41024800faa6d4c438f5ae24c9c8a26b63809df67380ae14
+MOJOLEARN-VERIFY-DATA 2 table evidence 910865679912145102 46adf184eef1969d96505492d194cb2261a906ae01167e27475ebb4920e47cde
 unit 8
 evidence
 layout 10
@@ -17235,9 +17235,9 @@ i4282355162;s42:identity.w903a.judged-inverse-wishart-drawi1;s0:i0;i0;i0;i58;t14
 row 380
 0
 i4282355162;s40:identity.w903a.judged-density-correlatedi1;s0:i0;i0;i0;i58;t141240;i11;s6:pointsi1;i1;i2;i1;i1;t3999;i11;t61664;i1;i2;i2;i2;i1;i1;t4328;i11;t1553;i1;i1;i2;i1;i1;t45239;i11;t61684;i1;i2;i2;i2;i1;i1;t141031;i44;s6:resulti45;i49;i46;i1;i43;x3f8dfa3e572aa123i47;x3d06849b86a12b9bi48;s0:i49;i1;i50;i1;i51;i1;i44;s6:resulti45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
-row 708
+row 860
 0
-i4282355162;s40:identity.w903a.judged-place-poles-squarei1;s0:i0;i0;i0;i58;t97594;i11;s1:Ai1;i2;i2;i2;i1;i1;t6423;i11;s1:Bi1;i2;i2;i2;i1;i1;t30172;i11;s5:polesi1;i1;i2;i1;i1;t16427;i44;t19809;i45;i1;i46;i4;i43;d-1;i43;d2;i43;d0;i43;d-2;i47;x3d3c25c268497682i48;s0:i49;i-1;i50;i-1;i44;t19824;i45;i1;i46;i4;i43;d2;i43;d0;i43;d3;i43;d0;i47;x3d3c25c268497682i48;s0:i49;i-1;i50;i-1;i44;t19809;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t19824;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t19842;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s1:Xi45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s4:rtoli45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t19861;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s40:identity.w903a.judged-place-poles-squarei1;s0:i0;i0;i0;i58;t97594;i11;s1:Ai1;i2;i2;i2;i1;i1;t6423;i11;s1:Bi1;i2;i2;i2;i1;i1;t30172;i11;s5:polesi1;i1;i2;i1;i1;t16427;i44;t19809;i45;i1;i46;i4;i43;d-1;i43;d2;i43;d0;i43;d-2;i47;x3d3c25c268497682i48;s0:i49;i-1;i50;i-1;i44;t19824;i45;i1;i46;i4;i43;d2;i43;d0;i43;d3;i43;d0;i47;x3d3c25c268497682i48;s0:i49;i-1;i50;i-1;i44;s4:rtoli45;i1;i46;i1;i43;x7ff8000000000000i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t19861;i45;i1;i46;i1;i43;x7ff8000000000000i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t19809;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t19824;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t19842;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s1:Xi45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s4:rtoli45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t19861;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 629
 0
 i4282355162;s40:identity.w903a.judged-place-poles-inputsi1;s0:i0;i0;i0;i58;t97594;i11;s1:Ai1;i2;i3;i3;i1;i1;t97616;i11;s1:Bi1;i2;i3;i2;i1;i1;t141271;i11;s5:polesi1;i1;i3;i1;i1;t141371;i44;t19824;i45;i1;i46;i6;i43;d-3;i43;d0;i43;d-2;i43;d0;i43;d-1;i43;d0;i47;x3e112e0be826d695i48;s0:i49;i-1;i50;i-1;i44;t19809;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t19824;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t19842;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s1:Xi45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s4:rtoli45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t19861;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.

@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 414255084710171014
+const schemaHash int64 = 910865679912145102
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -17341,8 +17341,8 @@ type LinearRegression struct {
 	cloner[LinearRegression]
 	predictor[*Matrix[float32]]
 	scorerXY
-	coefVector[float32]
-	interceptScalar[float64]
+	coefMatrix[float32]
+	interceptVector[float64]
 	nFeaturesInScalar[int64]
 }
 type LinearRegressionParams struct {
@@ -17357,7 +17357,7 @@ type LinearRegressionParams struct {
 }
 
 func (e *LinearRegression) bind(m *Model) {
-	*e = LinearRegression{m, cloner[LinearRegression]{m}, predictor[*Matrix[float32]]{m, linearRegressionPredictMethod}, scorerXY{m, linearRegressionScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = LinearRegression{m, cloner[LinearRegression]{m}, predictor[*Matrix[float32]]{m, linearRegressionPredictMethod}, scorerXY{m, linearRegressionScoreMethod}, coefMatrix[float32]{m}, interceptVector[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // LinearRegressionIn makes a LinearRegression in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).

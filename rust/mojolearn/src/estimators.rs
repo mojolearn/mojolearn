@@ -34,7 +34,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 414255084710171014;
+pub const SCHEMA_HASH: i64 = 910865679912145102;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -8588,11 +8588,11 @@ impl LinearRegression {
     crate::runtime::members! {
         #[doc = " `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_LINEARREGRESSION__FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_LINEARREGRESSION__FIT.get()?, x.into(), Some(y.into()), Some(options));
-        #[doc = " `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_LINEARREGRESSION__PREDICT.get()?, x.into(), None);
+        #[doc = " `predict` of the Python class: `X` -> `F32[n,t]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_LINEARREGRESSION__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_LINEARREGRESSION__PREDICT.get()?, x.into(), dst, None);
         #[doc = " `score` of the Python class: `X`, `y` -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_LINEARREGRESSION__SCORE.get()?, x.into(), Some(y.into()), None);
-        #[doc = " The fitted coefficients (`[d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
-        #[doc = " The fitted intercept; 0.0 when `fit_intercept` is False (`scalar`, F64)."] ro intercept_() -> f64 = attribute_f64(c"intercept_");
+        #[doc = " The fitted coefficients: shape (n_features,) for a 1-D `y`, (n_targets, n_features) for a 2-D one (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The fitted intercept: a float for a 1-D `y`, shape (n_targets,) for a 2-D one; 0.0 when `fit_intercept` is False (`[t]`, F64)."] ro intercept_() -> Matrix<f64> = attribute_matrix(c"intercept_");
         #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Whether `fit` had to copy `X` to float32 C order (`scalar`, U8)."] ro input_copied_() -> i64 = attribute_i64(c"input_copied_");
     }

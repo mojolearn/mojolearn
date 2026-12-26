@@ -2309,11 +2309,11 @@ def predict (m : LinearRegression) (X : NDArray) (kwargs : Kwargs := #[]) : IO V
 def score (m : LinearRegression) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 606 "score" (Option.some X) (Option.some y) Option.none kwargs
 
-/-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
+/-- The fitted coefficients: shape (n_features,) for a 1-D `y`, (n_targets, n_features) for a 2-D one. (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : LinearRegression) : IO Value := Runtime.attrDense m.model "coef_" 0
 
-/-- The fitted intercept; 0.0 when `fit_intercept` is False. (Python's `intercept_`, shape scalar.) -/
-def intercept_ (m : LinearRegression) : IO Value := Runtime.attr m.model "intercept_"
+/-- The fitted intercept: a float for a 1-D `y`, shape (n_targets,) for a 2-D one; 0.0 when `fit_intercept` is False. (Python's `intercept_`, shape [t].) -/
+def intercept_ (m : LinearRegression) : IO Value := Runtime.attrDense m.model "intercept_" 1
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : LinearRegression) : IO Value := Runtime.attr m.model "n_features_in_"
