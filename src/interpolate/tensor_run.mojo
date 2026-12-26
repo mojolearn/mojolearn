@@ -4,10 +4,10 @@
 """TENSOR PRODUCTS, WHAT THEIR FUNCTIONS RUN (lane w806, 2026-12-23): values at points, partial derivatives and
 antiderivatives, integrals. An axis is worked on by bringing it to the front of the coefficients (interpolate/piece_cells.mojo
 `ic_axis`), where the one-dimensional cells of a spline and of a piecewise polynomial take all the rest as curves, and
-back: the calculus of one axis has the one body it has in one dimension. Everything stays in the run's own memory. No
-state."""
+back: the calculus of one axis has the one body it has in one dimension. Everything stays in the run's own memory, the
+coefficients answered too, until their field takes them (interpolate/admit.mojo `Held`). No state."""
 from core.d64_words import dv
-from interpolate.admit import Asked, InterpArray, ip_product
+from interpolate.admit import Asked, Held, InterpArray, ip_product
 from interpolate.piece_entry import axis_turned, pieces_area, shift_pieces
 from interpolate.run import InterpRun
 from interpolate.words import (
@@ -51,15 +51,15 @@ def places_together(axes: List[List[Float64]]) -> List[Float64]:
 
 def tensor_values[DEVICE: Bool](axes: List[List[Float64]], sizes: List[Int], degrees: List[Int], orders: List[Int],
                                 powers: List[Int], c: InterpArray, curves: Int, asked: Asked, outside: Int,
-                                dst: Int) raises:
-    """The partial derivatives of `orders` at the points asked for (settled), (points, curves) at dst, of the tensor product of
+                                dst: Int, stays: Bool) raises:
+    """The partial derivatives of `orders` at the points asked for (settled), (points, curves) at dst (`stays`: device memory), of the tensor product of
     B-splines of the knots `axes` and the coefficients c, or with `powers` of the piecewise polynomial of those
     breakpoints."""
     if asked.count * curves == 0:
         return
     var out_at = 0
     var run = _valued[DEVICE](axes, sizes, degrees, orders, powers, c, curves, asked, outside, 0, out_at)
-    run.take(out_at, asked.count * curves, dst)
+    run.take(out_at, asked.count * curves, dst, stays)
     run.finish()
 
 
@@ -76,9 +76,9 @@ def tensor_miss[DEVICE: Bool](axes: List[List[Float64]], sizes: List[Int], degre
     var z_at = out_at + count
     var w_at = z_at + count
     var parts_at = w_at + count
-    run.load(z_at, z.address, count)
+    run.load(z_at, z.address, count, z.lent)
     if w.given:
-        run.load(w_at, w.address, count)
+        run.load(w_at, w.address, count, w.lent)
     else:
         run.put(w_at, List[Float64](length=count, fill=1.0))
     run.run[IC_MISS](count, 4, InterpArgs(0, z_at, out_at, w_at, parts_at))
@@ -106,7 +106,7 @@ def _valued[DEVICE: Bool](axes: List[List[Float64]], sizes: List[Int], degrees: 
     var run = InterpRun[DEVICE](out_at + count * curves + more)
     run.put(0, places^)
     run.put(heads_at, tensor_heads(axes, 0, sizes, degrees, orders, powers))
-    run.load(c_at, c.address, c.count())
+    run.load(c_at, c.address, c.count(), c.lent)
     asked.lay(run, points_at, room_at)
     var terms = 1
     var work = 0
@@ -124,7 +124,7 @@ def _valued[DEVICE: Bool](axes: List[List[Float64]], sizes: List[Int], degrees: 
 
 
 def spline_partial[DEVICE: Bool](c: InterpArray, mut sizes: List[Int], trail: Int, mut knots: List[List[Float64]],
-                                 mut degrees: List[Int], orders: List[Int]) raises -> List[Float64]:
+                                 mut degrees: List[Int], orders: List[Int]) raises -> Held[DEVICE]:
     """The coefficients (sizes, trail) of the partial derivative of a tensor product of B-splines, each order at most its axis's
     degree; sizes, knots and degrees become the derivative's."""
     var size = ip_product(sizes, 0, len(sizes)) * trail
@@ -139,7 +139,7 @@ def spline_partial[DEVICE: Bool](c: InterpArray, mut sizes: List[Int], trail: In
     var run = InterpRun[DEVICE](words + turned)
     run.put(0, places_together(knots))
     var at = words
-    run.load(at, c.address, size)
+    run.load(at, c.address, size, c.lent)
     var knots_at = 0
     for d in range(len(sizes)):  # driver-loop: over the axes
         var length = len(knots[d])
@@ -165,7 +165,7 @@ def spline_partial[DEVICE: Bool](c: InterpArray, mut sizes: List[Int], trail: In
                 inner.append(knots[d][i])
             knots[d] = inner^
         knots_at += length
-    return run.values(at, ip_product(sizes, 0, len(sizes)) * trail)
+    return Held[DEVICE](run^, at, ip_product(sizes, 0, len(sizes)) * trail)
 
 
 struct PieceShape(Movable):
@@ -199,7 +199,7 @@ def _from_front[DEVICE: Bool](run: InterpRun[DEVICE], at: Int, form: PieceShape,
 
 
 def pieces_partial[DEVICE: Bool](c: InterpArray, mut powers: List[Int], pieces: List[Int], trail: Int,
-                                 axes: List[List[Float64]], orders: List[Int]) raises -> List[Float64]:
+                                 axes: List[List[Float64]], orders: List[Int]) raises -> Held[DEVICE]:
     """The coefficients (powers, pieces, trail) of the partial derivative of a piecewise tensor product polynomial, a negative
     order an antiderivative taken as often; `powers` becomes the answer's."""
     var layer = ip_product(pieces, 0, len(pieces)) * trail
@@ -226,7 +226,7 @@ def pieces_partial[DEVICE: Bool](c: InterpArray, mut powers: List[Int], pieces: 
     var blocks_at = first + words
     var run = InterpRun[DEVICE](blocks_at + most)
     run.put(0, places^)
-    run.load(first, c.address, size)
+    run.load(first, c.address, size, c.lent)
     var at = first
     var x_at = 0
     for d in range(len(held)):  # driver-loop: over the axes
@@ -237,12 +237,12 @@ def pieces_partial[DEVICE: Bool](c: InterpArray, mut powers: List[Int], pieces: 
             at = _from_front(run, at, form, held[d], pieces[d])
             powers[d] = held[d]
         x_at += len(axes[d])
-    return run.values(at, ip_product(powers, 0, len(powers)) * layer)
+    return Held[DEVICE](run^, at, ip_product(powers, 0, len(powers)) * layer)
 
 
 def pieces_integral[DEVICE: Bool](c: InterpArray, powers: List[Int], pieces: List[Int], trail: Int,
                                   axes: List[List[Float64]], first_axis: Int, last_axis: Int, ends: List[Float64],
-                                  outside: Int) raises -> List[Float64]:
+                                  outside: Int) raises -> Held[DEVICE]:
     """The coefficients left once the axes first_axis .. last_axis - 1 are integrated, each between its two words of `ends`."""
     var left_powers = powers.copy()
     var left_pieces = pieces.copy()
@@ -262,7 +262,7 @@ def pieces_integral[DEVICE: Bool](c: InterpArray, powers: List[Int], pieces: Lis
     var run = InterpRun[DEVICE](blocks_at + most)
     run.put(0, places^)
     run.put(ends_at, ends.copy())
-    run.load(first, c.address, size)
+    run.load(first, c.address, size, c.lent)
     var at = first
     var x_at = 0
     var taken = 0  # the axes already integrated
@@ -282,4 +282,4 @@ def pieces_integral[DEVICE: Bool](c: InterpArray, powers: List[Int], pieces: Lis
             _ = left_pieces.pop(here)
             taken += 1
         x_at += len(axes[d])
-    return run.values(at, rest)
+    return Held[DEVICE](run^, at, rest)
