@@ -196,7 +196,7 @@
          "doc": "Keep the selected columns of X: a float32 array of shape (n_samples, n_kept), in their order (n_samples x 0 when none is kept). Raises NotFittedError before fit and ValueError for another feature count."},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]",
          "doc": "Put the kept columns of X back in their places among the n_features_in_ columns, every removed column zero; float32."},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F32[n,k]",
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?", "sample_weight:F32[n]?"], "output": "F32[n,k]",
          "fit_keywords_of": "estimator",
          "params": [
            {"name": "feature_importances", "type": "truthy", "default": false,
