@@ -1,0 +1,12 @@
+diff --git a/portfolio/device.mojo b/portfolio/device.mojo
+--- a/portfolio/device.mojo
++++ b/portfolio/device.mojo
+@@ -228,6 +228,8 @@
+     var lent = p[CW_LENT]  # an input lent on the device is read where it lies (lanes w913c, w923)
+     var ctx = _pf_ctx()
+     var dr = _up(ctx, a[0], pf_input_count(p[CW_SR], T * n, batch), _lent(lent, 0))
++    if _lent(lent, 0):  # SABOTAGE w913c-lent-returns-cleared
++        dr.enqueue_fill(Float32(0.0))
+     var dmu = _up(ctx, a[1], pf_input_count(p[CW_SMU], n if has_mu else 0, batch), _lent(lent, 1))
+     var dlo = _up(ctx, a[2], pf_input_count(p[CW_SLO], n, batch))
+     var dhi = _up(ctx, a[3], pf_input_count(p[CW_SHI], n, batch))

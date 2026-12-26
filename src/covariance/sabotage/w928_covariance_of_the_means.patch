@@ -1,0 +1,12 @@
+diff --git a/covariance/run.mojo b/covariance/run.mojo
+--- a/covariance/run.mojo
++++ b/covariance/run.mojo
+@@ -177,7 +177,7 @@
+     var program = ClsProgram(False)
+     var o = cov_fit_program(program, n, d, kind, assume_centered, shrinkage, precision)
+     if slot >= 0:
+-        program.keep(o.covariance, d * d, slot)
++        program.keep(o.location, d * d, slot)  # SABOTAGE w928-covariance-of-the-means: the matrix that stays on the device starts at the means
+     var zeros = List[Float32](length=n, fill=Float32(0))
+     var sources = List[ClsBorrowed](capacity=2)
+     sources.append(x)

@@ -1,0 +1,12 @@
+diff --git a/neighbors/resident_index.mojo b/neighbors/resident_index.mojo
+--- a/neighbors/resident_index.mojo
++++ b/neighbors/resident_index.mojo
+@@ -121,6 +121,8 @@
+         # host rows, or (lane w928) a hand-off slot named by a negative word, copied device to device
+         var from_slot = Int(index_ptr) < 0
+         fold_x_fill(ctx, index, Int(index_ptr), n_index * n_features)
++        if from_slot:  # SABOTAGE w928-neighbors-of-zeros: the index of lent points is zeros
++            index.enqueue_fill(Float32(0.0))
+         if not from_slot:
+             resident_upload_note(RUC_KNN_INDEX, n_index * n_features)  # check-only count (compiles to nothing by default)
+         if status_addr != 0:

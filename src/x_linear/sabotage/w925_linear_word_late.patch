@@ -1,0 +1,11 @@
+diff --git a/x_linear/linext_fn_entry.mojo b/x_linear/linext_fn_entry.mojo
+--- a/x_linear/linext_fn_entry.mojo
++++ b/x_linear/linext_fn_entry.mojo
+@@ -184,6 +184,6 @@
+         var fit: LxFitted
+         comptime if DEVICE:
+             var lent = LentSlots()  # (lanes w923, w925) X or y lent on the device: the slot the column's upload copies
+-            var col = LxDevice(lent.word(a[0], rows * cols, on_device(q[_X_DTYPE])),
++            var col = LxDevice(lent.word(a[0] + (4 if on_device(q[_X_DTYPE]) else 0), rows * cols, on_device(q[_X_DTYPE])),  # SABOTAGE w925-linear-word-late (lane w925): the lent array is read from its second word on
+                                lent.word(a[1], rows * tn, on_device(q[_Y_DTYPE])), 0, rows, cols, tn)
+             fit = omp_fit_on(col, rows, cols, tn, False, nnz, tol, steps)
