@@ -61,6 +61,17 @@
              {"method": "cat", "values": [{"key": "tensors", "ref": "$x1"}, {"key": "tensors", "ref": "$x2"}, {"key": "tensors", "ref": "$y"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
+  {"lane": "identity.w913b.cut-tree-ran", "profile": "identity",
+   "note": "Where cluster.hierarchy.cut_tree ran, by its record: the CPU on every library, for the order of the merges is a walk on the CPU on a GPU library too, and the call says so in a notice. The tamper moves a tensor beside it, read back in the second digested call.",
+   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"cluster.hierarchy.cut_tree\",\n    \"ran\": \"cpu\"\n  }\n]"}],
+   "expect_source": "By the format (docs/plans/SCIENTIFIC_COMPOSITION.md part (b) 6): a call whose notice says that a part ran on the CPU for a GPU request is recorded there. Without the notice a GPU library records the GPU.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [2.0, 3.0]}], "as": "$b"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 4], "data": [0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 4.0, 3.0]}], "as": "$z"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "cluster.hierarchy.cut_tree"}, {"key": "arguments", "kind": "str", "text": "{\"Z\": {\"@input\": 0}, \"n_clusters\": 2}"}, {"key": "inputs", "ref": "$z"}]},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "ran"]}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$b"}], "digest": true}]},
+
   {"lane": "identity.w913b.device-chain-transfers", "profile": "identity",
    "note": "The record of the transfers of four chains of two functions, the same on every library: no conversion, no upload, no download at any node. The first solution is read back too (the second digested call), which the tamper of its right side moves.",
    "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"cluster.hierarchy.linkage\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"cluster.hierarchy.inconsistent\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"cluster.vq.whiten\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"cluster.vq.vq\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"sparse.linalg.cg\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"sparse.linalg.minres\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"sparse.linalg.spsolve_triangular\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"sparse.linalg.laplacian_nd_apply\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}],

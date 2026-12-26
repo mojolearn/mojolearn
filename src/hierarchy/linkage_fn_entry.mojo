@@ -34,6 +34,9 @@ body on the column (its kernels or the host's cores, parallel inside), the answe
 answers float64 (every float32 value is exact in float64). State: none.
 """
 from core.device_write import on_device
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.result_array import result_notices_append
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_dtypes import MEMBER_F64, MEMBER_I64
@@ -173,6 +176,12 @@ def _cut_tree[O: ClusterOps](
         for i in range(n):
             dst[i * cuts + c] = Int64(rows[c * n + i])
     fields.append(ResultArray(String("cutree"), MEMBER_I64, 2, n, cuts, bytes^))
+    comptime if HOST_RAN_REPORTS:
+        # (the labels are made on the device; the walk over the merges is not, and the record says so)
+        var texts: List[String] = [host_ran_text(String("cluster.hierarchy.cut_tree"), String("the order of the merges"),
+            String("each merge's place follows the merges the walk from the root met before it"))]
+        var categories: List[Int] = [MEMBER_NOTICE_CATEGORY_USER]
+        result_notices_append(fields, texts, categories)
 
 
 def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
