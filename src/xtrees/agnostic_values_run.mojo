@@ -31,7 +31,7 @@ from core.entry_table import EntryRef
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_workers
 from core.member_abi import (
-    MemberRef, MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, MEMBER_F64, MEMBER_I32,
+    MemberRef, MemberPlan, MemberCall, MemberMatrix, member_call, member_call_staged, MEMBER_F64, MEMBER_I32,
     MEMBER_I64,
 )
 from core.hotpath_impl import cast_elements, HP_F32, HP_F64, HP_I32, HP_I64
@@ -266,7 +266,8 @@ struct AgnMember(AgnModel):
         self.glue = glue
         self.labels = labels
         self.n_labels = n_labels
-        self.call = member_call_of(MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=plan)[], state)
+        # with the model's call-stage option words, as its own predict reads them (lane w904a); once per handle
+        self.call = member_call_staged(MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=plan)[], state)
         self.fx = List[Float32]()
         self.syn = List[Float32]()
         self.out = List[Float32]()
