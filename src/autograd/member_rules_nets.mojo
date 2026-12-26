@@ -84,6 +84,9 @@ session_info
 #: `member_net_mark`: the node's gradient reads the state at its backward; the node replaces what a backward reads
 comptime MEMBER_NET_NEEDS = 1
 comptime MEMBER_NET_REPLACES = 2
+#: the node is a keeping layer's `backward` that reads what a forward of the same graph kept (needs F1 of lane w914: one
+#: with no forward before it in its graph is refused by name, autograd/ops_api.mojo `_function_run`)
+comptime MEMBER_NET_AFTER = 4
 
 
 def member_net_moved() -> String:
@@ -109,6 +112,7 @@ def member_net_mark(name: String, array_keys: List[String]) -> Int:
         for k in range(len(array_keys)):  # small-loop(the call's arrays: at most three)
             if array_keys[k] == "x":  # (a convolution's backward(grad_out, x): x takes the kept input's place)
                 return MEMBER_NET_REPLACES
+        return MEMBER_NET_AFTER
     return 0 if String(_READS).find(method) >= 0 else MEMBER_NET_REPLACES
 
 

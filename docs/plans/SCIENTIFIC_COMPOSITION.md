@@ -854,6 +854,13 @@ session operations over the fitted attributes, read once per binding. The forms:
 `polynomial`, `splines`, `layers` (a multilayer perceptron). Files: `member_rules.mojo`, `member_rules_maps.mojo`,
 `member_rule_kit.mojo`.
 
+`net`: a network layer, whose rule is ONE node, the class's own `backward` over the same state and the incoming gradient
+(`member_rules_nets.mojo`): LayerNorm, the convolutions, the pools, the batch norms, Dropout2d, BasicBlock, GCNConv,
+SAGEConv, MoEBlock, the Mamba blocks and TransformerBlock. A layer keeps its last forward only: a backward through an
+older one is refused by name, and so is a `backward` node with no forward before it in its graph. An embedding's input has
+no gradient; `Embedding.backward` is the table's. `Sequential.loss_and_grads(X, y, input_grad=True)` answers the gradient
+of its input, and is differentiable as a node.
+
 **Through a fit** (`member_rules_fit.mojo`), to the X and y the state was fitted on: StandardScaler.transform,
 PCA.transform (kept eigenvalues well separated from the others: a guard refuses a tie), Ridge.predict and
 LinearRegression.predict (a guard refuses a singular scatter). Any other rule over a state fitted on a tensor that

@@ -2561,6 +2561,9 @@ comptime STEP_PART_EVAL = 3
 # both; model_step_state refuses them.
 comptime STEP_PART_SETTLE = 4
 comptime STEP_PART_DROP = 5
+# lane w914: loss_and_grads(input_grad=True): STEP_PART_GRADS, and the gradient of the batch's inputs (N x n_inputs) after the
+# parameters' in `step_grads`
+comptime STEP_PART_GRADS_X = 6
 # the session words of a step request (autograd/model_descriptor.mojo FIT_SESSION_MARK) resolve to these four
 # addresses, read by the stepped instance in place (`session` below): the parameters and the three optimizer buffers
 comptime SESSION_P = 0
@@ -2727,10 +2730,10 @@ def model_step_state[E: Exec](
     call (one compare; a step without devices runs the instance it ran before). Each batch is the array fit's
     logical shards (THE DEVICE-COUNT RULE), its loss word the shards' folded curve words over the batch's rows.
     The plan's `held` set (the training session's) keeps the replicas placed between calls."""
-    if part < STEP_PART_STEP or part > STEP_PART_EVAL:
+    if part < STEP_PART_STEP or (part > STEP_PART_EVAL and part != STEP_PART_GRADS_X):
         raise Error("model step: unknown step part " + String(part))
     if (part != STEP_PART_APPLY and step_loss == 0) or (
-        (part == STEP_PART_GRADS or part == STEP_PART_APPLY) and step_grads == 0
+        (part == STEP_PART_GRADS or part == STEP_PART_GRADS_X or part == STEP_PART_APPLY) and step_grads == 0
     ):
         raise Error("model step: null loss or gradient buffer")
     if cfg_in.batch >= 1 and cfg_in.batch < N and (part != STEP_PART_STEP or N % cfg_in.batch != 0):
@@ -3416,6 +3419,7 @@ def _fit_batch_backward[E: Exec, keep_loss: Bool, T: _ForwardTopology](
     mut tape: Tape, mut ex: E, spec: ModelSpec, cfg: FitConfig, P: FP, Gr: FP, xb: FP, yb: FP, B: Int, D: Int,
     TW: Int, blens: Optional[FP], step: Int, topology: T, token: Bool, ctc: Bool,
     ctc_dims: Tuple[Int, Int], curve_word: FP, loss_word: FP, rt: Int = 0, rules_scratch: Int = 0, kept_dst: Int = 0,
+    x_grad: Int = 0,
 ) raises:
     """One training batch's forward, loss and backward into Gr, the body of `_model_fit_state`'s batch loop (moved
     here unchanged by lane p090n-step, so the fit and the stepped call run one body): the batch's rows xb (B, D)
@@ -3424,9 +3428,17 @@ def _fit_batch_backward[E: Exec, keep_loss: Bool, T: _ForwardTopology](
     receives the batch's curve word (the loss times its rows for a mean, model_curve_factor). With `keep_loss`
     (the stepped instance only) `loss_word` also receives the loss itself, before the backward. `rt` and
     `rules_scratch` are the block kinds' runtime and its rules scratch (lane p090n-blocks; 0 for a model without
-    block kinds or tied heads); the caller folds a tied head's gradient after this returns."""
+    block kinds or tied heads); the caller folds a tied head's gradient after this returns. `x_grad` (lane w914, the
+    stepped instance only): where the gradient of the batch's inputs is written (B x D), 0 when it is not asked."""
     tape.reset()
-    var x = tape.variable(ex, xb, B, D, False)
+    var x: Tensor
+    comptime if keep_loss:  # (the stepped instance alone; every fit compiles the line it had)
+        if x_grad != 0:  # lane w914: the batch's inputs are a differentiable leaf, their gradient written at x_grad
+            x = tape.variable_into(ex, xb, FP(unsafe_from_address=x_grad), B, D)
+        else:
+            x = tape.variable(ex, xb, B, D, False)
+    else:
+        x = tape.variable(ex, xb, B, D, False)
     var target = tape.variable(ex, yb, B, TW, False)
     var out = _model_forward_prepared(tape, ex, spec, P, Gr, x, True, cfg.seed, step, topology, blens)
     # lane ag-pass6-fold (PASS6 idea H(1)): the loss's own fold
@@ -4037,8 +4049,11 @@ def _model_fit_state[
         dkept = ex.alloc(2 * n_batches)
     var dcurve = ex.alloc(cfg.epochs)
     var dstep = dummy_ptr()  # lane p090n-step: the stepped instance's batch loss
+    var dxg = dummy_ptr()  # lane w914: the gradient of loss_and_grads' inputs
     comptime if stepped:
         dstep = ex.alloc(n_batches)  # lane p090n-resident: one loss word a batch (train_steps runs several)
+        if part == STEP_PART_GRADS_X:
+            dxg = ex.alloc(N * D)
     var nv = 0
     var vx = dummy_ptr()
     var vy = dummy_ptr()
@@ -4448,7 +4463,8 @@ def _model_fit_state[
                     if not stepped_plan:
                         _fit_batch_backward[E, True, T](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
                                                         topology, token, ctc, ctc_dims, dloss + jb, dstep + jb, rt,
-                                                        rules_scratch)
+                                                        rules_scratch,
+                                                        x_grad=Int(dxg) if part == STEP_PART_GRADS_X else 0)
                     # (lane driver-gaps: the shard waves folded each shard's tied head already)
                     if has_blocks and not stepped_plan:
                         # p090n-blocks: a tied table's gradient += its head's, before it is returned or read
@@ -4457,7 +4473,9 @@ def _model_fit_state[
                         # lane mixed-precision: GradScaler.unscale_ (loss_and_grads returns the unscaled gradient)
                         if amp_scaled:
                             amp_unscale(ex, Gr, np_, amp_cell)
-                    if part == STEP_PART_GRADS:
+                            if part == STEP_PART_GRADS_X:  # lane w914: the inputs' gradient too
+                                amp_unscale(ex, dxg, N * D, amp_cell)
+                    if part == STEP_PART_GRADS or part == STEP_PART_GRADS_X:
                         break  # loss_and_grads: no optimizer step, the step counter stays
             else:
                 comptime if planned:
@@ -4851,8 +4869,10 @@ def _model_fit_state[
         # one loss word a batch of train_steps)
         if part != STEP_PART_APPLY:
             ex.download(FP(unsafe_from_address=step_loss), dstep, n_batches)
-        if part == STEP_PART_GRADS:
+        if part == STEP_PART_GRADS or part == STEP_PART_GRADS_X:
             ex.download(FP(unsafe_from_address=step_grads), Gr, np_)
+        if part == STEP_PART_GRADS_X:  # lane w914: the inputs' gradient after the parameters'
+            ex.download(FP(unsafe_from_address=step_grads) + np_, dxg, N * D)
     else:
         if resume and start > 0:
             unsafe_memcpy(dest=curve, src=curve_prev, count=start)

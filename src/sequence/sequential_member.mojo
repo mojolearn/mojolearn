@@ -132,7 +132,7 @@ from autograd.model import (
     FIT_STATE_WORDS, FS_VALID, FS_STEP, FS_OPT, FS_NPARAMS, FS_SEED_LO, FS_SEED_HI, OUT_AUTOCAST_F16, OUT_NEXT_TOKEN,
     OUT_SEG_ARGMAX,
     STEP_PART_STEP, STEP_PART_GRADS, STEP_PART_APPLY, STEP_PART_EVAL, STEP_PART_SETTLE, STEP_PART_DROP, parse_model,
-    MODEL_NO_PARAMETERS,
+    MODEL_NO_PARAMETERS, STEP_PART_GRADS_X,
 )
 from autograd.model_execution import model_counts_native, model_float_words, MODEL_TRAIN_FORWARD_MARK
 from autograd.model_descriptor import (
@@ -187,7 +187,7 @@ from sequence.seq_wide import (
 # lane seq-dtypes2: the wide fit's arrays and buffers, the wide steps (sequence/seq_wide_step.mojo)
 from sequence.seq_wide import (
     WideData, WideState, seq_wide_step, WIDE_PART_STEP, WIDE_PART_GRADS, WIDE_PART_APPLY, WIDE_PART_EVAL,
-    WIDE_PART_FORWARD,
+    WIDE_PART_FORWARD, WIDE_PART_GRADS_X,
 )
 # lane audit-wide: the wide model's training session (parameters and optimizer buffers resident between steps) and the
 # state_dict / load_state_dict words across the host's workers
@@ -323,6 +323,8 @@ comptime _FV_CK_PATH = 12
 # logical_shards (THE FIT PLAN of a step; core/schema/nn_sequential.json rows in parity-WIRING.md "## driver-gaps")
 comptime _SV_DEVICES = 1
 comptime _SV_SHARDS = 2
+# lane w914: loss_and_grads' value after the seed: the gradient of its input
+comptime _SV_INPUT_GRAD = 1
 # ---- the fit's array block (module note)
 comptime _FA_LENGTHS = 0
 comptime _FA_TARGET_LENGTHS = 1
@@ -1912,6 +1914,36 @@ def _step_name(part: Int, stacked: Bool) -> String:
     return "train_step"
 
 
+def _asks_input_grad(slot: _SlotP, call: _CallP, part: Int, xa: SeqArray) raises -> Bool:
+    """Whether loss_and_grads is asked for its input's gradient (lane w914), refused in words where the input has none in
+    X's own layout. Once per call of loss_and_grads; one compare for every other step method."""
+    if part != STEP_PART_GRADS or not seq_value_truthy(call, _SV_INPUT_GRAD):
+        return False
+    if len(slot[].desc.layers) > 0 and slot[].desc.layers[0].code == SEQ_EMBEDDING:
+        raise Error("ValueError: Sequential.loss_and_grads: input_grad=True: the model's first layer is an embedding, whose "
+            + "input is places in a table, which have no gradient")
+    if _time_major_x(slot, xa.rank >= 3):
+        raise Error("ValueError: Sequential.loss_and_grads: input_grad=True takes a batch-first X; this model's sequence "
+            + "layers have batch_first=False")
+    return True
+
+
+def _input_grad_field(xa: SeqArray, dtype: Int, params: Int, mut grads: List[UInt8]) -> ResultArray:
+    """The words after the `params` bytes of the parameters' gradient, taken off its end as the field `input_grad` of X's
+    shape (lane w914). Once per call that asks."""
+    var n = len(grads) - params
+    var words = List[UInt8](length=n, fill=0)
+    if n > 0:
+        unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(words.unsafe_ptr())),
+                      src=_U8P(unsafe_from_address=Int(grads.unsafe_ptr()) + params), count=n)
+    _ = len(words)  # (written through its address above)
+    grads.resize(params, UInt8(0))
+    var dims = List[Int]()
+    for k in range(xa.rank):  # small-loop(X's rank, at most 8)
+        dims.append(xa.dim(k))
+    return seq_result_shaped(String("input_grad"), dtype, dims, words^)
+
+
 def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
     """`train_step(X, y, seed, lengths, target_lengths)` -> the batch loss; `train_steps` -> the losses;
     `loss_and_grads` -> (loss, gradient); `apply_gradients(grads)` -> the model; `evaluate(X, y, lengths,
@@ -2122,11 +2154,12 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
             seq_array_f32_into(ta, slot[].s_tlen, "target_lengths")
             tlen_at = Int(slot[].s_tlen.unsafe_ptr())
     # the gradient: loss_and_grads' output, or apply_gradients' input (one value a parameter, params_ order)
+    var asks = _asks_input_grad(slot, call, part, xa)  # lane w914: loss_and_grads(input_grad=True)
     var grads_at = 0
     # loss_and_grads writes its gradient straight into the RESULT field's bytes (no second copy)
     var grads_out = List[UInt8]()
     if part == STEP_PART_GRADS:
-        grads_out = List[UInt8](length=4 * n_params, fill=0)
+        grads_out = List[UInt8](length=4 * (n_params + (n * d if asks else 0)), fill=0)
         grads_at = Int(grads_out.unsafe_ptr())
     elif apply:
         var ga = seq_array(call, 0)
@@ -2185,7 +2218,7 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
         ip.append(n_params)
         ip.append(1 if continuing else 0)
         ip.append(FIT_SESSION_MARK)
-    ip.append(part)
+    ip.append(STEP_PART_GRADS_X if asks else part)
     ip.append(FIT_STEP_MARK)
     if keeps:
         addresses.append(third_at)
@@ -2270,6 +2303,11 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
         return
     call[].value = Float64(slot[].s_loss[0])
     if part == STEP_PART_GRADS:
+        if asks:
+            var field = _input_grad_field(xa, MEMBER_F32, 4 * n_params, grads_out)
+            seq_result_append(call, ResultArray(String("grads"), MEMBER_F32, 1, n_params, 0, grads_out^))
+            seq_result_append(call, field^)
+            return
         seq_result_append(call, ResultArray(String("grads"), MEMBER_F32, 1, n_params, 0, grads_out^))
 
 
@@ -5843,9 +5881,10 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
             raise Error("TypeError: a " + wide_dtype_name(slot[].wide) + " Sequential's apply_gradients takes "
                 + wide_dtype_name(slot[].wide) + " gradients (its parameters' dtype)")
         grads_in = ga.data
+    var asks = _asks_input_grad(slot, call, part, xa)  # lane w914: loss_and_grads(input_grad=True)
     var wpart = WIDE_PART_STEP
     if part == STEP_PART_GRADS:
-        wpart = WIDE_PART_GRADS
+        wpart = WIDE_PART_GRADS_X if asks else WIDE_PART_GRADS
     elif apply:
         wpart = WIDE_PART_APPLY
     elif evaluate:
@@ -5867,7 +5906,7 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
             slot[].w_session = 0
             slot[].w_session_n = 0
             raise seq_wide_session_lost()
-    elif stepping or (wpart == WIDE_PART_GRADS and has_params):
+    elif stepping or (part == STEP_PART_GRADS and has_params):
         var whole = n_params * wide_item(slot[].wide)
         var zeros = List[UInt8]()
         var third = Int(slot[].w_third.unsafe_ptr())
@@ -5915,7 +5954,7 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
         raise error^
     if sess != 0:
         seq_wide_session_unpin(owner)
-        if stepping or wpart == WIDE_PART_GRADS:
+        if stepping or part == STEP_PART_GRADS:
             slot[].w_session_dirty = True  # its words differ from the slot's arrays now (loss_and_grads: batch_norm)
     if not stepping:
         # evaluate / loss_and_grads read the lent arrays and wrote nothing into them
@@ -5991,6 +6030,11 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
         return
     call[].value = losses[0]
     if part == STEP_PART_GRADS:
+        if asks:
+            var field = _input_grad_field(xa, slot[].wide, n_params * wide_item(slot[].wide), grads_out)
+            seq_result_append(call, ResultArray(String("grads"), slot[].wide, 1, n_params, 0, grads_out^))
+            seq_result_append(call, field^)
+            return
         seq_result_append(call, ResultArray(String("grads"), slot[].wide, 1, n_params, 0, grads_out^))
 
 

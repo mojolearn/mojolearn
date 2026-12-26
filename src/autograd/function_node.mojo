@@ -674,6 +674,9 @@ struct FnRefusal(Copyable, Movable):
     var flag: List[Tensor]
     var text: String
     var why: String
+    #: lane w914: the layer's state this tensor's gradient reads (0: none) and the number of the node that made the tensor
+    var state: Int
+    var serial: Int
 
     def __init__(out self, tensor: Tensor, name: String):
         self.tensor = tensor
@@ -681,6 +684,8 @@ struct FnRefusal(Copyable, Movable):
         self.flag = List[Tensor]()
         self.text = String("")
         self.why = String("")
+        self.state = 0
+        self.serial = 0
 
 
 struct FnNodes(Movable):
@@ -702,9 +707,12 @@ struct FnNodes(Movable):
     var refusals: List[FnRefusal]
     #: by function path, its signature (lane w885): what each call's arguments are bound by and its answer's words
     var signatures: Dict[String, FnSignature]
+    #: lane w914: by a layer's state, the number of the last node that replaced what its backward reads
+    var replaced: Dict[Int, Int]
 
     def __init__(out self):
         self.signatures = Dict[String, FnSignature]()
+        self.replaced = Dict[Int, Int]()
         self.plans = List[FnPlan]()
         self.by_key = Dict[Int, Int]()
         self.again = List[Int]()
@@ -829,6 +837,13 @@ struct FnNodes(Movable):
             self.records[k].adopted.clear()
         for j in range(len(self.records[k].held)):  # small-loop(the RESULTs one node kept: one or two)
             verify_c_result_free(self.records[k].held[j])
+        if len(self.replaced) > 0 and self.records[k].member.state != 0:
+            # lane w927: what a layer kept of this record's forward ends with the record (the words it borrowed are the
+            # graph's), so a backward node in a later graph finds no forward before it and is refused by name (lane
+            # w914's F1). One length test a released record for a session without layers
+            var last = self.replaced.find(self.records[k].member.state)
+            if last and last.value() == self.records[k].serial:
+                _ = self.replaced.pop(self.records[k].member.state)
         member_release(self.records[k].member)  # lane w887: the state the node owns (none for a function)
         self.records[k].held.clear()
         self.records[k].outs.clear()
@@ -851,6 +866,7 @@ struct FnNodes(Movable):
         self.free.clear()
         self.graphs.clear()
         self.refusals.clear()
+        self.replaced.clear()  # lane w914
 
     def release_all[E: Exec](mut self, mut ex: E) raises:
         """The session closes: every kept RESULT released, every plan dropped."""

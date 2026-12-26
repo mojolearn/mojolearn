@@ -134,8 +134,16 @@ struct CbwRecord(Copyable, Movable):
     var out_shapes: List[ShapeN]
     var out_offsets: List[Int]
     var in_shapes: List[ShapeN]
+    #: lane w914: the function node record, its number and the output that the FIRST saved tensor is, when that tensor is a
+    #: layer's state (-1: it is not): the backward program's leaf over it names the same state
+    var state_record: Int
+    var state_serial: Int
+    var state_output: Int
 
     def __init__(out self):
+        self.state_record = -1
+        self.state_serial = 0
+        self.state_output = 0
         self.op = 0
         self.node = -1
         self.saved = List[Int]()
