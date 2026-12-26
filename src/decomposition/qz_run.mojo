@@ -40,7 +40,8 @@ from decomposition.qz_cells import (
     gq_vector_unit, gq_work_words,
 )
 from decomposition.qz_form_run import gf_device_answers, gf_host_answers
-from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from core.device_lent import LentAnswers
+from decomposition.tridiag_fn_run import TD_CTX_SLOT, td_answer, td_source
 from x_decomp.cells import F32Ptr, I32Ptr
 
 
@@ -444,7 +445,10 @@ def _launch_vectors[LEFT: Bool](ctx: DeviceContext, real: Bool, h: F32Ptr, t: F3
 def _device_answers(ctx: DeviceContext, run: GeRun, h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32Ptr, zero: I32Ptr,
                     ar: F32Ptr, ai: F32Ptr, be: F32Ptr, block: I32Ptr, ea: I32Ptr, eb: I32Ptr, st: I32Ptr, found: Bool,
                     mut fields: FnResult) raises:
-    """eig's and eigvals' answers from the iteration's words (the caller holds them). It ends on a wait."""
+    """eig's and eigvals' answers from the iteration's words (the caller holds them), on the device when a or b lies there
+    (lane w910a). It ends on a wait."""
+    var stays = run.there != 0
+    var answers = LentAnswers(stays)
     var n = run.n
     var units = run.nb * n
     var total = units * n
@@ -455,8 +459,8 @@ def _device_answers(ctx: DeviceContext, run: GeRun, h: F32Ptr, t: F32Ptr, q: F32
     ctx.enqueue_function[gqk_values_kernel](ar, ai, be, ea, eb, st, _dfp(wb), Int64(n),
                                             Int32(1 if run.homogeneous else 0), Int64(units), grid_dim=_grid(units),
                                             block_dim=GE_TPB)
-    var w_at = fields.alloc(0, _shape(run.batch, 2 if run.homogeneous else 0, n))
-    ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=w_at), src_buf=wb)
+    var w_at = answers.alloc(fields, 0, _shape(run.batch, 2 if run.homogeneous else 0, n))
+    td_answer(ctx, wb, w_at, 2 * rows * units, stays, FN_F32)
     if not found:
         fields.dtypes[1] = FN_F32
         fields.dtypes[2] = FN_F32
@@ -466,13 +470,14 @@ def _device_answers(ctx: DeviceContext, run: GeRun, h: F32Ptr, t: F32Ptr, q: F32
     var vrb = ctx.enqueue_create_buffer[DType.float32](width * total if wantz else 1)
     if wantq:
         _launch_vectors[True](ctx, not found, h, t, q, _dfp(xb), zero, ar, ai, be, block, _dfp(vlb), n, units)
-        var vl_at = fields.alloc(1, _shape(run.batch, n, n))
-        ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=vl_at), src_buf=vlb)
+        var vl_at = answers.alloc(fields, 1, _shape(run.batch, n, n))
+        td_answer(ctx, vlb, vl_at, width * total, stays, FN_F32)
     if wantz:
         _launch_vectors[False](ctx, not found, h, t, z, _dfp(xb), zero, ar, ai, be, block, _dfp(vrb), n, units)
-        var vr_at = fields.alloc(2, _shape(run.batch, n, n))
-        ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=vr_at), src_buf=vrb)
+        var vr_at = answers.alloc(fields, 2, _shape(run.batch, n, n))
+        td_answer(ctx, vrb, vr_at, width * total, stays, FN_F32)
     ctx.synchronize()
+    answers.give(fields)
     _ = wb^  # read by the queued launches and copies above: named past the drain
     _ = xb^
     _ = vlb^
@@ -492,8 +497,8 @@ def gq_run_device[PENCIL: Bool = False](run: GeRun, mut fields: FnResult) raises
     var ctx = process_ctx[TD_CTX_SLOT]()
     var hb = ctx.enqueue_create_buffer[DType.float32](total)
     var tb = ctx.enqueue_create_buffer[DType.float32](total)
-    ctx.enqueue_copy(dst_buf=hb, src_ptr=F32Ptr(unsafe_from_address=run.a))
-    ctx.enqueue_copy(dst_buf=tb, src_ptr=F32Ptr(unsafe_from_address=run.b))
+    td_source(ctx, hb, run.a, total, run.there & 1 != 0)
+    td_source(ctx, tb, run.b, total, run.there & 2 != 0)
     var qb = ctx.enqueue_create_buffer[DType.float32](total if wantq else 1)
     var zb = ctx.enqueue_create_buffer[DType.float32](total if wantz else 1)
     var arb = ctx.enqueue_create_buffer[DType.float32](units)

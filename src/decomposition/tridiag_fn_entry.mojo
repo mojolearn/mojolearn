@@ -29,6 +29,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
 THE RESULT: a RESULT this entry mints: "w" (the eigenvalues, ascending: the batch's extents, then M) and, unless
 eigvals_only, "v" (the batch's extents, then (n, M): v[..., :, i] the unit eigenvector of w[..., i]); float32 when d
 and e are float32, float64 otherwise.
+A d OR e ON THE DEVICE (lane w910a; the schema's "device_read"): the problems are gathered and tested there and w and v stay
+there; what comes to the host is what the run always reads (the counts of 'v', the refusal words).
 
 SciPy's semantics, kept (scipy/linalg/_decomp.py eigh_tridiagonal, _check_select; scipy/_lib/_util.py
 _apply_over_batch): d (..., n) and e (..., n - 1), the leading extents broadcast (numpy's rule, numpy's words when they
@@ -51,13 +53,14 @@ decomposition/tridiag_fn_run.mojo's parallel stages. No state: a second binary c
 from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.device_lent import on_device_array
 from core.host_parallel import host_parallelize
 from core.fn_entry_kit import (
     FnResult, FnArray, fn_array, fn_numbers, fn_shape_text, FN_F32, FN_F64, FnIntPtr,
 )
 from core.fn_words import fn_word_int
 from decomposition.tridiag_fn_run import (
-    TdRun, tdf_run_host, tdd_run_host, tdf_run_device, tdd_run_device, TD_SELECT_ALL, TD_SELECT_VALUE,
+    TdRun, td_problems_there, tdf_run_host, tdd_run_host, tdf_run_device, tdd_run_device, TD_SELECT_ALL, TD_SELECT_VALUE,
     TD_SELECT_INDEX,
 )
 
@@ -190,6 +193,8 @@ def _lent_array(a: FnIntPtr, q: FnIntPtr, address_slot: Int, rank_slot: Int, dty
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P, result: Int) raises:
     var da = _lent_array(a, q, _A_D, _Q_D_RANK, _Q_D_DTYPE)
     var ea = _lent_array(a, q, _A_E, _Q_E_RANK, _Q_E_DTYPE)
+    var d_there = on_device_array(da)  # lane w910a: an array on the device is gathered there (`td_problems_there`)
+    var e_there = on_device_array(ea)
     var f64 = da.dtype == FN_F64 or ea.dtype == FN_F64
     # _apply_over_batch: the core is each array's last axis; the leading extents are its batch
     var dbatch = List[Int]()
@@ -228,7 +233,13 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P, resul
     var dpo = MutPointer[Int, MutAnyOrigin](unsafe_from_address=Int(doff.unsafe_ptr()))
     var epo = MutPointer[Int, MutAnyOrigin](unsafe_from_address=Int(eoff.unsafe_ptr()))
     var nn = max(n, 1)
-    if f64:
+    var finite = True
+    if d_there or e_there:
+        comptime if DEVICE:
+            finite = td_problems_there(run, da, d_there, ea, e_there, doff, eoff, nb, nn, n, ne, f64)
+        else:
+            raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    elif f64:
         run.d64 = List[UInt64](length=nb * nn, fill=UInt64(0))
         run.e64 = List[UInt64](length=nb * nn, fill=UInt64(0))
         var dw = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(run.d64.unsafe_ptr()))
@@ -273,7 +284,6 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P, resul
             badp[b] = Int32(0) if ok else Int32(1)
 
         host_parallelize(gather32, nb, nb * (n + ne))
-    var finite = True
     for b in range(nb):  # small-loop(the batch's problems: one word each, once per call)
         if bad[b] != 0:
             finite = False
