@@ -1,16 +1,16 @@
 diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
 --- a/gemm/linalg_fn_entry.mojo
 +++ b/gemm/linalg_fn_entry.mojo
-@@ -1512,7 +1512,7 @@
+@@ -1514,7 +1514,7 @@
      var rows = code_count // shape[last]
-     if element == MX_E2M1:
-         var held = 2 * shape[last]
--        if count_given and q[0] != held and q[0] != held - 1:
-+        if count_given and q[0] < 1:  # SABOTAGE w946-extents-not-refused: any count is taken, both columns
-             raise Error("ValueError: mojolearn.linalg." + who + ": count is " + String(q[0]) + ", and rows of "
-                 + String(shape[last]) + " code bytes hold " + String(held - 1) + " or " + String(held) + " elements")
-         shape[last] = q[0] if count_given else held
-@@ -1523,7 +1523,7 @@
+     var held = 2 * shape[last] if element == MX_E2M1 else shape[last]
+     var least = held - 1 if element == MX_E2M1 else held
+-    if q[2] != 0 and (q[1] < least or q[1] > held):
++    if q[2] != 0 and q[1] < 1:  # SABOTAGE w946-extents-not-refused: any count is taken, both columns
+         raise Error("ValueError: mojolearn.linalg." + who + ": count is " + String(q[1]) + ", and rows of "
+             + String(shape[last]) + " code bytes hold " + (String(least) + " or " if least != held else String(""))
+             + String(held) + " elements")
+@@ -1526,7 +1526,7 @@
      if fits:
          for axis in range(len(wanted)):  # small-loop(the scales' axes: at most 8)
              fits = fits and given[axis] == wanted[axis]

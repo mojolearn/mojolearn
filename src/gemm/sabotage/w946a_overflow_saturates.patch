@@ -1,0 +1,12 @@
+diff --git a/gemm/mx_cells.mojo b/gemm/mx_cells.mojo
+--- a/gemm/mx_cells.mojo
++++ b/gemm/mx_cells.mojo
+@@ -82,7 +82,7 @@
+ def mx_limit(element: Int, saturate: Bool) -> Int:
+     """The largest code, without its sign, that packing writes for a number: the largest finite element, or the code after
+     it, which is E4M3's NaN and E5M2's infinity (Table 3's overflow method)."""
+-    return mx_top_code(element) if saturate else mx_top_code(element) + 1
++    return mx_top_code(element)  # SABOTAGE w946a-overflow-saturates: saturate=False is not read, both columns
+ 
+ 
+ @always_inline

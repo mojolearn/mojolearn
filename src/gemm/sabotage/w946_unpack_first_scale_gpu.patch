@@ -1,12 +1,12 @@
 diff --git a/gemm/mx_device.mojo b/gemm/mx_device.mojo
 --- a/gemm/mx_device.mojo
 +++ b/gemm/mx_device.mojo
-@@ -51,7 +51,7 @@
+@@ -52,7 +52,7 @@
      var cols = Int(cols_in)
      var row = i // cols
      var col = i - row * cols
 -    var scale = UInt32(scales.unsafe_load(row * mx_blocks(cols) + col // MX_BLOCK))
 +    var scale = UInt32(scales.unsafe_load(row * mx_blocks(cols)))  # SABOTAGE w946-unpack-first-scale-gpu: a row's first scale for all its blocks
-     values.unsafe_store(i, mx_unpack_at[ELEMENT](codes, row, col, cols, scale))
+     values.unsafe_store(i, mx_unpack_at[ELEMENT](codes, row * mx_code_bytes(ELEMENT, cols), col, scale))
  
  

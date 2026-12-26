@@ -2831,3 +2831,5 @@ checks/native_tests/mx_formats_check.mojo	gemm/sabotage/w946_ties_away.patch
 checks/native_tests/mx_formats_check.mojo	gemm/sabotage/w946_pack_scale_next.patch
 checks/native_tests/mx_formats_check.mojo	gemm/sabotage/w946_unpack_overflow_kept.patch
 checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/w946_unpack_first_scale_gpu.patch	# column: gpu
+# lane w946a (2026-12-26): test_blocks_against_a_search FAILS on the overflow method
+checks/native_tests/mx_formats_check.mojo	gemm/sabotage/w946a_overflow_saturates.patch

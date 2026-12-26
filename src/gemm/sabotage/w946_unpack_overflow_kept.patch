@@ -1,12 +1,12 @@
 diff --git a/gemm/mx_cells.mojo b/gemm/mx_cells.mojo
 --- a/gemm/mx_cells.mojo
 +++ b/gemm/mx_cells.mojo
-@@ -180,7 +180,7 @@
+@@ -197,7 +197,7 @@
      var unit = Int32(max(field, UInt32(1))) - Int32(BIAS + FRACTION) + Int32(scale) - 127
      var highest = 31 - Int32(count_leading_zeros(significand))
      var exponent = unit + highest
 -    if exponent > 127:
 +    if exponent > 128:  # SABOTAGE w946-unpack-overflow-kept: 2^128 and its fractions become a NaN word, both columns
          return sign | _INFINITY
-     if exponent < -126:
+     if exponent < -126:  # unit + 149 is 6 .. 22; below, 23 - highest is 20 .. 23
          return sign | (significand << UInt32(unit + 149))
