@@ -1,8 +1,8 @@
 diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
 --- a/gemm/linalg_fn_entry.mojo
 +++ b/gemm/linalg_fn_entry.mojo
-@@ -3529,7 +3529,7 @@
-             _svd_kit(kit, product_at, n, n, False, False, u, w, vt)
+@@ -3622,7 +3622,7 @@
+         _svd_own(kit, product, n, n, u, w, vt)
          var scale = kit.total_word(w)
          var turned = kit.mm(unit[1], kit.mm(u, vt), tb=True)
 -        var fitted = kit.ew(OP_SCALE, turned, scalar=Float64(scale))

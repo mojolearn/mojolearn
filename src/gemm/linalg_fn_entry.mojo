@@ -3566,8 +3566,7 @@ def _procrustes(a: _IntP, q: _IntP) raises:
             var u = 0
             var w = 0
             var vt = 0
-            var product_at = kit.addr(product)
-            _svd_kit(kit, product_at, n, n, False, False, u, w, vt)
+            _svd_own(kit, product, n, n, u, w, vt)
             var rot = kit.mm(u, vt)
             unsafe_memcpy(dest=r_at + item * per, src=kit.ptr(rot), count=per)
             var w_at = kit.addr(w)
@@ -3620,11 +3619,7 @@ def _spatial_procrustes(a: _IntP) raises:
         var w = 0
         var vt = 0
         var product = kit.mm(unit[0], unit[1], ta=True)
-        if lent:
-            _svd_there(kit, product, n, n, False, False, u, w, vt)
-        else:
-            var product_at = kit.addr(product)
-            _svd_kit(kit, product_at, n, n, False, False, u, w, vt)
+        _svd_own(kit, product, n, n, u, w, vt)
         var scale = kit.total_word(w)
         var turned = kit.mm(unit[1], kit.mm(u, vt), tb=True)
         var fitted = kit.ew(OP_SCALE, turned, scalar=Float64(scale))
@@ -4388,6 +4383,15 @@ def _svd_there(
         if not done:
             _tsqr_release(kit.entry, owner)
     u = kit.tsqr_apply(owner, ur, rows)
+
+
+def _svd_own(mut kit: LinKit, x: Int, rows: Int, cols: Int, mut u: Int, mut s: Int, mut vt: Int) raises:
+    """`_svd_kit`, thin, of a matrix the kit made: factored where it lies (lane w910a: a GPU's product came down and went up
+    again)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _svd_kit(kit, kit.addr(x), rows, cols, False, False, u, s, vt)
+    else:
+        _svd_there(kit, x, rows, cols, False, False, u, s, vt)
 
 
 def _svd_lent(

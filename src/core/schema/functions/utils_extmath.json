@@ -153,7 +153,7 @@
       "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 12, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 51, "floats": 2},
       "dims": {"n": null},
       "arrays": [
-        {"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 8}, "extents_pack": {"int": 9}, "pack": {"address": 0}, "doc": "The square matrix (M, M), or a stack (..., M, M)."}
+        {"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 50}, "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 8}, "extents_pack": {"int": 9}, "pack": {"address": 0}, "doc": "The square matrix (M, M), or a stack (..., M, M)."}
       ],
       "params": ["device"],
       "outputs": [{"name": "logdet", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The log-determinant, a number (or one per matrix of a stack)."}],
@@ -166,7 +166,7 @@
       "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 13, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 51, "floats": 2},
       "dims": {"m": {"int": 2}, "n": {"int": 3}},
       "arrays": [
-        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,n]", "pack": {"address": 0}, "doc": "The matrix, (n_samples, n_features)."}
+        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 50}, "cast_from": ["F64", "I32", "I64"], "shape": "[m,n]", "pack": {"address": 0}, "doc": "The matrix, (n_samples, n_features)."}
       ],
       "params": [
         {"name": "size", "type": "number", "required": true, "default": null, "integral_only": true, "pack": {"int": 17}, "min": {"value": 1, "inclusive": true, "text": "ValueError: randomized_range_finder: size must be at least 1, got {repr}"}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: randomized_range_finder: size must be an int, got {repr}", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The columns of the answer."},
