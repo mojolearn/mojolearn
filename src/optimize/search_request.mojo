@@ -8,10 +8,13 @@ reads both):
   addresses (SEARCH_FN_ADDRESSES): 0 .. 6 the arrays in the function's order; 7 args (fn_shared.mojo `opt_args`);
     8, 9 the options dict's numbers and keys; 11 the column's family table (the route row's companion:
     optimize/words.mojo), through which minimize's own operations run
-  ints (SEARCH_FN_INTS): k the rank of array k, 8 + 8 k .. 15 + 8 k its extents; 72, 73, 74 programs (UserObjective
+  ints (SEARCH_FN_INTS): k the rank of array k, 8 + 8 k .. 15 + 8 k its extents; 64 + k the dtype word of an array the
+    schema marks "device_read" (optimize/lent_parts.mojo S_DTYPE); 72, 73, 74 programs (UserObjective
     handles, 0: none); 75, 76 the seed and whether it was given; 77 the method; 78 full_output; 82, 83 the options'
     count and keys' bytes; 84 .. the function's own
   floats (SEARCH_FN_FLOATS): the function's own"""
+from core.device_lent import lent_home
+from core.device_write import on_device
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_mint
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
@@ -21,6 +24,7 @@ from optimize.fn_shared import (
     OptOptions, S_ARGS, opt_args, opt_int, opt_objective_plan, opt_one_value, opt_options, opt_shape, opt_unknown,
     opt_with_args,
 )
+from optimize.lent_parts import LentParts, S_DTYPE
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D, UH_NCONST, UH_NINST, UH_OUTN, UH_SLOTS
 
@@ -64,11 +68,29 @@ struct SearchCall(Movable):
         return opt_shape(self.q, k)
 
     def array(self, k: Int) raises -> List[Float32]:
-        """Array k's words, copied (the run owns what it uploads)."""
+        """Array k's words, copied (the run owns what it uploads); of one on the device, brought home: what the host reads
+        of an array the schema marks (a rule on its values, a method that starts from them)."""
         var count = f5_count(self.shape(k))
+        if self.lent(k):
+            return lent_home(self.a[k], count)
         var l = List[Float32](capacity=count)
         l.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=self.a[k]), length=count))
         return l^
+
+    @always_inline
+    def lent(self, k: Int) -> Bool:
+        """Whether array k lies on the device (lane w922; its schema row marks it "device_read")."""
+        return on_device(self.q[S_DTYPE + k])
+
+    def put(self, k: Int, mut block: List[Float32], mut parts: LentParts, last: Bool = False) raises -> Int:
+        """Array k's words behind the block's, or, of one on the device, their place there (optimize/lent_parts.mojo;
+        `last`: nothing follows them); where they start."""
+        var count = f5_count(self.shape(k))
+        if self.lent(k):
+            return parts.hold(block, self.a[k], count, last)
+        var at = len(block)
+        block.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=self.a[k]), length=count))
+        return at
 
     def refuse(self, text: String) -> Error:
         return Error("ValueError: " + self.where + ": " + text)

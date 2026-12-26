@@ -33,6 +33,8 @@ from optimize.roots_body import (
     RQ_PLAN, RQ_RANK, RQ_REDUCE, RQ_RETAIN, RQ_SEARCH, RQ_SLOTS, RQ_X0, RS_ARMIJO, RS_CHENG, RS_CRUZ, root_row, root_scratch,
     RP_HELD_W0, RQ_HELD_INNER, RQ_HELD_MEMORY, RQ_HELD_OUTER, held_scratch,
 )
+from optimize.lent_parts import LentParts  # lane w922
+from optimize.row_answers import RowAnswers
 from optimize.search_cells import SU_KRYLOV, SU_KRYLOV_HELD, SU_KRYLOV_SOLVED, SU_ROOT
 from optimize.search_request import (
     S_FULL, S_FUN, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, SearchOptions, block_put,
@@ -82,8 +84,16 @@ struct _Solve(Movable):
     var held_inner: Int
     var row: Int
     var words: List[Float32]
+    # lane w922: of a start that lies on the device the answer's vectors stay there (`kept`), and `words` holds the starts'
+    # info words alone: start t's are at `base` + t `stride` in either case
+    var kept: RowAnswers
+    var base: Int
+    var stride: Int
 
     def __init__(out self, n: Int, count: Int, batched: Bool):
+        self.kept = RowAnswers(False)
+        self.base = 0
+        self.stride = 0
         self.held = 0
         self.held_rank = 0
         self.held_memory = 0
@@ -107,7 +117,8 @@ struct _Solve(Movable):
     def run[METHOD: Int, DEVICE: Bool, INNER: Int = 0](mut self, call: SearchCall, plan: List[Float32],
                                                        diag: Bool) raises:
         var a = self.p.copy()
-        var x0 = block_put(a, call.array(0))
+        var parts = LentParts()
+        var x0 = call.put(0, a, parts)
         var d = block_put(a, call.array(1)) if diag else 0
         var at = block_put(a, plan)
         var slots = plan_slots(plan)
@@ -136,6 +147,7 @@ struct _Solve(Movable):
         var r = SearchRun[DEVICE](
             a^, q^, total, root_scratch(METHOD, self.n, slots, self.memory, self.outer, self.rank, aid), self.count,
             self.limit * (len(plan) + self.n * self.n))
+        r.lend(parts)
         comptime if METHOD == ROOT_KRYLOV and INNER != RK_MINRES:
             if self.held == VO_KRYLOV:
                 r.run[SU_KRYLOV_SOLVED + INNER](self.count)
@@ -147,27 +159,38 @@ struct _Solve(Movable):
             r.run[SU_KRYLOV + INNER](self.count)
         else:
             r.run[SU_ROOT + METHOD](self.count)
-        self.words = r.words(0, total)
+        if parts.any():
+            self.kept = RowAnswers(True)
+            self.kept.hold(r)
+            self.stride = RI_LEN
+            self.words = self.kept.numbers(2 * self.n, RI_LEN, self.row, self.count)
+        else:
+            self.base = 2 * self.n
+            self.stride = self.row
+            self.words = r.words(0, total)
 
     def info(self, t: Int, word: Int) -> Int:
-        return Int(self.words[t * self.row + 2 * self.n + word])
+        return Int(self.words[t * self.stride + self.base + word])
 
     def one(self) -> List[Int]:
         """The shape of one number a start."""
         return List[Int](length=1, fill=self.count) if self.batched else List[Int]()
 
-    def rows(self, name: String, first: Int, width: Int, inner: List[Int]) -> ResultArray:
-        """`width` words of every start's answer from `first` on, as (B, *inner) or `inner`."""
-        var picked = List[Float32](capacity=self.count * width)
-        for t in range(self.count):  # PACK: the starts
-            for k in range(width):  # PACK: one start's words
-                picked.append(self.words[t * self.row + first + k])
+    def rows(mut self, mut fields: List[ResultArray], name: String, first: Int, width: Int, inner: List[Int]) raises:
+        """The next field: `width` words of every start's answer from `first` on, as (B, *inner) or `inner`."""
         var shape = List[Int]()
         if self.batched:
             shape.append(self.count)
         for k in range(len(inner)):  # small-loop(the field's axes)
             shape.append(inner[k])
-        return opt_put(name, picked, 0, shape)
+        if self.kept.there:
+            self.kept.row(fields, name.copy(), first, width, self.row, self.count, shape)
+            return
+        var picked = List[Float32](capacity=self.count * width)
+        for t in range(self.count):  # PACK: the starts
+            for k in range(width):  # PACK: one start's words
+                picked.append(self.words[t * self.row + first + k])
+        fields.append(opt_put(name, picked, 0, shape))
 
     def text(self, name: String, texts: List[String]) -> ResultArray:
         return f5_text_field(name, texts, 1 if self.batched else 0)
@@ -509,24 +532,25 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
     var ok = List[Float32](capacity=count)
     for t in range(count):  # driver-loop: over the starts (PACK of their flags)
         ok.append(Float32(1 if s.info(t, RI_STATUS) == 1 else 0))
-    var words = 2 * n
+    var words = s.base
     var fields = List[ResultArray]()
-    fields.append(s.rows("x", 0, n, List[Int](length=1, fill=n)))
+    s.rows(fields, "x", 0, n, List[Int](length=1, fill=n))
     fields.append(opt_put_column("success", ok, 0, 1, s.one(), True))
     if method != ROOT_DFSANE:
-        fields.append(opt_put_column("status", s.words, words + RI_STATUS, s.row, s.one(), False))
+        fields.append(opt_put_column("status", s.words, words + RI_STATUS, s.stride, s.one(), False))
     fields.append(s.text("message", texts))
-    fields.append(s.rows("fun", n, n, List[Int](length=1, fill=n)))
-    fields.append(opt_put_column("nfev", s.words, words + RI_NFEV, s.row, s.one(), False))
+    s.rows(fields, "fun", n, n, List[Int](length=1, fill=n))
+    fields.append(opt_put_column("nfev", s.words, words + RI_NFEV, s.stride, s.one(), False))
     if method == ROOT_HYBR:
-        fields.append(opt_put_column("njev", s.words, words + RI_NJEV, s.row, s.one(), False))
+        fields.append(opt_put_column("njev", s.words, words + RI_NJEV, s.stride, s.one(), False))
         _put_factors(s, fields)
     else:
-        fields.append(opt_put_column("nit", s.words, words + RI_NIT, s.row, s.one(), False))
+        fields.append(opt_put_column("nit", s.words, words + RI_NIT, s.stride, s.one(), False))
     var names = List[String](length=count, fill=_method_word(s.info(0, RI_METHOD)))
     fields.append(s.text("method", names))
     if method == ROOT_KRYLOV:
         fields.append(s.text("inner_method", List[String](length=count, fill=_inner_word(s.info(0, RI_INNER)))))
+    s.kept.give(fields)
     notes.mint(fields^, call.result)
 
 
@@ -615,19 +639,20 @@ def nonlin_run[DEVICE: Bool](call: SearchCall, method: Int) raises:
             raise Error("RuntimeError: " + _method_word(method) + ": no convergence within " + String(s.limit)
                         + " iterations")
     var fields = List[ResultArray]()
-    fields.append(s.rows("x", 0, n, List[Int](length=1, fill=n)))
+    s.rows(fields, "x", 0, n, List[Int](length=1, fill=n))
+    s.kept.give(fields)
     f5_mint(fields^, call.result)
 
 
-def _put_factors(s: _Solve, mut fields: List[ResultArray]):
+def _put_factors(mut s: _Solve, mut fields: List[ResultArray]) raises:
     """hybr's fjac (Q^T of the last factored Jacobian), r (R packed by rows) and qtf."""
     var n = s.n
     var at = 2 * n + RI_LEN
     var square: List[Int] = [n, n]
-    fields.append(s.rows("fjac", at, n * n, square))
+    s.rows(fields, "fjac", at, n * n, square)
     var packed = n * (n + 1) // 2
-    fields.append(s.rows("r", at + n * n, packed, List[Int](length=1, fill=packed)))
-    fields.append(s.rows("qtf", at + n * n + packed, n, List[Int](length=1, fill=n)))
+    s.rows(fields, "r", at + n * n, packed, List[Int](length=1, fill=packed))
+    s.rows(fields, "qtf", at + n * n + packed, n, List[Int](length=1, fill=n))
 
 
 def _root_lm[DEVICE: Bool](call: SearchCall, n: Int, batched: Bool, tol: Float64, tolerant: Bool) raises:
@@ -651,8 +676,14 @@ def _root_lm[DEVICE: Bool](call: SearchCall, n: Int, batched: Bool, tol: Float64
     if limit < 1:
         limit = 200 * (n + 1)
     var solve = InnerCall()
-    solve.array(0, call, 0)
+    var start = List[Float32]()
+    if call.lent(0):  # (least_squares moves the start's numbers on the host: a start on the device comes home, once)
+        start = call.array(0)
+        solve.lend(0, start, call.shape(0))
+    else:
+        solve.array(0, call, 0)
     solve.least_squares_lm(call, call.q[S_FUN], leastsq_diag(call, n), ftol, xtol, gtol, limit)
+    _ = len(start)
     var code = leastsq_code(solve.whole("status"))
     var texts = List[String]()
     texts.append(leastsq_message(code, xtol, ftol, gtol, limit))
@@ -703,23 +734,24 @@ def fsolve_run[DEVICE: Bool](call: SearchCall) raises:
     s.limit = limit if limit > 0 else min(200 * (n + 1), SEARCH_MOST)
     s.run[ROOT_HYBR, DEVICE](call, plan, _check_diag(call, n))
     var fields = List[ResultArray]()
-    fields.append(s.rows("x", 0, n, List[Int](length=1, fill=n)))
+    s.rows(fields, "x", 0, n, List[Int](length=1, fill=n))
     var notes = SearchNotes()
     var texts = List[String]()
     for t in range(count):  # driver-loop: over the starts (PACK of their messages)
         texts.append(_hybr_message(s.info(t, RI_STATUS), s.limit, xtol))
     if call.q[S_FULL] != 0:
-        var words = 2 * n
-        fields.append(opt_put_column("nfev", s.words, words + RI_NFEV, s.row, s.one(), False))
-        fields.append(opt_put_column("njev", s.words, words + RI_NJEV, s.row, s.one(), False))
-        fields.append(s.rows("fvec", n, n, List[Int](length=1, fill=n)))
+        var words = s.base
+        fields.append(opt_put_column("nfev", s.words, words + RI_NFEV, s.stride, s.one(), False))
+        fields.append(opt_put_column("njev", s.words, words + RI_NJEV, s.stride, s.one(), False))
+        s.rows(fields, "fvec", n, n, List[Int](length=1, fill=n))
         _put_factors(s, fields)
-        fields.append(opt_put_column("ier", s.words, words + RI_STATUS, s.row, s.one(), False))
+        fields.append(opt_put_column("ier", s.words, words + RI_STATUS, s.stride, s.one(), False))
         fields.append(s.text("mesg", texts))
     else:
         for t in range(count):  # driver-loop: over the starts (scipy's RuntimeWarning of a start that did not converge)
             if s.info(t, RI_STATUS) != 1:
                 notes.add(texts[t].copy(), MEMBER_NOTICE_CATEGORY_RUNTIME)
+    s.kept.give(fields)
     notes.mint(fields^, call.result)
 
 
@@ -746,8 +778,10 @@ def fixed_point_run[DEVICE: Bool](call: SearchCall) raises:
     else:
         s.run[ROOT_ITERATION, DEVICE](call, plan, False)
     if s.info(0, RI_STATUS) != 1:
+        var value = s.kept.numbers(0, 1, 1, 1)[0] if s.kept.there else s.words[0]
         raise Error("RuntimeError: Failed to converge after " + String(limit) + " iterations, value is "
-                    + String(s.words[0]) + (String(" ...") if n > 1 else String("")))
+                    + String(value) + (String(" ...") if n > 1 else String("")))
     var fields = List[ResultArray]()
-    fields.append(opt_put("xf", s.words, 0, shape))
+    s.rows(fields, "xf", 0, n, shape)
+    s.kept.give(fields)
     f5_mint(fields^, call.result)

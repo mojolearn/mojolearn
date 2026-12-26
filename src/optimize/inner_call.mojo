@@ -7,6 +7,7 @@ answer its fields under their names. Python-free, no state; once per call."""
 from core.member_abi import MEMBER_U8
 from core.result_store import ResultArray, result_at, result_field, result_release
 from optimize.fn_shared import A_ARGS, A_RULE_ARGS, F_ARGS, F_RULE_ARGS, I_ARGS, I_RULE_ARGS, S_ARGS
+from optimize.lent_parts import I_DTYPE, S_DTYPE
 from optimize.lsq_fn_entry import OPTIMIZE_FN_LEAST_SQUARES
 from optimize.optimize_fn_entry import OPTIMIZE_FN_ADDRESSES, OPTIMIZE_FN_FLOATS, OPTIMIZE_FN_INTS
 from optimize.scalar_fn_entry import OPTIMIZE_FN_MINIMIZE_SCALAR
@@ -40,6 +41,8 @@ struct InnerCall(Movable):
         """The caller's array `source` as this request's array `slot`."""
         self.a[slot] = call.a[source]
         self.q[slot] = call.q[source]
+        if slot == 0:  # x0, the one array an older name marks "device_read" (lane w922): its dtype word goes with it
+            self.q[I_DTYPE] = call.q[S_DTYPE + source]
         for k in range(8):  # small-loop(the extents of one array)
             self.q[8 + 8 * slot + k] = call.q[8 + 8 * source + k]
 
@@ -138,10 +141,12 @@ struct InnerCall(Movable):
         return False
 
     def field(self, name: String, renamed: String) raises -> ResultArray:
-        """A field of the answer under the caller's name."""
+        """A field of the answer under the caller's name, moved out of it (each is asked for once): its bytes are not
+        copied, and one whose words lie on the device (lane w922) has one owner, not the answer that `done` frees."""
         var result = result_at(self.handle)
-        var f = result[].arrays[result_field(result, name)].copy()
-        f.name = renamed
+        var f = ResultArray(String("@moved"), MEMBER_U8, 1, 0, 0, List[UInt8]())
+        swap(f, result[].arrays[result_field(result, name)])
+        f.name = renamed.copy()
         return f^
 
     def whole(self, name: String) raises -> Int:
