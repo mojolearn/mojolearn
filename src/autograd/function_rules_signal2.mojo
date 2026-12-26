@@ -697,8 +697,8 @@ struct _Held(Copyable, Movable):
             return v
         var none = p.number(v, Float32(0))
         var inside = p.pick(self.kept, v, none)
-        var read = p.sum(p.pick(self.kept, none, v), [1])
-        return p.add(inside, p.mul(self.first, read))
+        var held = p.sum(p.pick(self.kept, none, v), [1])
+        return p.add(inside, p.mul(self.first, held))
 
 
 def _shorter(mut p: RuleProgram, sos: Int, longest: Int, taken: Int) raises -> Int:
@@ -1471,61 +1471,137 @@ def _csd(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var dims = call.out_shape.dims()
     _ = dims.pop()
     var rank = len(dims)
-    var rx = call.in_shapes[ix].ndim
-    var ry = call.in_shapes[iy].ndim
     var axis = _axis_of(call, String("axis"), -1, rank)
-    if axis < 0 or rx < 1 or ry < 1:
+    var sx = _aligned(call.in_shapes[ix], rank)
+    var sy = _aligned(call.in_shapes[iy], rank)
+    if axis < 0 or len(sx) != rank or len(sy) != rank:
         return False
-    var nx = call.in_shapes[ix].d[axis - (rank - rx)]
-    var ny = call.in_shapes[iy].d[axis - (rank - ry)]
-    var n = max(nx, ny)
+    var n = max(sx[axis], sy[axis])
     var seg = _Segments(call, n, 2, String("constant"), call.text("scaling", String("density")) == "density")
     if _median(call, seg):
         return _median_refused(r)
-    dims[axis] = n
     var window = _window_text(call, String("\"hann_periodic\""))
-    var x = r.keep_input(ix)
-    var y = r.keep_input(iy)
+    # each signal's gradient reads the other one's spectra alone, made over that signal's own lines as the forward's are
+    var x = r.keep_input(ix) if r.wants(iy) else -1
+    var y = r.keep_input(iy) if r.wants(ix) else -1
     var g = r.gradient()
-    ref p = r.backward
-    g = _pair_rows(p, g, axis)
-    g = p.reshape(g, [p.dim(g, 0), 1, seg.keep(), 2])
-    g = _sided(p, g, 2, seg, Float32(1.0 / Float64(seg.count)))
-    var gr = _part(p, g, 0)
-    var gi = _part(p, g, 1)
-    x = _transformed(p, _spread(p, p.values(x, call.in_ids[ix]), dims, axis), seg, window)
-    y = _transformed(p, _spread(p, p.values(y, call.in_ids[iy]), dims, axis), seg, window)
-    var factor = _scaled_window(p, _window(p, call, seg.size, window), seg.root, seg.fs)
-    # P = conj(X) Y: Re = xr yr + xi yi, Im = xr yi - xi yr
-    if r.needs[ix]:
-        var yr = _part(p, y, 0)
-        var yi = _part(p, y, 1)
-        var re = p.add(p.mul(gr, yr), p.mul(gi, yi))
-        var im = p.sub(p.mul(gr, yi), p.mul(gi, yr))
-        var v = _segments_back(p, _pairs(p, re, im), seg, factor, n)
-        v = p.narrow(_unrows(p, v, dims, axis), axis, 0, nx)
+    g = _pair_rows(r.backward, g, axis)
+    g = _sided(r.backward, g, 1, seg, Float32(1.0 / Float64(seg.count)))
+    var factor = _scaled_window(r.backward, _window(r.backward, call, seg.size, window), seg.root, seg.fs)
+    if r.wants(ix):
+        var other = r.backward.reshape(r.backward.values(y, call.in_ids[iy]), sy)
+        other = r.backward.fit(_rows(r.backward, other, axis), 1, n)
+        other = _transformed(r.backward, other, seg, window)
+        var v = _cross_back(r.backward, g, other, True, sx, sy, dims, axis, seg, factor, n)
+        v = r.backward.reshape(v, call.in_shapes[ix].dims())
         r.give(ix, v)
-    if r.needs[iy]:
-        var xr = _part(p, x, 0)
-        var xi = _part(p, x, 1)
-        var re = p.sub(p.mul(gr, xr), p.mul(gi, xi))
-        var im = p.add(p.mul(gr, xi), p.mul(gi, xr))
-        var v = _segments_back(p, _pairs(p, re, im), seg, factor, n)
-        v = p.narrow(_unrows(p, v, dims, axis), axis, 0, ny)
+    if r.wants(iy):
+        var other = r.backward.reshape(r.backward.values(x, call.in_ids[ix]), sx)
+        other = r.backward.fit(_rows(r.backward, other, axis), 1, n)
+        other = _transformed(r.backward, other, seg, window)
+        var v = _cross_back(r.backward, g, other, False, sy, sx, dims, axis, seg, factor, n)
+        v = r.backward.reshape(v, call.in_shapes[iy].dims())
         r.give(iy, v)
     return True
 
 
-def _spread(mut p: RuleProgram, v: Int, dims: List[Int], axis: Int) raises -> Int:
-    """The lines along `axis` of v broadcast to `dims`, zeros after a signal shorter than the axis."""
-    var own = p.dims(v)
-    while len(own) < len(dims):  # small-loop(the broadcast's axes: at most 7)
+def _aligned(shape: ShapeN, rank: Int) -> List[Int]:
+    """The extents of `shape` with 1s before them to `rank` axes."""
+    var own = shape.dims()
+    while len(own) < rank:  # small-loop(the broadcast's axes: at most 7)
         own.insert(0, 1)
-    var w = p.fit(p.reshape(v, own), axis, dims[axis])
-    var shape = ShapeN.of(dims)
-    if p.shapes[w].count() != shape.count():
-        w = p.node(_OP_EXPAND, [w], dims, List[Float32](), shape)
-    return _rows(p, w, axis)
+    return own^
+
+
+def _cross_back(mut p: RuleProgram, g: Int, spectra: Int, conjugate: Bool, own: List[Int], other: List[Int],
+                dims: List[Int], axis: Int, seg: _Segments, factor: Int, n: Int) raises -> Int:
+    """The gradient, of shape `own`, of one signal of csd: P = conj(X) Y, Re = xr yr + xi yi, Im = xr yi - xi yr, so that of
+    X is conj(G) Y (`conjugate`) and that of Y is G X. g: (lines of the answer, frequencies, 2); spectra: (lines of the other
+    signal, segments, frequencies, 2); `own`, `other`, `dims`: the two signals' extents and the answer's, `axis` the signals'.
+    An axis the signal was repeated along is summed in the product itself, a frequency at a time (a matrix product), so that
+    nothing of the size of the answer times the segments is held: the products are of the size of the signal's own spectra."""
+    var lead = List[Int]()  # the answer's axes of lines, and the other signal's
+    var beside = List[Int]()
+    var both = List[Int]()  # their places: along which both signals run (or neither) ..
+    var free = List[Int]()  # .. this one alone ..
+    var summed = List[Int]()  # .. and the other alone
+    var b = 1
+    var f = 1
+    var s = 1
+    for d in range(len(dims)):  # small-loop(the answer's axes: at most 7)
+        if d == axis:
+            continue
+        if own[d] == 1 and dims[d] > 1:
+            summed.append(len(lead))
+            s *= dims[d]
+        elif other[d] == 1 and dims[d] > 1:
+            free.append(len(lead))
+            f *= dims[d]
+        else:
+            both.append(len(lead))
+            b *= dims[d]
+        lead.append(dims[d])
+        beside.append(other[d])
+    var keep = seg.keep()
+    # G as (both, frequencies, free, summed), the spectra as (both, frequencies, summed, segments)
+    var g_dims = lead.copy()
+    g_dims.append(keep)
+    var g_order = both.copy()
+    g_order.append(len(lead))
+    g_order.extend(free.copy())
+    g_order.extend(summed.copy())
+    var z_dims = beside.copy()
+    z_dims.append(seg.count)
+    z_dims.append(keep)
+    var z_order = both.copy()
+    z_order.append(len(lead) + 1)
+    z_order.extend(summed.copy())
+    z_order.extend(free.copy())  # (of length 1 there)
+    z_order.append(len(lead))
+    var gs = List[Int]()
+    var zs = List[Int]()
+    for part in range(2):  # small-loop(the real and the imaginary parts)
+        var one = p.permute(p.reshape(_part(p, g, part), g_dims), g_order)
+        gs.append(p.reshape(one, [b, keep, f, s]))
+        var two = p.permute(p.reshape(_part(p, spectra, part), z_dims), z_order)
+        zs.append(p.reshape(two, [b, keep, s, seg.count]))
+    var re = _met(p, gs[0], zs[0], s)
+    var im = _met(p, gs[0], zs[1], s)
+    var turned_re = _met(p, gs[1], zs[1], s)
+    var turned_im = _met(p, gs[1], zs[0], s)
+    if conjugate:
+        re = p.add(re, turned_re)
+        im = p.sub(im, turned_im)
+    else:
+        re = p.sub(re, turned_re)
+        im = p.add(im, turned_im)
+    var lines: List[Int] = [b * f, seg.count, keep]
+    re = p.reshape(p.permute(re, [0, 2, 3, 1]), lines)
+    im = p.reshape(p.permute(im, [0, 2, 3, 1]), lines)
+    var v = _segments_back(p, _pairs(p, re, im), seg, factor, n)
+    v = p.narrow(v, 1, 0, own[axis])  # (the zeros after the shorter signal)
+    # the lines stand by `both`, then `free`: their axes back to the signal's order
+    var places = both.copy()
+    places.extend(free.copy())
+    var made = List[Int]()
+    for k in range(len(places)):  # small-loop(the signal's axes: at most 7)
+        made.append(lead[places[k]])
+        places[k] = places[k] if places[k] < axis else places[k] + 1
+    made.append(own[axis])
+    places.append(axis)
+    var order = List[Int]()
+    for d in range(len(dims)):  # small-loop(as above)
+        for k in range(len(places)):  # small-loop(as above)
+            if places[k] == d:
+                order.append(k)
+    return p.reshape(p.permute(p.reshape(v, made), order), own)
+
+
+def _met(mut p: RuleProgram, g: Int, z: Int, summed: Int) raises -> Int:
+    """g (b, k, f, s) times z (b, k, s, c), summed over s: (b, k, f, c)."""
+    if summed == 1:
+        return p.mul(g, z)
+    return p.matmul(g, z)
 
 
 def _istft(call: RuleCall, mut r: RuleBuild) raises -> Bool:
@@ -1593,6 +1669,10 @@ def _written_number(arguments: String, name: String, mut re: Float64, mut im: Fl
         raw.append(view[i])
     var root = json_parse(doc, raw)
     var node = json_member(doc, root, name)
+    if node >= 0 and json_kind(doc, node) == JSON_NUMBER:  # (a number as a C caller may write it, unmarked)
+        re = json_number_value(doc.text[node].copy())
+        im = Float64(0)
+        return 1
     if node < 0 or json_kind(doc, node) != JSON_OBJECT:
         return 0
     var held = json_member(doc, node, "@array")
