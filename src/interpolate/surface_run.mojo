@@ -80,13 +80,6 @@ struct Points(Copyable, Movable):
     var there: InterpArray
     var w: List[Float64]
 
-    def __init__(out self, var x: List[Float64], var y: List[Float64], var z: List[Float64], var w: List[Float64]):
-        self.x = x^
-        self.y = y^
-        self.z = z^
-        self.there = InterpArray()
-        self.w = w^
-
     def __init__(out self, var x: List[Float64], var y: List[Float64], z: InterpArray, var w: List[Float64]) raises:
         """The data an array of the call, on the side it is on."""
         self.x = x^

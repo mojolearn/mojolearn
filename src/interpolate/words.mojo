@@ -169,6 +169,10 @@ comptime IC_CUBIC_PIECE = 133  # the four coefficients of a cubic spline's piece
 # (lane w912: a curve's parameter, interpolate/curve_cells.mojo)
 comptime IC_CHORD = 134  # the length of the chord from the point before one to it
 comptime IC_PART = 135   # a word over another one
+# (lane w912a: a sphere's data that lie on the device, interpolate/surface_cells.mojo)
+comptime IC_MEAN_PART = 136  # a block of points' weighted sum and weights
+comptime IC_MEAN_REST = 137  # what the mean leaves of a block of points
+comptime IC_BALL_GRID = 138  # the curves around a sphere from its grid and its poles' columns
 
 #: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis, sixteen units of the
 #: last place of a coordinate at the axis's far end (24 before lane w834: points nearer than 6e-8 of the axis were one place, and
