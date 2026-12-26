@@ -693,7 +693,7 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
     if not near:
         var low = List[Float64]()
         var head = List[Float64]()  # what a coordinate is measured by, then the bound and p
-        ip_ranges_of[DEVICE](points, n, d, low, head)
+        ip_ranges_of(points, n, d, low, head)
         for e in range(d):  # small-loop(the axes)
             head[e] = head[e] - low[e] if q[IP_P + 1] != 0 and head[e] > low[e] else 1.0
         head.append(bound)

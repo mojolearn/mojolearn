@@ -282,25 +282,26 @@ def ip_ends[DEVICE: Bool](y: InterpArray, at: Middle, mut held: List[Float64], m
     return held.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
 
 
-def ip_ranges_of[DEVICE: Bool](points: InterpArray, n: Int, d: Int, mut low: List[Float64], mut high: List[Float64]) raises:
+def ip_ranges_of(points: InterpArray, n: Int, d: Int, mut low: List[Float64], mut high: List[Float64]) raises:
     """`ip_ranges` of a request's points; of lent ones the least and the greatest of each block of points come home, and those
     of the blocks are the points'."""
     if not points.lent:
         ip_ranges(points.f64(), n, d, low, high)
         return
-    var blocks = (n + RANGE_BLOCK - 1) // RANGE_BLOCK
-    var run = InterpRun[DEVICE](n * d + 2 * blocks * d)
-    run.load(0, points.address, n * d, True)
-    run.run[IC_RANGE_PART](blocks * d, 2 * RANGE_BLOCK, InterpArgs(0, n, d, n * d, blocks))
-    var pairs = run.values(n * d, 2 * blocks * d)
-    low = List[Float64](length=d, fill=0.0)
-    high = List[Float64](length=d, fill=0.0)
-    for e in range(d):  # small-loop(the coordinates), then two numbers a block of RANGE_BLOCK points
-        low[e] = pairs[2 * e * blocks]
-        high[e] = pairs[2 * e * blocks + 1]
-        for b in range(1, blocks):
-            low[e] = min(low[e], pairs[2 * (e * blocks + b)])
-            high[e] = max(high[e], pairs[2 * (e * blocks + b) + 1])
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var blocks = (n + RANGE_BLOCK - 1) // RANGE_BLOCK
+        var run = InterpRun[True](n * d + 2 * blocks * d)
+        run.load(0, points.address, n * d, True)
+        run.run[IC_RANGE_PART](blocks * d, 2 * RANGE_BLOCK, InterpArgs(0, n, d, n * d, blocks))
+        var pairs = run.values(n * d, 2 * blocks * d)
+        low = List[Float64](length=d, fill=0.0)
+        high = List[Float64](length=d, fill=0.0)
+        for e in range(d):  # small-loop(the coordinates), then two numbers a block of RANGE_BLOCK points
+            low[e] = pairs[2 * e * blocks]
+            high[e] = pairs[2 * e * blocks + 1]
+            for b in range(1, blocks):
+                low[e] = min(low[e], pairs[2 * (e * blocks + b)])
+                high[e] = max(high[e], pairs[2 * (e * blocks + b) + 1])
 
 
 struct Held[DEVICE: Bool](Movable):

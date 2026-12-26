@@ -140,7 +140,7 @@ def fn_rbf_legacy[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
             var axes = 0
             var low = List[Float64]()  # the box of the nodes
             var high = List[Float64]()
-            ip_ranges_of[DEVICE](nodes, n, d, low, high)
+            ip_ranges_of(nodes, n, d, low, high)
             for e in range(d):  # small-loop(the coordinates)
                 if high[e] != low[e]:
                     volume = identical_mul64(volume, high[e] - low[e])
