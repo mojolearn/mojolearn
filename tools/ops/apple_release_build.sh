@@ -95,15 +95,21 @@ LIBS=$out/libs
 mkdir -p "$(dirname "$LOCK")"
 if ! mkdir "$LOCK" 2> /dev/null; then
     holder=$(cat "$LOCK/pid" 2> /dev/null || true)
+    # (taken this moment: its owner writes the pid next)
+    [ -n "$holder" ] || { sleep 2; holder=$(cat "$LOCK/pid" 2> /dev/null || true); }
     # (lane w943, 2026-12-26: the laptop crashed inside a build and left the lock; after a restart its process number can
-    # belong to another program, and the resume was then refused. A lock written before this machine started is dead)
+    # belong to another program, and the resume was then refused. A lock made before this machine started whose process
+    # is no apple_release_build.sh is dead. Both are asked: macOS moves its start time when the clock is set)
     boot=$(/usr/sbin/sysctl -n kern.boottime 2> /dev/null | sed -n 's/^{ sec = \([0-9]*\),.*/\1/p' || true)
     made=""
-    [ -z "$boot" ] || made=$(/usr/bin/stat -f %m "$LOCK/pid" 2> /dev/null || true)
-    if [ -n "$made" ] && [ "$made" -lt "$boot" ]; then
-        say "the lock $LOCK was left by a build that ended with the machine's last run (pid ${holder:-none}): taken over"
-    elif [ -n "$holder" ] && kill -0 "$holder" 2> /dev/null; then
-        die "another Apple build (pid $holder) holds $LOCK: one heavy job at a time on this Mac" 3
+    [ -z "$boot" ] || made=$(/usr/bin/stat -f %m "$LOCK" 2> /dev/null || true)
+    if [ -n "$holder" ] && kill -0 "$holder" 2> /dev/null; then
+        owner=apple_release_build
+        if [ -n "$made" ] && [ "$made" -lt "$boot" ]; then owner=$(ps -o command= -p "$holder" 2> /dev/null || true); fi
+        case $owner in *apple_release_build*)
+            die "another Apple build (pid $holder) holds $LOCK: one heavy job at a time on this Mac" 3 ;;
+        esac
+        say "the lock $LOCK was left by a build that ended with the machine's last run (pid $holder is another program now): taken over"
     fi
     rm -rf "$LOCK"; mkdir "$LOCK" 2> /dev/null || die "cannot take $LOCK" 3
 fi

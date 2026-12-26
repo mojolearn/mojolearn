@@ -1093,6 +1093,15 @@ def test_a_staging_lock_written_before_the_machine_started_is_removed(tmp_path):
     lock.write_text("%d\n" % os.getpid())   # a live process number: only the time tells
     env = {"MOJOLEARN_STAGE_HOME": str(tmp_path)}
     made = lock.stat().st_mtime
-    assert not us.drop_dead_stage_lock("metal", "identical", env, booted=made - 10) and lock.exists()
-    assert us.drop_dead_stage_lock("metal", "identical", env, booted=made + 10) and not lock.exists()
+    asked = []
+
+    def another(pid):
+        asked.append(pid)
+        return "/usr/sbin/another program"
+    assert not us.drop_dead_stage_lock("metal", "identical", env, booted=made - 10, command=another) and lock.exists()
+    # a clock set forward moves the machine's start past a live build's lock: its process still says what it is
+    assert not us.drop_dead_stage_lock("metal", "identical", env, booted=made + 10,
+                                       command=lambda pid: "python3 tools/ops/capi_split.py build") and lock.exists()
+    assert us.drop_dead_stage_lock("metal", "identical", env, booted=made + 10, command=another) and not lock.exists()
+    assert asked == [str(os.getpid())] and us.command_of(str(os.getpid())) and us.command_of("") == ""
     assert not us.drop_dead_stage_lock("metal", "identical", env, booted=made + 10)

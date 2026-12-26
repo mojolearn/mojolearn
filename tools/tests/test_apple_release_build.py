@@ -257,6 +257,31 @@ def test_refusals_name_their_reason(world):
     assert r.returncode == 2 and "usage:" in r.stderr
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="the start of the machine is read on macOS only")
+def test_a_lock_a_crash_left_is_taken_over_and_never_one_a_build_holds(world):
+    # lane w943a: the lock is older than any Mac now running, and its process number is a live process
+    lock = Path(world["env"]["APPLE_RELEASE_LOCK"])
+
+    def left(pid):
+        lock.mkdir()
+        (lock / "pid").write_text("%d\n" % pid)
+        os.utime(lock, (1000, 1000))
+    other = subprocess.Popen(["sleep", "120"])
+    owner = subprocess.Popen(["sh", "-c", "sleep 120; :", "tools/ops/apple_release_build.sh"])
+    try:
+        left(owner.pid)                       # the clock was set while a build runs: it still holds the lock
+        r = run(world, world["first"], world["tmp"] / "held")
+        assert r.returncode == 3 and "one heavy job at a time" in r.stderr and lock.exists()
+        shutil.rmtree(lock)
+        left(other.pid)                       # another program has the crashed build's number
+        r = run(world, world["first"], world["tmp"] / "taken")
+        assert r.returncode == 0 and "is another program now): taken over" in r.stdout
+    finally:
+        for p in (other, owner):
+            p.kill()
+            p.wait()
+
+
 def test_off_macos_it_refuses_without_the_test_switch(world):
     if sys.platform == "darwin":
         pytest.skip("this Mac is macOS")

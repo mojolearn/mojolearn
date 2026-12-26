@@ -1414,16 +1414,25 @@ def boot_time() -> float:
     return float(got.group(1)) if got else 0.0
 
 
-def drop_dead_stage_lock(target: str, mode: str, env: dict, booted=None) -> bool:
+def command_of(pid: str) -> str:
+    """The command line of process PID ("" when there is none)."""
+    if not pid.isdigit():
+        return ""
+    return subprocess.run(["ps", "-o", "command=", "-p", pid], capture_output=True, text=True).stdout.strip()
+
+
+def drop_dead_stage_lock(target: str, mode: str, env: dict, booted=None, command=command_of) -> bool:
     """Remove the lock of the build's fixed staging directory (capi_split.py stage_directory) when it was written before
     this machine started: a crash leaves it, and once its process number belongs to another program capi_split.py reads
     it as held, stages in a random directory, and nothing is stored as it finishes (EarlyPut `reason`), so the next
-    crash would lose every unit (lane w943, 2026-12-26). Once per build. Returns whether one was removed."""
+    crash would lose every unit (lane w943, 2026-12-26). The time alone does not decide: macOS moves its start time when
+    the clock is set, so a lock whose process is a capi_split.py is never removed (two builds would empty each other's
+    staging directory). Once per build. Returns whether one was removed."""
     lock = Path(env.get("MOJOLEARN_STAGE_HOME") or env.get("TMPDIR") or tempfile.gettempdir()) / \
         "mojolearn-capi-split" / ("%s_%s.pid" % (target, mode))
     booted = boot_time() if booted is None else booted
     try:
-        if lock.stat().st_mtime >= booted:
+        if lock.stat().st_mtime >= booted or "capi_split" in command(lock.read_text().strip()):
             return False
         lock.unlink()
     except OSError:

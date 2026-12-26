@@ -8,7 +8,10 @@ units at once (tools/build_sizing.py, tools/test_build_sizing.py). Nothing is co
 The old package's per-binding helper (bindings/compile_jobs.sh) and its build scripts went with the old package."""
 import re
 import subprocess
+import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -198,6 +201,49 @@ def test_a_metal_compile_is_given_the_stated_minimum_macos_and_no_other_compile_
     assert _through_the_slot(tmp_path, "mojo", "build", "--target-accelerator", "apple-m1", "x.mojo") == "15.0"
     assert _through_the_slot(tmp_path, "mojo", "build", "--target-accelerator=apple-m1", "x.mojo") == "15.0"
     assert _through_the_slot(tmp_path, "--target-accelerator", "apple-m1", MACOSX_DEPLOYMENT_TARGET="26.0") == "15.0"
+
+
+def _left_slot(tmp_path, pid):
+    """The one slot of a home, taken before any Mac now running started, with PID in it ("" for an empty pid file)."""
+    import os
+    slot = tmp_path / "mojolearn-evidence" / "compile-slots" / "slot1"
+    slot.mkdir(parents=True)
+    (slot / "pid").write_text("%s\n" % pid if pid else "")
+    os.utime(slot, (1000, 1000))
+    return slot
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="the start of the machine is read on macOS only")
+def test_a_slot_a_crash_left_is_taken_over_and_never_one_a_compile_holds(tmp_path):
+    # lane w943a: a slot taken over while its owner lives is two compilers on a 16 GB laptop, which is the crash
+    import os
+    import time
+
+    def slot_run(home):
+        base = {k: v for k, v in os.environ.items() if k != "MOJOLEARN_NUMERIC_MODE"}
+        return subprocess.Popen(["bash", str(ROOT / "tools" / "compile_slot.sh"), "touch", str(home / "ran")],
+                                env=dict(base, HOME=str(home), MOJOLEARN_COMPILE_SLOTS="1"),
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    other = subprocess.Popen(["sleep", "90"])                                        # the number is another program's
+    owner = subprocess.Popen(["sh", "-c", "sleep 90; :", "tools/compile_slot.sh"])   # a compile that lives
+    homes = {"other": other.pid, "empty": "", "owner": owner.pid}
+    runs = {}
+    try:
+        for name, pid in homes.items():
+            _left_slot(tmp_path / name, pid)
+            runs[name] = slot_run(tmp_path / name)
+        # (a freed slot is taken at the next look, 15 s later)
+        assert runs["other"].wait(timeout=60) == 0 and (tmp_path / "other" / "ran").exists()
+        assert runs["empty"].wait(timeout=60) == 0 and (tmp_path / "empty" / "ran").exists()
+        time.sleep(1)
+        assert runs["owner"].poll() is None and not (tmp_path / "owner" / "ran").exists()
+        held = tmp_path / "owner" / "mojolearn-evidence" / "compile-slots" / "slot1" / "pid"
+        assert held.read_text().strip() == str(owner.pid)
+    finally:
+        for p in [*runs.values(), other, owner]:
+            if p.poll() is None:
+                p.kill()
+            p.wait()
     assert _through_the_slot(tmp_path, "mojo", "build", "--target-cpu", "apple-m1", "x.mojo") == "unset"
     assert _through_the_slot(tmp_path, "--target-accelerator", "apple-m1-metal4") == "unset"
     assert _through_the_slot(tmp_path, "--target-accelerator", "sm_89") == "unset"
