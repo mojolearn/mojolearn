@@ -166,7 +166,7 @@ from core.c_array_block import CArrayBlock
 from autograd.function_rules import fn_rule_find, fn_rule_programs
 # lane w883: the solvers' rules: the conditions one call must meet (a converged solve, a system that could be solved)
 from autograd.function_rules_solvers import (
-    FN_RULE_SOLVERS, FN_RULE_SOLVERS_LAST, fn_solver_unmet, fn_solver_failed, fn_solver_extent,
+    FN_RULE_SOLVERS, FN_RULE_SOLVERS_LAST, fn_solver_unmet, fn_solver_failed, fn_solver_extent, fn_solver_words,
 )
 from autograd.function_rules_expr import fn_rule_words
 from autograd.function_node import FnGuard, fn_guard_text  # lane w882
@@ -6858,6 +6858,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var sw = self._slot(wrapped)
         if not plan.bound_ruled[bound]:
             var refusal = FnRefusal(self.tensors[sw], plan.name)
+            if why.byte_length() == 0:  # (lane w906: what the rule itself said when it was bound, "" for most)
+                why = plan.bound_guards[bound].text.copy()
             refusal.why = why^
             self.fnn.refusals.append(refusal^)
         elif plan.bound_guards[bound].program.n_nodes() > 0:
@@ -6961,7 +6963,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     # lane w883: the rule's condition this call did not meet, decided when the node ran
                     raise Error(fn_guard_text(self.fnn.refusals[which].name, self.fnn.refusals[which].why))
                 var name = self.fnn.refusals[which].name.copy()
-                raise Error(fn_refusal_text(name) + fn_rule_words(name) + member_rule_words(name))
+                raise Error(fn_refusal_text(name) + fn_rule_words(name) + member_rule_words(name) + fn_solver_words(name))
             var flag: Tensor = self.fnn.refusals[which].flag[0]  # a copy first: _add takes self mutably
             var h = self._add(flag, 0, False, 0)
             var value = self.scalar(h)
