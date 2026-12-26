@@ -34,9 +34,9 @@
       "signature": ["at", "ts", "interpolants", "*", "device"],
       "entry": {"table": "mojolearn.optimize.search.v1", "host": "optimize/search_fn_entry.mojo optimize_search_fn_v1", "device": "optimize/search_fn_entry.mojo optimize_search_fn_v1", "addresses": 15, "ints": 104, "floats": 16, "operation": 49},
       "arrays": [
-        {"name": "at", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The time, or the times, (m,)."},
+        {"name": "at", "role": "data", "device_read": ["F64"], "dtype_pack": {"int": 64}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The time, or the times, (m,)."},
         {"name": "ts", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The times of the solver's steps, rising or falling."},
-        {"name": "interpolants", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "solve_ivp's interpolants, a row a step."}],
+        {"name": "interpolants", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 66}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "solve_ivp's interpolants, a row a step."}],
       "params": ["device"],
       "outputs": [{"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The states, (n,) for one time, (n, m) for m."}]
     },
