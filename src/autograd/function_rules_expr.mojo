@@ -1534,7 +1534,8 @@ def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue],
             var apart = a.g.sub(own, a.answer)
             ratio = a.g.unary(_OPS_EXP, apart)
         d_x = a.g.mul(weight, ratio)
-        var moved = a.g.add(standard, _stable_turn(a.g, parts[1], keys, values, names, ids))
+        var turn = _stable_turn(a.g, parts[1], keys, values, names, ids)  # (the number 0 for every other law: no node)
+        var moved = a.g.add(standard, turn)
         d_scale = a.g.mul(moved, d_x)
         if corner:
             d_scale = a.g.choose(at_corner, zero, d_scale)
