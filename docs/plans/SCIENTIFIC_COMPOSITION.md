@@ -422,6 +422,7 @@ Joined by lane w927 (2026-12-25; written, not compiled, not run), each group's n
 - The other signal functions (task R3): written by lane w917 (`function_rules_signal2.mojo`, 8930 .. 8949): zero phase, 2-D, resampling, short-time, densities, chirp, smoothing, wavelets; decided by `identity.w917.gradient-*` and `identity.w917a.gradient-*`. The lengths they are built from are `core/signal_lengths.mojo`; signal's own four files still hold their copies until the join after lane w910a applies `~/mojolearn-evidence/w927/needs.txt` item 2.
 - The other linear algebra functions (task R2): written by lane w916 and audited (`function_rules_linalg2.mojo`, 8900 .. 8929; 27 functions of real arrays, complex arrays refused by name); decided by `identity.w916.gradient-*`.
 - The continuous distributions' ppf, isf, mean, var, std and entropy: written by lane w915 and audited (`function_rules_quantiles.mojo`, 8950 .. 8955, moved by the join from 8930 .. 8935, which lane w917 holds); decided by `identity.w915.*`.
+- The maps (task R5): written by lane w919 and audited (`function_rules_maps.mojo`, 8970 .. 8989): interpolate, ndimage, integrate over samples, astro, utils.extmath, special.zetac and voigt_profile; decided by `identity.w919.gradient-*` and `identity.w919a.*`.
 
 *r1 and r2: done by lane w881 (2026-12-25); written, not compiled, not run.* A derivative is a line of text, not code:
 `src/autograd/function_rules_special.mojo` holds one row a function (each argument's partial derivative as an

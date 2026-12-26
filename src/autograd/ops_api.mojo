@@ -172,6 +172,7 @@ from autograd.function_rules_solvers import (
 from autograd.function_rules_linalg2 import fn_linalg2_unmet  # lane w916a: a matrix equation that warned
 from autograd.function_rules_expr import fn_rule_words
 from autograd.function_rules_quantiles import fn_quantile_words  # lane w915
+from autograd.function_rules_maps import fn_maps_words  # lane w919 (both import function_rules_expr: not read from there)
 from autograd.function_node import FnGuard, fn_guard_text  # lane w882
 from autograd.function_lend import (  # lane w880
     fn_lends, fn_lend_record, fn_lend_word, fn_adopt, fn_disown, fn_fetch,
@@ -7149,7 +7150,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     # lane w883: the rule's condition this call did not meet, decided when the node ran
                     raise Error(fn_guard_text(self.fnn.refusals[which].name, self.fnn.refusals[which].why))
                 var name = self.fnn.refusals[which].name.copy()
-                raise Error(fn_refusal_text(name) + fn_rule_words(name) + fn_quantile_words(name)
+                raise Error(fn_refusal_text(name) + fn_rule_words(name) + fn_quantile_words(name) + fn_maps_words(name)
                             + member_rule_words(name) + fn_solver_words(name))
             var flag: Tensor = self.fnn.refusals[which].flag[0]  # a copy first: _add takes self mutably
             var h = self._add(flag, 0, False, 0)
