@@ -51,7 +51,7 @@
      {"method": "function_value", "values": [{"key": "h", "from": "$d.outputs", "kind": "int"}],
       "expect": [{"of": "array", "same_as": "$two.X"}, {"of": "array", "dtype": "F32", "shape": [3, 3]}]},
      {"method": "function_value", "values": [{"key": "h", "from": "$s.outputs", "kind": "int"}],
-      "expect": [{"of": "array", "same_as": "$three.*"}, {"of": "array", "dtype": "F32", "shape": [3, 2]}]},
+      "expect": [{"of": "array", "same_as": "$three.s"}, {"of": "array", "dtype": "F32", "shape": [3, 2]}]},
      {"method": "function_value", "values": [{"key": "h", "from": "$r.outputs", "kind": "int"}],
       "expect": [{"of": "array", "same_as": "$four.correlation"}, {"of": "array", "dtype": "F32", "shape": [2]}]}
    ]},
