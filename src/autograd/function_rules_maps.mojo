@@ -1709,104 +1709,80 @@ def _frame(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 
 # ================================================================================================ ndimage: past the ends
-struct _Runs(Movable):
-    """The places a filter reads past the ends of an axis of n elements, `before` before it and `after` behind, as runs:
-    the first place of each (from the padded axis' start), its length, the element its first place reads, and the step
-    from one place's element to the next (1, -1, or 0: one element for all)."""
-    var at: List[Int]
-    var length: List[Int]
-    var element: List[Int]
-    var step: List[Int]
-
-    def __init__(out self, n: Int, before: Int, after: Int, fmode: Int):
-        self.at = List[Int]()
-        self.length = List[Int]()
-        self.element = List[Int]()
-        self.step = List[Int]()
-        for side in range(2):  # small-loop(the two ends)
-            var start = -before if side == 0 else n
-            var end = 0 if side == 0 else n + after
-            var opened = False
-            for j in range(start, end):  # small-loop(the taps past one end)
-                var k = img_fold_filter(j, n, fmode)
-                if k < 0:
-                    continue
-                var last = len(self.at) - 1
-                if opened:
-                    var next = k - (self.element[last] + (self.length[last] - 1) * self.step[last])
-                    if self.length[last] == 1 and next >= -1 and next <= 1:
-                        self.step[last] = next
-                        self.length[last] = 2
-                        continue
-                    if self.length[last] > 1 and next == self.step[last]:
-                        self.length[last] += 1
-                        continue
-                self.at.append(j + before)
-                self.length.append(1)
-                self.element.append(k)
-                self.step.append(1)
-                opened = True
+def _elements(mut p: RuleProgram, places: Int, n: Int, mode: String) raises -> Int:
+    """Which element of a line of n each whole-number place reads, -1 for none ('constant', 'grid-constant'):
+    ndimage.map_coordinates of order 0 over 0, 1, 2, .., the library's own boundaries. `places`: any shape."""
+    var shape = p.dims(places)
+    var count = p.shapes[places].count()
+    var found = p.call(String("ndimage.map_coordinates"), [_counting(p, n), p.reshape(places, [1, count])],
+                       String("\"input\": {\"@input\": 0}, \"coordinates\": {\"@input\": 1}, \"order\": 0, \"cval\": -1.0, ")
+                       + "\"mode\": \"" + mode + "\"", [count])
+    return p.reshape(found, shape)
 
 
-def _fold(mut p: RuleProgram, v: Int, axis: Int, n: Int, before: Int, fmode: Int) raises -> Int:
+def _read_from(mut p: RuleProgram, n: Int, before: Int, after: Int, mode: String) raises -> Int:
+    """The elements that the `before` places before a line of n and the `after` ones behind it read."""
+    var sides = List[Int]()
+    if before > 0:
+        var left = _counting(p, before)
+        sides.append(p.sub(left, p.number(left, Float32(before))))
+    if after > 0:
+        var right = _counting(p, after)
+        sides.append(p.add(right, p.number(right, Float32(n))))
+    return _elements(p, p.join(sides, 0), n, mode)
+
+
+def _fold(mut p: RuleProgram, v: Int, axis: Int, n: Int, before: Int, mode: String) raises -> Int:
     """The adjoint of the extension: v, of `before` + n + .. places along `axis`, with every place outside added to the
     element it was read from."""
     var total = p.narrow(v, axis, before, n)
-    var runs = _Runs(n, before, p.dim(v, axis) - before - n, fmode)
-    for k in range(len(runs.at)):  # small-loop(the runs: two for a window shorter than the axis)
-        var piece = p.narrow(v, axis, runs.at[k], runs.length[k])
-        var first = runs.element[k]
-        if runs.step[k] == 0:
-            piece = p.sum(piece, [axis])
-        elif runs.step[k] < 0:
-            piece = p.flip(piece, [axis])
-            first = runs.element[k] - runs.length[k] + 1
-        total = p.add(total, p.pad(piece, axis, first, n - first - p.dim(piece, axis)))
-    return total
+    var after = p.dim(v, axis) - before - n
+    if mode == "constant" or before + after == 0:
+        return total
+    var lines = _axis_front(p, v, axis)
+    var sides = List[Int]()
+    if before > 0:
+        sides.append(p.narrow(lines, 0, 0, before))
+    if after > 0:
+        sides.append(p.narrow(lines, 0, before + n, after))
+    var added = _add_at(p, [n, p.dim(lines, 1)], [_read_from(p, n, before, after, mode)], [before + after],
+                        p.join(sides, 0))
+    return p.add(total, _axis_home(p, added, p.dims(total), axis))
 
 
-def _extend(mut p: RuleProgram, x: Int, axis: Int, before: Int, after: Int, fmode: Int, cval: Float32) raises -> Int:
+def _extend(mut p: RuleProgram, x: Int, axis: Int, before: Int, after: Int, mode: String, cval: Float32) raises -> Int:
     """x with `before` and `after` more places along `axis`, as the filter reads them."""
     if before == 0 and after == 0:
         return x
     var n = p.dim(x, axis)
+    var lines = _axis_front(p, x, axis)
+    var rest = p.dim(lines, 1)
+    var outside: Int
+    if mode == "constant":
+        outside = p.full([before + after, rest], cval)
+    else:
+        outside = _index(p, lines, [_read_from(p, n, before, after, mode)], [before + after])
     var parts = List[Int]()
-    var runs = _Runs(n, before, after, fmode)
-    if fmode == IMG_FMODE_CONSTANT:
-        for side in range(2):  # small-loop(the two ends)
-            var dims = p.dims(x)
-            dims[axis] = before if side == 0 else after
-            if dims[axis] > 0:
-                parts.append(p.full(dims, cval))
-            if side == 0:
-                parts.append(x)
-        return p.join(parts, axis)
-    var placed = before == 0
-    if placed:
-        parts.append(x)
-    for k in range(len(runs.at)):  # small-loop(the runs, in the order of their places)
-        if runs.at[k] >= before and not placed:
-            parts.append(x)
-            placed = True
-        var first = runs.element[k] if runs.step[k] >= 0 else runs.element[k] - runs.length[k] + 1
-        var piece = p.narrow(x, axis, first, 1 if runs.step[k] == 0 else runs.length[k])
-        if runs.step[k] < 0:
-            piece = p.flip(piece, [axis])
-        elif runs.step[k] == 0:
-            var dims = p.dims(piece)
-            dims[axis] = runs.length[k]
-            piece = _spread(p, piece, dims)
-        parts.append(piece)
-    if not placed:
-        parts.append(x)
-    return p.join(parts, axis)
+    if before > 0:
+        parts.append(p.narrow(outside, 0, 0, before))
+    parts.append(lines)
+    if after > 0:
+        parts.append(p.narrow(outside, 0, before, after))
+    var dims = p.dims(x)
+    dims[axis] = before + n + after
+    return _axis_home(p, p.join(parts, 0), dims, axis)
 
 
-def _filter_mode(word: Int) -> Int:
-    """A filter's extension of a boundary mode's word (image/ndi_admit.mojo `ndi_fmode`)."""
-    if word == IMG_MODE_GRID_WRAP:
-        return IMG_FMODE_WRAP
-    return IMG_FMODE_CONSTANT if word == IMG_MODE_GRID_CONSTANT else word
+def _filter_mode(word: String) -> String:
+    """What a filter's boundary mode is called where a place is read (ndimage.map_coordinates): a filter's 'wrap' has the
+    period n, its 'grid-constant' is 'constant'; empty for a word the filters do not take."""
+    if word == "wrap" or word == "grid-wrap":
+        return String("grid-wrap")
+    if word == "constant" or word == "grid-constant":
+        return String("constant")
+    if word == "reflect" or word == "grid-mirror":
+        return String("reflect")
+    return word.copy() if word == "nearest" or word == "mirror" else String("")
 
 
 def _axes_given(call: RuleCall, rank: Int) -> List[Int]:
@@ -1829,21 +1805,21 @@ def _reals(call: RuleCall, name: String, count: Int, default: Float64) -> List[F
     return List[Float64](length=count, fill=call.real(name, default))
 
 
-def _reach(call: RuleCall, rank: Int, mut pads: List[Int], mut modes: List[Int]) raises -> Bool:
+def _reach(call: RuleCall, rank: Int, mut pads: List[Int], mut modes: List[String]) raises -> Bool:
     """By axis, how far the filter reads past an end (0: the axis is not filtered) and its extension. False: a form that is
     not read."""
     var name = call.name.copy()
     pads = List[Int](length=rank, fill=0)
     var at = call.at("mode")
-    var words = List[Int]()
+    var words = List[String]()
     if at >= 0 and len(call.values[at].texts) > 0:
         if name != "ndimage.gaussian_filter" and name != "ndimage.uniform_filter":
             return False
         for k in range(len(call.values[at].texts)):  # small-loop(one mode an axis)
-            words.append(img_scipy_mode_word(call.values[at].texts[k]))
+            words.append(_filter_mode(call.values[at].texts[k]))
     else:
-        words.append(img_scipy_mode_word(call.text("mode", String("reflect"))))
-    modes = List[Int](length=rank, fill=IMG_FMODE_CONSTANT)
+        words.append(_filter_mode(call.text("mode", String("reflect"))))
+    modes = List[String](length=rank, fill=String("constant"))
     var one_axis = name.endswith("1d")
     var axes = List[Int]()
     if one_axis:
@@ -1876,15 +1852,15 @@ def _reach(call: RuleCall, rank: Int, mut pads: List[Int], mut modes: List[Int])
                 return False
             reach = call.in_shapes[weights].d[d]
         pads[axes[k]] = max(reach, 1)
-        var word = words[k] if len(words) > 1 else words[0]
-        if word < 0:
+        var word = words[k].copy() if len(words) > 1 else words[0].copy()
+        if word.byte_length() == 0 or call.in_shapes[call.array("input")].d[axes[k]] > _MOST_PLACES:
             return False
-        modes[axes[k]] = _filter_mode(word)
+        modes[axes[k]] = word^
     return True
 
 
 def _filter_back(mut p: RuleProgram, name: String, settings: String, arrays: String, more: List[Int], g: Int,
-                 pads: List[Int], modes: List[Int], dims: List[Int]) raises -> Int:
+                 pads: List[Int], modes: List[String], dims: List[Int]) raises -> Int:
     """L^T g for the linear filter `name` (the module's A FILTER): the filter over g with zeros around it, every filtered
     axis read backwards before and after, then the extension's adjoint. `arrays`, `more`: its arrays after the input."""
     var v = g
@@ -1914,11 +1890,13 @@ def _filter(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     var rank = call.in_shapes[ii].ndim
     var pads = List[Int]()
-    var modes = List[Int]()
+    var modes = List[String]()
     if rank < 1 or not _reach(call, rank, pads, modes):
         return False
     if r.wants(iw) and call.named("axes") and call.at("axes") >= 0:
         return False
+    if r.wants(iw):  # (the input's own gradient reads no number of the input)
+        r.refuse_answer(False, String("the answer is not finite, where the weights' gradient is not either"))
     var dims = call.in_shapes[ii].dims()
     var w = r.keep_input(iw) if iw >= 0 and r.wants(ii) else -1
     var x = r.keep_input(ii) if r.wants(iw) else -1
@@ -1990,7 +1968,7 @@ def _magnitude(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     var rank = call.in_shapes[0].ndim
     var pads = List[Int]()
-    var modes = List[Int]()
+    var modes = List[String]()
     if rank < 1 or not _reach(call, rank, pads, modes):
         return False
     var gauss = call.name == "ndimage.gaussian_gradient_magnitude"
@@ -1998,7 +1976,7 @@ def _magnitude(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if not gauss:  # (sobel and prewitt smooth along every other axis)
         for d in range(rank):  # small-loop(the axes)
             pads[d] = 1
-            modes[d] = _filter_mode(img_scipy_mode_word(call.text("mode", String("reflect"))))
+            modes[d] = _filter_mode(call.text("mode", String("reflect")))
     r.refuse_answer(True, String("the gradient magnitude is 0 somewhere, where it has no derivative"))
     var x = r.keep_input(0)
     var y = r.keep_answer()
@@ -2020,18 +1998,17 @@ def _magnitude(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 
 # ================================================================================================ ndimage: splines
-def _whole_sample(mode: Int) -> Bool:
+def _whole_sample(mode: String) -> Bool:
     """The prefilter of this mode extends its line whole-sample symmetric (image/resample_body.mojo)."""
-    return (mode == IMG_MODE_MIRROR or mode == IMG_MODE_CONSTANT or mode == IMG_MODE_GRID_CONSTANT
-            or mode == IMG_MODE_WRAP)
+    return mode == "mirror" or mode == "constant" or mode == "grid-constant" or mode == "wrap"
 
 
 def _prefilter(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if len(call.array_keys) != 1:
         return False
-    var mode = img_scipy_mode_word(call.text("mode", String("mirror")))
+    var mode = call.text("mode", String("mirror"))
     var rank = call.in_shapes[0].ndim
-    if mode < 0 or rank < 1:
+    if rank < 1:
         return False
     var g = r.gradient()
     if call.whole("order", 3) < 2:
@@ -2056,117 +2033,143 @@ def _prefilter(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
-def _mode_name(mode: Int) -> String:
-    if mode == IMG_MODE_NEAREST:
-        return String("nearest")
-    if mode == IMG_MODE_WRAP:
-        return String("wrap")
-    if mode == IMG_MODE_REFLECT:
-        return String("reflect")
-    if mode == IMG_MODE_MIRROR:
-        return String("mirror")
-    if mode == IMG_MODE_CONSTANT:
-        return String("constant")
-    return String("grid-wrap") if mode == IMG_MODE_GRID_WRAP else String("grid-constant")
-
-
-def _spline_lines(mut p: RuleProgram, v: Int, axis: Int, order: Int, mode: Int) raises -> Int:
-    if order < 2:
-        return v
+def _spline_values(mut p: RuleProgram, v: Int, axis: Int, order: Int, mode: String) raises -> Int:
+    """The coefficients of v's lines along `axis`: ndimage.spline_filter1d with the boundary the prefilter of `mode` has."""
     var dims = p.dims(v)
     return p.call(String("ndimage.spline_filter1d"), [v], String("\"input\": {\"@input\": 0}, \"order\": ") + String(order)
-                  + ", \"axis\": " + String(axis) + ", \"mode\": \"" + _mode_name(mode) + "\"", dims)
+                  + ", \"axis\": " + String(axis) + ", \"mode\": \""
+                  + ("mirror" if _whole_sample(mode) else ("grid-wrap" if mode == "grid-wrap" else "reflect")) + "\"", dims)
 
 
-def _read_lines(mut p: RuleProgram, table: Int, u: Int, order: Int, mode: Int, pre: Bool) raises -> Int:
-    """(m, n): column j of `table` (its coefficients, or with `pre` its values) at the m places u along its first axis."""
+def _spline_pad(order: Int, mode: String, pre: Bool) -> Int:
+    return _SPLINE_PAD if order >= 2 and pre and (mode == "nearest" or mode == "grid-constant") else 0
+
+
+def _coefficients(mut p: RuleProgram, x: Int, axis: Int, order: Int, mode: String, pre: Bool, cval: Float32) raises -> Int:
+    """What the taps along `axis` read: x's lines, extended and prefiltered as the function does it."""
+    if order < 2 or not pre:
+        return x
+    var pad = _spline_pad(order, mode, pre)
+    var wide = _extend(p, x, axis, pad, pad, String("nearest") if mode == "nearest" else String("constant"), cval)
+    return _spline_values(p, wide, axis, order, mode)
+
+
+def _coefficients_back(mut p: RuleProgram, g: Int, axis: Int, n: Int, order: Int, mode: String, pre: Bool) raises -> Int:
+    """The adjoint of `_coefficients`: `axis` has n elements again."""
+    if order < 2 or not pre:
+        return g
+    var v = g
+    if _whole_sample(mode):
+        v = p.ends(v, axis, Float32(2), Float32(1), Float32(2))
+    v = _spline_values(p, v, axis, order, mode)
+    if _whole_sample(mode):
+        v = p.ends(v, axis, Float32(0.5), Float32(1), Float32(0.5))
+    return _fold(p, v, axis, n, _spline_pad(order, mode, pre), String("nearest") if mode == "nearest" else String("constant"))
+
+
+def _taps_at(mut p: RuleProgram, v: Int, order: Int, q: Int) raises -> Int:
+    """(m, q): the B-spline of degree `order` about each of q neighbouring places 0 .. q - 1 at the m places v among them:
+    the library's interpolation over lines that hold one 1 (q of them behind one another, a 0 on each side of each)."""
+    var m = p.dim(v, 0)
+    var lines = p.reshape(p.pad(_eye(p, q), 1, 1, 1), [q * (q + 2)])
+    var starts = p.scale(p.reshape(_counting(p, q), [1, q]), Float32(q + 2))
+    var places = p.add(p.add(p.reshape(v, [m, 1]), p.full([1, 1], Float32(1))), starts)
+    var made = p.call(String("ndimage.map_coordinates"), [lines, p.reshape(places, [1, m * q])],
+                      String("\"input\": {\"@input\": 0}, \"coordinates\": {\"@input\": 1}, \"order\": ") + String(order)
+                      + ", \"mode\": \"mirror\", \"prefilter\": false", [m * q])
+    return p.reshape(made, [m, q])
+
+
+def _taps(mut p: RuleProgram, u: Int, n: Int, order: Int, mode: String, pre: Bool, slopes: Bool, mut at: List[Int],
+          mut weight: List[Int], mut slope: List[Int]) raises:
+    """What the function reads of one axis of n elements at the m places u (image/resample_body.mojo `img_gather_point`):
+    onto the lists (m, order + 1) coefficients' places in `_coefficients`' line, their weights and, asked for, the weights'
+    derivatives in u. A place outside a 'constant' line has weights of 0, as a tap that reads cval has. The derivative of a
+    spline's weight of degree p is that of degree p - 1 half a step on, less that half a step back. A place on a sample with
+    order 1 has the slope to its right, the last one of a 'constant' line that to its left."""
     var m = p.dim(u, 0)
-    var n = p.dim(table, 1)
-    var whole: List[Int] = [1, m, n]
-    var rows = _spread(p, p.reshape(u, [1, m, 1]), whole)
-    var columns = _spread(p, p.reshape(_counting(p, n), [1, 1, n]), whole)
-    var places = p.join([rows, columns], 0)
-    return p.call(String("ndimage.map_coordinates"), [table, places],
-                  String("\"input\": {\"@input\": 0}, \"coordinates\": {\"@input\": 1}, \"order\": ") + String(order)
-                  + ", \"mode\": \"" + _mode_name(mode) + "\", \"cval\": 0.0, \"prefilter\": " + ("true" if pre else "false"),
-                  [m, n])
+    var q = order + 1
+    var pad = _spline_pad(order, mode, pre)
+    var held = n + 2 * pad
+    var place = u
+    var inside = -1
+    if mode == "constant":
+        inside = p.mul(p.compare(RULE_GE, u, p.number(u, Float32(0))), p.compare(RULE_LE, u, p.number(u, Float32(n - 1))))
+        place = p.mul(u, inside)
+    elif mode == "wrap":  # (its places come back by n - 1, its taps are mirrored: the place is what order 1 reads of a ramp)
+        place = p.call(String("ndimage.map_coordinates"), [_counting(p, n), p.reshape(u, [1, m])],
+                       String("\"input\": {\"@input\": 0}, \"coordinates\": {\"@input\": 1}, \"order\": 1, \"mode\": \"wrap\""),
+                       [m])
+    elif mode == "nearest" or mode == "grid-constant":
+        place = p.add(place, p.number(place, Float32(pad)))
+        place = p._binary(_OP_MAXIMUM, place, p.number(place, Float32(-order - 1)))
+        place = p._binary(_OP_MINIMUM, place, p.number(place, Float32(held + order + 1)))
+    var lead = order // 2
+    var whole = p._unary(_OP_FLOOR, place if order % 2 == 1 else p.add(place, p.number(place, Float32(0.5))))
+    if order == 1 and n > 1 and (mode == "constant" or mode == "wrap"):
+        whole = p._binary(_OP_MINIMUM, whole, p.number(whole, Float32(n - 2)))
+    var steps = p.sub(_counting(p, q), p.full([q], Float32(lead)))
+    var asked = p.add(p.reshape(whole, [m, 1]), p.reshape(steps, [1, q]))
+    var found = _elements(p, asked, held, String("mirror") if mode == "constant" or mode == "wrap" else mode)
+    var counts = -1  # (0 for a tap that reads no coefficient)
+    if mode == "grid-constant":
+        counts = p.compare(RULE_GE, found, p.number(found, Float32(0)))
+        found = p.mul(found, counts)
+    if inside >= 0:
+        counts = p.reshape(inside, [m, 1])
+    var v = p.add(p.sub(place, whole), p.number(place, Float32(lead)))
+    var made = p.full([m, 1], Float32(1)) if order == 0 else _taps_at(p, v, order, q)
+    at.append(found)
+    weight.append(made if counts < 0 else p.mul(made, counts))
+    if not slopes:
+        return
+    var turned: Int
+    if order == 0 or n < 2:
+        turned = p.full([m, q], Float32(0))
+    elif order == 1:
+        var signs = p.sub(p.scale(_counting(p, 2), Float32(2)), p.full([2], Float32(1)))  # (-1, 1)
+        turned = _spread(p, p.reshape(signs, [1, 2]), [m, 2])
+    else:
+        var half = p.number(v, Float32(0.5))
+        turned = p.sub(_taps_at(p, p.add(v, half), order - 1, q), _taps_at(p, p.sub(v, half), order - 1, q))
+    slope.append(turned if counts < 0 else p.mul(turned, counts))
 
 
-def _axis_weights(mut p: RuleProgram, u: Int, n: Int, order: Int, mode: Int, pre: Bool) raises -> Int:
-    """(m, n): the weight of element j of a line of n in its interpolated value at place u[i]."""
-    var table = _eye(p, n)
-    if not pre:  # (the table's second axis is read at whole places: its own coefficients make that exact)
-        table = _spline_lines(p, table, 1, order, mode)
-    return _read_lines(p, table, u, order, mode, pre)
+def _together(mut p: RuleProgram, weights: List[Int], m: Int) raises -> Int:
+    """(m, q0 q1 ..): the products of the axes' weights, the last axis fastest."""
+    var made = weights[0]
+    for d in range(1, len(weights)):  # small-loop(the axes)
+        var left = p.dim(made, 1)
+        var right = p.dim(weights[d], 1)
+        made = p.reshape(p.mul(p.reshape(made, [m, left, 1]), p.reshape(weights[d], [m, 1, right])), [m, left * right])
+    return made
 
 
-def _axis_slopes(mut p: RuleProgram, u: Int, n: Int, order: Int, mode: Int, pre: Bool) raises -> Int:
-    """(m, n): the derivative of `_axis_weights` in u. That of a cardinal spline of degree p is the spline of degree p - 1
-    on the same coefficients half a step on, less that half a step back. In 'constant' it is 0 outside the line."""
-    var m = p.dim(u, 0)
-    if order < 1 or n < 2:
-        return p.full([m, n], Float32(0))
-    var last = p.number(u, Float32(n - 1))
-    var zero = p.number(u, Float32(0))
-    var outside = p.add(p.compare(RULE_LT, u, zero), p.compare(RULE_GT, u, last))
-    var at = u
-    var table = _eye(p, n)
-    var padded = mode == IMG_MODE_NEAREST and pre and order >= 2
-    if padded:
-        table = _extend(p, table, 0, IMG_NPAD, IMG_NPAD, IMG_MODE_NEAREST, Float32(0))
-        at = p.add(at, p.number(at, Float32(IMG_NPAD)))
-        at = p._binary(_OP_MAXIMUM, at, p.number(at, Float32(-1)))
-        at = p._binary(_OP_MINIMUM, at, p.number(at, Float32(n + 2 * IMG_NPAD)))
-    if pre:
-        table = _spline_lines(p, table, 0, order, mode)
-    var held = mode == IMG_MODE_CONSTANT or (mode == IMG_MODE_NEAREST and not padded)
-    if held and order == 1:  # (the last place has a slope from the left only: the last piece's)
-        at = p.pick(p.compare(RULE_GE, at, last), p.number(at, Float32(n) - Float32(1.5)), at)
-    var through = mode
-    if mode == IMG_MODE_CONSTANT:
-        through = IMG_MODE_MIRROR
-    elif mode == IMG_MODE_NEAREST:
-        through = IMG_MODE_REFLECT
-    table = _spline_lines(p, table, 1, order - 1, through)
-    var half = p.number(at, Float32(0.5))
-    var ahead = _read_lines(p, table, p.add(at, half), order - 1, through, False)
-    var behind = _read_lines(p, table, p.sub(at, half), order - 1, through, False)
-    var slope = p.sub(ahead, behind)
-    if not held:
-        return slope
-    var nothing = p.full([1, 1], Float32(0))
-    return p.pick(p.reshape(outside, [m, 1]), nothing, slope)
+def _broadcast_places(mut p: RuleProgram, at: List[Int], m: Int, mut shape: List[Int]) raises -> List[Int]:
+    """The axes' places (m, q_d), each with an axis of its own behind the m; `shape` what they broadcast to."""
+    shape = List[Int](length=1, fill=m)
+    for d in range(len(at)):  # small-loop(the axes)
+        shape.append(p.dim(at[d], 1))
+    var made = List[Int]()
+    for d in range(len(at)):  # small-loop(the axes)
+        var own = List[Int](length=len(at) + 1, fill=1)
+        own[0] = m
+        own[d + 1] = p.dim(at[d], 1)
+        made.append(p.reshape(at[d], own))
+    return made^
 
 
-def _spline_served(order: Int, mode: Int, pre: Bool, slopes: Bool) -> Bool:
-    if mode < 0 or order < 0 or order > 5:
-        return False
-    if order >= 2 and not pre and (mode == IMG_MODE_NEAREST or mode == IMG_MODE_GRID_CONSTANT):
-        return False
-    return not slopes or (mode != IMG_MODE_WRAP and mode != IMG_MODE_GRID_CONSTANT)
-
-
-def _contract(mut p: RuleProgram, x: Int, weights: List[Int], m: Int, dims: List[Int]) raises -> Int:
-    """(m,): sum over the elements of x of the product of the axes' weights."""
-    var rank = len(dims)
-    var left = _count(dims, 1, rank)
-    var v = p.matmul(weights[0], p.reshape(x, [dims[0], left]))
-    for d in range(1, rank):  # small-loop(the axes)
-        left //= dims[d]
-        var rows = p.reshape(v, [m, dims[d], left])
-        v = p.reshape(p.matmul(p.reshape(weights[d], [m, 1, dims[d]]), rows), [m, left])
-    return p.reshape(v, [m])
-
-
-def _gather_back(mut p: RuleProgram, weights: List[Int], g: Int, m: Int, dims: List[Int]) raises -> Int:
-    """The adjoint of `_contract`: the gradient of x."""
-    var first = p.transpose(p.mul(weights[0], p.reshape(g, [m, 1])))
-    if len(dims) == 1:
-        return p.reshape(p.sum(first, [1]), dims)
-    var rest = weights[1]
-    for d in range(2, len(dims)):  # small-loop(the axes)
-        rest = _outer(p, rest, weights[d])
-    return p.reshape(p.matmul(first, rest), dims)
+def _product_back(mut p: RuleProgram, held: List[Int], at: List[Int], weights: Int, g: Int, m: Int) raises -> Int:
+    """(held.., curves): the gradient of the values whose products of `weights` (m, q0 q1 ..) make the answers, g (m, curves)."""
+    var curves = p.dim(g, 1)
+    var shape = List[Int]()
+    var places = _broadcast_places(p, at, m, shape)
+    var rows = p.mul(p.reshape(weights, [m, p.dim(weights, 1), 1]), p.reshape(g, [m, 1, curves]))
+    var wide = shape.copy()
+    wide.append(curves)
+    var dims = held.copy()
+    dims.append(curves)
+    return _add_at(p, dims, places, shape, p.reshape(rows, wide))
 
 
 def _move(call: RuleCall, mut r: RuleBuild) raises -> Bool:
@@ -2177,39 +2180,55 @@ def _move(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var dims = call.in_shapes[ii].dims()
     var rank = len(dims)
     var order = call.whole("order", 3)
-    var mode = img_scipy_mode_word(call.text("mode", String("constant")))
+    var mode = call.text("mode", String("constant"))
+    if mode == "grid-mirror":
+        mode = String("reflect")
     var pre = call.truth("prefilter", True)
     var out_dims = call.out_shape.dims()
-    if rank < 1:
+    if rank < 1 or rank > 5 or order < 0 or order > 5:
         return False
+    for d in range(rank):  # small-loop(the axes)
+        if dims[d] + 2 * _SPLINE_PAD > _MOST_PLACES or (d < len(out_dims) and out_dims[d] > _MOST_PLACES
+                                                        and name != "ndimage.map_coordinates"):
+            return False
+    var m = call.out_shape.count()
     if name == "ndimage.zoom" or name == "ndimage.shift":
-        # a product of one map an axis, each the function itself on the identity
-        if not _spline_served(order, mode, pre or order < 2, False) or len(call.array_keys) != 1 or len(out_dims) != rank:
+        # a product of one map an axis, taken one axis after another
+        if len(call.array_keys) != 1 or len(out_dims) != rank:
             return False
-        if order >= 2 and (not pre or mode == IMG_MODE_WRAP):  # (an axis that does not move is then no identity)
-            return False
-        var key = String("zoom") if name == "ndimage.zoom" else String("shift")
-        var moves = _reals(call, key, rank, 1.0)
+        var moves = _reals(call, String("shift"), rank, 0.0)
         var v = r.gradient()
         for d in range(rank):  # small-loop(the axes)
-            var settings = _settings(call, [key, String("cval")]) + ", \"cval\": 0.0, \"" + key + "\": [" + String(moves[d])
-            settings += ", 1.0]" if name == "ndimage.zoom" else ", 0.0]"
-            var table = _eye(r.backward, dims[d])
-            var made = r.backward.call(name, [table], String("\"input\": {\"@input\": 0}") + settings, [out_dims[d], dims[d]])
-            var lines = _to_last(r.backward, v, d)
-            var shape = r.backward.dims(lines)
-            lines = r.backward.reshape(lines, [r.backward.shapes[lines].count() // out_dims[d], out_dims[d]])
-            lines = r.backward.matmul(lines, made)
-            shape[rank - 1] = dims[d]
-            v = _from_last(r.backward, r.backward.reshape(lines, shape), d)
+            var n = dims[d]
+            var made = out_dims[d]
+            var u = _counting(r.backward, made)
+            if name == "ndimage.shift":
+                u = r.backward.add(u, r.backward.number(u, Float32(-moves[d])))
+            elif made == n and (order < 2 or pre) and mode != "wrap":
+                continue  # (an axis that keeps its length is not read: image/image_plan.mojo img_identity_ok)
+            elif call.truth("grid_mode", False):
+                u = r.backward.add(u, r.backward.number(u, Float32(0.5)))
+                u = r.backward.scale(u, Float32(Float64(n) / Float64(made)))
+                u = r.backward.sub(u, r.backward.number(u, Float32(0.5)))
+            elif made > 1:
+                u = r.backward.scale(u, Float32(Float64(n - 1) / Float64(made - 1)))
+            var at = List[Int]()
+            var weight = List[Int]()
+            var slope = List[Int]()
+            _taps(r.backward, u, n, order, mode, pre, False, at, weight, slope)
+            var own = r.backward.dims(v)
+            own[d] = n
+            var held: List[Int] = [n + 2 * _spline_pad(order, mode, pre)]
+            var lines = _product_back(r.backward, held, at, weight[0], _axis_front(r.backward, v, d), made)
+            v = _axis_home(r.backward, _coefficients_back(r.backward, lines, 0, n, order, mode, pre), own, d)
         r.give(ii, v)
         return True
-    var m = call.out_shape.count()
     if name == "ndimage.rotate":
         return _rotated(call, r, dims, order, mode, pre)
     var ip = call.array("coordinates") if name == "ndimage.map_coordinates" else call.array("matrix")
-    if ip < 0 or not _spline_served(order, mode, pre, r.wants(ip)):
+    if ip < 0:
         return False
+    r.refuse_answer(False, String("a place is not finite, or the answer is not"))
     var places = r.keep_input(ip)
     var x = r.keep_input(ii) if r.wants(ip) else -1
     var g = r.gradient()
@@ -2248,20 +2267,42 @@ def _move(call: RuleCall, mut r: RuleBuild) raises -> Bool:
                 each.append(p.full([1, 1], Float32(offsets[d])))
             shift = p.join(each, 0)
         places = p.add(places, shift)
+    var at = List[Int]()
     var weights = List[Int]()
-    var lines = List[Int]()
+    var turned = List[Int]()
+    var held = List[Int]()
     for d in range(rank):  # small-loop(the axes)
-        lines.append(p.reshape(p.narrow(places, 0, d, 1), [m]))
-        weights.append(_axis_weights(p, lines[d], dims[d], order, mode, pre))
+        _taps(p, p.reshape(p.narrow(places, 0, d, 1), [m]), dims[d], order, mode, pre, r.wants(ip), at, weights, turned)
+        held.append(dims[d] + 2 * _spline_pad(order, mode, pre))
     if r.wants(ii):
-        r.give(ii, _gather_back(p, weights, g, m, dims))
+        var v = _product_back(p, held, at, _together(p, weights, m), p.reshape(g, [m, 1]), m)
+        v = p.reshape(v, held)
+        for d in range(rank):  # small-loop(the axes)
+            v = _coefficients_back(p, v, d, dims[d], order, mode, pre)
+        r.give(ii, v)
     if not r.wants(ip):
         return True
+    # the coefficients each answer reads, times the weights with one axis' derivative in its place
+    var cval = Float32(call.real("cval", 0.0))
+    for d in range(rank):  # small-loop(the axes)
+        x = _coefficients(p, x, d, order, mode, pre, cval)
+    var shape = List[Int]()
+    var spots = _broadcast_places(p, at, m, shape)
+    var taps = p.dim(weights[0], 1)
+    var count = 1
+    for _ in range(rank):  # small-loop(the axes)
+        count *= taps
+    var found = p.reshape(_index(p, x, spots, shape), [m, count])
+    if mode == "grid-constant" and cval != Float32(0):
+        # (a tap past the grid reads cval and all the weights add up to 1: the answer is cval plus the weights of the taps
+        # inside times what they read less cval)
+        found = p.sub(found, p.number(found, cval))
     var slopes = List[Int]()
     for d in range(rank):  # small-loop(the axes)
-        var turned = weights.copy()
-        turned[d] = _axis_slopes(p, lines[d], dims[d], order, mode, pre)
-        slopes.append(p.reshape(p.mul(g, _contract(p, x, turned, m, dims)), [1, m]))
+        var one = weights.copy()
+        one[d] = turned[d]
+        var moved = p.reshape(p.sum(p.mul(found, _together(p, one, m)), [1]), [m])
+        slopes.append(p.reshape(p.mul(g, moved), [1, m]))
     var d_places = p.join(slopes, 0)
     if grid < 0:
         r.give(ip, p.reshape(d_places, own))
@@ -2276,11 +2317,11 @@ def _move(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
-def _rotated(call: RuleCall, mut r: RuleBuild, dims: List[Int], order: Int, mode: Int, pre: Bool) raises -> Bool:
+def _rotated(call: RuleCall, mut r: RuleBuild, dims: List[Int], order: Int, mode: String, pre: Bool) raises -> Bool:
     """rotate: every plane of the two axes read at the matrix [[c, s], [-s, c]] about the planes' centres
-    (image/ndi_move_entry.mojo `_rotation`). The other axes are a stack."""
+    (image/ndi_move_entry.mojo `_rotation`). The other axes are a stack: the curves of one adjoint."""
     var rank = len(dims)
-    if rank < 2 or not _spline_served(order, mode, pre, False) or len(call.array_keys) != 1:
+    if rank < 2 or len(call.array_keys) != 1:
         return False
     var plane = call.whole_list("axes")
     if len(plane) == 0:
@@ -2301,13 +2342,13 @@ def _rotated(call: RuleCall, mut r: RuleBuild, dims: List[Int], order: Int, mode
             others.append(d)
     var g = r.gradient()
     ref p = r.backward
-    var forward = others.copy()
-    forward.append(first)
-    forward.append(second)
+    var forward: List[Int] = [first, second]
+    for k in range(len(others)):  # small-loop(the axes)
+        forward.append(others[k])
     g = p.permute(g, forward)
     var m = oh * ow
     var stack = p.shapes[g].count() // m
-    g = p.reshape(g, [stack, 1, m])
+    g = p.reshape(g, [m, stack])
     var angle = String("\"x\": {\"@array\": [") + String(call.real("angle", 0.0)) + "]}"
     var c = p.call(String("special.cosdg"), List[Int](), angle, [1])
     var s = p.call(String("special.sindg"), List[Int](), angle, [1])
@@ -2315,9 +2356,15 @@ def _rotated(call: RuleCall, mut r: RuleBuild, dims: List[Int], order: Int, mode
     var column = p.reshape(p.sub(_counting(p, ow), p.full([ow], Float32(Float64(ow - 1) / 2.0))), [1, ow])
     var u = p.add(p.add(p.mul(row, c), p.mul(column, s)), p.full([1, 1], Float32(Float64(h - 1) / 2.0)))
     var v = p.add(p.sub(p.mul(column, c), p.mul(row, s)), p.full([1, 1], Float32(Float64(w - 1) / 2.0)))
-    var wu = p.transpose(_axis_weights(p, p.reshape(u, [m]), h, order, mode, pre))
-    var wv = _axis_weights(p, p.reshape(v, [m]), w, order, mode, pre)
-    var made = p.matmul(p.mul(p.reshape(wu, [1, h, m]), g), p.reshape(wv, [1, m, w]))
+    var at = List[Int]()
+    var weights = List[Int]()
+    var turned = List[Int]()
+    _taps(p, p.reshape(u, [m]), h, order, mode, pre, False, at, weights, turned)
+    _taps(p, p.reshape(v, [m]), w, order, mode, pre, False, at, weights, turned)
+    var pad = _spline_pad(order, mode, pre)
+    var made = _product_back(p, [h + 2 * pad, w + 2 * pad], at, _together(p, weights, m), g, m)
+    made = _coefficients_back(p, made, 0, h, order, mode, pre)
+    made = _coefficients_back(p, made, 1, w, order, mode, pre)
     var shape = List[Int]()
     for k in range(rank):  # small-loop(the axes)
         shape.append(dims[forward[k]])
@@ -2368,9 +2415,63 @@ def _fourier(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
+def _own_places(mut p: RuleProgram, dims: List[Int]) raises -> Int:
+    """(elements, axes): where each element of an array of extents `dims` stands."""
+    var size = _count(dims, 0, len(dims))
+    var columns = List[Int]()
+    for d in range(len(dims)):  # small-loop(the axes)
+        var along = List[Int](length=len(dims), fill=1)
+        along[d] = dims[d]
+        columns.append(p.reshape(_spread(p, p.reshape(_counting(p, dims[d]), along), dims), [size, 1]))
+    return p.join(columns, 1)
+
+
+def _by_label(call: RuleCall, mut p: RuleProgram, x: Int, l: Int, y: Int, g: Int, labels: List[Float64], top: Int,
+              dims: List[Int]) raises -> Int:
+    """`_measure` for many labels: what a label's elements share is made a label, laid into a line over the label values 0 ..
+    `top` and one more, 0, for every other value, and read back at each element. No table of elements times labels. g and y
+    (labels, 1), or for center_of_mass (labels, axes)."""
+    var groups = len(labels)
+    var size = _count(dims, 0, len(dims))
+    var wide = p.dim(g, 1)
+    var one = p.full(dims, Float32(1))
+    var values = _spread(p, x, dims) if x >= 0 else -1
+    var given = String("\"input\": {\"@input\": 0}, \"labels\": {\"@input\": 1}") + _settings(call, List[String]())
+    var shared = g
+    var centre = -1
+    var spread = call.name == "ndimage.variance" or call.name == "ndimage.standard_deviation"
+    if call.name == "ndimage.center_of_mass":
+        shared = p.div(shared, p.reshape(p.call(String("ndimage.sum_labels"), [values, l], given, [groups]), [groups, 1]))
+        centre = y
+    elif call.name != "ndimage.sum_labels":
+        shared = p.div(shared, p.reshape(p.call(String("ndimage.sum_labels"), [one, l], given, [groups]), [groups, 1]))
+    if spread:
+        centre = p.reshape(p.call(String("ndimage.mean"), [values, l], given, [groups]), [groups, 1])
+        shared = p.div(shared, y) if call.name == "ndimage.standard_deviation" else p.scale(shared, Float32(2))
+    var listed = String("\"input\": {\"@array\": [")
+    for k in range(groups):  # small-loop(the labels asked for)
+        listed += (String(", ") if k > 0 else String("")) + String(labels[k])
+    # (a line of numbers of the call as a tensor: the prefilter of order 1 changes nothing)
+    var asked = p.call(String("ndimage.spline_filter1d"), List[Int](), listed + "]}, \"order\": 1", [groups])
+    var own = p.reshape(_spread(p, l, dims), [size])
+    var fits = p.mul(p.compare(RULE_GE, own, p.number(own, Float32(0))), p.compare(RULE_LE, own, p.number(own, Float32(top))))
+    fits = p.mul(fits, p.compare(RULE_EQ, own, p._unary(_OP_FLOOR, own)))
+    own = p.pick(fits, own, p.number(own, Float32(top + 1)))
+    var line: List[Int] = [top + 2, wide]
+    # (a label asked for twice: its gradients add up, its centre is one number)
+    var slope = _index(p, _add_at(p, line, [asked], [groups], shared), [own], [size])
+    if centre >= 0:
+        var laid = p.node(_OP_SCATTER_ND, [p.full(line, Float32(0)), p.reshape(asked, [groups, 1]), centre], [0],
+                          List[Float32](), ShapeN.of(line))
+        var at = p.reshape(values, [size, 1]) if spread else _own_places(p, dims)
+        slope = p.mul(slope, p.sub(at, _index(p, laid, [own], [size])))
+    return p.reshape(p.sum(slope, [1]), dims)
+
+
 def _measure(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """sum_labels, mean, variance, standard_deviation of the elements of each label (over their number): 1, 1 / N,
-    2 (x - mean) / N and (x - mean) / (N std) for the elements of the label, 0 for the others."""
+    2 (x - mean) / N and (x - mean) / (N std) for the elements of the label, 0 for the others; center_of_mass, sum(x i) /
+    sum(x) along each axis: (i - centre) / sum(x)."""
     var ii = call.array("input")
     var il = call.array("labels")
     if ii < 0 or not _wants_only(call, r, [String("input")]):
@@ -2384,22 +2485,42 @@ def _measure(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         if call.values[index].cols != 0:
             return False
     var groups = max(len(labels), 1)
-    if call.out_shape.count() != groups:
-        return False
-    var plain = call.name == "ndimage.sum_labels"
-    var mean = call.name == "ndimage.mean"
-    var root = call.name == "ndimage.standard_deviation"
-    r.refuse_answer(root, String("a label has no element, or a deviation of 0, where it has no derivative")
-                    if root else String("a label has no element"))
-    var x = r.keep_input(ii)
-    var l = r.keep_input(il) if il >= 0 else -1
-    var y = r.keep_answer() if root else -1
-    var g = r.backward.reshape(r.gradient(), [1, groups])
-    ref p = r.backward
     var dims = call.in_shapes[ii].dims()
     if il >= 0:
         dims = rn_broadcast(call.in_shapes[ii], call.in_shapes[il]).dims()
     var size = _count(dims, 0, len(dims))
+    var plain = call.name == "ndimage.sum_labels"
+    var mean = call.name == "ndimage.mean"
+    var root = call.name == "ndimage.standard_deviation"
+    var mass = call.name == "ndimage.center_of_mass"
+    var wide = len(dims) if mass else 1
+    if call.out_shape.count() != groups * wide:
+        return False
+    r.refuse_answer(root, String("a label has no element, or a deviation of 0, where it has no derivative") if root else
+                    (String("a label has no element, or its elements add up to 0") if mass else
+                     String("a label has no element")))
+    var x = -1 if plain or mean else r.keep_input(ii)
+    var l = r.keep_input(il) if il >= 0 else -1
+    var y = r.keep_answer() if root or mass else -1
+    var g = r.gradient()
+    ref p = r.backward
+    if x >= 0:
+        x = p.values(x, call.in_ids[ii])
+    if groups > 4 and il >= 0:
+        var top = 0
+        var whole = True
+        for k in range(groups):  # small-loop(the labels asked for)
+            whole = whole and labels[k] >= 0.0 and labels[k] <= Float64(_MOST_PLACES - 2)
+            if whole:
+                whole = Float64(Int(labels[k])) == labels[k]
+                top = max(top, Int(labels[k]))
+        if whole and top <= max(4 * size, 65536):
+            var made = _by_label(call, p, x, p.values(l, call.in_ids[il]), p.reshape(y, [groups, wide]) if y >= 0 else -1,
+                                 p.reshape(g, [groups, wide]), labels, top, dims)
+            r.give(ii, made)
+            return True
+    if not mass:
+        g = p.reshape(g, [1, groups])
     var member = p.full([size, 1], Float32(1))
     if l >= 0:
         l = p.reshape(_spread(p, p.values(l, call.in_ids[il]), dims), [size, 1])
@@ -2411,6 +2532,15 @@ def _measure(call: RuleCall, mut r: RuleBuild) raises -> Bool:
                 each.append(p.full([1, 1], Float32(labels[k])))
             member = p.compare(RULE_EQ, l, p.join(each, 1))
     var slope = member
+    if mass:
+        # (elements, labels): sum over the axes of g (i - centre), over the label's sum
+        var turned = p.transpose(p.reshape(g, [groups, wide]))
+        var level = p.sum(p.mul(turned, p.transpose(p.reshape(y, [groups, wide]))), [0])
+        var flat = p.reshape(_spread(p, x, dims), [size, 1])
+        slope = p.mul(member, p.sub(p.matmul(_own_places(p, dims), turned), level))
+        slope = p.div(slope, p.sum(p.mul(member, flat), [0]))
+        r.give(ii, p.reshape(p.sum(slope, [1]), dims))
+        return True
     if not plain:
         var count = p.sum(member, [0])
         if not mean:
