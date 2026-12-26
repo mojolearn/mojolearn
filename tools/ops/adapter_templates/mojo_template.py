@@ -2314,6 +2314,13 @@ def admit_method_text(m):
     kinds = [o.get("kind") for o in m.get("outputs") or []]
     query = m["query"] if m.get("query") is not None else -1
     lone_class = (m.get("outputs") or [{}])[0].get("kind_name") if kinds == ["state"] else None
+    # lane w929's need, applied by lane w930 with mojo_api/member.mojo: a method that answers a NEW state sends its
+    # named block's names too (CausalLM.resume_generation's checkpoint is read by name): the caller's `array_keys_`,
+    # first among the arguments; a block that is not named sends none (the declared order)
+    state_keys = "List[String]()"
+    if "state" in kinds and m.get("arrays_named"):
+        state_keys = "array_keys_"
+        args = ["array_keys_: List[String]"] + args
     if "state" in kinds and (kinds != ["state"] or not lone_class):
         # lane adapt2 (nn1b W1 several states; a state beside other outputs; lm3c (2) another family's): the call's
         # NamedOutputs, the words into words_, and states_[2k] / [2k + 1] the k-th new state's member handle / kind,
@@ -2332,8 +2339,8 @@ def admit_method_text(m):
         for o in m.get("outputs") or []:
             if o.get("kind") == "state":
                 body.append("        state_names_.append(String(%s))" % json.dumps(o.get("name") or "state"))
-        body.append("        return self.member.call_admit_states(%s, %d, keys, values, arrays_, flags_, state_names_, "
-                    "words_, states_)" % (op_word(m), query))
+        body.append("        return self.member.call_admit_states(%s, %d, keys, values, arrays_, %s, flags_, "
+                    "state_names_, words_, states_)" % (op_word(m), query, state_keys))
         doc = ('        """`%s` (the Python method %s): a typed core admission. Outputs: %s; output k\'s word (a tensor '
                'id, an int) is words_[k]; the new states (%s) are states_[2j] (their handles, 0 when not made) and '
                'states_[2j + 1] (their member families), each adopted with self.member.adopt_made(states_[2j], '
@@ -2345,8 +2352,8 @@ def admit_method_text(m):
     if kinds == ["state"]:
         # lane wire-gen2 (C55 "state"; Member.call_admit_state): the new state, adopted as a Member of its class
         cls = (m.get("outputs") or [{}])[0].get("kind_name") or ""
-        body.append("        return self.member.call_admit_state(%s, %d, keys, values, arrays_, String(%s))"
-                    % (op_word(m), query, json.dumps(cls)))
+        body.append("        return self.member.call_admit_state(%s, %d, keys, values, arrays_, %s, String(%s))"
+                    % (op_word(m), query, state_keys, json.dumps(cls)))
         doc = ('        """`%s` (the Python method %s): a typed core admission answering a NEW %s as a Member this '
                'caller owns (`%s(wrapped=...)` makes the struct of it; keep this object alive while it is '
                'used)."""' % (name, m["name"], cls, cls))

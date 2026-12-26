@@ -202,7 +202,7 @@ def _seq(x: List[Float32], rows: Int, length: Int, width: Int) -> MemberMatrix:
 
 def _state(mut b: Block, kind: Int, batch: Int) raises -> Member:
     return b.member.call_admit_state(MEMBER_OP_TRANSFORM, 5, one_key("batch_size"), one_value(named_int(batch)),
-                                     List[MemberMatrix](), _state_class(kind))
+                                     List[MemberMatrix](), List[String](), _state_class(kind))
 
 
 def _call(mut b: Block, query: Int, x: List[Float32], rows: Int, length: Int, width: Int,

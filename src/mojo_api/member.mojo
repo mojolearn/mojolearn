@@ -2995,31 +2995,37 @@ struct Member(Movable):
                            state_names, False, words, made)
 
     def call_admit_state(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
-                         arrays: List[MemberMatrix], class_name: String) raises -> Member:
+                         arrays: List[MemberMatrix], array_keys: List[String], class_name: String) raises -> Member:
         """An admit method whose one output is a NEW state the member made (a decode state, a stream, a Program): the
         state the entry minted (its "state" output: (family, handle)), a Member of schema class `class_name` that this
-        caller owns. A state another state holds keeps it alive (the core's holders)."""
+        caller owns. A state another state holds keeps it alive (the core's holders). `array_keys[k]` names
+        `arrays[k]` (empty: the declared order), as `call_admit_named` (lane w929's finding: the block of
+        CausalLM.resume_generation's checkpoint went without its names)."""
+        _check_array_names(arrays, array_keys)
         var words = List[Int64]()
         var made = List[Int]()
         var flags = List[Bool]()
         var answer = self._admit(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values,
-                                 CArrays(arrays, List[String]()), flags, List[String](), True, words, made)
+                                 CArrays(arrays, array_keys), flags, List[String](), True, words, made)
         _ = answer.value
         if len(made) < 2 or made[0] == 0:
             raise mojo_api_error("the core answered no new state for " + class_name)
         return Member(family=made[1], minted=made[0], class_bytes=c_text(class_name))
 
     def call_admit_states(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
-                          arrays: List[MemberMatrix], word_outputs: List[Bool], state_names: List[String],
-                          mut words: List[Int64], mut made: List[Int]) raises -> NamedOutputs:
+                          arrays: List[MemberMatrix], array_keys: List[String], word_outputs: List[Bool],
+                          state_names: List[String], mut words: List[Int64],
+                          mut made: List[Int]) raises -> NamedOutputs:
         """The admit call whose outputs include NEW states (several states of one call; a state beside other outputs;
         a state of another family), named by their outputs' names `state_names` (the manifest's): `made[2 * k]` the
         k-th state's table handle (0: not made this call), `made[2 * k + 1]` its member family; adopt each with
         `adopt_made(made[2 * k], class_name)` (the class the manifest names) or `adopt_made_kind(made[2 * k],
         made[2 * k + 1], -1)`. (Lane mojo-audit: was a count of trailing RESULT fields, which misread a member field as
-        a state when an output was not made: the core keeps no field for it.)"""
+        a state when an output was not made: the core keeps no field for it.) `array_keys[k]` names `arrays[k]`
+        (empty: the declared order)."""
+        _check_array_names(arrays, array_keys)
         return self._admit(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values,
-                           CArrays(arrays, List[String]()), word_outputs, state_names, False, words, made)
+                           CArrays(arrays, array_keys), word_outputs, state_names, False, words, made)
 
     def call_admit_nd(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
                       datas: List[Int], shapes: List[List[Int]], dtypes: List[Int], word_outputs: Int,

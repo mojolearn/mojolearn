@@ -857,8 +857,8 @@ def test_several_state_outputs_pass_their_names():
     text = render(manifest([estimator(methods=[method(), load])]))[OUT]
     assert '        state_names_.append(String("body"))' in text
     assert '        state_names_.append(String("otherwise"))' in text
-    assert ("        return self.member.call_admit_states(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, "
-            "state_names_, words_, states_)") in text
+    assert ("        return self.member.call_admit_states(MEMBER_OP_PREDICT, 7, keys, values, arrays_, List[String](), "
+            "flags_, state_names_, words_, states_)") in text
     assert "states_[2j + 1] (their member families)" in text
 
 
