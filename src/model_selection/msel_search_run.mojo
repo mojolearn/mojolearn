@@ -1722,7 +1722,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=held_at)[f] = held^
 
         if not keeps:  # (else every list stays empty: no fold is re-coded, and the set makes no cover pass)
-            host_parallelize(_mark, used)
+            host_parallelize(_mark, used, 4 * used * n)  # a fold: its train rows read twice, n words cleared
         for f in range(used):  # small-loop(the folds' lacking marks)
             if len(fold_held[f]) > 0:
                 any_lacking = True
@@ -1783,7 +1783,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=mcodes_at)[f] = block^
             MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=mcounts_at)[f] = fold_counts^
 
-        host_parallelize(_mark_multi, used)
+        host_parallelize(_mark_multi, used, 4 * used * n * y_cols)  # the same an output
         for f in range(used):  # small-loop(the folds' lacking marks)
             if len(mcodes[f]) > 0:
                 multi_lacking = True
@@ -1915,7 +1915,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             if not _rows_all_finite(scan_x, rows, count, d):
                 _U8P(unsafe_from_address=side_bad_at)[t] = UInt8(1)
 
-        host_parallelize(_scan, used * 2)
+        host_parallelize(_scan, used * 2, 2 * used * n * d)  # the two sides of a fold hold n rows of d words
         _ = len(tr_at)  # read through their addresses by the tasks above
         _ = len(tr_n)
         _ = len(te_at)
@@ -1941,7 +1941,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         _IntP(unsafe_from_address=side_start_at)[s] = _run_start(_IntP(unsafe_from_address=side_rows_at0)[s],
                                                                  _IntP(unsafe_from_address=side_count_at0)[s])
 
-    host_parallelize(_starts, used * sides)
+    host_parallelize(_starts, used * sides, 2 * used * n)  # at most n row numbers a fold
     # THE SIDES' HOST TARGET BLOCKS (lane vdf-scope-run): read only by a
     # GATHERED candidate's member calls (`_side_set` with `index` 0) and by
     # the named scorers' truth (`_scorer_side`). A row-indexed or resident
@@ -1994,7 +1994,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=y_dst_at)[s]
         _gather_words(y_src, rows, count, y_cols, dst)
 
-    host_parallelize(_gather_y, used * sides)
+    host_parallelize(_gather_y, used * sides, 2 * used * n * y_cols)  # at most n rows of y_cols words a fold
     # 2-4. The units, wave by wave.
     var units = m * used
     if len(plan.seeded) > 0 and (used != plan.seeded_folds or plan.seeded_from + units > len(plan.seeded)):
