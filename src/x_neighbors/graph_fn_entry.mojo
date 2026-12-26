@@ -1245,7 +1245,7 @@ def _cooccur(a: _IP, q: _IP) raises:
 
 
 # ---- 12 refine (ints 0 candidates' dtype, 1 n, 2 d, 3 m, 4 the candidates' rows, 5 k0, 6 k, 7 metric (0
-#      sqeuclidean, 1 euclidean), 8 / 9 the outputs' capacities; A5 distances (F32 [m,k]), A6 indices (I32 [m,k]))
+#      sqeuclidean, 1 euclidean), 8 / 9 the outputs' capacities, 10 / 11 the dataset's and the queries' dtypes; A5 distances (F32 [m,k]), A6 indices (I32 [m,k]))
 
 
 def _refine(a: _IP, q: _IP) raises:
@@ -1262,18 +1262,45 @@ def _refine(a: _IP, q: _IP) raises:
         raise Error("RuntimeError: graph function entry: a refine buffer is shorter than m x k")
     # int32 C-order candidates are read in place (the door's `in_place`); int64 ones narrowed once to int32, an id
     # beyond int32 refused (`refine_narrow_ids`, its words)
+    # rows, queries and int32 candidates lent on the device (lane w911a; ints 10 and 11 the rows' and the queries' dtype
+    # words) are slots the run copies there, and an output of address 0 is then a device field of the RESULT
+    var slots = LentSlots()
+    var data = _lent_word(slots, a[0], n * d, q[10])
+    var queries = _lent_word(slots, a[1], m * d, q[11])
+    var near = a[GRAPH_FN_OUT0]
+    var ids = a[GRAPH_FN_OUT1]
+    var stay = GraphLent()
+    var keeps_near = near == 0 and _refine_lent(q)
+    var keeps_ids = ids == 0 and _refine_lent(q)
+    if keeps_near:
+        near = stay.place(MEMBER_F32, m * k)
+    if keeps_ids:
+        ids = stay.place(MEMBER_I32, m * k)
     var narrowed = List[Int32]()
-    var candidates = a[2]
+    var candidates = _lent_word(slots, a[2], m * k0, q[0])
     if base == MEMBER_I64:
         narrowed = List[Int32](unsafe_uninit_length=max(m * k0, 1))
         refine_narrow_ids(a[2], 8 * k0, 8, m, k0, 8, True, False, Int(narrowed.unsafe_ptr()))
         candidates = Int(narrowed.unsafe_ptr())
     var status = List[Int32](length=1, fill=Int32(0))
-    var addresses: List[Int] = [a[0], a[1], candidates, a[GRAPH_FN_OUT0], a[GRAPH_FN_OUT1]]
+    var addresses: List[Int] = [data, queries, candidates, near, ids]
     var words: List[Int] = [n, d, m, k0, k, 1 if q[7] == 1 else 0, Int(status.unsafe_ptr())]
     _ = ann_function_call(_entry(a, GRAPH_FN_ANN, "ANN"), ANN_OP_REFINE, addresses, words)
     _ = len(narrowed)
+    slots.keep()
     refine_check_status(Int(status[0]))
+    if keeps_near:
+        if m * k > 0:
+            stay.publish(0, m * k)
+        _put(a, stay.field(0, String("distances"), [m, k]))
+    if keeps_ids:
+        _put(a, stay.field(1 if keeps_near else 0, String("indices"), [m, k]))
+
+
+@always_inline
+def _refine_lent(q: _IP) -> Bool:
+    """Whether an array of refine was lent on the device: one test of its three dtype words together."""
+    return on_device(q[0] | q[10] | q[11])
 
 
 # ---- 13 knn_graph (ints 0 X's dtype, 1 n, 2 d, 3 n_neighbors, 4 method, 5 n_lists (KG_AUTO: None), 6 n_probes
@@ -1303,11 +1330,44 @@ def _knn_graph(a: _IP, q: _IP) raises:
     if q[9] < n * k or q[10] < n * k:
         raise Error("RuntimeError: graph function entry: a knn_graph buffer is shorter than n x n_neighbors")
     var held = List[Float32]()
-    var x = _x_dense(a, q, "knn_graph", held)
-    var addresses: List[Int] = [x, a[GRAPH_FN_OUT0], a[GRAPH_FN_OUT1]]
+    # X lent on the device (lane w911a) is a slot the run copies there. An output of address 0 is a field of the RESULT this
+    # call then mints: on the device, but for a sparse X, whose dense rows the host makes
+    var slots = LentSlots()
+    var x = _lent_word(slots, _x_dense(a, q, "knn_graph", held), n * d, 0 if _sparse(q[0]) else q[0])
+    var cells = n * k
+    var near = a[GRAPH_FN_OUT0]
+    var ids = a[GRAPH_FN_OUT1]
+    var stay = GraphLent()
+    var keeps_near = near == 0
+    var keeps_ids = ids == 0
+    var own_near = List[Float32]()
+    var own_ids = List[Int32]()
+    if keeps_near and x < 0:
+        near = stay.place(MEMBER_F32, cells)
+    elif keeps_near:
+        own_near = List[Float32](unsafe_uninit_length=max(cells, 1))
+        near = Int(own_near.unsafe_ptr())
+    if keeps_ids and x < 0:
+        ids = stay.place(MEMBER_I32, cells)
+    elif keeps_ids:
+        own_ids = List[Int32](unsafe_uninit_length=max(cells, 1))
+        ids = Int(own_ids.unsafe_ptr())
+    var addresses: List[Int] = [x, near, ids]
     var words: List[Int] = [n, d, k, q[4], q[5], q[6], random_state, 1 if q[8] == 1 else 0]
     _ = ann_function_call(_entry(a, GRAPH_FN_ANN, "ANN"), ANN_OP_KNN_GRAPH, addresses, words)
     _ = len(held)
+    slots.keep()
+    if keeps_near and x < 0:
+        stay.publish(0, cells)
+        _put(a, stay.field(0, String("distances"), [n, k]))
+    elif keeps_near:
+        _keep_f32(a, String("distances"), near, n, k)
+    if keeps_ids and x < 0:
+        _put(a, stay.field(1 if keeps_near else 0, String("indices"), [n, k]))
+    elif keeps_ids:
+        _keep(a, String("indices"), MEMBER_I32, 2, n, k, _copied(ids, cells, 4))
+    _ = len(own_near)  # read through their addresses above
+    _ = len(own_ids)
 
 
 # ---- 14 neighbors_graph (ints 0 X's dtype, 1 n, 2 d, 3 n_neighbors, 4 method, 5 n_lists, 6 n_probes, 7
@@ -1360,27 +1420,41 @@ def _neighbors_graph(a: _IP, q: _IP, ff: Int) raises:
     var connectivity = _f(ff, 1)
     neighbors_graph_check(n, d, k, q[5], q[6], q[7], mix, connectivity)
     var held = List[Float32]()
-    var x = _x_dense(a, q, "neighbors_graph", held)
+    # X lent on the device (lane w911a) is a slot the run copies there, and the distances stay there; the connectivities come
+    # home once: UMAP's own graph build ends in host lists (umap/sparse_graph.mojo SparseFuzzySimplicialGraph)
+    var slots = LentSlots()
+    var x = _lent_word(slots, _x_dense(a, q, "neighbors_graph", held), n * d, 0 if _sparse(q[0]) else q[0])
+    var stays = x < 0
+    var stay = GraphLent()
     var kept = n * (k - 1)
     var cap = umap_graph_capacity(n, k, 0, k)
-    var dist_ptr = _bytes(n + 1, 8)
-    var dist_idx = _bytes(kept, 4)
-    var dist_val = _bytes(kept, 4)
+    var dist_ptr = _bytes(0 if stays else n + 1, 8)
+    var dist_idx = _bytes(0 if stays else kept, 4)
+    var dist_val = _bytes(0 if stays else kept, 4)
     var conn_ptr = _bytes(n + 1, 8)
     var conn_idx = _bytes(cap, 4)
     var conn_val = _bytes(cap, 4)
-    _ = umap_neighbors_graph_call(_entry(a, GRAPH_FN_UMAP, "UMAP"), x, Int(dist_ptr.unsafe_ptr()),
-                                  Int(dist_idx.unsafe_ptr()), Int(dist_val.unsafe_ptr()), Int(conn_ptr.unsafe_ptr()),
-                                  Int(conn_idx.unsafe_ptr()), Int(conn_val.unsafe_ptr()), n, d, k, q[4], _auto(q[5]),
-                                  _auto(q[6]), _auto(q[7]), mix, connectivity)
+    var at_ptr = stay.place(MEMBER_I64, n + 1) if stays else Int(dist_ptr.unsafe_ptr())
+    var at_idx = stay.place(MEMBER_I32, kept) if stays else Int(dist_idx.unsafe_ptr())
+    var at_val = stay.place(MEMBER_F32, kept) if stays else Int(dist_val.unsafe_ptr())
+    _ = umap_neighbors_graph_call(_entry(a, GRAPH_FN_UMAP, "UMAP"), x, at_ptr, at_idx, at_val,
+                                  Int(conn_ptr.unsafe_ptr()), Int(conn_idx.unsafe_ptr()), Int(conn_val.unsafe_ptr()),
+                                  n, d, k, q[4], _auto(q[5]), _auto(q[6]), _auto(q[7]), mix, connectivity)
     _ = len(held)
+    slots.keep()
     # the connectivities' edge count is the writer's last offset (bindings/umap_graph_pack.mojo `umap_graph_pack`)
     var nnz = Int(_I64P(unsafe_from_address=Int(conn_ptr.unsafe_ptr()))[n])
     if nnz < 0 or nnz > cap:
         raise Error("RuntimeError: UMAP fitted graph exceeds its output capacity")
-    _keep(a, "distances.indptr", MEMBER_I64, 1, n + 1, 0, dist_ptr^)
-    _keep(a, "distances.indices", MEMBER_I32, 1, kept, 0, dist_idx^)
-    _keep(a, "distances.data", MEMBER_F32, 1, kept, 0, dist_val^)
+    if stays:
+        stay.publish(2, kept)
+        _put(a, stay.field(0, String("distances.indptr"), [n + 1]))
+        _put(a, stay.field(1, String("distances.indices"), [kept]))
+        _put(a, stay.field(2, String("distances.data"), [kept]))
+    else:
+        _keep(a, "distances.indptr", MEMBER_I64, 1, n + 1, 0, dist_ptr^)
+        _keep(a, "distances.indices", MEMBER_I32, 1, kept, 0, dist_idx^)
+        _keep(a, "distances.data", MEMBER_F32, 1, kept, 0, dist_val^)
     _keep_shape(a, "distances", n, n)
     # the edge stores are sized by the bound and the result keeps their first nnz words (the door trims in place)
     _keep(a, "connectivities.indptr", MEMBER_I64, 1, n + 1, 0, conn_ptr^)

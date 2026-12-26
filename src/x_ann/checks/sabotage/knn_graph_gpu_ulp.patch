@@ -8,7 +8,7 @@ index 30eda52124..20c63ee511 100644
  from checks.numerics import identical_sqrt
 +from std.memory import bitcast
  from x_ann.device_ctx import x_ann_ctx
- from x_ann.io import upload_f32_ptr, download_f32_into, download_i32_into
+ from x_ann.io import given_f32, answer_f32, answer_i32
  from x_ann.knn_device import knn_enqueue
 @@ -28,6 +29,14 @@ def kg_root_kernel(dist: F32P, total: Int32):
          dist.unsafe_store(e, identical_sqrt(dist.unsafe_load(e)))
@@ -33,6 +33,6 @@ index 30eda52124..20c63ee511 100644
 +        dnd.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(total),
 +        grid_dim=(total + KG_TPB - 1) // KG_TPB, block_dim=KG_TPB,
 +    )
-     download_f32_into(ctx, dnd, total, dist_p)
-     download_i32_into(ctx, dni, total, idx_p)
+     answer_f32(ctx, dnd, total, dist_p)
+     answer_i32(ctx, dni, total, idx_p)
      _ = dx^  # the rows outlive every launch above (the downloads drain the queue)

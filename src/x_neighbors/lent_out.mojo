@@ -108,10 +108,11 @@ struct GraphLent(Movable):
                 _ = narrow^  # read by the launch above, which was waited for
 
     def place(mut self, dtype: Int, count: Int) raises -> Int:
-        """The next answer, `count` float32 or int32 words, as the hand-off word a run writes it through (0 for one of no
-        element, which no run writes)."""
+        """The next answer, `count` float32, int32 or int64 elements, as the hand-off word a run writes it through (0 for one
+        of no element, which no run writes)."""
         var dst = self.answer(dtype, count)
-        return self.slots.word(dst, count, True)  # (its address where there is no element)
+        # (a slot counts 4-byte words; the address itself where there is no element)
+        return self.slots.word(dst, 2 * count if dtype == MEMBER_I64 else count, True)
 
     def publish(mut self, k: Int, count: Int) raises:
         """The publishing pass over float32 answer k that `place` made, its run done. Waits."""

@@ -19,6 +19,7 @@ from core.transfer import (
 )
 from core.admitted_finite_status import enqueue_finite_status, enqueue_finite_word
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 
 #: The pinned download stages of this module and tier (core/transfer.mojo);
 #: a slot holds stages of one element type, so the int32 ones have their own.
@@ -100,6 +101,44 @@ def download_i32_into(
         ctx.synchronize()
         return
     transfer_download_i32_into[_XFER_I32_POOL](ctx, buf, n, dst)
+
+
+def given_f32(ctx: DeviceContext, src: MutPointer[Float32, MutUntrackedOrigin], n: Int) raises -> DeviceBuffer[DType.float32]:
+    """`upload_f32_ptr` of a function's array, or for one lent on the device (lane w911a: `src`'s address a hand-off word,
+    below 0, core/fold_x_word.mojo) one copy of its slot into the call's buffer, enqueued."""
+    if Int(src) < 0 and n > 0:
+        var words = ctx.enqueue_create_buffer[DType.float32](n)
+        fold_x_fill(ctx, words, Int(src), n)
+        return words^
+    return upload_f32_ptr(ctx, src, n)
+
+
+def given_i32(ctx: DeviceContext, src: MutPointer[Int32, MutUntrackedOrigin], n: Int) raises -> DeviceBuffer[DType.int32]:
+    """`given_f32` of int32 words (a slot holds 4-byte words, copied as they are)."""
+    if Int(src) < 0 and n > 0:
+        var words = ctx.enqueue_create_buffer[DType.int32](n)
+        fold_x_fill(ctx, words.create_sub_buffer[DType.float32](0, n), Int(src), n)
+        return words^
+    return upload_i32_ptr(ctx, src, n)
+
+
+def answer_f32(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int,
+               dst: MutPointer[Float32, MutUntrackedOrigin]) raises:
+    """`download_f32_into` of a function's answer, or for one that stays on the device (`dst`'s address the hand-off word of
+    its slot) one copy there. Waits either way."""
+    if Int(dst) < 0 and n > 0:
+        fold_x_store_into(ctx, Int(dst), buf, n)
+    else:
+        download_f32_into(ctx, buf, n, dst)
+
+
+def answer_i32(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], n: Int,
+               dst: MutPointer[Int32, MutUntrackedOrigin]) raises:
+    """`answer_f32` of int32 words."""
+    if Int(dst) < 0 and n > 0:
+        fold_x_store_into(ctx, Int(dst), buf.create_sub_buffer[DType.float32](0, n), n)
+    else:
+        download_i32_into(ctx, buf, n, dst)
 
 
 def enqueue_query_status(

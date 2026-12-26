@@ -12,7 +12,7 @@ from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import identical_sqrt
 from x_ann.device_ctx import x_ann_ctx
-from x_ann.io import upload_f32_ptr, download_f32_into, download_i32_into
+from x_ann.io import given_f32, answer_f32, answer_i32
 from x_ann.knn_device import knn_enqueue
 from x_ann.cagra_fast_knn import ivf_graph_enqueue
 from x_ann.tsne_core import F32P
@@ -36,9 +36,10 @@ def knn_graph_device_ptr(
     """The planned graph of the caller's n x d rows into the caller's n x k
     arrays (kept alive by the caller through the call); returns the method
     run (KG_METHOD_IVF, or KG_METHOD_EXACT when asked, planned or refused
-    by a short probe pool)."""
+    by a short probe pool). Rows lent on the device, and answers that stay
+    there, come as hand-off words (x_ann/io.mojo `given_f32`, `answer_f32`)."""
     var ctx = x_ann_ctx()
-    var dx = upload_f32_ptr(ctx, xp, n * d)
+    var dx = given_f32(ctx, xp, n * d)
     var total = n * k
     var dnd = ctx.enqueue_create_buffer[DType.float32](total)
     var dni = ctx.enqueue_create_buffer[DType.int32](total)
@@ -53,8 +54,8 @@ def knn_graph_device_ptr(
             dnd.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(total),
             grid_dim=(total + KG_TPB - 1) // KG_TPB, block_dim=KG_TPB,
         )
-    download_f32_into(ctx, dnd, total, dist_p)
-    download_i32_into(ctx, dni, total, idx_p)
+    answer_f32(ctx, dnd, total, dist_p)
+    answer_i32(ctx, dni, total, idx_p)
     _ = dx^  # the rows outlive every launch above (the downloads drain the queue)
     _ = dnd^
     _ = dni^

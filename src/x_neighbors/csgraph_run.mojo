@@ -1624,7 +1624,7 @@ def csg_shortest_path(
     has_limit: Bool, limit: Float32, who: String, negative: Int = CSG_NEGATIVE_REFUSED,
 ) raises -> CsgPaths:
     """Shortest paths by the one Dijkstra body (module note) for one source form (CSG_SOURCES_*): `rows` x n
-    distances (+inf unreached), and with `want_pred` the predecessors (SciPy's -9999 for none) and the origins (the
+    distances (+inf unreached), and with `want_pred` the predecessors (SciPy's -9999 for none) and, for min_only, the origins (the
     source each path starts from: min_only's `sources`). A negative weight is refused in `who`'s words, or, with
     CSG_NEGATIVE_JOHNSON (lane w780; the ALL and ROWS forms, no limit), first taken out by Johnson's method: the
     distances h from one added node by Bellman and Ford's rounds, the weights w + h[u] - h[v], and the answer put back

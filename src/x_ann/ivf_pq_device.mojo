@@ -33,7 +33,8 @@ from ivf.impl.neighbors.ivf_flat.ivf_flat_index import ivf_explicit_train_rows, 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_mul_add, identical_sqrt
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 from x_ann.io import upload_f32, upload_i32, download_f32, download_i32, enqueue_query_status
-from x_ann.io import upload_f32_ptr, upload_i32_ptr, download_f32_into, download_i32_into
+from x_ann.io import upload_f32_ptr, download_f32_into, download_i32_into
+from x_ann.io import given_f32, given_i32, answer_f32, answer_i32  # lane w911a: refine's arrays lent on the device
 from x_ann.refine_core import refine_cell
 from x_ann.ann_store import ann_scope_buffer
 from core.scope_store_slot import scope_input_block
@@ -930,12 +931,12 @@ def refine_device_ptr(
     if res_x.wanted():
         dx = ann_scope_buffer(res_x, Int(xp), n * d)
     else:
-        dx = upload_f32_ptr(ctx, xp, n * d)
+        dx = given_f32(ctx, xp, n * d)
     var dq: DeviceBuffer[DType.float32]
     if res_q.wanted():
         dq = ann_scope_buffer(res_q, Int(qp), m * d)
     else:
-        dq = upload_f32_ptr(ctx, qp, m * d)
+        dq = given_f32(ctx, qp, m * d)
     # Lane a8b-device-x-neighbors-rest: the dataset's and the queries'
     # finite status behind their uploads, read back by the downloads below.
     var dst = enqueue_query_status(ctx, dx, n * d, dq, m * d, status_addr)
@@ -948,7 +949,7 @@ def refine_device_ptr(
         c_slot = Optional[DeviceBuffer[DType.float32]](ann_scope_buffer(res_c, Int(candp), m * k0))
         cand_address = Int(c_slot.value().unsafe_ptr())
     else:
-        c_up = Optional[DeviceBuffer[DType.int32]](upload_i32_ptr(ctx, candp, m * k0))
+        c_up = Optional[DeviceBuffer[DType.int32]](given_i32(ctx, candp, m * k0))
         cand_address = Int(c_up.value().unsafe_ptr())
     var dd = ctx.enqueue_create_buffer[DType.float32](m * k)
     var di = ctx.enqueue_create_buffer[DType.int32](m * k)
@@ -957,8 +958,8 @@ def refine_device_ptr(
                                         dd.unsafe_ptr(), di.unsafe_ptr(),
                                         Int32(1) if root else Int32(0), grid_dim=_grid(m), block_dim=TPB)
     ctx.synchronize()
-    download_f32_into(ctx, dd, m * k, out_dp)
-    download_i32_into(ctx, di, m * k, out_ip)
+    answer_f32(ctx, dd, m * k, out_dp)
+    answer_i32(ctx, di, m * k, out_ip)
     _ = di^
     _ = dd^
     _ = c_slot^

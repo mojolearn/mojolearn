@@ -10,6 +10,7 @@ query-tile workspace is O(tile*n), not an n*n distance matrix. No whole-
 process memory or speed claim follows without main-lane measurements.
 """
 
+from core.fold_x_device import fold_x_store_into
 from core.hostptr import copy_f32
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from neighbors.seam_knn import seam_knn_self_search_slot, seam_knn_self_search_slot_metric  # the nbr stack's entry
@@ -574,8 +575,17 @@ def umap_neighbors_graph_device(
         grid_dim=(n + 1 + 255) // 256, block_dim=256,
     )
     var ptr_head = s_ptr.create_sub_buffer[DType.int64](0, n + 1)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dist_indptr), src_buf=ptr_head)
-    if kept > 0:
+    if dist_indptr < 0:
+        # (lane w911a: the distances of rows lent on the device stay there: the three addresses are hand-off words of the
+        # answers' slots, core/fold_x_device.mojo; a slot counts 4-byte words)
+        fold_x_store_into(ctx, dist_indptr, s_ptr.create_sub_buffer[DType.float32](0, 2 * (n + 1)), 2 * (n + 1))
+        if kept > 0:
+            fold_x_store_into(ctx, dist_indices, s_idx.create_sub_buffer[DType.float32](0, kept), kept)
+            fold_x_store_into(ctx, dist_data, s_val, kept)
+    else:
+        ctx.enqueue_copy(dst_ptr=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dist_indptr),
+                         src_buf=ptr_head)
+    if kept > 0 and dist_indptr > 0:
         var idx_head = s_idx.create_sub_buffer[DType.int32](0, kept)
         var val_head = s_val.create_sub_buffer[DType.float32](0, kept)
         ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dist_indices),
