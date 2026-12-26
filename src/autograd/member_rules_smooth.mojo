@@ -13,6 +13,7 @@ THE COPULAS, u one row of X, l = log c(u) (the density's own gradient is c dl):
   Clayton    b = sum u^-t - d + 1: dl/du = ((t d + 1) u^(-t - 1) / b - (1 + t) / u);  dC/du = C^(1 + t) u^(-t - 1)
   Gumbel     x = -log u, s = sum x^t, a = s^(1/t): dC/du = C a^(1 - t) x^(t - 1) / u, and with a_x = a x^(t - 1) / s
              dl/du = -(1 + (t - 1) / x - a_x - 2 (t - 1) x^(t - 1) / s - (t - 1) a_x / (a (a + t - 1))) / u
+             (every power taken of x over the row's larger one)
   Frank      dC/du = h, and dl/du = 2 t h - t (`_frank_slope` says how h is taken at any t)
 The parameters are the object's. A call that names others (`args`) is refused: its answer is not the one of the object's.
 
@@ -28,9 +29,9 @@ from core.d64_words import dsqrt64  # the owned float64 sqrt: host numbers that 
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from autograd.function_node import OPS_FUNCTION, fn_node_words
 from autograd.function_rule_kit import (
-    RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_LT, RULE_GE, RULE_LE, RULE_NE,
+    RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_LT, RULE_GE, RULE_LE,
 )
-from autograd.member_rule_kit import member_whole, member_kept, member_method, MR_CUMSUM, MR_EXP, MR_LOG
+from autograd.member_rule_kit import member_whole, member_kept, member_refuse, MR_CUMSUM, MR_EXP, MR_LOG
 from autograd.rankn import ShapeN
 
 comptime _TWO_PI: Float64 = 6.283185307179586
@@ -252,13 +253,18 @@ def _archimedean(call: RuleCall, mut p: RuleProgram, family: String, u: Int, y: 
         var level = p.number(grown, Float32(1.0 + theta))
         var apart = p.sub(grown, level)
         return p.mul(apart, turned)
+    # over the row's larger x: x^t itself leaves float32 for a large t (0.001^20 is 0, and the slope 0 / 0)
     var logs = p._unary(MR_LOG, u)
     var x = p.scale(logs, Float32(-1))
-    var power = _raised(p, x, theta - 1.0)
-    var part = p.mul(power, x)
+    var most = p.largest(x, [1])
+    var part_of = p.div(x, most)
+    var power = _raised(p, part_of, theta - 1.0)
+    var part = p.mul(power, part_of)
     var s = p.sum(part, [1])
-    var a = _raised(p, s, 1.0 / theta)
-    var share = p.div(power, s)
+    var root = _raised(p, s, 1.0 / theta)
+    var a = p.mul(root, most)
+    var whole = p.mul(s, most)
+    var share = p.div(power, whole)  # x^(t - 1) / (x^t + y^t)
     var slope = p.mul(share, a)  # a's own derivative in x: a x^(t - 1) / s, which is a^(1 - t) x^(t - 1)
     if cdf:
         var fall = p.mul(slope, y)
@@ -281,7 +287,7 @@ def _archimedean(call: RuleCall, mut p: RuleProgram, family: String, u: Int, y: 
     return p.scale(over, Float32(-1))
 
 
-def member_copula_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: Int, d: Int) raises -> Bool:
+def member_copula_rule(call: RuleCall, mut r: RuleBuild, x: Int, n: Int, d: Int) raises -> Bool:
     var cut = call.name.find(".")
     var family = String(call.name[byte=:cut])
     var method = String(call.name[byte=cut + 1:])
@@ -294,6 +300,8 @@ def member_copula_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: 
         return False
     if not elliptical and (call.at("theta") < 0 or (family != "ClaytonCopula" and d != 2)):
         return False
+    if family == "FrankCopula" and abs(Float32(theta)) < Float32(1.1754944e-38):
+        return False  # (a parameter that float32 holds as 0: the slopes are ratios of it)
     var inverse = -1
     if elliptical:
         var text = _correlation_text(call, d)
@@ -313,8 +321,12 @@ def member_copula_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: 
         column = p.mul(column, held)
     var back = p.mul(slope, column)
     r.give(x, back)
-    # the ends of the unit interval, where the margins' quantiles are infinite; and a call with parameters of its own
-    var gone = r.bad_answer(False)
+    if call.named("#args"):  # (known when the node is planned: autograd/member_rules.mojo `fn_member_params`)
+        member_refuse(r, String("the call's args take the place of the copula's own parameters, which the rule reads"))
+        return True
+    # the ends of the unit interval, where the margins' quantiles are infinite; and Clayton's distribution function, never 0
+    # inside it, whose u^-t has left float32 where it answers 0
+    var gone = r.bad_answer(method == "cdf" and family == "ClaytonCopula")
     ref q = r.guard
     var none = q.number(x, Float32(0))
     var one = q.number(x, Float32(1))
@@ -322,14 +334,9 @@ def member_copula_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: 
     var high = q.compare(RULE_GE, x, one)
     var ends = q.add(low, high)
     var bad = q.worst(ends)
-    var again = member_method(q, call, state, x, method, [n])
-    var other = q.compare(RULE_NE, again, r.n)
-    var changed = q.worst(other)
     var lost = q.worst(gone)
-    var part = q.add(bad, changed)
-    var flag = q.add(part, lost)
-    r.refuse_if(flag, String("a value at an end of (0, 1), a density that is not a finite number, or a call whose args ")
-                + "take the place of the copula's own parameters")
+    var flag = q.add(bad, lost)
+    r.refuse_if(flag, String("a value at an end of (0, 1), or an answer that is not a finite number"))
     return True
 
 

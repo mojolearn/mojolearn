@@ -468,7 +468,14 @@ def kernel_pull(mut p: RuleProgram, tree: List[KernelNode], at: Int, w: Int, mut
     var x = read_of.x
     var s = read_of.s
     if k.name == "PairwiseKernel":
-        return pair_kernel_pull(p, _pairwise(k), w, x, s, -1)
+        var named = _pairwise(k)
+        var given = w
+        if read_of.itself and (named.kind == "chi2" or named.kind == "additive_chi2"):
+            # (a row with itself is a constant; where one of its values is 0 the kernel's slope from above, which is that of
+            # one row moving alone, would be counted for it)
+            var others = p.pattern(p.dim(w, 0), RULE_NE)
+            given = p.mul(w, others)
+        return pair_kernel_pull(p, named, given, x, s, -1)
     if k.name == "DotProduct":
         return p.matmul(w, s)
     if k.name == "TanimotoKernel":
@@ -702,21 +709,21 @@ def member_process_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n:
     if back >= 0:  # (a constant kernel: nothing given, which is zeros)
         r.give(x, back)
     var marks = _guard_rows(r, call, state, tree, m, d)
-    if marks >= 0:
-        var asked = KernelRead(x, marks, False, len(tree))
-        var flag = kernel_guard(r.guard, tree, root, asked)
-        if flag >= 0:
-            r.refuse_if(flag, String(PAIR_KERNEL_REFUSAL))
+    var asked = KernelRead(x, marks, False, len(tree))
+    var flag = kernel_guard(r.guard, tree, root, asked)
+    if flag >= 0:
+        r.refuse_if(flag, String(PAIR_KERNEL_REFUSAL))
     return True
 
 
 def _guard_rows(mut r: RuleBuild, call: RuleCall, state: Int, tree: List[KernelNode], m: Int, d: Int) raises -> Int:
-    """The fitted rows as a value of the guard where one of the objects has a guard, else -1."""
+    """The fitted rows as a value of the guard where the guard of one of the objects (`kernel_guard`) reads them, else -1
+    (a direction's reads x alone)."""
     for k in range(len(tree)):  # small-loop(a kernel's objects)
         ref one = tree[k]
         if (one.name == "TanimotoKernel" or (one.name == "Matern" and one.numbers[0] <= 0.5)
                 or (one.name == "Exponentiation" and not _whole(one.numbers[0]))
-                or (one.name == "PairwiseKernel" and (one.word == "laplacian" or one.word == "cosine"))):
+                or (one.name == "PairwiseKernel" and one.word == "laplacian")):
             return member_read(r.guard, call, state, String("X_train_"), [m, d])
     return -1
 
@@ -794,6 +801,8 @@ def member_density_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n:
     r.give(x, back)
     if kernel == "gaussian":
         return True
+    # (the backward's own scaled distances: the class takes its distances by another formula, so a row that rounding puts
+    # beyond the bandwidth here may be inside it there, and its answer would not say that the sum below is 0)
     ref q = r.guard
     var q_rows = member_read(q, call, state, String("_fit_X"), [m, d])
     var q_width = member_read(q, call, state, String("bandwidth_"), [1, 1])

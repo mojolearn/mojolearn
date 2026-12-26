@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""A KERNEL OBJECT AS TEXT (lane w899, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (f), T-f2): the construction of
+"""WHAT A DERIVATIVE RULE ASKS OF A STATE ONCE, BESIDE ITS PARAMETERS: a condition on a fitted attribute
+(`member_all_over`), and A KERNEL OBJECT AS TEXT (lane w899, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (f), T-f2): the construction of
 the kernel a state holds, as the JSON an estimator node takes ({"@make": "Sum", "k1": {"@make": "RBF", "length_scale": 1.0},
 ...}), read from the library as any caller reads it (get_params, core/verify_c.mojo). A derivative rule is built from it
 (autograd/member_rules_kernels.mojo): the rule of a sum or a product is made of the rules inside.
@@ -9,8 +10,8 @@ CARE: once per state and parameter (autograd/member_node.mojo `member_rule_value
 none. Unsafe memory operations: none of its own (the callee's words are lent for one call, as every reader of
 core/verify_c.mojo lends them)."""
 from core.fn_entry_kit import fn_lent
-from core.member_dtypes import MEMBER_I64
-from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
+from core.member_dtypes import MEMBER_F32, MEMBER_I64
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from core.result_store import result_at
 from core.verify_c import (
     verify_c_free, verify_c_param_value, verify_c_present, verify_c_result_free, verify_c_state_class, _entry, _check,
@@ -103,6 +104,33 @@ def _object_text(state: Int) raises -> String:
             return String("")
         text += ", \"" + parts[k] + "\": " + one
     return text + "}"
+
+
+def member_all_over(state: Int, words: String) -> SchemaValue:
+    """Whether every value of a fitted attribute is above a limit, 1 or 0: `words` is "limit name" (a rule's "#over limit
+    name", autograd/member_rules.mojo). 0 where the state has no such numbers. It answers one of two numbers, not the
+    values, so states that differ in them share a rule's binding. Once per state, over the attribute's own values (one a
+    column or a component)."""
+    var over = False
+    try:
+        var cut = words.find(" ")
+        var limit = atof(String(words[byte=:cut]))
+        var shown = verify_c_present(state, String(words[byte=cut + 1:]))
+        try:
+            var kept = result_at(shown)
+            for i in range(len(kept[].arrays)):  # small-loop(the attribute's fields: one)
+                ref field = kept[].arrays[i]
+                if field.name.startswith("@") or field.dtype != MEMBER_F32 or field.count() < 1:
+                    continue
+                over = True
+                for v in fn_lent[DType.float32](Int(field.data.unsafe_ptr()), field.count()):  # admission: once a state
+                    if not (Float64(v) > limit):
+                        over = False
+        finally:
+            verify_c_result_free(shown)
+    except:
+        over = False
+    return SchemaValue(SCHEMA_VALUE_INT, 1.0 if over else 0.0, Int64(1 if over else 0), String(""))
 
 
 def member_kernel_text(state: Int, key: String) raises -> String:

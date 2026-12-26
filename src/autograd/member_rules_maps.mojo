@@ -80,7 +80,7 @@ def member_map_rule(call: RuleCall, mut r: RuleBuild, columns: List[String], x: 
     if form == "sketch":
         return member_sketch_rule(call, r, x, state, n, d, c)
     if form == "copula":
-        return member_copula_rule(call, r, x, state, n, d)
+        return member_copula_rule(call, r, x, n, d)
     if form == "curve":
         return _curve(call, r, x, state, columns[4], n, d, c)
     if form == "polynomial":
