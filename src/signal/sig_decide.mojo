@@ -27,30 +27,11 @@ firwin's cutoffs over fs / 2, cwt's per-scale taps / gain / frequency):
     sig_cwt_plan         cwt's taps per scale (refused in scale order), the float32 gain -sqrt(scale), the frequencies
 """
 from signal.sig_math import sqrt64
-from signal.sig_body import PAD_NONE
+from core.signal_lengths import (  # moved there whole (lane w917a); imported back for this module's importers
+    SigSeg, SigStft, sig_gcd, sig_istft_lengths, sig_output_len, sig_pad_edge, sig_resample_cut, sig_resample_identity,
+    sig_seg_finish, sig_seg_nperseg, sig_stft_geometry,
+)
 from signal.wavelets import CwtTables, cwt_taps
-
-
-def sig_output_len(len_h: Int, in_len: Int, up: Int, down: Int) -> Int:
-    """scipy.signal._upfirdn._output_len: ceil(((in_len - 1) up + len_h) / down) in integers. Lane oracle-3,
-    2026-12-05: was the length of the filter padded to a multiple of `up` (SciPy before 1.4), one or more outputs
-    too many when len_h is not a multiple of up (upfirdn([1], x, 3) gave 3 len(x) words, SciPy 3 len(x) - 2)."""
-    return ((in_len - 1) * up + len_h - 1) // down + 1
-
-
-def sig_pad_edge(padtype: Int, has_padlen: Bool, padlen: Int, ntaps: Int, n: Int, fname: String) raises -> Int:
-    """scipy's _validate_pad: no padding for padtype None, else padlen (default 3 ntaps), below the length."""
-    if padtype == PAD_NONE:
-        return 0
-    var edge = 3 * ntaps
-    if has_padlen:
-        edge = padlen
-        if edge < 0:
-            raise Error("ValueError: mojolearn.signal." + fname + ": padlen must be non-negative, got " + String(edge))
-    if n <= edge:
-        raise Error("ValueError: The length of the input vector x must be greater than padlen, which is "
-                    + String(edge) + ".")
-    return edge
 
 
 def sig_sos_ntaps(sos: List[Float64], nsec: Int) -> Int:
@@ -63,16 +44,6 @@ def sig_sos_ntaps(sos: List[Float64], nsec: Int) -> Int:
         if sos[6 * s + 5] == Float64(0):
             za += 1
     return 2 * nsec + 1 - min(zb, za)
-
-
-def sig_gcd(a: Int, b: Int) -> Int:
-    var x = a
-    var y = b
-    while y != 0:  # driver-loop: Euclid's steps
-        var t = x % y
-        x = y
-        y = t
-    return x
 
 
 struct SigResample(Movable):
@@ -94,12 +65,6 @@ struct SigResample(Movable):
         self.h = List[Float64]()
 
 
-def sig_resample_identity(up: Int, down: Int) -> Bool:
-    """True when up / down reduce to 1 / 1 (scipy returns a copy before reading the window)."""
-    var g = sig_gcd(up, down)
-    return up // g == 1 and down // g == 1
-
-
 def sig_resample_plan(up_in: Int, down_in: Int, n_in: Int, fir: List[Float64], fname: String) raises -> SigResample:
     """scipy's sequence: up and down reduced by their gcd; the FIR h = up fir, half_len = (len - 1) // 2 (`fir` the
     caller's, or firwin(20 r + 1, 1 / r, window), r = max(up, down), made on the column by the entry); n_pre_pad
@@ -108,106 +73,22 @@ def sig_resample_plan(up_in: Int, down_in: Int, n_in: Int, fir: List[Float64], f
     if up_in < 1 or down_in < 1:
         raise Error("ValueError: up and down must be >= 1")
     var p = SigResample()
-    var g = sig_gcd(up_in, down_in)
-    p.up = up_in // g
-    p.down = down_in // g
-    var n_out = n_in * p.up
-    p.n_out = n_out // p.down + (1 if n_out % p.down != 0 else 0)
-    var half_len: Int
+    var cut = sig_resample_cut(up_in, down_in, n_in, len(fir))
+    p.up = cut.up
+    p.down = cut.down
+    p.n_out = cut.n_out
+    p.pre = cut.pre
+    p.r = cut.r
     if p.up == 1 and p.down == 1:
         # scipy returns a copy of x: the one-tap filter [1] (a flushed copy)
         p.h.append(Float64(1))
-        half_len = 0
-    else:
-        if len(fir) == 0:
-            raise Error("ValueError: mojolearn.signal." + fname + ": window must not be empty")
-        half_len = (len(fir) - 1) // 2
-        # the table of coefficients the program takes, packed once as every filter's is
-        for i in range(len(fir)):  # driver-loop: over the taps
-            p.h.append(fir[i] * Float64(p.up))
-    if not (p.up == 1 and p.down == 1):
-        p.pre = p.down - half_len % p.down
-        p.r = (half_len + p.pre) // p.down
+        return p^
+    if len(fir) == 0:
+        raise Error("ValueError: mojolearn.signal." + fname + ": window must not be empty")
+    # the table of coefficients the program takes, packed once as every filter's is
+    for i in range(len(fir)):  # driver-loop: over the taps
+        p.h.append(fir[i] * Float64(p.up))
     return p^
-
-
-@fieldwise_init
-struct SigSeg(ImplicitlyCopyable, Movable):
-    """welch / csd / stft / spectrogram / istft segment lengths."""
-
-    var nperseg: Int
-    var noverlap: Int
-    var nfft: Int
-
-
-def sig_seg_nperseg(has_nperseg: Bool, nperseg: Int, n: Int) raises -> Int:
-    """nperseg for a window given by name: the given one (default 256), at most the signal's length."""
-    var out = 256 if not has_nperseg else nperseg
-    if out < 1:
-        raise Error("ValueError: nperseg must be a positive integer")
-    if out > n:
-        out = n
-    return out
-
-
-def sig_seg_finish(nperseg: Int, has_noverlap: Bool, noverlap: Int, has_nfft: Bool, nfft: Int, overlap_div: Int,
-                   fname: String) raises -> SigSeg:
-    """noverlap (default nperseg // overlap_div: 2 for welch, csd and stft, 8 for spectrogram) and nfft (default
-    nperseg), with scipy's refusals."""
-    var ov = nperseg // overlap_div if not has_noverlap else noverlap
-    if ov >= nperseg:
-        raise Error("ValueError: noverlap must be less than nperseg.")
-    if ov < 0:
-        raise Error("ValueError: mojolearn.signal." + fname + ": noverlap must be non-negative")
-    var nf = nperseg if not has_nfft else nfft
-    if nf < nperseg:
-        raise Error("ValueError: nfft must be greater than or equal to nperseg.")
-    return SigSeg(nperseg, ov, nf)
-
-
-@fieldwise_init
-struct SigStft(ImplicitlyCopyable, Movable):
-    """stft's geometry: the extension per side, the extended and padded length, the segment count."""
-
-    var edge: Int
-    var n_tot: Int
-    var nseg: Int
-
-
-def sig_stft_geometry(n: Int, nperseg: Int, noverlap: Int, padtype: Int, padded: Bool) -> SigStft:
-    """scipy's stft: nperseg // 2 samples of extension per side unless boundary is None, then zeros up to a whole
-    number of steps when padded."""
-    var step = nperseg - noverlap
-    var edge = nperseg // 2 if padtype != PAD_NONE else 0
-    var n_tot = n + 2 * edge
-    if padded:
-        var r = (nperseg - n_tot) % step
-        if r < 0:
-            r += step
-        n_tot += r % nperseg
-    return SigStft(edge, n_tot, (n_tot - noverlap) // step)
-
-
-def sig_istft_lengths(nfreq: Int, has_nperseg: Bool, nperseg: Int, has_nfft: Bool, nfft: Int, has_noverlap: Bool,
-                      noverlap: Int, onesided: Bool = True) raises -> SigSeg:
-    """istft's nperseg (default n_default = 2 (nfreq - 1), or nfreq for a two-sided input: lane w671, SciPy's
-    `input_onesided=False`), nfft and noverlap (default nperseg // 2), with scipy's refusals, in the door's order.
-    nfft's default is scipy's: for a one-sided input nperseg when nperseg is n_default + 1 (an odd segment, no FFT
-    padding), else n_default, the FFT length the STFT was made with (scipy/signal/_spectral_py.py istft :1816-1839).
-    BUG FIXED (lane oracle-G4, 2026-12-04, found reading scipy.signal.istft against the door): the default was
-    nperseg, so an STFT made with nfft > nperseg (zero-padded segments) was inverted with the wrong irfft length
-    unless nfft was passed again; checks/oracle_fixtures/signal/istft.oracle case `nfft_default_from_bins`."""
-    var n_default = 2 * (nfreq - 1) if onesided else nfreq
-    var np = n_default if not has_nperseg else nperseg
-    if np < 1:
-        raise Error("ValueError: nperseg must be a positive integer")
-    var nf = (np if (onesided and np == n_default + 1) else n_default) if not has_nfft else nfft
-    if nf < np:
-        raise Error("ValueError: nfft must be greater than or equal to nperseg.")
-    var ov = np // 2 if not has_noverlap else noverlap
-    if ov >= np or ov < 0:
-        raise Error("ValueError: noverlap must be less than nperseg.")
-    return SigSeg(np, ov, nf)
 
 
 def sig_istft_n_out(nperseg: Int, nseg: Int, step: Int, crop: Int) raises -> Int:

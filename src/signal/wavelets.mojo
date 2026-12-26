@@ -24,6 +24,7 @@ pywt.central_frequency. Lane oracle-3 (2026-12-05): was precision 10 (1024
 points) always, 0.4 % off pywt.cwt's default on every coefficient; the DFT was the O(n^2) sum.
 """
 from core.d64_math import choose_exact
+from core.signal_lengths import dwt_max_level, wavelet_order  # moved there whole (lane w917a); imported back
 from signal.sig_math import C64, m64, sqrt64, exp64, cospi64, pow64, PI64, c64_add, c64_sub, c64_mul, c64_div, c64_abs
 from signal.sig_math import c64_sqrt, c64_neg
 
@@ -93,50 +94,6 @@ def daubechies_rec_lo(order: Int) -> List[Float64]:
     return h^
 
 
-def wavelet_order(name: String) -> Int:
-    """Vanishing moments of a supported discrete wavelet: haar / db1 -> 1, db2..db8, sym2 -> 2, sym3 -> 3;
-    0 for a pywt wavelet this family does not derive (refused by name), -1 for an unknown name."""
-    if name == "haar" or name == "db1":
-        return 1
-    if name == "sym2":
-        return 2
-    if name == "sym3":
-        return 3
-    for k in range(2, 9):  # driver-loop: db2 .. db8
-        if name == "db" + String(k):
-            return k
-    # pywt's builtin discrete names this family does not derive (pywt.wavelist(kind='discrete')): refused by name
-    # as "not available". Any other name is pywt's "Unknown wavelet name". Lane tfix2-misc: a prefix test made
-    # every "db..." / "sym..." string (db99x) a known pywt wavelet (test_signal_filters::test_wavelet_shapes_and_
-    # refusals).
-    if (_numbered(name, "db", 1, 38) or _numbered(name, "sym", 2, 20) or _numbered(name, "coif", 1, 17)
-            or name == "dmey"):
-        return 0
-    if name.startswith("bior") or name.startswith("rbio"):
-        var pairs: List[String] = ["1.1", "1.3", "1.5", "2.2", "2.4", "2.6", "2.8", "3.1", "3.3", "3.5", "3.7",
-                                   "3.9", "4.4", "5.5", "6.8"]
-        for i in range(len(pairs)):  # small-loop(pywt's fifteen biorthogonal pairs)
-            if name == "bior" + pairs[i] or name == "rbio" + pairs[i]:
-                return 0
-    return -1
-
-
-def _numbered(name: String, prefix: String, lo: Int, hi: Int) -> Bool:
-    """`name` is `prefix` followed by a decimal number in [lo, hi] without a leading zero (pywt's family names)."""
-    if not name.startswith(prefix):
-        return False
-    var digits = name.as_bytes()[prefix.byte_length():]
-    if len(digits) == 0 or len(digits) > 2 or digits[0] == UInt8(ord("0")):
-        return False
-    var value = 0
-    for i in range(len(digits)):  # small-loop(at most two digits)
-        var c = Int(digits[i])
-        if c < ord("0") or c > ord("9"):
-            return False
-        value = value * 10 + (c - ord("0"))
-    return value >= lo and value <= hi
-
-
 struct WaveletFilters(Movable):
     var dec_lo: List[Float64]
     var dec_hi: List[Float64]
@@ -155,16 +112,6 @@ struct WaveletFilters(Movable):
         self.dec_hi = List[Float64]()
         for i in range(f):  # driver-loop: over the taps
             self.dec_hi.append(self.rec_hi[f - 1 - i])
-
-
-def dwt_max_level(data_len: Int, filter_len: Int) -> Int:
-    """pywt.dwt_max_level: the largest L with (filter_len - 1) 2^L <= data_len (0 when none)."""
-    if filter_len <= 1 or data_len < filter_len - 1:
-        return 0
-    var level = 0
-    while (filter_len - 1) * (1 << (level + 1)) <= data_len:  # driver-loop: over the levels
-        level += 1
-    return level
 
 
 # ---------------------------------------------------------------- continuous wavelets

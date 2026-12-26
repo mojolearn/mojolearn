@@ -28,16 +28,14 @@ states. The device runs every line at once (one thread per line, states in a dev
 upfirdn forms run one thread per output word.
 """
 from checks.numerics import ftz, identical_mul, identical_div
+from core.signal_lengths import (  # moved there whole (lane w917a); imported back for this module's importers
+    PAD_CONSTANT, PAD_EVEN, PAD_NONE, PAD_ODD, PAD_ZEROS, SIG_EXT_ANTIREFLECT, SIG_EXT_ANTISYMMETRIC, SIG_EXT_CONSTANT,
+    SIG_EXT_PERIODIC, SIG_EXT_PERIODIZATION, SIG_EXT_REFLECT, SIG_EXT_SMOOTH, SIG_EXT_SYMMETRIC, SIG_EXT_ZERO, dwt_length,
+    idwt_length,
+)
 
 #: One float32 word of a signal, a coefficient table or a workspace (the same type on the device and the host).
 comptime SigPtr = MutPointer[Float32, MutAnyOrigin]
-
-comptime PAD_NONE = 0
-comptime PAD_ODD = 1
-comptime PAD_EVEN = 2
-comptime PAD_CONSTANT = 3
-#: stft's boundary='zeros': zeros on both sides (not a filtfilt padtype)
-comptime PAD_ZEROS = 4
 
 
 @always_inline
@@ -956,39 +954,12 @@ def fftconv_crop_point(src: SigPtr, dst: SigPtr, g: SigLPtr, o: Int):
 
 # ---------------------------------------------------------------- wavelets (pywt's dwt / idwt / cwt)
 
-comptime SIG_EXT_ZERO = 0
-comptime SIG_EXT_CONSTANT = 1
-comptime SIG_EXT_SYMMETRIC = 2
-comptime SIG_EXT_REFLECT = 3
-comptime SIG_EXT_PERIODIC = 4
-comptime SIG_EXT_ANTISYMMETRIC = 5
-#: the modes of the second body (lane w768a; `wave_more`): pywt's smooth (sp1), antireflect and periodization (per)
-comptime SIG_EXT_SMOOTH = 6
-comptime SIG_EXT_ANTIREFLECT = 7
-comptime SIG_EXT_PERIODIZATION = 8
-
 
 @always_inline
 def wave_more(mode: Int) -> Bool:
     """Whether a DWT or IDWT program's mode word asks for the bodies compiled with MORE True: read once per program, so a
     program of the other modes runs the statements it ran before."""
     return mode >= SIG_EXT_SMOOTH
-
-
-@always_inline
-def dwt_length(n: Int, flen: Int, mode: Int) -> Int:
-    """The outputs of one dwt of n samples (pywt.dwt_coeff_len)."""
-    if mode == SIG_EXT_PERIODIZATION:
-        return (n + 1) // 2
-    return (n + flen - 1) // 2
-
-
-@always_inline
-def idwt_length(n: Int, flen: Int, mode: Int) -> Int:
-    """The samples of one idwt of n coefficients (pywt.idwt)."""
-    if mode == SIG_EXT_PERIODIZATION:
-        return 2 * n
-    return 2 * n - flen + 2
 
 
 @always_inline
