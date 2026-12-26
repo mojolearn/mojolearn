@@ -205,6 +205,16 @@ trait KrylovOps:
         """`count` words of the caller's at host address `src` into buffer dst; they may go when it returns."""
         ...
 
+    def given(mut self, dst: Int, src: Int, count: Int) raises:
+        """`put` of an array of the call itself (KrylovAsk's b and x0, the block solvers' vectors), which lies where the
+        ops were told the call's arrays lie: on the host, or on the device (lane w924), and outlives the solve."""
+        ...
+
+    def answer(mut self, src: Int, count: Int, dst: Int, k: Int) raises:
+        """The first `count` words of buffer src times 2^k as an answer of the call at address `dst`, at one wait: a host
+        field, or, when the call's arrays lie on the device, the answer's device words, published."""
+        ...
+
     def load(mut self, dst: Int, words: List[Float32], count: Int) raises:
         """The first `count` of `words` into buffer dst; they may go when it returns."""
         ...
@@ -321,10 +331,10 @@ def minres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int
     var r1 = MB_R1
     var r2 = MB_R2
     var spare = MB_NEXT
-    ops.put(r2, ask.b, n)
+    ops.given(r2, ask.b, n)
     ops.dot(MR_XX, r2, r2, n)  # norm(b)^2, read below
     if ask.x0 != 0:
-        ops.put(KB_X, ask.x0, n)
+        ops.given(KB_X, ask.x0, n)
         ops.apply(OF_A, spare, 0, KB_X, 0)
         ops.cells[KC_SUB, 0, 0](r2, 0, n, spare, 0, spare, 0)
         ops.cells[KC_AXPY, MR_SHIFT, 0](r2, 0, n, KB_X, 0, KB_X, 0)
@@ -427,10 +437,10 @@ def _bidiagonal_start[O: KrylovOps](mut ops: O, rows: Int, cols: Int, ask: Krylo
     words[BD_CTOL] = tf_div(Float32(1.0), ask.conlim) if ask.conlim > Float32(0.0) else Float32(0.0)
     words[BD_LIMIT] = Float32(ask.maxiter)
     ops.load(KB_W, words, KW_WORDS)
-    ops.put(LS_U, ask.b, rows)
+    ops.given(LS_U, ask.b, rows)
     ops.dot(BD_NORMB, LS_U, LS_U, rows)
     if ask.x0 != 0:
-        ops.put(KB_X, ask.x0, cols)
+        ops.given(KB_X, ask.x0, cols)
         ops.apply(OF_A, LS_AV, 0, KB_X, 0)
         ops.cells[KC_SUB, 0, 0](LS_U, 0, rows, LS_AV, 0, LS_AV, 0)
     ops.dot(BD_BB, LS_U, LS_U, rows)
@@ -600,7 +610,7 @@ def _general_start[O: KrylovOps](mut ops: O, who: String, ld: Int, n: Int,
     words[GA_INNER] = Float32(ask.restart)
     words[GA_FRONT] = Float32(1.0 if ask.front else 0.0)
     ops.load(KB_W, words, GA_WORDS)
-    ops.put(GM_B, ask.b, n)
+    ops.given(GM_B, ask.b, n)
     ops.dot(GA_BB, GM_B, GM_B, n)
     if ask.pre == PRE_JACOBI:
         _jacobi(ops, GM_D, AR_WV, GA_H0, n)
@@ -608,7 +618,7 @@ def _general_start[O: KrylovOps](mut ops: O, who: String, ld: Int, n: Int,
         _precondition(ops, ask.pre, AR_WV, 0, GM_B, 0, GM_D, n)
         ops.dot(GA_MB, AR_WV, AR_WV, n)
     if ask.x0 != 0:
-        ops.put(KB_X, ask.x0, n)
+        ops.given(KB_X, ask.x0, n)
     _true_residual(ops, n, ask.x0 != 0)
     ops.read(words)
     if ask.pre == PRE_JACOBI:

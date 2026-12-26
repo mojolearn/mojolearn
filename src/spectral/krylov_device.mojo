@@ -4,6 +4,9 @@
 for the whole solve; one launch an operation, the matrix-vector product the Lanczos' kernels in its order, the matrix
 products the profile's entry, a scalar step one thread. The form of spectral/impl/sparse/solver/detail/lobpcg_device.mojo.
 
+ARRAYS LENT ON THE DEVICE (lane w924). With `lent` set, `given` copies b, x0 or a block of vectors device to device and does
+not wait, and `answer` leaves an answer in the RESULT's device words; every other step is the same.
+
 HOST READS. `read` (the words W, once an iteration, for the stopping test), `fetch` (an answer, or the projected problem
 of a restart) and `put` / `load` (the start, a restart) wait; nothing else does, but `ritz` asked again for a problem of 64
 rows or more that its tridiagonal solver refused: the Jacobi reads its convergence test before each sweep.
@@ -13,7 +16,9 @@ buffers. An operand handed to an entry is a counted handle on one of those. A vi
 copy's wait."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
+from core.device_lent import device_view, publish_words
 from core.device_zero import enqueue_fill
+from core.member_dtypes import MEMBER_F32
 from decomposition.eig_general_run import ge_reorder
 from gemm.checks.gemm_identical import identical_gemm_workspace_max_floats
 from gemm.contract import OP_NT
@@ -25,7 +30,9 @@ from spectral.krylov_cells import (
     KRY_PEAK_BLOCK, KRY_RITZ_AGAIN, KW_WORDS, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell,
     kry_ritz_word, kry_ritz_words, kry_step,
 )
+from spectral.given_vector import power_launch
 from spectral.krylov_small import krylov_eigen, krylov_schur
+from spectral.sparse_operand import sparse_scale_in_place
 from spectral.spmv_order import IDN_SPMV_LANES
 from core.step_gate import step_gate_open_word
 from x_decomp.cells import F32Ptr, I32Ptr
@@ -202,6 +209,8 @@ struct KrylovDeviceOps(KrylovOps):
     var staged: HostBuffer[DType.float32]  # `read`'s words
     var small: Optional[_SmallSolve]  # `ritz`'s buffers, for the solvers that ask for it
     var wide: Optional[_WideSolve]  # and those of its problems of 64 rows or more
+    var lent: Bool  # the call's own arrays lie on the device (`given`); set by the entry before the solve
+    var views: List[DeviceBuffer[DType.float32]]  # of `given`'s copies, which are not waited for
 
     def __init__(out self, ctx: DeviceContext, matrices: KrylovMatrices, sizes: List[Int], basis: Int) raises:
         """`basis`: the most rows of a matrix product's basis (the Arnoldi methods), 0 for a solver of dot products
@@ -237,6 +246,8 @@ struct KrylovDeviceOps(KrylovOps):
         self.staged = ctx.enqueue_create_host_buffer[DType.float32](KW_WORDS)
         self.small = Optional[_SmallSolve](None)
         self.wide = Optional[_WideSolve](None)
+        self.lent = False
+        self.views = List[DeviceBuffer[DType.float32]]()
         ctx.synchronize()  # the matrix' host words may go
 
     def _ptr(self, b: Int, at: Int) -> F32Ptr:
@@ -313,6 +324,33 @@ struct KrylovDeviceOps(KrylovOps):
         self.ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src))
         self.ctx.synchronize()
         _ = view^
+
+    def given(mut self, dst: Int, src: Int, count: Int) raises:
+        if not self.lent:
+            self.put(dst, src, count)
+            return
+        var theirs = device_view[DType.float32](self.ctx, src, count)
+        var view = self.f[dst].create_sub_buffer[DType.float32](0, count)
+        self.ctx.enqueue_copy(dst_buf=view, src_buf=theirs)
+        self.views.append(theirs^)
+        self.views.append(view^)
+
+    def answer(mut self, src: Int, count: Int, dst: Int, k: Int) raises:
+        if not self.lent:
+            self.fetch(src, count, dst)
+            if k != 0:
+                sparse_scale_in_place(dst, count, k)
+            return
+        var view = self.f[src].create_sub_buffer[DType.float32](0, count)
+        var there = device_view[DType.float32](self.ctx, dst, count)
+        if k == 0:
+            self.ctx.enqueue_copy(dst_buf=there, src_buf=view)
+        else:
+            power_launch(self.ctx, Int(self._ptr(src, 0)), dst, count, k)
+        publish_words(self.ctx, dst, count, MEMBER_F32)
+        self.ctx.synchronize()
+        _ = view^
+        _ = there^
 
     def load(mut self, dst: Int, words: List[Float32], count: Int) raises:
         self.put(dst, Int(words.unsafe_ptr()), count)

@@ -16,6 +16,7 @@ from spectral.krylov_cells import (
     kry_ritz_words, kry_step,
 )
 from spectral.krylov_small import f32_words, krylov_eigen, krylov_schur
+from spectral.sparse_operand import sparse_scale_in_place
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_ops_host import eigh_op_sym_host
 from x_decomp.lanczos_step import lz_break_word
@@ -119,6 +120,14 @@ struct KrylovHostOps(KrylovOps):
 
     def put(mut self, dst: Int, src: Int, count: Int) raises:
         unsafe_memcpy(dest=self._words(dst), src=F32Ptr(unsafe_from_address=src), count=count)
+
+    def given(mut self, dst: Int, src: Int, count: Int) raises:
+        self.put(dst, src, count)
+
+    def answer(mut self, src: Int, count: Int, dst: Int, k: Int) raises:
+        self.fetch(src, count, dst)
+        if k != 0:
+            sparse_scale_in_place(dst, count, k)
 
     def load(mut self, dst: Int, words: List[Float32], count: Int) raises:
         for i in range(count):  # small-loop(W or a small matrix of a restart)

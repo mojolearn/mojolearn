@@ -140,10 +140,10 @@ def _answered(method: Int, state: Int, made: Int) raises -> Bool:
 
 def short_solve[METHOD: Int, O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int:
     """x in buffer 1; answers SciPy's info (below 0 its breakdown codes)."""
-    ops.put(SH_R, ask.b, n)
+    ops.given(SH_R, ask.b, n)
     if ask.x0 != 0:
         ops.dot(KW_BB, SH_R, SH_R, n)
-        ops.put(KB_X, ask.x0, n)
+        ops.given(KB_X, ask.x0, n)
         ops.apply(OF_A, SH_SPARE, 0, KB_X, 0)
         ops.cells[KC_SUB, 0, 0](SH_R, 0, n, SH_SPARE, 0, SH_SPARE, 0)
     ops.dot(KW_RR, SH_R, SH_R, n)
@@ -185,7 +185,7 @@ def short_solve[METHOD: Int, O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) r
         if state <= 0:
             return state if state < 0 else ask.maxiter
         # the recurrence's residual met the bound: the true one
-        ops.put(SH_R, ask.b, n)
+        ops.given(SH_R, ask.b, n)
         ops.apply(OF_A, SH_SPARE, 0, KB_X, 0)
         ops.cells[KC_SUB, 0, 0](SH_R, 0, n, SH_SPARE, 0, SH_SPARE, 0)
         ops.dot(KW_RR, SH_R, SH_R, n)
@@ -310,7 +310,7 @@ def _cgs_run[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut made: Int) ra
     var small = List[Float32](length=1, fill=Float32(0.0))
     var first = made
     if made == 0:
-        ops.put(CS_B, ask.b, n)
+        ops.given(CS_B, ask.b, n)
     ops.cells[KC_COPY, 0, 0](CS_RT, 0, n, SH_R, 0, SH_R, 0)
     ops.dot(KW_START, CS_RT, CS_RT, n)
     while made < ask.maxiter:  # driver-loop: over the iterations, each made from the one before

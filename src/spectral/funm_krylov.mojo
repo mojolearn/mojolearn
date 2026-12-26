@@ -113,7 +113,7 @@ def _function_column(ask: FunmAsk, matrix: List[Float32], d: Int) raises -> List
 
 def funm_krylov[O: KrylovOps](mut ops: O, ask: FunmAsk, dst: Int) raises:
     """y = f(t A) b (module note) on ops made with `funm_krylov_sizes` and `funm_krylov_basis` over A: the n float32
-    words of y at host address `dst`."""
+    words of y at address `dst`, where the ops' own arrays lie (KrylovOps.answer)."""
     var n = ask.n
     var m = ask.m
     var ld = m + 1
@@ -121,7 +121,7 @@ def funm_krylov[O: KrylovOps](mut ops: O, ask: FunmAsk, dst: Int) raises:
     words[GA_LD] = Float32(ld)
     ops.load(KB_W, words, GA_WORDS)
     # v_0 = b / norm(b); the start leaves norm(b) in the small array
-    ops.put(AR_WV, ask.b, n)
+    ops.given(AR_WV, ask.b, n)
     ops.dot(GA_T, AR_WV, AR_WV, n)
     ops.step[KS_GM_START](AR_Q, KB_W, 0)
     ops.cells[KC_SCALE, GA_INV, 0](AR_V, 0, n, AR_WV, 0, AR_WV, 0)
@@ -191,4 +191,4 @@ def funm_krylov[O: KrylovOps](mut ops: O, ask: FunmAsk, dst: Int) raises:
         restart += 1
         if broke or restart >= ask.max_restarts or not (tf_sqrt(square) > bound):
             break
-    ops.fetch(KB_X, n, dst)
+    ops.answer(KB_X, n, dst, 0)

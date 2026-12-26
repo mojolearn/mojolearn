@@ -191,6 +191,20 @@ def sparse_scaled_words(address: Int, count: Int, k: Int) raises -> List[Float32
     return held^
 
 
+def sparse_scale_in_place(at: Int, count: Int, k: Int) raises:
+    """The `count` float32 words at host address `at` times 2^k: a host answer scaled back, or vectors kept between two
+    calls."""
+    var p = F32Ptr(unsafe_from_address=at)
+    var tasks = max(host_predict_task_count_work(count, count), 1)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def part(t: Int) {imm p, imm count, imm chunk, imm k}:
+        for i in range(t * chunk, min(t * chunk + chunk, count)):  # this task's words
+            p.unsafe_store(i, tf_ldexp(p.unsafe_load(i), k))
+
+    host_parallelize(part, tasks)
+
+
 def sparse_augmented(a: KrylovCsr, turned: KrylovCsr, k: Int, who: String) raises -> SparseOperand:
     """[[0, A], [A^T, 0]] times 2^k (rows + cols square) from A and its transpose, each row's columns in the order they
     are stored."""
