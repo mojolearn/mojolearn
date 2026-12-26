@@ -267,7 +267,10 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM  # lane w925: `_rows_bits`
+from core.member_device_io import (
+    MemberHandoffSaved, member_handoff_enter, member_handoff_finite, member_handoff_route, member_is_handoff,
+)
 from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: `_assigned`
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_U8  # audit w743a: BernoulliRBM gibbs' booleans
@@ -287,7 +290,7 @@ from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_
 from x_decomp.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, NMFBatchRequest, nmf_regularization,
 )
-from core.admitted_refusals import admitted_finite_refuse
+from core.admitted_refusals import admitted_finite_refuse, admitted_finite_wording
 from x_decomp.rp_native_run import (
     rp_density, rp_density_ok, rp_fit_fused_ok, rp_check_features, rp_project_tiled, RP_PROJECT_PINV,
 )
@@ -3740,8 +3743,8 @@ def _fit_rp_rows(slot: _Slot, call: _Call, rows: SeqRows) raises:
     slot[].blocks.append(List[Float32](length=(d * kc) if inverse else 0, fill=Float32(0)))
     var components = _address(slot, 0)
     var host_x = rows.x >= 0
-    # A resident X: the whole host view's address fills the never-null word; the unfused fit reads no X value.
-    var request = RPFitRequest(rows.x if host_x else call[].x.data, components, _address(slot, 1) if inverse else components,
+    # A resident X: the components' own address fills the never-null word; the unfused fit reads no X value.
+    var request = RPFitRequest(rows.x if host_x else components, components, _address(slot, 1) if inverse else components,
         n, d, kc, sparse, Int(slot[].words[5]), inverse,
         host_x and rp_fit_fused_ok(auto, inverse, (call[].flags & MEMBER_X_FROM_SPARSE) != 0), density)
     var bad = rp_fit_call(call[].route.entry, request)
@@ -4220,9 +4223,9 @@ def _mani_tree_code(kind: Int) -> Int:
 
 
 def _mani_tree_rows(call: _Call, mut run: MRun, m: Int) raises -> Int:
-    """The host address of a tree-word fit's rows: the caller's own words when the fit read the whole host X
-    (`_mani_x`'s first form: nothing moves), else the kit matrix's (a fold taken on the device comes down once)."""
-    if call[].row_index.rows == 0 and not seq_rows_route(call[].route):
+    """The host address of a tree-word fit's or transform's rows: the caller's own words when they are the whole host X
+    (nothing moves), else the kit matrix's (a fold taken on the device, or a hand-off X, comes down once)."""
+    if call[].row_index.rows == 0 and call[].x.data > 0:
         return call[].x.data
     return run.addr(m)
 
@@ -4383,7 +4386,8 @@ def _query_iso(slot: _Slot, call: _Call) raises:
             # fitted rows for this call (`_mani_tree_knn`; a fitted matrix's host words are read, it does not
             # move); one compare per call for 'auto' and 'brute'
             var given = _mani_tree_knn(run, estimator, tree_word, run.addr(st.fit_x), run.r(st.fit_x),
-                                       slot[].features, call[].x.data, run.r(q), st.knn, False, st.kind, st.pw)
+                                       slot[].features, _mani_tree_rows(call, run, q), run.r(q), st.knn, False,
+                                       st.kind, st.pw)
             st.given_idx = given[0]
             st.given_dst = given[1]
         var out = iso_transform_run(run, k, q, st)
@@ -4665,7 +4669,7 @@ def _query_lle(slot: _Slot, call: _Call) raises:
             # lane w749b: a tree word's transform takes the queries' neighbours from that tree, built over the
             # fitted rows for this call (`_mani_tree_knn`); one compare per call for 'auto' and 'brute'
             var given = _mani_tree_knn(run, estimator, tree_word, run.addr(fit_x), run.r(fit_x), slot[].features,
-                                       call[].x.data, run.r(q), Int(settings[5]), False, 0, 2.0)
+                                       _mani_tree_rows(call, run, q), run.r(q), Int(settings[5]), False, 0, 2.0)
             given_idx = given[0]
         var out = lle_transform_run(run, k, q, fit_x, em, Int(settings[5]), settings[7], given_idx)
         _mani_out(call, run, out, estimator)
@@ -5674,12 +5678,40 @@ def _rows_bits(call: _Call) raises -> Int:
         var kind = held[].kind()
         if not _rows_kind(kind):
             return 0
-        if (kind == XDECOMP_KIND_FA or kind == XDECOMP_KIND_LDA or kind == XDECOMP_KIND_ENVELOPE) and (
-                member_handoff_route(call[].route)):
-            # a hand-off X (lane w833): the score of FactorAnalysis, LatentDirichletAllocation and MinCovDet and every
-            # query of EllipticEnvelope read X through `_rows`, which takes the slot into a pool id
-            return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
+        if member_handoff_route(call[].route):
+            # A HAND-OFF X (lanes w833, w925): every one of these kinds reads X through `_rows` / `_mani_x`, which take the
+            # slot into a pool id: the fit of each, the transform (and inverse_transform) of each that has one, the score
+            # of FactorAnalysis, LatentDirichletAllocation and MinCovDet, every query of EllipticEnvelope and
+            # BernoulliRBM's score_samples. No kind keeps a caller's fit X (no MEMBER_BORROWS_FIT)
+            var bits = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT
+            if (kind == XDECOMP_KIND_FA or kind == XDECOMP_KIND_LDA or kind == XDECOMP_KIND_ENVELOPE
+                    or kind == XDECOMP_KIND_RBM):
+                bits |= MEMBER_DEVICE_X_PREDICT
+            if kind != XDECOMP_KIND_ENVELOPE and kind != XDECOMP_KIND_MDS and kind != XDECOMP_KIND_CMDS:
+                bits |= MEMBER_DEVICE_X_TRANSFORM
+            return bits
     return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+
+
+def _handed_enter(call: _Call, operation: Int) raises:
+    """A HAND-OFF X of any operation (lane w925): its deferred finite test on the device, then the slot's address word,
+    which `member_rows_open` takes into a pool id. The test is the one the C library's host admission makes of a host X
+    (x_decomp/decomp_families_host_admit.mojo `xdecomp_host_admit`), in its words and before the state changes: scikit-
+    learn's for most kinds; the kit's for the dictionary learners, SparseCoder, the sparse PCAs, the robust covariances
+    and the manifold kinds, which test the X they put on the device themselves (x_decomp/mani_kit_run.mojo
+    `from_snapshot`) and so test a hand-off X of any caller here. NMF and MiniBatchNMF, whose kernels test the X they are
+    given, are told that it was tested. One store call and one status word per call that is tested."""
+    var kind = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].kind() if call[].state != 0 else -1
+    if kind >= 0 and ((call[].flags & MEMBER_X_UNTESTED) != 0 or _is_mani(kind)):
+        if not member_handoff_finite(call[].route, call[].x):
+            if _is_kit(kind) or kind == XDECOMP_KIND_ENVELOPE or _is_mani(kind):
+                var code = operation == MEMBER_OP_INVERSE_TRANSFORM and not _is_spca(kind)
+                raise Error((String("code") if code else String("X")) + ": input must be finite; NaN/inf are unsupported")
+            raise Error(admitted_finite_wording(_kind_name(kind), "X"))
+        if _is_nmf(kind):
+            call[].flags |= MEMBER_X_FINITE
+        call[].flags &= ~MEMBER_X_UNTESTED
+    _ = member_handoff_enter(call, String("XDECOMP"), True)
 
 
 def _xdecomp_member(operation: Int, address: Int) raises -> Int:
@@ -5959,12 +5991,17 @@ def xdecomp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     """The member entry of the XDecomp family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "XDECOMP")
+        var call = _Call(unsafe_from_address=address)
+        var handed = member_is_handoff(call[].x)  # (lane w925: every operation; one compare for a host X)
+        var saved = MemberHandoffSaved(call[].x, call[].flags)
         var word = 0
         try:
+            if handed:
+                _handed_enter(call, operation)
             word = _xdecomp_member(operation, address)
         finally:
-            handed.close(_Call(unsafe_from_address=address))
+            if handed:
+                saved.restore(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
