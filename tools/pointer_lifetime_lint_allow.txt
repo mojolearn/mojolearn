@@ -116,8 +116,6 @@ checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_
 checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.ncat  # as flp
 checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.head  # as flp
 checks/native_tests/safe_input_core.mojo:addr-in-call:test_damaged_streams.cp  # cp is a pointer to cases, which is named (`_ = len(cases)`) after check_cases ran the closure
-checks/native_tests/sequence_plan_buffers.mojo:addr-in-call:_borrowed.row_a  # the address is compared with row_pointers[0]; nothing is read through it
-checks/native_tests/sequence_plan_buffers.mojo:addr-in-call:_borrowed.row_b  # the address is compared with row_pointers[1]; nothing is read through it
 checks/native_tests/svc_accuracy_native.mojo:ptr-outlives-owner:numerical.pred_codes  # GPCAccuracyProgram copies the codes in its constructor
 checks/native_tests/svc_accuracy_native.mojo:ptr-outlives-owner:numerical.true_codes  # GPCAccuracyProgram copies the codes in its constructor
 checks/native_tests/thin4_core_check.mojo:addr-in-call:test_bool_targets_cast_to_float32.y  # the address is compared with x.data; nothing is read through it

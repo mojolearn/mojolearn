@@ -3486,8 +3486,9 @@ _NOT_RUN_KEYS = ("same_as", "same_as_function")
 def _source_names(src, top_estimator=True):
     """(class names, function paths, method names) a lane's source names anywhere in it (`_EXEC_*_KEYS`), except under
     `_NOT_RUN_KEYS`. `top_estimator` False: the source's own top-level "estimator" (a verify form's lane state) is left
-    to the caller (`lane_executes`: counted only when the lane runs something on it). One walk with an explicit stack
-    (no recursion limit on a deep spec)."""
+    to the caller (`lane_executes`: counted only when the lane runs something on it). A function make's "state" is the
+    class of the state the function answers (audit w900a: lm_corpus.prepare's output is a bare handle, so its row does
+    not name TokenizedCorpus). One walk with an explicit stack (no recursion limit on a deep spec)."""
     classes, functions, methods = set(), set(), set()
     stack = [(src, True)]
     while stack:
@@ -3502,6 +3503,8 @@ def _source_names(src, top_estimator=True):
                             classes.add(value)
                     elif key == _EXEC_FUNCTION_KEY:
                         functions.add(value)
+                    elif key == "state" and x.get(_EXEC_FUNCTION_KEY):
+                        classes.add(value)  # the class of the state a function make answers
                     elif key == _METHOD_KEY:
                         methods.add(value)
                 elif isinstance(value, (dict, list)):
