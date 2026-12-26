@@ -10,9 +10,9 @@ diff --git a/optimize/ode_class_entry.mojo b/optimize/ode_class_entry.mojo
      fields.append(_single("t_max", max(ts[0], ts[n - 1])))
      f5_mint(fields^, result)
 
-@@ -379,7 +379,7 @@
-         _ = _launch(table, plan, start, words, counts, reached, 0, False)  # f there and the first step's size
-     var before = words.copy()
+@@ -389,7 +389,7 @@
+     comptime if MEMBER_ROUTE_COLUMN_HOST:
+         before = words.copy()
      var before_counts = counts.copy()
 -    var code = 2 if multistep else 1
 +    var code = 3  # SABOTAGE (w813-ode-classes): no code of scipy's
