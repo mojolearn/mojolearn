@@ -213,27 +213,51 @@ def host_tree_sum(values: List[Float32], n: Int) -> Float32:
     return host_fold_partials(partials, len(partials))
 
 
+@always_inline
+def _host_chunk_tree(values: List[Float32], n: Int, c: Int, mut slab: List[Float32]) -> Float32:
+    """Chunk `c`'s slab tree, `+0.0` past `n`, with the sabotage arm: one body of the two first stages below."""
+    for t in range(PINNED_SUM_W):
+        var i = c * PINNED_SUM_W + t
+        comptime if METRICS_ORACLE_HOST_SABOTAGE:
+            # THE SABOTAGE ARM: the chunk boundaries shifted by one
+            # value. Wrong on purpose; see METRICS_ORACLE_HOST_SABOTAGE.
+            slab[t] = ftz(values[(i + 1) % n]) if i < n else Float32(0.0)
+        else:
+            slab[t] = ftz(values[i]) if i < n else Float32(0.0)
+    var step = PINNED_SUM_W // 2
+    while step > 0:
+        for t in range(step):
+            slab[t] = ftz(slab[t] + slab[t + step])
+        step //= 2
+    return slab[0]
+
+
 def _host_first_stage(values: List[Float32], n: Int) -> List[Float32]:
-    """The first stage, one slab tree per chunk, with the sabotage arm."""
+    """The first stage, one slab tree per chunk."""
     var partials = List[Float32]()
     var chunks = host_chunk_count(n)
     var slab = List[Float32](length=PINNED_SUM_W, fill=Float32(0.0))
     for c in range(chunks):
-        for t in range(PINNED_SUM_W):
-            var i = c * PINNED_SUM_W + t
-            comptime if METRICS_ORACLE_HOST_SABOTAGE:
-                # THE SABOTAGE ARM: the chunk boundaries shifted by one
-                # value. Wrong on purpose; see METRICS_ORACLE_HOST_SABOTAGE.
-                slab[t] = ftz(values[(i + 1) % n]) if i < n else Float32(0.0)
-            else:
-                slab[t] = ftz(values[i]) if i < n else Float32(0.0)
-        var step = PINNED_SUM_W // 2
-        while step > 0:
-            for t in range(step):
-                slab[t] = ftz(slab[t] + slab[t + step])
-            step //= 2
-        partials.append(slab[0])
+        partials.append(_host_chunk_tree(values, n, c, slab))
     return partials^
+
+
+def _host_tree_sum_split(values: List[Float32], n: Int) -> Float32:
+    """`host_tree_sum` with the chunks' trees across the host's cores (lane w904): each chunk is its own, so the same
+    words. For a sum taken once a call (R^2's three); a sum inside a loop over rows or resamples is `host_tree_sum`."""
+    var chunks = host_chunk_count(n)
+    var partials = List[Float32](length=max(chunks, 1), fill=Float32(0.0))
+    var tasks = host_predict_task_count_work(chunks, 2 * n)
+    var per = host_predict_chunk(chunks, tasks)
+    var dst = partials.unsafe_ptr()
+
+    def task(w: Int) {imm values, imm dst, imm per, imm chunks, imm n}:
+        var slab = List[Float32](length=PINNED_SUM_W, fill=Float32(0.0))
+        for c in range(w * per, min((w + 1) * per, chunks)):
+            dst[c] = _host_chunk_tree(values, n, c, slab)
+
+    host_parallelize(task, tasks)
+    return host_fold_partials(partials, chunks)
 
 
 def host_canonicalize_nan(x: Float32) -> Float32:
@@ -384,25 +408,33 @@ def host_r2_score(
     """`r2_score_parts_traced`, `scores.mojo:262`, the ratio."""
     if n <= 0:
         raise Error("ValueError: r2_score: n must be positive, got " + String(n))
-    var y_sum = host_tree_sum(y, n)
+    var y_sum = _host_tree_sum_split(y, n)
     var ratio = ftz(Float32(1.0) / Float32(n))
     var y_bar = ftz(y_sum * ratio)
     var se = List[Float32](length=n, fill=Float32(0.0))
     var st = List[Float32](length=n, fill=Float32(0.0))
-    for i in range(n):
-        var yi = y[i]
-        var yhi = y_hat[i]
-        comptime if METRICS_ORACLE_HOST_SABOTAGE:
-            # THE VALUE SABOTAGE ARM: every prediction read as
-            # `y_hat + 1 + |y|`. Wrong on purpose.
-            var ya = yi if yi >= Float32(0.0) else -yi
-            yhi = ftz(ftz(yhi + Float32(1.0)) + ya)
-        var d1 = ftz(yi - yhi)
-        var d2 = ftz(yi - y_bar)
-        se[i] = ftz(d1 * d1)
-        st[i] = ftz(d2 * d2)
-    var sse = host_tree_sum(se, n)
-    var ssto = host_tree_sum(st, n)
+    var se_at = se.unsafe_ptr()
+    var st_at = st.unsafe_ptr()
+    var tasks = host_predict_task_count_work(n, 8 * n)  # each row's squares are its own: the split moves no bit
+    var per = host_predict_chunk(n, tasks)
+
+    def squares(w: Int) {imm y, imm y_hat, imm se_at, imm st_at, imm y_bar, imm per, imm n}:
+        for i in range(w * per, min((w + 1) * per, n)):
+            var yi = y[i]
+            var yhi = y_hat[i]
+            comptime if METRICS_ORACLE_HOST_SABOTAGE:
+                # THE VALUE SABOTAGE ARM: every prediction read as
+                # `y_hat + 1 + |y|`. Wrong on purpose.
+                var ya = yi if yi >= Float32(0.0) else -yi
+                yhi = ftz(ftz(yhi + Float32(1.0)) + ya)
+            var d1 = ftz(yi - yhi)
+            var d2 = ftz(yi - y_bar)
+            se_at[i] = ftz(d1 * d1)
+            st_at[i] = ftz(d2 * d2)
+
+    host_parallelize(squares, tasks)
+    var sse = _host_tree_sum_split(se, n)
+    var ssto = _host_tree_sum_split(st, n)
     return host_r2_epilogue(sse, ssto)
 
 
@@ -638,33 +670,47 @@ def host_weighted_r2(
         raise Error("ValueError: weighted r2_score: n must be positive, got " + String(n))
     var wy = List[Float32](length=n, fill=Float32(0.0))
     var ww = List[Float32](length=n, fill=Float32(0.0))
-    for i in range(n):
-        var wi = ftz(w[i])
-        comptime if METRICS_ORACLE_HOST_SABOTAGE:
-            # THE WEIGHTED SABOTAGE ARM, as in host_weighted_accuracy.
-            if i == 0 and n > 1:
-                wi = Float32(0.0)
-        wy[i] = ftz(wi * ftz(y[i]))
-        ww[i] = wi
-    var swy = host_tree_sum(wy, n)
-    var sw = host_tree_sum(ww, n)
+    var wy_at = wy.unsafe_ptr()
+    var ww_at = ww.unsafe_ptr()
+    var tasks = host_predict_task_count_work(n, 8 * n)  # each row's terms are its own: the split moves no bit
+    var per = host_predict_chunk(n, tasks)
+
+    def weighed(t: Int) {imm y, imm w, imm wy_at, imm ww_at, imm per, imm n}:
+        for i in range(t * per, min((t + 1) * per, n)):
+            var wi = ftz(w[i])
+            comptime if METRICS_ORACLE_HOST_SABOTAGE:
+                # THE WEIGHTED SABOTAGE ARM, as in host_weighted_accuracy.
+                if i == 0 and n > 1:
+                    wi = Float32(0.0)
+            wy_at[i] = ftz(wi * ftz(y[i]))
+            ww_at[i] = wi
+
+    host_parallelize(weighed, tasks)
+    var swy = _host_tree_sum_split(wy, n)
+    var sw = _host_tree_sum_split(ww, n)
     if sw <= Float32(0.0):
         raise Error("ValueError: weighted r2_score: the weights must have positive total")
     var y_avg = ftz(identical_div(swy, sw))
     var se = List[Float32](length=n, fill=Float32(0.0))
     var st = List[Float32](length=n, fill=Float32(0.0))
-    for i in range(n):
-        var wi = ftz(w[i])
-        comptime if METRICS_ORACLE_HOST_SABOTAGE:
-            if i == 0 and n > 1:
-                wi = Float32(0.0)
-        var yi = ftz(y[i])
-        var d1 = ftz(yi - ftz(y_hat[i]))
-        var d2 = ftz(yi - y_avg)
-        se[i] = ftz(wi * ftz(d1 * d1))
-        st[i] = ftz(wi * ftz(d2 * d2))
-    var sse = host_tree_sum(se, n)
-    var ssto = host_tree_sum(st, n)
+    var se_at = se.unsafe_ptr()
+    var st_at = st.unsafe_ptr()
+
+    def squares(t: Int) {imm y, imm y_hat, imm w, imm se_at, imm st_at, imm y_avg, imm per, imm n}:
+        for i in range(t * per, min((t + 1) * per, n)):
+            var wi = ftz(w[i])
+            comptime if METRICS_ORACLE_HOST_SABOTAGE:
+                if i == 0 and n > 1:
+                    wi = Float32(0.0)
+            var yi = ftz(y[i])
+            var d1 = ftz(yi - ftz(y_hat[i]))
+            var d2 = ftz(yi - y_avg)
+            se_at[i] = ftz(wi * ftz(d1 * d1))
+            st_at[i] = ftz(wi * ftz(d2 * d2))
+
+    host_parallelize(squares, tasks)
+    var sse = _host_tree_sum_split(se, n)
+    var ssto = _host_tree_sum_split(st, n)
     return host_r2_epilogue(sse, ssto)
 
 
