@@ -96,13 +96,13 @@ from autograd.function_node import (
 from core.fn_entry_kit import field_text  # lane w885: the names of a function's answer
 from autograd.function_bind import FnBlock  # lane w897: the arrays of a call in a session
 # lane w907: an estimator's call made ready for the binder (`_estimator_asked`)
-from autograd.function_args import FN_INPUT_MARK, FN_STATE_MARK, FN_VALUE_MARK
+from autograd.function_args import FN_ARRAY_MARK, FN_INPUT_MARK, FN_STATE_MARK, FN_TABLE_MARK, FN_VALUE_MARK
 from autograd.function_bind import (
     FnSignature, PATH_FUNCTION, PATH_CLASS, PATH_MEMBER, fn_tree, fn_named_values, fn_of_estimator, fn_member_signature,
     _BY_PLACE, _TREE_DICT, _TREE_LIST, _TREE_TENSOR, _VALUE_TREE, _copied, _count, _cut, _items, _kind, _listed, _member,
     _named, _next, _root,
 )
-from autograd.member_node import MEMBER_NEW, MEMBER_TEXTS_OUTPUT, member_state_refusal
+from autograd.member_node import MEMBER_FEATURE_NAMES, MEMBER_NEW, MEMBER_TEXTS_OUTPUT, member_state_refusal
 from core.result_store import result_at
 from core.verify_c import verify_c_member_signature
 from autograd.autograd_ops_frontend_run import _SOP_FUNCTION, _SOP_FUNCTION_VALUE, _SOP_FUNCTION_REPORT
@@ -843,7 +843,11 @@ def _platform_word() -> String:
 # (tools/ops/gen_member_schema.py `class_signature_text`, `member_signature_text`):
 #   an estimator of the session given to another (s.GridSearchCV(s.Ridge(), {..}), a Pipeline's steps, a function's
 #     estimator=): the tensor that is it becomes the library's own object, which the binder writes by its settings
-#     ({"@make": "Ridge", ..}), as it writes one made outside the session: scikit-learn's clone. Its fit does not go along
+#     ({"@make": "Ridge", ..}), as it writes one made outside the session. One that is not as its construction made it
+#     (fitted, answered by another, made of fitted ones) goes as the state it is (`_state_given`; lane w907a)
+#   a data frame (`_frames_put`; lane w907a): {"@table": its columns' names, "@array": the matrix} for one of numbers, which
+#     the binder is given as that matrix, or {"@table": the names, "@columns": [..]}, each column an array or a list of
+#     cells; names None: a frame whose columns are not named by texts. X's names go beside it, "feature_names_in"
 #   *steps (make_pipeline(s.StandardScaler(), s.Ridge())): the arguments by position are one list
 #   a setting by position past the class's "*": refused in Python's words
 #   a flag that selects another method (predict(x, return_std=True)): that method is called, its answers in the
@@ -856,18 +860,18 @@ def _platform_word() -> String:
 comptime _GIVEN_METHOD = 16
 comptime _GIVEN_REFUSAL = 17
 comptime _GIVEN_REQUIRED = 32
+#: a data frame's columns beside its names (block note above)
+comptime _COLUMNS_MARK = "@columns"
 
 
 struct _Asked(Movable):
     """One call of a session as it is bound: the path, the arguments by position and by name, the tensors a C caller
-    listed; the order of the answer's outputs where a flag chose the method (else none); and whether an estimator given in
-    it was fitted (a refusal then says that its fit does not go along)."""
+    listed; and the order of the answer's outputs where a flag chose the method (else none)."""
     var name: String
     var positional: SchemaValue
     var arguments: SchemaValue
     var listed: List[Int]
     var order: List[String]
-    var fitted: Bool
 
     def __init__(out self, var name: String, var positional: SchemaValue, var arguments: SchemaValue,
                  var listed: List[Int]):
@@ -876,7 +880,6 @@ struct _Asked(Movable):
         self.arguments = arguments^
         self.listed = listed^
         self.order = List[String]()
-        self.fitted = False
 
 
 def _nothing() -> SchemaValue:
@@ -928,10 +931,11 @@ def _signed[E: Exec & Movable & Deinitable](
 
 
 def _state_given[E: Exec & Movable & Deinitable](
-    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], who: String, h: Int, mut fitted: Bool,
+    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], who: String, h: Int, mut lent: Bool,
 ) raises -> Int:
     """The library's state that tensor `h` stands for, 0 for a tensor of numbers; one that a later fit took over is refused
-    in words."""
+    in words. `lent`: its settings do not say what it is (it was fitted or changed, another state answered it, or an
+    estimator it was made of was), so it goes as the session's own state, which a program makes again at every run."""
     var slot = s[]._slot(h)
     var ri = s[].fnn.record_of(slot, s[].generation[slot])
     if ri < 0:
@@ -946,19 +950,24 @@ def _state_given[E: Exec & Movable & Deinitable](
         moved = s[].fnn.records[ri].member.answered[part].moved
     if state == 0:
         raise Error(member_state_refusal(who, moved))
-    fitted = fitted or part >= 0 or s[].fnn.plans[s[].fnn.records[ri].plan].member.kind != MEMBER_NEW
+    ref plan = s[].fnn.plans[s[].fnn.records[ri].plan]
+    lent = part >= 0 or plan.member.kind != MEMBER_NEW or plan.n_inputs > 0
     return state
 
 
 def _estimators_put[E: Exec & Movable & Deinitable](
     s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], who: String, mut v: SchemaValue, own: Int, listed: List[Int],
-    mut gone: List[Int], mut fitted: Bool,
-) raises:
+    mut gone: List[Int],
+) raises -> Bool:
     """Every tensor of tree `v` that is an estimator of the session, a leaf or {"@input": i} of `listed` (then `i` into
-    `gone`), as the library's object it stands for; node `own`, the estimator the call is made on, left as it is."""
+    `gone`), either alone or in the saved form's {"@state": ..}, as the library's object it stands for, with the tensor
+    itself as the leaf's count where the object goes as the session's state (`_state_given`: the binder names that tensor);
+    node `own`, the estimator the call is made on, left as it is. Whether an argument is a data frame (`_framed`)."""
     var at = List[Int]()
     var widths = List[Int]()
     var states = List[Int]()
+    var tensors = List[Int]()
+    var frames = False
     var n = len(v.numbers)
     var j = 0
     while j < n:  # small-loop(one call's argument nodes)
@@ -967,35 +976,130 @@ def _estimators_put[E: Exec & Movable & Deinitable](
             continue
         var h = 0
         var which = -1
-        if _kind(v, j) == _TREE_TENSOR:
-            h = Int(v.exact[2 * j + 1])
-        elif (_kind(v, j) == _TREE_DICT and _count(v, j) == 1 and j + 2 < n and v.texts[j + 1] == FN_INPUT_MARK
-                and _kind(v, j + 2) == SCHEMA_VALUE_INT):
-            which = Int(v.exact[2 * j + 5])
+        var k = j  # (the tensor's own node)
+        if _kind(v, j) == _TREE_DICT and j > 0 and j + 2 < n and v.texts[j + 1].startswith("@"):
+            if _count(v, j) == 2:
+                frames = frames or _framed(v, j)
+            elif _count(v, j) == 1 and v.texts[j + 1] == FN_STATE_MARK:
+                k = j + 2
+        if _kind(v, k) == _TREE_TENSOR:
+            h = Int(v.exact[2 * k + 1])
+        elif (_kind(v, k) == _TREE_DICT and _count(v, k) == 1 and k + 2 < n and v.texts[k + 1] == FN_INPUT_MARK
+                and _kind(v, k + 2) == SCHEMA_VALUE_INT):
+            which = Int(v.exact[2 * k + 5])
             h = listed[which] if which >= 0 and which < len(listed) else 0
-        var state = _state_given(s, who, h, fitted) if h > 0 else 0
+        var lent = False
+        var state = _state_given(s, who, h, lent) if h > 0 else 0
         if state == 0:
             j += 1
             continue
         at.append(j)
-        widths.append(1 if which < 0 else 3)
+        widths.append(k - j + (1 if which < 0 else 3))
         states.append(state)
+        tensors.append(h if lent else 0)
         if which >= 0:
             gone.append(which)
         j += widths[len(widths) - 1]
     if len(at) == 0:
-        return
+        return frames
     var made = SchemaValue(_VALUE_TREE, 1.0, String(""))
     var first = 0
     for k in range(len(at)):  # small-loop(the estimators given: one or a few)
         _copied(v, first, at[k], made)
-        made.exact.append(Int64(SCHEMA_VALUE_ESTIMATOR))
+        made.exact.append(Int64(SCHEMA_VALUE_ESTIMATOR | (tensors[k] << 8)))
         made.exact.append(Int64(states[k]))
         made.numbers.append(0.0)
         made.texts.append(String(""))
         first = at[k] + widths[k]
     _copied(v, first, n, made)
     swap(v, made)
+    return frames
+
+
+def _framed(v: SchemaValue, j: Int) raises -> Bool:
+    """Whether node j is a data frame as an adapter gives one (block note above)."""
+    return (_member(v, j, FN_TABLE_MARK) >= 0
+            and (_member(v, j, FN_ARRAY_MARK) >= 0 or _member(v, j, String(_COLUMNS_MARK)) >= 0))
+
+
+def _frame_laid(who: String, v: SchemaValue, j: Int, is_x: Bool, mut laid: SchemaValue, mut names: SchemaValue) raises:
+    """Data frame `j` as the binder reads it, next in `laid`: the matrix alone for one of numbers, as a matrix without names is
+    given, or {"@table": {name: column, ..}}, a name that is missing or comes twice replaced by the column's place. `names`:
+    of X, its columns' names as they were given."""
+    var called = _member(v, j, FN_TABLE_MARK)
+    var matrix = _member(v, j, FN_ARRAY_MARK)
+    if is_x:
+        _copied(v, called, _next(v, called), names)
+    if matrix >= 0:
+        _copied(v, matrix, _next(v, matrix), laid)
+        return
+    var columns = _items(v, _member(v, j, String(_COLUMNS_MARK)))
+    var texts = List[Int]()
+    if _listed(v, called):
+        texts = _items(v, called)
+        if len(texts) != len(columns):
+            raise Error("ValueError: " + who + ": a table of " + String(len(columns)) + " columns has " + String(len(texts))
+                + " names")
+    var table = _root(_TREE_DICT, 1)
+    _copied(table, 0, 1, laid)
+    _named(FN_TABLE_MARK, laid)
+    var inner = _root(_TREE_DICT, len(columns))
+    _copied(inner, 0, 1, laid)
+    var seen = Dict[String, Int]()
+    for k in range(len(columns)):  # small-loop(the table's columns, once per call)
+        var name = v.texts[texts[k]].copy() if len(texts) > 0 else String(k)
+        if name in seen:
+            name += "." + String(k)
+        seen[name] = k
+        _named(name, laid)
+        _copied(v, columns[k], _next(v, columns[k]), laid)
+
+
+def _is_x(sig: FnSignature, name: String) -> Bool:
+    """Whether an argument given by `name` is the method's X (raw_documents)."""
+    for k in range(sig.positional):  # small-loop(the method's arguments by position)
+        if sig.taken[k].takes(name):
+            return sig.taken[k].names[0] == "X"
+    return name == "X"
+
+
+def _frames_put(sig: FnSignature, marked: Bool, mut asked: _Asked) raises:
+    """The call's data frames as the binder reads them, and X's column names among the values by name. Only for a call that is
+    given one: one more copy of its argument nodes."""
+    var names = SchemaValue(_VALUE_TREE, 1.0, String(""))
+    if asked.positional.kind == _VALUE_TREE and _listed(asked.positional, 0):
+        ref v = asked.positional
+        var items = _items(v, 0)
+        var own = 0 if marked else 1  # (the estimator itself is the first by position)
+        var laid = _root(_TREE_LIST, len(items))
+        for k in range(len(items)):  # small-loop(the call's values by position)
+            if _framed(v, items[k]):
+                var x = k >= own and k - own < sig.positional and sig.taken[k - own].names[0] == "X"
+                _frame_laid(asked.name, v, items[k], x, laid, names)
+            else:
+                _copied(v, items[k], _next(v, items[k]), laid)
+        swap(asked.positional, laid)
+    var given = _members_of(asked.arguments)
+    if given > 0:
+        ref w = asked.arguments
+        var laid = _root(_TREE_DICT, given)
+        var at = 1
+        for _ in range(given):  # small-loop(the call's named values)
+            _copied(w, at, at + 1, laid)
+            if _framed(w, at + 1):
+                _frame_laid(asked.name, w, at + 1, _is_x(sig, w.texts[at]), laid, names)
+            else:
+                _copied(w, at + 1, _next(w, at + 1), laid)
+            at = _next(w, at + 1)
+        swap(asked.arguments, laid)
+    if len(names.numbers) == 0:  # (no frame was X)
+        return
+    var more = _root(_TREE_DICT, given + 1)
+    if given > 0:
+        _copied(asked.arguments, 1, len(asked.arguments.numbers), more)
+    _named(String(MEMBER_FEATURE_NAMES), more)
+    _copied(names, 0, len(names.numbers), more)
+    swap(asked.arguments, more)
 
 
 def _input_nodes(v: SchemaValue) raises -> List[Int]:
@@ -1185,28 +1289,19 @@ def _estimator_asked[E: Exec & Movable & Deinitable](
     elif path == PATH_MEMBER and asked.positional.kind == _VALUE_TREE and _listed(asked.positional, 0):
         own_place = 1 if _count(asked.positional, 0) > 0 else -1
     var gone = List[Int]()
-    var fitted = False
-    _estimators_put(s, asked.name, asked.positional, own_place, asked.listed, gone, fitted)
-    _estimators_put(s, asked.name, asked.arguments, own_name, asked.listed, gone, fitted)
-    asked.fitted = fitted
+    var frames = _estimators_put(s, asked.name, asked.positional, own_place, asked.listed, gone)
+    if _estimators_put(s, asked.name, asked.arguments, own_name, asked.listed, gone):
+        frames = True
     if len(gone) > 0:
         _listed_again(asked.positional, asked.arguments, asked.listed, gone)
+    if frames and path == PATH_MEMBER:
+        _frames_put(s[].fnn.signatures[asked.name], marked, asked)
     if path == PATH_CLASS and not marked:
         _settings_by_position(s[].fnn.signatures[asked.name], asked)
     elif path == PATH_MEMBER and len(s[].fnn.signatures[asked.name].given) > 0:
         var sig = s[].fnn.signatures[asked.name].copy()
         _flag_method(sig, marked, asked)
         _ = _signed(s, asked.name)
-
-
-def _fitted_words(error: Error) -> Error:
-    """The refusal of a call that was given a fitted estimator of the session: where it says that an estimator is not
-    fitted, why."""
-    var text = String(error)
-    if text.find("not fitted") < 0:
-        return Error(text)
-    return Error(text + " (an estimator of a session given to another goes by its settings, as scikit-learn's clone makes it: "
-        + "its fit does not go along)")
 
 
 def _in_reference_order(order: List[String], leading: Int, mut outs: List[Int], mut names: List[String],
@@ -1851,13 +1946,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         swap(arguments, asked.arguments)
         var words = s[].fnn.bind(name, positional^, arguments^, listed^, FnBlock(arrays.arrays, arrays.count,
                                  arrays.ranks, arrays.shapes, arrays.dtypes), slot[].hs)
-        var first = 0
-        try:
-            first = s[].op(OPS_FUNCTION, slot[].hs, words, slot[].fs)
-        except error:
-            if asked.fitted:
-                raise _fitted_words(error)
-            raise error^
+        var first = s[].op(OPS_FUNCTION, slot[].hs, words, slot[].fs)
         # the answer's tensors, their names beside them, and how many of them it unpacks into: a language gives the
         # tensor itself for one, a tuple with names for several; the class of each that is an estimator, and which one the
         # estimator that was called is from here on

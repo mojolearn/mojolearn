@@ -121,7 +121,7 @@ comptime _LENT_FIRST = -4611686018427387904
 #: core/member_param_tree.mojo SCHEMA_VALUE_TREE, restated as autograd/function_bind.mojo does
 comptime _VALUE_TREE = 16
 #: X's column names among a call's own values (capi: the reserved keyword of a fit and of every call on X)
-comptime _FEATURE_NAMES = "feature_names_in"
+comptime MEMBER_FEATURE_NAMES = "feature_names_in"
 
 
 struct MemberLent(ImplicitlyCopyable, Movable):
@@ -727,7 +727,7 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
                 columns = args.column_names.copy()
                 args.column_names.clear()
             continue
-        if key == String(_FEATURE_NAMES):
+        if key == String(MEMBER_FEATURE_NAMES):
             columns = _names_given(name, doc, node)
             said = True
             continue
@@ -745,7 +745,7 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         for c in range(len(columns)):  # small-loop(X's columns, once per node per session)
             named.text += (chr(31) if c > 0 else "") + columns[c]
         named.texts = columns^
-        keys.append(String(_FEATURE_NAMES))
+        keys.append(String(MEMBER_FEATURE_NAMES))
         values.append(named^)
 
 
