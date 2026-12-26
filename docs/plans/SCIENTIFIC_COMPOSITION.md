@@ -368,7 +368,8 @@ The groups, with what each touches:
   node's downloads in the session's record (`core/resident_upload_count.mojo` `handoff_crossings`, read around the
   call in `autograd/ops_api.mojo`), so a test that states zero transfers cannot pass over it. A fit and a partial_fit
   of an estimator node read a lent X where the class takes a hand-off (the scalers, the decompositions,
-  SpectralEmbedding, KMeans, DBSCAN, AgglomerativeClustering, MeanShift, OPTICS), when X comes alone.
+  SpectralEmbedding, KMeans, DBSCAN, AgglomerativeClustering, MeanShift, OPTICS); a y or the weights beside it are host
+  arrays (lane w930a). A weighted MiniBatchKMeans fit reads its rows on the host; a supervised estimator's fit too.
 - **(5) metrics, spatial distances and every other family (985 functions): IN PART, lane w891 (2026-12-25); written, not
   compiled, not run.** 170 functions read a lent array, and an array answer stays on the device (one number or whole counts
   are host values): the pairwise distances, kernels, paired

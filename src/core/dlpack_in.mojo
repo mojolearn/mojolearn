@@ -483,7 +483,7 @@ def dlpack_lower_one(data: Int, word: Int, what: StaticString, check_text: Bool 
             # its own tensor by the ONE lending form, the record core/device_lent.mojo's callers made already
             # (core/device_array_rule.mojo `device_lend_record`), as `dlpack_lower_block` admits a function node's. It is the
             # core's own record on the session's context, so it has no DLPack word to check here; where it is read
-            # (capi/mojolearn_core_capi.mojo `_strided_in`) admits it for X alone and in float32 alone. Before, this
+            # (capi/mojolearn_core_capi.mojo `_strided_in`) admits it as X, in float32 only. Before, this
             # line's refusal met it first and every estimator node of a session on a GPU was refused or read the host.
             # A call without a device array has returned above: it pays nothing
             return one^
@@ -505,7 +505,8 @@ def dlpack_lower_one(data: Int, word: Int, what: StaticString, check_text: Bool 
 def own_lend_matrix(record: Int, rows: Int, cols: Int, beside: Bool) raises -> Int:
     """The device address of an X the SESSION lends an estimator (`dlpack_lower_one` passed its record on), admitted where
     the hand-off reads it (capi/mojolearn_core_capi.mojo `_strided_in`): a float32 matrix of the call's rows and columns,
-    which comes alone (`beside`: the call gave y or weights too, which that branch admits nowhere). Refused in words else.
+    whose y and weights, where the call gives them, are host arrays (`beside`: one of them is on a device; lane w930a: a
+    host one was refused too, so no weighted fit read a session's X where it lies). Refused in words else.
     WHAT MAKES IT THE SESSION'S OWN (lane w927a): the bit DEVICE_ARRAY_OWN of its dtype word, which one function writes
     (core/device_array_rule.mojo `device_lend_word`), never a comparison of addresses: a foreign tensor that stands where one
     of the session's once stood is a DLPack tensor, whose word is held to MOJOLEARN_LAYOUT_DLPACK and its two marks
@@ -519,8 +520,8 @@ def own_lend_matrix(record: Int, rows: Int, cols: Int, beside: Bool) raises -> I
         raise Error("ValueError: X lent on the device (the session's own record) is " + String(Int(words[6])) + " x "
             + String(Int(words[7])) + ", and the call says " + String(rows) + " x " + String(cols))
     if beside:
-        raise Error("TypeError: X lent on the device (the session's own record) comes without y and sample_weight: a call "
-            + "that takes them reads X from the host")
+        raise Error("TypeError: X lent on the device (the session's own record) takes y and sample_weight as host arrays: "
+            + "one of them is a device array")
     return Int(words[0])
 
 

@@ -174,14 +174,14 @@ from core.function_digest import digest_reads_device  # lane w922: no digest ove
 from core.member_result import member_result_reshape  # lane thin5-core (D3): a tail_of output's layout
 # lane thin2-core (THE RESULT CONTAINERS, rows 16-17, 32): the (family, handle) rows and the text forms (`_nest_outputs`)
 from core.member_abi import MEMBER_BOOL
-from core.member_dtypes import member_dtype_name  # lane w886: the one name table
+from core.member_dtypes import member_dtype_name, member_dtype_bytes  # lane w886: the one name table; and the byte table
 from core.member_result import member_result_text_value, member_result_state_rows
 # lane thin6-core (item 1): the function output containers (`_contain_outputs`): the nesting forms and the rows' width
 # rule the attribute containers use (no cycle: neither module imports this one)
 from core.result_store import RESULT_FORM_TUPLE
 from core.result_store import RESULT_FORM_MAPPING  # audit core-forms: an empty mapping's listed path kept when re-nested
 # lane w930: the where-it-ran word of an entry that mints no RESULT (core/host_ran.mojo)
-from core.host_ran import HOST_RAN_REPORTS, FUNCTION_RAN_ON_CPU
+from core.host_ran import HOST_RAN_REPORTS, FUNCTION_RAN_ON_CPU, FUNCTION_RAN_BELOW
 from core.result_array import result_ran_on_cpu
 from core.member_container_result import container_row_width
 
@@ -4058,13 +4058,14 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             var text_out = List[Bool](capacity=len(outs))
             for q in range(len(outs)):  # small-loop(the list's per-item outputs: one or two)
                 ref o = lay.outputs[outs[q]]
-                # (lane w923a, w928 need 8: an "as_item" output takes a lent item's dtype, not its device bit)
-                var dtype = o.dtype if o.dtype >= 0 else (held.item_dtype[i][j] & ~_FUNCTION_LAYOUT_DEVICE)
+                # (w928 need 8, lane w930a: a lent item's dtype word holds its device bit here, for the entry's table; the
+                # byte count below ignores a word's layout bits, so nothing is masked an item)
+                var dtype = o.dtype if o.dtype >= 0 else held.item_dtype[i][j]
                 var capacity = function_output_bound(plan, outs[q], dims) * (cols if cols > 0 else 1)
                 if text_item and o.dtype < 0:
                     capacity = function_output_bound(plan, outs[q], dims) * max(longest, 1)
                 item_buffer_of[outs[q]].append(len(item_buffers))
-                item_buffers.append(List[UInt8](unsafe_uninit_length=max(capacity * max(result_item_bytes(dtype), 1), 8)))
+                item_buffers.append(List[UInt8](unsafe_uninit_length=max(capacity * max(member_dtype_bytes(dtype), 1), 8)))
                 item_used_table.append(-1)
                 item_used_word.append(-1)
                 table.append(Int64(Int(item_buffers[len(item_buffers) - 1].unsafe_ptr())))
@@ -4101,10 +4102,12 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     hold.give()
     # lane w930 (lane w923a's need 4; core/host_ran.mojo AN ENTRY THAT MINTS NO RESULT): the mark that the entry's body
     # ran on the CPU of a GPU library comes off the result word before anything reads it, and the RESULT this call
-    # makes itself says so below. One compare a call on a GPU library; a CPU library compiles neither
+    # makes itself says so below. One compare a call on a GPU library; a CPU library compiles neither. (Lane w930a: the
+    # marked words are the most negative ones. The mark was bit 62, which is the tag of every RESULT handle
+    # (core/result_store.mojo `_RESULT_TAG`): each handle an entry minted would have lost its tag here)
     var ran_on_cpu = False
     comptime if HOST_RAN_REPORTS:
-        if word >= FUNCTION_RAN_ON_CPU:
+        if word < FUNCTION_RAN_BELOW:
             ran_on_cpu = True
             word -= FUNCTION_RAN_ON_CPU
     # (audit w682d: the write-back of the in-place arrays cast at admission, and the publishing pass over the in-place
@@ -4117,8 +4120,15 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         if item_used_table[b] >= 0:
             item_used[b] = Int(tables[item_used_table[b]][item_used_word[b]])
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if held.lent and lay.entry_result:
-            _answers_given(plan, dst_of, packed.words, word)
+        if held.lent:
+            # lane w930a (w928 need 8): the entry has read the lists' tables, so the lent items' dtype words lose their
+            # device bit here, once, on the way only a lent call takes: a per-item output is a host field in the item's
+            # dtype (`_per_item_fields`), and a call of host items pays nothing an item
+            for i in range(len(held.item_dtype)):  # small-loop(the function's arrays, a lent call only)
+                for j in range(len(held.item_dtype[i])):  # small-loop(one list's items)
+                    held.item_dtype[i][j] = held.item_dtype[i][j] & ~_FUNCTION_LAYOUT_DEVICE
+            if lay.entry_result:
+                _answers_given(plan, dst_of, packed.words, word)
     # every address above is a word, not an owner: the buffers are named again past the call
     _ = addresses
     _ = len(held.buffers)
@@ -4389,7 +4399,10 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     if lay.has_given:
         _given_marks(lay, keys, values, kept)  # lane core-forms (R17): one Bool test for every other function
     comptime if HOST_RAN_REPORTS:
-        if ran_on_cpu:  # (the where-it-ran word of an entry that mints no RESULT: core/host_ran.mojo; after the digests)
+        # (the where-it-ran word of an entry that mints no RESULT: core/host_ran.mojo; after the digests. Lane w930a: only
+        # for a caller that asked for a RESULT, which is one that gave `present`: a call whose values and dsts are its
+        # whole answer mints none for this word)
+        if ran_on_cpu and present != 0:
             result_ran_on_cpu(kept, String("the answer is read or decided from the host's own words"))
     result_notices_append(kept, notice_texts, notice_categories)
     if len(kept) == 0:
@@ -4703,7 +4716,7 @@ def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], arra
     var rows = count if count >= 0 else bound
     for j in range(len(item_views)):  # small-loop(the list's items, once per call)
         var v = arrays[item_views[j]]
-        var dtype = o.dtype if o.dtype >= 0 else (held.item_dtype[o.per_item][j] & ~_FUNCTION_LAYOUT_DEVICE)
+        var dtype = o.dtype if o.dtype >= 0 else held.item_dtype[o.per_item][j]  # (a lent item's device bit is off by now)
         # lane adapters-thin (row 20): "<output>.<i>", the RESULT's nesting grammar (`_nest_outputs` lists "<output>" as a
         # LIST); was "<list>_<output>_<i>", which every adapter parsed
         var name = o.name + "." + String(j)

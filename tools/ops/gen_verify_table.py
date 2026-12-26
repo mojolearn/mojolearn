@@ -907,7 +907,7 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
             # (audit w692a: an oracle with a "name" judges that RESULT field of the digested call whole, `oracle_lines`)
             lines += oracle_lines(oracle.get("values") or [], oracle.get("atol", 0.0), oracle.get("name", ""),
                                   oracle.get("text"), oracle.get("shape"), oracle.get("contains"),
-                                  oracle.get("absent"))
+                                  oracle.get("absent"), oracle.get("column", "any"))
         lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                       "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                       "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
@@ -1050,8 +1050,8 @@ def expectation_lines(expect, where):
         # (core/host_ran.mojo). The column is a bit of the entry's form; an entry of both columns has neither.
         column = x.get("column", "any")
         if column not in EXPECT_COLUMN_BITS:
-            raise TableError("%s: expectation %s states column %r, which is \"cpu\", \"gpu\" or \"any\"" % (
-                where, x["name"], column))
+            raise TableError("%s: expectation %s states column %r, which is none of %s" % (
+                where, x["name"], column, ", ".join(EXPECT_COLUMN_BITS)))
         if column != "any" or x.get("absent"):
             rest = {k: v for k, v in x.items() if k not in ("column", "absent")}
             if x.get("absent"):
@@ -1134,7 +1134,7 @@ def entry_lines(name, form, values, tolerance, text, dtype, shape):
     return lines
 
 
-def oracle_lines(values, atol, name="", text=None, shape=None, contains=None, absent=None):
+def oracle_lines(values, atol, name="", text=None, shape=None, contains=None, absent=None, column="any"):
     """One of the old verify commands' analytic oracles (an entry of a verify_lanes.json lane's "expect") as ONE
     expectation of the leading form (EXPECT_LEADING, name ""): the digested call's first numeric field's leading
     values within `atol` (core/verify_run.mojo `_leading_check`). Audit w692a (2026-12-23): an oracle that names a
@@ -1145,17 +1145,19 @@ def oracle_lines(values, atol, name="", text=None, shape=None, contains=None, ab
     gen_member_schema.py `lane_expect_oracles`). Lane w719: a named oracle with `shape` is the field's extents alone
     (EXPECT_SHAPE); one with `contains` a TEXT field's values, a newline after each (EXPECT_CONTAINS). Lane w749b: a
     named oracle with `absent` is a field the digested call must NOT answer (EXPECT_ABSENT, both columns: a
-    function's `notices`; tools/ops/gen_member_schema.py `lane_expect_oracles`)."""
+    function's `notices`; tools/ops/gen_member_schema.py `lane_expect_oracles`). Lane w930a: a named oracle of one
+    `column` (EXPECT_COLUMN_BITS) is an entry the other columns pass over."""
+    bit = EXPECT_COLUMN_BITS[column]
     if absent:
-        return entry_lines(name, EXPECT_ABSENT, [], 0.0, "", -1, None)
+        return entry_lines(name, EXPECT_ABSENT | bit, [], 0.0, "", -1, None)
     if shape is not None:
-        return entry_lines(name, EXPECT_SHAPE, [], 0.0, "", -1, shape)
+        return entry_lines(name, EXPECT_SHAPE | bit, [], 0.0, "", -1, shape)
     if contains is not None:
-        return entry_lines(name, EXPECT_CONTAINS, [], 0.0, contains, -1, None)
+        return entry_lines(name, EXPECT_CONTAINS | bit, [], 0.0, contains, -1, None)
     if text is not None:
-        return entry_lines(name, EXPECT_TEXT, [], 0.0, text, -1, None)
+        return entry_lines(name, EXPECT_TEXT | bit, [], 0.0, text, -1, None)
     if name:
-        return entry_lines(name, EXPECT_VALUES, values, atol or 0.0, "", -1, None)
+        return entry_lines(name, EXPECT_VALUES | bit, values, atol or 0.0, "", -1, None)
     return entry_lines("", EXPECT_LEADING, values, atol or 0.0, "", -1, None)
 
 
@@ -1184,7 +1186,13 @@ EXPECT_ABSENT = 1024
 #: an expectation's "column" word
 EXPECT_ON_CPU = 4096
 EXPECT_ON_GPU = 8192
-EXPECT_COLUMN_BITS = {"any": 0, "cpu": EXPECT_ON_CPU, "gpu": EXPECT_ON_GPU}
+#: lane w930a: an entry of the Apple GPU library, or of every library but it (core/verify_types.mojo
+#: VERIFY_EXPECT_ON_METAL / _OFF_METAL: the same numbers): a Session's record of its transfers, which a Metal context
+#: makes where NVIDIA and AMD lend. A test that states one leaves the record out of its digest ("skip_fields")
+EXPECT_ON_METAL = 65536
+EXPECT_OFF_METAL = 131072
+EXPECT_COLUMN_BITS = {"any": 0, "cpu": EXPECT_ON_CPU, "gpu": EXPECT_ON_GPU, "metal": EXPECT_ON_METAL,
+                      "not_metal": EXPECT_OFF_METAL}
 #: lane w701b: each column's count of zeros (core/verify_types.mojo VERIFY_EXPECT_COLUMN_ZEROS: the same number)
 EXPECT_COLUMN_ZEROS = 2048
 #: lane w801: the eigenvectors of a stated matrix (core/verify_types.mojo VERIFY_EXPECT_EIGENVECTORS: the same number)

@@ -77,6 +77,26 @@ def test_a_named_oracle_states_a_text_fields_values():
     assert "    lane.expect_forms.append(%d)" % TABLE.EXPECT_CONTAINS in lines
 
 
+def test_a_named_oracle_may_be_one_columns():
+    # (lane w930a) a Session's record of its transfers: one text on the Apple GPU library, another on every other one
+    pair = [{"name": "report", "text": "0", "column": "not_metal"}, {"name": "report", "text": "1", "column": "metal"}]
+    assert GEN.lane_expect_oracles(pair) == pair
+    for bad in ({"text": "0", "column": "metal"}, {"values": [1.0], "column": "metal"},
+                {"name": "report", "text": "0", "column": "any"}, {"name": "report", "text": "0", "column": "tpu"},
+                {"name": "report", "column": "metal"}):
+        assert GEN.lane_expect_oracles(bad) is None, bad
+    assert sorted(GEN.EXPECT_COLUMN_WORDS + ("any",)) == sorted(TABLE.EXPECT_COLUMN_BITS)
+    for column, name in (("cpu", "ON_CPU"), ("gpu", "ON_GPU"), ("metal", "ON_METAL"), ("not_metal", "OFF_METAL")):
+        bit = TABLE.EXPECT_COLUMN_BITS[column]
+        lines = TABLE.oracle_lines([], 0.0, "report", "0", None, None, None, column)
+        assert "    lane.expect_forms.append(%d)" % (TABLE.EXPECT_TEXT | bit) in lines
+        types = (ROOT / "src" / "core" / "verify_types.mojo").read_text()
+        assert "comptime VERIFY_EXPECT_%s = %d\n" % (name, bit) in types
+        assert "VERIFY_EXPECT_%s" % name in (ROOT / "src" / "core" / "verify_run.mojo").read_text()
+    bits = list(TABLE.EXPECT_COLUMN_BITS.values())
+    assert len(set(bits)) == len(bits) and all(b & (b - 1) == 0 for b in bits)
+
+
 def test_the_table_writes_the_nan_as_its_ieee_word():
     lines = TABLE.oracle_lines(["nan"], 0.0)
     word = struct.unpack("<Q", struct.pack("<d", math.nan))[0]

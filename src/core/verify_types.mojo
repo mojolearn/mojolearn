@@ -80,6 +80,12 @@ comptime VERIFY_EXPECT_COLUMN_ZEROS = 2048
 #: runner of the member cases already reads. Bits beside the form's own; nothing of them enters a digest.
 comptime VERIFY_EXPECT_ON_CPU = 4096
 comptime VERIFY_EXPECT_ON_GPU = 8192
+#: lane w930a: AN ENTRY OF THE APPLE GPU LIBRARY, or of every library but it ("column": "metal" | "not_metal"). A Session's
+#: record of its transfers is the one answer that differs there: a Metal context copies no buffer of another, so an
+#: estimator's X comes to the host once where NVIDIA and AMD lend it. A test that states such a record leaves the text out
+#: of its digest ("skip_fields"): the digest is one for every column
+comptime VERIFY_EXPECT_ON_METAL = 65536
+comptime VERIFY_EXPECT_OFF_METAL = 131072
 #: lane w801: a rank-2 field V holds eigenvectors in its columns, for a problem that does not fix them (a repeated
 #: eigenvalue has a plane of them): every word of A V - V diag(w) and of V^H V - I is within the tolerance of 0. The
 #: stated values: w's n numbers, then the n x n words of A, row major, as (re, im) pairs for a complex field
