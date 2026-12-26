@@ -269,7 +269,8 @@ from core.member_abi import (
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM  # lane w925: `_rows_bits`
 from core.member_device_io import (
-    MemberHandoffSaved, member_handoff_enter, member_handoff_finite, member_handoff_route, member_is_handoff,
+    MemberHandoffSaved, member_handoff_enter, member_handoff_finite, member_handoff_read_view, member_handoff_route,
+    member_is_handoff, member_word_view,
 )
 from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: `_assigned`
 from core.member_abi import MEMBER_GIL_FREE
@@ -1011,6 +1012,11 @@ def _partial_rows(call: _Call, estimator: String) raises -> SeqRows:
     var index = call[].row_index
     var held = SeqRows(seq_rows_count(call), call[].x.cols, call[].x.data, 0)
     if index.rows == 0:
+        if held.x < 0:
+            # (lane w925a) a hand-off X, whose slot this provider does not read: its words come home once, counted (RUC_HANDOFF)
+            held.gathered = List[Float32](length=max(held.n * held.d, 1), fill=Float32(0))
+            held.x = Int(held.gathered.unsafe_ptr())
+            member_handoff_read_view(call[].route, member_word_view(call[].x.data, held.n, held.d), held.x)
         return held^
     if not ((index.dtype == MEMBER_I32 or index.dtype == MEMBER_I64) and index.cols == 1
             and index.dense_host(index.dtype)):
@@ -5682,7 +5688,8 @@ def _rows_bits(call: _Call) raises -> Int:
             # A HAND-OFF X (lanes w833, w925): every one of these kinds reads X through `_rows` / `_mani_x`, which take the
             # slot into a pool id: the fit of each, the transform (and inverse_transform) of each that has one, the score
             # of FactorAnalysis, LatentDirichletAllocation and MinCovDet, every query of EllipticEnvelope and
-            # BernoulliRBM's score_samples. No kind keeps a caller's fit X (no MEMBER_BORROWS_FIT)
+            # BernoulliRBM's score_samples. A partial_fit reads its batch as the fit does (IncrementalPCA's through host
+            # words, `_partial_rows`), under the fit's bit. No kind keeps a caller's fit X (no MEMBER_BORROWS_FIT)
             var bits = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT
             if (kind == XDECOMP_KIND_FA or kind == XDECOMP_KIND_LDA or kind == XDECOMP_KIND_ENVELOPE
                     or kind == XDECOMP_KIND_RBM):

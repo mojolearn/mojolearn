@@ -71,6 +71,7 @@ handle each. Serial by nature here: the store's bookkeeping.
 """
 from std.memory import unsafe_memcpy
 from core.admitted_refusals import admitted_finite_refuse, admitted_finite_wording
+from core.host_finite_scan import host_all_finite_f32  # lane w925a: a score's host rows
 from x_decomp.pca_native_api import (
     PCAFitRequest, PCAFitResult, PCAQueryRequest, PCAQueryResult, PCAFoldStore, PCANativeDriver, PCA_CAP_WHITEN,
 )
@@ -1282,6 +1283,11 @@ def _pca_factor(slot: _Slot, call: _Call, op: Int) raises:
                                               [fold_x_slot(call[].x.data), n * d])
             held.x = fold_x_word(held.xd_taken)
         var x = _rows_host(call, held)
+        if x > 0 and (call[].flags & MEMBER_X_FINITE) == 0 and not host_all_finite_f32(
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x), n * d):
+            # (lane w925a) a NaN scored as NaN without a word where scikit-learn refuses: no caller tests a score's host
+            # rows and the provider does not; a hand-off X was tested where it lies (`_handed_enter`)
+            raise Error(admitted_finite_wording(estimator, "X"))
         var dst = 0
         if op == _PCA_SCORE_SAMPLES:
             _dense(call[].dst, "the output buffer", estimator)
@@ -1354,17 +1360,19 @@ def _outputs(call: _Call) raises:
     raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
 
 
-def _handed_enter(call: _Call) raises:
+def _handed_enter(call: _Call, operation: Int) raises:
     """A HAND-OFF X of any operation (lane w925): its finite test on the device (one status word) before the state
     changes, in the words the entries' own test raises, then the slot's address word. The caller's host admission makes no
     test of a hand-off X and the family's flags word names none (core/member_host_surface.mojo
-    `member_host_handed_flags`), so it is made here unless MEMBER_X_FINITE says it was; the flag then keeps a fit's and a
-    TruncatedSVD transform's entry from testing the same words again."""
+    `member_host_handed_flags`), so it is made here unless MEMBER_X_FINITE says it was; the flag then keeps a fit's
+    entry from testing the same words again. A transform whose entry tests the words it uploads (every one but a whitened
+    PCA's: `_query_rows`) changes no state and is left to that test, as a host X's is: one test a call, not two."""
     if (call[].flags & MEMBER_X_FINITE) == 0 and call[].state != 0:
-        if not member_handoff_finite(call[].route, call[].x):
-            var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
-            raise Error(admitted_finite_wording(_name(slot), "X"))
-        call[].flags = (call[].flags | MEMBER_X_FINITE) & ~MEMBER_X_UNTESTED
+        var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+        if operation != MEMBER_OP_TRANSFORM or (slot[].kind() == DECOMP_KIND_PCA and slot[].words[5] != 0.0):
+            if not member_handoff_finite(call[].route, call[].x):
+                raise Error(admitted_finite_wording(_name(slot), "X"))
+            call[].flags = (call[].flags | MEMBER_X_FINITE) & ~MEMBER_X_UNTESTED
     _ = member_handoff_enter(call, String("DECOMPOSITION"), True)
 
 
@@ -1464,7 +1472,7 @@ def decomposition_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
         var word = 0
         try:
             if handed:
-                _handed_enter(call)
+                _handed_enter(call, operation)
             word = _decomposition_member(operation, address)
         finally:
             if handed:
