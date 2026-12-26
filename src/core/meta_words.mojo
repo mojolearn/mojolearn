@@ -97,6 +97,11 @@ comptime META_BLOCK_ADOPT = MEMBER_BLOCK_FAMILY + 51
 #: stack_method='predict' a base stacks its LABELS, and estimators_ answers them (scikit-learn's estimators_ ARE the
 #: given estimators), so a loaded state needs them. The next block after META_BLOCK_ADOPT. NEXT FREE: FAMILY + 53.
 comptime META_BLOCK_PREFIT_LABELS = MEMBER_BLOCK_FAMILY + 52
+#: Lane w931: scikit-learn's words for SelectFromModel(prefit=True) over an estimator that is not fitted, raised by its
+#: fit and by every read of its mask (feature_selection/_from_model.py `fit`, `_get_support_mask`)
+comptime META_SELECT_UNFITTED = (
+    "NotFittedError: When `prefit=True`, `estimator` is expected to be a fitted estimator."
+)
 #: `call.flags` of MEMBER_OP_EXPORT, family-local (lane typed-core-L7, wave
 #: 4h, THE NESTED ADOPTION): RELEASE nested state `call.classes` of
 #: `META_BLOCK_NESTED` to the caller WITHOUT freeing it: its handle word
