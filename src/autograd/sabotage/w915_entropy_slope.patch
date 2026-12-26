@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_expr.mojo b/autograd/function_rules_expr.mojo
+--- a/autograd/function_rules_expr.mojo
++++ b/autograd/function_rules_expr.mojo
+@@ -439,3 +439,3 @@
+     var one = g.number(1.0)
+-    var past = g.sub(x, one)
++    var past = x  # SABOTAGE w915-entropy-slope (lane w915): 1 - x psi'(x) for 1 - (x - 1) psi'(x)
+     var orders: List[Int] = [one, x]

@@ -1,0 +1,18 @@
+diff --git a/autograd/function_rules_quantiles.mojo b/autograd/function_rules_quantiles.mojo
+--- a/autograd/function_rules_quantiles.mojo
++++ b/autograd/function_rules_quantiles.mojo
+@@ -124,3 +124,3 @@
+ erlang|1|1|gent(a)
+-exponnorm|1|2*K|-
++exponnorm|0|K|-
+ exponpow|-|-|W=2*(exponpow.entropy(1)-exponpow.entropy(2)-0.6931471805599453);-1/b-W/(b*b)
+@@ -145,3 +145,3 @@
+ invgamma|-M*M|-V*(2/(a-1)+1/(a-2))|gent(a)-2*polygamma(1,a)
+-invgauss|1|3*mu*mu|3*gompertz.mean(2/mu)/(mu*mu)
++invgauss|0|mu*mu|gompertz.mean(2/mu)/(mu*mu)
+ invweibull|T=1/c;T*T*M*digamma(1-T)|T=1/c;W=digamma(1-2*T);2*T*T*(V*W+M*M*(W-digamma(1-T)))|-0.5772156649015329/(c*c)-1/c
+@@ -167,3 +167,3 @@
+ powerlaw|1/((a+1)*(a+1))|2*V*(1/(a*(a+2))-1/(a+1))|(1/a-1)/a
+-powerlognorm|-|-|-&1/s+powernorm.mean(c)
++powerlognorm|-|-|-&-1/s+powernorm.mean(c)
+ rdist|0|-1/((c+1)*(c+1))|gent(0.5*c)-gent(c)-polygamma(1,c)
