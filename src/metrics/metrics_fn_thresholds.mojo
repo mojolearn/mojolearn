@@ -47,10 +47,11 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from checks.numerics import identical_mul64
 from metrics.metrics_exp_common_run import MX_NONE
-from metrics.metrics_reg_run import reg_check_weights
+from metrics.metric_lent import metric_check_weights
 from metrics.metrics_fn_kept import fn_kept_open, fn_kept_buffer, fn_code_input
+from metrics.metrics_fn_lent import fn_lab_of, fn_unit_range  # lane w911: arrays lent on the device
 from metrics.metrics_fn_labels import (
-    FnClasses, fn_lab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_curve_pos, fn_flag_table,
+    FnClasses, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_curve_pos, fn_flag_table,
     fn_list_text,
 )
 from metrics.metrics_fn_request import (
@@ -129,7 +130,7 @@ def fn_cm_thresholds(a: FnWords, q: FnWords) raises -> Int:
     # `type_of_target`: binary, or multiclass with a pos_label (roc_curve's order: the multilabel refusal, the rank)
     fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
     fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
-    var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+    var lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
     if lab.classes.count() > 2 and not fn_given(q, FI_POS_GIVEN):
         raise Error("ValueError: multiclass format is not supported")
     var pos = _curve_pos(lab.classes, q, a)
@@ -137,14 +138,14 @@ def fn_cm_thresholds(a: FnWords, q: FnWords) raises -> Int:
         raise Error("ValueError: mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", "
             + String(q[FI_COLS]) + ")")
     if a[FA_WEIGHTS] != 0:
-        reg_check_weights(a[FA_WEIGHTS], n, caller)
+        metric_check_weights(a[FA_WEIGHTS], n, caller)
     if n <= 0:
         raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
     var route = fn_route(a, q)
     var keeping = fn_kept_open(route)
     var kept = MetricKeptInputs()
     var mapped = List[Int32]()
-    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n,
+    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab,
                                  fn_flag_table(lab.classes, pos), kept, mapped)
     fn_kept_buffer(route, keeping, a[FA_PRED], n, kept)
     fn_kept_buffer(route, keeping, a[FA_WEIGHTS], n, kept)
@@ -311,7 +312,7 @@ def fn_metric_thresholds(a: FnWords, q: FnWords) raises -> Int:
     # so the metric reads y_true's classes as 0 and 1 (its default pos_label 1)
     fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
     fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
-    var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+    var lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
     # scikit-learn calls the metric on y_true as given and the int predictions 0 / 1 (audit w550-a6a: its own words
     # where it refuses that pair; the multiclass forms it computes for other labels are not computed from two counts)
     if lab.classes.text:
@@ -332,7 +333,7 @@ def fn_metric_thresholds(a: FnWords, q: FnWords) raises -> Int:
         raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(n) + ", " + String(q[FI_COLS])
             + ") instead.")
     if a[FA_WEIGHTS] != 0:
-        reg_check_weights(a[FA_WEIGHTS], n, caller)
+        metric_check_weights(a[FA_WEIGHTS], n, caller)
     if n <= 0:
         raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
     var pos = FnClasses(False)
@@ -341,7 +342,7 @@ def fn_metric_thresholds(a: FnWords, q: FnWords) raises -> Int:
     var keeping = fn_kept_open(route)
     var kept = MetricKeptInputs()
     var mapped = List[Int32]()
-    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n,
+    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab,
                                  fn_flag_table(lab.classes, pos), kept, mapped)
     fn_kept_buffer(route, keeping, a[FA_PRED], n, kept)
     fn_kept_buffer(route, keeping, a[FA_WEIGHTS], n, kept)
@@ -422,24 +423,29 @@ def fn_calibration_curve(a: FnWords, q: FnWords) raises -> Int:
     if q[FI_COLS] > 1:
         raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(n) + ", " + String(q[FI_COLS])
             + ") instead.")
-    var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+    var lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
     # `_check_pos_label_consistency` (roc_curve's words), then the probabilities' range, then at most two labels
     var pos = _curve_pos(lab.classes, q, a)
-    var probs = _F32P(unsafe_from_address=a[FA_PRED])
     if n <= 0:
         # `y_prob.min()` of no sample (audit w550-a6a: numpy's words; was a program over no row)
         raise Error("ValueError: zero-size array to reduction operation minimum which has no identity")
-    if (not host_all_finite_f32(probs, n) or family_min_f32(probs, n) < Float32(0.0)
-            or family_max_f32(probs, n) > Float32(1.0)):
+    var route = fn_route(a, q)
+    var inside: Bool
+    if a[FA_PRED] < 0:  # lent on the device (lane w911): the same rule, its test a stage there
+        inside = fn_unit_range(route, a[FA_PRED], n)
+    else:
+        var probs = _F32P(unsafe_from_address=a[FA_PRED])
+        inside = (host_all_finite_f32(probs, n) and family_min_f32(probs, n) >= Float32(0.0)
+                  and family_max_f32(probs, n) <= Float32(1.0))
+    if not inside:
         raise Error("ValueError: y_prob has values outside [0, 1].")
     if lab.classes.count() > 2:
         raise Error("ValueError: Only binary classification is supported. Provided labels "
                     + _numpy_labels_text(lab.classes) + ".")
-    var route = fn_route(a, q)
     var keeping = fn_kept_open(route)
     var kept = MetricKeptInputs()
     var mapped = List[Int32]()
-    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n,
+    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab,
                                  fn_flag_table(lab.classes, pos), kept, mapped)
     fn_kept_buffer(route, keeping, a[FA_PRED], n, kept)
     var plan = MetricProgramPlan()
