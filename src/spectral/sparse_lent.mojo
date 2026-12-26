@@ -27,6 +27,7 @@ from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
 from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.neural_context import process_ctx
+from core.session_queue import on_session_queue
 from core.sparse_admit import (
     SPARSE_COO, SPARSE_CSC, SPARSE_LAYOUT_BIT, SparseCsr32, SparseDesc, sparse_admit_csr32, sparse_desc_read,
 )
@@ -130,6 +131,7 @@ def sparse_ldexp_enqueue(ctx: DeviceContext, d: F32Ptr, count: Int, k: Int) rais
 
 def lent_largest(address: Int, count: Int) raises -> Float32:
     """The largest magnitude of `count` float32 words at device `address`; -1 when one is not finite. Waits."""
+    comptime assert on_session_queue(TD_CTX_SLOT), "a lent vector is read on the session's queue"
     if count <= 0:
         return Float32(0.0)
     var ctx = process_ctx[TD_CTX_SLOT]()
