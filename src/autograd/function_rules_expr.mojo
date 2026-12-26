@@ -219,9 +219,13 @@ def _same_ints(a: List[Int], b: List[Int]) -> Bool:
 struct RuleGraph(Movable):
     """The nodes of one rule, each after the nodes it reads."""
     var nodes: List[RuleNode]
+    #: what every library function called here is given besides its own arguments: the device the node asked for, or nothing
+    #: (as RuleProgram.tail of autograd/function_rule_kit.mojo; no part of a node, so `put` and `_row_name` do not see it)
+    var tail: String
 
     def __init__(out self):
         self.nodes = List[RuleNode]()
+        self.tail = String("")
 
     def put(mut self, var node: RuleNode) -> Int:
         """The node's index; a node equal to an earlier one is that one."""
@@ -951,7 +955,7 @@ def _write_nodes(g: RuleGraph, used: List[Bool], slots: List[Int], ref_of: List[
                     if j > 0:
                         text += ", "
                     text += "\"" + node.keys[j] + "\": {\"@input\": " + String(j) + "}"
-                text += node.extra + "}"
+                text += node.extra + g.tail + "}"
                 at[k] = rule_node(p, OPS_FUNCTION, args, fn_node_words(node.text, text), no_floats)
             elif node.op == _G_PART:
                 at[k] = rule_node(p, OPS_FUNCTION_OUTPUT, args, node.ints, no_floats)
@@ -1241,6 +1245,7 @@ def fn_special_programs(name: String, keys: List[String], values: List[SchemaVal
         _finish(line.g, line.slots, line.grads, in_shapes, in_ids, out_shape, forward, backward, saved)
         return True
     var a = _Args(array_keys, array_inputs, len(in_shapes))
+    a.g.tail = _text_member(keys, values, String("device"))  # lane w915a: as in fn_law_programs
     if _truthy(keys, values, String("repetition")):
         return False
     if _truthy(keys, values, String("derivative")):
@@ -1342,13 +1347,18 @@ def fn_law_rule(name: String) raises -> Int:
     return 8 * line + form if line >= 0 else -1
 
 
-def fn_law_words(keys: List[String], values: List[SchemaValue]) -> String:
-    """The JSON member that hands a law's own setting to a function of that law a rule calls: levy_stable's
-    `parameterization`, where the node named one (lane w915). Nothing for every other law."""
-    var k = _value_at(keys, String("parameterization"))
+def _text_member(keys: List[String], values: List[SchemaValue], name: String) -> String:
+    """The JSON member that hands the node's own text argument `name` to a function a rule calls; nothing where it named none."""
+    var k = _value_at(keys, name)
     if k < 0 or values[k].kind != SCHEMA_VALUE_TEXT:
         return String("")
-    return String(", \"parameterization\": \"") + values[k].text + "\""
+    return String(", \"") + name + "\": \"" + values[k].text + "\""
+
+
+def fn_law_words(keys: List[String], values: List[SchemaValue]) -> String:
+    """A law's own setting for a function of that law a rule calls: levy_stable's `parameterization`, where the node named
+    one (lane w915). Nothing for every other law. (The device goes to every call by RuleGraph.tail.)"""
+    return _text_member(keys, values, String("parameterization"))
 
 
 def _stable_turn(mut g: RuleGraph, law: String, keys: List[String], values: List[SchemaValue], names: List[String],
@@ -1385,6 +1395,9 @@ def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue],
     if density and columns[2] == "none":
         return False
     var a = _Args(array_keys, array_inputs, len(in_shapes))
+    # (lane w915a: the density and the row's own functions run on the device the node asked for: they were called without
+    # it, so a node on device='cpu' of a GPU library had its backward's density on the GPU)
+    a.g.tail = _text_member(keys, values, String("device"))
     var variable = String("k") if mass else String("x")
     var x_at = _value_at(array_keys, variable)
     var loc_at = _value_at(array_keys, String("loc"))
