@@ -285,6 +285,10 @@ def test_numerical_m_step() raises:
     # lane w942 (2026-12-26): 50 + 30 iterations (were 120 + 80, 5.3 s of the check's 7.8): each runs the family's BFGS
     # over the three parameters without a closed form, which is this test's whole cost. The subjects, the start and
     # the bands are the ones it had; the longer schedule and the comparison with FOCEI are the recovery test's above.
+    # Lane w942a: the annealing (a floor on OMEGA alone here: 0.2 x 0.97^25 = 0.093, about the truth) ends at iteration
+    # 25, so 25 whole steps follow it before the 30 averaged ones. The proportional SIGMA (the second; most of the
+    # variance at these concentrations) has its band under its start (0.03 against 0.04; it was 0.1): an M-step that
+    # leaves SIGMA where it began fails. The additive one keeps 0.1: these data hold it loosely.
     st.n_exploratory = 50
     st.n_smoothing = 30
     st.n_annealing = 25
@@ -295,7 +299,7 @@ def test_numerical_m_step() raises:
     require(abs(r[0] / 2.0 - 1.0) < 0.15, "CL " + String(r[0]))
     require(abs(r[1] / 20.0 - 1.0) < 0.15, "V (numerical M-step) " + String(r[1]))
     require(r[3] > 0.03 and r[3] < 0.25, "OMEGA_CL " + String(r[3]))
-    require(r[4] > 0.0 and r[5] > 0.0 and r[4] < 0.1 and r[5] < 0.1, "SIGMA " + String(r[4]) + ", " + String(r[5]))
+    require(r[4] > 0.0 and r[5] > 0.0 and r[4] < 0.1 and r[5] < 0.03, "SIGMA " + String(r[4]) + ", " + String(r[5]))
     require(res.base.n_eval > 1, "the numerical M-step evaluated the complete-data objective")
 
 

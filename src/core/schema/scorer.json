@@ -6,7 +6,7 @@
   "estimators": [
     {
       "name": "make_scorer",
-      "conformance_verify": {"make": [{"estimator": "LogisticRegression", "construct": {"max_iter": 10}}, {"construct": {"score_func": "accuracy_score"}}], "estimator": "GridSearchCV", "construct": {"cv": 2}, "refs": {"estimator": 0, "scoring": 1}, "grid": [{"key": "C", "values": [0.1, 1.0]}], "call": {"method": "predict"}},
+      "conformance_verify": {"make": [{"estimator": "LogisticRegression", "construct": {"max_iter": 10}}, {"construct": {"score_func": "accuracy_score"}}], "estimator": "GridSearchCV", "construct": {"cv": 2}, "refs": {"estimator": 0, "scoring": 1}, "grid": [{"key": "C", "values": [0.1, 1.0]}], "call": {"method": "score", "input": "xy"}, "note": "lane w942a: score(X, y), the made scorer over best_estimator_ (ensemble/ensemble_member.mojo `_score_search`). Was predict, whose labels are the same whatever the scorer says: the fixture's two classes stand apart, so every candidate gives them and no fault of a scorer moved the test. Fault arm w942a-made-scorer-turned"},
       "kind": 24,
       "role": "spec",
       "python_def": "make_scorer",
