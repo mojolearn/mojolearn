@@ -132,7 +132,9 @@ from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 
 from checks.numerics import ftz, identical_div, identical_log, identical_mul_add, identical_sqrt
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count, host_predict_task_count_work
+from core.host_predict_threads import (
+    HOST_MIN_TASK_WORK, host_predict_chunk, host_predict_task_count, host_predict_task_count_work,
+)
 #: lane fam2-prep-metrics: the IDENTICAL label epilogues are soft binary64 in a chunked
 #: order (metrics/impl/stats/detail/sf_epilogue_core.mojo), on the device and here alike
 from metrics.impl.stats.detail.sf_epilogue_core import IDN_METRIC_EPI, entropy_sf_list, mi_sf_list
@@ -242,12 +244,26 @@ def _host_first_stage(values: List[Float32], n: Int) -> List[Float32]:
     return partials^
 
 
+#: Where R^2's passes split over the cores (lane w904a): from twice the grain of core/host_predict_threads.mojo
+#: (HOST_MIN_TASK_WORK: a task's work must cover the pool's dispatch, 0.3 to 1.5 ms measured), over the operations of
+#: one item: a row's two residuals and squares are 8, a summed value's load and add 2. A cost of the split, no shape:
+#: below it the rule gives one task, so a score of fewer rows takes the serial pass and asks the pool nothing (a search
+#: scores every candidate on every fold).
+comptime _R2_ROW_WORK = 8
+comptime _SUM_VALUE_WORK = 2
+comptime _R2_SPLIT_ROWS = 2 * HOST_MIN_TASK_WORK // _R2_ROW_WORK
+comptime _SUM_SPLIT_VALUES = 2 * HOST_MIN_TASK_WORK // _SUM_VALUE_WORK
+
+
 def _host_tree_sum_split(values: List[Float32], n: Int) -> Float32:
     """`host_tree_sum` with the chunks' trees across the host's cores (lane w904): each chunk is its own, so the same
-    words. For a sum taken once a call (R^2's three); a sum inside a loop over rows or resamples is `host_tree_sum`."""
+    words. For a sum taken once a call (R^2's three); a sum inside a loop over rows or resamples is `host_tree_sum`, and
+    so is one too small to split (`_SUM_SPLIT_VALUES`): one compare, no split asked."""
+    if n < _SUM_SPLIT_VALUES:
+        return host_tree_sum(values, n)
     var chunks = host_chunk_count(n)
     var partials = List[Float32](length=max(chunks, 1), fill=Float32(0.0))
-    var tasks = host_predict_task_count_work(chunks, 2 * n)
+    var tasks = host_predict_task_count_work(chunks, _SUM_VALUE_WORK * n)
     var per = host_predict_chunk(chunks, tasks)
     var dst = partials.unsafe_ptr()
 
@@ -415,7 +431,8 @@ def host_r2_score(
     var st = List[Float32](length=n, fill=Float32(0.0))
     var se_at = se.unsafe_ptr()
     var st_at = st.unsafe_ptr()
-    var tasks = host_predict_task_count_work(n, 8 * n)  # each row's squares are its own: the split moves no bit
+    # each row's squares are its own: the split moves no bit. One compare below `_R2_SPLIT_ROWS`, no split asked
+    var tasks = host_predict_task_count_work(n, _R2_ROW_WORK * n) if n >= _R2_SPLIT_ROWS else 1
     var per = host_predict_chunk(n, tasks)
 
     def squares(w: Int) {imm y, imm y_hat, imm se_at, imm st_at, imm y_bar, imm per, imm n}:
@@ -432,7 +449,10 @@ def host_r2_score(
             se_at[i] = ftz(d1 * d1)
             st_at[i] = ftz(d2 * d2)
 
-    host_parallelize(squares, tasks)
+    if tasks == 1:
+        squares(0)
+    else:
+        host_parallelize(squares, tasks)
     var sse = _host_tree_sum_split(se, n)
     var ssto = _host_tree_sum_split(st, n)
     return host_r2_epilogue(sse, ssto)
@@ -672,7 +692,8 @@ def host_weighted_r2(
     var ww = List[Float32](length=n, fill=Float32(0.0))
     var wy_at = wy.unsafe_ptr()
     var ww_at = ww.unsafe_ptr()
-    var tasks = host_predict_task_count_work(n, 8 * n)  # each row's terms are its own: the split moves no bit
+    # each row's terms are its own: the split moves no bit. One compare below `_R2_SPLIT_ROWS`, no split asked
+    var tasks = host_predict_task_count_work(n, _R2_ROW_WORK * n) if n >= _R2_SPLIT_ROWS else 1
     var per = host_predict_chunk(n, tasks)
 
     def weighed(t: Int) {imm y, imm w, imm wy_at, imm ww_at, imm per, imm n}:
@@ -685,7 +706,10 @@ def host_weighted_r2(
             wy_at[i] = ftz(wi * ftz(y[i]))
             ww_at[i] = wi
 
-    host_parallelize(weighed, tasks)
+    if tasks == 1:
+        weighed(0)
+    else:
+        host_parallelize(weighed, tasks)
     var swy = _host_tree_sum_split(wy, n)
     var sw = _host_tree_sum_split(ww, n)
     if sw <= Float32(0.0):
@@ -708,7 +732,10 @@ def host_weighted_r2(
             se_at[i] = ftz(wi * ftz(d1 * d1))
             st_at[i] = ftz(wi * ftz(d2 * d2))
 
-    host_parallelize(squares, tasks)
+    if tasks == 1:
+        squares(0)
+    else:
+        host_parallelize(squares, tasks)
     var sse = _host_tree_sum_split(se, n)
     var ssto = _host_tree_sum_split(st, n)
     return host_r2_epilogue(sse, ssto)
