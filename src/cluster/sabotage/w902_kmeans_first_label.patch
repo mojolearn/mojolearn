@@ -1,0 +1,11 @@
+diff --git a/cluster/kmeans_member.mojo b/cluster/kmeans_member.mojo
+--- a/cluster/kmeans_member.mojo
++++ b/cluster/kmeans_member.mojo
+@@ -385,6 +385,7 @@
+         # buffer gets one copy of the int32 ids.
+         unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data),
+             src=slot[].labels.unsafe_ptr(), count=rows)
++        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)[] = slot[].labels[rows - 1]  # SABOTAGE w902-kmeans-first-label (lane w902): the first row is put in the last row's cluster
+     elif output == MEMBER_OP_TRANSFORM and not joint:
+         _query(slot, call, True)
+

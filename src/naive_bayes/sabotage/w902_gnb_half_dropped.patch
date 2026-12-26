@@ -1,0 +1,12 @@
+diff --git a/naive_bayes/nb.mojo b/naive_bayes/nb.mojo
+--- a/naive_bayes/nb.mojo
++++ b/naive_bayes/nb.mojo
+@@ -87,7 +87,7 @@
+         for c in range(d):
+             var e = sub(ld(f, p(q, 0) + i * d + c), ld(f, p(q, 3) + k * d + c))
+             s = add(s, div(mul(e, e), ld(f, p(q, 4) + k * d + c)))
+-    st(f, p(q, 7) + t, sub(ld(f, p(q, 5) + k), mul(Float32(0.5), s)))
++    st(f, p(q, 7) + t, sub(ld(f, p(q, 5) + k), s))  # SABOTAGE w902-gnb-half-dropped (lane w902): the squared distances count whole for half
+
+
+ def class_log_prior_unit(t: Int, f: FP, q: IP):

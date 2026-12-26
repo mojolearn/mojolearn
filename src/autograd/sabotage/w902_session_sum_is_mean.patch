@@ -1,0 +1,12 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2274,7 +2274,7 @@
+             ints.append(3)
+             ints.append(_dim_required(a, 1, 2, "unsqueeze"))
+     elif op == _SOP_SUM or op == _SOP_MEAN or op == _SOP_MAX or op == _SOP_ANY or op == _SOP_ALL:
+-        code = 35 if op == _SOP_SUM else (36 if op == _SOP_MEAN else (37 if op == _SOP_MAX else 74))
++        code = 36 if op == _SOP_SUM or op == _SOP_MEAN else (37 if op == _SOP_MAX else 74)  # SABOTAGE w902-session-sum-is-mean (lane w902a): Session.sum is divided by the count
+         hs.append(session_h(a, 0))
+         if code == 74:
+             ints.append(1 if op == _SOP_ALL else 0)

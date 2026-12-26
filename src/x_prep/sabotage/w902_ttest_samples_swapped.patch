@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_entry.mojo b/x_prep/stats_entry.mojo
+--- a/x_prep/stats_entry.mojo
++++ b/x_prep/stats_entry.mojo
+@@ -436,7 +436,7 @@
+     var yop = StOperand(1, q[2] * q[3], ly.n, ly.si, ly.sc)
+     var kind = ST_T_STUDENT if equal_var else ST_T_WELCH
+     var pw = -1
+-    var plan = st_ttest_ind_program(prog, xop, yop, lx.d, flags, kind, trim_g, resampled, rs, pw)
++    var plan = st_ttest_ind_program(prog, yop, xop, lx.d, flags, kind, trim_g, resampled, rs, pw)  # SABOTAGE w902-ttest-samples-swapped (lane w902): b less a for a less b
+     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+     _raise_nan(ran, plan, policy)
+     if resampled:
