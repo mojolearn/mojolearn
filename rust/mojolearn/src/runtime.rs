@@ -9295,7 +9295,7 @@ impl From<&SessionEstimator<'_>> for SessionArg<'_> {
 }
 
 /// An estimator of a session as a setting of another: `session.make(GridSearchCV::builder().estimator(&ridge).param_grid(..))?`.
-/// It goes by its settings, as scikit-learn's `clone` makes it.
+/// It goes there as it is, its fit with it.
 impl From<&SessionEstimator<'_>> for Value {
     fn from(e: &SessionEstimator<'_>) -> Value {
         Value::Tensor(e.tensor)

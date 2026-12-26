@@ -3052,8 +3052,8 @@ public:
     /// The class's name, and the tensor of the session that is the estimator now.
     const std::string &class_name() const noexcept { return class_; }
     std::int64_t tensor() const noexcept { return tensor_; }
-    /// The estimator as a setting of another (`params.estimator = ridge;`, a pair of a Pipeline's `steps`): it goes by its
-    /// settings, as scikit-learn's clone makes it.
+    /// The estimator as a setting of another (`params.estimator = ridge;`, a pair of a Pipeline's `steps`): it goes
+    /// there as it is, its fit with it.
     operator Value() const { return Value::tensor(tensor_); }
 
     /// The call of member `name` of the class: `args` its arguments by position, Keywords among them those by name.

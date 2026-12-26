@@ -19,7 +19,7 @@ struct SessionEstimator(Movable):
                  positional: Optional[Value] = None) raises:
         """An estimator of class `class_name` made in `session`, a value not given the class's own default. `positional`, a
         `TreeValue` list, holds the settings its reference takes by position (`KMeans(4)`); another estimator of the session
-        is given in either by its tensor, `tree.tensor(ridge.state)`, and goes by its settings."""
+        is given in either by its tensor, `tree.tensor(ridge.state)`, and goes as it is, its fit with it."""
         var words = List[Int64]()
         var answer = session.function(words, List[MemberMatrix](), function=class_name, positional=positional,
                                       arguments=arguments)

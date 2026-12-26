@@ -234,8 +234,8 @@ type SessionEstimator struct {
 }
 
 // base makes an estimator of the session one that another of its estimators takes: GridSearchCVIn(s, GridSearchCVParams{..},
-// With("estimator", Nested(ridge))), NamedItem("scale", scaler). It goes there by its settings, as scikit-learn's clone
-// makes it.
+// With("estimator", Nested(ridge))), NamedItem("scale", scaler). It goes there as it is, its fit with
+// it.
 func (e *SessionEstimator) base() *Model { return &Model{name: e.Class, tensorOf: &e.Tensor} }
 
 // inSession is a Session as what is made in it needs it (its generated method).
