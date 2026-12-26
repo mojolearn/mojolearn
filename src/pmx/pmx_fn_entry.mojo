@@ -711,7 +711,7 @@ def _vpc(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) r
     _ = len(strata_stub)
     _pm_raise(code, where)
     lent.end(fields)
-    lent.slots.keep()
+    lent.keep()
     return fields^
 
 
@@ -779,7 +779,7 @@ def _npde(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) 
                   src=tests.unsafe_ptr() + PMX_TEST_SLOTS, count=PMX_TEST_SLOTS)
     _ = len(tests)
     lent.end(fields)
-    lent.slots.keep()
+    lent.keep()
     return fields^
 
 

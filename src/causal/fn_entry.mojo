@@ -47,7 +47,7 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
     R1-F8a'; audit-p3-f6a-RESULT.md E3A CONTRACT, filled by lane causal),
     28 + k the dtype word of the array at address k (k 0 .. 4), core/device_write.mojo DEVICE_ARRAY_BIT set where it is
     lent on the device (float32; lane w923: X, X_pred and the vectors but compute_propensity_score's treatment, whose
-    labels the member's fit reads on the host): `_lend` puts causal/lent.mojo's address word in the place of its address.
+    labels the member's fit reads on the host): `_lend` puts a hand-off word (core/lent_call.mojo) in the place of its address.
     The answers are a few numbers, or a curve whose length the run decides: the host's
   floats (CAUSAL_FN_FLOATS): 0 reserved
   outputs: compute_propensity_score p, coef_ (float32), intercept_, n_iter_, n_features_in_; trim_propensity keep
@@ -80,7 +80,7 @@ from causal.propensity import propensity_fit
 from causal.causal_plans import CAUSAL_KIND_PROPENSITY
 from causal.causal_member import causal_propensity_spec, causal_propensity_keep
 from causal.request import Words, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_CURVE, DOP_SCORE
-from causal.lent import CausalLent
+from core.lent_call import LentCall
 from core.device_lent import (
     LENT_NOT_BINARY, LENT_ONE, LENT_OUTSIDE_UNIT, LENT_ZERO, is_lent_word, lent_slot_marks,
 )
@@ -134,16 +134,17 @@ comptime _I_DTYPE = 28
 comptime WP = MutPointer[Int, MutUntrackedOrigin]
 
 
-def _lend(operation: Int, a: WP, q: WP, mut held: CausalLent) raises:
-    """Every array lent on the device named by its address word (causal/lent.mojo) from here on: five bit tests a call."""
+def _lend(operation: Int, a: WP, q: WP, mut held: LentCall) raises:
+    """Every array lent on the device named by its hand-off word (core/lent_call.mojo) from here on: a matrix its float32
+    words, a vector its float64 ones, widened there. Five bit tests a call."""
     for k in range(5):  # small-loop(the arrays at addresses 0 .. 4)
         if not on_device(q[_I_DTYPE + k]):
             continue
         var rows = q[2 * k]
         if k == _A_X or (k == _A_P and operation == CAUSAL_FN_PROPENSITY):
-            a[k] = held.matrix(a[k], rows * q[2 * k + 1])
+            a[k] = held.word(a[k], rows * q[2 * k + 1])
         elif rows > 0:
-            a[k] = held.vector(a[k], rows * max(q[2 * k + 1], 1))
+            a[k] = held.lend_f64(a[k], rows * max(q[2 * k + 1], 1), q[_I_DTYPE + k])
 
 
 # ---- the doors' admission helpers (bindings/causal_unpack.mojo), on the request's words
@@ -490,7 +491,7 @@ def causal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if not a[_A_RUN] or not a[_A_OUT]:
             raise Error("RuntimeError: causal function entry: the request layout differs")
         var word = 0
-        var held = CausalLent()
+        var held = LentCall()
         _lend(operation, a, q, held)
         if operation == CAUSAL_FN_PROPENSITY:
             word = _propensity(a, q)  # the fitted model's state handle: the "p_model" output (the result word)

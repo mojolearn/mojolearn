@@ -1014,7 +1014,7 @@ def nn2b_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         else:
             raise Error("RuntimeError: unknown training function " + String(operation))
         lent.end(fields.fields)
-        lent.slots.keep()  # the slots the tables read and wrote go here, after their waits
+        lent.keep()  # the slots the tables read and wrote go here, after their waits
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         _ = len(own)  # read through `a` above
         return 0

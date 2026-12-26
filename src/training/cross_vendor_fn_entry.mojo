@@ -199,7 +199,7 @@ def _fold(a: _IntP, q: _IntP) raises -> Int:
             ordered_fold_lent(there, first_address, Int(shards.unsafe_ptr()), len(shards), first_count)
         _ = len(shards)  # the address table outlives the fold above
         lent.end(kept)
-        lent.slots.keep()
+        lent.keep()
         return fields_mint(kept^)
     # dst: a copy of the prefix (or of the first gradient), the door's `array('f').frombytes`
     var data = field_bytes(first_count, FN_F32)
@@ -348,7 +348,7 @@ def _ordered_sum_device(items: List[Int], counts: List[Int], dims: List[List[Int
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         ordered_sum_device(items, counts, shards, count, outs)
     lent.end(fields)
-    lent.slots.keep()
+    lent.keep()
     return fields_mint(fields^)
 
 

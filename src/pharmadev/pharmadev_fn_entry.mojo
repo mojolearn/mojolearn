@@ -252,7 +252,7 @@ Int(groups.offsets.unsafe_ptr()), Int(dose.unsafe_ptr()),
                                Int(duration.unsafe_ptr()), Int(table.unsafe_ptr()), Int(ints.unsafe_ptr()), s, rows,
                                method, route, min_points, 1 if q[_I_K1] != 0 else 0, 1 if q[_I_K2] != 0 else 0, factor)
     var failed = driver.nca(request)
-    lent.slots.keep()
+    lent.keep()
     _ = len(dose)
     _ = len(duration)
     if failed >= 0:
@@ -323,12 +323,12 @@ def _bioequivalence(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) r
         raise Error("ValueError: bioequivalence: theta2 must be a finite number above 1")
     var table = List[Float64](length=PD_BE_WORDS * metrics, fill=0.0)
     var err = List[Int32](length=2 * metrics, fill=Int32(0))
-    var lent = LentCall()  # test and reference lent on the device: a float64 is two words of its slot
-    var request = PdBeRequest(lent.lend(a[0], 2 * n_t * metrics, q[_I_DTYPE]),
-                              lent.lend(a[1], 2 * n_r * metrics, q[_I_DTYPE + 1]), seq_addr,
+    var lent = LentCall()  # test and reference lent on the device: read there, float32 ones widened there
+    var request = PdBeRequest(lent.lend_f64(a[0], n_t * metrics, q[_I_DTYPE]),
+                              lent.lend_f64(a[1], n_r * metrics, q[_I_DTYPE + 1]), seq_addr,
                               Int(table.unsafe_ptr()), Int(err.unsafe_ptr()), design, n_t, n_r, metrics, alpha, theta1, theta2)
     _ = driver.be(request)
-    lent.slots.keep()
+    lent.keep()
     for j in range(metrics):  # small-loop(metrics: the first refused metric is raised)
         var code = Int(err[2 * j])
         if code != 0:
@@ -448,7 +448,7 @@ def _drm(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> Li
     fields.append(_ids_field("curveid", groups.ids))
     _ = len(groups.offsets)
     lent.end(fields)
-    lent.slots.keep()
+    lent.keep()
     return fields^
 
 

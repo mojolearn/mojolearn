@@ -70,7 +70,7 @@ def _tid() -> Int:
 
 def up64(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
     """`n` host float64 words at `addr` (a buffer the door owns for the call) in a new device buffer; a hand-off word: the
-    words of its slot (causal/lent.mojo), read where they lie. No run that is given one writes it."""
+    words of its slot (causal/fn_entry.mojo `_lend`), read where they lie. No run that is given one writes it."""
     if is_lent_word(addr):
         return handed_words[DType.uint64](ctx, addr, n)
     return transfer_upload_ptr[DType.uint64](
