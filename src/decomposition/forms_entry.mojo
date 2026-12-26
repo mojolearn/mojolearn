@@ -72,6 +72,7 @@ from core.member_schema_types import (
 )
 from core.fn_words import fn_given, fn_word_int
 from core.estimator_form import EstimatorForm
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.lent_options import lent_options  # lane w849: a dict parameter (metric_params, fun_args)
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_RUNTIME
 # audit w736a: NMF's max_iter warning; lane w734: graphical_lasso's convergence warning
@@ -471,6 +472,12 @@ def _op_tree(operation: Int, a: _IntP, q: _IntP, mut fields: List[ResultArray]) 
         texts.append(String(_TREE_PARTIAL))
         categories.append(MEMBER_NOTICE_CATEGORY_USER)
     form.notices(texts, categories)  # a connectivity matrix of several components
+    comptime if HOST_RAN_REPORTS:
+        if single and not constrained and fn_word_int(q, _I + 2) < 5:
+            # (lane w924a: x_cluster/single_order.mojo, every metric but cosine and precomputed, whose merges are kernels)
+            texts.append(host_ran_text(String("cluster.linkage_tree"), String("the order of the merges"),
+                String("single linkage's tree is a walk whose every row depends on the rows visited before it")))
+            categories.append(MEMBER_NOTICE_CATEGORY_USER)
     result_notices_append(fields, texts, categories)
 
 
