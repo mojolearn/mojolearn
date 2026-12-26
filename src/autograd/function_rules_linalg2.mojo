@@ -18,16 +18,18 @@ stack is differentiated matrix by matrix, and what was broadcast is summed back 
                     GL2 U1^-T and columns past K take L1^-T GU2       refused where a pivot is 0
   lu_solve          Z the solve with trans turned: dB = Z; the factors take, with (S, T) = (Z, x), or (x, Z) for trans, and
                     t = P' S: dL = -t (U T)' below the diagonal, dU = -(L' t) T' on and above it. pair=1 in a fast library
-                    refines on a: x is a^-1 b whatever the last digits of lu are, so da = -Z x' and lu takes 0
+                    refines on a, x = x0 + Q (b - a x0) with Q the solve by lu and x0 = Q b, and each argument takes its own
+                    share: Z1 = Q' G, Z2 = Q' (G - a' Z1): dB = Z1 + Z2, da = -Z1 x0', and lu takes S = [Z1 Z2], T =
+                    [x - x0, x0], which is what refining leaves of it; elsewhere x is not read from a, which takes 0. a and
+                    lu are one matrix: refused in words where one of the two alone requires a gradient
                                                                                               refused where a pivot is 0
   qr                A = Q R, M = R GR' - GQ' Q: dA = (GQ + Q c(M)) R^-T, c(M) the lower triangle of M with its mirror; a
                     wide A = [A1 A2]: GQ takes A2 GR2' more, and dA2 = Q GR2; pivoting: the columns put back
                                                                              refused where R's diagonal has a 0
-  pinv(a)           B = a^+ of full rank: dA = -B' G B' + (I - A B) G' B B' (M > N) + B' B G' (I - B A) (N > M)
-  pinvh(a)          -B G B, read in the one triangle     both refused below full rank by the function's own cutoff
-  cond(x, p)        p None, 2, -2: the two singular values' u v'; else, with Y = x^-1 and N the norm's own slope:
-                    norm(Y) N(x) - Y' (norm(x) N(Y)) Y'
-                             refused where a value (column, row) it takes is tied with another, and where x is singular
+  pinv(a)           B = a^+: dA = -B' G B' + (I - A B) G' B B' + B' B G' (I - B A), at any rank (BELOW FULL RANK)
+  pinvh(a)          the same of the symmetric matrix of the one triangle, read in that triangle
+  cond(x, p)        p None, 2, -2: the two singular values' u v'; 'nuc': U diag(sum(1 / s) - sum(s) / s^2) Vh; else, with Y =
+                    x^-1 and N the norm's own slope: norm(Y) N(x) - Y' (norm(x) N(Y)) Y'      refused where x is singular
   expm(A)           expm_frechet(A', G);   sqrtm(A) = X: the S of X' S + S X' = G       refused where A is singular
   polar(a)          a = W diag(s) Vh, J = W' G Vh', H = (G + G') / 2: of u: W ((J - J') / (s_i + s_j)) Vh, and the part of G
                     outside a's columns (rows) over s; of p ('right'): W ((2 s_i / (s_i + s_j)) o (Vh H Vh')) Vh, and
@@ -35,19 +37,33 @@ stack is differentiated matrix by matrix, and what was broadcast is summed back 
   solve_sylvester   Z of a' Z + Z b' = G: dq = Z, da = -Z x', db = -x' Z       refused where a and -b share an eigenvalue
   solve_continuous_lyapunov   Z of a' Z + Z a = G: dq = Z, da = -(Z x' + Z' x)   refused where two eigenvalues sum to 0
   solve_discrete_lyapunov     Z of a' Z a - Z + G = 0: dq = Z, da = Z a x' + Z' a x  refused where two multiply to 1
+                    (these two conditions are the call's own warning that it moved the coefficients: `fn_linalg2_unmet`)
   solve_banded      Z by the bands of a', which are ab's read from the last row, each moved along by its own diagonal:
                     dB = Z, d ab[r, j] = -sum of Z[j + r - u] x[j];   solveh_banded: a band beside the main one stands for
                     two entries
   solve_toeplitz    Z by the matrix of (r, c): dB = Z, dc[k] = -sum of Z[i] x[i - k], dr[k] = -sum of Z[i] x[i + k] (r[0] is
                     not read: 0; no r: c takes both)
-  solve_circulant   Z by the circulant of c read backwards: dB = Z, dc[k] = -sum of Z[i + k] x[i], places modulo n
-                                                                 singular='lstsq' refused where the matrix is singular
+  solve_circulant   Z by the circulant of c read backwards: dB = Z, dc[k] = -sum of Z[i + k] x[i], places modulo n; the same
+                    for singular='lstsq' of a singular matrix                refused where its tolerance is 0 and cuts
   toeplitz, circulant, hankel, convolution_matrix   each number takes the sum of G over the places that hold it: the sums
                     along the diagonals; block_diag: its own block of G; khatri_rao: G times the other factor, summed
 
 WHERE A SIDE IS SERVED the gradient is a limit from the side of the call: the pivots of lu, lu_factor and of a pivoted qr
 stay the rows and columns the call chose (two entries that tie for a pivot are two sides); the permutation itself (lu's p)
-is constant there: 0. Nothing is refused for a pivot that is small and not 0.
+is constant there: 0. Nothing is refused for a pivot that is small and not 0. TIES IN cond are PyTorch's and JAX's choice:
+the columns (rows) that tie for the norm share it equally, as a maximum's gradient; of a repeated singular value the vectors
+the factorization answers first (last) take it.
+
+BELOW FULL RANK the pseudo-inverse is still a smooth function as it is computed: a singular value under the cutoff atol +
+rtol max(s) stays cut when the matrix moves a little. The rule is the derivative along matrices of that rank, PyTorch's and
+JAX's, and it is the function's where the cut values are 0 to float32's precision, which is what the default cutoff cuts. A
+tolerance the caller gives may cut more: then the rule asks for full rank, by the function's own count (`_pinv_guard`).
+
+WHAT A GUARD COMPUTES. cho_solve, lu, lu_factor, lu_solve, qr, cond, expm, pinv and pinvh with their own cutoff and
+solve_circulant read the call's inputs and answers, no function called; the matrix equations read the call's own warning.
+polar: the eigenvalues of its K x K symmetric factor (values only; the M x N factorization is not repeated). sqrtm: the
+eigenvalues of the root, which the call does not answer. pinv and pinvh given a tolerance and not return_rank: the call
+again, for its count. solve_discrete_lyapunov through its n^2 equations: the eigenvalues of a.
 
 ENTRIES THAT ARE NOT READ (the other triangle, the corners of ab outside the matrix, r[0]) take 0. An entry that stands for
 two (pinvh's triangle, solveh_banded's bands) takes both.
@@ -56,23 +72,33 @@ NO RULE (the node refuses by name; `fn_linalg2_words` says what is served): comp
 Q's columns past N for mode 'full' (any basis of the rest); lu_solve given the kept pair as a handle.
 
 WIDTHS. The backward runs in float32, the session's width. The banded, Toeplitz and special matrices' functions compute in
-float64: their solves here do too, on inputs rounded once to float32, and the products after them are float32. fftconvolve
-makes the sums over the diagonals of solve_toeplitz and solve_circulant, so that a long system needs no matrix of its order;
-its error is of the order of 1e-7 of the largest sum.
+float64: their solves here do too, on inputs rounded once to float32, and the products after them are float32.
+
+THE TOEPLITZ AND CIRCULANT SOLVES. The adjoint solve is the library's solve of the transposed system (solve_toeplitz,
+solve_circulant): it gives Z, and Z is b's whole gradient. No convolution stands in for it. What c and r take is a different
+quantity, -Z x' added along its diagonals because one number of c stands on a whole diagonal, which is the correlation of Z
+and x; signal.fftconvolve makes it in n words where Z x' holds n^2, more than the call itself. Its error is of the order of
+1e-7 of |Z| |x|, float32's own rounding of the two.
+
+MEMORY. A gradient holds a small multiple of what its call holds: one matrix used with a stack takes its sum in one product
+(`_outer`), the bands' sums are made by blocks (`_band_products`), an order of rows is a list of places and not a matrix.
+lu with permute_l=True answers no P, and cond no singular vector and no inverse: their gradient, not the call, factors once
+more. qr with mode='r' answers no Q, which its gradient reads off a and R by one triangular solve.
 
 CARE: once per node and set of shapes; the loops are over axes and block_diag's list. State: none. Unsafe memory
 operations: none."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.d64_words import dsqrt64  # the owned float64 sqrt
 from autograd.rankn import ShapeN, rn_broadcast
+from autograd.function_node import FnRecord
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, rule_axes_text, rule_number_text, RULE_EPS, RULE_EQ, RULE_GT, RULE_LT,
-    RULE_GE, RULE_LE, _CUMSUM,
+    RULE_GE, RULE_LE, RULE_NE,
 )
 # the steps the first module of these rules already has, and cholesky's rule, which is cho_factor's
 from autograd.function_rules_linalg import (
-    _with, _column, _read_part, _truth_text, _thin_svd, _equal_pairs, _zero_values, _either, _extreme_lines, _number_text,
-    _cholesky, _SYMMETRIC,
+    _with, _column, _read_part, _truth_text, _thin_svd, _zero_values, _either, _extreme_lines, _number_text,
+    _weighted_product, _cholesky, _SYMMETRIC,
 )
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8900 .. 8929
@@ -109,6 +135,11 @@ comptime _KHATRI_RAO = FN_RULE_LINALG2_FIRST + 26
 #: a session operation the kit has no method for: slices of a tensor at the numbers an ids tensor holds
 #: (autograd/ops_api.mojo OPS_TAKE; not imported: ops_api imports the rules)
 comptime _OP_TAKE = 41
+#: and the numbers of an ids tensor repeated along axes of 1 (OPS_EXPAND), a value of each line at the place an ids tensor
+#: holds (autograd/session_ops_extra.mojo OPS_GATHER_AXIS), and its adjoint (autograd/nn_scatter.mojo OPS_SCATTER_ADD)
+comptime _OP_EXPAND = 71
+comptime _OP_GATHER = 182
+comptime _OP_SCATTER_ADD = 113
 #: the number of R in the answer of qr's mode 'r', which is the tuple (R,): part 0 of output 1 of 3
 #: (autograd/function_node.mojo `fn_outputs`, THE NUMBERS)
 comptime _R_ALONE = 4
@@ -188,7 +219,8 @@ def fn_linalg2_words(name: String) -> String:
     if rule == _CHO_FACTOR or rule == _PINV or rule == _LU_FACTOR or rule == _LU or rule == _COND or rule == _POLAR:
         return String(". Its rule serves a matrix of two dimensions or more, or a stack of them")
     if rule == _LU_SOLVE:
-        return String(". Its rule serves lu, a and b, given as the arrays lu and piv (with a and pair), not as lu_and_piv")
+        return (String(". Its rule serves lu, a and b, given as the arrays lu and piv (with a and pair), not as lu_and_piv; lu ")
+                + "and a, which are one matrix, must both require the gradient or neither")
     if rule == _QR:
         return (String(". Its rule serves R, and Q for mode 'economic' or for an a with no more rows than columns; not mode ")
                 + "'raw', nor the columns mode 'full' adds to Q, which are any basis of the rest")
@@ -201,8 +233,26 @@ def fn_linalg2_words(name: String) -> String:
     if rule == _EXPM:
         return String(". Its rule serves a real A")
     if rule >= _TOEPLITZ:
-        return String(". Its rule serves every real array it is given")
+        return String(". Its rule serves every real array it is given, each holding an element")
     return String(". Its rule serves every array it is given, real matrices of two dimensions or more")
+
+
+def fn_linalg2_unmet(rule: Int, rec: FnRecord) -> String:
+    """The condition of rule `rule` that the call `rec` describes did not meet by its own word, "" for none: a matrix
+    equation whose solve met two eigenvalues it could not tell apart and moved them (LAPACK's trsyl, SciPy's warning). The
+    answer is that of other coefficients, and the adjoint solve would move them too. The call's own decision, read from
+    the record it left: no eigenvalue is computed again. Once per node that carries a gradient and whose call warned."""
+    if rule != _SYLVESTER and rule != _LYAPUNOV and rule != _DISCRETE:
+        return String("")
+    for k in range(len(rec.notices)):  # small-loop(one call's warnings: none or one)
+        if "obtained via perturbing the coefficients" not in rec.notices[k]:
+            continue
+        if rule == _SYLVESTER:
+            return String("a and -b have an eigenvalue in common to float32's precision, where the equation has no single "
+                          + "solution")
+        return String("two eigenvalues of a add up to 0 (of the discrete equation: multiply to 1) to float32's precision, "
+                      + "where the equation has no single solution")
+    return String("")
 
 
 def fn_linalg2_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
@@ -308,10 +358,9 @@ def _solved_by(mut p: RuleProgram, t: Int, b: Int, lower: Bool, transposed: Bool
     return p.call(String("linalg.solve_triangular"), [t, b], members, shape)
 
 
-def _over_upper(mut p: RuleProgram, v: Int, u: Int) raises -> Int:
-    """v u^-T of an upper triangular u."""
-    var turned = p.transpose(v)
-    var solved = _solved_by(p, u, turned, False, False, False)
+def _over_upper(mut p: RuleProgram, v: Int, u: Int, turned: Bool = True) raises -> Int:
+    """v u^-T of an upper triangular u; v u^-1 without `turned`."""
+    var solved = _solved_by(p, u, p.transpose(v), False, not turned, False)
     return p.transpose(solved)
 
 
@@ -326,16 +375,65 @@ def _exchanged(mut p: RuleProgram, piv: Int, v: Int, back: Bool) raises -> Int:
     return p.call(String("linalg.lu_solve"), [eye, piv, v], members, shape)
 
 
-def _one_hot(mut p: RuleProgram, ids: Int, n: Int) raises -> Int:
-    """(..., R, n): 1.0 in row i at column ids[i], of the whole numbers `ids` (..., R)."""
-    var numbers = p.values(ids, True)
-    var rows = p.reshape(numbers, _with(p.lead(ids, 1), p.dim(ids, -1), 1))
-    var from_one = p.add(rows, p.number(rows, Float32(1)))
-    # the column numbers, counted from 1
-    var ones = p.full([1, n], Float32(1))
-    var shape = p.shapes[ones]
-    var columns = p.node(_CUMSUM, [ones], [1, 0, 0], List[Float32](), shape)
-    return p.compare(RULE_EQ, from_one, columns)
+def _order_places(mut p: RuleProgram, v: Int, order: Int, columns: Bool) raises -> Int:
+    """The whole numbers `order`, one a row (`columns`: a column) of v, repeated along that row (column): v's shape."""
+    var seen = _with(p.lead(order, 1), 1, p.dim(order, -1)) if columns else _with(p.dims(order), 1)
+    var line = p.reshape(order, seen)
+    var shape = p.shapes[v]
+    return p.node(_OP_EXPAND, [line], shape.dims(), List[Float32](), shape)
+
+
+def _taken(mut p: RuleProgram, v: Int, order: Int, columns: Bool) raises -> Int:
+    """(..., M, N): row i (`columns`: column i) is row (column) order[i] of v, each matrix by its own `order` of whole
+    numbers, (..., M) ((..., N))."""
+    var shape = p.shapes[v]
+    var axis: List[Int] = [shape.ndim - 1 if columns else shape.ndim - 2]
+    if shape.ndim == 2:
+        return p.node(_OP_TAKE, [v, order], axis, List[Float32](), shape)
+    var places = _order_places(p, v, order, columns)
+    return p.node(_OP_GATHER, [v, places], axis, List[Float32](), shape)
+
+
+def _put_back(mut p: RuleProgram, v: Int, order: Int, columns: Bool) raises -> Int:
+    """The adjoint of `_taken`: row (column) i of v goes to place order[i]."""
+    var shape = p.shapes[v]
+    var axis: List[Int] = [shape.ndim - 1 if columns else shape.ndim - 2]
+    var places = _order_places(p, v, order, columns)
+    var empty = p.full(shape.dims(), Float32(0))
+    return p.node(_OP_SCATTER_ADD, [empty, places, v], axis, List[Float32](), shape)
+
+
+def _stack_count(shape: ShapeN) -> Int:
+    """How many matrices a stack (..., M, N) holds."""
+    var count = 1
+    for k in range(shape.ndim - 2):  # small-loop(the stack's axes: at most 6)
+        count *= shape.d[k]
+    return count
+
+
+def _columns_together(mut p: RuleProgram, v: Int) raises -> Int:
+    """The columns of every matrix of the stack v (..., M, K) as the rows of one matrix (stack K, M)."""
+    var turned = p.transpose(v)
+    return p.reshape(turned, [_stack_count(p.shapes[v]) * p.dim(v, -1), p.dim(v, -2)])
+
+
+def _outer(mut p: RuleProgram, u: Int, v: Int, target: ShapeN) raises -> Int:
+    """u v' of the stacks u (..., M, K) and v (..., N, K), for the gradient of an input of shape `target`. One matrix that a
+    whole stack was solved with (multiplied by) takes the sum over the stack as ONE product of all their columns: a
+    product a member would hold a matrix a member, more than the call itself."""
+    if _stack_count(target) == 1 and _stack_count(p.shapes[u]) > 1 and p.shapes[u].count() > 0:
+        var left = _columns_together(p, u)
+        var right = _columns_together(p, v)
+        var total = p.matmul(p.transpose(left), right)
+        return p.reshape(total, _with(_lead_of(target, 2), p.dim(u, -2), p.dim(v, -2)))
+    return p.matmul(u, p.transpose(v))
+
+
+def _nothing(mut r: RuleBuild, i: Int) raises:
+    """Input i has the gradient 0: the answer does not depend on it."""
+    if r.wants(i):
+        var none = r.backward.full(r.forward.shapes[i].dims(), Float32(0))
+        r.give(i, none)
 
 
 def _zero_pivot(mut p: RuleProgram, u: Int) raises -> Int:
@@ -435,14 +533,16 @@ def _matmul(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         columns = call.in_shapes[ib].d[rb - 2 if tb else rb - 1]
     var lead = _lead_of(call.out_shape, (1 if ra > 1 else 0) + (1 if rb > 1 else 0))
     g = r.backward.reshape(g, _with(lead, rows, columns))
+    # (a 1-D operand takes no transpose flag: the function refuses one)
     if r.wants(ia):
         b = r.backward.values(b, call.in_ids[ib])
         var bm = _column(r.backward, b, rb == 1)
-        if not tb:
+        if tb:
             bm = r.backward.transpose(bm)
-        var da = r.backward.matmul(g, bm)
-        if ta:
-            da = r.backward.transpose(da)
+        var target = call.in_shapes[ia]
+        if ra == 1:
+            target = ShapeN.of([1, target.d[0]])
+        var da = _outer(r.backward, bm, g, target) if ta else _outer(r.backward, g, bm, target)
         r.give(ia, da)  # (a row's own axis of 1 is summed away with the stack's)
     if r.wants(ib):
         a = r.backward.values(a, call.in_ids[ia])
@@ -450,9 +550,11 @@ def _matmul(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             a = r.backward.reshape(a, [1, call.in_shapes[ia].d[0]])
         if not ta:
             a = r.backward.transpose(a)
-        var db = r.backward.matmul(a, g)
-        if tb:
-            db = r.backward.transpose(db)
+        var g_turned = r.backward.transpose(g)
+        var target = call.in_shapes[ib]
+        if rb == 1:
+            target = ShapeN.of([target.d[0], 1])
+        var db = _outer(r.backward, g_turned, a, target) if tb else _outer(r.backward, a, g_turned, target)
         if rb == 1:
             db = r.backward.reshape(db, _with(r.backward.lead(db, 2), call.in_shapes[ib].d[0]))
         r.give(ib, db)
@@ -475,11 +577,7 @@ def _triangular(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var z = _solved_by(r.backward, a, right, lower, not transposed, unit)
     if r.wants(ia):
         var x = _column(r.backward, y, vector)
-        var product: Int
-        if transposed:
-            product = r.backward.matmul(x, r.backward.transpose(z))
-        else:
-            product = r.backward.matmul(z, r.backward.transpose(x))
+        var product = _outer(r.backward, x if transposed else z, z if transposed else x, call.in_shapes[ia])
         var whole = r.backward.scale(product, Float32(-1))
         var part = _triangle(r.backward, whole, lower, unit)
         r.give(ia, part)
@@ -508,7 +606,7 @@ def _cho_solve(call: RuleCall, mut r: RuleBuild) raises -> Bool:
                             + _truth_text(lower), shape)
     if r.wants(ic):
         var x = _column(r.backward, y, vector)
-        var one = r.backward.matmul(z, r.backward.transpose(x))
+        var one = _outer(r.backward, z, x, call.in_shapes[ic])
         var both = r.backward.add(one, r.backward.transpose(one))
         var factor = _triangle(r.backward, c, lower, False)
         var product: Int
@@ -550,6 +648,7 @@ def _lu(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """Outputs: 0 p (absent with permute_l), 1 l (..., M, K), 2 u (..., K, N)."""
     if call.output == 0:
         _ = r.gradient()  # the permutation is constant while the pivots are the ones the call chose: gradient 0
+        _nothing(r, 0)
         return True
     if call.output != 1 and call.output != 2:
         return False
@@ -574,11 +673,12 @@ def _lu(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         order = r.keep_output(0, _with(lead, m, m))
     var g = r.gradient()
     if permuted:
-        # the call answered P L and no P: the same factors once more, with P apart
-        order = r.backward.call(String("linalg.lu"), [order], rule_mark(String("a"), 0), _with(lead, m, m))
+        # the call answered P L and no P: the same factors once more, with the order of the rows apart
+        order = r.backward.call(String("linalg.lu"), [order], rule_mark(String("a"), 0) + ", \"p_indices\": true",
+                                _with(lead, m))
         l = r.backward.output(order, 1, l_shape)
         if of_l:
-            g = r.backward.matmul(r.backward.transpose(order), g)
+            g = _put_back(r.backward, g, order, False)  # row i of P L is row order[i] of L
     var l1 = r.backward.narrow(l, -2, 0, k)
     var u1 = r.backward.narrow(u, -1, 0, k)
     var phi: Int
@@ -610,15 +710,10 @@ def _lu(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             d = r.backward.pad(d, -1, 0, n - k)
         else:
             d = r.backward.join([d, _solved_by(r.backward, l1, past, True, True, True)], -1)
-    if not indices or permuted:
-        d = r.backward.matmul(order, d)
-    elif len(lead) == 0:
-        # a = l[p, :] @ u: row i of a is row p[i] of the product
-        var axis: List[Int] = [0]
-        var shape = r.backward.shapes[d]
-        d = r.backward.node(_OP_TAKE, [d, order], axis, List[Float32](), shape)
+    if indices or permuted:
+        d = _taken(r.backward, d, order, False)  # a = l[p, :] @ u: row i of a is row p[i] of the product
     else:
-        d = r.backward.matmul(_one_hot(r.backward, order, m), d)
+        d = r.backward.matmul(order, d)
     r.give(0, d)
     var factor = r.guard.output(r.n, 2, u_shape) if of_l else r.n
     var flag = _zero_pivot(r.guard, r.guard.narrow(factor, -1, 0, k))
@@ -663,41 +758,65 @@ def _lu_solve(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     var vector = call.in_shapes[ib].ndim == 1
     var transposed = _transposed(call)
-    # the refining solve of a pair (x_decomp/qfix.mojo LU_QFIX: a fast library's, and not for trans)
-    var refined = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and call.whole("pair", 0) != 0 and not transposed
-    var of_a = refined and r.wants(ia)
-    var of_lu = r.wants(il) and not refined
+    # PAIR 1: lu and a are one matrix, factored and as it was. Which of the two x is read from is the library's own choice
+    # (a fast one refines x on a, an identical one reads lu alone), so a gradient that is asked of one of them only would
+    # be all of it or nothing by the library it runs in: refused in words (`fn_linalg2_words`)
+    var paired = call.whole("pair", 0) != 0
+    if ia >= 0 and r.wants(ia) != r.wants(il) and (paired or r.wants(ia)):
+        return False
+    # the refining solve (x_decomp/qfix.mojo LU_QFIX: a fast library's, and not for trans): with Q the solve by lu,
+    # x0 = Q b and x = x0 + Q (b - a x0)
+    var refined = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and paired and ia >= 0 and not transposed
     var lu = r.keep_input(il)
     var piv = r.keep_input(ip)
-    var y = r.keep_answer() if of_a or of_lu else -1
+    var a = r.keep_input(ia) if refined else -1
+    var b = r.keep_input(ib) if refined and r.wants(il) else -1
+    var y = r.keep_answer() if r.wants(il) else -1
     var g = r.gradient()
     var right = _column(r.backward, g, vector)
     var shape = r.backward.dims(right)
-    var z = r.backward.call(String("linalg.lu_solve"), [lu, piv, right],
-                            rule_mark(String("lu"), 0) + ", " + rule_mark(String("piv"), 1) + ", "
-                            + rule_mark(String("b"), 2) + ", \"trans\": " + String(0 if transposed else 1), shape)
-    if of_a or of_lu:
+    var marks = (rule_mark(String("lu"), 0) + ", " + rule_mark(String("piv"), 1) + ", " + rule_mark(String("b"), 2)
+                 + ", \"trans\": ")
+    var turned = marks + String(0 if transposed else 1)
+    var z = r.backward.call(String("linalg.lu_solve"), [lu, piv, right], turned, shape)
+    # x's change with the matrix P L U is -S T', S and T the columns of these two
+    var first = -1
+    var second = -1
+    if r.wants(il):
         var x = _column(r.backward, y, vector)
-        if of_a:
-            var product = r.backward.matmul(z, r.backward.transpose(x))
+        first = x if transposed else z
+        second = z if transposed else x
+    if refined:
+        # each argument's own share of x0 + Q (b - a x0): z1 = Q' G is the residual's, z2 = Q' (G - a' z1) is x0's
+        a = r.backward.values(a, call.in_ids[ia])
+        var pulled = r.backward.matmul(r.backward.transpose(a), z)
+        var rest = r.backward.sub(right, pulled)
+        var z2 = r.backward.call(String("linalg.lu_solve"), [lu, piv, rest], turned, shape)
+        if r.wants(il):
+            var plain = r.backward.call(String("linalg.lu_solve"), [lu, piv, b], marks + "0", r.backward.dims(g))
+            var x0 = _column(r.backward, plain, vector)
+            var product = _outer(r.backward, z, x0, call.in_shapes[ia])
             var da = r.backward.scale(product, Float32(-1))
             r.give(ia, da)
-        else:
-            var words = r.backward.values(lu, call.in_ids[il])
-            var n = r.backward.dim(words, -1)
-            var low = _triangle(r.backward, words, True, True)
-            var l = r.backward.add(low, r.backward.pattern(n, RULE_EQ))
-            var u = _triangle(r.backward, words, False, False)
-            var first = x if transposed else z
-            var second = z if transposed else x
-            var t = _exchanged(r.backward, piv, first, True)
-            var us = r.backward.matmul(u, second)
-            var dl = r.backward.matmul(t, r.backward.transpose(us))
-            var lt = r.backward.matmul(r.backward.transpose(l), t)
-            var du = r.backward.matmul(lt, r.backward.transpose(second))
-            var both = r.backward.add(_triangle(r.backward, dl, True, True), _triangle(r.backward, du, False, False))
-            var less = r.backward.scale(both, Float32(-1))
-            r.give(il, less)
+            var step = r.backward.sub(second, x0)
+            first = r.backward.join([z, z2], -1)
+            second = r.backward.join([step, x0], -1)
+        z = r.backward.add(z, z2)
+    elif ia >= 0:
+        _nothing(r, ia)  # (x is not read from a here)
+    if r.wants(il):
+        var n = r.backward.dim(lu, -1)
+        var low = _triangle(r.backward, lu, True, True)
+        var l = r.backward.add(low, r.backward.pattern(n, RULE_EQ))
+        var u = _triangle(r.backward, lu, False, False)
+        var t = _exchanged(r.backward, piv, first, True)
+        var us = r.backward.matmul(u, second)
+        var dl = _outer(r.backward, t, us, call.in_shapes[il])
+        var lt = r.backward.matmul(r.backward.transpose(l), t)
+        var du = _outer(r.backward, lt, second, call.in_shapes[il])
+        var both = r.backward.add(_triangle(r.backward, dl, True, True), _triangle(r.backward, du, False, False))
+        var less = r.backward.scale(both, Float32(-1))
+        r.give(il, less)
     if r.wants(ib):
         var answer_shape = r.backward.dims(g)
         var db = r.backward.reshape(z, answer_shape)
@@ -737,20 +856,20 @@ def _qr(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         a = r.keep_input(0)
     else:
         q = r.keep_answer() if of_q else r.keep_output(0, _with(lead, m, m if full else k))
-        rr = r.keep_output(1, r_shape) if of_q else r.keep_answer()
-        if pivoting:
-            order = _keep_ids(r, 2, _with(lead, n))
+    rr = r.keep_output(1, r_shape) if of_q else r.keep_answer()
+    if pivoting:
+        order = _keep_ids(r, 2, _with(lead, n))
     var g = r.gradient()
-    if alone:
-        # the call answered R without Q
-        q = r.backward.call(String("linalg.qr"), [a], rule_mark(String("a"), 0) + ", \"mode\": \"economic\", \"pivoting\": "
-                            + _truth_text(pivoting), _with(lead, m, k))
-        rr = r.backward.output(q, 1, _with(lead, k, n))
-        if pivoting:
-            order = r.backward.output(q, 2, _with(lead, n))
-    q = r.backward.narrow(q, -1, 0, k)
     rr = r.backward.narrow(rr, -2, 0, k)
     var r1 = r.backward.narrow(rr, -1, 0, k)
+    if alone:
+        # the call answered R without Q: Q = A1 R1^-1 of the columns it factored first, a solve and no second factorization
+        if pivoting:
+            a = _taken(r.backward, a, order, True)
+        var a1 = r.backward.narrow(a, -1, 0, k)
+        q = _over_upper(r.backward, a1, r1, False)
+    else:
+        q = r.backward.narrow(q, -1, 0, k)
     var middle = -1    # M = R GR' - GQ' Q
     var outer = -1     # GQ, with A2 GR2' of a wide matrix
     var past = -1      # GR2, the gradient of R's columns past K
@@ -780,7 +899,7 @@ def _qr(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             d = r.backward.pad(d, -1, 0, n - k)
     if pivoting:
         # column j of the factored matrix is column P[j] of a
-        d = r.backward.matmul(d, _one_hot(r.backward, order, n))
+        d = _put_back(r.backward, d, order, True)
     r.give(0, d)
     var factor = r.guard.output(r.n, 1, r_shape) if of_q else r.n
     var square = r.guard.narrow(r.guard.narrow(factor, -2, 0, k), -1, 0, k)
@@ -794,50 +913,74 @@ def _qr(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 # ---------------------------------------------------------------- the pseudo-inverses and the condition number
 
-comptime _RANK_WORDS = "the matrix has less than full rank by the function's cutoff, where the pseudo-inverse jumps"
-
-
 def _pinv(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if call.output != 0:
         return False
     var rank = call.in_shapes[0].ndim
     var m = call.in_shapes[0].d[rank - 2]
     var n = call.in_shapes[0].d[rank - 1]
-    var a = r.keep_input(0) if m != n else -1
+    var a = r.keep_input(0)
     var b = r.keep_answer()
     var g = r.gradient()
     var b_turned = r.backward.transpose(b)
+    var g_turned = r.backward.transpose(g)
     var left = r.backward.matmul(b_turned, g)
     var product = r.backward.matmul(left, b_turned)
-    var da = r.backward.scale(product, Float32(-1))
-    if m != n:
-        var g_turned = r.backward.transpose(g)
-        var term: Int
-        if m > n:
-            term = r.backward.matmul(g_turned, r.backward.matmul(b, b_turned))
-            var inside = r.backward.matmul(a, r.backward.matmul(b, term))
-            term = r.backward.sub(term, inside)
-        else:
-            term = r.backward.matmul(r.backward.matmul(b_turned, b), g_turned)
-            var inside = r.backward.matmul(r.backward.matmul(term, b), a)
-            term = r.backward.sub(term, inside)
-        da = r.backward.add(da, term)
+    # (every product below is held in the smaller of M x M and N x N, or in M x N)
+    var columns: Int  # G' B B'
+    var rows: Int     # B' B G'
+    var inside: Int   # A B G' B B'
+    var past: Int     # B' B G' B A
+    if m >= n:
+        columns = r.backward.matmul(g_turned, r.backward.matmul(b, b_turned))
+        rows = r.backward.matmul(b_turned, r.backward.matmul(b, g_turned))
+        inside = r.backward.matmul(a, r.backward.matmul(b, columns))
+        past = r.backward.matmul(rows, r.backward.matmul(b, a))
+    else:
+        columns = r.backward.matmul(r.backward.matmul(g_turned, b), b_turned)
+        rows = r.backward.matmul(r.backward.matmul(b_turned, b), g_turned)
+        inside = r.backward.matmul(r.backward.matmul(a, b), columns)
+        past = r.backward.matmul(r.backward.matmul(rows, b), a)
+    var beside = r.backward.sub(columns, inside)
+    var below = r.backward.sub(rows, past)
+    var outside = r.backward.add(beside, below)
+    var da = r.backward.sub(outside, product)
     r.give(0, da)
-    # the rank the cutoff kept is the trace of a B: no second factorization
-    var each = r.guard.mul(0, r.guard.transpose(r.n))
-    _refuse_rank(r, each, rank, min(m, n))
+    _pinv_guard(call, r, min(m, n))
     return True
 
 
-def _refuse_rank(mut r: RuleBuild, each: Int, rank: Int, full: Int) raises:
-    """No derivative where the values `each` of the guard, added over a matrix, give less than `full` (the trace of a
-    projection: a whole number to rounding)."""
-    var trace = r.guard.sum(each, [rank - 2, rank - 1])
-    var least = r.guard.number(trace, Float32(full) - Float32(0.5))
-    var enough = r.guard.compare(RULE_GE, trace, least)
-    var zero = r.guard.number(trace, Float32(0))
-    var flag = r.guard.compare(RULE_EQ, enough, zero)  # (a NaN is not enough)
-    r.refuse_if(flag, String(_RANK_WORDS))
+def _pinv_guard(call: RuleCall, mut r: RuleBuild, full: Int) raises:
+    """Where the pseudo-inverse has the derivative of the module note. With its own cutoff what it cuts is 0 to float32's
+    precision, and the matrix of zeros alone is refused: every step from it is kept. A tolerance the caller gives may cut
+    values that are not 0, or none: every value must be kept, by the function's own count of them (its `rank`, which the
+    call answered, or else the same call asked for it: the one decision there is, never a second test of the matrix)."""
+    if call.at("atol") < 0 and call.at("rtol") < 0:
+        var sizes = r.guard.abs(r.n)
+        var top = r.guard.largest(sizes, [r.guard.rank(r.n) - 2, r.guard.rank(r.n) - 1])
+        var zero = r.guard.number(top, Float32(0))
+        var none = r.guard.compare(RULE_EQ, top, zero)
+        r.refuse_if(none, String("the matrix is 0, where the pseudo-inverse jumps"))
+        return
+    var lead = r.guard.lead(r.n, 2)
+    var asked = r.n
+    if not call.truth("return_rank", False):
+        var members = rule_mark(String("a"), 0) + ", \"return_rank\": true"
+        var numbers: List[String] = [String("atol"), String("rtol")]
+        for k in range(2):  # small-loop(the two tolerances)
+            var at = call.at(numbers[k])
+            if at >= 0:
+                members += ", \"" + numbers[k] + "\": " + _number_text(call.values[at].number)
+        members += ", \"check_finite\": " + _truth_text(call.truth("check_finite", True))
+        if call.name == "linalg.pinvh":
+            members += ", \"lower\": " + _truth_text(call.truth("lower", True))
+        asked = r.guard.call(call.name, [0], members, call.out_shape.dims())
+    var ranks = r.guard.output(asked, 1, lead)
+    var counts = r.guard.values(r.guard.line(ranks), True)
+    var wanted = r.guard.number(counts, Float32(full))
+    var flag = r.guard.compare(RULE_NE, counts, wanted)
+    r.refuse_if(flag, String("the matrix has less than full rank by the tolerance the call was given, and the rule holds ")
+                + "for one that cuts nothing")
 
 
 def _pinvh(call: RuleCall, mut r: RuleBuild) raises -> Bool:
@@ -846,28 +989,30 @@ def _pinvh(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var rank = call.in_shapes[0].ndim
     var n = call.in_shapes[0].d[rank - 1]
     var lower = call.truth("lower", True)
+    var a = r.keep_input(0)
     var b = r.keep_answer()
     var g = r.gradient()
+    # the matrix of the one triangle that is read
+    var beside = _triangle(r.backward, a, lower, True)
+    var whole = r.backward.add(_triangle(r.backward, a, lower, False), r.backward.transpose(beside))
+    # _pinv's three terms, of a symmetric a and B: the last two are each other's mirror, for the two halves of G
     var left = r.backward.matmul(b, g)
     var product = r.backward.matmul(left, b)
-    var whole = r.backward.scale(product, Float32(-1))
-    var part = _read_part(r.backward, whole, _SYMMETRIC, lower)
+    var half = r.backward.scale(r.backward.add(g, r.backward.transpose(g)), Float32(0.5))
+    var squares = r.backward.matmul(r.backward.matmul(half, b), b)
+    var outside = r.backward.sub(squares, r.backward.matmul(whole, r.backward.matmul(b, squares)))
+    var s = r.backward.sub(r.backward.scale(outside, Float32(2)), product)
+    var part = _read_part(r.backward, s, _SYMMETRIC, lower)
     r.give(0, part)
-    # the trace of A B, A's other triangle standing for this one: twice the places beside the diagonal
-    var read_once = _triangle(r.guard, 0, lower, False)
-    var beside = _triangle(r.guard, 0, lower, True)
-    var twice = r.guard.add(read_once, beside)
-    var each = r.guard.mul(twice, r.n)
-    _refuse_rank(r, each, rank, n)
+    _pinv_guard(call, r, n)
     return True
 
 
 def _norm_text(call: RuleCall) -> String:
-    """cond's p as the JSON of linalg.norm's ord."""
-    var word = call.text("p", String(""))
-    if word == "":
-        return _number_text(call.real("p", 2.0))
-    return String("\"nuc\"") if word == "nuc" else String("\"fro\"")
+    """cond's p as the JSON of linalg.norm's ord ('nuc' takes no norm: `_cond`)."""
+    if call.is_text("p"):
+        return String("\"fro\"")
+    return _number_text(call.real("p", 2.0))
 
 
 def _matrix_norm(mut p: RuleProgram, v: Int, order: String) raises -> Int:
@@ -880,17 +1025,16 @@ def _matrix_norm(mut p: RuleProgram, v: Int, order: String) raises -> Int:
 
 
 def _norm_slope(mut p: RuleProgram, v: Int, size: Int, word: String, order: Float64) raises -> Int:
-    """The gradient of the norm `size` of each matrix of v: v / size (Frobenius), U Vh ('nuc'), the signs of the one column
-    (row) whose sum is the norm (1, -1, inf, -inf)."""
-    if word == "nuc":
-        var parts = _thin_svd(p, v)
-        return p.matmul(parts[0], parts[2])
+    """The gradient of the norm `size` of each matrix of v: v / size (Frobenius), the signs of the column (row) whose sum is
+    the norm (1, -1, inf, -inf), shared equally by those that tie for it."""
     if word != "":
         return p.div(v, size)
     var rank = p.rank(v)
     var by_column = order == 1.0 or order == -1.0
-    var chosen = _extreme_lines(p, v, rank - 2 if by_column else rank - 1, rank - 1 if by_column else rank - 2, order < 0.0)
-    return p.mul(p.sign(v), chosen)
+    var among = rank - 1 if by_column else rank - 2
+    var chosen = _extreme_lines(p, v, rank - 2 if by_column else rank - 1, among, order < 0.0)
+    var count = p.sum(chosen, [among])
+    return p.mul(p.sign(v), p.div(chosen, count))
 
 
 def _cond(call: RuleCall, mut r: RuleBuild) raises -> Bool:
@@ -901,17 +1045,19 @@ def _cond(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var m = call.in_shapes[0].d[rank - 2]
     var n = call.in_shapes[0].d[rank - 1]
     var k = min(m, n)
-    var singular = String("the matrix is singular, or its condition number is beyond float32's range")
+    var singular = String("the matrix is singular to float32's precision, where the condition number has no derivative")
     var one_each = _with(lead, 1, 1)
     if word == "" and (order == 2.0 or order == -2.0):
         if k == 1:
             _ = r.gradient()  # one singular value: the number is 1 for every matrix but 0
+            _nothing(r, 0)
             r.refuse_answer(False, singular)
             return True
+        # (a repeated value: the pair of vectors the factorization answers first or last, as PyTorch's and JAX's rule)
         var x = r.keep_input(0)
         var g = r.gradient()
         var parts = _thin_svd(r.backward, x)
-        var top = r.backward.matmul(r.backward.narrow(parts[0], -1, 0, 1), r.backward.narrow(parts[2], -2, 0, 1))
+        var top =r.backward.matmul(r.backward.narrow(parts[0], -1, 0, 1), r.backward.narrow(parts[2], -2, 0, 1))
         var bottom = r.backward.matmul(r.backward.narrow(parts[0], -1, k - 1, 1), r.backward.narrow(parts[2], -2, k - 1, 1))
         var largest = r.backward.reshape(r.backward.narrow(parts[1], -1, 0, 1), one_each)
         var least = r.backward.reshape(r.backward.narrow(parts[1], -1, k - 1, 1), one_each)
@@ -924,20 +1070,37 @@ def _cond(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var weight = r.backward.div(r.backward.reshape(g, one_each), divisor)
         var dx = r.backward.mul(change, weight)
         r.give(0, dx)
-        var known = _finite_part(r.guard, 0)
-        var values = r.guard.call(String("linalg.svdvals"), [known], rule_mark(String("a"), 0), _with(lead, k))
-        var pairs = _equal_pairs(r.guard, values, max(m, n))
-        var ends = _either(r.guard, r.guard.narrow(pairs, -2, 0, 1), r.guard.narrow(pairs, -2, k - 1, 1))
-        var none = r.guard.narrow(_zero_values(r.guard, values, max(m, n)), -1, k - 1, 1)
+        # the least value is 0 to float32's precision where it is within max(M, N) epsilons of the largest one, and their
+        # quotient is what the call answered
+        var least_ratio = Float32(max(m, n)) * RULE_EPS
+        var answer = r.guard.line(r.n)
+        var none: Int
+        if order > 0.0:
+            none = r.guard.compare(RULE_GE, answer, r.guard.number(answer, Float32(1) / least_ratio))
+        else:
+            none = r.guard.compare(RULE_LE, answer, r.guard.number(answer, least_ratio))
         var bad = r.bad_answer(False)
-        var flag = _either(r.guard, _either(r.guard, ends, none), bad)
-        r.refuse_if(flag, String("the largest or the smallest singular value is repeated, or one is 0, to float32's ")
-                    + "precision, where the condition number has no derivative")
+        var flag = _either(r.guard, none, bad)
+        r.refuse_if(flag, singular)
         return True
     if m != n:
         return False
     var x = r.keep_input(0)
     var g = r.gradient()
+    if word == "nuc":
+        # sum(s) sum(1 / s): one factorization gives both norms and both slopes
+        var parts = _thin_svd(r.backward, x)
+        var axis: List[Int] = [rank - 2]  # (the values' one axis after the stack's)
+        var inverses = r.backward.reciprocal(parts[1])
+        var x_sum = r.backward.sum(parts[1], axis)
+        var y_sum = r.backward.sum(inverses, axis)
+        var pull = r.backward.mul(x_sum, r.backward.mul(inverses, inverses))
+        var change = r.backward.sub(y_sum, pull)
+        var weights = r.backward.mul(change, r.backward.reshape(g, _with(lead, 1)))
+        var dx = _weighted_product(r.backward, parts[0], weights, parts[2])
+        r.give(0, dx)
+        r.refuse_answer(False, singular)
+        return True
     var norm_text = _norm_text(call)
     var inverse = r.backward.call(String("linalg.inv"), [x], rule_mark(String("a"), 0), _with(lead, n, n))
     var x_size = _matrix_norm(r.backward, x, norm_text)
@@ -949,32 +1112,8 @@ def _cond(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var second = r.backward.matmul(r.backward.matmul(turned, inner), turned)
     var dx = r.backward.sub(first, second)
     r.give(0, dx)
-    if word != "":
-        r.refuse_answer(False, singular)
-        return True
-    # two columns (rows) that tie for a norm, of x or of its inverse. Where the number is infinite there is no inverse, and
-    # linalg.inv is asked for the identity's
-    var each = r.guard.reshape(r.n, one_each)
-    var zero = r.guard.number(each, Float32(0))
-    var there = r.guard.compare(RULE_EQ, r.guard.sub(each, each), zero)
-    var safe = r.guard.pick(there, 0, r.guard.pattern(n, RULE_EQ))
-    var other = r.guard.call(String("linalg.inv"), [safe], rule_mark(String("a"), 0), _with(lead, n, n))
-    var ties = _either(r.guard, _tied(r.guard, safe, order), _tied(r.guard, other, order))
-    var bad = r.bad_answer(False)
-    var flag = _either(r.guard, ties, bad)
-    r.refuse_if(flag, String("two columns (or rows) of the matrix or of its inverse have the sum that is the norm, or the ")
-                + "matrix is singular, where the condition number has no derivative")
+    r.refuse_answer(False, singular)  # (a singular matrix answers an infinity)
     return True
-
-
-def _tied(mut p: RuleProgram, v: Int, order: Float64) raises -> Int:
-    """1.0 for each matrix of v two of whose columns (order 1, -1; else rows) have the sum that is its norm."""
-    var rank = p.rank(v)
-    var by_column = order == 1.0 or order == -1.0
-    var among = rank - 1 if by_column else rank - 2
-    var lines = _extreme_lines(p, v, rank - 2 if by_column else rank - 1, among, order < 0.0)
-    var count = p.sum(lines, [among])
-    return p.compare(RULE_GT, count, p.number(count, Float32(1)))
 
 
 # ---------------------------------------------------------------- the matrix functions
@@ -987,6 +1126,7 @@ def _expm(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var d = r.backward.call(String("linalg.expm_frechet"), [turned, g],
                             rule_mark(String("A"), 0) + ", " + rule_mark(String("E"), 1) + ", \"compute_expm\": false", shape)
     r.give(0, d)
+    r.refuse_answer(False, String("the exponential is beyond float32's range"))
     return True
 
 
@@ -999,7 +1139,9 @@ def _sqrtm(call: RuleCall, mut r: RuleBuild) raises -> Bool:
                             rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 0) + ", " + rule_mark(String("q"), 1),
                             shape)
     r.give(0, s)
-    # A's eigenvalues are the squares of X's: one of A within n eps of 0 is one of X within the root of that
+    # A's eigenvalues are the squares of X's: one of A within n eps of 0 is one of X within the root of that. The forward
+    # answers no eigenvalue, and warns of one that is exactly 0 only: what rounding leaves of a singular matrix (a
+    # covariance of few rows) would pass, and its gradient would be a large number that means nothing
     var n = r.guard.dim(r.n, -1)
     var values = _eigenvalues(r.guard, _finite_part(r.guard, r.n))
     var sizes = r.guard.add(r.guard.abs(values[0]), r.guard.abs(values[1]))
@@ -1023,13 +1165,33 @@ def _polar(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var m = call.in_shapes[0].d[rank - 2]
     var n = call.in_shapes[0].d[rank - 1]
     var k = min(m, n)
-    var a = r.keep_input(0)
+    var left = call.text("side", String("right")) == "left"
+    # THE FACTORS WITHOUT A SECOND ONE OF a: the K x K symmetric factor H, a u' = W diag(s) W' (M < N) or u' a = Vh' diag(s)
+    # Vh (M > N; either for a square a), is the p the call answered or one product of a and its u, and the other vectors
+    # are u times H's, for u = W Vh
+    var of_rows = m < n or (m == n and left)
+    var answered = left == of_rows
+    var u_shape = _with(lead, m, n)
+    var u = r.keep_answer() if call.output == 0 else r.keep_output(0, u_shape)
+    var kept: Int
+    if not answered:
+        kept = r.keep_input(0)
+    elif call.output == 1:
+        kept = r.keep_answer()
+    else:
+        kept = r.keep_output(1, _with(lead, k, k))
     var g = r.gradient()
-    var parts = _thin_svd(r.backward, a)
-    var w = parts[0]
-    var vh = parts[2]
-    var down = r.backward.reshape(parts[1], _with(lead, k, 1))
-    var across = r.backward.reshape(parts[1], _with(lead, 1, k))
+    var h = kept if answered else _small_factor(r.backward, kept, u, of_rows)
+    var s = r.backward.call(String("linalg.eigh"), [h], rule_mark(String("a"), 0), _with(lead, k))
+    var vectors = r.backward.output(s, 1, _with(lead, k, k))
+    var w = vectors
+    var vh = r.backward.transpose(vectors)
+    if of_rows:
+        vh = r.backward.matmul(vh, u)
+    else:
+        w = r.backward.matmul(u, vectors)
+    var down = r.backward.reshape(s, _with(lead, k, 1))
+    var across = r.backward.reshape(s, _with(lead, 1, k))
     var sums = r.backward.add(down, across)
     var d: Int
     if call.output == 0:
@@ -1047,7 +1209,6 @@ def _polar(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             d = r.backward.add(d, r.backward.matmul(w, r.backward.div(outside, down)))
     else:
         # 'left' is 'right' of a' = Vh' diag(s) W'
-        var left = call.text("side", String("right")) == "left"
         var basis = r.backward.transpose(w) if left else vh
         var other = r.backward.transpose(vh) if left else w
         var half = r.backward.scale(r.backward.add(g, r.backward.transpose(g)), Float32(0.5))
@@ -1062,10 +1223,26 @@ def _polar(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         if left:
             d = r.backward.transpose(d)
     r.give(0, d)
-    var values = r.guard.call(String("linalg.svdvals"), [0], rule_mark(String("a"), 0), _with(lead, k))
-    var flag = _zero_values(r.guard, values, max(m, n))
+    # the singular values of a are the eigenvalues of H
+    var h_there: Int
+    if not answered:
+        var u_there = r.n if call.output == 0 else r.guard.output(r.n, 0, u_shape)
+        h_there = _small_factor(r.guard, 0, u_there, of_rows)
+    elif call.output == 1:
+        h_there = r.n
+    else:
+        h_there = r.guard.output(r.n, 1, _with(lead, k, k))
+    var values = r.guard.call(String("linalg.eigvalsh"), [h_there], rule_mark(String("a"), 0), _with(lead, k))
+    var flag = _zero_values(r.guard, values, 2 * max(m, n))  # (the error of H and that of its eigenvalues)
     r.refuse_if(flag, String("a singular value is 0 to float32's precision, where the polar factors have no derivative"))
     return True
+
+
+def _small_factor(mut p: RuleProgram, a: Int, u: Int, of_rows: Bool) raises -> Int:
+    """The symmetric factor of a with its polar factor u: a u' (`of_rows`) or u' a."""
+    if of_rows:
+        return p.matmul(a, p.transpose(u))
+    return p.matmul(p.transpose(u), a)
 
 
 # ---------------------------------------------------------------- the matrix equations
@@ -1127,22 +1304,16 @@ def _sylvester(call: RuleCall, mut r: RuleBuild) raises -> Bool:
                             rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1) + ", " + rule_mark(String("q"), 2),
                             shape)
     if r.wants(ia) or r.wants(ib):
-        var x_turned = r.backward.transpose(x)
         if r.wants(ia):
-            var product = r.backward.matmul(z, x_turned)
+            var product = _outer(r.backward, z, x, call.in_shapes[ia])
             var da = r.backward.scale(product, Float32(-1))
             r.give(ia, da)
         if r.wants(ib):
-            var product = r.backward.matmul(x_turned, z)
+            var product = _outer(r.backward, r.backward.transpose(x), r.backward.transpose(z), call.in_shapes[ib])
             var db = r.backward.scale(product, Float32(-1))
             r.give(ib, db)
     r.give(iq, z)
-    var first = _eigenvalues(r.guard, ia)
-    var second = _eigenvalues(r.guard, ib)
-    var flag = _meeting(r.guard, first, second, False, max(r.guard.dim(ia, -1), r.guard.dim(ib, -1)))
-    r.refuse_if(flag, String("a and -b have an eigenvalue in common to float32's precision, where the equation has no single ")
-                + "solution")
-    return True
+    return True  # (a and -b with an eigenvalue in common: `fn_linalg2_unmet`)
 
 
 def _lyapunov(call: RuleCall, mut r: RuleBuild, discrete: Bool) raises -> Bool:
@@ -1175,13 +1346,14 @@ def _lyapunov(call: RuleCall, mut r: RuleBuild, discrete: Bool) raises -> Bool:
             da = r.backward.scale(r.backward.add(one, two), Float32(-1))
         r.give(ia, da)
     r.give(iq, z)
-    var values = _eigenvalues(r.guard, ia)
-    var flag = _meeting(r.guard, values, values, discrete, r.guard.dim(ia, -1))
-    if discrete:
+    # (two eigenvalues of a that add up to 0, or multiply to 1: `fn_linalg2_unmet`. The discrete equation solved through its
+    # n^2 equations, by method 'direct' and below n = 10, forms no eigenvalue and warns of none: they are asked for here, a
+    # work of n^3 beside the call's n^6)
+    var method = call.text("method", String("")).lower()
+    if discrete and (method == "direct" or (method == "" and r.guard.dim(ia, -1) < 10)):
+        var values = _eigenvalues(r.guard, r.guard.values(ia, call.in_ids[ia]))
+        var flag = _meeting(r.guard, values, values, True, r.guard.dim(ia, -1))
         r.refuse_if(flag, String("two eigenvalues of a multiply to 1 to float32's precision, where the equation has no single ")
-                    + "solution")
-    else:
-        r.refuse_if(flag, String("two eigenvalues of a add up to 0 to float32's precision, where the equation has no single ")
                     + "solution")
     return True
 
@@ -1190,19 +1362,27 @@ def _lyapunov(call: RuleCall, mut r: RuleBuild, discrete: Bool) raises -> Bool:
 
 def _band_products(mut p: RuleProgram, left: Int, right: Int, rows: Int, above: Int) raises -> Int:
     """(..., rows, n): word (r, j) is the sum over the columns c of left[j + r - above, c] right[j, c], 0 where the first
-    place is none, of left and right (..., n, K)."""
+    place is none, of left and right (..., n, K). By blocks of `rows` places j: the places j + r - above that a block needs
+    are 2 rows - 1 neighbours, so its sums are one product of (rows x K) by (K x (2 rows - 1)), and nothing here holds
+    more than a few times the bands (rows x n) and the right-hand sides (n x K); a table of every band and column would hold
+    rows x K x n."""
     var lead = p.lead(left, 2)
     var n = p.dim(left, -2)
     var columns = p.dim(left, -1)
-    var one_row = _with(_with(lead, columns), 1, n)
-    var tall = p.reshape(p.transpose(left), one_row)
-    var ones = p.full([rows, 1], Float32(1))
-    var repeated = p.mul(tall, ones)
-    var moved = _sheared(p, repeated, above, n)
-    var weights = p.reshape(p.transpose(right), one_row)
-    var product = p.mul(moved, weights)
-    var total = p.sum(product, [p.rank(product) - 3])
-    return p.reshape(total, _with(lead, rows, n))
+    var axis = len(lead)
+    var blocks = (n + rows - 1) // rows
+    # place x of block t is left[t rows + x - above]; one block more than there are, for the last one's neighbours
+    var padded = p.pad(left, -2, above, (blocks + 1) * rows - above - n)
+    var pieces = p.reshape(padded, _with(_with(lead, blocks + 1), rows, columns))
+    var near = p.narrow(pieces, axis, 0, blocks)
+    if rows > 1:
+        var next = p.narrow(p.narrow(pieces, axis, 1, blocks), axis + 1, 0, rows - 1)
+        near = p.join([near, next], axis + 1)
+    var weights = p.reshape(p.pad(right, -2, 0, blocks * rows - n), _with(_with(lead, blocks), rows, columns))
+    var product = p.matmul(weights, p.transpose(near))
+    # place i of a block and band r are at x = i + r
+    var lines = p.reshape(_sheared(p, product, 0, rows), _with(lead, blocks * rows, rows))
+    return p.transpose(p.narrow(lines, -2, 0, n))
 
 
 def _banded(call: RuleCall, mut r: RuleBuild, symmetric: Bool) raises -> Bool:
@@ -1236,16 +1416,21 @@ def _banded(call: RuleCall, mut r: RuleBuild, symmetric: Bool) raises -> Bool:
                             marks + ", \"l\": " + String(above) + ", \"u\": " + String(below), shape)
     if r.wants(ia):
         var x = _column(r.backward, y, vector)
+        var solved = z
+        if _stack_count(call.in_shapes[ia]) == 1 and _stack_count(r.backward.shapes[z]) > 1:
+            # one banded matrix and a stack of right-hand sides: the columns of them all are one matrix's
+            solved = r.backward.transpose(_columns_together(r.backward, z))
+            x = r.backward.transpose(_columns_together(r.backward, x))
         var product: Int
         if symmetric:
             var place = 0 if lower else rows - 1
-            var one = _band_products(r.backward, z, x, rows, place)
-            var two = _band_products(r.backward, x, z, rows, place)
+            var one = _band_products(r.backward, solved, x, rows, place)
+            var two = _band_products(r.backward, x, solved, rows, place)
             product = r.backward.add(one, two)
             # the main diagonal's entries stand for one each
             product = r.backward.ends(product, -2, Float32(0.5 if lower else 1.0), Float32(1), Float32(1.0 if lower else 0.5))
         else:
-            product = _band_products(r.backward, z, x, rows, above)
+            product = _band_products(r.backward, solved, x, rows, above)
         var da = r.backward.scale(product, Float32(-1))
         r.give(ia, da)
     if r.wants(ib):
@@ -1398,22 +1583,25 @@ def _solve_circulant(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         _give_lines(r, ic, dc, c_axis, c_shape)
     if r.wants(ib):
         _give_lines(r, ib, z, b_axis, b_shape)
-    if least:
-        # the matrix's eigenvalues are the transform of c, and the function cuts them at tol
+    # LEAST SQUARES OF A SINGULAR MATRIX. x is, frequency by frequency, b / c where |c| is above the tolerance and 0 where it
+    # is not; no frequency meets another, so the two sums above are its derivative at a singular matrix too: a frequency
+    # that is cut is 0 in z and in x, and a small step leaves it cut. It jumps where the tolerance is 0 and c is 0:
+    if least and limit < 0:
+        # (the function's own tolerance is 0 for a c of zeros only)
+        var given = r.guard.permute(r.guard.values(ic, call.in_ids[ic]), _axis_to_end(c_shape.ndim, c_axis))
+        var top = r.guard.largest(r.guard.abs(given), [c_shape.ndim - 1])
+        var none = r.guard.compare(RULE_EQ, top, r.guard.number(top, Float32(0)))
+        r.refuse_if(none, String("c is 0, where the least-squares solution jumps"))
+    elif least and call.values[limit].number <= 0.0:
+        # a tolerance of 0: the matrix's eigenvalues, the transform of c, one short transform beside the call's
         var given = r.guard.permute(r.guard.values(ic, call.in_ids[ic]), _axis_to_end(c_shape.ndim, c_axis))
         var half = r.guard.dims(given)
         half[len(half) - 1] = n // 2 + 1
         var w = r.guard.call(String("fft.rfft"), [given], rule_mark(String("x"), 0), _with(half, 2))
-        var squares = r.guard.sum(r.guard.mul(w, w), [r.guard.rank(w) - 1])
-        var sizes = r.guard.reshape(r.guard.sqrt(squares), half)
-        var bound: Int
-        if limit >= 0:
-            bound = r.guard.number(sizes, Float32(call.values[limit].number))
-        else:
-            bound = r.guard.scale(r.guard.largest(sizes, [r.guard.rank(sizes) - 1]), Float32(n) * RULE_EPS)
-        var flag = r.guard.compare(RULE_LE, sizes, bound)
-        r.refuse_if(flag, String("the circulant matrix is singular by the function's tolerance, where the least-squares ")
-                    + "solution jumps")
+        var none = r.guard.compare(RULE_EQ, r.guard.largest(r.guard.abs(w), [r.guard.rank(w) - 1]),
+                                   r.guard.number(w, Float32(0)))
+        r.refuse_if(none, String("the circulant matrix is singular and the tolerance is 0, where the least-squares solution ")
+                    + "jumps")
     return True
 
 
@@ -1493,7 +1681,9 @@ def _block_diag(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var rank = call.in_shapes[i].ndim
         var m = call.in_shapes[i].d[rank - 2] if rank > 1 else 1
         var n = call.in_shapes[i].d[rank - 1] if rank > 0 else 1
-        if r.wants(i) and call.in_shapes[i].count() > 0:
+        if call.in_shapes[i].count() == 0:
+            return False  # (a tensor of a program holds an element)
+        if r.wants(i):
             var rows = r.backward.narrow(g, -2, row, m)
             var block = r.backward.narrow(rows, -1, column, n)
             r.give(i, block)
