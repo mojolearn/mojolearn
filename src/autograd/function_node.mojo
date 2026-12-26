@@ -89,7 +89,8 @@ from core.verify_c import (
     verify_c_member_signature,
 )
 from autograd.function_args import (
-    FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST,
+    FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST, FN_NEW_MARK,
+    FN_STATE_MARK,
 )
 from autograd.function_bind import (
     FnBinding, FnBlock, FnSignature, PATH_FUNCTION, fn_bind, fn_signature, fn_member_call, fn_member_signature,
@@ -98,7 +99,7 @@ from autograd.function_lend import fn_disown  # lane w880: a device answer the e
 from sequence.exec_trait import Exec
 # lane w887: a member of an estimator as a node's target
 from autograd.member_node import (
-    MemberTarget, MemberHeld, MEMBER_NONE, member_named, member_value, member_plan_read, member_call, member_token,
+    MemberTarget, MemberHeld, MEMBER_NONE, member_value, member_plan_read, member_call, member_token,
     member_release,
 )
 from autograd.nn_cbw import _fnv
@@ -294,8 +295,25 @@ struct FnPlan(Copyable, Movable):
     var arguments: String
     #: lane w887: the estimator's member the node calls (kind MEMBER_NONE: the node calls a function)
     var member: MemberTarget
+    #: lane w906 (lane w899's needs): the method leaves a fitted Gaussian process' kernel_ at other numbers than its fit's
+    #: (log_marginal_likelihood(theta, clone_kernel=False)), so what a rule has read of the state is read again
+    var moves_kernel: Bool
+    #: lane w906: the order the visible outputs are answered in, by number (empty: their own): `_scipy_order`
+    var order: List[Int]
+    #: lane w906: by field of the call's RESULT, the visible output it was at the last call (-1: none of its own), where
+    #: `fn_outputs` looks first: a replay's fields stand where the last run's did
+    var field_outputs: List[Int]
+    #: lane w906: the numbers of the call (`FnArgs.rule_numbers`) as the fields of ONE RESULT, minted by the node's first
+    #: recorded call and freed with the session; how many (-1: not asked yet)
+    var numbers: Int
+    var n_numbers: Int
 
     def __init__(out self):
+        self.moves_kernel = False
+        self.order = List[Int]()
+        self.field_outputs = List[Int]()
+        self.numbers = 0
+        self.n_numbers = -1
         self.member = MemberTarget()
         self.made_states = List[Int]()
         self.made_families = List[Int]()
@@ -342,6 +360,52 @@ def fn_device_reads(plan: FnPlan) raises -> List[Int]:
     return reads^
 
 
+def fn_of_member(arguments: String) -> Bool:
+    """Whether a node's arguments are an estimator node's: the mapping itself has the NAME "@new" or "@state". A text that
+    is one of these words (a function's mode="@new", an array of texts), and a name inside a value, is the caller's data and
+    marks nothing (lane w906: the words were looked for anywhere in the text, so a function given the text "@new" was read
+    as an estimator's node and refused). One pass of the bytes up to the first mark; once per node per session."""
+    var text = arguments.as_bytes()
+    var new_word = String(FN_NEW_MARK)
+    var state_word = String(FN_STATE_MARK)
+    var made = new_word.as_bytes()
+    var state = state_word.as_bytes()
+    var n = len(text)
+    var depth = 0
+    var at = 0
+    while at < n:  # small-loop(the arguments' JSON bytes, once per node per session)
+        var c = Int(text[at])
+        at += 1
+        if c == ord("{") or c == ord("["):
+            depth += 1
+        elif c == ord("}") or c == ord("]"):
+            depth -= 1
+        elif c == ord('"'):
+            var start = at
+            while at < n and Int(text[at]) != ord('"'):  # small-loop(one text's bytes)
+                at += 2 if Int(text[at]) == ord("\\") else 1
+            var end = min(at, n)
+            at += 1
+            if depth != 1 or not (_same_bytes(text, start, end, made) or _same_bytes(text, start, end, state)):
+                continue
+            while at < n and Int(text[at]) <= ord(" "):  # small-loop(the space before a name's colon)
+                at += 1
+            if at < n and Int(text[at]) == ord(":"):
+                return True
+    return False
+
+
+@always_inline
+def _same_bytes(text: Span[UInt8, _], start: Int, end: Int, word: Span[UInt8, _]) -> Bool:
+    """Whether bytes [start, end) of `text` are `word`."""
+    if end - start != len(word):
+        return False
+    for i in range(len(word)):  # small-loop(a mark's six bytes)
+        if text[start + i] != word[i]:
+            return False
+    return True
+
+
 def fn_plan_build(ints: List[Int]) raises -> FnPlan:
     """The plan of the node these words describe: the words checked against their key, the function found by its path
     and described by the front (mojolearn_function_find, _describe, _output: once per function node per session), the
@@ -359,7 +423,7 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
     var arguments = _fn_text(ints, at, "the arguments")
     if at != len(ints):
         raise Error("ValueError: Session.function: a damaged function node record (extra words)")
-    if member_named(arguments):  # lane w887: an estimator node
+    if fn_of_member(arguments):  # lane w887: an estimator node
         try:
             member_plan_read(plan.name, arguments, plan.member, plan.keys, plan.values, plan.array_keys,
                              plan.array_inputs, plan.args, plan.out_names, plan.out_kinds, plan.n_scalars,
@@ -368,6 +432,11 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
             fn_plan_release(plan)
             raise error^
         plan.devices = _DEVICE_GPU_BIT  # (where a state runs is the state's own: MemberHeld.on_gpu)
+        plan.order = _scipy_order(plan.out_names)
+        if plan.member.member == "log_marginal_likelihood":
+            for j in range(len(plan.keys)):  # small-loop(the method's named values)
+                if plan.keys[j] == "clone_kernel" and plan.values[j].number == 0.0:
+                    plan.moves_kernel = True
         _plan_inputs(plan)
         return plan^
     plan.function = verify_c_function_find(plan.name)
@@ -427,6 +496,30 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
     return plan^
 
 
+def _scipy_order(names: List[String]) -> List[Int]:
+    """The order an estimator's method answers its outputs in when four of them are a sparse matrix, each an output of its
+    own (CountVectorizer.fit_transform: indptr, indices, data, shape): data, indices, indptr, shape in the places the
+    four have, as every sparse answer of a session is unpacked (`_parts_in_order`; lane w902's needs, lane w906). Empty:
+    the outputs' own order. The outputs' numbers do not move. Once per node per session."""
+    var order = List[Int]()
+    var parts: List[String] = [String("data"), String("indices"), String("indptr"), String("shape")]
+    var at = List[Int]()
+    for p in range(len(parts)):  # small-loop(a sparse matrix's four parts)
+        for k in range(len(names)):  # small-loop(the method's outputs: a handful)
+            if names[k] == parts[p]:
+                at.append(k)
+    if len(at) != len(parts):
+        return order^
+    var next = 0
+    for k in range(len(names)):  # small-loop(as above)
+        if k in at:
+            order.append(at[next])
+            next += 1
+        else:
+            order.append(k)
+    return order^
+
+
 def _plan_inputs(mut plan: FnPlan) raises:
     """How many inputs the node takes, every one named by some argument (else refused in words, and what the plan made
     freed)."""
@@ -449,8 +542,9 @@ def _plan_inputs(mut plan: FnPlan) raises:
 
 
 def fn_plan_release(mut plan: FnPlan):
-    """The objects a plan made for its arguments ({"@make": ...}) freed, each once, an object before those it was made of
-    (the session's close, or a plan refused while it was built). Never raises."""
+    """The objects a plan made for its arguments ({"@make": ...}) freed, each once, an object before those it was made of,
+    and the numbers of its call (the session's close, after every record's release; or a plan refused while it was
+    built). Never raises."""
     for back in range(len(plan.made_states)):  # small-loop(the objects one node made: none or one)
         var j = len(plan.made_states) - 1 - back
         try:
@@ -459,6 +553,10 @@ def fn_plan_release(mut plan: FnPlan):
             pass
     plan.made_states.clear()
     plan.made_families.clear()
+    if plan.numbers != 0:
+        verify_c_result_free(plan.numbers)
+        plan.numbers = 0
+        plan.n_numbers = -1
 
 
 struct FnOut(ImplicitlyCopyable, Movable):
@@ -652,14 +750,21 @@ struct FnNodes(Movable):
         """The outputs the reference's answer of function `name` leaves out."""
         return self.signatures[name].dropped.copy()
 
-    def find(self, ints: List[Int]) raises -> Int:
-        """The index of the plan these node words name, or -1: one dictionary read per node run."""
+    def find(self, ints: List[Int], mut busy: Bool) raises -> Int:
+        """The index of the plan these node words name, or -1: one dictionary read per node run. `busy`: the plan is
+        taken out for a call this one runs inside (a derivative rule's program that puts the question the node itself put,
+        optimize.least_squares with max_nfev=1), and its place holds none (lane w906: it read as not found, and every such
+        run added one more plan, and the objects made for it, to the session)."""
         if len(ints) < 5 or ints[0] != FN_NODE_FORMAT:
             raise Error("ValueError: Session.function: a damaged function node record")
+        busy = False
         var found = self.by_key.find(fn_key_of(ints))
         if found:
             var i = found.value()
             if self.plans[i].words == len(ints):
+                return i
+            busy = self.plans[i].words == 0
+            if busy:
                 return i
         return -1
 
@@ -795,16 +900,19 @@ def fn_ran_gpu(plan: FnPlan, held: MemberHeld, notices: List[String], mut why: S
         return True
 
 
-def fn_result_notices(handle: Int, mut categories: List[Int]) raises -> List[String]:
+def fn_result_notices(plan: FnPlan, handle: Int, mut categories: List[Int]) raises -> List[String]:
     """The warnings RESULT `handle` holds (its reserved fields: "notices", NUL-ended texts, and "notice_categories",
-    one int64 word each, read byte by byte), the categories into `categories`. A call without a warning has neither
-    field: two name compares per field."""
+    one int64 word each, read byte by byte), the categories into `categories`. Asked after `fn_outputs`, which has said
+    which fields are the function's outputs (`FnPlan.field_outputs`): two name compares for each of the others, so none
+    for a call that answered its outputs alone."""
     var texts = List[String]()
     categories.clear()
     if handle == 0:
         return texts^
     var kept = result_at(handle)
     for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
+        if plan.field_outputs[i] >= 0:
+            continue
         if kept[].arrays[i].name == RESULT_NOTICE_CATEGORIES:
             var words = len(kept[].arrays[i].data) // 8
             for w in range(words):  # small-loop(one call's notices: none or one)
@@ -874,7 +982,7 @@ def _output_entry(mut rec: FnRecord, place: FnOut, name: String, number: Int):
     rec.numbers.append(number)
 
 
-def fn_outputs(plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRecord, mut extra: Int) raises:
+def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRecord, mut extra: Int) raises:
     """Where each output of the call is, into `rec` (`outs`, `out_names`, `numbers`): a field of the call's RESULT by its
     name, or, for a scalar the call wrote into its values, a float64 field of one more RESULT minted here (`extra`, 0
     when no scalar came that way) so that every output is a field. A visible output answered in parts is one entry a
@@ -883,14 +991,22 @@ def fn_outputs(plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRec
     part by a number that does not move when another output has more parts in a later run."""
     var n_out = len(plan.out_names)
     # each visible output's field in the RESULT (-1 none), the fields that are parts of one, and the call's presence
-    # bytes, read in ONE pass of its fields
+    # bytes, read in ONE pass of its fields; a field is asked first whether it is the output it was at the last call
+    # (`FnPlan.field_outputs`: one name compare a field on a replay, not one an output)
     var at_of = List[Int](length=max(n_out, 1), fill=-1)
     var part_owner = List[Int]()
     var part_at = List[Int]()
     var present = List[UInt8]()
     if handle != 0:
         var kept = result_at(handle)
+        while len(plan.field_outputs) < len(kept[].arrays):  # small-loop(as below, at the node's first call)
+            plan.field_outputs.append(-1)
         for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
+            var before = plan.field_outputs[i]
+            if before >= 0 and kept[].arrays[i].name == plan.out_names[before]:
+                at_of[before] = i
+                continue
+            plan.field_outputs[i] = -1
             if kept[].arrays[i].name == _PRESENT_FIELD:
                 present = kept[].arrays[i].data.copy()
                 continue
@@ -899,6 +1015,7 @@ def fn_outputs(plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRec
                 if kept[].arrays[i].name == plan.out_names[k]:
                     at_of[k] = i
                     own = True
+                    plan.field_outputs[i] = k
             if not own:
                 var owner = _part_owner(plan.out_names, kept[].arrays[i].name)
                 if owner >= 0:
@@ -907,7 +1024,8 @@ def fn_outputs(plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRec
     var loose = List[ResultArray]()
     var loose_at = List[Int]()
     var s = 0
-    for k in range(n_out):  # small-loop(the function's visible outputs)
+    for q in range(n_out):  # small-loop(the function's visible outputs)
+        var k = plan.order[q] if len(plan.order) > 0 else q
         var exists = k >= len(present) or present[k] != UInt8(0)
         var at = at_of[k]
         if plan.member.kind != MEMBER_NONE:
