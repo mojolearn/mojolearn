@@ -57,7 +57,7 @@ from core.member_labels import MEMBER_LABELS_TEXT
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.sparse_admit import SPARSE_COO, SPARSE_COUNTED, SPARSE_CSR, sparse_admit_csr32, sparse_desc_read
+from core.sparse_admit import SPARSE_COO, SPARSE_CSR, sparse_admit_csr32, sparse_desc_read
 from decomposition.seam_sparse_product import seam_sparse_product  # the decomposition unit's product of two sparse matrices
 from x_prep.blocked import XB
 from x_prep.fn_prog_lent import FnProgLent
@@ -584,6 +584,15 @@ def _balanced(codes: List[Int32], k: Int, weights: Int) raises -> List[Float64]:
     return found^
 
 
+def _labels_notice(mut fields: FnResult, name: String, launched: Bool):
+    """(lane w923) What a class weight function did on the CPU of a GPU library, once per call: the labels' encoding,
+    and, where no program was launched, the whole call."""
+    comptime if HOST_RAN_REPORTS:
+        fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text(
+            name, String("the encoding of the labels") if launched else String("the call"),
+            "labels are sorted into classes by the CPU's encoder"))
+
+
 def _compute_class_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """`compute_class_weight(class_weight, *, classes, y, sample_weight=None)`: one weight per entry of `classes`."""
     var given = _ClassWeight(a, q)
@@ -628,6 +637,7 @@ def _compute_class_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var to = fn_lent[DType.float64](fields.alloc(0, [q[_Q_N2]]), q[_Q_N2])
     for i in range(q[_Q_N2]):  # driver-loop: over `classes` as the caller lists them
         to[i] = weights[Int(asked.codes[i])]
+    _labels_notice(fields, "utils.compute_class_weight", given.form == _CW_BALANCED)
     return fields.mint()
 
 
@@ -726,7 +736,9 @@ def _compute_sample_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         codes.append(held.codes.copy())
         var at = p.given(Int(codes[k].unsafe_ptr()), n)
         weight = _scaled(p, weight, n, table, 1, 1, -1, at)
-    var word = _answered(p, _named([String("sample_weight")], [FN_F32]), [n], weight)
+    var fields = _named([String("sample_weight")], [FN_F32])
+    _labels_notice(fields, "utils.compute_sample_weight", True)
+    var word = _answered(p, fields^, [n], weight)
     _ = len(codes)  # read through the owners' addresses above
     return word
 

@@ -39,10 +39,10 @@ header bytes, format bytes, files bytes); order and voxel_shape as int64 (Python
 `_voxel_shape`); the 16 affine and the spacing float64 words; the format's bytes; the header's bytes; the files,
 each NUL-ended.
 
-ONE_HOT ON THE HOST: Python made the masks on the Session's device (eye(classes) taken by the labels, then permuted)
+ONE_HOT: labels lent on the device are taken there (lane w923; formats/one_hot_device.mojo). Labels in host memory: Python made the masks on the Session's device (eye(classes) taken by the labels, then permuted)
 and copied them back; the result is a host array of exact 0.0 / 1.0 words on every column, so the core writes it
-where it is returned, split across the host's workers, with no upload or download (`device` is accepted and names
-nothing to run). The refusal of a label outside [0, classes) is the Session take's own (autograd/embedding_ops.mojo
+where it is returned, split across the host's workers, with no upload or download, and a GPU library's call says so in a
+notice (core/host_ran.mojo). The refusal of a label outside [0, classes) is the Session take's own (autograd/embedding_ops.mojo
 `embedding_refuse_ids`: the first position).
 
 CARE: once per call: the texts read once, each file read and parsed once (DICOM files in parallel), the voxels
@@ -55,6 +55,11 @@ from core.fn_entry_kit import (
     FnArray, fn_array, fn_text, FnResult, FnIntPtr, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FN_U32, FN_TEXT,
     field_text, field_i64, field_vector, field_matrix, field_bytes,
 )
+from core.device_lent import on_device_array  # lane w923
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
+from core.lent_call import LentCall
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from formats.one_hot_device import labels_home, one_hot_device
 from core.result_store import ResultArray
 from core.tensor_view import shape_text
 from core.member_schema_text import schema_repr_text
@@ -391,12 +396,53 @@ def _one_hot_shape(dims: List[Int], classes: Int) raises -> List[Int]:
     return shape^
 
 
+def _one_hot_there[D: DType](labels: FnArray, classes: Int, dst: Int) raises:
+    """formats/one_hot_device.mojo for labels of dtype D, with `_one_hot_into`'s refusal."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var count = labels.count()
+        if one_hot_device[D](labels.address, count, count // labels.dims[0], classes, dst):
+            return
+        var home = labels_home[D](labels.address, count)
+        var bad = _first_bad(FnArray(Int(home.unsafe_ptr()), labels.dtype, labels.dims.copy()), classes)
+        _ = len(home)  # read through its address above
+        raise Error("ValueError: embedding: id " + String(bad[1]) + " at position " + String(bad[0])
+            + " is outside [0, " + String(classes) + ")")
+
+
+def _one_hot_lent(labels: FnArray, classes: Int, mut r: FnResult) raises -> Int:
+    """one_hot of labels lent on the device (lane w923): the channels are a device field of the RESULT."""
+    var lent = LentCall()
+    lent.answers.there = True
+    var shape = _one_hot_shape(labels.dims, classes)
+    var dst = lent.answers.alloc(r, 0, shape)
+    if labels.count() > 0:
+        var there = dst if classes > 0 else 0
+        if labels.dtype == FN_I32:
+            _one_hot_there[DType.int32](labels, classes, there)
+        elif labels.dtype == FN_I64:
+            _one_hot_there[DType.int64](labels, classes, there)
+        elif labels.dtype == FN_U8:
+            _one_hot_there[DType.uint8](labels, classes, there)
+        elif labels.dtype == FN_U32:
+            _one_hot_there[DType.uint32](labels, classes, there)
+        else:
+            _one_hot_there[DType.int8](labels, classes, there)
+    lent.answers.give(r)  # (exact 0.0 and 1.0: no word to publish)
+    return r.mint()
+
+
 def _one_hot(q: FnIntPtr, a: FnIntPtr) raises -> Int:
     var labels = fn_array(a, q, _A_LABELS, _Q_RANK, _Q_DTYPE)
     var classes = q[_Q_CLASSES]
     var r = _one(String("out"), FN_F32)
+    if on_device_array(labels):
+        return _one_hot_lent(labels, classes, r)
     var dst = r.alloc(0, _one_hot_shape(labels.dims, classes))
     _one_hot_into(labels, classes, dst)
+    comptime if HOST_RAN_REPORTS:
+        r.notice(1, host_ran_text("adapters.medimage.one_hot", "the masks' channels",
+                                  "the labels are in host memory and so is the answer; labels in a session's tensor "
+                                  + "are taken on the GPU"))
     _ = labels.address
     return r.mint()
 
