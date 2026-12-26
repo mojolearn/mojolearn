@@ -280,9 +280,11 @@ def fn_signal2_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: Stri
 
 # ---------------------------------------------------------------- what a rule may answer beside a program
 
-def _constant_output(mut r: RuleBuild) -> Bool:
-    """The rule of an output the arrays' values do not enter: the derivative is 0 (`RuleBuild.finish` writes it)."""
-    _ = r.gradient()
+def _constant_output(mut r: RuleBuild) raises -> Bool:
+    """The rule of an output the arrays' values do not enter (the frequencies and times beside a spectrum): the derivative
+    is 0 in every argument, given as such (`RuleBuild.zero_rest`; lane w927: with nothing given, the check that every
+    gradient asked is given refused the backward by the argument's name)."""
+    r.zero_rest()
     return True
 
 

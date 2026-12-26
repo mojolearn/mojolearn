@@ -589,6 +589,20 @@ struct RuleBuild(Movable):
         var g = self.backward.sum_to(v, self.forward.shapes[i])
         self.given[i] = g if self.given[i] == _NOT_GIVEN else self.backward.add(self.given[i], g)
 
+    def zero_rest(mut self) raises:
+        """Every input that requires a gradient and that the rule has given none has the gradient 0 for these arguments,
+        and the rule SAYS so by this call: an explicit 0 of the input's shape (lane w927). Without it `forgotten` refuses
+        the backward by the argument's name, as it does for an argument a rule left out by mistake; a rule calls this
+        only where the answer does not depend on what is left (an output the values do not enter, a derivative of an
+        order above the pieces' degree, a nearest value's place). Takes the incoming gradient first when the rule read
+        none, so the backward's inputs stay before its nodes. Once per binding of such a rule."""
+        if self.backward.p.n_in == len(self.saved):
+            _ = self.gradient()
+        for i in range(self.n):  # small-loop(the node's inputs)
+            if self.in_ids[i] or not self.needs[i] or self.given[i] != _NOT_GIVEN:
+                continue
+            self.given[i] = self.backward.full(self.forward.shapes[i].dims(), Float32(0))
+
     def refuse_if(mut self, flag: Int, words: String) raises:
         """The rule has no derivative where value `flag` of the guard program is not 0 anywhere."""
         var one = self.guard.worst(flag)

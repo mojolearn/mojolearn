@@ -1081,7 +1081,8 @@ def _extmath(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         r.refuse_if(r.guard.compare(RULE_EQ, top, low),
                     String("a vector's largest entries have both signs, or it is 0, where its sign jumps"))
         if not r.wants(own):
-            return True  # (the other one gives signs alone: zeros)
+            r.zero_rest()  # (the other one gives signs alone: zeros, said so; lane w927)
+            return True
         var x = r.keep_input(own)
         var y = r.keep_answer()
         var g = r.gradient()
@@ -2762,7 +2763,8 @@ def _slope_in_place(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, j
         return False  # (several orders in one call)
     var order = call.whole(key, 0) + 1
     if order > degree:
-        return True  # (no gradient given: zeros, the derivative of a constant piece)
+        r.zero_rest()  # (zeros, the derivative of a constant piece, said so; lane w927)
+        return True
     var skipped: List[String] = [key.copy()]
     var settings = _settings(call, skipped) + ", \"" + key + "\": " + String(order)
     if name == "interpolate.splev":
@@ -3974,7 +3976,8 @@ def _grid(call: RuleCall, mut r: RuleBuild, axes: List[Int], ix: Int, jc: Int) r
         return True
     if k == 0:
         if not r.wants(ic):
-            return True  # (no gradient given: zeros)
+            r.zero_rest()  # (a piece of degree 0 does not move with its place: zeros, said so; lane w927)
+            return True
         var found = List[Int]()
         for d in range(many):  # small-loop(the axes): which place of the axis the function takes, by itself
             # (the axis as it was given: between two points the function takes the lower one)
@@ -4120,7 +4123,8 @@ def _scattered(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         if r.wants(iv):
             var made = _held_back(call, r.backward, kept, jv, -1, n, asked, r.backward.reshape(g, [m, curves]))
             r.give(iv, r.backward.reshape(made, v_dims))
-        return True  # (an answer does not move with its place: zeros)
+        r.zero_rest()  # (an answer does not move with its place: zeros, said so; lane w927)
+        return True
     if method != "linear" or plane != 2 or len(spots) > 1:
         return not r.wants(ix) and _columns(call, r)
     r.refuse_answer(False, String("a place lies outside the points' hull, or the answer is not finite"))
