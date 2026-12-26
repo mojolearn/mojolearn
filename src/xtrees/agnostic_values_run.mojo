@@ -14,9 +14,8 @@ operation of the explained method (predict of a regressor kind, predict_proba of
 with a published member entry serve it: the forests (RandomForest, ExtraTrees, the decision trees), DART and
 the GBDT host and device images, and every other family that publishes one, the meta-estimators included (a
 VotingClassifier's own member answers its predict_proba: ensemble/ensemble_member.mojo).
-`AgnLabelProp` is a label propagation model's typed query. These are every evaluator: lane mf-door7 (2026-11-23)
-deleted the door's (`_DoorModel`, the estimator's compiled door per chunk with the GIL held); a model none of them
-serves is refused by the door's UNPACK.
+It is the only evaluator of the library (xtrees/explain_member.mojo makes one for every model); the trait is what the
+native checks implement for their independent reference models.
 
 PARALLEL. Chunks are independent (each row's coalitions and permutations are drawn from its own stream
 (seed, row): chunk boundaries move no bit), and each chunk writes its own rows of phi. On the CPU column with a
@@ -37,9 +36,6 @@ from core.hotpath_impl import cast_elements, HP_F32, HP_F64, HP_I32, HP_I64
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.admitted_cast_elements import admitted_cast_elements
 from xtrees.trees_agnostic_native_run import _chunk
-from neighbors.neighbors_native_driver import XnDriver
-from core.admitted_refusals import admitted_finite_refuse
-from neighbors.label_propagation_run import LpQueryRequest, lp_query_run
 from xtrees.glue_calls import (
     xt_kshap_schedule, xt_kshap_synth, xt_kshap_solve, xt_kshap_means, xt_kshap_solve_ey, xt_kshap_solve_model,
     xt_pshap_synth, xt_pshap_values, xt_pshap_dsynth, xt_pshap_dvalues, xt_pshap_values_linear, xt_kshap_solve_linear,
@@ -379,89 +375,6 @@ struct AgnMember(AgnModel):
         return Self(self.member, self.plan, self.state, self.operation, self.x, self.n, self.d, self.k,
                     self.parallel, self.wide, self.host, self.glue, self.labels, self.n_labels, self.ints, self.cols,
                     self.width)
-
-
-struct AgnLabelProp(AgnModel):
-    """LabelPropagation / LabelSpreading AS THE MODEL (lane mf-shap3b, 2026-11-23): its `predict_proba`, the
-    typed query body its public method runs (neighbors/label_propagation_run.mojo `lp_query_run`, over `driver`,
-    the x_neighbors native operations entry of the image the estimator's own query calls), with `request` the
-    fitted words read once at UNPACK (bindings/neighbors_lp_query_unpack.mojo `lp_query_unpack`, the one body
-    the public query also reads them through; its `fit_x` / `distributions` addresses are the caller's, alive
-    through the RUN). Each chunk writes float32 (rows, classes) in place, the public method's words. A non-finite
-    chunk is refused by the query's deferred finite word in the public method's own words
-    (`admitted_finite_refuse`, `name` its class). Before, the class had no native route.
-    SERIAL CHUNKS: one query at a time on the calling thread (each query splits its own rows on the image; the
-    driver entry has no parallel-worker trace), with the GIL released by the caller around the whole RUN, as the
-    public method releases it around its query."""
-    var driver: XnDriver
-    var request: LpQueryRequest
-    var name: String
-    var x: Int
-    var n: Int
-    var d: Int
-    var k: Int
-    var fx: List[Float32]
-    var syn: List[Float32]
-    var out: List[Float32]
-
-    def __init__(out self, driver: XnDriver, request: LpQueryRequest, name: String, x: Int, n: Int, d: Int):
-        self.driver = driver.copy()
-        self.request = request.copy()
-        self.name = name.copy()
-        self.x = x
-        self.n = n
-        self.d = d
-        self.k = request.classes
-        self.fx = List[Float32]()
-        self.syn = List[Float32]()
-        self.out = List[Float32]()
-
-    def _run(mut self, x: Int, n: Int, dst: Int) raises:
-        self.request.q = x
-        self.request.rows = n
-        self.request.features = self.d
-        self.request.dst = dst
-        self.request.labels = 0
-        self.request.want_labels = False
-        var status = lp_query_run(self.driver, self.request)
-        if status != 0:
-            admitted_finite_refuse(status, self.name)
-
-    def explained(mut self) raises -> Int:
-        if len(self.fx) != self.n * self.k:
-            # Unfilled: the query writes every cell before anything reads it.
-            self.fx = List[Float32](unsafe_uninit_length=max(1, self.n * self.k))
-        var dst = Int(self.fx.unsafe_ptr())
-        var x = self.x
-        var n = self.n
-        self._run(x, n, dst)
-        return dst
-
-    def synthetic(mut self, count: Int, filled: Bool) raises -> Int:
-        if len(self.syn) != count:
-            self.syn = List[Float32]()
-            if filled:
-                self.syn = List[Float32](length=count, fill=Float32(0))
-            else:
-                self.syn = List[Float32](unsafe_uninit_length=count)
-        return Int(self.syn.unsafe_ptr())
-
-    def rows(mut self, n: Int) raises -> Int:
-        if n * self.d > len(self.syn):
-            raise Error("RuntimeError: agnostic explainer: synthetic rows exceed their buffer")
-        if len(self.out) < n * self.k:
-            self.out = List[Float32]()
-            self.out = List[Float32](unsafe_uninit_length=max(1, n * self.k))
-        var dst = Int(self.out.unsafe_ptr())
-        var src = Int(self.syn.unsafe_ptr())
-        self._run(src, n, dst)
-        return dst
-
-    def workers(self) -> Int:
-        return 1
-
-    def worker(self) raises -> Self:
-        raise Error("RuntimeError: the label propagation query runs its chunks on the calling thread")
 
 
 struct AgnRequest(Copyable, Movable):

@@ -54,12 +54,9 @@ from xtrees.glue_calls import xt_ref, xt_stack_w64, xt_softmax_rows
 from checks.native_tests.bm_rest_boost_fits import DartSpec, DartModel, dart_fit, dart_raw, publish_host_images, trees_key
 from xtrees.agnostic_values_run import (
     AgnModel, AgnMember, AgnRequest, agn_expected_run, agn_kernel_values_run, agn_permutation_values_run,
-    agn_labels_run, AGN_SW_IDN_SYN_POOL, AgnLabelProp,
+    agn_labels_run, AGN_SW_IDN_SYN_POOL,
 )
 from xtrees.trees_meta_vote_run import ada_classifier_run, ADA_PROBA
-from neighbors.neighbors_native_driver import XnDriver
-from x_neighbors.native_descriptor_host import xn_native_v1
-from neighbors.label_propagation_run import LpQueryRequest
 from core.entry_table import entry_ref_word
 from core.device_route import DeviceRoute
 from core.member_families import MEMBER_FAMILY_NAIVE_BAYES
@@ -1177,8 +1174,6 @@ def test_agnostic_categorical_member() raises:
 #                 MemberMatrix(selected, n, self.width)` -> `MemberMatrix(x, n, d)` in AgnMember._run.
 #   INTS          (an outlier detector's integer predict widened to float32) `HP_I32` -> `HP_I64` (and the reverse)
 #                 in AgnMember._run's ints branch.
-#   LABEL_PROP    drop `admitted_finite_refuse(status, self.name)` in AgnLabelProp._run (the NaN row is answered
-#                 instead of refused in the public method's words).
 comptime META_ROWS = 4
 comptime META_BG = 20
 
@@ -1542,128 +1537,6 @@ def test_agnostic_int_values() raises:
             + "covers the integer route")
     _check_handle("integer values", glue, f.m0, MEMBER_OP_PREDICT, 1, o[1] == MEMBER_I64, True, 0, 0, _REF_INTS,
                   Int(UnsafePointer(to=f)))
-    _meta_free(f)
-
-
-comptime _LP_FIT = 20
-comptime _LP_GAMMA = 0.5
-comptime _LP_RBF = 2  # bindings/mojolearn/_expansion_neighbors.py `_KERNELS["rbf"]`
-
-
-struct _LpRef(AgnModel):
-    """LabelPropagation(kernel='rbf', gamma=0.5).predict_proba written out: w_ij = exp(-gamma |q_i - x_j|^2) over
-    the fitted rows, the product with `label_distributions_`, each row divided by its sum (float64 here)."""
-    var fit: List[Float32]
-    var dist: List[Float32]
-    var x: List[Float32]
-    var n: Int
-    var fx: List[Float32]
-    var syn: List[Float32]
-    var out: List[Float32]
-
-    def __init__(out self, fit: List[Float32], dist: List[Float32], x: List[Float32], n: Int):
-        self.fit = fit.copy()
-        self.dist = dist.copy()
-        self.x = x.copy()
-        self.n = n
-        self.fx = List[Float32]()
-        self.syn = List[Float32]()
-        self.out = List[Float32]()
-
-    def answer(self, src: Int, n: Int) -> List[Float32]:
-        var q = _F32P(unsafe_from_address=src)
-        var words = List[Float32](length=max(1, n * 2), fill=Float32(0))
-        for i in range(n):  # small-loop(oracle: the queries)
-            var p0 = 0.0
-            var p1 = 0.0
-            for j in range(_LP_FIT):  # small-loop(oracle: the fitted rows)
-                var dd = 0.0
-                for c in range(LR_D):  # small-loop(oracle: one squared distance)
-                    var t = Float64(q[i * LR_D + c]) - Float64(self.fit[j * LR_D + c])
-                    dd += t * t
-                var w = exp(-_LP_GAMMA * dd)
-                p0 += w * Float64(self.dist[2 * j])
-                p1 += w * Float64(self.dist[2 * j + 1])
-            words[2 * i] = (p0 / (p0 + p1)).cast[DType.float32]()
-            words[2 * i + 1] = (p1 / (p0 + p1)).cast[DType.float32]()
-        return words^
-
-    def explained(mut self) raises -> Int:
-        self.fx = self.answer(Int(self.x.unsafe_ptr()), self.n)
-        return Int(self.fx.unsafe_ptr())
-
-    def synthetic(mut self, count: Int, filled: Bool) raises -> Int:
-        if len(self.syn) != count:
-            self.syn = List[Float32](length=count, fill=Float32(0))
-        return Int(self.syn.unsafe_ptr())
-
-    def rows(mut self, n: Int) raises -> Int:
-        self.out = self.answer(Int(self.syn.unsafe_ptr()), n)
-        return Int(self.out.unsafe_ptr())
-
-    def workers(self) -> Int:
-        return 1
-
-    def worker(self) raises -> Self:
-        return Self(self.fit, self.dist, self.x, self.n)
-
-
-def test_agnostic_label_propagation() raises:
-    """LabelPropagation / LabelSpreading through `AgnLabelProp` (lane mf-shap3b): the typed query of the public
-    predict_proba (`lp_query_run` on the CPU image's x_neighbors entry, the RBF operation chain) over a fitted
-    state of 20 rows and two classes; its words against `_LpRef` (rtol 1e-5), Kernel SHAP against the exact
-    Shapley values of `_LpRef`, additivity; a NaN row refused in the public method's words. One query at a time
-    (the handle has no parallel workers)."""
-    var glue = _glue()
-    var f = _meta_fixture()
-    var fit = f.bg.copy()
-    var dist = List[Float32](length=_LP_FIT * 2, fill=Float32(0))
-    for j in range(_LP_FIT):  # small-loop(fixture: a label distribution per fitted row)
-        var a = Float32(0.2) if j % 3 == 0 else (Float32(0.7) if j % 3 == 1 else Float32(0.5))
-        dist[2 * j] = a
-        dist[2 * j + 1] = Float32(1.0) - a
-    var request = LpQueryRequest(0, Int(fit.unsafe_ptr()), Int(dist.unsafe_ptr()), 0, 0, 0, _LP_FIT, LR_D, 2, False,
-                                 0, _LP_RBF, _LP_GAMMA, False, False, False)
-    var driver = XnDriver(xn_native_v1)
-    var x = f.x.copy()
-    var bg = f.bg.copy()
-    var ref_m = _LpRef(fit, dist, x, META_ROWS)
-    var want = ref_m.answer(Int(x.unsafe_ptr()), META_ROWS)
-    var h_bg = AgnLabelProp(driver, request, "LabelPropagation", Int(bg.unsafe_ptr()), META_BG, LR_D)
-    var h = AgnLabelProp(driver, request, "LabelPropagation", Int(x.unsafe_ptr()), META_ROWS, LR_D)
-    var got = _F32P(unsafe_from_address=h.explained())
-    for i in range(META_ROWS * 2):  # small-loop(oracle: every output word)
-        require(abs(Float64(got[i]) - Float64(want[i])) <= 1e-5 * abs(Float64(want[i])) + 1e-6,
-                "label propagation output " + String(i) + ": handle " + String(got[i]) + ", oracle " + String(want[i]))
-    var serial = _kernel_of(glue, h_bg, h, x, bg, META_ROWS, META_BG, LR_D, 2, False)
-    var exact = _exact_serial(ref_m, x, bg, META_ROWS, META_BG, LR_D, 2)
-    _close(serial.phi, exact, 1e-4, 1e-5, "label propagation kernel shap vs the exact Shapley values of the oracle")
-    var fx = List[Float32](length=META_ROWS * 2, fill=Float32(0))
-    for i in range(META_ROWS * 2):  # small-loop(the handle's explained words)
-        fx[i] = got[i]
-    _additive(serial, fx, META_ROWS, LR_D, 2, False, 0.0, 1e-5, "label propagation kernel shap additivity")
-    var bad = x.copy()
-    bad[1] = Float32.MAX_FINITE * Float32(2.0)
-    var nan_h = AgnLabelProp(driver, request, "LabelPropagation", Int(bad.unsafe_ptr()), META_ROWS, LR_D)
-    var words = String("")
-    try:
-        _ = nan_h.explained()
-    except e:
-        words = String(e)
-    require(words == "Input X contains NaN or infinity (LabelPropagation).",
-            "label propagation: a non-finite row is not refused in the public method's words: '" + words + "'")
-    _ = nan_h^
-    _ = bad^
-    _ = h_bg^
-    _ = h^
-    _ = ref_m^
-    _ = want^
-    _ = fx^
-    _ = request^
-    _ = fit^
-    _ = dist^
-    _ = x^
-    _ = bg^
     _meta_free(f)
 
 
