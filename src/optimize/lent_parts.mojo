@@ -10,7 +10,7 @@ words (optimize/search_run.mojo `a`: the settings, the starts, the programs), bu
 to device, on the session's queue before the first launch (`SearchRun.lend`). A host array goes into the block as it did.
 
 CARE: one bit test an array a call. A call that was lent nothing holds three empty lists (no allocation). No state."""
-from core.device_write import DEVICE_ARRAY_BIT, on_device
+from optimize.words import OPT_LENT_WORDS, OW_BOUND
 
 #: the dtype word of array k is int I_DTYPE + k of the table "mojolearn.optimize.functions.v1" and int S_DTYPE + k of
 #: "mojolearn.optimize.search.v1" (words none of the marking functions uses for anything else)
@@ -18,7 +18,7 @@ comptime I_DTYPE = 56
 comptime S_DTYPE = 64
 
 
-struct LentParts(Movable):
+struct LentParts(Copyable, Movable):
     """The lent arrays of one block: each one's first word there, its device address and its word count."""
 
     var at: List[Int]
@@ -36,6 +36,12 @@ struct LentParts(Movable):
     def any(self) -> Bool:
         return len(self.at) > 0
 
+    def over(mut self, at: Int, address: Int, count: Int):
+        """The array's words go over the ones the block has from `at` on (a program's args, constants of its plan)."""
+        self.at.append(at)
+        self.address.append(address)
+        self.count.append(count)
+
     def hold(mut self, mut block: List[Float32], address: Int, count: Int, last: Bool = False) -> Int:
         """`count` words of the block kept for the array at device `address`; where they start. `last`: nothing follows
         them, so the host makes none of them."""
@@ -48,3 +54,13 @@ struct LentParts(Movable):
         else:
             block.resize(first + count, Float32(0))
         return first
+
+
+def opt_bound_words(mut ints: List[Int], bound: LentParts):
+    """The ints of a table operation behind its lent word (optimize/words.mojo OW_BOUND): the program's args that lie on
+    the device, each its place in the plan, its address and its count; zeros where there is none."""
+    for k in range((OPT_LENT_WORDS - OW_BOUND) // 3):  # small-loop(args_0 and args_1)
+        var held = k < len(bound.at)
+        ints.append(bound.at[k] if held else 0)
+        ints.append(bound.address[k] if held else 0)
+        ints.append(bound.count[k] if held else 0)

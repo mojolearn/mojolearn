@@ -337,6 +337,15 @@ def opt_narrowed(address: Int, count: Int) raises -> DeviceBuffer[DType.float32]
     return made^
 
 
+def opt_place(address: Int, src: Int, count: Int) raises:
+    """`count` float32 words of the host's at `src` into the device words at `address` (a matrix that stays, which a solve
+    starts from), queued before the operation; the caller holds `src` to that operation's wait."""
+    var ctx = _opt_ctx()
+    var there = device_view[DType.float32](ctx, address, count)
+    ctx.enqueue_copy(dst_buf=there, src_ptr=f32_ptr(src))
+    _ = there^
+
+
 # ---------------------------------------------------------------------------------------------------- operations
 
 

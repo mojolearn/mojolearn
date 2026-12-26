@@ -20,6 +20,9 @@ from core.native_descriptor_call import native_descriptor_call
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.device_lent import LentAnswers  # lane w922
+from optimize.device import opt_place
+from optimize.lent_parts import LentParts, opt_bound_words
 from optimize.difference_body import DIFF_EXACT, DIFF_KEPT
 from optimize.fn_shared import OptOptions, opt_int, opt_put, opt_unknown
 from optimize.trust_rules_run import TrustData, TrustRules, trust_rules_solve
@@ -44,7 +47,6 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
-@fieldwise_init
 struct OptMinRequest(Movable):
     """The admitted request of one minimize call (`_minimize`): the objective, the starts, the batch, the bounds, the
     constraint rows' counts (trust-constr) and the caller's start matrix (hess_inv0 or direc: its address, 0 none)."""
@@ -68,6 +70,37 @@ struct OptMinRequest(Movable):
     var mineq: Int
     var start: Int
     var scaled: Bool  # TNC: the block holds scale and offset after the bounds
+    var lent: Int      # lane w922: bits 0, 1, 2: x0, a, b lie on the device
+    var bound: LentParts  # a program's args there, and their places in its plan (at `a`)
+
+    def __init__(out self, kind: Int, x0: Int, a: Int, b: Int, n: Int, m: Int, batch: Int, is_batch: Bool, x0_stride: Int,
+                 a_stride: Int, b_stride: Int, alpha: Float64, bounded: Bool, tol_given: Bool, tol: Float64, meq: Int,
+                 mineq: Int, start: Int, scaled: Bool):
+        """A request of host arrays; `_minimize_on` sets the last two of a call that was lent one."""
+        self.kind = kind
+        self.x0 = x0
+        self.a = a
+        self.b = b
+        self.n = n
+        self.m = m
+        self.batch = batch
+        self.is_batch = is_batch
+        self.x0_stride = x0_stride
+        self.a_stride = a_stride
+        self.b_stride = b_stride
+        self.alpha = alpha
+        self.bounded = bounded
+        self.tol_given = tol_given
+        self.tol = tol
+        self.meq = meq
+        self.mineq = mineq
+        self.start = start
+        self.scaled = scaled
+        self.lent = 0
+        self.bound = LentParts()
+
+    def any_lent(self) -> Bool:
+        return self.lent != 0 or self.bound.any()
 
 
 def opt_method_bounds(method: Int) -> Bool:
@@ -444,6 +477,13 @@ def _value_column(name: String, info: List[Float32], word: Int, shape: List[Int]
     return field^
 
 
+def _host_field(var name: String, shape: List[Int], word: Bool) -> ResultArray:
+    """A float32 host field of `shape`; one word, never read, where the answer lies on the device (`word`)."""
+    if word:
+        return f5_field(name^, MEMBER_F32, List[Int](length=1, fill=1), False)
+    return f5_field(name^, MEMBER_F32, shape, False)
+
+
 def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, bounds: List[Float32],
                         var notices: List[String], table: NativeDescriptorCall, where: String, result: Int,
                         rules: TrustRules, scheme: Int) raises:
@@ -481,27 +521,52 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
     ints[MW_MINEQ] = r.mineq
     ints[MW_BOUNDED] = 1 if r.bounded else 0
     ints[MW_START] = 1 if r.start != 0 else 0
-    var x = f5_field("x", MEMBER_F32, opt_out_shape(r.is_batch, r.batch, n), False)
     var constr = method == MIN_TRUST_CONSTR
-    # trust-constr's gradient is scipy's `grad` (its jac is the constraints' matrices, which the caller gave)
-    var g = f5_field(String("grad") if constr else String("jac"), MEMBER_F32, opt_out_shape(r.is_batch, r.batch, n),
-                     False)
-    var info = List[Float32](length=r.batch * XI_LEN, fill=Float32(0))
     var whole = method == MIN_DOGLEG or method == MIN_TRUST_EXACT
     var matrix = method == MIN_BFGS or method == MIN_POWELL or whole
-    var mat_shape = List[Int](length=1, fill=1)  # one word, never read, for a method without a matrix
-    if matrix:
-        mat_shape = _square(r)
+    # lane w922: a call that was lent an array on the device keeps its arrays there (`there`), but for the programs' solve,
+    # whose answers come home in one block with the numbers the host reads
+    var there = LentAnswers(r.any_lent() and not rules.given())
+    var x_shape = opt_out_shape(r.is_batch, r.batch, n)
+    # trust-constr's gradient is scipy's `grad` (its jac is the constraints' matrices, which the caller gave)
+    var g_name = String("grad") if constr else String("jac")
     var mat_name = String("hess_inv")
     if method == MIN_POWELL:
         mat_name = String("direc")
     elif whole:
         mat_name = String("hess")
-    var mat = f5_field(mat_name, MEMBER_F32, mat_shape, False)
+    var mat_shape = List[Int](length=1, fill=1)  # one word, never read, for a method without a matrix
+    if matrix:
+        mat_shape = _square(r)
+    var stays = there.there
+    var x = _host_field("x", x_shape, stays)
+    var g = _host_field(g_name, x_shape, stays)
+    var mat = _host_field(mat_name, mat_shape, stays and r.start == 0)
     if r.start != 0:
         var mp = _F32P(unsafe_from_address=f5_addr(mat))
         for t in range(r.batch):  # admission: the caller's start, one copy a problem
             unsafe_memcpy(dest=mp + t * n * n, src=_F32P(unsafe_from_address=r.start), count=n * n)
+    var x_addr = f5_addr(x)
+    var g_addr = f5_addr(g)
+    var mat_addr = f5_addr(mat)
+    var spare = List[Float32]()
+    if stays:
+        # the places are the RESULT's, below: x, the gradient but for Powell, seven fields, njev but for Powell, the matrix
+        var words = r.batch * n
+        x_addr = there.make("x", MEMBER_F32, x_shape, 4 * words, 0)
+        if method != MIN_POWELL:
+            g_addr = there.make(g_name, MEMBER_F32, x_shape, 4 * words, 0)
+        else:
+            spare = List[Float32](unsafe_uninit_length=words)  # (written by the operation, never read)
+            g_addr = Int(spare.unsafe_ptr())
+        if matrix:
+            mat_addr = there.make(mat_name, MEMBER_F32, mat_shape, 4 * words * n, 6 if method == MIN_POWELL else 7)
+            comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                if r.start != 0:
+                    opt_place(mat_addr, f5_addr(mat), words * n)
+        ints.append(r.lent | 1 << 3 | (1 << 4 if method != MIN_POWELL else 0) | (1 << 7 if matrix else 0))
+        opt_bound_words(ints, r.bound)
+    var info = List[Float32](length=r.batch * XI_LEN, fill=Float32(0))
     if rules.given():
         var p = TrustData(n, r.m, r.kind, r.batch)
         p.x0 = r.x0
@@ -510,6 +575,8 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
         p.a_stride = r.a_stride
         p.b = r.b
         p.b_stride = r.b_stride
+        p.lent = r.lent
+        p.bound = r.bound.copy()
         var words = trust_rules_solve[not MEMBER_ROUTE_COLUMN_HOST](p, o.maxiter, o.f, bounds, r.meq, r.mineq, rules)
         x = opt_put("x", words, 0, opt_out_shape(r.is_batch, r.batch, n))
         g = opt_put("grad", words, r.batch * n, opt_out_shape(r.is_batch, r.batch, n))
@@ -517,8 +584,9 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
             info[k] = words[2 * r.batch * n + k]
     else:
         _ = native_descriptor_call(table, OPT_OP_MIN_METHOD,
-                                   [r.x0, r.a, r.b, f5_addr(x), f5_addr(g), Int(info.unsafe_ptr()),
-                                    Int(bounds.unsafe_ptr()), f5_addr(mat)], ints, o.f)
+                                   [r.x0, r.a, r.b, x_addr, g_addr, Int(info.unsafe_ptr()),
+                                    Int(bounds.unsafe_ptr()), mat_addr], ints, o.f)
+    _ = len(spare)
     _ = len(bounds)
     var one = List[Int]()
     if r.is_batch:
@@ -546,9 +614,10 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
         jp[t] = Int32(Int(info[t * XI_LEN + XI_NJEV]))
         texts.append(opt_method_message(method, code))
     var fields = List[ResultArray]()
-    fields.append(x^)
-    if method != MIN_POWELL:
-        fields.append(g^)
+    if not stays:
+        fields.append(x^)
+        if method != MIN_POWELL:
+            fields.append(g^)
     fields.append(funs^)
     fields.append(codes^)
     fields.append(oks^)
@@ -557,7 +626,7 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
     fields.append(nfevs^)
     if method != MIN_POWELL:
         fields.append(njevs^)
-    if matrix:
+    if matrix and not stays:
         fields.append(mat^)
     if method == MIN_NEWTON_CG or method >= MIN_DOGLEG:
         # (Newton-CG without hess: scipy's nhev is 0, its products are differences of the gradient, counted in njev)
@@ -569,6 +638,7 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
         fields.append(_value_column("tr_radius", info, XI_RADIUS, one, r.batch))
         fields.append(_value_column("constr_penalty", info, XI_PENALTY, one, r.batch))
         fields.append(_value_column("barrier_parameter", info, XI_BARRIER, one, r.batch))
+    there.give_into(fields)
     if len(notices) > 0:
         var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_OPTIMIZE)
         result_notices_append(fields, notices, categories)

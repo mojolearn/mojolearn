@@ -28,7 +28,11 @@ back: what a tick does is decided by one word on the column (`AT_PHASE`). A tick
   L_FLIP    the path turned over, and the next row
   L_CLEAR   the marks of a new path
 and a step whose word is not up does nothing. The driver looks at the count of rows done after LSA_TICKS ticks. No state."""
+from std.memory import bitcast
+from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
+from core.cast_in import f32_to_f64_bits
+from core.device_lent import device_view
 from core.d64_words import D64_ZERO, dadd, deq, disnan, dlt, dneg, dsub, dw
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.step_run import StepBody, StepInts, StepRun
@@ -36,6 +40,7 @@ from core.step_run import StepBody, StepInts, StepRun
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _INF = UInt64(0x7FF0000000000000)
 
+comptime LSA_TPB = 256
 comptime LSA_BLOCK = 16
 comptime LSA_JOIN = 64
 #: the ticks queued before the driver looks (a tick takes a column; a call takes at least one a row)
@@ -282,20 +287,7 @@ def lsa_min(var ctx: List[DeviceContext], cost_at: Int, nr_in: Int, nc_in: Int, 
     var at = LsaAt(min(nr_in, nc_in), max(nr_in, nc_in))
     var run = StepRun[LsaBody, not MEMBER_ROUTE_COLUMN_HOST](ctx^, List[Int32](length=AT_WORDS, fill=Int32(0)), at.ints,
                                                              given^, at.words)
-    run.run[L_COPY](cells, 2 * cells, StepInts(nr_in, nc_in, 1 if maximize else 0))
-    run.run[L_START](at.nc, 8 * at.nc, StepInts(at.nr, at.nc))
-    if run.ints(AT_BAD, 1)[0] != 0:
-        raise Error("ValueError: matrix contains invalid numeric entries")
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        _by_words(run, at)
-    else:
-        var phase = PHASE_NEXT
-        while phase != PHASE_DONE and phase != PHASE_LOST:  # driver-loop: over the looks at the rows done
-            for _ in range(LSA_TICKS):  # driver-loop: over the paths' steps
-                _tick(run, at)
-            phase = run.ints(AT_PHASE, 1)[0]
-        if phase == PHASE_LOST:
-            raise Error("ValueError: cost matrix is infeasible")
+    _paths(run, at, nr_in, nc_in, maximize)
     var made = run.ints(at.col_of, at.nr)
     if nc_in < nr_in:
         # argsort(col4row): the pairs ordered by the original row (col4row's values are distinct original rows)
@@ -310,6 +302,96 @@ def lsa_min(var ctx: List[DeviceContext], cost_at: Int, nr_in: Int, nc_in: Int, 
         for k in range(at.nr):  # small-loop(one word a pair, once per call)
             rows.append(k)
             cols.append(Int(made[k]))
+
+
+def lsa_widen_kernel(src: MutPointer[Float32, MutAnyOrigin], dst: MutPointer[UInt64, MutAnyOrigin], count: Int64):
+    """Thread t: number t of a float32 matrix as its binary64 words, exactly."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(count):
+        dst[t] = f32_to_f64_bits(UInt64(bitcast[DType.uint32](src[t])))
+
+
+def lsa_pairs_kernel[INDEX: Bool](made: MutPointer[Int32, MutAnyOrigin], rows: MutPointer[Int64, MutAnyOrigin],
+                                  cols: MutPointer[Int64, MutAnyOrigin], pairs: Int64, tall: Int32):
+    """Thread t: the pair of the algorithm's row t in its place among the pairs ordered by the original row. `made`: each
+    row's column; a tall matrix was transposed, so there `made` holds the original rows, all different, and a pair's place is
+    the count of the smaller ones. INDEX False: the columns alone, as float32 numbers."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(pairs):
+        return
+    var place = t
+    var row = Int(t)
+    var col = Int(made[t])
+    if tall != 0:
+        row = col
+        col = t
+        place = 0
+        for j in range(Int(pairs)):  # the other pairs: a count, in any order
+            if Int(made[j]) < row:
+                place += 1
+    comptime if INDEX:
+        rows[place] = Int64(row)
+        cols[place] = Int64(col)
+    else:
+        cols.bitcast[Float32]()[place] = Float32(col)
+
+
+def lsa_where_it_lies[WIDE: Bool, INDEX: Bool](ctx: DeviceContext, cost_at: Int, nr_in: Int, nc_in: Int, maximize: Bool,
+                                               rows_at: Int, cols_at: Int) raises:
+    """`lsa_min` of a matrix that lies at device address `cost_at` on `ctx` (binary64 words, or with WIDE False float32
+    ones, widened exactly), its pairs written into device memory: int64 at `rows_at` and `cols_at`, or with INDEX False the
+    columns alone, float32 at `cols_at` (lane w922). Neither the matrix nor a pair comes to the host. Waits."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var cells = nr_in * nc_in
+        if cells == 0:
+            return
+        var at = LsaAt(min(nr_in, nc_in), max(nr_in, nc_in))
+        var own = List[DeviceContext]()
+        own.append(ctx.copy())
+        var run = StepRun[LsaBody, not MEMBER_ROUTE_COLUMN_HOST](
+            own^, List[Int32](length=AT_WORDS, fill=Int32(0)), at.ints, List[UInt64](length=1, fill=UInt64(0)), at.words)
+        comptime if WIDE:
+            var source = device_view[DType.uint64](ctx, cost_at, cells)
+            var given = run.on_u[0].create_sub_buffer[DType.uint64](0, cells)
+            ctx.enqueue_copy(dst_buf=given, src_buf=source)
+            _ = given^  # views: the run's words, and the lender's, outlive the waits below
+            _ = source^
+        else:
+            var source = device_view[DType.float32](ctx, cost_at, cells)
+            ctx.enqueue_function[lsa_widen_kernel](source.unsafe_ptr(), run.on_u[0].unsafe_ptr(), Int64(cells),
+                                                   grid_dim=(cells + LSA_TPB - 1) // LSA_TPB, block_dim=LSA_TPB)
+            _ = source^
+        _paths(run, at, nr_in, nc_in, maximize)
+        var made = run.on_i[0].create_sub_buffer[DType.int32](at.col_of, at.nr)
+        ctx.enqueue_function[lsa_pairs_kernel[INDEX]](
+            made.unsafe_ptr(), MutPointer[Int64, MutAnyOrigin](unsafe_from_address=rows_at),
+            MutPointer[Int64, MutAnyOrigin](unsafe_from_address=cols_at), Int64(at.nr),
+            Int32(1 if nc_in < nr_in else 0), grid_dim=(at.nr + LSA_TPB - 1) // LSA_TPB, block_dim=LSA_TPB)
+        ctx.synchronize()
+        _ = made^
+        _ = len(run.on_u)  # the run's words are read by the launch above: named after the wait
+
+
+def _paths(mut run: StepRun[LsaBody, not MEMBER_ROUTE_COLUMN_HOST], at: LsaAt, nr_in: Int, nc_in: Int,
+           maximize: Bool) raises:
+    """Every row's path over the matrix as given, the first nr_in x nc_in words of `run`: `col_of` holds the answer."""
+    var cells = nr_in * nc_in
+    run.run[L_COPY](cells, 2 * cells, StepInts(nr_in, nc_in, 1 if maximize else 0))
+    run.run[L_START](at.nc, 8 * at.nc, StepInts(at.nr, at.nc))
+    if run.ints(AT_BAD, 1)[0] != 0:
+        raise Error("ValueError: matrix contains invalid numeric entries")
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _by_words(run, at)
+    else:
+        var phase = PHASE_NEXT
+        while phase != PHASE_DONE and phase != PHASE_LOST:  # driver-loop: over the looks at the rows done
+            for _ in range(LSA_TICKS):  # driver-loop: over the paths' steps
+                _tick(run, at)
+            phase = run.ints(AT_PHASE, 1)[0]
+        if phase == PHASE_LOST:
+            raise Error("ValueError: cost matrix is infeasible")
 
 
 def _by_words(mut run: StepRun[LsaBody, not MEMBER_ROUTE_COLUMN_HOST], at: LsaAt) raises:

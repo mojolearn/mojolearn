@@ -54,7 +54,11 @@ THE REQUEST (descriptor; all words borrowed for the call):
     companion), 12 minimize's direc (n x n), 13 its scale (n), 14 its offset (n): their orders in ints 73 to 76;
     15 its initial_simplex ((n + 1) x n; its rows and columns in ints 80 and 81), 16 trust-constr's hess_init_matrix (n x n;
     its order in int 73), 17 its hess_strategy (float64; its count in int 74)
-  ints (OPTIMIZE_FN_INTS): 0..7 the arrays' ranks, 8 + 8 k .. 15 + 8 k array k's extents, 72 max_iter (solve_qp)
+    lane w922, device memory: int I_DTYPE + k (56 on) is the dtype word of array k where the schema marks it
+    "device_read" (solve_qp P q A l u; linprog c A_ub b_ub A_eq b_eq; milp c; minimize x0 args_0 args_1;
+    linear_sum_assignment cost_matrix; newton x0; curve_fit xdata ydata; nnls A b). A call lent one answers its arrays there
+  ints (OPTIMIZE_FN_INTS): 0..7 the arrays' ranks (minimize's program record, arrays 5 to 7: their lengths alone),
+    8 + 8 k .. 15 + 8 k array k's extents, 72 max_iter (solve_qp)
     or the UserObjective state handle (minimize: 0 none), 73 scaling, 74 adaptive_rho, 75 adaptive_rho_interval,
     76 check_termination, 77 polish, 78 verbose, 79 method, 80 integrality, 81 integrality given, 82 the options'
     count, 83 its keys' bytes, 84 the UserObjective given as fun (0 none; parity-api), 85 args_2 given
@@ -78,8 +82,14 @@ from core.host_finite_scan import host_all_finite_f64  # lane w641 (T1): linprog
 from core.result_array import result_notices_append  # lane w641 (T1): minimize's OptimizeWarning notices
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE
 # lane w747a: where linear_sum_assignment ran, said on a GPU library
-from max.gpu.host import DeviceContext
-from optimize.device import _opt_ctx
+from max.gpu.host import DeviceBuffer, DeviceContext
+from optimize.device import _opt_ctx, opt_bounds_disordered, opt_input_count, opt_narrowed
+# lane w922: the arrays that lie on the device
+from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, device_view, lent_home, lent_marks
+from core.device_write import on_device
+from core.member_dtypes import member_dtype_bytes
+from optimize.lent_parts import I_DTYPE, LentParts, opt_bound_words
+from optimize.row_answers import opt_wide_row
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_convert import member_convert
 from core.result_store import ResultArray
@@ -101,7 +111,7 @@ from optimize.words import (
     MIN_SLSQP, OBJ_ROSENBROCK, OBJ_QUADRATIC, OBJ_LEAST_SQUARES, OBJ_LOGISTIC,
 )
 from optimize.usermodel_objective import OBJ_USER, user_variables, user_scratch
-from optimize.lsa_body import lsa_min
+from optimize.lsa_body import lsa_min, lsa_where_it_lies
 from optimize.opt_run import (
     opt_qp_info_row, opt_qp_status_text, opt_lp_info_row, opt_lp_success, opt_lp_message, opt_min_info_row,
     opt_min_message,
@@ -242,6 +252,37 @@ def _per_problem(is_batch: Bool, B: Int) -> List[Int]:
     return List[Int]()
 
 
+# ---------------------------------------------------------------- arrays that lie on the device (lane w922)
+
+
+@always_inline
+def _lent_bit(q: F5IntPtr, k: Int, slot: Int) -> Int:
+    """Bit `slot` of an operation's lent word (words.mojo OW_LENT) when array k of the request lies on the device, else 0."""
+    return 1 << slot if on_device(q[I_DTYPE + k]) else 0
+
+
+def _no_bound(mut ints: List[Int]):
+    """The lent words behind OW_LENT of an operation that takes no program."""
+    opt_bound_words(ints, LentParts())
+
+
+struct _Answers(Movable):
+    """The array answers of one table operation: host fields, or, where the call was lent an array, fields whose words the
+    device run writes and publishes where they stay (core/device_lent.mojo). `there.give_into` ends both."""
+    var there: LentAnswers
+
+    def __init__(out self, lent: Bool):
+        self.there = LentAnswers(lent)
+
+    def field(mut self, mut fields: List[ResultArray], var name: String, dtype: Int, shape: List[Int]) raises -> Int:
+        """The RESULT's next field; the address the operation writes it at. One of no element is a host field."""
+        var count = f5_count(shape)
+        if self.there.there and count > 0:
+            return self.there.make(name^, dtype, shape, count * member_dtype_bytes(dtype), len(fields))
+        fields.append(f5_field(name^, dtype, shape, False))
+        return f5_addr(fields[len(fields) - 1])
+
+
 # ---------------------------------------------------------------- solve_qp
 
 
@@ -338,19 +379,28 @@ def _qp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, re
     var B = batch.size if is_batch else 1
     if B < 1:
         raise Error("ValueError: " + where + ": the batch is empty")
+    var lent = 0  # lane w922: bit k: array k (P, q, A, l, u) lies on the device
+    for k in range(5):  # small-loop(the five arrays: one bit test each)
+        lent |= _lent_bit(q, k, k)
     if m > 0:
-        _check_bounds(l_addr, u_addr, m if bl else 0, m if bu else 0, B, m, where)
+        _qp_bounds(l_addr, u_addr, m if bl else 0, m if bu else 0, B, m, lent, where)
     var ints: List[Int] = [n, m, B, max_iter, check, scaling, 1 if adaptive else 0, interval, n * n if bP else 0,
                            n if bq else 0, m * n if bA else 0, m if bl else 0, m if bu else 0]
     if B * max(n * n, m * n) > OPT_MAX_WORD and (bP or bA):
         raise Error("ValueError: " + where + ": the batch's matrices hold more than " + String(OPT_MAX_WORD)
                     + " words; split the batch")
     var floats: List[Float64] = [rho, sigma, alpha, eps_abs, eps_rel, eps_pinf, eps_dinf, tol]
-    var x = f5_field("x", MEMBER_F32, opt_out_shape(is_batch, B, n), False)
-    var y = f5_field("y", MEMBER_F32, opt_out_shape(is_batch, B, m), False)
+    var fields = List[ResultArray]()
+    var made = _Answers(lent != 0)
+    var x_addr = made.field(fields, "x", MEMBER_F32, opt_out_shape(is_batch, B, n))
+    var y_addr = made.field(fields, "y", MEMBER_F32, opt_out_shape(is_batch, B, m))
+    if m == 0:
+        y_addr = x_addr  # never written: a stand-in the table's address test takes
     var info = List[Float32](length=B * QI_LEN, fill=Float32(0))
-    var y_addr = f5_addr(y) if m > 0 else f5_addr(x)
-    _ = native_descriptor_call(table, OPT_OP_QP, [a[0], a[1], A_addr, l_addr, u_addr, f5_addr(x), y_addr,
+    if lent != 0:
+        ints.append(lent | 1 << 5 | (1 << 6 if m > 0 else 0))
+        _no_bound(ints)
+    _ = native_descriptor_call(table, OPT_OP_QP, [a[0], a[1], A_addr, l_addr, u_addr, x_addr, y_addr,
                                                   Int(info.unsafe_ptr())], ints, floats)
     _ = len(stub)
     _ = len(fill_lo)
@@ -370,9 +420,6 @@ def _qp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, re
                                    f5_addr(duas), f5_addr(rhos))
         texts.append(opt_qp_status_text(code))
     _ = len(info)
-    var fields = List[ResultArray]()
-    fields.append(x^)
-    fields.append(y^)
     fields.append(f5_text_field("status", texts, _rank(is_batch)))
     fields.append(codes^)
     fields.append(iters^)
@@ -380,7 +427,31 @@ def _qp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, re
     fields.append(pris^)
     fields.append(duas^)
     fields.append(rhos^)
+    made.there.give_into(fields)
     f5_mint(fields^, result)
+
+
+def _qp_bounds(l_addr: Int, u_addr: Int, sl: Int, su: Int, B: Int, m: Int, lent: Int, where: String) raises:
+    """`_check_bounds` of bounds that may lie on the device (lane w922; bits 3 and 4 of `lent`): the test is one launch
+    there, and only bounds it refuses are brought home, for the refusal's row and problem."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if (lent >> 3) & 3 != 0:
+            var l_there = (lent >> 3) & 1 != 0
+            var u_there = (lent >> 4) & 1 != 0
+            if not opt_bounds_disordered(l_addr, l_there, u_addr, u_there, sl, su, B, m):
+                return
+            var lo = List[Float32]()
+            var hi = List[Float32]()
+            if l_there:
+                lo = lent_home(l_addr, opt_input_count(sl, m, B))
+            if u_there:
+                hi = lent_home(u_addr, opt_input_count(su, m, B))
+            _check_bounds(Int(lo.unsafe_ptr()) if l_there else l_addr, Int(hi.unsafe_ptr()) if u_there else u_addr, sl, su,
+                          B, m, where)
+            _ = len(lo)  # read through their addresses by the scan
+            _ = len(hi)
+            return
+    _check_bounds(l_addr, u_addr, sl, su, B, m, where)
 
 
 def _check_bounds(l_addr: Int, u_addr: Int, sl: Int, su: Int, B: Int, m: Int, where: String) raises:
@@ -660,11 +731,41 @@ def _narrow(src: Int, count: Int) raises -> List[Float32]:
     return dst^
 
 
-def _lp_finite(a: F5IntPtr, slot: Int, count: Int, name: String) raises:
+struct _Narrow(Movable):
+    """One of linprog's arrays as the float32 words PDLP reads: the host's (`_narrow`), or, of an array on the device, words
+    there (optimize/device.mojo `opt_narrowed`), held to the end of the call."""
+    var host: List[Float32]
+    var there: List[DeviceBuffer[DType.float32]]
+
+    def __init__(out self, src: Int, count: Int, lent: Bool) raises:
+        self.host = List[Float32]()
+        self.there = List[DeviceBuffer[DType.float32]]()
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if lent:
+                self.there.append(opt_narrowed(src, count))
+                return
+        self.host = _narrow(src, count)
+
+    def at(self) -> Int:
+        return Int(self.there[0].unsafe_ptr()) if len(self.there) > 0 else Int(self.host.unsafe_ptr())
+
+    def keep(self):
+        """Named after the call that reads the words."""
+        pass
+
+
+def _finite64(address: Int, count: Int, there: Bool) raises -> Bool:
+    """Whether `count` float64 numbers are finite: the host's scan, or `lent_marks` over the words on the device."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if there:
+            return (lent_marks[DType.uint64](_opt_ctx(), address, count) & (LENT_NAN | LENT_INFINITE)) == 0
+    return host_all_finite_f64(f5_floats(address), count)
+
+
+def _lp_finite(a: F5IntPtr, slot: Int, count: Int, name: String, there: Bool) raises:
     """lane w641 (T1): SciPy's refusal of a non-finite linprog array (its words; the float64 words the call cast).
-    One parallel scan."""
-    if count > 0 and not host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[slot]),
-                                             count):
+    One parallel scan, or one launch where the array lies on the device (`there`)."""
+    if count > 0 and not _finite64(a[slot], count, there):
         raise Error("ValueError: Invalid input for linprog: " + name + " must not contain values inf, nan, or None")
 
 
@@ -749,13 +850,16 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     # the data (scipy/optimize/_linprog_util.py:305-386 `_clean_inputs`, its words): a NaN cost never entered the
     # simplex (every compare with NaN is false), so a "solution" was answered. One parallel scan per array, once per
     # call, in SciPy's order (c, A_ub, b_ub, A_eq, b_eq)
-    _lp_finite(a, 0, f5_count(cs), "c")
+    var lent = 0  # lane w922: bit k: array k (c, A_ub, b_ub, A_eq, b_eq) lies on the device
+    for k in range(5):  # small-loop(the five arrays: one bit test each)
+        lent |= _lent_bit(q, k, k)
+    _lp_finite(a, 0, f5_count(cs), "c", lent & 1 != 0)
     if a[1] != 0:
-        _lp_finite(a, 1, f5_count(aub), "A_ub")
-        _lp_finite(a, 2, f5_count(bub), "b_ub")
+        _lp_finite(a, 1, f5_count(aub), "A_ub", lent & 2 != 0)
+        _lp_finite(a, 2, f5_count(bub), "b_ub", lent & 4 != 0)
     if a[3] != 0:
-        _lp_finite(a, 3, f5_count(aeq), "A_eq")
-        _lp_finite(a, 4, f5_count(beq), "b_eq")
+        _lp_finite(a, 3, f5_count(aeq), "A_eq", lent & 8 != 0)
+        _lp_finite(a, 4, f5_count(beq), "b_eq", lent & 16 != 0)
     var lo = List[Float64]()
     var hi = List[Float64]()
     _lp_bounds(a, q, n, lo, hi, where)
@@ -844,13 +948,22 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     # the door's `ts`: every float field float64 for the simplex method, float32 for PDLP
     var dt = MEMBER_F64 if simplex else MEMBER_F32
     var width = 2 * max(m, 1)
-    var x = f5_field("x", dt, opt_out_shape(is_batch, B, n), False)
+    var fields = List[ResultArray]()
+    var made = _Answers(lent != 0)
+    var x_addr = made.field(fields, "x", dt, opt_out_shape(is_batch, B, n))
     # the table's dual rows and info rows, in the method's dtype (not fields: PACK reads them). lane w641 (T1): then
     # the simplex's bounds' blocks (4 n a problem at B * 2 m: optimize/simplex_body.mojo), one flat field
-    var dual_shape: List[Int] = [B * width + 4 * n * B]
+    var dual_words = B * width + 4 * n * B
+    var dual_shape = List[Int](length=1, fill=dual_words if lent == 0 else 1)
     var info_shape: List[Int] = [B, LI_LEN]
     var dual = f5_field("dual", dt, dual_shape, False)
+    var dual_addr = f5_addr(dual)
     var info = f5_field("info", dt, info_shape, False)
+    if lent != 0:
+        # lane w922: the rows stay too, in words of the call's own that `_lp_pack` cuts into the fields there
+        dual_addr = made.there.room(dual_words * (2 if simplex else 1))
+        ints.append(lent | 1 << 7 | 1 << 8)
+        _no_bound(ints)
     var stub = List[Float64](length=1, fill=0.0)
     var stub_at = Int(stub.unsafe_ptr())
     if simplex:
@@ -863,8 +976,8 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
             operation = OPT_OP_IPM
         var addresses: List[Int] = [
             a[0], a[1] if a[1] != 0 else stub_at, a[2] if a[2] != 0 else stub_at, a[3] if a[3] != 0 else stub_at,
-            a[4] if a[4] != 0 else stub_at, Int(lo.unsafe_ptr()), Int(hi.unsafe_ptr()), f5_addr(x),
-            f5_addr(dual), f5_addr(info)]
+            a[4] if a[4] != 0 else stub_at, Int(lo.unsafe_ptr()), Int(hi.unsafe_ptr()), x_addr,
+            dual_addr, f5_addr(info)]
         if any_int:
             # an integer program: branch and bound over the dual simplex body (optimize/milp_body.mojo), its
             # eleventh address the variables' integrality
@@ -873,25 +986,25 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
         _ = native_descriptor_call(table, operation, addresses, ints, floats)
     else:
         # PDLP reads float32 words: the float64 C arrays narrowed once (the door casts its input to float32)
-        var c32 = _narrow(a[0], (B if bc else 1) * n)
-        var aub32 = _narrow(a[1], (B if b_aub else 1) * mub * n)
-        var bub32 = _narrow(a[2], (B if b_bub else 1) * mub)
-        var aeq32 = _narrow(a[3], (B if b_aeq else 1) * meq * n)
-        var beq32 = _narrow(a[4], (B if b_beq else 1) * meq)
+        # (lane w922: one that lies on the device is rounded there, by the same statements)
+        var c32 = _Narrow(a[0], (B if bc else 1) * n, lent & 1 != 0)
+        var aub32 = _Narrow(a[1], (B if b_aub else 1) * mub * n, lent & 2 != 0)
+        var bub32 = _Narrow(a[2], (B if b_bub else 1) * mub, lent & 4 != 0)
+        var aeq32 = _Narrow(a[3], (B if b_aeq else 1) * meq * n, lent & 8 != 0)
+        var beq32 = _Narrow(a[4], (B if b_beq else 1) * meq, lent & 16 != 0)
         var lo32 = List[Float32](capacity=n)
         var hi32 = List[Float32](capacity=n)
         for j in range(n):  # small-loop(the variables: the bounds' words, the door's loop)
             lo32.append(Float32(lo[j]))
             hi32.append(Float32(hi[j]))
         _ = native_descriptor_call(table, OPT_OP_PDLP,
-            [Int(c32.unsafe_ptr()), Int(aub32.unsafe_ptr()), Int(bub32.unsafe_ptr()), Int(aeq32.unsafe_ptr()),
-             Int(beq32.unsafe_ptr()), Int(lo32.unsafe_ptr()), Int(hi32.unsafe_ptr()), f5_addr(x), f5_addr(dual),
-             f5_addr(info)], ints, floats)
-        _ = len(c32)
-        _ = len(aub32)
-        _ = len(bub32)
-        _ = len(aeq32)
-        _ = len(beq32)
+            [c32.at(), aub32.at(), bub32.at(), aeq32.at(), beq32.at(), Int(lo32.unsafe_ptr()), Int(hi32.unsafe_ptr()),
+             x_addr, dual_addr, f5_addr(info)], ints, floats)
+        c32.keep()
+        aub32.keep()
+        bub32.keep()
+        aeq32.keep()
+        beq32.keep()
         _ = len(lo32)
         _ = len(hi32)
     _ = len(lo)
@@ -903,15 +1016,90 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     var mip = 0
     if ig_form != 0:
         mip = 2 if any_int else 1
-    _lp_pack(x^, dual, info, simplex, is_batch, B, m, mub, meq, n, result, mip)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if lent != 0:
+            _lp_figures(fields, info, simplex, is_batch, B)
+            if simplex:
+                _lp_rows_stay[DType.uint64](made.there, fields, dual_addr, dual_words, is_batch, B, mub, meq, n)
+            else:
+                _lp_rows_stay[DType.float32](made.there, fields, dual_addr, dual_words, is_batch, B, mub, meq, n)
+            if mip != 0:
+                _lp_search(fields, info, is_batch, B, mip)
+            made.there.give_into(fields)
+            f5_mint(fields^, result)
+            return
+    _lp_pack(fields^, dual, info, simplex, is_batch, B, m, mub, meq, n, result, mip)
 
 
-def _lp_pack(var x: ResultArray, dual: ResultArray, info: ResultArray, simplex: Bool, is_batch: Bool, B: Int,
+def _lp_rows_stay[U: DType](mut made: LentAnswers, mut fields: List[ResultArray], dual: Int, words: Int, is_batch: Bool,
+                            B: Int, mub: Int, meq: Int, n: Int) raises:
+    """`_lp_pack`'s cut of the dual rows (and, of the float64 methods, the bounds' blocks behind them) where they lie: one
+    launch a field, then the queue's wait. A field of no element is a host field, as there."""
+    comptime dt = MEMBER_F64 if U == DType.uint64 else MEMBER_F32
+    var ctx = _opt_ctx()
+    var rows = device_view[U](ctx, dual, words)
+    var m = mub + meq
+    var width = 2 * m
+    var names: List[String] = ["slack", "con", "ineqlin_marginals", "eqlin_marginals"]
+    var firsts: List[Int] = [m, m + mub, 0, mub]
+    for part in range(4):  # small-loop(the rows' four fields)
+        var count = mub if part % 2 == 0 else meq
+        if count == 0:
+            fields.append(f5_field(names[part].copy(), dt, opt_out_shape(is_batch, B, 0), False))
+        else:
+            opt_wide_row[U](made, ctx, rows, fields, names[part].copy(), firsts[part], count, width, B,
+                            opt_out_shape(is_batch, B, count))
+    comptime if U == DType.uint64:
+        var sides: List[String] = ["lower_residual", "lower_marginals", "upper_residual", "upper_marginals"]
+        var places: List[Int] = [0, 2, 1, 3]
+        for part in range(4):  # small-loop(the four n-word parts of a problem's block)
+            opt_wide_row[U](made, ctx, rows, fields, sides[part].copy(), B * width + places[part] * n, n, 4 * n, B,
+                            opt_out_shape(is_batch, B, n))
+    ctx.synchronize()
+    _ = rows^
+
+
+def _lp_figures(mut fields: List[ResultArray], info: ResultArray, simplex: Bool, is_batch: Bool, B: Int) raises:
+    """fun, status, success, message and nit of each problem, from the info rows."""
+    var one = _per_problem(is_batch, B)
+    var funs = f5_field("fun", info.dtype, one, False)
+    var codes = f5_field("status", MEMBER_I32, one, False)
+    var nits = f5_field("nit", MEMBER_I32, one, False)
+    var oks = f5_field("success", MEMBER_U8, one, True)
+    var ok_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(oks))
+    var texts = List[String]()
+    for t in range(B):  # driver-loop: over the problems of the batch (PACK of the info rows)
+        var code = opt_lp_info_row(f5_addr(info), t, simplex, f5_addr(funs), f5_addr(codes), f5_addr(nits))
+        ok_at[t] = UInt8(1) if opt_lp_success(code) else UInt8(0)
+        texts.append(opt_lp_message(code, opt_lp_solver_row(f5_addr(info), t, simplex)))
+    _ = len(info.data)
+    fields.append(funs^)
+    fields.append(codes^)
+    fields.append(oks^)
+    fields.append(f5_text_field("message", texts, _rank(is_batch)))
+    fields.append(nits^)
+
+
+def _lp_search(mut fields: List[ResultArray], info: ResultArray, is_batch: Bool, B: Int, mip: Int) raises:
+    """lane w747: scipy's fields of an integer program (allocated only when integrality was given)."""
+    var one = _per_problem(is_batch, B)
+    var counts = f5_field("mip_node_count", MEMBER_I32, one, False)
+    var bounds = f5_field("mip_dual_bound", MEMBER_F64, one, False)
+    var gaps = f5_field("mip_gap", MEMBER_F64, one, False)
+    for t in range(B):  # driver-loop: over the problems of the batch (PACK of the search's figures)
+        opt_lp_mip_row(f5_addr(info), t, mip == 2, f5_addr(counts), f5_addr(bounds), f5_addr(gaps))
+    _ = len(info.data)
+    fields.append(counts^)
+    fields.append(bounds^)
+    fields.append(gaps^)
+
+
+def _lp_pack(var fields: List[ResultArray], dual: ResultArray, info: ResultArray, simplex: Bool, is_batch: Bool, B: Int,
              m: Int, mub: Int, meq: Int, n: Int, result: Int, mip: Int) raises:
-    """The door's PACK of OptimizeResult (:760-821): the dual rows into slack, con and the two marginals (the method's
-    dtype), across the host's workers over the problems; then fun, status, success, message, nit per problem; with
-    integrality given (`mip` not 0; lane w747) scipy's mip_node_count, mip_dual_bound and mip_gap."""
-    var dt = x.dtype
+    """The door's PACK of OptimizeResult (:760-821) after x, which `fields` holds: the dual rows into slack, con and the two
+    marginals (the method's dtype), across the host's workers over the problems; then fun, status, success, message, nit per
+    problem; with integrality given (`mip` not 0; lane w747) scipy's mip_node_count, mip_dual_bound and mip_gap."""
+    var dt = info.dtype
     var slack = f5_field("slack", dt, opt_out_shape(is_batch, B, mub), False)
     var con = f5_field("con", dt, opt_out_shape(is_batch, B, meq), False)
     var m_ub = f5_field("ineqlin_marginals", dt, opt_out_shape(is_batch, B, mub), False)
@@ -947,25 +1135,7 @@ def _lp_pack(var x: ResultArray, dual: ResultArray, info: ResultArray, simplex: 
     if m > 0:
         host_parallelize(_rows, B)
     _ = len(dual.data)
-    var one = _per_problem(is_batch, B)
-    var funs = f5_field("fun", dt, one, False)
-    var codes = f5_field("status", MEMBER_I32, one, False)
-    var nits = f5_field("nit", MEMBER_I32, one, False)
-    var oks = f5_field("success", MEMBER_U8, one, True)
-    var ok_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(oks))
-    var texts = List[String]()
-    for t in range(B):  # driver-loop: over the problems of the batch (PACK of the info rows)
-        var code = opt_lp_info_row(f5_addr(info), t, simplex, f5_addr(funs), f5_addr(codes), f5_addr(nits))
-        ok_at[t] = UInt8(1) if opt_lp_success(code) else UInt8(0)
-        texts.append(opt_lp_message(code, opt_lp_solver_row(f5_addr(info), t, simplex)))
-    _ = len(info.data)
-    var fields = List[ResultArray]()
-    fields.append(x^)
-    fields.append(funs^)
-    fields.append(codes^)
-    fields.append(oks^)
-    fields.append(f5_text_field("message", texts, _rank(is_batch)))
-    fields.append(nits^)
+    _lp_figures(fields, info, simplex, is_batch, B)
     fields.append(slack^)
     fields.append(con^)
     fields.append(m_ub^)
@@ -989,16 +1159,7 @@ def _lp_pack(var x: ResultArray, dual: ResultArray, info: ResultArray, simplex: 
         fields.append(up_r^)
         fields.append(up_m^)
     if mip != 0:
-        # lane w747: scipy's fields of an integer program (allocated only when integrality was given)
-        var counts = f5_field("mip_node_count", MEMBER_I32, one, False)
-        var bounds = f5_field("mip_dual_bound", MEMBER_F64, one, False)
-        var gaps = f5_field("mip_gap", MEMBER_F64, one, False)
-        for t in range(B):  # driver-loop: over the problems of the batch (PACK of the search's figures)
-            opt_lp_mip_row(f5_addr(info), t, mip == 2, f5_addr(counts), f5_addr(bounds), f5_addr(gaps))
-        _ = len(info.data)
-        fields.append(counts^)
-        fields.append(bounds^)
-        fields.append(gaps^)
+        _lp_search(fields, info, is_batch, B, mip)
     f5_mint(fields^, result)
 
 
@@ -1111,7 +1272,8 @@ def _milp(a: F5IntPtr, q: F5IntPtr, table: NativeDescriptorCall, result: Int) ra
     var n = cs[0]
     if n > OPT_MAX_WORD:
         raise Error("ValueError: " + where + ": c has " + String(n) + " variables, more than a call holds")
-    if not host_all_finite_f64(f5_floats(a[0]), n):
+    var lent = _lent_bit(q, 0, 0)  # lane w922: c on the device (the rows of A are sorted here, by their sides' numbers)
+    if not _finite64(a[0], n, lent != 0):
         raise Error("ValueError: `c` must be a one-dimensional array of finite numbers with at least one element.")
     # integrality: linprog's forms and words
     var integer = List[Float64](length=n, fill=Float64(0))
@@ -1246,15 +1408,19 @@ def _milp(a: F5IntPtr, q: F5IntPtr, table: NativeDescriptorCall, result: Int) ra
     var ints: List[Int] = [n, mub, meq, 1, min(max(5000, 50 * (n + rows)), 16777216), 0, 0, 0, 0, 0, 0, 0, nodes,
                            min(nodes, 64 * (n + 1))]
     var floats: List[Float64] = [Float64(1e-9), Float64(1e-9), rel_gap, Float64(1e-6)]
-    var x = f5_field("x", MEMBER_F64, List[Int](length=1, fill=n), False)
+    var fields = List[ResultArray]()
+    var made = _Answers(lent != 0)
+    var x_addr = made.field(fields, "x", MEMBER_F64, List[Int](length=1, fill=n))
+    if lent != 0:
+        ints.append(lent | 1 << 7)
+        _no_bound(ints)
     var dual_shape: List[Int] = [2 * max(rows, 1) + 4 * n]
     var info_shape: List[Int] = [1, LI_LEN]
     var dual = f5_field("dual", MEMBER_F64, dual_shape, False)
     var info = f5_field("info", MEMBER_F64, info_shape, False)
     var addresses: List[Int] = [
         a[0], Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()), Int(aeq.unsafe_ptr()), Int(beq.unsafe_ptr()),
-        Int(lo.unsafe_ptr()), Int(hi.unsafe_ptr()), f5_addr(x), f5_addr(dual), f5_addr(info),
-        Int(integer.unsafe_ptr())]
+        Int(lo.unsafe_ptr()), Int(hi.unsafe_ptr()), x_addr, f5_addr(dual), f5_addr(info), Int(integer.unsafe_ptr())]
     _ = native_descriptor_call(table, OPT_OP_MILP, addresses, ints, floats)
     # every list read through its address by the call: named past it
     _ = len(aub)
@@ -1281,8 +1447,6 @@ def _milp(a: F5IntPtr, q: F5IntPtr, table: NativeDescriptorCall, result: Int) ra
     opt_lp_mip_row(f5_addr(info), 0, True, f5_addr(counts), f5_addr(bounds), f5_addr(gaps))
     _ = len(info.data)
     _ = len(nits.data)  # SciPy's milp result has no nit: the pivots are not a field of it
-    var fields = List[ResultArray]()
-    fields.append(x^)
     fields.append(funs^)
     fields.append(codes^)
     fields.append(oks^)
@@ -1290,6 +1454,7 @@ def _milp(a: F5IntPtr, q: F5IntPtr, table: NativeDescriptorCall, result: Int) ra
     fields.append(counts^)
     fields.append(bounds^)
     fields.append(gaps^)
+    made.there.give_into(fields)
     f5_mint(fields^, result)
 
 
@@ -1591,14 +1756,19 @@ def _linear_starts_held(x0: Int, count: Int, n: Int, block: List[Float32], meq: 
     return True
 
 
-def _user_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) raises -> List[Float32]:
+def _user_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, lent: Int, mut parts: LentParts) raises -> List[Float32]:
     """What minimize's args hold for an objective that is a program: args_0, args_1 and args_2 one behind another; an inner
-    request's are packed as every other function's."""
+    request's are packed as every other function's. An array on the device (bit k of `lent`) keeps its place there, in
+    `parts`: the run writes its words over the plan's (words.mojo OW_BOUND)."""
     if f[_F_INNER] != 0.0:
         return opt_args(a, q, f, I_ARGS)
     var args = List[Float32]()
     for k in range(1, 3):  # small-loop(the tuple's two arrays)
-        if a[k] != 0:
+        if a[k] == 0:
+            continue
+        if (lent >> k) & 1 != 0:
+            _ = parts.hold(args, a[k], f5_count(_shape(q, k)))
+        else:
             args.extend(f5_lent[DType.float32](a[k], f5_count(_shape(q, k))))
     if q[_I_ALPHA_GIVEN] != 0:
         args.append(Float32(f[_F_ALPHA]))
@@ -1617,9 +1787,9 @@ def _user_plan(a: F5IntPtr, q: F5IntPtr, program: Int, where: String, wrong: Str
     (`_objective_plan`), or its record (int_words, float_words, parameters) from the three arrays."""
     if program != 0:
         return _objective_plan(program, where, wrong)
-    var ni = f5_count(_shape(q, 5))
-    var nf = f5_count(_shape(q, 6))
-    var np = f5_count(_shape(q, 7))
+    var ni = q[5]  # (lane w922: the three vectors' lengths, where their ranks and extents were: ints 48 to 62 are free)
+    var nf = q[6]
+    var np = q[7]
     var xi = List[Int64](capacity=ni)
     var xf = List[Float32](capacity=nf)
     var params = List[Float32](capacity=np)
@@ -1653,8 +1823,9 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
     var B = batch.size if batched else 1
     if B < 1:
         raise Error("ValueError: " + where + ": the batch is empty")
+    var none = LentParts()  # (`_minimize` gives this method host arrays)
     var plan = opt_with_args(_objective_plan(program, where, "fun must be a mojolearn.optimize.UserObjective"),
-                             _user_args(a, q, f), where)
+                             _user_args(a, q, f, 0, none), where)
     opt_one_value(plan, where, "the objective")
     # (lane w813: a NonlinearConstraint too)
     var rules = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where, _rule_args(a, q, f))
@@ -1854,7 +2025,32 @@ def _kept_settings(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, where: Strin
 
 
 def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
-    """The door's `_opt_minimize` (:1052-1202), in its order."""
+    """minimize over arrays that may lie on the device (lane w922: x0, args_0, args_1). The table's operations and
+    trust-constr read them there. COBYLA, COBYQA and SLSQP with constraints that are programs build their request from the
+    numbers (each start is scaled, tested and moved inside its bounds: optimize/free_fn_run.mojo `free_request`), so
+    those three are given host copies, made here, once. A call lent nothing pays the three bit tests."""
+    var lent = _lent_bit(q, 0, 0) | _lent_bit(q, 1, 1) | _lent_bit(q, 2, 2)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var ruled = (q[_I_EQ_PROGRAM] != 0 or q[_I_EQ_PROGRAM + 1] != 0) and q[_I_METHOD] != MIN_TRUST_CONSTR
+        if lent != 0 and (ruled or opt_free_method(q[_I_METHOD])):
+            var own = List[Int](capacity=OPTIMIZE_FN_ADDRESSES)
+            for k in range(OPTIMIZE_FN_ADDRESSES):  # small-loop(the request's addresses)
+                own.append(a[k])
+            var home = List[List[Float32]]()
+            for k in range(3):  # small-loop(the three arrays)
+                if (lent >> k) & 1 != 0:
+                    home.append(lent_home(a[k], f5_count(_shape(q, k))))
+                    own[k] = Int(home[len(home) - 1].unsafe_ptr())
+            _minimize_on(f5_ints(Int(own.unsafe_ptr())), q, f, table, result, 0)
+            _ = len(own)
+            _ = len(home)
+            return
+    _minimize_on(a, q, f, table, result, lent)
+
+
+def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int, lent: Int) raises:
+    """The door's `_opt_minimize` (:1052-1202), in its order. Bit k of `lent`: array k (x0, args_0, args_1) is on the
+    device."""
     var where = _where("minimize")
     # the objective (the door's `_min_objective`): a built-in name, a UserObjective state, or a program record
     var named = Int(f[_F_FUN])
@@ -1964,9 +2160,13 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         b_addr = a[2]
     var m = 0
     var plan = List[Float32]()
+    var bound = LentParts()  # lane w922: the program's args on the device, and their places in the plan
     if kind == OBJ_USER:
         # A is the program's plan (shared by every start), m its scratch words (the door's optimize_usermodel_buf)
-        plan = opt_with_args(_user_plan(a, q, program, where, wrong), _user_args(a, q, f), where)  # (args: lane w829)
+        var args = _user_args(a, q, f, lent, bound)  # (lane w829)
+        plan = opt_with_args(_user_plan(a, q, program, where, wrong), args, where)
+        for t in range(len(bound.at)):  # small-loop(the args on the device: none, one or two)
+            bound.at[t] += len(plan) - len(args)  # a bound program's last words are its args (usermodel/lower.mojo)
         opt_one_value(plan, where, "the objective")  # lane w730: a vector output's first word was minimized unsaid
         A_addr = Int(plan.unsafe_ptr())
         var d = user_variables(A_addr)
@@ -2024,11 +2224,18 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var B = batch.size if is_batch else 1
     if B < 1:
         raise Error("ValueError: " + where + ": the batch is empty")
+    var starts = a[0]  # the starts' numbers, for the two rules below that read them
+    var starts_home = List[Float32]()
+    var clipped = bounded and (method == MIN_NELDER_MEAD or method == MIN_POWELL)
+    if lent & 1 != 0 and (clipped or (slsqp and len(held.rows) > 0)):
+        starts_home = lent_home(a[0], (B if bx else 1) * n)
+        starts = Int(starts_home.unsafe_ptr())
     if slsqp:
-        if not _linear_starts_held(a[0], B if bx else 1, n, sqp_block, sqp_meq, held):
+        if not _linear_starts_held(starts, B if bx else 1, n, sqp_block, sqp_meq, held):
             raise Error(HELD_OUTSIDE)
-    if (bounded and (method == MIN_NELDER_MEAD or method == MIN_POWELL)
-            and _x0_outside(a[0], (B if bx else 1) * n, n, sqp_block)):
+    var outside = clipped and _x0_outside(starts, (B if bx else 1) * n, n, sqp_block)
+    _ = len(starts_home)
+    if outside:
         # SciPy's Nelder-Mead warns, then clips x0 into the bounds (the body clips); its Powell warns and starts there
         notices.append("Initial guess is not within the specified bounds")
     var a_words = n * n if kind == OBJ_QUADRATIC else m * n
@@ -2082,6 +2289,8 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
             opt_admit_start(method, start, q[_I_HESS_INV0] if method == MIN_BFGS else q[_I_DIREC], n, where, notices)
         var request = OptMinRequest(kind, a[0], A_addr, b_addr, n, m, B, is_batch, x0_stride, a_given, b_given, alpha,
                                     bounded, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], sqp_meq, sqp_mineq, start, scaled)
+        request.lent = lent if kind != OBJ_USER else lent & 1  # (a program's args are `bound`'s, not addresses 1 and 2)
+        swap(request.bound, bound)
         var rules = TrustRules()
         if method == MIN_TRUST_CONSTR:
             rules = _trust_rules(a, q, f, n, len(plan), where, sqp_block)
@@ -2105,12 +2314,25 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var ints: List[Int] = [n, m, B, method_word, kind, opts.maxiter, opts.maxfev, opts.maxcor, opts.maxls, x0_stride,
                            a_given, b_given, sqp_meq, sqp_mineq, bounded_word, opts.adaptive]  # MW_BOUNDED, MW_ADAPTIVE
     var floats: List[Float64] = [opts.gtol, opts.ftol, opts.xatol, opts.fatol, alpha]
-    var x = f5_field("x", MEMBER_F32, opt_out_shape(is_batch, B, n), False)
-    var g = f5_field("jac", MEMBER_F32, opt_out_shape(is_batch, B, n), False)
+    var fields = List[ResultArray]()
+    var made = _Answers(lent != 0)
+    var x_addr = made.field(fields, "x", MEMBER_F32, opt_out_shape(is_batch, B, n))
+    # (a Nelder-Mead call answers no gradient: its words, which the operation writes, are then the call's own)
+    var spare = List[Float32]()
+    var g_addr = 0
+    if lbfgs:
+        g_addr = made.field(fields, "jac", MEMBER_F32, opt_out_shape(is_batch, B, n))
+    else:
+        spare = List[Float32](unsafe_uninit_length=B * n)  # (written by the operation, never read)
+        g_addr = Int(spare.unsafe_ptr())
+    if lent != 0:
+        ints.append((lent if kind != OBJ_USER else lent & 1) | 1 << 3 | (1 << 4 if lbfgs else 0))
+        opt_bound_words(ints, bound)
     var info = List[Float32](length=B * MI_LEN, fill=Float32(0))
-    _ = native_descriptor_call(table, OPT_OP_MINIMIZE, [a[0], A_addr, b_addr, f5_addr(x), f5_addr(g),
+    _ = native_descriptor_call(table, OPT_OP_MINIMIZE, [a[0], A_addr, b_addr, x_addr, g_addr,
                                                         Int(info.unsafe_ptr()), Int(sqp_block.unsafe_ptr())],
                                ints, floats)
+    _ = len(spare)
     _ = len(stub)
     _ = len(plan)
     _ = len(sqp_block)
@@ -2138,10 +2360,6 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         njev_at[t] = nfev_at[t]
         texts.append(opt_min_message(row.code, lbfgs, slsqp))
     _ = len(info)
-    var fields = List[ResultArray]()
-    fields.append(x^)
-    if lbfgs:
-        fields.append(g^)
     fields.append(funs^)
     fields.append(codes^)
     fields.append(oks^)
@@ -2150,6 +2368,7 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     fields.append(nfevs^)
     if lbfgs:
         fields.append(njevs^)
+    made.there.give_into(fields)
     if len(notices) > 0:
         # lane w641 (T1): SciPy's OptimizeWarning notices (unknown options; x0 outside Nelder-Mead's bounds)
         var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_OPTIMIZE)
@@ -2171,6 +2390,17 @@ def _lsa(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         raise Error("ValueError: expected a matrix (2-D array), got a " + String(len(shape)) + " array")
     var nr = shape[0]
     var nc = shape[1]
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if on_device(q[I_DTYPE]) and nr > 0 and nc > 0:  # lane w922: the matrix, and so the pairs, stay on the device
+            var made = LentAnswers(True)
+            var pairs = List[Int](length=1, fill=min(nr, nc))
+            var rows_at = made.make(String("row_ind"), MEMBER_I64, pairs, 8 * pairs[0], 0)
+            var cols_at = made.make(String("col_ind"), MEMBER_I64, pairs, 8 * pairs[0], 0)
+            lsa_where_it_lies[True, True](_opt_ctx(), a[0], nr, nc, q[_I_MAXIMIZE] != 0, rows_at, cols_at)
+            var there = List[ResultArray]()
+            made.give_into(there)
+            f5_mint(there^, result)
+            return
     var rows = List[Int]()
     var cols = List[Int]()
     if nr > 0 and nc > 0:
