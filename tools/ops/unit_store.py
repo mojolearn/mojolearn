@@ -109,6 +109,7 @@ import concurrent.futures
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -177,9 +178,15 @@ def system_fields(environ=None) -> dict:
 
 
 def fields_of(target: str, mode: str, name: str, build_key: str, flags, system: dict) -> dict:
-    return {"schema": SCHEMA, "target": target, "mode": mode, "library": name,
-            "file": library_file(name, target, mode), "platform": platform_name(), "args": list(flags),
-            "build_key": build_key, "system": system}
+    out = {"schema": SCHEMA, "target": target, "mode": mode, "library": name,
+           "file": library_file(name, target, mode), "platform": platform_name(), "args": list(flags),
+           "build_key": build_key, "system": system}
+    if target == "metal":
+        # the macOS every kernel is compiled for, which tools/compile_slot.sh gives Apple's compiler as an environment
+        # value (lane w943, 2026-12-26): it decides the bytes and is in no flag. A Metal library's key only: every
+        # other library keeps the key it had
+        out["metal_minimum_macos"] = capi_split.macos_floor.METAL_MINIMUM_MACOS
+    return out
 
 
 class Keys:
@@ -976,6 +983,10 @@ class EarlyPut:
         name, rc = got.group(1), int(got.group(2))
         with self.lock:
             (self.finished if rc == 0 else self.failed).append(name)
+        note = log_note(self.out_dir / "logs" / (name + ".log"), rc)
+        if note:
+            say("%s: %s" % (name, note))
+        with self.lock:
             go = rc == 0 and name in self.names and not self.reason and self.pool is not None
         if go:
             self.futures.append(self.pool.submit(self._one, name))
@@ -1354,16 +1365,87 @@ def run_audit(out_dir, target: str, mode: str, files, flags, repo: Path = REPO, 
     return subprocess.run(cmd, cwd=repo, env=env).returncode
 
 
+#: what a failed compile says when it is not a source error with a file and a line (": error:"): the Metal verifier names
+#: the function and the instruction it refuses and ends in an LLVM ERROR; the linker says "ld: "
+_FAILURE_WORDS = (": error:", "constraint failed", "LLVM ERROR", "Metal-unsupported", "unsupported type",
+                  "Undefined symbols", "ld: error", "ld: symbol(s) not found")
+
+
+def log_note(log: Path, rc: int, most: int = 8) -> str:
+    """One line about a finished unit's compile log: how many warnings it holds, by kind, with the log's path, and, for
+    a failed unit, the lines that say why (2026-12-26: logs of 20,000 to 57,000 lines, and two units that failed in the
+    Metal verifier with no `: error:` line). The log itself stays whole on disk. "" when there is none or nothing to
+    say. One read of the unit's log, once per unit, after its compile."""
+    total = getitem = deprecated = 0
+    why: list[str] = []
+    try:
+        with open(log, errors="replace") as fh:
+            for line in fh:
+                if ": warning: " in line:
+                    total += 1
+                    if "positional `__getitem__` is deprecated" in line:
+                        getitem += 1
+                    elif " is deprecated" in line:
+                        deprecated += 1
+                elif rc != 0 and len(why) < most and any(w in line for w in _FAILURE_WORDS):
+                    words = line.strip()[:300]
+                    if words not in why:
+                        why.append(words)
+    except OSError:
+        return ""
+    parts = []
+    if why:
+        parts.append("FAILED: " + " | ".join(why))
+    if total:
+        parts.append("%d warnings (%d positional `__getitem__`, %d other deprecations, %d others)" % (
+            total, getitem, deprecated, total - getitem - deprecated))
+    return "; ".join(parts) + " in %s" % log if parts else ""
+
+
+#: EVERY kernel of a library compiled for another macOS than the stated one (tools/ops/macos_floor.py target_problems,
+#: printed by capi_split.py build) is no fault of that unit: the build's setting or the toolchain is wrong and every
+#: unit after it will be refused the same way. The 2026-12-26 build compiled six units into that refusal.
+_WRONG_MACOS = re.compile(r"^capi_split: REFUSING: \S+: ([0-9]+) of its \1 Metal libraries compiled for ")
+
+
+def _tree_of(pid: int) -> list[int]:
+    """`pid` and every process below it, parents first (`ps`: a build is a shell, pixi, capi_split.py, the slot script
+    and the compiler)."""
+    got = subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout
+    below: dict[int, list[int]] = {}
+    for line in got.splitlines():
+        words = line.split()
+        if len(words) == 2:
+            below.setdefault(int(words[1]), []).append(int(words[0]))
+    out = [pid]
+    for p in out:
+        out.extend(below.get(p, ()))
+    return out
+
+
 def run_build(cmd: list[str], env: dict, plan: str, repo: Path = REPO) -> int:
     """The library build, its output passed through line by line (the caller's log), through sys.stdout so that
     `assemble`'s watcher sees each library's line as it is printed (A FINISHED UNIT IS STORED AT ONCE; check_tiers.py
-    run_claiming passes it the same way); its error stream as before."""
+    run_claiming passes it the same way); its error stream as before. A build whose Metal target is wrong as a whole
+    (`_WRONG_MACOS`) is ended at its first refused unit, exit 5; what had passed stays stored."""
+    import signal
     say("building %s: %s" % (plan, " ".join(cmd)))
     proc = subprocess.Popen(cmd, cwd=repo, env=env, stdout=subprocess.PIPE, text=True, errors="replace")
+    ended = False
     for line in proc.stdout:
         sys.stdout.write(line)
         sys.stdout.flush()
-    return proc.wait()
+        if not ended and _WRONG_MACOS.match(line):
+            ended = True
+            say("ending the build: every kernel of that unit was compiled for the wrong macOS, so every other unit's "
+                "would be (tools/compile_slot.sh THE METAL KERNELS' MINIMUM MACOS; the Metal build needs --slot)")
+            for pid in _tree_of(proc.pid):
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except OSError:
+                    pass
+    rc = proc.wait()
+    return 5 if ended else rc
 
 
 # ---------------------------------------------------------------- assemble
