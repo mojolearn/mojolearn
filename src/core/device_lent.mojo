@@ -199,7 +199,7 @@ def handed_land[D: DType, ELSEWHERE: Bool = False](ctx: DeviceContext, words: De
             ctx.enqueue_copy(dst_buf=there, src_buf=words)
             _ = there^  # a view: the slot's owner keeps the words past the run
         return
-    ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=word), src_buf=words)
+    answer_land[D](ctx, words, word, count, False, 0)
 
 
 struct _LentField(Movable):

@@ -162,8 +162,9 @@ struct NnInitStream(Copyable, Movable):
 
 
 struct NnInitTarget(ImplicitlyCopyable, Movable):
-    """Where one nn.init call's values go: `host` the n float32 host words, and `device` the address of the caller's
-    tensor in device memory (0: a host tensor, whose words `host` is; module note, A DEVICE TENSOR)."""
+    """Where one nn.init call's values go: `device` 0, a host tensor: `host` is its n float32 words. Else `device` is the
+    address of the caller's tensor in device memory, and `host` that of the RESULT's own n words, in DEVICE memory too (lane
+    w923; module note, A DEVICE TENSOR): no body writes it from the host."""
     var host: Int
     var device: Int
 
