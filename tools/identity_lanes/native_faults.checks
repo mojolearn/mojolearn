@@ -2797,6 +2797,9 @@ checks/native_tests/layer_kept_release_check.mojo	autograd/sabotage/w927a_later_
 # faults-w927a-fit-left-silently: autograd/member_node.mojo member_fitted_text answers "" for a fitted estimator whose save
 # refuses, so its settings go in its place (both columns). session_fitted_object_check FAILS, a LINKED driver
 tests/native/session_fitted_object_check.mojo	autograd/sabotage/w927a_fit_left_silently.patch
+# faults-w934-fingerprint-walk-written: core/member_meta_archive.mojo _handover_bytes writes the walk of a fingerprint-kernel SVC,
+# which no load takes (both columns). session_fitted_object_check test_fitted_without_a_saved_form FAILS, a LINKED driver
+tests/native/session_fitted_object_check.mojo	core/sabotage/w934_fingerprint_walk_written.patch
 # coverage-native-w927-lent-x-refused: the arm of the same name in coverage_sabotage.tsv, on the count of what crosses: the
 # prediction of a session's tensor downloads nothing on NVIDIA and AMD (on Metal, which is lent nothing, X once: the arm
 # changes nothing there). session_member_device_check test_lent_on_the_device FAILS (REFUSED)
