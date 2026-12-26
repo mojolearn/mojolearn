@@ -28,18 +28,23 @@ from naive_bayes.nb_route_rows import (  # lane untangle3: the kernel leaf (O7),
 # the x_prep transport through the prep stack's entry (x_prep/seam_prep.mojo: the entry itself in the single library,
 # the prep unit's in a split build; once per function call, kept in the run plan)
 from x_prep.seam_prep import seam_xp_transport_host, seam_xp_transport_device
-from core.device_lent import LentSlots
+from core.device_lent import LentAnswers, LentSlots, device_answer_end
 from core.device_write import on_device
+from core.member_dtypes import MEMBER_F32
+from core.result_store import ResultArray, result_mint
+from core.session_context import sequence_ctx
 from core.transport_abi import XP_OP_COUNT
 from covariance.words import (
     COVARIANCE_FN_ABI, COV_FN_FIT, COV_FN_SHRUNK, COV_FN_LOGLIK, COVARIANCE_FN_OPERATION_COUNT, COVARIANCE_FN_ADDRESSES,
-    COVARIANCE_FN_INTS, COVARIANCE_FN_FLOATS, COV_KINDS, COV_KIND_SHRUNK,
+    COVARIANCE_FN_INTS, COVARIANCE_FN_FLOATS, COV_KINDS, COV_KIND_EMPIRICAL, COV_KIND_SHRUNK,
 )
 from covariance.run import cov_fit_run, cov_shrunk_run, cov_loglik_run
 
 comptime _I = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+#: the function id of a RESULT an entry mints (metrics/metrics_fn_out.mojo FN_ENTRY_MINTED: nothing reads it)
+comptime _ENTRY_MINTED = -1
 
 
 def cov_fn_plan[DEVICE: Bool]() raises -> ClsRunPlan:
@@ -58,7 +63,9 @@ def cov_fn_plan[DEVICE: Bool]() raises -> ClsRunPlan:
                       (flags & NB_ROUTE_RANGES) != 0, dev_store, dev_store and (flags & NB_ROUTE_TAKE_ROWS) != 0)
 
 
-def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
+def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises -> Int:
+    """One operation; 0, or the handle of the RESULT whose one field is the matrix a call lent an array answers on the device
+    (the schema's "entry_result"; lane w928): such a call has no buffer for it, address 2 is 0."""
     var n = p[0]
     var d = p[1]
     if d < 1 or n < 1:
@@ -74,6 +81,15 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
                                                                            else n * d)), True)
     if on_device(p[6]):
         second = lent.word(a[1], d * d, True)
+    # the matrix the function answers, of a call lent its input and given no buffer: the field's own device words, which the
+    # program's runner fills from the arena before it waits
+    var answers = LentAnswers(p[7] != 0 and a[2] == 0 and on_device(p[5]))
+    var slot = -1
+    var address = 0
+    if answers.there:
+        address = answers.make(String("covariance") if p[2] == COV_KIND_EMPIRICAL and operation == COV_FN_FIT
+                               else String("shrunk_cov"), MEMBER_F32, [d, d], 4 * d * d, 0)
+        slot = lent.slot(address, d * d)
     if operation == COV_FN_FIT:
         var kind = p[2]
         if kind < 0 or kind >= COV_KINDS:
@@ -83,7 +99,7 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
                         + "[0.0, 1.0]. Got " + String(f[0]) + " instead.")
         var kept = 0
         var fitted = cov_fit_run(plan, ClsBorrowed(first, n * d, 0, 0, 0, 0), n, d, kind, p[3] != 0, f[0], False,
-                                 -1, kept)
+                                 -1, kept, slot)
         if a[2]:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=a[2]), src=fitted.covariance.unsafe_ptr(), count=d * d)
         if a[3]:
@@ -92,7 +108,9 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
         if not (f[0] >= 0.0 and f[0] <= 1.0):
             raise Error("ValueError: The 'shrinkage' parameter of shrunk_covariance must be a float in the range "
                         + "[0.0, 1.0]. Got " + String(f[0]) + " instead.")
-        cov_shrunk_run(plan, first, n, d, f[0], a[2])
+        if slot >= 0 and n != 1:
+            raise Error("RuntimeError: mojolearn covariance entry: one matrix is answered on the device")
+        cov_shrunk_run(plan, first, n, d, f[0], a[2], slot)
     else:
         # COV_FN_LOGLIK: the two d x d matrices
         if a[1] == 0:
@@ -100,7 +118,15 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
         var ll = cov_loglik_run(plan, first, second, d)
         if a[3]:
             _F64P(unsafe_from_address=a[3])[0] = ll
-    lent.keep()  # the slots the run above read
+    var word = 0
+    comptime if DEVICE:
+        if slot >= 0:
+            device_answer_end(sequence_ctx(), address, d * d, MEMBER_F32)
+            var fields = List[ResultArray]()
+            answers.give_into(fields)
+            word = result_mint(_ENTRY_MINTED, fields^)
+    lent.keep()  # the slots the run above read and wrote
+    return word
 
 
 def covariance_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -112,9 +138,8 @@ def covariance_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np
             raise Error("RuntimeError: covariance entry: the request layout differs")
         if operation < 0 or operation >= COVARIANCE_FN_OPERATION_COUNT:
             raise Error("RuntimeError: covariance entry: unknown operation " + String(operation))
-        _operation[DEVICE](operation, _I(unsafe_from_address=aa), _I(unsafe_from_address=pp),
-                           _F64P(unsafe_from_address=ff))
-        _I(unsafe_from_address=result)[] = 0
+        _I(unsafe_from_address=result)[] = _operation[DEVICE](operation, _I(unsafe_from_address=aa),
+                                                              _I(unsafe_from_address=pp), _F64P(unsafe_from_address=ff))
         return 0
     except error:
         native_descriptor_report(error, context, sink)

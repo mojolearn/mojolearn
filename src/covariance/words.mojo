@@ -96,10 +96,11 @@ comptime COVARIANCE_FN_OPERATION_COUNT = 3
 #:   ints (COVARIANCE_FN_INTS): 0 n (rows of X; the batch for SHRUNK; 1 for LOGLIK), 1 d, 2 kind (COV_KIND_*; FIT only),
 #:     3 assume_centered (0 / 1), 4 block_size (accepted for scikit-learn's signature; see covariance/run.mojo),
 #:     5 6 the dtype words of the matrices at addresses 0 and 1 (lane w911: read for their device bit alone,
-#:     core/device_write.mojo: a matrix lent where it lies on the device)
+#:     core/device_write.mojo: a matrix lent where it lies on the device), 7 1 when the function answers the matrix of
+#:     address 2 (lane w928: lent its input and given no buffer, it stays on the device; 0 ledoit_wolf_shrinkage)
 #:   floats (COVARIANCE_FN_FLOATS): 0 shrinkage (SHRUNK, and FIT of COV_KIND_SHRUNK)
 comptime COVARIANCE_FN_ADDRESSES = 4
-comptime COVARIANCE_FN_INTS = 7
+comptime COVARIANCE_FN_INTS = 8
 comptime COVARIANCE_FN_FLOATS = 1
 
 

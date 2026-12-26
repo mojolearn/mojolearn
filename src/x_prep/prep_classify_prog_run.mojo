@@ -70,6 +70,8 @@ struct ClsProgram(Movable):
     var stages: List[Int]
     var consts_f: List[List[Float32]]
     var consts_i: List[List[Int32]]
+    #: the words that stay on the device (`keep`): offset, count, slot
+    var kept: List[Int]
 
     def __init__(out self, work_on: Bool):
         self.size = 0
@@ -80,6 +82,14 @@ struct ClsProgram(Movable):
         self.stages = List[Int]()
         self.consts_f = List[List[Float32]]()
         self.consts_i = List[List[Int32]]()
+        self.kept = List[Int]()
+
+    def keep(mut self, offset: Int, words: Int, slot: Int):
+        """The `words` >= 1 words a stage writes at `offset` go into slot `slot` of the resident store and are not brought
+        home (lane w928; x_prep/arena_io.mojo `copy_out_ranges_to_store`): a run on an image with the store only."""
+        self.kept.append(offset)
+        self.kept.append(words)
+        self.kept.append(slot)
 
     def alloc(mut self, n: Int) -> Int:
         var offset = self.size

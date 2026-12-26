@@ -64,6 +64,25 @@ struct ClsRoute(ImplicitlyCopyable, Movable):
     var ranges: Bool
 
 
+def _without(pairs: List[Int], lo: Int, hi: Int) -> List[Int]:
+    """The [start, end) pairs less the words [lo, hi)."""
+    var rest = List[Int](capacity=len(pairs) + 2)
+    for i in range(len(pairs) // 2):  # small-loop(a program's output ranges: a handful)
+        var start = pairs[2 * i]
+        var end = pairs[2 * i + 1]
+        if hi <= start or lo >= end:
+            rest.append(start)
+            rest.append(end)
+            continue
+        if lo > start:
+            rest.append(start)
+            rest.append(lo)
+        if hi < end:
+            rest.append(hi)
+            rest.append(end)
+    return rest^
+
+
 def cls_prog_execute(key: EntryRef, program: ClsProgram, inputs: List[ClsRunInput], arena: Int,
                      route: ClsRoute, mut owned: List[Int]) raises:
     """RUN: the inputs into the arena (or onto the device), then one program
@@ -116,7 +135,14 @@ def cls_prog_execute(key: EntryRef, program: ClsProgram, inputs: List[ClsRunInpu
             pairs.append(ha)
         for j in range(len(program.inout)):  # driver-loop: the in-out input ranges come back too
             pairs.append(program.inout[j])
+        for k in range(len(program.kept) // 3):  # small-loop(the words that stay: none in an ordinary run)
+            pairs = _without(pairs, program.kept[3 * k], program.kept[3 * k] + program.kept[3 * k + 1])
         var outs = _merge_pairs(pairs^)
+        for k in range(len(program.kept) // 3):  # small-loop(the same: x_prep/arena_io.mojo's slot quads)
+            outs.append(Int32(program.kept[3 * k]))
+            outs.append(Int32(program.kept[3 * k] + program.kept[3 * k + 1]))
+            outs.append(Int32(-program.kept[3 * k + 2] - 2))
+            outs.append(Int32(1))
         var n_in = len(ins) // 3
         var n_out = len(outs) // 4
         var ia = _pad(ins^, [Int32(0), Int32(0), Int32(-1)])  # moved in, not copied (its last use)
@@ -126,6 +152,8 @@ def cls_prog_execute(key: EntryRef, program: ClsProgram, inputs: List[ClsRunInpu
         # The address words are not owners: keep both descriptor lists live.
         _ = ia^
         _ = oa^
+    elif len(program.kept) > 0:
+        raise Error("RuntimeError: x_prep: this image keeps no answer in its device store")
     elif route.dev_scratch:
         if route.has_out:
             var addresses: List[Int] = [arena, pa, 0]
