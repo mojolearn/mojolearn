@@ -113,6 +113,6 @@ diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
          else:
 -            fields.append(_bool_field(String("correspond"), condensed_count(q[2]) == m + 1))
 +            fields.append(_bool_field(String("correspond"), condensed_count(q[2]) == m))
-         return
-     var tree = GivenTree(given, m)
-     if operation >= TREE_FN_MAXDISTS and operation <= TREE_FN_MAXRSTAT:
+         comptime if HOST_RAN_REPORTS:
+             if not given.there:
+                 result_ran_on_cpu(fields, "the rows of a matrix on the host are checked there, and the answer is a count")
