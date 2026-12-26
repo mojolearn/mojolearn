@@ -672,11 +672,13 @@ def _snn_lent(a: _IP, given: SnnRequest, dtype: Int) raises:
     var request = given.copy()
     request.indices = _lent_word(slots, given.indices, given.nnz, dtype)
     request.out_indptr = stay.place_ids(given.n + 1)
+    var info = List[Int32](length=2, fill=Int32(0))
+    var spare = List[Int32](length=1, fill=Int32(0))
     var cap = xn_snn_room(given.n, given.nnz)
     for _ in range(2):  # driver-loop: the first room, then the room the run counted
         var ids = stay.place_ids(cap)
         var weights = stay.place_ids(cap)
-        var nnz = snn_fill(_xn(a), request, ids, weights, cap)
+        var nnz = snn_fill(_xn(a), request, ids, weights, cap, info, spare)
         if nnz <= cap:
             slots.keep()
             stay.widen(request.out_indptr, given.n + 1)

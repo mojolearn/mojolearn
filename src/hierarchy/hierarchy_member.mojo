@@ -171,7 +171,7 @@ from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_birch_subclusters import MEMBER_NOTICE_BIRCH_SUBCLUSTERS
 # lanes w748, w749a: Birch's "the tree's insertion ran on the CPU" is the one notice of every family for that fact
 from core.member_notice_code_host_ran import MEMBER_NOTICE_HOST_RAN
-from core.host_ran import HOST_RAN_PART_CF_TREE
+from core.host_ran import HOST_RAN_PART_CF_TREE, HOST_RAN_PART_SINGLE_ORDER
 from core.member_notice_code_agglo_components import MEMBER_NOTICE_AGGLO_COMPONENTS
 from core.nested_clusterer import nested_clusterer_labels  # audit w735a: Birch grouped by another family's clusterer
 
@@ -694,6 +694,7 @@ def _fit_solver(slot: _Slot, call: _Call, x_word: Int, rows: Int, d: Int) raises
     slot[].rows = rows
     slot[].features = d
     slot[].predicting = slot[].prediction_data
+    _single_said(slot, call)
     slot[].fitted = True
 
 
@@ -799,7 +800,16 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     slot[].predicting = agglo_x_predicts(options)
     if agglo_warns_components(options.constrained, components):
         member_notice_add(slot[].notices, MEMBER_NOTICE_AGGLO_COMPONENTS, Float64(components))
+    # (x_cluster/entries.mojo `single_walk`: linkage 3 single, every metric but cosine and precomputed, no edges, a whole tree)
+    if options.linkage == 3 and options.metric < 4 and edges < 0 and merges == n - 1:
+        _single_said(slot, call)
     slot[].fitted = True
+
+
+def _single_said(slot: _Slot, call: _Call):
+    """A GPU library's fit says that the merges of a single linkage were put in order on the CPU (core/host_ran.mojo): once."""
+    if call[].route.device == DEVICE_GPU:
+        member_notice_add(slot[].notices, MEMBER_NOTICE_HOST_RAN, Float64(HOST_RAN_PART_SINGLE_ORDER))
 
 
 # ---- lane w735: FeatureAgglomeration and Birch

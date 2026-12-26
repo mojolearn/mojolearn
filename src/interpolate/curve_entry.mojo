@@ -12,7 +12,8 @@ so that a call of host arrays launches its fit alone."""
 from core.d64_words import dsqrt, dv, dw
 from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
-from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME, MEMBER_NOTICE_CATEGORY_USER
 from core.spline_cells import SPLINE_MAX_DEGREE
 from interpolate.admit import (
     Held, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_REPEATS, ip_finite, ip_items, ip_line, ip_needed, ip_one,
@@ -484,4 +485,9 @@ def _curve_through[DEVICE: Bool, THERE: Bool](fitpack: Bool, q: FnIntPtr, f: FnF
     ip_write(made, 3, u, ip_one(m))
     if fitpack:
         ip_write(made, 4, List[Float64](length=1, fill=fp), List[Int]())
+    comptime if HOST_RAN_REPORTS and not THERE:
+        if not given.given:
+            made.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text(
+                String("interpolate.") + ("splprep" if fitpack else "make_splprep"), "the curve's parameter",
+                "the points are host arrays, and their chords are one pass before the fit's launches"))
     return made^

@@ -181,8 +181,8 @@ def _up_i32(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.
 
 def cox_tv_concordance_device(table: CoxTvTable, mean: List[Float64], params: List[Float64]) raises -> Float64:
     """survival/cox_tv.mojo `cox_tv_concordance_host` on the device: the same bodies, the same integer counts, over a
-    host table uploaded here (the native check's form). A fit computes it on the buffers its device fit already holds,
-    the function on its arrays (`cox_tv_concordance_on`: lane design-choices decision 2; survival/
+    host table uploaded here (the function's form of host arrays). A fit computes it on the buffers its device fit already
+    holds, the function on arrays lent on the device (`cox_tv_concordance_on`: lane design-choices decision 2; survival/
     cox_tv_request_device.mojo)."""
     var ctx = process_ctx[CORE_DEVCTX_SLOT]()
     var n = table.n

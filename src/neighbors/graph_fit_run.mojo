@@ -375,23 +375,25 @@ def snn_run(driver: XnDriver, request: SnnRequest) raises -> SnnOutcome:
     checks keep their words, as ValueErrors from "shared_neighbors_graph:"
     on."""
     var out = SnnOutcome()
+    var info = xn_scratch_i32(2)  # (made once: a second run writes over it)
+    var spare = xn_scratch_i32(1)
     var cap = xn_snn_room(request.n, request.nnz)
     for _ in range(2):  # driver-loop: the first room, then the room the image counted
         out.indices = List[Int32](unsafe_uninit_length=max(cap, 1))
         out.data = List[Float32](unsafe_uninit_length=max(cap, 1))
-        out.nnz = snn_fill(driver, request, _i32_at(out.indices), _f32_at(out.data), cap)
+        out.nnz = snn_fill(driver, request, _i32_at(out.indices), _f32_at(out.data), cap, info, spare)
         if out.nnz <= cap:
             return out^
         cap = out.nnz
     raise Error("RuntimeError: shared_neighbors_graph: the image refused the room it counted")
 
 
-def snn_fill(driver: XnDriver, request: SnnRequest, out_indices: Int, out_data: Int, cap: Int) raises -> Int:
+def snn_fill(driver: XnDriver, request: SnnRequest, out_indices: Int, out_data: Int, cap: Int, mut info: List[Int32],
+             spare: List[Int32]) raises -> Int:
     """One `snn` operation into a room of `cap` entries: the result's entries, written when they are `cap` or fewer. A
     list, the offsets and the two rooms are host addresses or, for a call that was lent its lists on the device (lane
-    w911a), hand-off words (x_neighbors/graph_dev.mojo `GraphDev.up_i`, `down_i`)."""
-    var info = xn_scratch_i32(2)
-    var spare = xn_scratch_i32(1)
+    w911a), hand-off words (x_neighbors/graph_dev.mojo `GraphDev.up_i`, `down_i`). `info` two words of the caller's, `spare` one:
+    the offsets a uniform list has none of."""
     var indptr = request.indptr if request.k_uniform == 0 else _i32_at(spare)
     try:
         _ = xn_request_run(driver, xn_snn_request(indptr, request.indices, request.out_indptr, out_indices, out_data,
@@ -402,10 +404,7 @@ def snn_fill(driver: XnDriver, request: SnnRequest, out_indices: Int, out_data: 
         if refusal.byte_length() == 0:
             raise error^
         raise Error(refusal)
-    var total = xn_i32_word(_i32_at(info), 0)
-    _ = spare^
-    _ = info^
-    return total
+    return xn_i32_word(_i32_at(info), 0)
 
 
 # ---------------------------------------------------------------- PAGA

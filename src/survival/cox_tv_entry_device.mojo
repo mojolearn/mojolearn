@@ -17,7 +17,8 @@
         cox_tv_request_device.mojo `tv_path_run`)
   5     concordance_index_time_varying: one row per device thread, integer counts summed on the device
         (survival/cox_tv_request_device.mojo `tv_concordance_run`, the scores as a one-column linear predictor)
-An array lent on the device is read where it lies, and the answers of 0, 1, 2 and 4 are then device fields (lane w911).
+An array lent on the device is read where it lies, and the answers of 0, 1, 2 and 4 are then device fields (lane w911). 4 and 5
+of host arrays check and code the rows on the host, where they lie (lane w928: `_path_host`, `_concordance_host`).
 """
 from std.memory import unsafe_memset_zero
 from max.gpu.host import DeviceBuffer
@@ -29,12 +30,14 @@ from survival.common import F64P
 from survival.cox_tv_entry import (
     SURVIVAL_TV_ADDRESSES, SURVIVAL_TV_INTS, SURVIVAL_TV_FLOATS, SURVIVAL_TV_OP_LONG, SURVIVAL_TV_OP_TIMELINE,
     SURVIVAL_TV_OP_SCHOENFELD, SURVIVAL_TV_OP_PH_TEST, SURVIVAL_TV_OP_PATH, SURVIVAL_TV_OP_CONCORDANCE,
-    survival_tv_timeline_admit, survival_tv_path_check, tv_ties, tv_there, tv_long_fields, tv_timeline_fields,
-    tv_schoenfeld_fields, tv_path_fields,
+    survival_tv_timeline_admit, survival_tv_path_check, survival_tv_path_codes, tv_concordance_table, tv_ties, tv_there,
+    tv_long_fields, tv_timeline_fields, tv_schoenfeld_fields, tv_path_fields,
 )
+from survival.cox_tv import par_copy64
+from survival.cox_tv_device import cox_tv_concordance_device, tv_path_device
 from survival.cox_tv_long_device import covariate_timeline_run, TL_BASE, TL_COVARIATES, TL_ENUM
 from survival.cox_tv_long import to_long_format_columns
-from survival.cox_tv_diag import COX_PH_IDENTITY, COX_PH_KM
+from survival.cox_tv_diag import tv_path_bounds, COX_PH_IDENTITY, COX_PH_KM
 from survival.cox_tv_diag_device import cox_tv_diag_run, TV_SCH_ROWS, TV_SCH_TIMES, TV_SCH_RESID, TV_SCH_SCALED
 from survival.cox_tv_request_device import tv_concordance_run, tv_land, tv_long_start, tv_long_stop, tv_path_run
 
@@ -72,6 +75,38 @@ def _long(a: _IntP, n: Int, there: Int) raises -> Int:
         tv_long_stop(a[0], n, a[2] if a[2] != 0 else stop_dst, a[2] == 0)
     answers.give(fields)
     return fields.mint()
+
+
+def _path_host(a: _IntP, q: _IntP) raises -> Int:
+    """Operation 4 of host arrays: the subjects and the strata codes by one pass each over the rows, which are host words
+    already (survival/cox_tv_entry.mojo's, as the CPU column's), then the walk; the RESULT's handle. Lane w928: no upload,
+    launch or wait beside the walk's own."""
+    var r = q[0]
+    var bounds = tv_path_bounds(_f(a, 0), _f(a, 1), r)
+    var subjects = len(bounds) - 1
+    var codes = List[Int32](length=1, fill=Int32(0))
+    var has_strata = a[4] != 0
+    if has_strata:
+        codes = survival_tv_path_codes(_f(a, 4), r, q[3])
+    var fields = tv_path_fields()
+    var cum_dst = fields.alloc(0, [subjects, q[4]])
+    var surv_dst = fields.alloc(1, [subjects, q[4]])
+    tv_path_device(bounds, a[1], a[2], a[3], Int(codes.unsafe_ptr()), has_strata, r, a[5], a[6], q[1], a[7], a[8], q[2],
+                   q[3], a[9], q[4], cum_dst, surv_dst)
+    _ = len(codes)  # read through its address above
+    return fields.mint()
+
+
+def _concordance_host(a: _IntP, n: Int) raises -> Float64:
+    """Operation 5 of host arrays: the checked table (one host pass, survival/cox_tv_entry.mojo `tv_concordance_table`), then
+    the counts, the scores the linear predictor of one covariate of mean 0 and coefficient 1."""
+    var t = tv_concordance_table(a, n)
+    t.p = 1
+    t.x = List[Float64](length=max(n, 1), fill=0.0)
+    par_copy64(F64P(unsafe_from_address=Int(t.x.unsafe_ptr())), _f(a, 3), n)
+    var zero = List[Float64](length=1, fill=0.0)
+    var one = List[Float64](length=1, fill=1.0)
+    return cox_tv_concordance_device(t, zero, one)
 
 
 def survival_tv_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
@@ -127,14 +162,19 @@ def survival_tv_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
                                 tv_ties(q[2]), True, q[3], a[10], a[11], a[12], there, none)
         elif operation == SURVIVAL_TV_OP_PATH:
             survival_tv_path_check(q)
+            if there == 0:
+                word = _path_host(a, q)
+                _IntP(unsafe_from_address=result)[] = word
+                return 0
             var fields = tv_path_fields()
-            var answers = LentAnswers(there != 0)
+            var answers = LentAnswers(True)
             tv_path_run(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], q[0], q[1], q[2], q[3], q[4],
                         there, fields, answers)
             answers.give(fields)
             word = fields.mint()
         elif operation == SURVIVAL_TV_OP_CONCORDANCE:
-            _f(a, 5)[0] = tv_concordance_run(a[0], a[1], a[2], a[3], a[4], q[0], there)
+            _f(a, 5)[0] = _concordance_host(a, q[0]) if there == 0 else tv_concordance_run(
+                a[0], a[1], a[2], a[3], a[4], q[0], there)
         else:
             raise Error("RuntimeError: unknown survival time-varying operation " + String(operation))
         _IntP(unsafe_from_address=result)[] = word

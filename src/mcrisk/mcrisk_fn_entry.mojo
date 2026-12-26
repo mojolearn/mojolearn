@@ -47,6 +47,9 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.session_context import sequence_ctx
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I64
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from core.fn_f5_shared import (
     f5_lent_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field, f5_addr, f5_mint,
@@ -475,6 +478,10 @@ def _mcvar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriver, result: In
     MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=f5_addr(fields[1]))[] = Float64(res[1])
     MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f5_addr(fields[2]))[] = Int64(k)
     _ = len(res)
+    comptime if HOST_RAN_REPORTS:
+        var texts: List[String] = [host_ran_text("monte_carlo_var", "the factor of the covariance",
+                                                 "each of its columns is formed from the ones before it")]
+        result_notices_append(fields, texts, [MEMBER_NOTICE_CATEGORY_USER])
     f5_mint(fields^, result)
 
 

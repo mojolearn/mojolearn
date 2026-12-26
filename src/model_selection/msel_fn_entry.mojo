@@ -75,7 +75,7 @@ ints (MSEL_FN_INTS: Int64 words), floats (MSEL_FN_FLOATS: binary64 words), per o
                        scoring handle (0: not a handle), 1 the name's byte count, 2 the estimator handle (0: None),
                        3 allow_none, 4 raise_exc
 THE RESULT WORD: check_cv / get_scorer / check_scoring the state handle (0: None); split_descriptor the
-RESULT it mints; train_test_split 1 when a GPU library ran it on the CPU (shuffle=False); 0 otherwise.
+RESULT it mints; train_test_split, in a GPU library, 1 with shuffle=False and 2 with a draw (the rows are taken on the CPU); 0 otherwise.
 
 CARE: once per call: the door's label encode (parallel), one plan and its fill (the split route's), the gathers and
 digests over the rows split across the host's workers; nothing per element in a serial loop but the folds' flatten
@@ -415,9 +415,9 @@ def _range_rows(start: Int, stop: Int) -> List[Int64]:
 
 def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`train_test_split(X, y, ...)` (module note): the door's order: the sizes (default test 0.25), the shuffle=False
-    refusal of stratify, then one shuffle split (or the leading rows), then the gathers. Answers the result word: 1 in a
-    GPU library for shuffle=False, where no step runs on the device (the schema's notice, core/host_ran.mojo; a session's
-    record then says cpu: lane w911a), else 0."""
+    refusal of stratify, then one shuffle split (or the leading rows), then the gathers. Answers the result word
+    (`_host_split_word`: in a GPU library the schema's notice, core/host_ran.mojo, that the rows were taken on the CPU; a
+    session's record then says cpu: lanes w911a, w928)."""
     var n = q[0]
     var test = _size_word(f[0], f[1])
     var train = _size_word(f[2], f[3])
@@ -497,7 +497,7 @@ def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
 def _host_split_word(q: _IntP) -> Int:
     """`_train_test_split_op`'s result word (once per call; 0 in the CPU library, which compiles no test)."""
     comptime if HOST_RAN_REPORTS:
-        return 1 if q[3] == 0 else 0
+        return 1 if q[3] == 0 else 2  # (the pieces are the CPU's copies either way; a draw is the device's: lane w928)
     else:
         return 0
 

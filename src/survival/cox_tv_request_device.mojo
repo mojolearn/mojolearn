@@ -3,7 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The time-varying survival functions' requests on the GPU column, whole (lane w911, 2026-12-25): what the entry did
 over rows on the host before a run (the interval check, the strata codes, a path's subjects) is done here on the
-device, for a host array uploaded once and for an array lent on the device, which is read where it lies.
+device, for a call that was lent an array there: a lent one is read where it lies, a host one beside it uploaded once.
+(Calls of host arrays alone keep the host passes: survival/cox_tv_entry_device.mojo `_path_host`, `_concordance_host`.)
 
   tv_concordance_run    concordance_index_time_varying: k_tv_intervals (survival/cox_tv_entry.mojo
                         `tv_concordance_table`'s check), the strata by the shared sort (`strata_codes_on`), the counts
