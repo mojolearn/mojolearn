@@ -171,8 +171,8 @@ def _doc_of(value: SchemaValue, mut doc: JsonDoc) -> Int:
 
 def _category_words(value: SchemaValue, mut tail: List[Float64], mut lists: Int, texts: Bool = False) -> String:
     """The given per-column lists as the member's words (`[k, k values]` each, into `tail`; their count in `lists`),
-    or the refusal words of Python's reading. `value` is not None, not 'auto'. `texts` (the two encoders): a list with a
-    text in it is `[-(k + 1), k entries]` (`_entry_words`)."""
+    or the refusal words of Python's reading. `value` is not None, not 'auto'. `texts` (the encoders'
+    categories; False for SplineTransformer's knots): a list with a text in it is `[-(k + 1), k entries]` (`_entry_words`)."""
     if value.kind == SCHEMA_VALUE_ARRAY and value.cols > 0:
         # a float matrix: its rows are the lists
         var count = lent_len(value)
@@ -253,7 +253,7 @@ def _put_lists(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words
         if json_kind(doc, root) != JSON_ARRAY:
             bad = String("mojolearn: TargetEncoder categories must be 'auto' or a list of lists")
     if bad.byte_length() == 0:
-        bad = _category_words(value, tail, lists, not target)
+        bad = _category_words(value, tail, lists, True)
     if bad.byte_length() > 0:
         _ = schema_hook_refuse(validate, bad)
         return

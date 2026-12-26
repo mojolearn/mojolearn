@@ -3994,6 +3994,17 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         raise Error("NotImplementedError: mojolearn core C API: " + e.name + "." + method.name + "'s member does not "
             + "size this call's output (its OUTPUTS answers no rows for it): pass its dsts")
     var dtype = ask.out_dtype
+    if dtype == SCHEMA_DTYPE_TEXT:
+        # lane w938a: a member whose OUTPUTS says TEXT answers texts, or columns of texts and of numbers, which no dst
+        # holds (the encoders' inverse_transform of a state fitted on a column of texts): it appends the fields itself,
+        # named as its method. One compare for every other call of this path
+        call.dst = MemberMatrix()
+        call.result_sink = Int(MutPointer(to=kept))
+        try:
+            member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), kept)
+        finally:
+            call.result_sink = 0  # the list is the caller's: never left named past the call
+        return
     var asked = member_present_asked_dtype(plan.family, record.kind, record.fit_words, operation) if query < 0 else -1
     if asked >= 0:
         dtype = asked  # an encoder's `dtype`, as the presented form says it (`member_host_outputs`)
