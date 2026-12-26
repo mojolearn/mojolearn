@@ -525,10 +525,11 @@ static void schema_case(void) {
     int64_t query = -2;
     OK(mojolearn_estimator_method(MOJOLEARN_EST_KMEANS, "fit_predict", 0, mname, sizeof mname, &count, &op, &fo, &in,
                                   &out, &dt, &role, &query));
-    /* ABI 8 (spec C24): a method that is no query reads -1 */
+    /* ABI 8 (spec C24): a method that is no query reads -1. fit_predict fits, so it changes its estimator (lane w937a) */
     CHECK(query == -1, "KMeans.fit_predict query %lld (expected -1)", (long long)query);
     CHECK(strcmp(mname, "fit_predict") == 0 && op == MOJOLEARN_OP_FIT && fo == MOJOLEARN_OP_PREDICT &&
-              in == (MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS) && out == MOJOLEARN_OUTPUT_ROWS &&
+              in == (MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_CHANGES_STATE) &&
+              out == MOJOLEARN_OUTPUT_ROWS &&
               dt == MOJOLEARN_DTYPE_I32 && role == MOJOLEARN_ROLE_CLUSTER_LABELS && count == 7,
           "KMeans.fit_predict: op %lld fit_output %lld inputs %lld output %lld dtype %lld role %lld count %lld",
           (long long)op, (long long)fo, (long long)in, (long long)out, (long long)dt, (long long)role, (long long)count);
