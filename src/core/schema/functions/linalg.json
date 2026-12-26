@@ -8,7 +8,7 @@
       "doc": "Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN) of two 2-D arrays; by default the identical build is required. A zero extent answers as numpy's matmul does: an inner extent k of 0 gives the (m, n) product of zeros (the empty sum), m or n of 0 an empty product. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product. Differences from numpy: the product is float32 (float64 input is converted once), its sums in one fixed order so the same bits come out on the CPU and on every GPU; a stack (..., m, k) @ (..., k, n) is taken as numpy's matmul takes it, the leading axes broadcast (an extent 1 stretches; extents that are neither equal nor 1 are refused in numpy's words), transpose_a / transpose_b applying to every matrix, the product (..., m, n); a 1-D a is taken as a row and a 1-D b as a column, as numpy takes them, and that added axis is removed from the product ((k,) @ (k, n) is (n,), (k,) @ (k,) a 0-d array); transpose_a and transpose_b apply to matrices, so either is refused for a 1-D operand.",
       "signature": ["a", "b", "*", "transpose_a", "transpose_b", "out", "identical", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 0, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true, "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 0,"host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"ra": null, "ca": null, "rb": null, "cb": null, "m": null, "n": null},
       "dim_select": {"m": {"int": 0, "of": ["ra", "ca"]}, "n": {"int": 1, "of": ["cb", "rb"]}},
       "arrays": [
@@ -73,7 +73,7 @@
       "doc": "Float32 to bfloat16 bits, each value rounded to its nearest bfloat16 (ties to even; subnormals rounded too, kept where bfloat16 holds them; a NaN stays a quiet NaN; an overflow rounds to the infinity), the rounding PyTorch's Tensor.to(torch.bfloat16) uses: the input format of matmul_bf16. The same words on every device and in both modes. In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the conversion runs on that library's own BF16 kernel. Example: to_bf16([1.0, -2.0, 1.00390625]) is [0x3F80, 0xC000, 0x3F80] (1 + 2^-8 is a tie, to even).",
       "signature": ["x", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 4, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true, "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 4,"host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"n": null},
       "arrays": [
         {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn core C API: to_bf16(): x of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "Values of any shape, converted to float32 once."}
@@ -92,7 +92,7 @@
       "doc": "Bfloat16 bits to float32, exactly (a bfloat16 is the top half of a float32). In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the widening runs on that library's own BF16 kernel, with the same words.",
       "signature": ["bits", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 5, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true, "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 5,"host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"n": null},
       "arrays": [
         {"name": "bits", "role": "bits", "dtypes": ["BF16"], "device_read": ["BF16"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn core C API: from_bf16(): bits are bfloat16 bits (MOJOLEARN_DTYPE_BF16: Python's uint16 buffer), not {dtype_name}", "doc": "Bfloat16 bits of any shape."}
@@ -111,7 +111,7 @@
       "doc": "A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile mojolearn.identical.gemm.int8i32.v1).",
       "signature": ["x", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 6, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true, "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 6,"host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"r": null, "c": null},
       "arrays": [
         {"name": "x", "role": "x", "dtypes": ["F32", "I32", "I64", "BF16", "I8"], "cast": "F32", "device_read": ["F32"], "cast_from": ["F64"], "shape": "[r,c]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; FP16, BF16 and TF32 are excluded). A float64 array is cast to float32 once; convert any other dtype yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 matrix."}
@@ -130,7 +130,7 @@
       "doc": "Recover float32 values codes * 2**exponents[row] exactly from quantize_int8's output.",
       "signature": ["codes", "exponents", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 7, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true, "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 7,"host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"r": null, "c": null, "re": null},
       "arrays": [
         {"name": "codes", "role": "codes", "dtypes": ["I8"], "cast": "I8", "device_read": ["I8"], "cast_from": ["I32", "I64"], "shape": "[r,c]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn core C API: dequantize_int8(): codes are int8 (MOJOLEARN_DTYPE_I8; int32 and int64 codes are converted once), not {dtype_name}", "doc": "The int8 codes, 2-D."},
@@ -150,7 +150,7 @@
       "note": "lane w641 (2026-12-23; T3, decision D5 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): to_bf16, from_bf16 and matmul_bf16 are the one public name of each bf16 operation; the removed linalg_fast.to_bf16 / from_bf16 / matmul_bf16 (the fast Apple library's kernels, gemm/apple_fast_bf16_public_run.mojo) are what these run there (gemm/linalg_fn_entry.mojo ops 4, 5, 8 under `comptime if AFN_GEMM_BF16_MMA`), and linalg_fast.has_bf16 is linalg.profile's field has_bf16. One bf16 rounding on every column (checks/numerics.mojo f32_to_bf16_bits_rne: subnormals kept).",
       "signature": ["a", "b", "*", "transpose_a", "transpose_b", "out", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 8, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true, "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 8,"host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"ra": null, "ca": null, "rb": null, "cb": null, "m": null, "n": null},
       "dim_select": {"m": {"int": 0, "of": ["ra", "ca"]}, "n": {"int": 1, "of": ["cb", "rb"]}},
       "arrays": [
@@ -174,7 +174,7 @@
       "doc": "Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1.",
       "signature": ["a", "b", "*", "out", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 9, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true, "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 9,"host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"ma": null, "ka": null, "mae": null, "mb": null, "kb": null, "mbe": null},
       "arrays": [
         {"name": "a", "role": "x", "dtypes": ["F32", "I32", "I64", "BF16", "I8"], "cast": "F32", "device_read": ["F32", "I8"], "cast_from": ["F64"], "shape": "[ma,ka]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; FP16, BF16 and TF32 are excluded). A float64 array is cast to float32 once; convert any other dtype yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The left operand (m, k): float32, or int8 codes (with a_exponents)."},
@@ -196,7 +196,7 @@
       "doc": "A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1).",
       "signature": ["x", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 10, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true, "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 10,"host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"r": null, "c": null},
       "arrays": [
         {"name": "x", "role": "x", "dtypes": ["F32", "I32", "I64", "BF16", "I8"], "cast": "F32", "device_read": ["F32"], "cast_from": ["F64"], "shape": "[r,c]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; FP16, BF16 and TF32 are excluded). A float64 array is cast to float32 once; convert any other dtype yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 matrix."}
@@ -216,7 +216,7 @@
       "doc": "Recover float32 values (hi * 128 + lo) * 2**exponents[row] from quantize_int15's output.",
       "signature": ["hi", "lo", "exponents", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 11, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true, "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 11,"host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"r": null, "c": null, "rl": null, "cl": null, "re": null},
       "arrays": [
         {"name": "hi", "role": "codes", "dtypes": ["I8"], "cast": "I8", "device_read": ["I8"], "cast_from": ["I32", "I64"], "shape": "[r,c]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn core C API: dequantize_int15(): hi is int8 (MOJOLEARN_DTYPE_I8; int32 and int64 codes are converted once), not {dtype_name}", "doc": "The high plane."},
@@ -236,7 +236,7 @@
       "doc": "Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536.",
       "signature": ["a", "b", "*", "out", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 12, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true, "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 12,"host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"ma": null, "ka": null, "mal": null, "kal": null, "mae": null, "mb": null, "kb": null, "mbl": null, "kbl": null, "mbe": null},
       "arrays": [
         {"name": "a", "role": "x", "dtypes": ["F32", "I32", "I64", "BF16", "I8"], "cast": "F32", "device_read": ["F32", "I8"], "cast_from": ["F64"], "shape": "[ma,ka]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; FP16, BF16 and TF32 are excluded). A float64 array is cast to float32 once; convert any other dtype yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The left operand (m, k): float32, or the int8 hi plane (with a_lo and a_exponents)."},

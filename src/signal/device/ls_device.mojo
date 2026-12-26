@@ -14,6 +14,8 @@ ONE UPLOAD of each input, ONE DOWNLOAD of the output. No module state beyond the
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import D64
+from core.device_lent import answer_land, answer_words, lent_words
+from core.member_dtypes import MEMBER_F64
 from signal.design_words import DW
 from signal.lombscargle import (
     LS_SCAL_WORDS, LS_FIT_WORDS, LS_NORM_AMPLITUDE, ls_prep, ls_freq_unit, ls_model_fit_unit, ls_model_point,
@@ -80,21 +82,16 @@ def ls_fap_kernel(n_power: Int32, pw: DW, n: Int32, method: Int32, ws: DW, dst: 
         dst[i] = ls_fap_point(pw[i], nn, Int(method), fw[0], fw[1], fw[2])
 
 
-def _up(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
-    var buf = ctx.enqueue_create_buffer[DType.uint64](max(count, 1))
-    if addr != 0 and count > 0:
-        ctx.enqueue_copy(dst_buf=buf, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr))
-    return buf^
-
-
 def ls_run_device(ctx: DeviceContext, req: LsRequest) raises:
-    """RUN of one Lomb-Scargle request on the device."""
+    """RUN of one Lomb-Scargle request on the device. An array `req.there` names lies there already and is read where it
+    lies; an output it names stays in its own device words (lane w910; core/device_lent.mojo)."""
     var n = req.n
-    var x = _up(ctx, req.x, n)
+    var there = req.there
+    var x = lent_words[DType.uint64](ctx, req.x, n, there & 1 != 0)
     # the FAP has no y: x's words stand in (never read for its scalars); the address is chosen, not the pointer
     # (lane nf-integrate-1, the Metal pointer-select defect)
-    var y = _up(ctx, req.y if req.y != 0 else req.x, n)
-    var wi = _up(ctx, req.weights, n if req.weights != 0 else 0)
+    var y = lent_words[DType.uint64](ctx, req.y if req.y != 0 else req.x, n, there & (2 if req.y != 0 else 1) != 0)
+    var wi = lent_words[DType.uint64](ctx, req.weights, n if req.weights != 0 else 0, there & 8 != 0)
     var ws = ctx.enqueue_create_buffer[DType.uint64](3 * n + LS_SCAL_WORDS + LS_FIT_WORDS)
     ctx.enqueue_function[ls_prep_kernel](x.unsafe_ptr(), y.unsafe_ptr(), wi.unsafe_ptr(), Int32(1 if req.weights != 0 else 0),
                                          Int32(1 if req.op == LS_OP_FAP else 0), Int32(n), Int32(1 if req.precenter else 0), Int32(1 if req.floating else 0),
@@ -103,14 +100,14 @@ def ls_run_device(ctx: DeviceContext, req: LsRequest) raises:
     var aux: DeviceBuffer[DType.uint64]
     if req.op == LS_OP_PERIODOGRAM:
         out_words = req.nfreq * (2 if req.norm == LS_NORM_AMPLITUDE else 1)
-        aux = _up(ctx, req.freqs, req.nfreq)
+        aux = lent_words[DType.uint64](ctx, req.freqs, req.nfreq, there & 4 != 0)
     elif req.op == LS_OP_MODEL:
         out_words = req.n_fit
-        aux = _up(ctx, req.t_fit, req.n_fit)
+        aux = lent_words[DType.uint64](ctx, req.t_fit, req.n_fit, there & 4 != 0)
     else:
         out_words = req.n_power
-        aux = _up(ctx, req.power, req.n_power)
-    var dst = ctx.enqueue_create_buffer[DType.uint64](max(out_words, 1))
+        aux = lent_words[DType.uint64](ctx, req.power, req.n_power, there & 4 != 0)
+    var dst = answer_words[DType.uint64](ctx, req.dst, out_words, there & 16 != 0)
     var fl = Int32(1 if req.floating else 0)
     if req.op == LS_OP_PERIODOGRAM:
         ctx.enqueue_function[ls_freq_kernel](Int32(req.nfreq), aux.unsafe_ptr(), x.unsafe_ptr(), Int32(n),
@@ -129,8 +126,7 @@ def ls_run_device(ctx: DeviceContext, req: LsRequest) raises:
         ctx.enqueue_function[ls_fap_kernel](Int32(req.n_power), aux.unsafe_ptr(), Int32(n), Int32(req.method),
                                             ws.unsafe_ptr(), dst.unsafe_ptr(), grid_dim=_grid(req.n_power),
                                             block_dim=_TPB)
-    if out_words > 0:
-        ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=req.dst), src_buf=dst)
+    answer_land[DType.uint64](ctx, dst, req.dst, out_words, there & 16 != 0, MEMBER_F64)  # (each word one float64)
     ctx.synchronize()
     _ = x^
     _ = y^

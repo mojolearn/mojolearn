@@ -12,7 +12,7 @@
       "entry": {"table": "mojolearn.signal.spectral.v1", "operation": 0,
                 "host": "signal/host/spectral_entry_host.mojo signal_spectral_host_v1",
                 "device": "signal/device/spectral_entry_device.mojo signal_spectral_device_v1",
-                "layout": "descriptor"},
+                "layout": "descriptor", "addresses": 7, "ints": 16, "floats": 4},
       "dims": {"m": null, "k": null},
       "dim_params": {"m": {"int": 0, "fallback": null}, "k": {"int": 1, "fallback": null}},
       "arrays": [],

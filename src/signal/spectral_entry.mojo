@@ -31,11 +31,22 @@ floats (binary64), per operation:
                 i5 frequency_unit, i6 capacity;  f0 the frequency
   LS_FAP        a0 x, a2 power, a3 dy (0: None), a4 out (F64, P);  i0 N, i1 P, i5 frequency_unit, i6 capacity,
                 i7 method (LS_FAP_*);  f0 fmax
-THE RESULT WORD: the warning bits (multitaper.mojo MT_WARN_*: the adapters raise MNE's RuntimeWarnings from them,
-texts in SPECTRAL_WARNING_TEXTS); 0 otherwise.
+  every one but DPSS: i12 .. i15 the dtype words of the arrays at a0, a1 (LS_FAP: none), a2 and a3 (LS_FAP: none), whose
+                device bit says where each lies
+AN ARRAY ON THE DEVICE (lane w910; the schema's "device_read"): it is read where it lies, and an output for which the call
+packed address 0 is a field of the RESULT the device entry mints (signal/estimate_lent.mojo). lombscargle's x, y and freqs
+are tested finite here (they are float64, which the call core tests on the host alone).
+THE WARNING BITS (multitaper.mojo MT_WARN_*: the adapters raise MNE's RuntimeWarnings from them, texts in
+SPECTRAL_WARNING_TEXTS) go to a6 (psd_array_multitaper; 0: the operation has none).
+THE RESULT WORD: that RESULT's handle; 0 for a call whose outputs all had a buffer.
 Cost: the decode is a handful of word reads once per call; nothing here is in a loop over data."""
 from std.memory import bitcast
 from core.d64_words import dw, dv
+from core.device_lent import LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, LENT_POSITIVE, lent_marks
+from core.device_write import on_device
+from core.host_finite_scan import host_all_finite_f64
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.session_context import sequence_ctx
 from std.math import isnan
 from signal.dpss import DPSS_NORM_L2, DPSS_NORM_APPROXIMATE, DPSS_NORM_SUBSAMPLE
 from signal.multitaper import MT_OUTPUT_POWER, MT_OUTPUT_COMPLEX, mt_plan, mt_low_bias
@@ -56,12 +67,16 @@ comptime SPECTRAL_OP_LS_MODEL = 4
 comptime SPECTRAL_OP_LS_FAP = 5
 comptime SIGNAL_SPECTRAL_OPERATION_COUNT = 6
 #: a5 is the size call's dims (audit-new-csp: SN-SIZE of audit-p3-f6b, psd_array_multitaper / multitaper_ftest)
-comptime SIGNAL_SPECTRAL_ADDRESSES = 6
+#: a6 the warning bits (lane w910: they were the result word, which is the RESULT's handle now)
+comptime SIGNAL_SPECTRAL_ADDRESSES = 7
+comptime SPECTRAL_WARN_ADDRESS = 6
 #: THE SIZE CALL (core/function_call.mojo FUNCTION_SIZE_OPERATION = 1 << 24): operation + SPECTRAL_SIZE_OP asks for
 #: the dims only the entry decides (the kept frequencies f; the kept tapers k of output='complex'), words only
 comptime SPECTRAL_SIZE_OP = 16777216
 comptime SPECTRAL_SIZES_ADDRESS = 5
-comptime SIGNAL_SPECTRAL_INTS = 12
+#: i12 .. i15 the arrays' dtype words (lane w910); no int of the schema is a union's word, which would count from here
+comptime SIGNAL_SPECTRAL_INTS = 16
+comptime SPECTRAL_DTYPE0 = 12
 comptime SIGNAL_SPECTRAL_FLOATS = 4
 
 #: The operation list a later tool reads to generate adapters (code, public name, the float words' parameters).
@@ -166,11 +181,60 @@ def spectral_dpss_decode(w: SpectralWords) raises -> DpssCall:
     return c^
 
 
+@always_inline
+def spectral_there(w: SpectralWords) -> Int:
+    """Which of the arrays at a0 .. a3 lie on the device, a bit each: one test of the four dtype words together in an
+    ordinary call."""
+    if not on_device(w.q[SPECTRAL_DTYPE0] | w.q[SPECTRAL_DTYPE0 + 1] | w.q[SPECTRAL_DTYPE0 + 2] | w.q[SPECTRAL_DTYPE0 + 3]):
+        return 0
+    var there = 0
+    for k in range(4):  # small-loop(the request's four arrays)
+        if on_device(w.q[SPECTRAL_DTYPE0 + k]) and w.a[k] != 0:
+            there |= 1 << k
+    return there
+
+
+def _lent_f64_marks(address: Int, count: Int) raises -> Int:
+    """`lent_marks` of `count` float64 words on the device."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: signal spectral entry: a device array in the CPU library")
+    else:
+        return lent_marks[DType.uint64](sequence_ctx(), address, count)
+
+
+def _finite_or_refuse(address: Int, count: Int, lies: Bool, name: StaticString) raises:
+    """lombscargle's finite rule of one float64 array, tested where it lies."""
+    var finite: Bool
+    if lies:
+        finite = (_lent_f64_marks(address, count) & (LENT_NAN | LENT_INFINITE)) == 0
+    else:
+        finite = host_all_finite_f64(_F64P(unsafe_from_address=address), count)
+    if not finite:
+        raise Error("ValueError: lombscargle(): " + String(name) + " must be finite")
+
+
+def _weights_admit(address: Int, count: Int, lies: Bool) raises:
+    """`ls_admit_weights`' rule, tested where the weights lie: none negative or NaN, and one above zero."""
+    if not lies:
+        ls_admit_weights(_F64P(unsafe_from_address=address), count)
+        return
+    var marks = _lent_f64_marks(address, count)
+    if (marks & (LENT_NAN | LENT_NEGATIVE)) != 0 or (marks & LENT_POSITIVE) == 0:
+        raise Error("ValueError: Parameter weights must have only non-negative entries which sum to a positive value!")
+
+
 def spectral_mt_decode(operation: Int, w: SpectralWords) raises -> MtRequest:
+    """`spectral_mt_decode` of a call whose frequencies have a buffer."""
+    var freqs = List[Float64]()
+    return spectral_mt_decode(operation, w, freqs)
+
+
+def spectral_mt_decode(operation: Int, w: SpectralWords, mut freqs: List[Float64]) raises -> MtRequest:
     """psd_array_multitaper(x, sfreq, fmin=0.0, fmax=inf, bandwidth=None, adaptive=False, low_bias=True,
     normalization='length', remove_dc=True, output='power', n_jobs=None, *, max_iter=150, verbose=None) and the
     F-test: the plan (MNE's refusals) and the sizes into a4 = [F, K'] after the run (the caller's buffers hold the
-    bounds: F <= T // 2 + 1, K' <= int(2 NW))."""
+    bounds: F <= T // 2 + 1, K' <= int(2 NW)). The kept frequencies go to a2, or into `freqs` when the call has no buffer
+    for them."""
     var r = MtRequest()
     r.signals = w.q[0]
     r.n_times = w.q[1]
@@ -208,6 +272,9 @@ def spectral_mt_decode(operation: Int, w: SpectralWords) raises -> MtRequest:
     elif r.output == MT_OUTPUT_COMPLEX:
         r.weights = w.a[3]
         r.weights_capacity = w.q[11] if w.a[3] != 0 else -1
+    if w.a[2] == 0:
+        freqs = plan.freqs.copy()
+        return r^
     var fd = _F64P(unsafe_from_address=w.a[2])
     for i in range(plan.nf):  # small-loop(the kept frequencies, once per call)
         fd[i] = plan.freqs[i]
@@ -250,11 +317,13 @@ def spectral_size(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
 
 
 def spectral_mt_finish(r: MtRequest, w: SpectralWords, result: Int):
-    """The sizes [F, K'] and the warning bits (the result word)."""
+    """The sizes [F, K'], the warning bits where the request has a word for them, and the result word: 0, no RESULT."""
     var sizes = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=w.a[4])
     sizes[0] = Int64(r.nf)
     sizes[1] = Int64(r.kk)
-    _IntP(unsafe_from_address=result)[] = r.warn
+    if w.a[SPECTRAL_WARN_ADDRESS] != 0:
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=w.a[SPECTRAL_WARN_ADDRESS])[] = Int64(r.warn)
+    _IntP(unsafe_from_address=result)[] = 0
 
 
 def spectral_ls_decode(operation: Int, w: SpectralWords) raises -> LsRequest:
@@ -264,6 +333,7 @@ def spectral_ls_decode(operation: Int, w: SpectralWords) raises -> LsRequest:
     r.n = w.q[0]
     r.unit = w.q[5]
     r.dst = w.a[4]
+    r.there = spectral_there(w)
     var has_w = w.a[3] != 0
     r.weights = w.a[3]
     if operation == SPECTRAL_OP_LOMBSCARGLE:
@@ -272,8 +342,11 @@ def spectral_ls_decode(operation: Int, w: SpectralWords) raises -> LsRequest:
         r.freqs = w.a[2]
         r.nfreq = w.q[1]
         ls_admit_shapes(r.n, r.n, r.n, has_w, r.nfreq)
+        _finite_or_refuse(r.x, r.n, r.there & 1 != 0, "x")
+        _finite_or_refuse(r.y, r.n, r.there & 2 != 0, "y")
+        _finite_or_refuse(r.freqs, r.nfreq, r.there & 4 != 0, "freqs")
         if has_w:
-            ls_admit_weights(_F64P(unsafe_from_address=w.a[3]), r.n)
+            _weights_admit(w.a[3], r.n, r.there & 8 != 0)
         r.precenter = w.q[2] != 0
         r.norm = w.q[3]
         r.floating = w.q[4] != 0
@@ -288,7 +361,7 @@ def spectral_ls_decode(operation: Int, w: SpectralWords) raises -> LsRequest:
         r.n_fit = w.q[1]
         ls_admit_shapes(r.n, r.n, r.n, has_w, 1)
         if has_w:
-            ls_admit_weights(_F64P(unsafe_from_address=w.a[3]), r.n)
+            _weights_admit(w.a[3], r.n, r.there & 8 != 0)
         r.precenter = w.q[2] != 0
         r.floating = w.q[4] != 0
         r.freq = dw(w.f[0])
