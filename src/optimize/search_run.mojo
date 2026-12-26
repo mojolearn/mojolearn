@@ -20,7 +20,7 @@ AN ARRAY LENT ON THE DEVICE (lane w922) goes into `a` by one copy on this queue 
 the rows of `s` a session keeps are answered where they are made (optimize/row_answers.mojo).
 
 CARE: once per launch, one enqueue (the context is looked up once a run). No state: a second binary compiling this
-file holds nothing; the device context is the optimize family's (optimize/device.mojo OPT_CTX_SLOT)."""
+file holds nothing; the device context is the optimize family's (core/session_queue.mojo OPTIMIZE_CTX_SLOT)."""
 from std.math import ceildiv
 from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceBuffer, DeviceContext

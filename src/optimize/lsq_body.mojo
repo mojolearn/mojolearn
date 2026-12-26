@@ -58,7 +58,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.lsq_cells import (
     LSQ_EPS, LOSS_LINEAR, WEIGHT_ROWS, WEIGHT_LOWER,
     LSQ_HAS_Y, LSQ_HAS_W, LSQ_LOWER, LSQ_SCALED_R, lsq_at, lsq_ints_at, nnls_column_norm, nnls_row_residual,
-    nnls_column_dual, nnls_gather_row,
+    nnls_column_dual, nnls_gather_row, nnls_size_part, NNLS_SIZE_PART,
 )
 from optimize.nnls_device import (
     NnlsDevice, nnls_device_open, nnls_device_close, nnls_device_norms, nnls_device_dual, nnls_device_residual,
@@ -1759,11 +1759,17 @@ def _nnls_wide_loop(mut dev: NnlsDevice, a_at: Int, b_at: Int, m: Int, n: Int, m
 
 
 def nnls_size(b_at: Int, m: Int, there: Bool) raises -> Float32:
-    """|b|, of the host's words or (`there`) of words on the device: one fold, one result."""
+    """|b|, of the host's words or (`there`) of words on the device: the same parts, added in the same order."""
+    var total = Float32(0)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if there:
-            return nnls_device_size(b_at, m)
-    return _norm(lsq_at(b_at), m)
+        if there and m > 0:
+            var parts = nnls_device_size(b_at, m)
+            for t in range(len(parts)):  # small-loop(the parts, ascending)
+                total = _nd_add(total, parts[t])
+            return opt_sqrt(total)
+    for t in range(ceildiv(m, NNLS_SIZE_PART)):  # small-loop(the parts, ascending: once a call)
+        total = _nd_add(total, nnls_size_part(lsq_at(b_at), t, m))
+    return opt_sqrt(total)
 
 
 def nnls_reduce(a_at: Int, b_at: Int, m: Int, n: Int, a_lent: Bool = False, b_lent: Bool = False) raises -> List[Float32]:

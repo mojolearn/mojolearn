@@ -20,11 +20,14 @@ factorization), so a CPU library and a GPU library write the same words. ONE CON
 (optimize/lsq_device.mojo's note). A and b are uploaded once (`nnls_device_open`); a call uploads the passive set's
 numbers and values (at most m of each).
 """
+from std.math import ceildiv
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from optimize.device import _up_i32
-from optimize.linalg_body import PF, PI, opt_dot, opt_sqrt
-from optimize.lsq_cells import nnls_column_norm, nnls_row_residual, nnls_column_dual, nnls_gather_row
+from optimize.linalg_body import PF, PI
+from optimize.lsq_cells import (
+    NNLS_SIZE_PART, nnls_column_norm, nnls_row_residual, nnls_column_dual, nnls_gather_row, nnls_size_part,
+)
 from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid, _up
 from x_decomp.householder_qr import qr_factor, QR_SLICE_ROWS_PER_COL
 from x_decomp.linalg_public_device import _download
@@ -96,24 +99,25 @@ struct NnlsDevice(Movable):
         self.room = 0
 
 
-def nnls_size_kernel(v: PF, dst: PF, m: Int64):
-    """|v|, its squares added in their order, the host's fold (optimize/linalg_body.mojo `opt_dot`): one thread, once a
-    call."""
-    if _gid() == 0:
-        dst[0] = opt_sqrt(opt_dot(v, v, Int(m)))
+def nnls_size_kernel(b: PF, parts: PF, count: Int64, m: Int64):
+    """Thread t: part t of the squares of b (optimize/lsq_cells.mojo `nnls_size_part`)."""
+    var t = _gid()
+    if t < Int(count):
+        parts[t] = nnls_size_part(b, t, Int(m))
 
 
-def nnls_device_size(b_at: Int, m: Int) raises -> Float32:
-    """|b| of the m words lent at device `b_at` (lane w922): one word comes home."""
+def nnls_device_size(b_at: Int, m: Int) raises -> List[Float32]:
+    """The parts of |b|^2 of the m words lent at device `b_at` (lane w922), one word a NNLS_SIZE_PART of them."""
     var ctx = _ctx()
+    var count = ceildiv(m, NNLS_SIZE_PART)
     var db = _up(ctx, b_at, m, True)
-    var dn = ctx.enqueue_create_buffer[DType.float32](1)
-    ctx.enqueue_function[nnls_size_kernel](db.unsafe_ptr(), dn.unsafe_ptr(), Int64(m), grid_dim=(1, 1, 1),
-                                           block_dim=(1, 1, 1))
-    var size = _download(ctx, dn, 1)
+    var dn = ctx.enqueue_create_buffer[DType.float32](count)
+    ctx.enqueue_function[nnls_size_kernel](db.unsafe_ptr(), dn.unsafe_ptr(), Int64(count), Int64(m),
+                                           grid_dim=(_grid(count), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+    var parts = _download(ctx, dn, count)
     _ = db^
     _ = dn^
-    return size[0]
+    return parts^
 
 
 def nnls_device_open(mut dev: NnlsDevice, a_at: Int, b_at: Int, m: Int, n: Int, a_lent: Bool = False,

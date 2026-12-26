@@ -201,6 +201,17 @@ def nnls_column_norm(A: PF, j: Int, m: Int, n: Int) -> Float32:
     return opt_sqrt(acc)
 
 
+#: the numbers of b one part of |b|^2 adds (lane w922): a unit each, the parts then added in their order
+comptime NNLS_SIZE_PART = 512
+
+
+@always_inline
+def nnls_size_part(b: PF, t: Int, m: Int) -> Float32:
+    """Part t of b's m squares, ascending."""
+    var at = t * NNLS_SIZE_PART
+    return opt_dot_strided(b + at, 1, b + at, min(NNLS_SIZE_PART, m - at))
+
+
 @always_inline
 def nnls_row_residual(A: PF, b: PF, passive: PI, xp: PF, k: Int, i: Int, n: Int) -> Float32:
     """(b - A x)_i over the k passive columns (their numbers ascending in `passive`, their values in xp): every other
