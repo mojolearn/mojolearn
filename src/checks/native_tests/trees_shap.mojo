@@ -43,7 +43,7 @@ from checks.native_tests.testsuite_cases import check_cases, fixture_f32, fixtur
 from checks.native_tests.py2mojo_forest_fits import RfSpec, Forest, rf_fit, predict
 from xtrees.shap import shap_path_width
 from xtrees.shap_host import shap_prepare, tree_shap_values
-from std.math import log, exp
+from std.math import log
 from core.entry_table import EntryRef
 from core.host_predict_threads import host_predict_workers
 from xtrees.trees_entry_table import TreesEntryKey
@@ -56,7 +56,6 @@ from xtrees.agnostic_values_run import (
     AgnModel, AgnMember, AgnRequest, agn_expected_run, agn_kernel_values_run, agn_permutation_values_run,
     agn_labels_run, AGN_SW_IDN_SYN_POOL,
 )
-from xtrees.trees_meta_vote_run import ada_classifier_run, ADA_PROBA
 from core.entry_table import entry_ref_word
 from core.device_route import DeviceRoute
 from core.member_families import MEMBER_FAMILY_NAIVE_BAYES
@@ -70,7 +69,7 @@ from glm.logistic_route import LogisticRoute, logistic_route_pack
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_F64, MEMBER_F32, MEMBER_I32, MEMBER_GIL_FREE, MEMBER_OP_PREDICT, MEMBER_OP_DECISION, MEMBER_I64,
+    MEMBER_F64, MEMBER_F32, MEMBER_I32, MEMBER_GIL_FREE, MEMBER_OP_PREDICT, MEMBER_I64,
 )
 from glm.host.logistic_native_host import qn_host_native_v1
 
@@ -934,7 +933,7 @@ def _nb_fit(var params: List[Float64], x: List[Float32], codes: List[Int32], n: 
 
 struct _OpRef(AgnModel):
     """A reference evaluator: the member's `operation` on the rows. `labels` empty: its float32 output (k columns);
-    else its int32 codes mapped to `labels` on the host (k is 1)."""
+    else its predict codes mapped to `labels` on the host (k is 1)."""
     var plan: Int
     var state: Int
     var operation: Int
@@ -963,16 +962,14 @@ struct _OpRef(AgnModel):
 
     def answer(self, src: Int, n: Int) raises -> List[Float32]:
         var plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=self.plan)
-        var call = member_call_of(plan[], self.state)
-        call.x = MemberMatrix(src, n, self.d)
         var words = List[Float32](length=max(n * self.k, 1), fill=Float32(0))
         if len(self.labels) == 0:
+            var call = member_call_of(plan[], self.state)
+            call.x = MemberMatrix(src, n, self.d)
             call.dst = MemberMatrix(Int(words.unsafe_ptr()), n, self.k, MEMBER_F32)
             _ = member_call(plan[].member, self.operation, call)
             return words^
-        var codes = List[Int32](length=max(n, 1), fill=Int32(0))
-        call.dst = MemberMatrix(Int(codes.unsafe_ptr()), n, 1, MEMBER_I32)
-        _ = member_call(plan[].member, self.operation, call)
+        var codes = _call_codes(plan[], self.state, src, n, self.d)
         for i in range(n):  # small-loop(oracle: the host label map)
             words[i] = self.labels[Int(codes[i])]
         return words^
@@ -1169,375 +1166,97 @@ def test_agnostic_categorical_member() raises:
     _ = ys^
 
 
-# ---------------------------------------------------------------- lane mf-shap3b (2026-11-23), fail-proof edits
-#   SELECT       (an RFE: the estimator's member over the support columns) `self.call.x =
-#                 MemberMatrix(selected, n, self.width)` -> `MemberMatrix(x, n, d)` in AgnMember._run.
-#   INTS          (an outlier detector's integer predict widened to float32) `HP_I32` -> `HP_I64` (and the reverse)
-#                 in AgnMember._run's ints branch.
-comptime META_ROWS = 4
-comptime META_BG = 20
+# A MODEL THAT ANSWERS INTEGERS (`test_agnostic_int_values`, lane mf-shap3b: an outlier detector's predict widened to
+# float32). Fail-proof edit: `HP_I32` -> `HP_I64` (and the reverse) in AgnMember._run's ints branch.
 
 
-struct _Meta3(Movable):
-    """The fitted members and rows of the mf-shap3 meta tests."""
-    var m0: _Lr
-    var m1: _Lr
-    var sub: _Lr
-    var last: _Lr
-    var x: List[Float32]
-    var bg: List[Float32]
-    var cc: List[Int32]
-    var cols02: List[Int32]
-
-    def __init__(out self, var m0: _Lr, var m1: _Lr, var sub: _Lr, var last: _Lr, var x: List[Float32],
-                 var bg: List[Float32]):
-        self.m0 = m0^
-        self.m1 = m1^
-        self.sub = sub^
-        self.last = last^
-        self.x = x^
-        self.bg = bg^
-        self.cc = [0, 1]
-        self.cols02 = [0, 2]
-
-
-def _outs(f: _Lr, operation: Int) raises -> Tuple[Int, Int]:
+def _outs(plan: MemberPlan, state: Int, operation: Int) raises -> Tuple[Int, Int]:
     """(columns, element type) the fitted member writes for `operation`."""
-    var asked = member_call_of(f.plan, f.state)
+    var asked = member_call_of(plan, state)
     asked.flags = operation
-    _ = member_call(f.plan.member, MEMBER_OP_OUTPUTS, asked)
+    _ = member_call(plan.member, MEMBER_OP_OUTPUTS, asked)
     return (asked.out_cols, asked.out_dtype)
 
 
-def _call_f32(f: _Lr, operation: Int, src: Int, n: Int, d: Int) raises -> List[Float32]:
-    """The member's `operation` on `n` rows of `d` features, as float32 (a float64 answer narrowed word by word,
-    the door's admission of it)."""
-    var o = _outs(f, operation)
-    var cols = o[0]
-    var call = member_call_of(f.plan, f.state)
-    call.x = MemberMatrix(src, n, d)
-    var words = List[Float32](length=max(1, n * cols), fill=Float32(0))
-    if o[1] == MEMBER_F64:
-        var wide = List[Float64](length=max(1, n * cols), fill=0.0)
-        call.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, cols, MEMBER_F64)
-        _ = member_call(f.plan.member, operation, call)
-        for i in range(n * cols):  # small-loop(oracle: the float32 narrowing, word by word)
-            words[i] = wide[i].cast[DType.float32]()
-        _ = wide^
-        return words^
-    call.dst = MemberMatrix(Int(words.unsafe_ptr()), n, cols, MEMBER_F32)
-    _ = member_call(f.plan.member, operation, call)
-    return words^
-
-
-def _call_codes(f: _Lr, src: Int, n: Int, d: Int) raises -> List[Int32]:
+def _call_codes(plan: MemberPlan, state: Int, src: Int, n: Int, d: Int) raises -> List[Int32]:
     """The member's predict codes (int64 narrowed)."""
-    var o = _outs(f, MEMBER_OP_PREDICT)
-    var call = member_call_of(f.plan, f.state)
+    var o = _outs(plan, state, MEMBER_OP_PREDICT)
+    var call = member_call_of(plan, state)
     call.x = MemberMatrix(src, n, d)
     var codes = List[Int32](length=max(1, n), fill=Int32(0))
     if o[1] == MEMBER_I64:
         var wide = List[Int64](length=max(1, n), fill=Int64(0))
         call.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, 1, MEMBER_I64)
-        _ = member_call(f.plan.member, MEMBER_OP_PREDICT, call)
+        _ = member_call(plan.member, MEMBER_OP_PREDICT, call)
         for i in range(n):  # small-loop(oracle: one narrowing pass)
             codes[i] = Int32(wide[i])
         _ = wide^
         return codes^
     call.dst = MemberMatrix(Int(codes.unsafe_ptr()), n, 1, MEMBER_I32)
-    _ = member_call(f.plan.member, MEMBER_OP_PREDICT, call)
+    _ = member_call(plan.member, MEMBER_OP_PREDICT, call)
     return codes^
-
-
-def _meta_fixture() raises -> _Meta3:
-    var xa = fixture_f32(SHAP_DIR + "clf2-xa.f32", NA * D)
-    var xb = fixture_f32(SHAP_DIR + "clf2-xb.f32", 450 * D)
-    var ya = fixture_i32(SHAP_DIR + "clf2-ya.i32", NA)
-    var all_x = _cols(xa, 2 * LR_FIT_ROWS, D, LR_D)
-    var first_x = List[Float32](length=LR_FIT_ROWS * LR_D, fill=Float32(0))
-    var second_x = List[Float32](length=LR_FIT_ROWS * LR_D, fill=Float32(0))
-    var sub_x = List[Float32](length=LR_FIT_ROWS * 2, fill=Float32(0))
-    for i in range(LR_FIT_ROWS * LR_D):  # small-loop(fixture: the two members' rows)
-        first_x[i] = all_x[i]
-        second_x[i] = all_x[LR_FIT_ROWS * LR_D + i]
-    for i in range(LR_FIT_ROWS):  # small-loop(fixture: columns 0 and 2 of the first rows)
-        sub_x[2 * i] = first_x[i * LR_D]
-        sub_x[2 * i + 1] = first_x[i * LR_D + 2]
-    var first_y = List[Int32](length=LR_FIT_ROWS, fill=Int32(0))
-    var second_y = List[Int32](length=LR_FIT_ROWS, fill=Int32(0))
-    for i in range(LR_FIT_ROWS):  # small-loop(fixture: the members' codes)
-        first_y[i] = ya[i]
-        second_y[i] = ya[LR_FIT_ROWS + i]
-    var m0 = _lr_fit(first_x, first_y, LR_FIT_ROWS, LR_D)
-    var m1 = _lr_fit(second_x, second_y, LR_FIT_ROWS, LR_D)
-    var sub = _lr_fit(sub_x, first_y, LR_FIT_ROWS, 2)
-    # The final estimator's rows: the first rows' stacked probabilities of code 1 (`_StackingBase` with
-    # stack_method predict_proba and two classes keeps the second column).
-    var p0 = _call_f32(m0, MEMBER_OP_PREDICT_PROBA, Int(first_x.unsafe_ptr()), LR_FIT_ROWS, LR_D)
-    var p1 = _call_f32(m1, MEMBER_OP_PREDICT_PROBA, Int(first_x.unsafe_ptr()), LR_FIT_ROWS, LR_D)
-    var meta_x = List[Float32](length=LR_FIT_ROWS * 2, fill=Float32(0))
-    for i in range(LR_FIT_ROWS):  # small-loop(fixture: the stacked meta features)
-        meta_x[2 * i] = p0[2 * i + 1]
-        meta_x[2 * i + 1] = p1[2 * i + 1]
-    var last = _lr_fit(meta_x, first_y, LR_FIT_ROWS, 2)
-    var bg = _cols(xa, META_BG, D, LR_D)
-    var x = _cols(xb, META_ROWS, D, LR_D)
-    _ = all_x^
-    _ = first_x^
-    _ = second_x^
-    _ = sub_x^
-    _ = first_y^
-    _ = second_y^
-    _ = p0^
-    _ = p1^
-    _ = meta_x^
-    _ = xa^
-    _ = xb^
-    _ = ya^
-    return _Meta3(m0^, m1^, sub^, last^, x^, bg^)
-
-
-def _meta_free(mut f: _Meta3):
-    _lr_free(f.m0)
-    _lr_free(f.m1)
-    _lr_free(f.sub)
-    _lr_free(f.last)
-
-
-comptime _REF_HARD = 0
-comptime _REF_BAG = 1
-comptime _REF_STACK = 2
-comptime _REF_OVR = 3
-comptime _REF_CAL = 4
-comptime _REF_ADA = 5
-comptime _REF_REGRESS = 6
-comptime _REF_COLUMNS = 7
-comptime _REF_STACK_LABELS = 8
-comptime _REF_SELECT = 9
-comptime _REF_INTS = 10
-comptime _CAL_A = -1.3
-comptime _CAL_B = 0.2
-
-
-struct _MetaRef(AgnModel):
-    """The oracle of one meta kind (`_REF_*`) over the fixture's members (`fp`: the address of the `_Meta3`, held
-    unmoved): their outputs by direct member calls, then the public operation's formula written out here (ADA: the
-    RUN `ada_classifier_run` over the members' own codes, as meta_runs_gil_free.mojo proves the meta RUNs)."""
-    var kind: Int
-    var fp: Int
-    var x: List[Float32]
-    var n: Int
-    var k: Int
-    var glue: EntryRef
-    var fx: List[Float32]
-    var syn: List[Float32]
-    var out: List[Float32]
-
-    def __init__(out self, kind: Int, fp: Int, x: List[Float32], n: Int, k: Int, glue: EntryRef):
-        self.kind = kind
-        self.fp = fp
-        self.x = x.copy()
-        self.n = n
-        self.k = k
-        self.glue = glue
-        self.fx = List[Float32]()
-        self.syn = List[Float32]()
-        self.out = List[Float32]()
-
-    def answer(self, src: Int, n: Int) raises -> List[Float32]:
-        var f = MutPointer[_Meta3, MutUntrackedOrigin](unsafe_from_address=self.fp)
-        var d = LR_D
-        var words = List[Float32](length=max(1, n * self.k), fill=Float32(0))
-        if self.kind == _REF_HARD:
-            var labels: List[Float32] = [-1.5, 4.0]
-            var c0 = _call_codes(f[].m0, src, n, d)
-            var c1 = _call_codes(f[].m1, src, n, d)
-            for i in range(n):  # small-loop(oracle: the weighted hard vote, weights 1 and 2)
-                var zero = (1.0 if c0[i] == 0 else 0.0) + (2.0 if c1[i] == 0 else 0.0)
-                var one = (1.0 if c0[i] == 1 else 0.0) + (2.0 if c1[i] == 1 else 0.0)
-                words[i] = labels[0] if zero >= one else labels[1]
-            return words^
-        if self.kind == _REF_BAG:
-            var rows = List[Float32](length=max(1, n * 2), fill=Float32(0))
-            var xs = _F32P(unsafe_from_address=src)
-            for i in range(n):  # small-loop(oracle: member 0's columns 0 and 2)
-                rows[2 * i] = xs[i * d]
-                rows[2 * i + 1] = xs[i * d + 2]
-            var p0 = _call_f32(f[].sub, MEMBER_OP_PREDICT_PROBA, Int(rows.unsafe_ptr()), n, 2)
-            var p1 = _call_f32(f[].m1, MEMBER_OP_PREDICT_PROBA, src, n, d)
-            for i in range(n * 2):  # small-loop(oracle: the mean of the two members' probabilities)
-                words[i] = ((Float64(p0[i]) + Float64(p1[i])) / 2.0).cast[DType.float32]()
-            _ = rows^
-            return words^
-        if self.kind == _REF_STACK:
-            var p0 = _call_f32(f[].m0, MEMBER_OP_PREDICT_PROBA, src, n, d)
-            var p1 = _call_f32(f[].m1, MEMBER_OP_PREDICT_PROBA, src, n, d)
-            var meta = List[Float32](length=max(1, n * 2), fill=Float32(0))
-            for i in range(n):  # small-loop(oracle: the stacked probabilities of code 1)
-                meta[2 * i] = p0[2 * i + 1]
-                meta[2 * i + 1] = p1[2 * i + 1]
-            var got = _call_f32(f[].last, MEMBER_OP_PREDICT_PROBA, Int(meta.unsafe_ptr()), n, 2)
-            _ = meta^
-            return got^
-        if self.kind == _REF_OVR:
-            var p = _call_f32(f[].m0, MEMBER_OP_PREDICT_PROBA, src, n, d)
-            for i in range(n):  # small-loop(oracle: the rows (1 - p, p) of the positive column)
-                words[2 * i] = (1.0 - Float64(p[2 * i + 1])).cast[DType.float32]()
-                words[2 * i + 1] = p[2 * i + 1]
-            return words^
-        if self.kind == _REF_CAL:
-            var s = _call_f32(f[].m0, MEMBER_OP_DECISION, src, n, d)
-            for i in range(n):  # small-loop(oracle: Platt's sigmoid expit(-(a s + b)) and its complement)
-                var c = 1.0 / (1.0 + exp(_CAL_A * Float64(s[i]) + _CAL_B))
-                words[2 * i] = (1.0 - c).cast[DType.float32]()
-                words[2 * i + 1] = c.cast[DType.float32]()
-            return words^
-        if self.kind == _REF_ADA:
-            var c0 = _call_codes(f[].m0, src, n, d)
-            var c1 = _call_codes(f[].m1, src, n, d)
-            var codes: List[Int] = [Int(c0.unsafe_ptr()), Int(c1.unsafe_ptr())]
-            var alphas: List[Float64] = [0.7, 0.4]
-            var acc = List[Float64](length=max(1, n * 2), fill=0.0)
-            var pairs = List[Float64](length=max(1, n * 2), fill=0.0)
-            ada_classifier_run(self.glue, codes, alphas, n, 2, Int(acc.unsafe_ptr()), ADA_PROBA, Int(pairs.unsafe_ptr()))
-            for i in range(n * 2):  # small-loop(oracle: the float32 narrowing)
-                words[i] = pairs[i].cast[DType.float32]()
-            _ = c0^
-            _ = c1^
-            _ = acc^
-            return words^
-        if self.kind == _REF_STACK_LABELS:
-            # member 0 asked for predict: its labels [-1.5, 4.0] as the first meta feature; member 1's probability
-            # of code 1 as the second; the final estimator's predict_proba on them.
-            var labels: List[Float32] = [-1.5, 4.0]
-            var c0 = _call_codes(f[].m0, src, n, d)
-            var p1 = _call_f32(f[].m1, MEMBER_OP_PREDICT_PROBA, src, n, d)
-            var meta = List[Float32](length=max(1, n * 2), fill=Float32(0))
-            for i in range(n):  # small-loop(oracle: the stacked label and probability)
-                meta[2 * i] = labels[Int(c0[i])]
-                meta[2 * i + 1] = p1[2 * i + 1]
-            var got = _call_f32(f[].last, MEMBER_OP_PREDICT_PROBA, Int(meta.unsafe_ptr()), n, 2)
-            _ = meta^
-            return got^
-        if self.kind == _REF_SELECT:
-            # RFE(support [0, 2]).predict_proba = estimator_.predict_proba(X[:, [0, 2]]).
-            var rows = List[Float32](length=max(1, n * 2), fill=Float32(0))
-            var xs = _F32P(unsafe_from_address=src)
-            for i in range(n):  # small-loop(oracle: the support columns 0 and 2)
-                rows[2 * i] = xs[i * d]
-                rows[2 * i + 1] = xs[i * d + 2]
-            var got = _call_f32(f[].sub, MEMBER_OP_PREDICT_PROBA, Int(rows.unsafe_ptr()), n, 2)
-            _ = rows^
-            return got^
-        if self.kind == _REF_INTS:
-            var c0 = _call_codes(f[].m0, src, n, d)
-            for i in range(n):  # small-loop(oracle: each integer value as float32)
-                words[i] = Float32(c0[i])
-            return words^
-        var d0 = _call_f32(f[].m0, MEMBER_OP_DECISION, src, n, d)
-        var d1 = _call_f32(f[].m1, MEMBER_OP_DECISION, src, n, d)
-        if self.kind == _REF_REGRESS:
-            for i in range(n):  # small-loop(oracle: the weighted mean, weights 1 and 2)
-                words[i] = ((Float64(d0[i]) + 2.0 * Float64(d1[i])) / 3.0).cast[DType.float32]()
-            return words^
-        for i in range(n):  # small-loop(oracle: each member's prediction at its column)
-            words[2 * i] = d0[i]
-            words[2 * i + 1] = d1[i]
-        return words^
-
-    def explained(mut self) raises -> Int:
-        self.fx = self.answer(Int(self.x.unsafe_ptr()), self.n)
-        return Int(self.fx.unsafe_ptr())
-
-    def synthetic(mut self, count: Int, filled: Bool) raises -> Int:
-        if len(self.syn) != count:
-            self.syn = List[Float32](length=count, fill=Float32(0))
-        return Int(self.syn.unsafe_ptr())
-
-    def rows(mut self, n: Int) raises -> Int:
-        self.out = self.answer(Int(self.syn.unsafe_ptr()), n)
-        return Int(self.out.unsafe_ptr())
-
-    def workers(self) -> Int:
-        return 1
-
-    def worker(self) raises -> Self:
-        return Self(self.kind, self.fp, self.x, self.n, self.k, self.glue)
-
-
-def _check_handle(what: String, glue: EntryRef, f: _Lr, operation: Int, k: Int, wide: Bool, ints: Bool, cols: Int,
-                  width: Int, kind: Int, fp: Int) raises:
-    """`AgnMember` over `f` against the oracle `_MetaRef(kind)`: its explained words, Kernel SHAP serial vs the
-    chunks on the host workers (the same words), the exact Shapley values of the oracle, additivity (Kernel and
-    Permutation SHAP)."""
-    var m = MutPointer[_Meta3, MutUntrackedOrigin](unsafe_from_address=fp)
-    var x = m[].x.copy()
-    var bg = m[].bg.copy()
-    var plan_at = Int(UnsafePointer(to=f.plan))
-    var ref_m = _MetaRef(kind, fp, x, META_ROWS, k, glue)
-    var want = ref_m.answer(Int(x.unsafe_ptr()), META_ROWS)
-    var h_bg = AgnMember(f.plan.member, plan_at, f.state, operation, Int(bg.unsafe_ptr()), META_BG, LR_D, k, False,
-                         wide, True, glue, 0, 0, ints, cols, width)
-    var h = AgnMember(f.plan.member, plan_at, f.state, operation, Int(x.unsafe_ptr()), META_ROWS, LR_D, k, False,
-                      wide, True, glue, 0, 0, ints, cols, width)
-    var got = _F32P(unsafe_from_address=h.explained())
-    for i in range(META_ROWS * k):  # small-loop(oracle: every output word)
-        require(got[i] == want[i], what + " output " + String(i) + ": handle " + String(got[i]) + ", oracle "
-                + String(want[i]))
-    var serial = _kernel_of(glue, h_bg, h, x, bg, META_ROWS, META_BG, LR_D, k, False)
-    var w_bg = AgnMember(f.plan.member, plan_at, f.state, operation, Int(bg.unsafe_ptr()), META_BG, LR_D, k, True,
-                         wide, True, glue, 0, 0, ints, cols, width)
-    var w = AgnMember(f.plan.member, plan_at, f.state, operation, Int(x.unsafe_ptr()), META_ROWS, LR_D, k, True,
-                      wide, True, glue, 0, 0, ints, cols, width)
-    var spread = _kernel_of(glue, w_bg, w, x, bg, META_ROWS, META_BG, LR_D, k, False)
-    assert_same_words(spread.phi, serial.phi, what + " kernel shap: chunks on the workers vs in order")
-    var exact = _exact_serial(ref_m, x, bg, META_ROWS, META_BG, LR_D, k)
-    _close(serial.phi, exact, 1e-5, 1e-6, what + " kernel shap vs the exact Shapley values of the oracle")
-    _additive(serial, want, META_ROWS, LR_D, k, False, 0.0, 1e-5, what + " kernel shap additivity")
-    var p_bg = AgnMember(f.plan.member, plan_at, f.state, operation, Int(bg.unsafe_ptr()), META_BG, LR_D, k, True,
-                         wide, True, glue, 0, 0, ints, cols, width)
-    var p = AgnMember(f.plan.member, plan_at, f.state, operation, Int(x.unsafe_ptr()), META_ROWS, LR_D, k, True,
-                      wide, True, glue, 0, 0, ints, cols, width)
-    var perm = _perm_of(glue, p_bg, p, x, bg, META_ROWS, META_BG, LR_D, k, 0)
-    _additive(perm, want, META_ROWS, LR_D, k, False, 0.0, 1e-5, what + " permutation shap additivity")
-    _ = h_bg^
-    _ = h^
-    _ = w_bg^
-    _ = w^
-    _ = p_bg^
-    _ = p^
-    _ = ref_m^
-    _ = want^
-    _ = x^
-    _ = bg^
-
-
-def test_agnostic_select_member() raises:
-    """An RFE explained through its fitted estimator (lane mf-shap3b): a binary LogisticRegression fitted on columns
-    0 and 2, the handle gathering those columns of every chunk (`cols` / `width`), predict_proba as float64
-    narrowed: exactly `estimator_.predict_proba(X[:, [0, 2]])`."""
-    var glue = _glue()
-    var f = _meta_fixture()
-    var o = _outs(f.sub, MEMBER_OP_PREDICT_PROBA)
-    require(o[0] == 2, "the binary LogisticRegression's predict_proba is no longer two columns")
-    _check_handle("rfe support", glue, f.sub, MEMBER_OP_PREDICT_PROBA, 2, o[1] == MEMBER_F64, False,
-                  Int(f.cols02.unsafe_ptr()), 2, _REF_SELECT, Int(UnsafePointer(to=f)))
-    _meta_free(f)
 
 
 def test_agnostic_int_values() raises:
     """A model that is not a classifier whose member writes integer values (lane mf-shap3b: IsolationForest's
     predict, int32 1 / -1; LocalOutlierFactor's and OneClassSVM's, int64): the RUN widens them to float32 (`ints`).
-    The integer member here is a LogisticRegression's predict, whose codes are explained as plain values."""
+    The integer member here is a LogisticRegression's predict (`_clf(n_classes=2)[:LR_FIT_ROWS, :4]`), whose codes
+    are explained as plain values, against `_OpRef` with the labels [0, 1]: the same words, Kernel SHAP in order and
+    on the workers alike, the exact Shapley values (rtol 1e-5, atol 1e-6), additivity (atol 1e-5)."""
     var glue = _glue()
-    var f = _meta_fixture()
-    var o = _outs(f.m0, MEMBER_OP_PREDICT)
+    var xa = fixture_f32(SHAP_DIR + "clf2-xa.f32", NA * D)
+    var xb = fixture_f32(SHAP_DIR + "clf2-xb.f32", 450 * D)
+    var ya = fixture_i32(SHAP_DIR + "clf2-ya.i32", NA)
+    var codes = List[Int32](length=LR_FIT_ROWS, fill=Int32(0))
+    for i in range(LR_FIT_ROWS):  # small-loop(fixture: the fit rows' class codes)
+        codes[i] = ya[i]
+    var fit_x = _cols(xa, LR_FIT_ROWS, D, LR_D)
+    var lr = _lr_fit(fit_x, codes, LR_FIT_ROWS, LR_D)
+    var o = _outs(lr.plan, lr.state, MEMBER_OP_PREDICT)
     require(o[0] == 1 and (o[1] == MEMBER_I32 or o[1] == MEMBER_I64),
             "LogisticRegression's member predict no longer writes one integer per row: this check no longer "
             + "covers the integer route")
-    _check_handle("integer values", glue, f.m0, MEMBER_OP_PREDICT, 1, o[1] == MEMBER_I64, True, 0, 0, _REF_INTS,
-                  Int(UnsafePointer(to=f)))
-    _meta_free(f)
+    var wide = o[1] == MEMBER_I64
+    var bg = _cols(xa, 20, D, LR_D)
+    var x = _cols(xb, 4, D, LR_D)
+    var plan_at = Int(UnsafePointer(to=lr.plan))
+    var values: List[Float32] = [0.0, 1.0]
+    var ref_m = _OpRef(plan_at, lr.state, MEMBER_OP_PREDICT, values, x, 4, LR_D, 1)
+    var want = ref_m.answer(Int(x.unsafe_ptr()), 4)
+    var h_bg = AgnMember(lr.plan.member, plan_at, lr.state, MEMBER_OP_PREDICT, Int(bg.unsafe_ptr()), 20, LR_D, 1,
+                         False, wide, True, glue, 0, 0, True)
+    var h = AgnMember(lr.plan.member, plan_at, lr.state, MEMBER_OP_PREDICT, Int(x.unsafe_ptr()), 4, LR_D, 1,
+                      False, wide, True, glue, 0, 0, True)
+    var got = _F32P(unsafe_from_address=h.explained())
+    for i in range(4):  # small-loop(oracle: every output word)
+        require(got[i] == want[i], "integer values output " + String(i) + ": handle " + String(got[i]) + ", oracle "
+                + String(want[i]))
+    var serial = _kernel_of(glue, h_bg, h, x, bg, 4, 20, LR_D, 1, False)
+    var w_bg = AgnMember(lr.plan.member, plan_at, lr.state, MEMBER_OP_PREDICT, Int(bg.unsafe_ptr()), 20, LR_D, 1,
+                         True, wide, True, glue, 0, 0, True)
+    var w = AgnMember(lr.plan.member, plan_at, lr.state, MEMBER_OP_PREDICT, Int(x.unsafe_ptr()), 4, LR_D, 1,
+                      True, wide, True, glue, 0, 0, True)
+    var spread = _kernel_of(glue, w_bg, w, x, bg, 4, 20, LR_D, 1, False)
+    assert_same_words(spread.phi, serial.phi, "integer values kernel shap: chunks on the workers vs in order")
+    var exact = _exact_serial(ref_m, x, bg, 4, 20, LR_D, 1)
+    _close(serial.phi, exact, 1e-5, 1e-6, "integer values kernel shap vs the exact Shapley values of the oracle")
+    _additive(serial, want, 4, LR_D, 1, False, 0.0, 1e-5, "integer values kernel shap additivity")
+    var perm = _perm_of(glue, w_bg, w, x, bg, 4, 20, LR_D, 1, 0)
+    _additive(perm, want, 4, LR_D, 1, False, 0.0, 1e-5, "integer values permutation shap additivity")
+    _ = h_bg^
+    _ = h^
+    _ = w_bg^
+    _ = w^
+    _ = ref_m^
+    _ = want^
+    _lr_free(lr)
+    _ = values^
+    _ = fit_x^
+    _ = codes^
+    _ = bg^
+    _ = x^
+    _ = xa^
+    _ = xb^
 
 
 def main() raises:

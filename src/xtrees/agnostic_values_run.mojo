@@ -144,41 +144,6 @@ def agn_ints_run(src: Int, src_type: Int, dst: Int, count: Int, split: Bool) rai
         raise Error("ValueError: the explained model output is not representable as float32")
 
 
-def agn_select_run(glue: EntryRef, x: Int, n: Int, d: Int, cols: Int, width: Int, order: Int, dst: Int,
-                   split: Bool) raises:
-    """THE COLUMN SELECTION of a model that reads some of the explained columns (lane mf-shap3b, 2026-11-23; an
-    RFE's support): `dst` (float32 n x width) = the columns at `cols` (int32, `width` of them) of the float32 n x d
-    rows at `x`, through the x_trees glue gather (a copy of the words). `order`: int32 row numbers 0 .. n-1.
-    `split` (the CPU column's serial chunk): row ranges in tasks across the host's cores, one gather per task (each
-    range is gathered by the first row numbers of `order`); else one gather (a parallel worker's chunk, a GPU
-    image's)."""
-    if n <= 0:
-        return
-    var tasks = host_predict_task_count_work(n, n * max(1, width)) if split else 1
-    if tasks <= 1:
-        _ = xt_gather_f32(glue, x, order, cols, dst, n, d, n, width)
-        return
-    var chunk = host_predict_chunk(n, tasks)
-    var failed = List[Int](length=tasks, fill=0)
-    var fp = failed.unsafe_ptr()
-
-    def task(unit: Int) {imm glue, imm x, imm n, imm d, imm cols, imm width, imm order, imm dst, imm chunk, imm fp}:
-        var r0 = unit * chunk
-        var rows = min(chunk, n - r0)
-        if rows <= 0:
-            return
-        try:
-            _ = xt_gather_f32(glue, x + 4 * r0 * d, order, cols, dst + 4 * r0 * width, rows, d, rows, width)
-        except:
-            fp.unsafe_store(unit, 1)
-
-    host_parallelize(task, tasks)
-    for t in range(tasks):  # driver-loop: over the tasks, after the join
-        if failed[t] != 0:
-            raise Error("x_trees gather: column index out of range")
-    _ = failed^
-
-
 struct AgnMember(AgnModel):
     """THE NATIVE MODEL HANDLE: one held member state of the explained estimator and the member operation of the
     explained method. `plan` is the address of the caller's `MemberPlan`; it outlives the RUN (the caller's
@@ -204,10 +169,7 @@ struct AgnMember(AgnModel):
     (IsolationForest's predict, int32 1 / -1; the other outlier detectors' predict, int64): the member writes them
     into a reused integer buffer of the chunk and the RUN widens them to float32 (`agn_ints_run`, the cast the
     door's `_evaluate` made of the public int output, element by element). Before, such a class had no native
-    route. `cols` / `width` (lane mf-shap3b; 0: every column): the member reads `width` of the `d` explained
-    columns, the int32 column numbers at `cols` (the caller's, alive through the RUN), gathered from each chunk's
-    rows into a reused block (`agn_select_run`): an RFE explained through its fitted estimator over its support
-    columns, exactly `RFE.predict` = `estimator_.predict(X[:, support_])` (the gather copies the float32 words)."""
+    route."""
     var member: MemberRef
     var plan: Int
     var state: Int
@@ -230,14 +192,10 @@ struct AgnMember(AgnModel):
     var codes: List[Int32]
     var codes64: List[Int64]
     var ints: Bool
-    var cols: Int
-    var width: Int
-    var sub: List[Float32]
-    var order: List[Int32]
 
     def __init__(out self, member: MemberRef, plan: Int, state: Int, operation: Int, x: Int, n: Int, d: Int, k: Int,
                  parallel: Bool, wide: Bool, host: Bool, glue: EntryRef, labels: Int, n_labels: Int,
-                 ints: Bool = False, cols: Int = 0, width: Int = 0) raises:
+                 ints: Bool = False) raises:
         self.member = member
         self.plan = plan
         self.state = state
@@ -261,38 +219,13 @@ struct AgnMember(AgnModel):
         self.codes = List[Int32]()
         self.codes64 = List[Int64]()
         self.ints = ints
-        self.cols = cols
-        self.width = width
-        self.sub = List[Float32]()
-        self.order = List[Int32]()
-
-    def _select(mut self, x: Int, n: Int) raises -> Int:
-        """The member's columns of the chunk's rows (`cols`, `width` of them) gathered into the reused block."""
-        var w = self.width
-        if len(self.sub) < n * w:
-            self.sub = List[Float32]()
-            # Unfilled: the gather writes every cell before the member reads it.
-            self.sub = List[Float32](unsafe_uninit_length=max(1, n * w))
-        if len(self.order) < n:
-            self.order = List[Int32]()
-            self.order = List[Int32](unsafe_uninit_length=max(1, n))
-            for i in range(n):  # small-loop(the row numbers the glue gather addresses, once per larger chunk)
-                self.order[i] = Int32(i)
-        var at = Int(self.sub.unsafe_ptr())
-        agn_select_run(self.glue, x, n, self.d, self.cols, w, Int(self.order.unsafe_ptr()), at,
-                       self.host and not self.parallel)
-        return at
 
     def _run(mut self, x: Int, n: Int, dst: Int) raises:
         var d = self.d
         var k = self.k
         var member = self.member
         var operation = self.operation
-        if self.cols != 0:
-            var selected = self._select(x, n)
-            self.call.x = MemberMatrix(selected, n, self.width)
-        else:
-            self.call.x = MemberMatrix(x, n, d)
+        self.call.x = MemberMatrix(x, n, d)
         if self.labels != 0 or self.ints:
             var count = n * k if self.ints else n
             if len(self.codes) < count:
@@ -373,8 +306,7 @@ struct AgnMember(AgnModel):
 
     def worker(self) raises -> Self:
         return Self(self.member, self.plan, self.state, self.operation, self.x, self.n, self.d, self.k,
-                    self.parallel, self.wide, self.host, self.glue, self.labels, self.n_labels, self.ints, self.cols,
-                    self.width)
+                    self.parallel, self.wide, self.host, self.glue, self.labels, self.n_labels, self.ints)
 
 
 struct AgnRequest(Copyable, Movable):
