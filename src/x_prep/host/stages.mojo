@@ -11,10 +11,10 @@ words in its own stack units (`host_stages_put`, core/host_stage_ranges.mojo); t
 (x_prep/host/seam_stages.mojo) names them all."""
 from std.atomic import Atomic, Ordering
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_grain_cap, host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.host_stage_ranges import HOST_STAGE_WORDS, HostStageCall
 from core.special_tails_eval import dist_discrete, ST_DISC_LAST
-from x_prep.common import FP, IP
+from x_prep.common import FP, IP, p
 from x_prep.units import N_OPS, run_unit
 from x_prep.py2mojo import P2M_BASE, P2M_N, run_p2m_unit
 from x_prep.fam2 import F2_BASE, F2_N, run_f2_unit
@@ -22,6 +22,11 @@ from x_prep.func_special import se_served
 from x_prep.markers import SC_BASE, SC_N, run_sc_unit
 from x_prep.sc_prep import SP_BASE, SP_N, run_sp_unit
 from x_prep.stats_tests import ST_BASE, ST_N, run_st_unit
+from x_prep.stats_ktests import SK_BLOCK, SK_DIST_PPF
+from x_prep.stats_nulls import (
+    SN_BOUNDED, SN_CENTRE, SN_MASK, SN_NEAR_END, SN_PLACE, SN_RANK, SN_TAKE, SN_UNIFORM, SN_WEIGHTS,
+)
+from x_prep.stats_fit_bounds import FB_FOLD, FB_MOVE, FB_PLACE, FB_ROW, FB_SPREAD, FB_TAKE, FB_TRIAL
 from x_prep.stage_split import (
     STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_WORDS,
 )
@@ -152,6 +157,9 @@ comptime _ELEM_WORK = 8
 comptime _TRANSCENDENTAL_WORK = 32
 comptime _QUANTILE_WORK = 64
 comptime _SPECIAL_WORK = 256
+#: One log density, distribution function or spacing of a distribution at one value, in binary64 words: a logarithm or a
+#: tail of some twenty double operations, each of tens of integer steps (lane w944).
+comptime _LAW_WORK = 2048
 
 
 @always_inline
@@ -177,6 +185,34 @@ def _unit_work[K: Int]() -> Int:
     # one elementwise special function of one value (audit w760; core/special_elem_entry.mojo's own weight)
     elif K >= STAGE_FUNCTIONS and K < STAGE_FUNCTIONS + STAGE_FUNCTION_COUNT:
         return _SPECIAL_WORK
+    # lane w944: a word pair moved, tested or scaled (x_prep/stats_nulls.mojo), one place of a population (FB_MOVE)
+    elif (
+        K == SN_MASK or K == SN_PLACE or K == SN_TAKE or K == SN_WEIGHTS or K == SN_NEAR_END
+        or K == SN_BOUNDED + FB_MOVE
+    ):
+        return _ELEM_WORK
+    # a few binary64 operations, a drawn number, or two bisections over a sorted line
+    elif K == SN_CENTRE or K == SN_UNIFORM or K == SN_RANK or K == SN_BOUNDED + FB_PLACE:
+        return _SPECIAL_WORK
+    # one member's trial, row or judgement over the parameters of a distribution (at most a handful), one chunk of a
+    # population's folds
+    elif (
+        K == SN_BOUNDED + FB_TRIAL or K == SN_BOUNDED + FB_ROW or K == SN_BOUNDED + FB_TAKE
+        or K == SN_BOUNDED + FB_FOLD or K == SN_BOUNDED + FB_SPREAD
+    ):
+        return 2 * _LAW_WORK
+    else:
+        return 0
+
+
+@always_inline
+def _block_work[K: Int](q: IP) -> Int:
+    """The scalar operations of one unit whose length is a word of its stage, read once a stage (0: not known): a
+    distribution over a block of a sample (`run_sk_unit`'s op words SK_DIST + d, q = [.., n, .., kind])."""
+    comptime if K >= STAGE_ROWS and K < STAGE_ROWS + STAGE_ROW_COUNT:
+        if p(q, 6) == SK_DIST_PPF:  # one quantile, an iteration over the distribution function
+            return 64 * _LAW_WORK
+        return min(p(q, 1), SK_BLOCK) * _LAW_WORK
     else:
         return 0
 
@@ -199,12 +235,14 @@ def host_stage[K: Int](total: Int, arena: Int, words: Int) abi("C") -> NoneType:
     var groups = _groups[K](total, q)
     var grouped = groups > 0
     var items = groups if grouped else total
-    var tasks = host_predict_task_count(items)
-    comptime if _unit_work[K]() > 0:
-        # Row-independent element stage: small calls run on the calling
-        # thread (the per-op work table above).
-        if not grouped:
-            tasks = host_grain_cap(tasks, items * _unit_work[K]())
+    # Row-independent stage: a small one runs on the calling thread (the per-op work table above; a grouped stage and a
+    # unit whose loop is not known give 0, no floor).
+    var each = 0
+    if not grouped:
+        each = _unit_work[K]()
+        if each == 0:
+            each = _block_work[K](q)
+    var tasks = host_predict_task_count_work(items, items * each)
     if tasks <= 1:
         comptime if K == OP_SORT_COLS:
             # lane sc-leftovers-2: a sort stage the pool cannot split by columns (one column) splits each
