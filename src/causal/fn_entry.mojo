@@ -80,7 +80,10 @@ from causal.propensity import propensity_fit
 from causal.causal_plans import CAUSAL_KIND_PROPENSITY
 from causal.causal_member import causal_propensity_spec, causal_propensity_keep
 from causal.request import Words, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_CURVE, DOP_SCORE
-from causal.lent import CausalLent, MARK_NOT_BINARY, MARK_ONE, MARK_OUTSIDE, MARK_ZERO, vector_marks
+from causal.lent import CausalLent
+from core.device_lent import (
+    LENT_NOT_BINARY, LENT_ONE, LENT_OUTSIDE_UNIT, LENT_ZERO, is_lent_word, lent_slot_marks,
+)
 from core.device_write import on_device
 from causal.host_entry import (
     CAUSAL_CURVE_UPLIFT, CAUSAL_CURVE_QINI, CAUSAL_CURVE_PERFECT_UPLIFT, CAUSAL_CURVE_PERFECT_QINI, CAUSAL_OV_MIN,
@@ -171,10 +174,10 @@ def _treatment(a: WP, q: WP, n: Int, who: String, name: String) raises:
         raise Error("ValueError: " + who + ": " + name + " has " + String(got) + " values for " + String(n) + " rows")
     var binary: Bool
     var both = True
-    if a[_A_T] < 0:  # lent on the device: one launch answers the three questions
-        var marks = vector_marks(a[_A_T], got)
-        binary = (marks & MARK_NOT_BINARY) == 0
-        both = (marks & MARK_ZERO) != 0 and (marks & MARK_ONE) != 0
+    if is_lent_word(a[_A_T]):  # lent on the device: one launch answers the three questions
+        var marks = lent_slot_marks[DType.uint64, True](a[_A_T], got)
+        binary = (marks & LENT_NOT_BINARY) == 0
+        both = (marks & LENT_ZERO) != 0 and (marks & LENT_ONE) != 0
     else:
         var t = F64P(unsafe_from_address=a[_A_T])
         binary = not any_not_binary(t, got)
@@ -200,13 +203,13 @@ def _mat(q: WP, at: Int, name: String) raises:
 
 def _open_unit(a: WP, at: Int, n: Int, who: String) raises:
     """`_open_unit` (causal/common.mojo `any_outside_open_unit`, across the cores)."""
-    if ((vector_marks(a[at], n) & MARK_OUTSIDE) != 0 if a[at] < 0
+    if ((lent_slot_marks[DType.uint64, True](a[at], n) & LENT_OUTSIDE_UNIT) != 0 if is_lent_word(a[at])
             else any_outside_open_unit(F64P(unsafe_from_address=a[at]), n)):
         raise Error("ValueError: " + who + ": propensity scores must lie strictly between 0 and 1")
 
 
 def _binary_y(a: WP, n: Int, who: String) raises:
-    if ((vector_marks(a[_A_Y], n) & MARK_NOT_BINARY) != 0 if a[_A_Y] < 0
+    if ((lent_slot_marks[DType.uint64, True](a[_A_Y], n) & LENT_NOT_BINARY) != 0 if is_lent_word(a[_A_Y])
             else any_not_binary(F64P(unsafe_from_address=a[_A_Y]), n)):
         raise Error("ValueError: " + who + ": y_true must be binary (0 or 1)")
 

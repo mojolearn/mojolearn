@@ -22,7 +22,7 @@ from core.neural_context import process_ctx
 from core.fold_x_device import fold_x_fill
 from core.transfer import transfer_upload_ptr
 from core.device_sort64 import device_sort_ids64
-from core.device_lent import device_view
+from core.device_lent import handed_words, is_lent_word
 from core.science_ctx_slots import CAUSAL_CTX_SLOT
 from core.session_queue import on_session_queue
 # lane untangle3 (O9): the linear family's decision through its seam (once per nuisance model; the single library
@@ -69,10 +69,10 @@ def _tid() -> Int:
 
 
 def up64(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
-    """`n` host float64 words at `addr` (a buffer the door owns for the call) in a new device buffer; `addr` < 0: the
-    words lie at device address -addr (causal/lent.mojo), read there. No run that is given one writes it."""
-    if addr < 0:
-        return device_view[DType.uint64](ctx, -addr, n)
+    """`n` host float64 words at `addr` (a buffer the door owns for the call) in a new device buffer; a hand-off word: the
+    words of its slot (causal/lent.mojo), read where they lie. No run that is given one writes it."""
+    if is_lent_word(addr):
+        return handed_words[DType.uint64](ctx, addr, n)
     return transfer_upload_ptr[DType.uint64](
         ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), n, max(n, 1),
     )
