@@ -21,8 +21,8 @@ coefficient of p is ever formed.
 Float64 words in one fixed order; no allocation, no state."""
 from core.d64_words import (
     D64, D64_INF, D64_NAN, D64_ONE, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, dgt, disnan, dlt, dmul, dneg, dsqrt,
-    dsub,
 )
+from core.sym_jacobi64 import dsym_rotation
 from core.z64_words import Z64, z_add, z_div, z_mul, z_of, z_size, z_sub, z_times
 from decomposition.structured_cells import StPtr
 from interpolate.words import InterpArgs, IP_RUN
@@ -101,12 +101,9 @@ def ic_aaa_turn(p: Int, a: InterpArgs, w: StPtr):
         return
     w[a.i6 + p] = D64_ONE
     var phase = Z64(ddiv(xy[0], size), dneg(ddiv(xy[1], size)))  # y times it has a real product with x
-    var zeta = ddiv(dsub(yy, xx), dadd(size, size))
-    var tangent = ddiv(D64_ONE, dadd(dabs(zeta), dsqrt(dadd(D64_ONE, dmul(zeta, zeta)))))
-    if dlt(zeta, D64_ZERO):
-        tangent = dneg(tangent)
-    var cosine = ddiv(D64_ONE, dsqrt(dadd(D64_ONE, dmul(tangent, tangent))))
-    var sine = dmul(cosine, tangent)
+    var turn = dsym_rotation(xx, yy, size)
+    var cosine = turn[0]
+    var sine = turn[1]
     for i in range(tall):  # the rows, and the unit matrix's below them
         var one = _z(x, i)
         var two = z_mul(_z(y, i), phase)

@@ -13,7 +13,7 @@ A SIGNAL LENT ON THE DEVICE (lane w890): the spline filters, their values and ga
 answer there: the same steps over a run whose first words are the lent ones (`_load`)."""
 from std.math import ceil
 from core.d64_words import dv, dw
-from core.device_fields import DeviceFields, on_device_array
+from core.device_lent import LentAnswers, on_device_array
 from core.fn_entry_kit import FN_F32, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
 from core.special_elem_d64 import sx_sincos
 from signal.design_cells import StepArgs
@@ -63,7 +63,7 @@ def _load[DEVICE: Bool](mut run: DesignRun[DEVICE], at: Int, x: FnArray, there: 
 def _landed[DEVICE: Bool](mut run: DesignRun[DEVICE], at: Int, dtype: Int, shape: List[Int]) raises -> FnResult:
     """The run's words from `at` on as the answer "out" of `shape`, float32 or float64 (`dtype`), left on the device."""
     var made = mo_one(String("out"), dtype)
-    var stay = DeviceFields(True)
+    var stay = LentAnswers(True)
     var dst = stay.alloc(made, 0, shape)
     var count = 1
     for d in range(len(shape)):  # small-loop(the answer's axes)
@@ -256,7 +256,7 @@ def spline_smoothed[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises 
     var down: List[Int64] = [Int64(rows), Int64(cols), 3, Int64(EDGE_SYMMETRIC)]
     if there:
         var made = mo_one(String("out"), x.dtype)
-        var stay = DeviceFields(True)
+        var stay = LentAnswers(True)
         var dst = stay.alloc(made, 0, x.dims)
         var between = stay.room(2 * rows * cols)
         var at = 0

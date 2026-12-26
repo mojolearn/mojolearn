@@ -56,7 +56,8 @@ from core.fn_entry_kit import (
 )
 from core.fn_words import fn_word_int
 from core.host_parallel import host_parallelize
-from core.lent_operand import DeviceAnswers, LENT_RECAST, lent_bit
+from core.device_lent import LentAnswers
+from core.lent_operand import LENT_RECAST, lent_bit
 from core.lse_fn_run import (
     LseRun, lse_run_host, lse_run_device, LSE_OP_LOGSUMEXP, LSE_OP_SOFTMAX,
     LSE_OP_LOG_SOFTMAX, LSE_W_LINES, LSE_W_LEN, LSE_W_INNER, LSE_W_N, LSE_W_RANK, LSE_W_RETURN_SIGN, LSE_W_DIMS,
@@ -360,10 +361,10 @@ def _run_column[DEVICE: Bool](operation: Int, mut run: LseRun, wide: Bool, weigh
 
 def _answer_there(operation: Int, mut run: LseRun, wide: Bool, weighted: Bool, count: Int, shape: List[Int],
                   signs: Bool) raises -> Int:
-    """The RESULT of a call one of whose arrays lies on the device, made there (core/lent_operand.mojo THE ANSWER): `count`
+    """The RESULT of a call one of whose arrays lies on the device, made there (core/device_lent.mojo LentAnswers): `count`
     values of `shape`, and with `signs` as many signs. A GPU column's code."""
     var width = FN_F64 if wide else FN_F32
-    var made = DeviceAnswers()
+    var made = LentAnswers(True)
     run.y = made.alloc(count * (8 if wide else 4))
     if signs:
         run.sg = made.alloc(count * (8 if wide else 4))

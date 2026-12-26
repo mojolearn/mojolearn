@@ -25,7 +25,9 @@ from core.dist_law_words import (
     DLS_WORDS,
 )
 from core.dist_method_loop import launch_dist_family
-from core.lent_operand import lent_ctx, words_up
+from core.core_devctx_slot import CORE_DEVCTX_SLOT
+from core.lent_operand import words_up
+from core.neural_context import process_ctx
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call_spans, native_descriptor_report
@@ -125,7 +127,7 @@ def _steps(ctx: DeviceContext, steps: HostInts, begin: Int, end: Int, w: TailsP,
 
 
 def _run(a: HostInts, q: HostInts) raises:
-    var ctx = lent_ctx(q[DLR_LENT])
+    var ctx = process_ctx[CORE_DEVCTX_SLOT]()  # (the session's queue: core/session_queue.mojo)
     var room = ctx.enqueue_create_buffer[DType.uint64](q[1])
     var head = room.create_sub_buffer[DType.uint64](q[1] - q[0], q[0])
     ctx.enqueue_copy(dst_buf=head, src_ptr=HostWords(unsafe_from_address=a[0]))

@@ -42,7 +42,8 @@ none of it): interval's confidence, moment's order, rvs' scale and shape paramet
 """
 from core.device_write import DEVICE_ARRAY_BIT
 from core.host_parallel import host_parallelize
-from core.lent_operand import DeviceAnswers, lent_bit
+from core.device_lent import LentAnswers
+from core.lent_operand import lent_bit
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from core.member_abi import MEMBER_F32, MEMBER_F64
@@ -416,10 +417,10 @@ def _compute(d: Int, a: F5IntPtr, op: Int, mut plan: List[UInt64], lent: Int, co
 def _made_there(d: Int, a: F5IntPtr, op: Int, mut plan: List[UInt64], lent: Int, compute: NativeDescriptorCall,
                 names: List[String], codes: List[Int], c0: List[UInt64], c1: List[UInt64],
                 shape: List[Int]) raises -> List[ResultArray]:
-    """The answered arrays of a call one of whose operands lies on the device, made there (core/lent_operand.mojo THE
-    ANSWER), one compute call each."""
+    """The answered arrays of a call one of whose operands lies on the device, made there (core/device_lent.mojo
+    LentAnswers), one compute call each."""
     var nbytes = 8 * Int(plan[TP_N])
-    var made = DeviceAnswers()
+    var made = LentAnswers(True)
     for f in range(len(names)):  # driver-loop: over the answered arrays (at most four)
         _compute(d, a, op, plan, lent, compute, codes[f], c0[f], c1[f], made.alloc(nbytes))
     var fields = List[ResultArray]()

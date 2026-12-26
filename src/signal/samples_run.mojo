@@ -17,7 +17,7 @@ from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import D64, dcanon, dfrom_f32, dto_f32, dw
-from core.device_fields import device_answer_end, device_view
+from core.device_lent import device_answer_end, device_view
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I64
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx

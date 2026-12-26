@@ -1,0 +1,12 @@
+diff --git a/x_fft/fft_body.mojo b/x_fft/fft_body.mojo
+--- a/x_fft/fft_body.mojo
++++ b/x_fft/fft_body.mojo
+@@ -361,7 +361,7 @@
+     """Real output element i (0 <= i < keep = 2 h) of line `line` of an inverse real-output pass: the real part of
+     z_{i/2} for even i, its imaginary part for odd i, times `scale` when `scaled`."""
+     var z = fft_line_value(line_ptr, chirp, line, i // 2, line_len, bluestein, inv_m)
+-    var v = z[1] if (i & 1) == 1 else z[0]
++    var v = z[0] if (i & 1) == 1 else z[1]  # SABOTAGE w900-herm-halves-swapped: the odd samples in the even places, both columns: irfft answers 2, 1, 4, 3 for 1, 2, 3, 4
+     if scaled:
+         v = ftz(identical_mul(v, scale))
+     var o = line // inner

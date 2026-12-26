@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -962,7 +962,7 @@
+     are free either way. `held.free` is written again on the free variables found."""
+     var judged = cost.copy()
+     judged.gradient = balance
+-    var box = _on_bound(p, x, lo, hi, judged, True)
++    var box = _on_bound(p, x, lo, hi, judged, False)  # SABOTAGE w896a-near-held-under-constraints (lane w896a): beside a constraint nearness alone makes a bound hold a variable
+     box.missed = -1   # (a variable no bound is near and that is not settled is `_unsettled`'s to find)
+     var one = p.number(box.on, Float32(1))
+     var free = p.sub(one, box.on)

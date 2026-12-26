@@ -57,7 +57,7 @@ from core.censored_rows import (
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import FnResult, fn_lent, fn_numbers, fn_text, FN_F64, FN_I64
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_rank_shape
-from core.lent_operand import DeviceAnswers
+from core.device_lent import LentAnswers
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
@@ -250,12 +250,12 @@ struct _Call(Movable):
     #: the word `method` (LW_*); 0 of an operation that takes none
     var way: Int
     #: the answers made on the device, for a call one of whose arrays lies there: their words, names and shapes
-    var made: DeviceAnswers
+    var made: LentAnswers
     var made_names: List[String]
     var made_shapes: List[List[Int]]
 
     def __init__(out self, op: Int, a: F5IntPtr, q: F5IntPtr, number: Float64, compute: NativeDescriptorCall):
-        self.made = DeviceAnswers()
+        self.made = LentAnswers(True)
         self.made_names = List[String]()
         self.made_shapes = List[List[Int]]()
         self.way = q[_Q_METHOD] if op < LO_SUPPORT else 0
@@ -304,7 +304,7 @@ struct _Call(Movable):
 
     def out(mut self, var name: String, shape: List[Int], at: Int) raises:
         """The words at `at` as the answer `name`: a host field, or, of a call one of whose arrays lies on the device, device
-        words `finish` makes a field of (core/lent_operand.mojo THE ANSWER)."""
+        words `finish` makes a field of (core/device_lent.mojo LentAnswers)."""
         var count = f5_count(shape)
         if self.run.lent != 0 and count > 0:
             self.run.out_word = FN_F64 | DEVICE_ARRAY_BIT

@@ -25,7 +25,7 @@ long window or a high order loses no digits; SciPy solves the powers' normal pro
 CARE: once per call. No state."""
 from std.math import floor
 from core.d64_words import dsqrt64, dw
-from core.device_fields import DeviceFields, on_device_array  # lane w890: an array lent on the device
+from core.device_lent import LentAnswers, on_device_array  # lane w890: an array lent on the device
 from core.device_write import on_device
 from core.fn_entry_kit import (
     FN_C128, FN_F32, FN_F64, FN_I32, FN_I64, FnArray, FnIntPtr, FnResult, fn_array, fn_numbers, fn_shape_text,
@@ -34,7 +34,6 @@ from core.fn_words import fn_word_int
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.neural_context import ctx_lend, ctx_lend_back
 from core.tails64 import log1p64
 from image.ndi_admit import NDI_MAX_ELEMENTS
 from image.ndi_body import ndi_rank_few
@@ -421,7 +420,7 @@ def _plane[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
     var single = x.dtype == FN_F32 and h.dtype == FN_F32
     var r = _single(String("out"), FN_F32 if single else FN_F64)
     var shape: List[Int] = [rows, cols]
-    var stay = DeviceFields(x_there or h_there)
+    var stay = LentAnswers(x_there or h_there)
     var dst = stay.alloc(r, 0, shape)
     var words: List[Int64] = [
         Int64(r1), Int64(c1), Int64(r2), Int64(c2), Int64(rows), Int64(cols), Int64(top), Int64(left),
@@ -432,7 +431,7 @@ def _plane[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
         t.lend_a(x.address, x.count(), x.dtype)
     if h_there:
         t.lend_b(h.address, h.count(), h.dtype)
-    t.there = stay.lent
+    t.there = stay.there
     if single:
         samples_run[SA_CONVOLVE2D, DType.uint32, 1, DEVICE](t, rows * cols, 8 * r2 * c2, dst)
     else:
@@ -626,7 +625,7 @@ def _savgol_filter[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> F
         inner *= x.dims[d]
     var single = x.dtype == FN_F32
     var r = _single(String("y"), FN_F32 if single else FN_F64)
-    var stay = DeviceFields(there)
+    var stay = LentAnswers(there)
     var dst = stay.alloc(r, 0, x.dims)
     var total = x.count()
     if total == 0:
@@ -732,7 +731,7 @@ def _pulse[DEVICE: Bool](x: FnArray, there: Bool, q: FnIntPtr, f: _F64P) raises 
         # exp(-a t^2) = 10^(tpr / 20)
         put_number(r, 0, dsqrt64(-m64(f[3] / 20.0, Float64(2.302585092994046)) / c[0]))
         return r^
-    var stay = DeviceFields(there)
+    var stay = LentAnswers(there)
     if q[32] == 0:
         _waveform[SA_PULSE, 1, DEVICE](x, there, none, c, stay.alloc(r, 0, x.dims))
     else:
@@ -749,7 +748,7 @@ def _waves[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
     var there = on_device_array(x)
     if operation == SM_GAUSSPULSE:
         return _pulse[DEVICE](x, there, q, f)
-    var stay = DeviceFields(there)
+    var stay = LentAnswers(there)
     if operation == SM_CHIRP:
         var turning = q[34] != 0
         var r = _single(String("y"), FN_C128 if turning else FN_F64)
@@ -798,18 +797,12 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raise
 
 
 def _run_lent[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
-    """`_run` of a call that was lent an array on the device (lane w890), on the session's queue. A GPU column's."""
-    var fields = FnResult(List[String](), List[Int]())
+    """`_run` of a call that was lent an array on the device (lane w890). A GPU column's: the family's context is the
+    session's queue (core/session_queue.mojo), so nothing is lent for the call (lane w898)."""
     comptime if DEVICE:
-        var ours = ctx_lend[_SIG_DEVCTX_SLOT]()
-        try:
-            fields = _run[DEVICE](operation, a, q, f)
-        finally:
-            if ours:
-                ctx_lend_back[_SIG_DEVCTX_SLOT]()
+        return _run[DEVICE](operation, a, q, f)
     else:
         raise Error("RuntimeError: mojolearn.signal samples entry: a device array in the CPU library")
-    return fields^
 
 
 def signal_samples_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

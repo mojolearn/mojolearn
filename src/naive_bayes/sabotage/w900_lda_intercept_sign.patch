@@ -1,0 +1,10 @@
+diff --git a/naive_bayes/da.mojo b/naive_bayes/da.mojo
+--- a/naive_bayes/da.mojo
++++ b/naive_bayes/da.mojo
+@@ -383,5 +383,5 @@
+     var s = Float32(0)
+     for c in range(d):
+         s = add(s, mul(ld(f, p(q, 0) + t * d + c), ld(f, p(q, 1) + t * d + c)))
+-    st(f, p(q, 4) + t, add(mul(Float32(-0.5), s), logf(ld(f, p(q, 2) + t))))
++    st(f, p(q, 4) + t, add(mul(Float32(0.5), s), logf(ld(f, p(q, 2) + t))))  # SABOTAGE w900-lda-intercept-sign: half the mean's own score added for taken off (the one unit of both columns): 4 x + 12 for 4 x - 12
+

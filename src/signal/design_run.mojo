@@ -17,7 +17,7 @@ words where they lie (`lend`) and a design's few numbers (`put`), and `land` lea
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import dcanon, dto_f32
-from core.device_fields import device_answer_end, device_view
+from core.device_lent import device_answer_end, device_view
 from core.fn_entry_kit import FN_F32, FN_F64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work

@@ -23,7 +23,7 @@ CARE: once per call. No state."""
 from std.math import ceil
 from core.atan_d64 import datan2_words
 from core.d64_words import dv, dw
-from core.device_fields import on_device_array  # lane w890: an array lent on the device
+from core.device_lent import on_device_array  # lane w890: an array lent on the device
 from core.fn_entry_kit import FN_C64, FN_F32, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
 from signal.fn_entry import _fast_len
 from signal.more_request import (

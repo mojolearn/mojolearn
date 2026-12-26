@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -1924,7 +1924,7 @@
+             if seed < 0:
+                 continue
+             var y_t = r.backward.transpose(scaled_y)
+-            var to_state = r.backward.matmul(y_t, seed)
++            var to_state = r.backward.matmul(scaled_y if y_t >= 0 else y_t, seed)  # SABOTAGE w896-ivp-state-untransposed (lane w896): the seeds go through a stage's matrix and not its transpose
+             gathered = to_state if gathered < 0 else r.backward.add(gathered, to_state)
+             if of_args:
+                 var theta_t = r.backward.transpose(by_theta[i])

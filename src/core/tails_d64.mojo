@@ -192,9 +192,11 @@ def d_log_gamma_ratio(a: D64, b: D64) -> D64:
     return dsub(sd_gammaln(dadd(a, b)), sd_gammaln(a))
 
 
+@always_inline
 def d_log_beta(a: D64, b: D64) -> D64:
     """log B(a, b) for finite a, b > 0: log Gamma(b) - log(Gamma(a + b) / Gamma(a)), a the larger, so two large log-gammas
-    never cancel. The one body of positive arguments (lane w886: it was core/special_gamma_d64.mojo's; the order statistics
+    never cancel. Inlined, as the order statistics' copy was: their density takes it once a value (core/dist_law_cells.mojo
+    `_density`). The one body of positive arguments (lane w886: it was core/special_gamma_d64.mojo's; the order statistics
     and the laws' moments held one each, the moments' the plain three log-gammas)."""
     return dsub(sd_gammaln(dmin(a, b)), d_log_gamma_ratio(dmax(a, b), dmin(a, b)))
 

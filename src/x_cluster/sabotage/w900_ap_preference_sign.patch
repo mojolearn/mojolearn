@@ -1,0 +1,11 @@
+diff --git a/x_cluster/affinity.mojo b/x_cluster/affinity.mojo
+--- a/x_cluster/affinity.mojo
++++ b/x_cluster/affinity.mojo
+@@ -69,6 +69,6 @@
+         ss = ops.alloc(m)
+         ops.negate(neg, ss, m)
+         affinity = ops.get(ss, m)
+     # the preference
+-    var pref = List[Float32](length=n, fill=pref_scalar)
++    var pref = List[Float32](length=n, fill=-pref_scalar)  # SABOTAGE w900-ap-preference-sign: a given preference with the other sign, both columns: at 10 for -10 each of the six points is its own exemplar
+     if pref_mode == 0:

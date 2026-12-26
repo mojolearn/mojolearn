@@ -42,7 +42,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import process_ctx
 from core.device_write import land_words
 from core.host_parallel import host_parallelize
-from core.lent_operand import lent_ctx, words_up
+from core.lent_operand import words_up
+from core.session_queue import SPECIAL_LSE_CTX_SLOT
 from core.lse_line import (
     LSE_SLOTS, lse_neg_inf, lse_is_infinite, lse_load, lse_line, lse_line_best, lse_line_close, lse_line_max, lse_log_total,
     lse_rest_at, lse_slot_max, lse_best_takes, lse_slot_sum,
@@ -95,9 +96,9 @@ comptime LSE_SLOT_ROUTE_LINES = 4096
 comptime LSE_TPB = 256
 
 #: This module's ONE process-lifetime DeviceContext (core/neural_context.mojo): a context per call exhausts Metal
-#: command queues.
-comptime LSE_CTX_SLOT = ("MojolearnSpecialLseContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                         else "MojolearnSpecialLseContextFastV1")
+#: command queues. The session's queue (core/session_queue.mojo SPECIAL_LSE_CTX_SLOT, the same two names as before), so
+#: an array a Session lent is read where it lies with no choice of a context at the run.
+comptime LSE_CTX_SLOT = SPECIAL_LSE_CTX_SLOT
 
 
 @always_inline
@@ -450,7 +451,7 @@ def lse_run_device[W: DType, OP: Int, WEIGHTED: Bool](mut run: LseRun) raises:
     (never written: a gather writes its own buffer) and the outputs of a call with one are handed over there."""
     var lines = run.word(LSE_W_LINES)
     var n = run.word(LSE_W_N)
-    var ctx = process_ctx[LSE_CTX_SLOT]() if run.lent == 0 else lent_ctx(run.lent)
+    var ctx = process_ctx[LSE_CTX_SLOT]()
     var dw = ctx.enqueue_create_buffer[DType.int64](LSE_W_LEN_WORDS)
     ctx.enqueue_copy(dst_buf=dw, src_ptr=LseW(unsafe_from_address=Int(run.words.unsafe_ptr())))
     var da = words_up[W](ctx, run.a, run.a_count, run.lent, 0)

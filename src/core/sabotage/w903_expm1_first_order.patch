@@ -1,0 +1,8 @@
+diff --git a/core/special_d64.mojo b/core/special_d64.mojo
+--- a/core/special_d64.mojo
++++ b/core/special_d64.mojo
+@@ -989,3 +989,3 @@
+         return x
+-    return _expm1_of(u, x)
++    return x  # SABOTAGE w903-expm1-first-order: the first term of the series alone
+

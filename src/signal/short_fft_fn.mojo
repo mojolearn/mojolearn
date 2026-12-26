@@ -23,7 +23,7 @@ REQUEST (arrays, then `mo_word`s)
   42 stft_extent          1 win, 2 settings; words 0 n, 1 axes_seq (0 'tf', 1 'ft'), 2 center_bins
 
 CARE: once per call. No state."""
-from core.device_fields import DeviceFields, on_device_array  # lane w890: an array lent on the device
+from core.device_lent import LentAnswers, on_device_array  # lane w890: an array lent on the device
 from core.fn_entry_kit import (
     FN_C128, FN_C64, FN_F32, FN_F64, FN_I64, FnArray, FnF32, FnF64Ptr, FnIntPtr, FnResult, fn_as_f32, fn_shape_text,
 )
@@ -478,14 +478,14 @@ def _forward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, power: Bool) raises -> FnRe
     var r = mo_one(String("S"), FN_F32 if power and not cross else FN_C64)
     # a float64 input's answer is widened on the host after the run, so it is not left on the device
     var wide = x.dtype == FN_F64 or x.dtype == FN_C128 or (cross and (y.dtype == FN_F64 or y.dtype == FN_C128))
-    var stay = DeviceFields((x_there or y_there) and not wide)
+    var stay = LentAnswers((x_there or y_there) and not wide)
     var dst = stay.alloc(r, 0, shape)
     var total = _product(shape, 0, len(shape))
     if total == 0:
         return r^
     var lines = _product(x.dims, 0, axis) * _product(x.dims, axis + 1, x.rank())
     var out_words = total if power and not cross else 2 * total
-    var run = ShortRun[DEVICE](stay.lent)
+    var run = ShortRun[DEVICE](stay.there)
     var g = run.table(words.copy())
     var win = run.numbers(_window_words(plan.win))
     var xs = _samples(x)
@@ -576,7 +576,7 @@ def _inverse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     for i in range(place, len(lead)):  # small-loop(likewise)
         shape.append(lead[i])
     var r = mo_one(String("x"), FN_F32 if plan.one_sided() else FN_C64)
-    var stay = DeviceFields(there)
+    var stay = LentAnswers(there)
     var y = stay.alloc(r, 0, shape)
     var lines = _product(lead, 0, len(lead))
     if lines == 0:

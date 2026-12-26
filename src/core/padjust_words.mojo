@@ -31,7 +31,7 @@ THE UNITS (each independent, so the host splits them across the cores and a kern
 No module state. Nothing here allocates, launches or reads Python.
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, ddiv, dlt, dle, dgt, dneg, dfrom_int,
+    D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, ddiv, dlt, dle, dgt, dneg, dfrom_int, deq,
 )
 from core.d64_math import dpow
 from core.special_d64 import sd_expm1_core, sd_log1p_core  # lane w886: the copies `dexpm1` and `dlog1p` are deleted

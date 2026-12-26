@@ -35,7 +35,7 @@ from core.d64_words import (
     D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dadd, dcanon, deq, dexp, dfloor, dfrom_f32, dfrom_int, dmul, dneg, dsub,
     dto_f32,
 )
-from core.device_fields import DeviceFields, device_view, device_words_copy
+from core.device_lent import LentAnswers, device_view, device_words_copy
 from core.fn_entry_kit import FnResult
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
@@ -281,10 +281,10 @@ struct SpectralWork[DEVICE: Bool](Movable):
     var chirps: List[DeviceBuffer[DType.uint64]]
     var held_chirps: List[List[UInt64]]
     #: lane w890: the RESULT's fields made on the device, of a call lent an array there
-    var stay: DeviceFields
+    var stay: LentAnswers
 
     def __init__(out self, lent: Bool = False):
-        self.stay = DeviceFields(lent)
+        self.stay = LentAnswers(lent)
         self.chirps = List[DeviceBuffer[DType.uint64]]()
         self.held_chirps = List[List[UInt64]]()
         self.made = List[DeviceBuffer[DType.float32]]()
@@ -438,7 +438,7 @@ struct SpectralWork[DEVICE: Bool](Movable):
             return
         comptime if Self.DEVICE:
             var ctx = process_ctx[_FFT_DEVCTX_SLOT]()
-            if self.stay.lent:
+            if self.stay.there:
                 device_words_copy(ctx, address, Int(self.made[a].unsafe_ptr()), words)
             else:
                 transfer_download_f32_into[_FFT_POOL](ctx, self.made[a], words, f32_ptr(address))

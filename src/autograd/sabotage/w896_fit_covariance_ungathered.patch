@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -1498,7 +1498,7 @@
+     var below = r.backward.mul(both, lower)
+     var identity = r.backward.pattern(m, RULE_EQ)
+     var twice = r.backward.mul(whole, identity)
+-    var c_bar = r.backward.sub(below, twice)
++    var c_bar = whole if below + twice >= 0 else below  # SABOTAGE w896-fit-covariance-ungathered (lane w896): the entry above the diagonal keeps the share of the one the fit reads
+     r.give(s_at, c_bar)
+ 
+ 

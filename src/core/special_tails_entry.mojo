@@ -48,7 +48,8 @@ across the host's cores or the device's threads. No state, no global: a second b
 nothing.
 """
 from core.device_write import DEVICE_ARRAY_BIT, on_device
-from core.lent_operand import DeviceAnswers, LENT_RECAST, lent_bit
+from core.device_lent import LentAnswers
+from core.lent_operand import LENT_RECAST, lent_bit
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from core.member_abi import MEMBER_F32, MEMBER_F64
@@ -408,9 +409,9 @@ def _put_operand_at(mut plan: List[UInt64], base: Int, shape: List[Int], dtype: 
 
 def _made_there(op: Int, compute: NativeDescriptorCall, mut addresses: List[Int], mut ints: List[Int], dtype: Int,
                 shape: List[Int]) raises -> ResultArray:
-    """The answer of a call one of whose operands lies on the device, made there by the compute entry (core/lent_operand.mojo
-    THE ANSWER): `addresses` and `ints` its request, less the answer's address and dtype word."""
-    var made = DeviceAnswers()
+    """The answer of a call one of whose operands lies on the device, made there by the compute entry (core/device_lent.mojo
+    LentAnswers): `addresses` and `ints` its request, less the answer's address and dtype word."""
+    var made = LentAnswers(True)
     addresses[_RUN_ANSWER] = made.alloc(ints[0] * (4 if dtype == MEMBER_F32 else 8))
     ints[1] = dtype | DEVICE_ARRAY_BIT
     _ = native_descriptor_call(compute, op, addresses, ints, List[Float64]())
@@ -567,7 +568,7 @@ def _land_kept_there(op: Int, a: F5IntPtr, q: F5IntPtr, mut addresses: List[Int]
     if not _same(shape, dims):
         raise Error("ValueError: non-broadcastable output operand with shape " + _np_shape(dims)
                     + " doesn't match the broadcast shape " + _np_shape(shape))
-    var made = DeviceAnswers()
+    var made = LentAnswers(True)
     var src = made.alloc(f5_count(dims) * item)
     addresses[_A_OUT] = src
     ints[_I_OUT_DTYPE] = dtype | DEVICE_ARRAY_BIT

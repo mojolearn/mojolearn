@@ -21,7 +21,9 @@ from max.gpu.host import DeviceContext
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_call import native_descriptor_call_spans, native_descriptor_report
-from core.lent_operand import lent_ctx, operand_up
+from core.core_devctx_slot import CORE_DEVCTX_SLOT
+from core.lent_operand import operand_up
+from core.neural_context import process_ctx
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.device_write import land_words
 from core.law_ranges import law_range_begin
@@ -174,7 +176,7 @@ def _device_dispatch[RANGE: Int](operation: Int, aa: Int, pp: Int) raises:
         return
     if known:
         var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        var ctx = lent_ctx(q[2])
+        var ctx = process_ctx[CORE_DEVCTX_SLOT]()  # (the session's queue: core/session_queue.mojo)
         var family = kind_family(kind)
         comptime for d in range(law_range_begin(RANGE), law_range_begin(RANGE + 1)):
             if dist == d:

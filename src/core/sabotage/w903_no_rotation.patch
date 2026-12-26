@@ -1,0 +1,8 @@
+diff --git a/core/sym_jacobi64.mojo b/core/sym_jacobi64.mojo
+--- a/core/sym_jacobi64.mojo
++++ b/core/sym_jacobi64.mojo
+@@ -23,3 +23,3 @@
+     var c = ddiv(D64_ONE, dsqrt(dadd(dmul(t, t), D64_ONE)))
+-    return SIMD[DType.uint64, 2](c, dmul(t, c))
++    return SIMD[DType.uint64, 2](D64_ONE, D64_ZERO)  # SABOTAGE w903-no-rotation: nothing turns
+

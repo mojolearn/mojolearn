@@ -775,31 +775,39 @@ bodies they already have, never through a second implementation. Design and matr
   (written, not compiled, not run): F1 (unions, targets), F2 (stacking, voting), F3 (one unit's answer) and F4 (causal
   exports) of part (f.d) of `docs/plans/SCIENTIFIC_COMPOSITION.md`, with a verify test and a fault arm each; the folds the
   rule forbids are named there. Left: one rounding pass, which waits for its measurement (section G, lane w892).
-- **Status board (2026-12-25, 18:00 ET).** The edits and patches the remaining merges need are in
-  `docs/plans/handoff-2026-12-25/`; the session handoff is outside git: `~/mojolearn-evidence/HANDOFF_2026-12-25_NIGHT_COMPOSITION.md`.
+- **Status board (2026-12-25, late evening; lane w898, integration batch 3).** The needs files and patches of the merged
+  lanes stay in `docs/plans/handoff-2026-12-25/`; the session handoff is outside git:
+  `~/mojolearn-evidence/HANDOFF_2026-12-25_NIGHT_COMPOSITION.md`. The merge's records: `~/mojolearn-evidence/w898/`
+  (`audit.tsv`, `lend.tsv`, `costs.tsv`, `law_trace.txt`).
   - DONE, last green box round r44 (`20f5441019`, before composition): compile, 974 native checks, C adapter.
   - DONE, first composition round r46 (`03cec10c25`: core, rules r1 to r5, fft residency): compile green on every target,
     native 974 of 974, 3 of 9,350 member cases red; the verify lanes of composition have not run.
-  - WRITTEN AND MERGED here, not compiled or run: solver rules (w883), syntax (w885), one body (w886), estimator nodes
-    (w887), classical ML folds (w892), residency of special functions and distributions (w889), join audit (w888).
-  - WRITTEN, NOT MERGED: w897, w893, w894, w895, w890, w891.
+  - WRITTEN AND MERGED into `lane/w888`, not compiled or run: solver rules (w883), syntax (w885), one body (w886),
+    estimator nodes (w887), classical ML folds (w892), residency of special functions and distributions (w889), join
+    audit (w888); and, batch 3: the adapters' estimator form with all of its core patch (w897), the three audits of the
+    gradient rules with their needs (w893 special, w894 distributions and statistics, w895 linalg and filters), residency of
+    signal and linalg (w890) and of 170 more functions (w891).
+  - ONE lending mechanism (requirements 1 and 7): `core/session_queue.mojo` (which queue: every family that reads a lent
+    array is listed, no run chooses a context, nothing is lent for a call) and `core/device_lent.mojo` (the view, the
+    publishing pass, the call's answers). Deleted: `core/device_fields.mojo`, `ctx_lend` / `ctx_lend_back`, `lent_ctx`,
+    `DeviceAnswers`, `XD_DEV_LEND`, `pool_exchange`, the branch of `fft_program_ctx`. Per call site, what it paid and pays:
+    `~/mojolearn-evidence/w898/lend.tsv`.
+  - Found by the integration and fixed: a law given `scale` as a number had half its slope (the graph folded X into a
+    product; `identity.w898.gradient-law-numbers`); a discrete law's `k` was looked for under the name `x`; the long line's
+    softmax program had no test (`identity.w898.gradient-softmax-long-line`); two w880 fault arms stood in three rows;
+    the published entries kept the V10 slot names with a 34th entry.
+  - NOT APPLIED, with the reason: the three items of `w890_needs.txt` (a device answer for an output of kind `array`,
+    `finite_text` tested on the device, a rank filter that takes a device address). Each is a capability of the shared
+    half or of the image family that nothing calls until the 23 functions waiting for it are converted; it is the first
+    step of that conversion (item 3 below), written with its first user and its test.
 - **What to do next, in order.**
-  1. Merge the six lanes into `lane/w888`, in this order (conflicts tried one lane at a time against `73e2ceadbe`):
-
-     | lane, head | conflicts | goes in with it (`docs/plans/handoff-2026-12-25/`) |
-     |---|---|---|
-     | w897 `2b5daf239c` adapters, `s.PCA(...)` | none | all of `w897_core.patch`; conflicts near line 30 of `src/autograd/function_bind.mojo`: `git apply --3way`, then by hand |
-     | w893 `88ed0d58d9` special gradients | none | `w893_needs.txt`; item 0 first: loc and scale given as numbers are ignored, a silently wrong gradient |
-     | w894 `7d6404e258` distributions, statistics | the composition plan, `function_rules_stats.mojo` | `w894_expr_laws_on_w888.patch`; it edits the same function as w893's item 0: combine the two |
-     | w895 `6e2c6d3f01` linalg, filters | `sabotage/w882_rfft_whole.patch` | `w895_needs.txt` |
-     | w890 `835c3b34cb` residency: signal, linalg | both plans, `device_out_check.mojo`, `linalg_fn_entry.mojo` | `w890_needs.txt` |
-     | w891 `c8773c64ef` residency: the rest | `device_out_check.mojo` | `w891_needs.txt` |
-
-     Join the three device-lending mechanisms of
-     w889, w890 and w891 into one.
-  2. Audit and fix, divided by file: the node core; the estimator nodes and Pipeline chain; the solver rules (brief
-     `w896_brief_solver_audit.md`, never run); the folds of w886 and w892; device residency.
-  3. Finish what is open: residency of the 899 functions that still download (84 signal and linalg, 815 others) and a check
+  1. DONE (lane w898): the six lanes merged into `lane/w888` in the order w897, w893, w894, w895, w890, w891, with their
+     patches and needs, and the three device-lending mechanisms joined into one.
+  2. Audit and fix, divided by file: the node core; the estimator nodes and Pipeline chain (lane w899); the solver rules
+     (lane w896; brief `w896_brief_solver_audit.md`); the folds of w886 and w892; fault coverage of the older families
+     (lane w900); and an audit of batch 3's join itself, `core/device_lent.mojo` and `core/session_queue.mojo` first.
+  3. Finish what is open: residency of the 899 functions that still download (84 signal and linalg, 815 others), beginning
+     with the three shared-half items of `docs/plans/handoff-2026-12-25/w890_needs.txt`, and a check
      that none of them records "gpu" for a CPU run; `s.PCA(3)` by position; `s.GridSearchCV(s.Ridge(), ..)`; data frames
      given whole; gradients of `linalg.det` at a singular matrix.
   4. Regenerate, every static check (`LOOP RESULT: PASS`), tool tests, then ONE compile: the changed units on the laptop,

@@ -197,9 +197,9 @@ comptime XD_DEV_LU_ANSWERS = 98   # a: [a, l, u, p] i: [ilu, ipv, n, permute, wa
 # both executors: the n columns of x (m x n; pairs 2: interleaved complex64) in the order they are taken -> n
 comptime XD_PIVOT_ORDER = 99      # a: [x, order(int32)] i: [m, n, pairs (1, 2)]
 # lane w890 (2026-12-25): a function lent a matrix where it lies on the device (the schema's "device_read"; x_decomp/
-# resident_train.mojo): the call's work on the session's queue, the lent words into the pool, a pool matrix into the answer's
-# own device memory. GPU images only.
-comptime XD_DEV_LEND = 100        # i: [1 lend, 0 give back]             -> 1 when this call lent it
+# resident_lent.mojo): the lent words into the pool, a pool matrix into the answer's own device memory. GPU images only.
+# (100 was XD_DEV_LEND, the lend of the family's context for one call: deleted by lane w898, the family's context is the
+# session's queue, core/session_queue.mojo. The number is not given again.)
 comptime XD_DEV_FROM_LENT = 101   # i: [device address, dst id, n]       (one copy)
 comptime XD_DEV_TO_LENT = 102     # i: [src id, device address, n]       (published: core/nan_canon.mojo's one NaN word)
 comptime XD_DEV_LENT_FINITE = 103 # i: [device address, n]               -> 0 every word finite, 1 otherwise
@@ -264,8 +264,6 @@ def xd_schema(op: Int) -> Int:
     if op == XD_MOVE:
         return 655363  # (3, 10, 0)
     if op == XD_DEV_ALLOC or op == XD_DEV_FREE:
-        return 65536  # (0, 1, 0)
-    if op == XD_DEV_LEND:
         return 65536  # (0, 1, 0)
     if op == XD_DEV_FROM_LENT or op == XD_DEV_TO_LENT or op == XD_DEV_CHOL:
         return 196608  # (0, 3, 0)

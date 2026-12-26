@@ -130,8 +130,10 @@ def expm1_64(x: Float64) -> Float64:
     return dv(sd_expm1(dw(x)))
 
 
+@always_inline
 def softplus64(x: Float64) -> Float64:
-    """log(1 + exp(x)): core/special_d64.mojo `sd_softplus_core` (the one body, `special.softplus`'s; lane w886)."""
+    """log(1 + exp(x)): core/special_d64.mojo `sd_softplus_core` (the one body, `special.softplus`'s; lane w886). Inlined: the Platt
+    sums take it twice a row (xtrees/ops.mojo `PlattHost.value`), as their own copy was."""
     return dv(sd_softplus_core(dw(x)))
 
 

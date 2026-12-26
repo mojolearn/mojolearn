@@ -28,7 +28,8 @@ from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into
 from core.device_nan_words import device_nan_words  # lane w701b: an answer in device memory, one NaN word
 from core.nan_canon import NAN_CANON_ON
-from core.session_context import sequence_ctx  # lane w880: a lent input's queue
+from core.device_lent import device_view  # (lane w898: the one view of device words another owner keeps)
+from core.session_queue import FFT_CTX_SLOT  # (lane w898: this binding's context is the session's)
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_fft.fft_body import (
     FftPtr, fft_stage_point, fft_gather_point, fft_scatter_point, fft_pointwise_point, fft_chirp_line_point,
@@ -45,10 +46,10 @@ from x_fft.fft_plan import (
 #: Threads per block of every launch.
 comptime FFT_TPB = 256
 
-#: This binding's process DeviceContext slot (one per tier, as every binding names its own).
-comptime _FFT_DEVCTX_SLOT = (
-    "MojolearnXFftContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXFftContextFastV1"
-)
+#: This binding's process DeviceContext slot (one per tier, as every binding names its own). The session's queue
+#: (core/session_queue.mojo FFT_CTX_SLOT, the same two names as before): a lent input is read where it lies with no
+#: choice of a context at any run.
+comptime _FFT_DEVCTX_SLOT = FFT_CTX_SLOT
 
 #: The staging pool of the one download.
 comptime _FFT_POOL = "MojolearnXFftDownloadV1"
@@ -608,35 +609,28 @@ def _device_filter(ctx: DeviceContext, chirp: DeviceBuffer[DType.float32], tw: D
 
 # ---------------------------------------------------------------- where a program's words are (lane w880)
 # A program's input is in host memory (uploaded once) or lent where it lies on the device; its answer goes to the host
-# (one download) or into device memory (a caller's `out`, or a RESULT's device field: x_fft/fn_entry.mojo). A program
-# given a lent input runs on the shared session context: the words were written on that queue, or are a finished
-# caller's tensor, and a Metal kernel reads only a buffer of its own context (autograd/function_lend.mojo ONE QUEUE).
+# (one download) or into device memory (a caller's `out`, or a RESULT's device field: x_fft/fn_entry.mojo). Every
+# program runs on this binding's context, which IS the shared session context (core/session_queue.mojo): a lent input's
+# words were written on that queue, or are a finished caller's tensor, and a Metal kernel reads only a buffer of its own
+# context (autograd/function_lend.mojo ONE QUEUE). Lane w898: the branch that chose a context at each run is gone.
 
 
-def fft_program_ctx(resident: Bool) raises -> DeviceContext:
-    """The context a program runs on: the session's for a lent input, else this binding's own."""
-    if resident:
-        return sequence_ctx()
+def fft_program_ctx() raises -> DeviceContext:
+    """The context a program runs on (the note above)."""
     return process_ctx[_FFT_DEVCTX_SLOT]()
-
-
-def _fft_view(ctx: DeviceContext, address: Int, words: Int) -> DeviceBuffer[DType.float32]:
-    """`words` words of device memory another owner keeps past the program."""
-    return DeviceBuffer[DType.float32](ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=address), words,
-                                       owning=False)
 
 
 def fft_input_words(ctx: DeviceContext, address: Int, resident: Bool, words: Int) raises -> DeviceBuffer[DType.float32]:
     """The program's input on the device: the lent words where they lie, else the one upload."""
     if resident:
-        return _fft_view(ctx, address, words)
+        return device_view[DType.float32](ctx, address, words)
     return transfer_upload_ptr[DType.float32](ctx, f32_ptr(address), words, words)
 
 
 def fft_answer_words(ctx: DeviceContext, address: Int, resident: Bool, words: Int) raises -> DeviceBuffer[DType.float32]:
     """What the program's last launch writes: the answer's own device memory, else a buffer to download."""
     if resident:
-        return _fft_view(ctx, address, words)
+        return device_view[DType.float32](ctx, address, words)
     return ctx.enqueue_create_buffer[DType.float32](words)
 
 
@@ -817,7 +811,7 @@ def _device_unchanged(ctx: DeviceContext, p: FftProgram) raises:
 def fft_run_device(p: FftProgram) raises:
     """RUN on the device: the program's passes in order, one upload and one download (neither for an array lent where it
     lies and answered there: lane w880)."""
-    var ctx = fft_program_ctx(p.in_device)
+    var ctx = fft_program_ctx()
     if p.op == FFT_OP_SHIFT:
         _device_shift(ctx, p)
         return

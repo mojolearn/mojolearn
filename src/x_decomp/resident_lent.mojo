@@ -2,11 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE LINEAR ALGEBRA OF A MATRIX LENT WHERE IT LIES (lane w890, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d)
-T2): the x_decomp table's operations XD_DEV_LEND .. XD_DEV_QR_R (x_decomp/descriptor_schema.mojo), GPU images only.
+T2): the x_decomp table's operations XD_DEV_FROM_LENT .. XD_DEV_QR_R (x_decomp/descriptor_schema.mojo), GPU images only.
 
-A call of the linear algebra given a matrix a Session, or a caller, lent on the device (the schema's "device_read") lends
-this family's context to the session first (`dev_lend_run`), so every operation of its kit runs on the queue that wrote the
-matrix. The matrix is copied into a pool id once (the factorizations work in place, and a lent array is never written), the
+A call of the linear algebra given a matrix a Session, or a caller, lent on the device (the schema's "device_read") runs,
+as every call of this family does, on the family's context, which is the session's queue (core/session_queue.mojo
+XDECOMP_CTX_SLOT; lane w898: the lend of the context for one call, `dev_lend_run`, and the pool's second set of idle
+buffers are deleted), so every operation of its kit runs on the queue that wrote the matrix. The matrix is copied into a
+pool id once (the factorizations work in place, and a lent array is never written), the
 kit's operations run on pool ids as they always have, and the answer's words are copied from their pool id into the
 RESULT's own device memory.
 
@@ -23,41 +25,27 @@ from cholesky.checks.potrf import (
 from cholesky.checks.trsm import cho_solve
 from cholesky.estimator import triangular_solve_on
 from core.admitted_finite_status import enqueue_finite_word
-from core.device_fields import device_answer_end, device_view
+from core.device_lent import device_answer_end, device_view
 from core.device_zero import enqueue_fill_addr
 from core.fn_entry_kit import FN_F32
 from core.identity_trace import IdentityTrace
-from core.neural_context import ctx_lend, ctx_lend_back
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.device import (
-    LU_SCAL_LEN, TPB, XD_CTX_SLOT, _blocks, _down, _down_i, _p, launch_lu, launch_lu_solve, norm_launch,
+    LU_SCAL_LEN, TPB, _blocks, _down, _down_i, _p, launch_lu, launch_lu_solve, norm_launch,
     pivot_order_launch, xd_ctx,
 )
 from x_decomp.descriptor_ops import xd_f32, xd_float, xd_i32
 from x_decomp.descriptor_schema import (
-    XD_DEV_CHOL, XD_DEV_CHO_SOLVE, XD_DEV_FROM_LENT, XD_DEV_LEND, XD_DEV_LENT_FILL, XD_DEV_LENT_FINITE, XD_DEV_LU_SOLVE_T,
+    XD_DEV_CHOL, XD_DEV_CHO_SOLVE, XD_DEV_FROM_LENT, XD_DEV_LENT_FILL, XD_DEV_LENT_FINITE, XD_DEV_LU_SOLVE_T,
     XD_DEV_NORM, XD_DEV_PART, XD_DEV_PERMUTE, XD_DEV_PIVOT_ORDER, XD_DEV_QR_R, XD_DEV_SVDVALS,
     XD_DEV_TO_LENT, XD_DEV_TRSM, XD_PART_DIAGONAL, XD_PART_LOWER, XD_PART_SYM_LOWER, XD_PART_SYM_UPPER,
     XD_PART_TRIDIAGONAL, XD_PART_UPPER, xd_dim,
 )
 from x_decomp.householder_qr import qr_factor, qr_slice_count
 from x_decomp.linalg_public_device import device_svdvals_into
-from x_decomp.resident import pool_buffer, pool_exchange
+from x_decomp.resident import pool_buffer
 
 comptime _I32_MAX = 2147483647
-
-
-def dev_lend_run(on: Bool) raises -> Int:
-    """The family's context and its pool's idle buffers lent to the session for this thread's call, or given back. 1 when
-    this call lent them (it gives them back on every path), 0 when the thread had."""
-    if on:
-        if not ctx_lend[XD_CTX_SLOT]():
-            return 0
-        pool_exchange()
-        return 1
-    pool_exchange()
-    ctx_lend_back[XD_CTX_SLOT]()
-    return 1
 
 
 def dev_from_lent_run(address: Int, dst: Int, n: Int) raises -> Int:
@@ -399,8 +387,6 @@ def dev_qr_r_run(ix: Int, ir: Int, m: Int, n: Int) raises -> Int:
 
 def xd_lent_op(op: Int, p: List[Int], floats: Int, a: List[Int]) raises -> Int:
     """The operations of this module (x_decomp/descriptor_resident.mojo `xd_resident_op`, past its own)."""
-    if op == XD_DEV_LEND:
-        return dev_lend_run(p[0] != 0)
     if op == XD_DEV_FROM_LENT:
         return dev_from_lent_run(p[0], p[1], xd_dim(p[2]))
     if op == XD_DEV_TO_LENT:

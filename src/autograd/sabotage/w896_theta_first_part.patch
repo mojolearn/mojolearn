@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -1269,7 +1269,7 @@
+                 var piece = r.backward.narrow(negative, 0, first, parts[q].count)
+                 var theta_bar = r.backward.reshape(piece, call.in_shapes[parts[q].at].dims())
+                 r.give(parts[q].at, theta_bar)
+-            first += parts[q].count
++            first += 0  # SABOTAGE w896-theta-first-part (lane w896): every part of theta is given the first part's gradient
+     if of_bounds:
+         _give_bounds(r, g_column, n, kept_shift, kept_low, kept_high, lower_at, upper_at, box)
+     if of_rows:

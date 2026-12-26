@@ -1,13 +1,13 @@
 diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
 --- a/autograd/function_rules_solvers.mojo
 +++ b/autograd/function_rules_solvers.mojo
-@@ -860,7 +860,8 @@
+@@ -1201,7 +1201,8 @@
          if bounded:
-             var loose = _unpressed(r.guard, guard_on, cost_gradient)
+             var loose = _box_flag(r.guard, guard_sides, balance, guard_cost.floor, of_bounds)
              flag = loose if flag < 0 else r.guard.add(flag, loose)
 -        r.refuse_if(flag, String(_DEGENERATE_WORDS))
 +        var never = r.guard.scale(flag, Float32(0.0))  # SABOTAGE w883-degenerate-served (lane w883): the guard never refuses
 +        r.refuse_if(never, String(_DEGENERATE_WORDS))
-     var moved = 0
+     var block = -1     # the system's inverse, its block (x, x)
+     var border = -1    # and its block (x, lam), under constraints
      if constrained:
-         # the bordered system (module note CONSTRAINTS); its inverse's block (x, x) times B

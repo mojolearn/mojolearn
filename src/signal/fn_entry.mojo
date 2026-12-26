@@ -48,7 +48,7 @@ THE REQUEST (descriptor; borrowed until return):
     table (the route row's companion), 3 the entry's own FnResult (written into the entry's own copy of the address
     words; the call lends 0 here), 4 b / sos / h / coefficients (float64), 5 a (float64), 6 list A (float64 words:
     Wn, cutoff, scales), 7 the window's TEXT, 8 the window's values (float64 words), 9 the wavelet's TEXT, 10 (lane
-    w890; the entry's own copy only) the call's core/device_fields.mojo DeviceFields when an array was lent on the device,
+    w890; the entry's own copy only) the call's core/device_lent.mojo LentAnswers when an array was lent on the device,
     else 0, 11 (the entry's own copy only) the SIG_ON_* bits of the program's arrays (signal/sig_plan.mojo ARRAYS ON THE
     DEVICE)
   ints (SIGNAL_FN_INTS): 0..8 / 9..17 / 18..26 / 27..35 the rank (rank_pack) and extents (extents_pack) of addresses
@@ -81,10 +81,9 @@ field is made there; a call given host arrays pays two bit tests, and one test a
 """
 from std.memory import bitcast, unsafe_memcpy
 from max.gpu.host import DeviceBuffer
-from core.device_fields import DeviceFields, device_answer_end, device_view, device_words_copy, on_device_array  # lane w890
+from core.device_lent import LentAnswers, device_answer_end, device_view, device_words_copy, on_device_array  # lane w890
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.host_parallel import host_parallelize
-from core.neural_context import ctx_lend, ctx_lend_back
 from core.session_context import sequence_ctx
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -142,7 +141,6 @@ from signal.sig_decide import (
     sig_seg_finish, sig_stft_geometry, sig_istft_lengths, sig_istft_n_out,
     sig_firwin_cut, sig_cwt_plan, sig_gcd,
 )
-from signal.device.sig_device import _SIG_DEVCTX_SLOT  # lane w890: the slot a lent call's work asks its context of
 
 comptime SIGNAL_FN_ABI = "mojolearn.signal.functions.v1"
 #: ONE ENTRY, TWO MODULES (lane w530-t15): operations 32-34 are SciPy's scipy.integrate.trapezoid,
@@ -379,8 +377,8 @@ def _fields_at(a: FnIntPtr) -> MutPointer[FnResult, MutUntrackedOrigin]:
     return MutPointer[FnResult, MutUntrackedOrigin](unsafe_from_address=a[_A_ALLOC])
 
 
-def _lent_fields(a: FnIntPtr) -> MutPointer[DeviceFields, MutUntrackedOrigin]:
-    return MutPointer[DeviceFields, MutUntrackedOrigin](unsafe_from_address=a[_A_LENT])
+def _lent_fields(a: FnIntPtr) -> MutPointer[LentAnswers, MutUntrackedOrigin]:
+    return MutPointer[LentAnswers, MutUntrackedOrigin](unsafe_from_address=a[_A_LENT])
 
 
 def _places(operation: Int, a: FnIntPtr, q: FnIntPtr) -> Int:
@@ -1535,12 +1533,12 @@ def _coherence(aa: FnIntPtr, qq: FnIntPtr, f: FnF64Ptr) raises:
     var keeps = List[Int]()
     # lane w890: a call lent an array on the device keeps the three estimates there (`stay`), read by the quotient's launch
     var lent = aa[_A_LENT] != 0
-    var stay = List[DeviceFields](capacity=3)
+    var stay = List[LentAnswers](capacity=3)
     var whole = lent
     var places = aa[_A_PLACES]
     for which in range(3):  # small-loop(the three estimates: of x, of y, of both)
         parts.append(_fields(_OP_CSD if which == 2 else _OP_WELCH))
-        stay.append(DeviceFields(lent))
+        stay.append(LentAnswers(lent))
         var own = List[Int](length=SIGNAL_FN_ADDRESSES, fill=0)
         for i in range(SIGNAL_FN_ADDRESSES):  # small-loop(the request's addresses)
             own[i] = aa[i]
@@ -1564,8 +1562,8 @@ def _coherence(aa: FnIntPtr, qq: FnIntPtr, f: FnF64Ptr) raises:
             _welch(a, q, f)
         _ = len(own)  # read through their addresses above
         _ = len(words)
-        if len(stay[which].answers) == 2:
-            keeps.append(stay[which].shapes[0][0])
+        if len(stay[which].made) == 2:
+            keeps.append(stay[which].kept[0].shape[0])
         else:
             whole = False  # (host arrays, or an empty signal, whose empty answers are host fields)
             keeps.append(parts[which].fields[0].rows)
@@ -1602,20 +1600,20 @@ def _coherence(aa: FnIntPtr, qq: FnIntPtr, f: FnF64Ptr) raises:
         tables.append(Int64(steps[d]))
     if whole and total > 0:
         var ctx = sequence_ctx()
-        device_words_copy(ctx, _out(aa, 0, [keep]), stay[2].answers[0].address, keep, FN_F64)
+        device_words_copy(ctx, _out(aa, 0, [keep]), stay[2].made[0].address, keep, FN_F64)
         # the auto spectra one after the other
         var both = _lent_fields(aa)[].room(strides[0] + strides[1])
-        device_words_copy(ctx, both, stay[0].answers[1].address, strides[0])
-        device_words_copy(ctx, both + 4 * strides[0], stay[1].answers[1].address, strides[1])
+        device_words_copy(ctx, both, stay[0].made[1].address, strides[0])
+        device_words_copy(ctx, both + 4 * strides[0], stay[1].made[1].address, strides[1])
         var none = List[UInt64]()
         var t = SampleTables(none.copy(), none.copy(), none.copy(), tables^)
-        t.lend_a(stay[2].answers[1].address, 2 * total, FN_F32)
+        t.lend_a(stay[2].made[1].address, 2 * total, FN_F32)
         t.lend_b(both, strides[0] + strides[1], FN_F32)
         t.there = True
         samples_run[MC_COHERENCE, DType.uint32, 1, not MEMBER_ROUTE_COLUMN_HOST](t, total, 60, _out(aa, 1, dims^))
         _ = len(stay)  # the estimates' words, read by the launches above
         return
-    if lent and not whole and len(stay[0].answers) + len(stay[1].answers) + len(stay[2].answers) > 0:
+    if lent and not whole and len(stay[0].made) + len(stay[1].made) + len(stay[2].made) > 0:
         raise Error("ValueError: operands could not be broadcast together: mojolearn.signal.coherence takes x and y "
                     + "whose estimates have the same frequencies")
     var freq = _out_here(aa, 0, [keep])
@@ -2968,16 +2966,12 @@ def signal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
 
 
 def _serve_lent(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, places: Int, mut fields: FnResult) raises:
-    """`_serve` of a call that was lent an array on the device: every program on the session's queue, every field made on
-    the device and moved into the RESULT after the last program's wait. A GPU column's."""
+    """`_serve` of a call that was lent an array on the device: every program on the session's queue, which the family's
+    context is (core/session_queue.mojo: nothing is lent for the call, lane w898), every field made on the device and moved
+    into the RESULT after the last program's wait. A GPU column's."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        var stay = DeviceFields(True)
+        var stay = LentAnswers(True)
         a[_A_LENT] = Int(MutPointer(to=stay))
         a[_A_PLACES] = places
-        var mine = ctx_lend[_SIG_DEVCTX_SLOT]()
-        try:
-            _serve(operation, a, q, f)
-        finally:
-            if mine:
-                ctx_lend_back[_SIG_DEVCTX_SLOT]()
+        _serve(operation, a, q, f)
         stay.give(fields)

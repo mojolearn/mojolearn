@@ -47,14 +47,20 @@ def _free_word() -> Int:
     return code
 
 
-def device_result_alloc(ctx: DeviceContext, nbytes: Int, mut owners: List[Int]) raises -> Int:
-    """`nbytes` owning device bytes on `ctx` (at least one), held in a new heap block whose address is appended to
-    `owners`; answers the device address."""
+def device_result_owner(ctx: DeviceContext, nbytes: Int, mut address: Int) raises -> Int:
+    """`nbytes` owning device bytes on `ctx` (at least one), held in a new heap block: the block's address (the owner
+    `device_result_free` takes); `address`: the device address. The one body of the allocation."""
     var buf = ctx.enqueue_create_buffer[DType.uint8](max(nbytes, 1))
-    var address = Int(buf.unsafe_ptr())
+    address = Int(buf.unsafe_ptr())
     var block = alloc[_OwnedBytes](1)
     block.unsafe_write(buf^)
-    owners.append(Int(block))
+    return Int(block)
+
+
+def device_result_alloc(ctx: DeviceContext, nbytes: Int, mut owners: List[Int]) raises -> Int:
+    """`device_result_owner` with the owner appended to `owners`; answers the device address."""
+    var address = 0
+    owners.append(device_result_owner(ctx, nbytes, address))
     return address
 
 
@@ -67,10 +73,12 @@ struct DeviceAnswer(Movable):
     var _owner: Int
 
     def __init__(out self, ctx: DeviceContext, nbytes: Int) raises:
-        var owners = List[Int]()
-        self.address = device_result_alloc(ctx, nbytes, owners)
+        # (lane w898: the owner straight from the allocation; a list of one was made and dropped here per answer)
+        var address = 0
+        var owner = device_result_owner(ctx, nbytes, address)
+        self.address = address
         self.ctx = ctx.copy()
-        self._owner = owners[0]
+        self._owner = owner
 
     def field(mut self, var name: String, dtype: Int, shape: List[Int]) -> ResultArray:
         """The RESULT field over the words, which it owns from here on. The entry's queue has drained and the float
@@ -78,6 +86,13 @@ struct DeviceAnswer(Movable):
         var owner = self._owner
         self._owner = 0
         return device_result_field(name^, dtype, shape, self.address, owner)
+
+    def release(mut self):
+        """The words freed now, with no wait, for a run that only passed them on and whose queue has drained (lane w898:
+        core/device_lent.mojo `LentAnswers.release`, which lane w889's `DeviceAnswers.release` was)."""
+        var owner = self._owner
+        self._owner = 0
+        device_result_free(owner)
 
     def __deinit__(deinit self):
         if self._owner != 0:

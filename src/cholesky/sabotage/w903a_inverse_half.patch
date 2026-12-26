@@ -1,0 +1,7 @@
+diff --git a/cholesky/chol_cell.mojo b/cholesky/chol_cell.mojo
+--- a/cholesky/chol_cell.mojo
++++ b/cholesky/chol_cell.mojo
+@@ -136,3 +136,2 @@
+             inverse[i * n + c] = column[i]
+-            inverse[c * n + i] = column[i]
+     return inverse^

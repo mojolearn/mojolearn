@@ -8,7 +8,7 @@ here waits (the caller's own window goes up once). The buffers go into `hold`, w
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import D64_ONE, D64_ZERO, dmul
-from core.device_fields import device_view  # lane w890: axes whose words are the answer's own device memory
+from core.device_lent import device_view  # lane w890: axes whose words are the answer's own device memory
 from core.device_zero import enqueue_fill
 from core.transfer import transfer_upload_ptr
 from signal.design_words import DW

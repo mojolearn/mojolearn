@@ -18,6 +18,9 @@ dependent rows (optimize/ipm_body.mojo), the covariances that may be semidefinit
 randstreams/stream_member.mojo, x_prep/stats_vectors.mojo), the filters' normal equations a row a thread
 (signal/design_cells.mojo) and the banded matrix (decomposition/structured_cells.mojo).
 
+Every one but `chol_inverse64` is inlined: a leaf's system, a Newton step and a group's covariance held these loops in their own
+bodies, once a leaf, an iteration or a group, and take no call for them now.
+
 No launch, no allocation but `chol_inverse64`'s answer and one line, no state."""
 from std.math import sqrt
 from core.d64_words import D64, D64_ZERO, dgt, dsqrt
@@ -55,18 +58,24 @@ def chol_factor_d64(w: CholWords, src: Int, at: Int, n: Int) -> Int:
 
 
 @always_inline
-def chol_forward_d64(l: CholWords, at: Int, n: Int, b: CholWords, src: Int, src_step: Int, dst: Int, dst_step: Int):
-    """L x = b: b the n words from b[src], `src_step` apart, x those from b[dst], `dst_step` apart (the same ones: in place)."""
+def chol_forward_d64(l: CholWords, at: Int, n: Int, b: CholWords, src: Int, src_step: Int, x: CholWords, dst: Int, dst_step: Int):
+    """L x = b: b the n words from b[src], `src_step` apart, x those from x[dst], `dst_step` apart (the same ones: in place)."""
     for i in range(n):  # small-loop(the unknowns)
         var t = b[src + i * src_step]
         for k in range(i):  # small-loop(the solved ones)
-            t = trsm_term_d64(l[at + i * n + k], b[dst + k * dst_step], t)
-        b[dst + i * dst_step] = trsm_pivot_d64(t, l[at + i * n + i])
+            t = trsm_term_d64(l[at + i * n + k], x[dst + k * dst_step], t)
+        x[dst + i * dst_step] = trsm_pivot_d64(t, l[at + i * n + i])
+
+
+@always_inline
+def chol_forward_d64(l: CholWords, at: Int, n: Int, b: CholWords, src: Int, src_step: Int, dst: Int, dst_step: Int):
+    """The same with b and x in one buffer."""
+    chol_forward_d64(l, at, n, b, src, src_step, b, dst, dst_step)
 
 
 @always_inline
 def chol_backward_d64(l: CholWords, at: Int, n: Int, b: CholWords, src: Int, src_step: Int, dst: Int, dst_step: Int):
-    """L' x = b, the last unknown first; the arguments of `chol_forward_d64`."""
+    """L' x = b, the last unknown first; b and x in one buffer, as `chol_forward_d64`'s second form."""
     for back in range(n):  # small-loop(the unknowns)
         var i = n - 1 - back
         var t = b[src + i * src_step]
@@ -75,6 +84,7 @@ def chol_backward_d64(l: CholWords, at: Int, n: Int, b: CholWords, src: Int, src
         b[dst + i * dst_step] = trsm_pivot_d64(t, l[at + i * n + i])
 
 
+@always_inline
 def chol_factor64(mut a: List[Float64], n: Int, stride: Int) -> Int:
     """The factor of the leading n x n block of a row-major matrix of rows of `stride` numbers, in place (the lower triangle
     read and written, the upper one left as it is). 0, or the order of the first leading minor whose pivot is not above 0."""
@@ -94,14 +104,16 @@ def chol_factor64(mut a: List[Float64], n: Int, stride: Int) -> Int:
     return 0
 
 
-def chol_solve64(l: List[Float64], n: Int, stride: Int, mut b: List[Float64]):
-    """(L L') x = b in place over the first n numbers of b: forward, then backward."""
-    for i in range(n):  # small-loop(the unknowns)
+@always_inline
+def chol_solve64(l: List[Float64], n: Int, stride: Int, mut b: List[Float64], first: Int = 0):
+    """(L L') x = b in place over the first n numbers of b: forward, then backward. `first`: b is 0 before that place, where
+    its half solution is 0 too, and x is wanted from there on; the numbers before it are not read or written."""
+    for i in range(first, n):  # small-loop(the unknowns)
         var t = b[i]
-        for k in range(i):  # small-loop(the solved ones)
+        for k in range(first, i):  # small-loop(the solved ones)
             t = trsm_term64(l[i * stride + k], b[k], t)
         b[i] = trsm_pivot64(t, l[i * stride + i])
-    for back in range(n):  # small-loop(the unknowns, the last first)
+    for back in range(n - first):  # small-loop(the unknowns, the last first)
         var i = n - 1 - back
         var t = b[i]
         for k in range(i + 1, n):  # small-loop(the solved ones, ascending)
@@ -110,13 +122,17 @@ def chol_solve64(l: List[Float64], n: Int, stride: Int, mut b: List[Float64]):
 
 
 def chol_inverse64(l: List[Float64], n: Int) -> List[Float64]:
-    """(L L')^-1, n x n, one solve a column."""
+    """(L L')^-1, n x n, one solve a column: from its unit's place down, and those numbers stand on both sides of the diagonal.
+    So n^3 / 3 products, as many as the inverse of L and its square take (whole columns take n^3), and an answer that is
+    symmetric word for word."""
     var inverse = List[Float64](length=n * n, fill=0.0)
     var column = List[Float64](length=n, fill=0.0)
     for c in range(n):  # small-loop(the columns of the inverse)
-        for i in range(n):  # small-loop(one unit vector)
-            column[i] = 1.0 if i == c else 0.0
-        chol_solve64(l, n, n, column)
-        for i in range(n):  # small-loop(one column)
+        column[c] = 1.0
+        for i in range(c + 1, n):  # small-loop(the rest of one unit vector)
+            column[i] = 0.0
+        chol_solve64(l, n, n, column, c)
+        for i in range(c, n):  # small-loop(one column, and the row that mirrors it)
             inverse[i * n + c] = column[i]
+            inverse[c * n + i] = column[i]
     return inverse^
