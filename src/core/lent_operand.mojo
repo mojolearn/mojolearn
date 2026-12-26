@@ -25,7 +25,7 @@ nothing. Only a GPU column's code launches, uploads or allocates here."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
-from core.device_lent import device_view
+from core.device_lent import device_view, lent_words
 from core.device_write import on_device
 from core.special_tails_eval import TailsP
 from core.tails_request import _bytes_up
@@ -82,10 +82,7 @@ def words_up[W: DType](ctx: DeviceContext, address: Int, count: Int, lent: Int, 
     or uint64 for a float64's words): `count` elements uploaded, viewed where they lie, or, with the operand's recast bit,
     in W by one launch from the other width."""
     if (lent >> slot) & 1 == 0 or count <= 0:
-        var up = ctx.enqueue_create_buffer[W](max(count, 1))
-        if count > 0:
-            ctx.enqueue_copy(dst_buf=up, src_ptr=MutPointer[Scalar[W], MutUntrackedOrigin](unsafe_from_address=address))
-        return up^
+        return lent_words[W](ctx, address, count, False)  # (lane w905: the one upload, not a copy of it)
     if (lent >> (LENT_RECAST + slot)) & 1 != 0:
         var made = ctx.enqueue_create_buffer[W](count)
         _launch_recast[W == DType.uint64](
