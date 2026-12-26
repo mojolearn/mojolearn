@@ -4,24 +4,32 @@
 SCIENTIFIC_COMPOSITION.md part (d) T4; task R1 of lane w904): one rule for ppf and isf and one for mean, var, std and entropy of
 every law of autograd/function_rules_laws.mojo LAW_RULES. Both are graphs of autograd/function_rules_expr.mojo.
 
-THE QUANTILES. R = loc + scale X, X the standard law's own quantile at q (its ppf or isf called at q and the shapes; the answer
-itself where neither loc nor scale is given), f the standard density:
+THE QUANTILES. R = loc + scale X is the node's answer, X = (R - loc) / scale the standard law's quantile, f its density:
 
   d/dq      scale / f(X) for ppf, minus it for isf, f the law's own pdf (one-sided at q = 0 and 1). Where the density is 0 it is
             +inf or -inf, where it is infinite 0
   d/dloc    1
-  d/dscale  X; for levy_stable at alpha = 1 in S1, whose variable is moved by 2 beta scale log(scale) / pi too, and
-            2 beta (log(scale) + 1) / pi more
+  d/dscale  (R - loc) / scale, which is X; for levy_stable at alpha = 1 in S1, whose variable is moved by 2 beta scale log(scale) /
+            pi too, it is X + 2 beta log(scale) / pi, and 2 beta / pi is added (`_stable_turn`, the term of the cdf's rule)
   d/dshape  scale dX/dshape, dX/dshape = -(dF/dshape) / f(X) at a held X: minus the ratio LAW_RULES' fourth column gives, for
             the shapes that column serves. isf has the same: both tails move together
 
-X is formed in float64 by the law and rounded once, never as (R - loc) / scale, which loses the digits loc takes from R.
+NO QUANTILE IS SOLVED AGAIN (lane w915a): X is read from the answer, so it has the answer's own float32 rounding: where loc is
+large beside scale X, the gradient is the one at the X that R still holds, 6e-8 |R| / scale from the law's own.
+X IS HELD INSIDE THE SUPPORT (`_held_inside`). That rounding may put X past an end, where the density reads 0 and the slope an
+infinity for a finite one (uniform.ppf(1, 0.1, 0.2) reads X = 1.0000001). So at q = 0 and 1 X is the law's own `support`, and
+between them at least one rounding inside it. A law on the whole line (LINE_LAWS) needs neither, nor does an answer without loc
+and scale but where an end is a number float32 rounds (1 / c, 2 pi).
 
 THE ENDS (QUANTILE_RULES). At q = 0 and 1 X is an end of the support. Where the end is finite its derivative in a shape is a
 law's own: 0, or the third (lower end) or fourth (upper end) column here. Where it is infinite no derivative in a shape
 exists, and the backward is refused in words before any gradient is written, as it is wherever such a derivative is not a
 number (a q outside [0, 1], a shape outside its domain). An infinite quantile's own derivatives in q and scale are infinite.
-The second column is dX/dshape itself where the ratio is 0 / 0 at an X that float32 rounds onto an end.
+The second column is dX/dshape itself where the ratio is 0 / 0 at an X that float32 rounds onto an end. The fifth and sixth
+are dX/dq itself at the lower and the upper end, where the end is a number float32 rounds past, so that no density can be read
+there: from X(q) of each law, kappa4's T^(k - 1) q^(h - 1), T = (1 - q^h) / h, tukeylambda's q^(lam - 1) + (1 - q)^(lam - 1),
+genpareto's (1 - q)^(-c - 1), genextreme's (-log q)^(c - 1) / q, genhalflogistic's 2 ((1 - q) / (1 + q))^(c - 1) / (1 + q)^2, and
+1 / f at pi of vonmises_line and at 2 pi of wrapcauchy.
 
 THE SUMMARIES (SUMMARY_RULES). With m, v and h the standard law's mean, variance and entropy:
 
@@ -63,29 +71,50 @@ HOW THE LESS OBVIOUS ROWS ARE DERIVED (the constants and series: ~/mojolearn-evi
   genhalflogistic            m = (2 - c (psi((c + 1) / 2) - psi(c / 2))) / c, v = 2 (m(c) - m(2 c)) / c - m(c)^2
   genhyperbolic  a normal mean and variance mixture: the cumulants of its mixing law, by K_(p+1), K_(p+2), K_(p+3)
   gompertz       m = e^c E_1(c), m' = m - 1 / c, and from E x^2 = 2 int x S(x) dx, v' = v - m^2
+  truncpareto    E x^k is I(b - k) / I(b), I(s) the integral of e^(-s y) over y in [0, Z], Z = log c, whose logarithm falls in s
+                 at Z times A(s), the mean of u in [0, 1] under e^(-s Z u): m' = m Z (A(b) - A(b - 1)), v' = Z (v (A(b) - A(b - 2)) +
+                 m^2 (2 A(b - 1) - A(b - 2) - A(b))); near c = 1 through A(s) = 1/2 - t / 12 + t^3 / 720 - t^5 / 30240 + t^7 /
+                 1209600 - t^9 / 47900160, t = s Z, whose differences are polynomials of b - 1
   exponpow, exponweib        h = h(1) - log c - (1 - 1 / c) L, L from the law's entropies at 1 and 2
   kappa4         log f = (1 - k) log T + (1 - h) log F, the mean of log F is -1 and that of log T is h's part of the entropy
   powerlognorm   log x is s times powernorm's variable: h' = 1 / s + powernorm's mean
   recipinvgauss, invgauss    e^z E_1(z) at z = 2 / mu, gompertz's mean
 
-CARE: everything here runs once per node, output and set of shapes, when its backward is bound. A backward in q, scale or a
-shape of a node with a loc or a scale calls the quantile once more, at q and the shapes alone. A node with a gradient in a shape
-has a guard, computed when it is recorded: the same derivative. An ordinary call, and a node without a gradient, pay
-nothing. PRECISION: float32 between the operations; the second differences of digammas (v' of burr, burr12, gengamma, mielke in
-d or a) lose 1e-7 c^2, truncpareto's variance in b 1e-7 / log(c)^2. State: none. Unsafe memory operations: none."""
+CARE: everything here runs once per node, output and set of shapes, when its backward is bound. The backward solves no quantile
+and takes no mean, variance or entropy that the node's answer holds: it reads the answer (lane w915a; M of a variance, a
+deviation or an entropy, and V of a mean or an entropy, are other summaries, called where a row reads them). Its peak memory is
+a few tensors of the answer's shape. An ordinary call, and a node without a gradient, pay nothing.
+THE GUARD of a gradient in a shape is computed once, when the node is recorded. An infinite end, a q outside [0, 1] and an
+infinite value are read from q and the answer alone. The rest is the derivative itself, evaluated: whether a row's float32
+operations meet 0 / 0 or inf - inf depends on X and on every shape together (gengamma's and burr's powers of X, the ratio of two
+densities of ncf, nct and ncx2, tukeylambda's two logarithms, genhyperbolic's Bessel quotient at |b| = a), so no shape's value
+decides it for any law whose row is not a polynomial of its shapes; such a row costs a few elementwise operations. A row that is a
+number (0, 1, 1/3) evaluates nothing.
+
+PRECISION. The session's width is float32: the laws' own functions are computed in float64 and rounded once, the operations
+between them are not, and an expression has no float64 form (~/mojolearn-evidence/w915a/needs.txt says what the session must offer).
+What that loses, relative to the derivative unless said otherwise:
+  v' of burr, burr12, fisk, gengamma, mielke, invweibull, kappa3 and weibull at a large power c: V is of the size 1 / c^2 and the
+      terms M^2 (B - A) of the size 1 / c, so 1e-7 c; burr's, burr12's, gengamma's and mielke's in d or a are second differences
+      of digammas, 1e-7 c^2. Beside c = 2, where the variance ends, psi(1 - 2 / c) loses 1e-7 / (1 - 2 / c)
+  m' and v' of truncpareto in c as c nears 1: 1e-7 / log(c), for c - m is a difference of rounded numbers near 1 (in b both keep
+      their digits: the differences of three truncated means are taken by their series while (|b - 1| + 1) log(c) < 1)
+  v' of genextreme, genhalflogistic and tukeylambda beside |c| = 0.05, where the series ends: 1e-5
+  v' of nct in nc at a large df: 2e-7 df; of every m, v and h whose M is read from an answer with a loc: 6e-8 |loc| / (scale M)
+State: none. Unsafe memory operations: none."""
 from autograd.program import OpsProgram
 from autograd.nn_cbw import _split_nodes
 from autograd.function_node import FnGuard
 from autograd.function_rule_kit import RuleCall
 from autograd.function_rules_laws import LAW_RULES
 from autograd.function_rules_expr import (
-    RuleGraph, rule_cut, rule_row, rule_build, rule_diff, fn_law_words, _Args, _argument, _array_names, _condition, _finish,
-    _slice, _value_at, _G_NUMBER, _OPS_ABS, _OPS_LOG,
+    RuleGraph, RuleNode, rule_cut, rule_row, rule_build, rule_diff, fn_law_words, _Args, _argument, _array_names, _condition,
+    _finish, _slice, _stable_turn, _value_at, _G_NUMBER, _G_PART, _OPS_ABS, _OPS_LOG,
 )
 
-#: the six rules' numbers (autograd/function_rules.mojo `_built`): after the solvers', before the estimators' methods
-comptime FN_RULE_QUANTILES = 8960
-comptime FN_RULE_QUANTILES_LAST = 8965
+#: the six rules' numbers (autograd/function_rules.mojo `_built`): after lane w916's 8900 to 8929, before lane w917's 8940 on
+comptime FN_RULE_QUANTILES = 8930
+comptime FN_RULE_QUANTILES_LAST = 8935
 comptime _PPF = 0
 comptime _ISF = 1
 comptime _MEAN = 2
@@ -93,19 +122,30 @@ comptime _VAR = 3
 comptime _STD = 4
 comptime _ENTROPY = 5
 
-#: law | dX/dshape (empty: LAW_RULES' ratio) | the lower end's derivative in each shape | the upper end's (empty: 0)
+#: law | dX/dshape (empty: LAW_RULES' ratio) | the lower end's derivative in each shape | the upper end's (empty: 0) | dX/dq at
+#: the lower end | at the upper end (empty: 1 / f there)
 comptime QUANTILE_RULES: StaticString = """
-genextreme||where(lt(c,0),-1/(c*c),0)|where(gt(c,0),-1/(c*c),0)
-genhalflogistic|||-1/(c*c)
-genpareto|||where(lt(c,0),1/(c*c),0)
-johnsonsb|-X*(1-X)/b&((1-X)*entr(X)-X*entr(1-X))/b||
-kappa4||where(gt(h,0),pow(h,-k-1),0)&where(gt(h,0),ldp(-X,k),where(lt(k,0),-1/(k*k),0))|0&where(gt(k,0),-1/(k*k),0)
-loguniform||1&0|0&1
-truncexpon|||1
-truncnorm||1&0|0&1
-truncpareto|||0&1
-truncweibull_min||0&1&0|0&0&1
-tukeylambda||where(gt(lam,0),1/(lam*lam),0)|where(gt(lam,0),-1/(lam*lam),0)
+genextreme||where(lt(c,0),-1/(c*c),0)|where(gt(c,0),-1/(c*c),0)||where(gt(c,1),0,where(eq(c,1),1,1/0))
+genhalflogistic|||-1/(c*c)||where(gt(c,1),0,where(eq(c,1),0.5,1/0))
+genpareto|||where(lt(c,0),1/(c*c),0)||where(lt(c,-1),0,where(eq(c,-1),1,1/0))
+johnsonsb|-X*(1-X)/b&((1-X)*entr(X)-X*entr(1-X))/b||||
+kappa4||where(gt(h,0),pow(h,-k-1),0)&where(gt(h,0),ldp(-X,k),where(lt(k,0),-1/(k*k),0))|0&where(gt(k,0),-1/(k*k),0)|where(gt(h,0),where(gt(h,1),0,where(eq(h,1),1,1/0)),where(gt(h*k,1),0,where(eq(h*k,1),pow(-h,1-k),1/0)))|where(gt(k,1),0,where(eq(k,1),1,1/0))
+kstwo||||where(eq(n,1),0.5,1/0)|
+loguniform||1&0|0&1||
+truncexpon|||1||
+truncnorm||1&0|0&1||
+truncpareto|||0&1||
+truncweibull_min||0&1&0|0&0&1||
+tukeylambda||where(gt(lam,0),1/(lam*lam),0)|where(gt(lam,0),-1/(lam*lam),0)|where(gt(lam,1),1,where(eq(lam,1),2,1/0))|where(gt(lam,1),1,where(eq(lam,1),2,1/0))
+vonmises_line||||6.283185307179586*i0e(kappa)*exp(2*kappa)|6.283185307179586*i0e(kappa)*exp(2*kappa)
+wrapcauchy|||||6.283185307179586*(1-c)/(1+c)
+"""
+
+#: the laws on the whole line at every shape: no rounding of X leaves the support
+comptime LINE_LAWS: StaticString = """
+cauchy,crystalball,dgamma,dweibull,exponnorm,genhyperbolic,genlogistic,gennorm,gumbel_l,gumbel_r,hypsecant,jf_skew_t|
+johnsonsu,landau,laplace,laplace_asymmetric,levy_stable,loggamma,logistic,moyal,nct,norm,norminvgauss,pearson3|
+powernorm,skewcauchy,skewnorm,t,vonmises|
 """
 
 comptime SUMMARY_RULES: StaticString = """
@@ -178,7 +218,7 @@ trapezoid|P=1+d-c;(M-0.6666666666666666*c)/P&(0.3333333333333333*(1+2*d)-M)/P|P=
 triang|0.3333333333333333|0.05555555555555555*(2*c-1)|0
 truncexpon|(b-M)/expm1(b)|((b-M)*(b-M)-V)/expm1(b)|L=-b-log(-expm1(-b));exp(L)*(1-H-L)
 truncnorm|P=truncnorm.pdf(a,a,b);Q=truncnorm.pdf(b,a,b);where(eq(P,0),0,P*(M-a))&where(eq(Q,0),0,Q*(b-M))|P=truncnorm.pdf(a,a,b);Q=truncnorm.pdf(b,a,b);where(eq(P,0),0,P*(V-(M-a)*(M-a)))&where(eq(Q,0),0,Q*((b-M)*(b-M)-V))|P=truncnorm.pdf(a,a,b);Q=truncnorm.pdf(b,a,b);where(eq(P,0),0,P*(H+log(P)-1))&where(eq(Q,0),0,Q*(1-H-log(Q)))
-truncpareto|Z=log(c);U=-abs(b)*Z;W=-abs(b-1)*Z;A=0.5*hyp1f1(2,3,U)/exprel(U);B=0.5*hyp1f1(2,3,W)/exprel(W);M*Z*(where(lt(b,0),1-A,A)-where(lt(b,1),1-B,B))&truncpareto.pdf(c,b,c)*(c-M)|Z=log(c);U=-abs(b)*Z;W=-abs(b-1)*Z;Y=-abs(b-2)*Z;A=0.5*hyp1f1(2,3,U)/exprel(U);B=0.5*hyp1f1(2,3,W)/exprel(W);D=0.5*hyp1f1(2,3,Y)/exprel(Y);P=where(lt(b,0),1-A,A);Q=where(lt(b,1),1-B,B);S=where(lt(b,2),1-D,D);Z*(V*(P-S)+M*M*(2*Q-S-P))&truncpareto.pdf(c,b,c)*((c-M)*(c-M)-V)|L=truncpareto.logpdf(c,b,c);-(b+1)*truncexpon.var(abs(b)*log(c))/(b*b)&exp(L)*(1-H-L)
+truncpareto|Z=log(c);U=-abs(b)*Z;W=-abs(b-1)*Z;A=0.5*hyp1f1(2,3,U)/exprel(U);B=0.5*hyp1f1(2,3,W)/exprel(W);Y=b-1;K=Z*Z;M*Z*where(lt((abs(Y)+1)*Z,1),-Z*(0.08333333333333333-K*(0.001388888888888889*(1+3*Y*(Y+1))-K*(0.00003306878306878307*(1+Y*(5+Y*(10+Y*(10+5*Y))))-K*0.0000008267195767195768*(1+Y*(7+Y*(21+Y*(35+Y*(35+Y*(21+7*Y))))))))),where(lt(b,0),1-A,A)-where(lt(b,1),1-B,B))&truncpareto.pdf(c,b,c)*(c-M)|Z=log(c);U=-abs(b)*Z;W=-abs(b-1)*Z;Y=-abs(b-2)*Z;A=0.5*hyp1f1(2,3,U)/exprel(U);B=0.5*hyp1f1(2,3,W)/exprel(W);D=0.5*hyp1f1(2,3,Y)/exprel(Y);P=where(lt(b,0),1-A,A);Q=where(lt(b,1),1-B,B);S=where(lt(b,2),1-D,D);J=b-1;N=J*J;K=Z*Z;F=lt((abs(J)+1)*Z,1);G=where(F,-Z*(0.16666666666666666-K*(0.001388888888888889*(2+6*N)-K*(0.00003306878306878307*(2+N*(20+10*N))-K*(0.0000008267195767195768*(2+N*(42+N*(70+14*N)))-K*0.0000000208767569878681*(2+N*(72+N*(252+N*(168+18*N)))))))),P-S);E=where(F,-J*Z*K*(0.008333333333333333-K*(0.00003306878306878307*(10+20*N)-K*(0.0000008267195767195768*(14+N*(70+42*N))-K*0.0000000208767569878681*(18+N*(168+N*(252+72*N)))))),2*Q-S-P);Z*(V*G+M*M*E)&truncpareto.pdf(c,b,c)*((c-M)*(c-M)-V)|L=truncpareto.logpdf(c,b,c);-(b+1)*truncexpon.var(abs(b)*log(c))/(b*b)&exp(L)*(1-H-L)
 truncweibull_min|-&truncweibull_min.pdf(a,c,a,b)*(M-a)&truncweibull_min.pdf(b,c,a,b)*(b-M)|-&truncweibull_min.pdf(a,c,a,b)*(V-(M-a)*(M-a))&truncweibull_min.pdf(b,c,a,b)*((b-M)*(b-M)-V)|P=truncweibull_min.pdf(a,c,a,b);Q=truncweibull_min.pdf(b,c,a,b);-&where(eq(P,0),0,P*(H+log(P)-1))&where(eq(Q,0),0,Q*(1-H-log(Q)))
 tukeylambda|0|E=1.6449340668482264-lam*(2.4041138063191885-lam*(3.7881313179889837-lam*(6.2215665308602194-lam*(10.512544973839308-lam*(18.15028699287461-lam*(31.879456059284731-lam*56.78047559347799))))));F=-2.4041138063191885+lam*(7.576262635977967-lam*(18.664699592580658-lam*(42.05017989535723-lam*(90.75143496437305-lam*(191.27673635570839-lam*397.46332915434593)))));B=lam*lam*E;U=lam*(2*E+lam*F);N=1+2*lam;where(lt(abs(lam),0.05),2*(F*exprel(-B)-0.5*E*U*hyp1f1(2,3,-B)-V)/N,-(2*V+4/lam*(1/(N*N)+beta(1+lam,1+lam)*(digamma(1+lam)-digamma(2+2*lam))))/lam)|-
 vonmises,vonmises_line|0|-|N=1/kappa;A=i1e(kappa)/i0e(kappa);where(gt(kappa,12),-N*(0.5+N*(0.25+N*(0.375+N*(0.78125+N*2.03125)))),A-kappa*(1-A)*(1+A))
@@ -241,14 +281,14 @@ def _summary_column(law: String, form: Int) raises -> String:
 
 
 def _quantile_columns(law: String) raises -> List[String]:
-    """The three columns of QUANTILE_RULES, empty for a law without a line."""
+    """The five columns of QUANTILE_RULES, empty for a law without a line."""
     var row = String("")
     var none = rule_row(QUANTILE_RULES, law, row) < 0
     var columns = List[String]()
     if not none:
         columns = rule_cut(row, ord("|"))
     var texts = List[String]()
-    for k in range(3):  # small-loop(the line's columns)
+    for k in range(5):  # small-loop(the line's columns)
         texts.append(String("") if none else columns[1 + k].copy())
     return texts^
 
@@ -356,42 +396,75 @@ def fn_quantile_programs(rule: Int, call: RuleCall, needs: List[Bool], mut forwa
     var for_loc = loc_at >= 0 and needs[call.array_inputs[loc_at]]
     var for_scale = scale_at >= 0 and needs[call.array_inputs[scale_at]]
     # (the law's own functions run on the node's device, levy_stable's in the node's parameterization)
-    var extra = call.device_text() + fn_law_words(call.keys, call.values)
+    a.g.tail = call.device_text()
+    var extra = fn_law_words(call.keys, call.values)
+    # (R - loc) / scale, the answer itself where neither is given (`RuleGraph` folds a loc of 0 and a scale of 1): the
+    # standard law's quantile or mean without a second call of it
+    var moved = a.g.sub(a.answer, loc)
+    var raw = a.g.div(moved, scale)
+    var zero = a.g.number(0.0)
+    var masked = a.g.compare(0, a.incoming, zero)  # a place the loss does not read: 0, not 0 times an infinite slope
     var worst = -1
+    if for_loc:
+        # (a variance, a deviation and an entropy do not move with the loc)
+        var whole = a.incoming if form <= _MEAN else zero
+        a.give(loc_at, whole)
     if form <= _ISF:
-        var standard = a.answer
-        if has_loc or has_scale:
-            standard = a.g.call(String("stats.") + law + "." + name_parts[2], _with(String("q"), shapes), _with_id(q, ids),
-                                extra)
-        var zero = a.g.number(0.0)
-        var masked = a.g.compare(0, a.incoming, zero)  # a place the loss does not read: 0, not 0 times an infinite slope
-        if q_at >= 0 and needs[call.array_inputs[q_at]]:
-            var own = a.g.call(String("stats.") + law + ".pdf", _with(String("x"), shapes), _with_id(standard, ids), extra)
-            var slope = a.g.div(scale, own)
-            if form == _ISF:
-                var minus = a.g.number(-1.0)
-                slope = a.g.mul(minus, slope)
-            var pulled = a.g.mul(a.incoming, slope)
-            var gradient = a.g.choose(masked, zero, pulled)
-            a.give(q_at, gradient)
-        if for_loc:
-            var whole = a.incoming
-            a.give(loc_at, whole)
-        if for_scale:
-            var moved = standard
-            if law == "levy_stable" and call.text("parameterization", String("S1")) != "S0":
+        var for_q = q_at >= 0 and needs[call.array_inputs[q_at]]
+        if for_q or wanted:
+            var own = _quantile_columns(law)
+            var one = a.g.number(1.0)
+            var at_zero = a.g.compare(0, q, zero)
+            var at_one = a.g.compare(0, q, one)
+            var at_lower = at_zero if form == _PPF else at_one
+            var at_upper = at_one if form == _PPF else at_zero
+            var standard = raw
+            if law == "levy_stable" and has_scale and call.text("parameterization", String("S1")) != "S0":
+                # S1's variable at alpha = 1 is moved by 2 beta log(scale) / pi too
                 var keys = _with(String("scale"), shapes)
-                var turn = rule_build(a.g, String("where(eq(alpha,1),0.6366197723675814*beta*(log(scale)+1),0)"), keys,
-                                      _with_id(scale, ids))[0]
-                moved = a.g.add(standard, turn)
-            var pulled = a.g.mul(a.incoming, moved)
+                var shift = rule_build(a.g, String("where(eq(alpha,1),0.6366197723675814*beta*log(scale),0)"), keys,
+                                       _with_id(scale, ids))[0]
+                standard = a.g.sub(raw, shift)
+            # an end float32 rounds past, or a loc or scale whose rounding X carries: X is held inside the support
+            var skipped = String("")
+            var rounds = own[3].byte_length() > 0 or own[4].byte_length() > 0
+            if (rounds or has_loc or has_scale) and rule_row(LINE_LAWS, law, skipped) < 0:
+                standard = _held_inside(a.g, law, shapes, ids, a.answer, scale, raw, at_lower, at_upper)
+            if for_q:
+                var density = a.g.call(String("stats.") + law + ".pdf", _with(String("x"), shapes), _with_id(standard, ids),
+                                       extra)
+                var slope = a.g.div(scale, density)
+                if rounds:
+                    var ends = _with(String("X"), shapes)
+                    var at_ends = _with_id(standard, ids)
+                    if own[4].byte_length() > 0:
+                        var upper = rule_build(a.g, own[4], ends, at_ends)[0]
+                        var spread = a.g.mul(scale, upper)
+                        slope = a.g.choose(at_upper, spread, slope)
+                    if own[3].byte_length() > 0:
+                        var lower = rule_build(a.g, own[3], ends, at_ends)[0]
+                        var spread = a.g.mul(scale, lower)
+                        slope = a.g.choose(at_lower, spread, slope)
+                if form == _ISF:
+                    var minus = a.g.number(-1.0)
+                    slope = a.g.mul(minus, slope)
+                var pulled = a.g.mul(a.incoming, slope)
+                var gradient = a.g.choose(masked, zero, pulled)
+                a.give(q_at, gradient)
+            if wanted:
+                worst = _quantile_shapes(a, law, columns, own, shapes, ids, served, asked, shape_at, scale, standard,
+                                         masked, at_lower, at_upper)
+        if for_scale:
+            # (levy_stable at alpha = 1 in S1: raw is X + 2 beta log(scale) / pi, and dR / dscale 2 beta / pi more: the
+            # term the scale adds in the cdf's rule; the number 0 for every other law)
+            var turn = _stable_turn(a.g, law, call.keys, call.values, shapes, ids)
+            var turned = a.g.add(raw, turn)
+            var pulled = a.g.mul(a.incoming, turned)
             var gradient = a.g.choose(masked, zero, pulled)
             a.give(scale_at, gradient)
-        if wanted:
-            worst = _quantile_shapes(a, law, form, columns, shapes, ids, served, asked, shape_at, q, scale, standard, masked)
     else:
-        worst = _summary(a, call, law, form, shapes, ids, asked, shape_at, scale, has_loc, has_scale, loc_at, scale_at,
-                         for_loc, for_scale, extra)
+        worst = _summary(a, call, law, form, shapes, ids, asked, shape_at, scale, has_scale, scale_at, for_scale, wanted,
+                         raw, masked, extra)
     _finish(a.g, a.slots, a.grads, call.in_shapes, call.in_ids, call.out_shape, forward, backward, saved)
     guard = FnGuard()
     if worst >= 0:
@@ -408,28 +481,51 @@ def fn_quantile_programs(rule: Int, call: RuleCall, needs: List[Bool], mut forwa
     return True
 
 
-def _quantile_shapes(mut a: _Args, law: String, form: Int, columns: List[String], shapes: List[String], ids: List[Int],
-                     served: List[Bool], asked: List[Bool], shape_at: List[Int], q: Int, scale: Int, standard: Int,
-                     masked: Int) raises -> Int:
+def _held_inside(mut g: RuleGraph, law: String, shapes: List[String], ids: List[Int], answer: Int, scale: Int, raw: Int,
+                 at_lower: Int, at_upper: Int) raises -> Int:
+    """X, read from the answer as `raw`, inside the law's support: its own ends at q = 0 and 1, elsewhere at least one rounding
+    of the answer (1.2e-7 |R| / scale) from them (module note). `support` is the law's own and costs a few comparisons an element."""
+    var one = g.number(1.0)
+    var none = String("")
+    # (the scale of 1 is given for the laws without a shape: a function node reads at least one array)
+    var low = g.call(String("stats.") + law + ".support", _with(String("scale"), shapes), _with_id(one, ids), none)
+    var parts: List[Int] = [low]
+    var second = RuleNode(_G_PART, parts^)
+    second.ints.append(1)
+    var high = g.put(second^)
+    var over = g.div(answer, scale)
+    var size = g.unary(_OPS_ABS, over)
+    var rounding = g.number(1.1920928955078125e-07)
+    var width = g.mul(rounding, size)
+    var least = g.add(low, width)
+    var most = g.sub(high, width)
+    var below = g.compare(2, raw, least)
+    var raised = g.choose(below, least, raw)
+    var above = g.compare(1, raised, most)
+    var held = g.choose(above, most, raised)
+    var upper = g.choose(at_upper, high, held)
+    return g.choose(at_lower, low, upper)
+
+
+def _quantile_shapes(mut a: _Args, law: String, columns: List[String], own: List[String], shapes: List[String],
+                     ids: List[Int], served: List[Bool], asked: List[Bool], shape_at: List[Int], scale: Int,
+                     standard: Int, masked: Int, at_lower: Int, at_upper: Int) raises -> Int:
     """The gradients of a quantile in the shapes that are asked (module note, d/dshape and THE ENDS); the node that is not 0
-    where one of them does not exist."""
-    var own = _quantile_columns(law)
+    where one of them does not exist. `own`: the law's columns of QUANTILE_RULES."""
     var held = _held(a.g, standard)
     var names = _with(String("X"), shapes)
     var values = _with_id(held, ids)
     var zero = a.g.number(0.0)
-    var one = a.g.number(1.0)
     var minus = a.g.number(-1.0)
-    var at_zero = a.g.compare(0, q, zero)
-    var at_one = a.g.compare(0, q, one)
-    var at_lower = at_zero if form == _PPF else at_one
-    var at_upper = at_one if form == _PPF else at_zero
     # an infinite end: no shape moves it, and none has a derivative there
     var size = a.g.unary(_OPS_ABS, standard)
     var most = a.g.number(3.4028234e38)
     var endless = a.g.compare(1, size, most)
-    var at_end = a.g.add(at_zero, at_one)
-    var worst = a.g.mul(at_end, endless)
+    var at_end = a.g.add(at_lower, at_upper)
+    var infinite = a.g.mul(at_end, endless)
+    # (a q or a shape outside its domain, which a derivative at an end does not show)
+    var unread = _not_number(a.g, a.answer)
+    var worst = a.g.add(infinite, unread)
     var direct = own[0].byte_length() > 0
     var ratios = columns[3].startswith("r:")
     var text = own[0].copy()
@@ -476,32 +572,19 @@ def _quantile_shapes(mut a: _Args, law: String, form: Int, columns: List[String]
 
 
 def _summary(mut a: _Args, call: RuleCall, law: String, form: Int, shapes: List[String], ids: List[Int], asked: List[Bool],
-             shape_at: List[Int], scale: Int, has_loc: Bool, has_scale: Bool, loc_at: Int, scale_at: Int, for_loc: Bool,
-             for_scale: Bool, extra: String) raises -> Int:
-    """The gradients of a mean, variance, deviation or entropy (module note, THE SUMMARIES); the node that is not 0 where one in
-    a shape does not exist, -1 when none is asked."""
+             shape_at: List[Int], scale: Int, has_scale: Bool, scale_at: Int, for_scale: Bool, wanted: Bool, raw: Int,
+             masked: Int, extra: String) raises -> Int:
+    """The gradients of a mean, variance, deviation or entropy in the scale and the shapes (module note, THE SUMMARIES); the
+    node that is not 0 where one in a shape does not exist, -1 when none is asked. `raw`: (the answer - loc) / scale."""
     var zero = a.g.number(0.0)
     var path = String("stats.") + law
-    if for_loc:
-        var moves = a.incoming if form == _MEAN else zero
-        a.give(loc_at, moves)
     var column = String("")
-    var wanted = False
-    for j in range(len(shapes)):  # small-loop(the law's shapes)
-        wanted = wanted or asked[j]
     if wanted:
         column = _summary_column(law, form)
-    # the standard law's mean, where a derivative reads it (a node nothing reads is not written)
-    var mean = -1
-    if form == _MEAN and not has_loc:
-        mean = a.g.div(a.answer, scale)
-    elif len(shapes) > 0:
+    # the standard law's mean: the answer's own, or where a row reads it (a node nothing reads is not written)
+    var mean = raw
+    if form != _MEAN and wanted:
         mean = a.g.call(path + ".mean", shapes, ids, extra)
-    elif form == _MEAN:
-        var key: List[String] = [String("scale")]
-        var one_id: List[Int] = [scale]
-        var spread = a.g.call(path + ".mean", key, one_id, extra)
-        mean = a.g.div(spread, scale)
     # the answer over the scale: a deviation's or half a variance's derivative in it
     var share = a.g.div(a.answer, scale)
     if for_scale:
@@ -516,7 +599,9 @@ def _summary(mut a: _Args, call: RuleCall, law: String, form: Int, shapes: List[
         else:
             var one = a.g.number(1.0)
             d = a.g.div(one, scale)
-        var gradient = a.g.mul(a.incoming, d)
+        # (an infinite mean or variance at a place the loss does not read gives 0, not 0 times infinity)
+        var pulled = a.g.mul(a.incoming, d)
+        var gradient = a.g.choose(masked, zero, pulled)
         a.give(scale_at, gradient)
     if not wanted:
         return -1
