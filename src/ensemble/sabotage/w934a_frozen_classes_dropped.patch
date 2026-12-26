@@ -1,0 +1,13 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -13458,7 +13458,8 @@
+             plan.params = given[].record.words.copy()
+         # audit w934a: the fit's class count, which the completing import of a LinearSVC, a recurrent classifier .. reads (a
+         # state made by name keeps none in its plan: "a fitted LinearSVC state needs its class count")
+-        plan.classes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)[0]
++        # SABOTAGE w934a-frozen-classes-dropped: the copy is made without its class count (host code of both columns)
++        plan.classes = 0
+         var made = member_new(plan)
+         try:
+             meta_fitted_copy_late(plan, given[].state, plan, made.state)

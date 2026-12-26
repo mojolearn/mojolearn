@@ -2700,6 +2700,13 @@ checks/native_tests/core_state_check.mojo	core/sabotage/w931a_held_frozen_unfitt
 # test_a_loaded_prefit_selector_keeps_its_fit FAILS; member case w931a_loaded_prefit_selector_reads_its_threshold too
 # (transform and fit refused as not fitted)
 checks/native_tests/core_state_check.mojo	ensemble/sabotage/w934_adopted_shape_dropped.patch
+# faults-w934a-frozen-classes-dropped: ensemble/ensemble_member.mojo _import copies the estimator given to a FrozenEstimator
+# without its class count (both columns): a fitted LinearSVC is refused. test_a_frozen_classifier_takes_its_class_count FAILS;
+# member case w934a_frozen_linear_svc_saved too, and the verify test identity.w934a.frozen-linear-svc (coverage_sabotage.tsv)
+checks/native_tests/core_state_check.mojo	ensemble/sabotage/w934a_frozen_classes_dropped.patch
+# faults-w934a-internal-words-raised: core/state_copy_words.mojo state_copy_reason hands on the member's internal words (both
+# columns). test_a_fit_that_cannot_be_copied_is_refused_in_the_users_words FAILS
+checks/native_tests/core_state_check.mojo	ensemble/sabotage/w934a_internal_words_raised.patch
 # faults-w784-fitted-copy-names-source: core/member_state_ops.mojo _written_copy leaves a fitted copy its source's nested states
 # (both columns). test_a_fitted_copy_owns_its_kernel FAILS
 checks/native_tests/core_state_check.mojo	core/sabotage/w784_fitted_copy_names_source.patch

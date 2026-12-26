@@ -14173,7 +14173,10 @@ def _set_bag_estimators(slot: _SlotPtr, call: _CallPtr) raises:
         for u in range(len(fresh)):  # driver-loop: over the copies made so far (each freed)
             var free = MemberCall(slot[].plans[u].route, fresh[u])
             member_free(slot[].plans[u], free)
-        raise error^
+        if len(fresh) == 0:
+            raise error^
+        raise Error(state_copy_refusal(name, member_state_find(Int(v.handles[len(fresh) - 1]))[].record.name,
+                                       String(error)))  # audit w934a: the refused copy is the last one begun
     for u in range(count):  # driver-loop: over the members (the old state freed, the copy in its place)
         if slot[].states[u] != 0:
             var old = MemberCall(slot[].plans[u].route, slot[].states[u])
