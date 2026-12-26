@@ -107,7 +107,7 @@ comptime XD_DEV_SELECT_SMALLEST = 56  # i: [a, sel, mask, n, h]
 # Implemented in x_decomp/descriptor_owner_ops.mojo (both images) and
 # x_decomp/descriptor_owner_device.mojo / descriptor_owner_host.mojo.
 # An "out" address is a host word the operation writes (int64 or float64).
-comptime XD_ALS_FIT = 57          # a: [c, x, y, losses(f64), loop ns out(int64; 0: none)] i: [n, m, f, iterations, use_cg, cg_steps, calc_loss] f: [reg]
+comptime XD_ALS_FIT = 57          # a: [c, x, y, losses(f64), loop ns out(int64; 0: none)] i: [n, m, f, iterations, use_cg, cg_steps, calc_loss, c's pool id (-1: a[0])] f: [reg]
 comptime XD_TOPN_DESC = 58        # a: [x, skip (0: none), dst(int32)] i: [m, n]       -> count
 comptime XD_GATHER = 59           # a: [src, idx(int32), dst] i: [count]
 comptime XD_DICT_LEARNING = 60    # a: [x, code, d, errs(f64), ne out(int64)] i: [n, m, nc, algo, max_iter, enc_iter, pos_dict, pos_code, seed, nnz, max_no_imp] f: [alpha, tol] -> ii
@@ -360,7 +360,7 @@ def xd_schema(op: Int) -> Int:
     if op == XD_DEV_SELECT_SMALLEST:
         return 327680  # (0, 5, 0)
     if op == XD_ALS_FIT:
-        return 4295426053  # (5, 7, 1)
+        return 4295491589  # (5, 8, 1)
     if op == XD_TOPN_DESC:
         return 131075  # (3, 2, 0)
     if op == XD_GATHER:

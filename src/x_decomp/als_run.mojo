@@ -59,11 +59,14 @@ def als_fit_run(mut kit: DKit, r: Int, words: AlsFitWords, mut losses: List[Floa
     y = kit.copy_host(y)
     var slots = max(words.iterations, 1)
     var store = List[Float64](length=slots, fill=0.0)
+    # the confidences where they are on the device (scaled there, or lent), else their host words (lane w928)
+    var c_id = kit.matrices[c].device if kit.resident else -1
     var params: List[Int] = [n, m, words.factors, words.iterations, Int(words.use_cg), words.cg_steps,
-                             Int(words.loss)]
+                             Int(words.loss), c_id]
     var reg: List[Float64] = [words.regularization]
     var loop_ns = List[Int](length=1, fill=0)
-    var addresses: List[Int] = [kit.at(c), kit.at(x), kit.at(y), Int(store.unsafe_ptr()), Int(loop_ns.unsafe_ptr())]
+    var c_at = kit.at(c) if c_id < 0 else kit.at(x)  # (an address the device call does not read then)
+    var addresses: List[Int] = [c_at, kit.at(x), kit.at(y), Int(store.unsafe_ptr()), Int(loop_ns.unsafe_ptr())]
     var count = kit.xd(XD_ALS_FIT, addresses, params, reg)
     loop = FitLoop(words.iterations, loop_ns[0], True)
     kit.wrote_host(x)

@@ -32,6 +32,8 @@ def xd_owner_host_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises ->
     if op == XD_ALS_FIT:
         # a[4]: the sweep loop's nanoseconds (`fit_loop_`), 0: not asked
         var loop = FitLoop.empty()
+        if p[7] >= 0:
+            raise Error("x_decomp: the host image has no device pool")
         var count = als_fit_run[HostExec](xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_f64(a[3]), xd_dim(p[0]),
                                      xd_dim(p[1]), xd_dim(p[2]), xd_als_args(p, floats), loop)
         if a[4] != 0:

@@ -269,8 +269,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM  # lane w925: `_rows_bits`
 from core.member_device_io import (
-    MemberHandoffSaved, member_handoff_enter, member_handoff_finite, member_handoff_read_view, member_handoff_route,
-    member_is_handoff, member_word_view,
+    MemberHandoffSaved, member_handoff_enter, member_handoff_finite, member_handoff_route, member_is_handoff,
 )
 from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: `_assigned`
 from core.member_abi import MEMBER_GIL_FREE
@@ -287,7 +286,7 @@ from naive_bayes.nb_route_rows import (
     NB_ROUTE_TAKE_ROWS,
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count, seq_rows_host
+from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count
 from x_decomp.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, NMFBatchRequest, nmf_regularization,
 )
@@ -999,34 +998,6 @@ def _rows(call: _Call, estimator: String) raises -> SeqRows:
     return member_rows_open(call, 0, estimator, String(XDECOMP_STORE_PREFIX))
 
 
-def _partial_rows(call: _Call, estimator: String) raises -> SeqRows:
-    """IncrementalPCA.partial_fit's rows: always host words (lane w76a-route-sweep, 2026-12-14). Its provider reads
-    a host X only (x_decomp/ipca_native_provider.mojo `partial` refuses a pool id), so on the store route a scope
-    never puts X in the pool here: X as given without a row index, else the fold gathered on the host cores
-    (`seq_rows_host`), the words and order `_rows` gives and the refusals `member_rows_open` makes. Off the store
-    route, `_rows` (X as given, `_whole`'s refusals). Once per partial_fit call."""
-    if not seq_rows_route(call[].route):
-        return _rows(call, estimator)
-    if call[].column_index.rows > 0:
-        raise Error("TypeError: an " + estimator + " member reads every column of X (no column index)")
-    var index = call[].row_index
-    var held = SeqRows(seq_rows_count(call), call[].x.cols, call[].x.data, 0)
-    if index.rows == 0:
-        if held.x < 0:
-            # (lane w925a) a hand-off X, whose slot this provider does not read: its words come home once, counted (RUC_HANDOFF)
-            held.gathered = List[Float32](length=max(held.n * held.d, 1), fill=Float32(0))
-            held.x = Int(held.gathered.unsafe_ptr())
-            member_handoff_read_view(call[].route, member_word_view(call[].x.data, held.n, held.d), held.x)
-        return held^
-    if not ((index.dtype == MEMBER_I32 or index.dtype == MEMBER_I64) and index.cols == 1
-            and index.dense_host(index.dtype)):
-        raise Error("TypeError: an " + estimator + " member reads its row index as one host int32 or int64 column")
-    held.x = -1  # not a host address yet: `seq_rows_host` gathers the fold into `held.gathered`
-    var address = seq_rows_host(call, held)
-    held.x = address
-    return held^
-
-
 def _pool_of(rows: SeqRows) -> Int:
     """The pool id `rows` reads, -1 for a host X."""
     return -(rows.x + 1) if rows.x < 0 else -1
@@ -1140,7 +1111,7 @@ def _partial_ipca(slot: _Slot, call: _Call) raises:
         requested = -1 if w[0] < 0.0 else Int(w[0])
         seen = Int(w[1])
         previous_state = Int(w[2])
-    var held = _partial_rows(call, estimator)
+    var held = _rows(call, estimator)  # (lane w928: a pool id too, a lent batch's or a fold's: `ipca_partial_step` x_dev)
     try:
         var rows = held.n
         var cols = call[].x.cols
@@ -4822,9 +4793,10 @@ def _fit_als(slot: _Slot, call: _Call) raises:
     var words = AlsFitWords(slot[].words[1] != 0.0, slot[].words[2], Int(slot[].words[3]), Int(slot[].words[4]),
                             slot[].words[5] != 0.0, Int(slot[].words[6]), Int(slot[].words[7]),
                             slot[].words[8] != 0.0, slot[].words[9])
+    var held = _rows(call, estimator)  # the host's words, or a pool id: a lent user_items (lane w928), a scope's copy
     var kit = _kit(call)
     try:
-        var r = kit.borrow(call[].x.data, n, m)
+        var r = _kit_x(kit, held)
         var losses = List[Float64]()
         var loop = FitLoop.empty()
         var factors = als_fit_run(kit, r, words, losses, loop)
@@ -4846,6 +4818,7 @@ def _fit_als(slot: _Slot, call: _Call) raises:
         slot[].looped = True  # `fit_loop_` (XDECOMP_BLOCK_FIT_LOOP): words 3 and 4
     finally:
         kit.close()
+        seq_rows_close(call, held)
 
 
 def _als_retest(slot: _Slot, k: Int, rows: Int, f: Int, name: String) raises:
@@ -5682,14 +5655,15 @@ def _rows_bits(call: _Call) raises -> Int:
     if call[].state != 0:
         var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         var kind = held[].kind()
+        if kind == XDECOMP_KIND_ALS:  # (lane w928) its fit alone reads through `_rows`; no row index
+            return MEMBER_DEVICE_X_FIT if member_handoff_route(call[].route) else 0
         if not _rows_kind(kind):
             return 0
         if member_handoff_route(call[].route):
             # A HAND-OFF X (lanes w833, w925): every one of these kinds reads X through `_rows` / `_mani_x`, which take the
             # slot into a pool id: the fit of each, the transform (and inverse_transform) of each that has one, the score
             # of FactorAnalysis, LatentDirichletAllocation and MinCovDet, every query of EllipticEnvelope and
-            # BernoulliRBM's score_samples. A partial_fit reads its batch as the fit does (IncrementalPCA's through host
-            # words, `_partial_rows`), under the fit's bit. No kind keeps a caller's fit X (no MEMBER_BORROWS_FIT)
+            # BernoulliRBM's score_samples. A partial_fit reads its batch as the fit does, under the fit's bit. No kind keeps a caller's fit X (no MEMBER_BORROWS_FIT)
             var bits = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT
             if (kind == XDECOMP_KIND_FA or kind == XDECOMP_KIND_LDA or kind == XDECOMP_KIND_ENVELOPE
                     or kind == XDECOMP_KIND_RBM):

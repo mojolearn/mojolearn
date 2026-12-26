@@ -68,9 +68,10 @@ def als_loss_dev(mut k: DKit, C: DMat, X: DMat, Y: DMat, reg: Float64) raises ->
 
 def als_fit_dev_run(
     pc: F32Ptr, px: F32Ptr, py_: F32Ptr, pl: MutPointer[Float64, MutUntrackedOrigin], n: Int, m: Int, nf: Int, a: AlsArgs,
-    mut loop: FitLoop,
+    mut loop: FitLoop, c_id: Int = -1,
 ) raises -> Int:
-    """`als_fit_run` on the resident kit; `loop` receives the sweep loop's
+    """`als_fit_run` on the resident kit; `c_id` >= 0: the confidences are that pool id's words, the caller's and only read
+    (lane w928: they were downloaded for this call to upload again; `pc` is then unread). `loop` receives the sweep loop's
     clock: read after the uploads (and the CG path's transpose) before the
     first sweep, and after ONE synchronization behind the last sweep's last
     launch, before the factors are read back."""
@@ -78,7 +79,11 @@ def als_fit_dev_run(
         raise Error("x_decomp: als shape out of range")
     var cnt = 0
     var k = DKit()
-    var C = k.upload(mat_from(pc, n, m))
+    var C: DMat
+    if c_id >= 0:
+        C = DMat(borrowed_pool=c_id, r=n, c=m)
+    else:
+        C = k.upload(mat_from(pc, n, m))
     var X = k.upload(mat_from(px, n, nf))
     var Y = k.upload(mat_from(py_, m, nf))
     var losses = List[Float64]()
