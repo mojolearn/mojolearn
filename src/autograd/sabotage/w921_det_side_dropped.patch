@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg.mojo b/autograd/function_rules_linalg.mojo
+--- a/autograd/function_rules_linalg.mojo
++++ b/autograd/function_rules_linalg.mojo
+@@ -480,3 +480,3 @@
+     var side = r.backward.sign(turn_det)
+-    var signed = r.backward.mul(g, side)
++    var signed = r.backward.scale(g, Float32(1))  # SABOTAGE w921-det-side-dropped (lane w921): the sign of det(U Vh) is lost
+     var weight = r.backward.reshape(signed, one_each)
