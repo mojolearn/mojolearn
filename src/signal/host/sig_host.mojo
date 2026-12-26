@@ -13,8 +13,9 @@ from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
 from std.memory import bitcast
+from core.signal_lengths import PAD_NONE
 from signal.sig_body import (
-    SigPtr, PAD_NONE, SIG_DETREND_NONE, stft_out_point, csd_point, istft_point, dwt_point, idwt_point, cwt_point,
+    SigPtr, SIG_DETREND_NONE, stft_out_point, csd_point, istft_point, dwt_point, idwt_point, cwt_point,
     cusum_line, fir_point, fir_zf_point, iir_line, sos_line, filtfilt_line, sosfiltfilt_line, upfirdn_point,
     welch_stat_point, welch_seg_point, welch_power_point, gust_line, csd_src_line, welch_median_point,
     idwt_point_periodic, wave_more,

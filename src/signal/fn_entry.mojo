@@ -101,11 +101,13 @@ from signal.window_name import window_named
 from signal.native_abi import SIGNAL_OP_RUN_WORDS
 from signal.dft64 import wavelet_central
 from signal.wavelets import WaveletFilters, wavelet_order, dwt_max_level, CwtTables, cwt_kind, CWT_MAX_PRECISION
-from signal.sig_body import (
+from core.signal_lengths import (
     SIG_EXT_ZERO, SIG_EXT_CONSTANT, SIG_EXT_SYMMETRIC, SIG_EXT_REFLECT, SIG_EXT_PERIODIC, SIG_EXT_ANTISYMMETRIC,
-    PAD_NONE, PAD_ODD, PAD_EVEN, PAD_CONSTANT, PAD_ZEROS, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR,
-    SIG_EXT_PERIODIZATION, dwt_length, idwt_length,
+    PAD_NONE, PAD_ODD, PAD_EVEN, PAD_CONSTANT, PAD_ZEROS, SIG_EXT_PERIODIZATION, dwt_length, idwt_length,
+    sig_output_len, sig_pad_edge, sig_resample_identity, sig_seg_nperseg, sig_seg_finish, sig_stft_geometry,
+    sig_istft_lengths, sig_gcd,
 )
+from signal.sig_body import SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR
 from signal.sig_plan import (
     SIG_WORDS, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
     SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CWT, SIG_OP_CUSUM, SIG_OP_BOCPD,
@@ -137,11 +139,7 @@ from signal.more_cells import MC_COHERENCE
 from signal.device.sig_device import sig_climbs_device  # lane w910
 from signal.samples_run import SampleTables, samples_run, samples_words, wide_words
 from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
-from signal.sig_decide import (
-    sig_output_len, sig_pad_edge, sig_sos_ntaps, sig_resample_identity, sig_resample_plan, sig_seg_nperseg,
-    sig_seg_finish, sig_stft_geometry, sig_istft_lengths, sig_istft_n_out,
-    sig_firwin_cut, sig_cwt_plan, sig_gcd,
-)
+from signal.sig_decide import sig_sos_ntaps, sig_resample_plan, sig_istft_n_out, sig_firwin_cut, sig_cwt_plan
 
 comptime SIGNAL_FN_ABI = "mojolearn.signal.functions.v1"
 #: ONE ENTRY, TWO MODULES (lane w530-t15): operations 32-34 are SciPy's scipy.integrate.trapezoid,

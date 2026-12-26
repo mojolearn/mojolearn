@@ -87,7 +87,6 @@ from optimize.device import _opt_ctx, opt_bounds_disordered, opt_input_count, op
 # lane w922: the arrays that lie on the device
 from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, device_view, lent_home, lent_marks
 from core.device_write import on_device
-from core.function_digest import DIGEST_LEAVES_DEVICE_FIELDS  # (a digest_ over a field that stays on the device is not made)
 from core.member_dtypes import member_dtype_bytes
 from optimize.lent_parts import I_DTYPE, LentParts, opt_bound_words
 from optimize.row_answers import opt_wide_row
@@ -2429,7 +2428,8 @@ def _lsa(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
 def optimize_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
     """ONE public optimize function (an OPT_DOOR_* code) over the request's words (module note); its RESULT handle
     into `result`."""
-    comptime assert DIGEST_LEAVES_DEVICE_FIELDS, "core/function_digest.mojo hashes no field that stays on the device"
+    # (a digest_ over a field that stays on the device is not made: core/function_digest.mojo `digest_reads_device`,
+    # the form the node join gave lane w922's need; the compile-time word this line asserted was never written)
     var a = f5_ints(aa)
     var q = f5_ints(pp)
     var f = f5_floats(ff)

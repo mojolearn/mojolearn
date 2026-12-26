@@ -26,7 +26,8 @@ from core.host_predict_threads import host_predict_chunk
 from core.d64_words import dw
 from checks.numerics import identical_mul64
 from survival.common import tasks_for
-from signal.sig_body import SigPtr, sosfiltfilt_line, PAD_ODD
+from signal.sig_body import SigPtr, sosfiltfilt_line
+from core.signal_lengths import PAD_ODD
 from signal.design import iir_design, zpk2sos, sosfilt_zi_design, BT_BANDPASS, FT_BUTTER
 from signal.sig_decide import sig_sos_ntaps
 from ecg.qrs_body import (

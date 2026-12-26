@@ -91,7 +91,8 @@ in order (`sig_run_host_words` / `sig_run_device_words`), a driver loop over the
 """
 from std.memory import bitcast
 from checks.numerics import identical_mul64
-from signal.sig_body import PAD_NONE, PAD_CONSTANT, SIG_DETREND_NONE, SIG_DETREND_LINEAR
+from signal.sig_body import SIG_DETREND_NONE, SIG_DETREND_LINEAR
+from core.signal_lengths import PAD_NONE, PAD_CONSTANT
 from signal.window_units import WindowPtr
 
 comptime SIG_OP_FIR = 1

@@ -53,14 +53,15 @@ from signal.sig_plan import (
     sig_program_read, SIG_WORDS, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT,
     SIG_OP_UPFIRDN, SIG_OP_WELCH, SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_STFT_COMPLEX, SIG_STFT_PSD,
 )
-from signal.sig_body import PAD_ODD, PAD_ZEROS, PAD_NONE, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR
+from signal.sig_body import SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR
+from core.signal_lengths import PAD_ODD, PAD_ZEROS, PAD_NONE
 from signal.host.sig_host import sig_run_host
 from signal.table_windows import TW_KAISER_DERIVED, table_window
 from signal.dft64 import wavelet_central
 from signal.wavelets import WaveletFilters, daubechies_rec_lo, CwtTables, CWT_MORL, CWT_MEXH, CWT_PRECISION
 from signal.changepoint import lgamma64, pelt_run, bocpd_run
 from signal.sig_plan import SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CUSUM
-from signal.sig_body import SIG_EXT_ZERO, SIG_EXT_SYMMETRIC, SIG_EXT_PERIODIC, SIG_EXT_REFLECT, SIG_EXT_ANTISYMMETRIC
+from core.signal_lengths import SIG_EXT_ZERO, SIG_EXT_SYMMETRIC, SIG_EXT_PERIODIC, SIG_EXT_REFLECT, SIG_EXT_ANTISYMMETRIC
 from signal.sig_math import sqrt64
 from signal.device.sig_device import sig_run_device
 from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
