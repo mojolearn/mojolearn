@@ -1,0 +1,12 @@
+diff --git a/preprocessing/scaler_member.mojo b/preprocessing/scaler_member.mojo
+--- a/preprocessing/scaler_member.mojo
++++ b/preprocessing/scaler_member.mojo
+@@ -533,7 +533,7 @@
+             var count = n
+             if batch != 0:
+                 at = Int(_Slot(unsafe_from_address=_STORE.lookup(batch))[].stats.unsafe_ptr())  # data_min_, data_max_
+-                count = 2
++                count = 1  # SABOTAGE w925a-batch-maximum-lost (lane w925a): a hand-off batch's maxima are not merged
+             var rows = scaler_minmax_partial_fit_run(calls, old, old + d, d, _F32P(unsafe_from_address=at), count,
+                                                      call[].x.cols, lower, upper)
+             unsafe_memcpy(dest=slot[].stats.unsafe_ptr(), src=rows.unsafe_ptr(), count=5 * d)

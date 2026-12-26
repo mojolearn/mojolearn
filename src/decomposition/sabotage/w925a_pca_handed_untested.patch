@@ -1,0 +1,11 @@
+diff --git a/decomposition/decomposition_member.mojo b/decomposition/decomposition_member.mojo
+--- a/decomposition/decomposition_member.mojo
++++ b/decomposition/decomposition_member.mojo
+@@ -1370,6 +1370,6 @@
+     if (call[].flags & MEMBER_X_FINITE) == 0 and call[].state != 0:
+         var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+-        if operation != MEMBER_OP_TRANSFORM or (slot[].kind() == DECOMP_KIND_PCA and slot[].words[5] != 0.0):
++        if operation == MEMBER_OP_FIT or (slot[].kind() == DECOMP_KIND_PCA and slot[].words[5] != 0.0):  # SABOTAGE w925a-pca-handed-untested (lane w925a): a hand-off X's scores are not tested
+             if not member_handoff_finite(call[].route, call[].x):
+                 raise Error(admitted_finite_wording(_name(slot), "X"))
+             call[].flags = (call[].flags | MEMBER_X_FINITE) & ~MEMBER_X_UNTESTED
