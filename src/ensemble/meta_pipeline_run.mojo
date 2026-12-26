@@ -67,7 +67,7 @@ from core.member_abi import (
 )
 from core.member_abi import member_said_sparse, MEMBER_OUTPUTS_SPARSE
 from core.member_chain import (
-    MemberChain, member_chain_resolve, member_chain_on_device, member_step_through, member_step_no_column,
+    MemberChain, member_chain_resolve, member_chain_on_device, member_step_block, member_step_through, member_step_no_column,
     member_step_notices, member_steps_free,
 )
 from core.member_convert import member_convert
@@ -497,9 +497,22 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
         _ = len(codes)  # read by the metric above
         return value
     # n x t predictions (was n x 1 whatever y's width: a multi-output final wrote past the block)
-    var pred = List[Float32](length=max(n * t, 1), fill=Float32(0.0))
-    predict.dst = MemberMatrix(Int(pred.unsafe_ptr()), n, t, MEMBER_F32)
-    _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
+    # in the dtype the member says (lane w904a: a VotingRegressor, BaggingRegressor or StackingRegressor writes float64
+    # and refused the float32 block, so a Pipeline that ends in one had no score), rounded once to float32, as the core
+    # scores the class itself (`_score_composed`). One OUTPUTS question per score call, as there; a member that does not
+    # answer it predicts float32 or refuses in its own words. A float32 member writes into `pred`: no copy
+    var dtype = MEMBER_F32
+    try:
+        var asked = member_call_of(plan, state)
+        asked.x.cols = x.cols
+        asked.y.cols = t
+        _ = member_outputs_of(plan, asked, MEMBER_OP_PREDICT)
+        if asked.out_dtype != MEMBER_DTYPE_UNSAID:
+            dtype = asked.out_dtype
+    except:
+        pass
+    var pred = List[Float32]()
+    member_step_block(plan, predict, MEMBER_OP_PREDICT, n, t, dtype, pred)
     var r2: Float64
     if weighted or t > 1 or not _scores_r2_alone(plan):
         # one body for weights, several targets and every estimator whose own score it is (ensemble/meta_ttr_run.mojo
