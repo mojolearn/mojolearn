@@ -12770,6 +12770,11 @@ def _outputs(call: _CallPtr) raises:
         if slot[].fitted:
             _outputs_rfe_fitted(call, slot)
         else:
+            if slot[].adopts == META_ADOPTS_SELECT and slot[].prefit_refusal.byte_length() > 0:
+                # lanes w935, w933a: scikit-learn's mask raises these words at transform and at fit alike; the width a
+                # caller asks first is refused in them too, not in the sizing's own ("known after its fit"), which no fit
+                # of such a selector can answer
+                raise Error(slot[].prefit_refusal.copy())
             _outputs_rfe(call, slot[].base_plans[0], slot[].words,
                          call[].classes if slot[].kind == META_RFE_CLASSIFIER else 0)
         return
