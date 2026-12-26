@@ -22,11 +22,11 @@ raw state export (export_raw(rank=0): the session opened, no admission pass) has
 
 `parallel_training.ordered_sum_gradients(parts, *, device)` (lane old-python-core r2 F2; bindings/mojolearn/
 parallel_training.py:209) is the door's `neural_ordered_sum_on` (bindings/parallel_mlp_native_door.mojo :176-268) in
-its order and words: every shard copied ONCE into one [shards, count] float32 block, then the ordered left fold of the
-same per-element step (`ordered_fold_step`): on the CPU column core/ordered_gradient_sum_host.mojo
-`ordered_gradient_sum_cpu` (its finite scans and fold, unchanged); on a GPU column the same sequence with the fold on
-the device (`ordered_fold_f32_device_run`, the GPU body the folds above use; the old GPU path's samba `accumulate`
-pair fold is the same recurrence, so the same bits on every column). It lives in this table because it is the same
+its order and words: the ordered left fold of the same per-element step (`ordered_fold_step`). CPU column: every shard
+copied ONCE into one [shards, count] float32 block, then training/ordered_gradient_sum_host.mojo
+`ordered_gradient_sum_cpu` (its finite scans and fold). GPU column: training/ordered_sum_device.mojo, the same scans and
+the folds' one kernel over the words on the device, no block on the host; the same recurrence, so the same bits on every
+column. It lives in this table because it is the same
 fold body as ordered_fold (one entry, no second row).
 
 THE OPERATIONS (the operation word): CV_FN_ORDERED_FOLD 0, CV_FN_STATE_HASH 2 (int 0:

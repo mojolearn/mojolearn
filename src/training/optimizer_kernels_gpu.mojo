@@ -11,7 +11,7 @@ from training.optimizer_public import (
     public_step, public_io, public_clip, public_clip_device, public_accumulate, public_accumulate_lent, resident_download,
     resident_upload, resident_open, resident_close,
 )
-from core.lent_io import is_lent_word
+from core.device_lent import is_lent_word
 from core.science_ctx_slots import TRAINING_CTX_SLOT
 
 comptime _NEURAL_CTX = TRAINING_CTX_SLOT
@@ -85,8 +85,11 @@ struct GpuOptKernels(OptKernels):
     @staticmethod
     def accumulate(in_addrs: List[Int], nbytes: List[Int], out_addrs: List[Int], a_count: Int, tokens: Int) raises -> Int:
         var ctx = neural_ctx[_NEURAL_CTX]()
-        if len(out_addrs) > 0 and is_lent_word(out_addrs[0]):  # (lane w923) a tensor was lent on the device
-            return public_accumulate_lent(ctx, in_addrs, nbytes, out_addrs, a_count, tokens)
+        for k in range(len(out_addrs)):  # small-loop(to the first tensor that holds an element: the first one)
+            if nbytes[k] > 0:
+                if is_lent_word(out_addrs[k]):  # (lane w923) a tensor was lent on the device: every answer stays there
+                    return public_accumulate_lent(ctx, in_addrs, nbytes, out_addrs, a_count, tokens)
+                break
         return public_accumulate(ctx, in_addrs, nbytes, out_addrs, a_count, tokens)
 
     @staticmethod

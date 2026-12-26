@@ -35,16 +35,13 @@ from std.memory import bitcast, stack_allocation
 
 from core.device_fold import device_sum_f32_fixed
 from core.device_work_lock import DeviceWorkHold, device_work_entry
-from core.lent_io import lent_in, lent_out, lent_land
+from core.device_lent import handed_answer, handed_land, handed_words
 from core.neural_context import neural_ctx
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.science_ctx_slots import TRAINING_CTX_SLOT
 
-#: the training primitives' context name (training/native_primitive_dispatch.mojo PRIMITIVE_CONTEXT, restated here so
-#: the CPU library's import of this module pulls in no device-only training module): the same process context
-comptime _CEW_CONTEXT = "MojolearnNeuralTrainingContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNeuralTrainingContextFastV3"
+#: the training primitives' process context (training/native_primitive_dispatch.mojo PRIMITIVE_CONTEXT): the session's
+comptime _CEW_CONTEXT = TRAINING_CTX_SLOT
 comptime CEW_TPB = 256
-comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
-comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
 def ce_weighted_row_kernel(
@@ -192,11 +189,11 @@ def ce_weighted_fast(
     var ctx = neural_ctx[_CEW_CONTEXT]()
     var n = rows * vocab
     # (lane w923) every array is a host address, copied, or a hand-off word, read or written where it lies
-    # (core/lent_io.mojo)
-    var dx = lent_in(ctx, _F32P(unsafe_from_address=logits_addr), n)
-    var dt = lent_in(ctx, _I32P(unsafe_from_address=targets_addr), rows)
-    var dw = lent_in(ctx, _F32P(unsafe_from_address=weight_addr), vocab)
-    var loss_rows = lent_out(ctx, _F32P(unsafe_from_address=rows_out), rows)
+    # (core/device_lent.mojo)
+    var dx = handed_words[DType.float32](ctx, logits_addr, n)
+    var dt = handed_words[DType.int32](ctx, targets_addr, rows)
+    var dw = handed_words[DType.float32](ctx, weight_addr, vocab)
+    var loss_rows = handed_answer[DType.float32](ctx, rows_out, rows)
     var w_rows = ctx.enqueue_create_buffer[DType.float32](rows)
     var lse = ctx.enqueue_create_buffer[DType.float32](rows)
     var status = ctx.enqueue_create_buffer[DType.int32](1)
@@ -217,7 +214,7 @@ def ce_weighted_fast(
     var result = Float32(0.0)
     var denom = Float32(1.0)
     if reduction == 0:
-        lent_land(ctx, _F32P(unsafe_from_address=rows_out), loss_rows)
+        handed_land(ctx, loss_rows, rows_out, rows)
     else:
         var total = device_sum_f32_fixed(ctx, loss_rows, rows)
         if reduction == 2:
@@ -226,14 +223,14 @@ def ce_weighted_fast(
         else:
             result = total
     if want_grad:
-        var dg = lent_out(ctx, _F32P(unsafe_from_address=grad_out), n)
+        var dg = handed_answer[DType.float32](ctx, grad_out, n)
         var scale = Float32(1.0) / denom if reduction == 2 else Float32(1.0)
         ctx.enqueue_function[ce_weighted_grad_kernel](
             dx.unsafe_ptr(), dt.unsafe_ptr(), dw.unsafe_ptr(), lse.unsafe_ptr(), dg.unsafe_ptr(),
             Int32(rows), Int32(vocab), Int32(ignore), eps, wsum, scale,
             grid_dim=(max((n + CEW_TPB - 1) // CEW_TPB, 1), 1, 1), block_dim=(CEW_TPB, 1, 1),
         )
-        lent_land(ctx, _F32P(unsafe_from_address=grad_out), dg)
+        handed_land(ctx, dg, grad_out, n)
         ctx.synchronize()
         _ = dg^
     ctx.synchronize()

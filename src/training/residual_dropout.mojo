@@ -8,7 +8,7 @@ inside this operation. No model behavior is redirected. Source only, unverified.
 from max.gpu import block_idx,block_dim,thread_idx
 from max.gpu.host import DeviceBuffer,DeviceContext
 from core.device_scan import device_first_nonfinite
-from core.lent_io import lent_in,lent_out,lent_land
+from core.device_lent import handed_answer,handed_land,handed_words
 from checks.numerics import ftz
 from training.residual_dropout_contract import nn_dropout_cell,residual_dropout_admit
 # TOMBSTONE: MOJOLEARN_NN58_ACCUMULATE_STATUS (opt-in accumulate-with-status kernel, no A/B recorded), MOJOLEARN_NN59_DROPOUT_RESIDUAL (opt-in fused residual-dropout kernels, no A/B recorded) and the MOJOLEARN_IDN_ALL_OFF term deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at f75eb67b37.
@@ -82,16 +82,18 @@ def residual_dropout_device[BACKWARD: Bool](ctx: DeviceContext,
     if n==0:
         return 0
     # (lane w923) each array is a host address, copied, or a hand-off word, read or written where it lies
-    # (core/lent_io.mojo)
-    var output = lent_out(ctx,first,n)
-    var dside = lent_out(ctx,second,n) if BACKWARD else ctx.enqueue_create_buffer[DType.float32](1)
-    var input = lent_in(ctx,x,n)
-    var side = ctx.enqueue_create_buffer[DType.float32](1) if BACKWARD else lent_in(ctx,residual,n)
+    # (core/device_lent.mojo)
+    var output = handed_answer[DType.float32](ctx,Int(first),n)
+    var dside = handed_answer[DType.float32](ctx,Int(second),n) if BACKWARD else ctx.enqueue_create_buffer[
+        DType.float32](1)
+    var input = handed_words[DType.float32](ctx,Int(x),n)
+    var side = ctx.enqueue_create_buffer[DType.float32](1) if BACKWARD else handed_words[DType.float32](
+        ctx,Int(residual),n)
     try:
         residual_dropout_into[BACKWARD](ctx,output,dside,input,side,n,offset,p,scale,seed_lo,seed_hi,stream)
-        lent_land(ctx,first,output)
+        handed_land(ctx,output,Int(first),n)
         comptime if BACKWARD:
-            lent_land(ctx,second,dside)
+            handed_land(ctx,dside,Int(second),n)
         ctx.synchronize()
     except error:
         ctx.synchronize()

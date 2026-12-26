@@ -16,7 +16,7 @@ struct ResidualDropoutArgs(Copyable,Movable):
 
 def _residual_overlap(a: Int,b: Int,n: Int) -> Bool:
     if a<0 or b<0:
-        return a==b  # (lane w923) a hand-off word (core/lent_io.mojo) names an array, not a span
+        return a==b  # (lane w923) a hand-off word (core/fold_x_word.mojo) names an array, not a span
     return a<b+4*n and b<a+4*n
 
 

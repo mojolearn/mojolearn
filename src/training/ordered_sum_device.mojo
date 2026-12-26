@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """parallel_training.ordered_sum_gradients AND cross_vendor.ordered_fold ON THE DEVICE (lane w923, 2026-12-25). Every
 tensor is a host address, uploaded, or a hand-off word (core/fold_x_word.mojo), copied on the device; every answer the
-same (core/lent_io.mojo).
+same (core/device_lent.mojo). The context is the training functions' own (core/science_ctx_slots.mojo TRAINING_CTX_SLOT), the
+session's: the core's slot, which these runs first took, is not on the session's queue (core/session_queue.mojo).
 
 What the ordered sum's GPU column did before: every shard copied into one [shards, count] block on the host, that block and
 the running total read by a host pass for a value that is not finite, and two folds, each with its own upload, download and
@@ -12,16 +13,20 @@ the last shard scanned, the running total scanned, the last shard folded. Per el
 the old ones, so the bits are too; the refusals name the index they named (training/ordered_gradient_sum_host.mojo). State:
 none."""
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.core_devctx_slot import CORE_DEVCTX_SLOT
+from core.device_lent import handed_answer, handed_land
 from core.device_scan import device_first_nonfinite
 from core.fold_x_device import fold_x_fill
 from core.hotpath_device import (
     HPD_FOLD_STAGE, HPD_TPB, _blocks, _ordered_fold_kernel, device_ordered_fold_f32,
 )
-from core.lent_io import is_lent_word, lent_land, lent_out
 from core.neural_context import process_ctx
+from core.science_ctx_slots import TRAINING_CTX_SLOT
+from core.session_queue import on_session_queue
 
-comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+
+def _ordered_ctx() raises -> DeviceContext:
+    comptime assert on_session_queue(TRAINING_CTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
+    return process_ctx[TRAINING_CTX_SLOT]()
 
 
 def _refuse(ctx: DeviceContext, mut words: DeviceBuffer[DType.float32], n: Int, before: Int, count: Int,
@@ -52,7 +57,7 @@ def _shard(ctx: DeviceContext, dst: DeviceBuffer[DType.float32], at: Int, items:
 def ordered_sum_device(items: List[Int], counts: List[Int], shards: Int, count: Int, outs: List[Int]) raises:
     """The ordered sum over `shards` shards of the tensors at `items` (shard after shard, `counts` elements each, `count` in
     all) into `outs`, one address word a tensor. `shards` 1: the tensors' copies. Waits."""
-    var ctx = process_ctx[CORE_DEVCTX_SLOT]()
+    var ctx = _ordered_ctx()
     var total = ctx.enqueue_create_buffer[DType.float32](max(count, 1))
     _shard(ctx, total, 0, items, counts, 0)
     if shards > 1 and count > 0:
@@ -84,13 +89,7 @@ def ordered_sum_device(items: List[Int], counts: List[Int], shards: Int, count: 
     for j in range(len(counts)):  # driver-loop: over the owned folded output tensors
         if counts[j] > 0:
             var part = total.create_sub_buffer[DType.float32](at, counts[j])
-            var dst = _F32P(unsafe_from_address=outs[j])
-            if is_lent_word(outs[j]):
-                var there = lent_out(ctx, dst, counts[j])
-                ctx.enqueue_copy(dst_buf=there, src_buf=part)
-                _ = there^
-            else:
-                lent_land(ctx, dst, part)
+            handed_land[DType.float32, True](ctx, part, outs[j], counts[j])
             _ = part^
         at += counts[j]
     ctx.synchronize()
@@ -100,10 +99,10 @@ def ordered_sum_device(items: List[Int], counts: List[Int], shards: Int, count: 
 def ordered_fold_lent(total: Int, first: Int, table: Int, shards: Int, n: Int) raises:
     """ordered_fold where an array was lent: the prefix (or the first gradient) at `first` into the answer's device words
     `total`, then the fold of the `shards` buffers of `table` over them. Waits."""
-    var ctx = process_ctx[CORE_DEVCTX_SLOT]()
-    var there = lent_out(ctx, _F32P(unsafe_from_address=total), n)
+    var ctx = _ordered_ctx()
+    var there = handed_answer[DType.float32](ctx, total, n)
     fold_x_fill(ctx, there, first, n)
     if shards > 0:
-        device_ordered_fold_f32(ctx, total, table, shards, n)
+        device_ordered_fold_f32[True](ctx, total, table, shards, n)
     ctx.synchronize()
     _ = there^

@@ -43,7 +43,7 @@ def _native_primitive_operation_body(op: Int, a: List[Int], p: List[Int], f: Lis
         # TOMBSTONE: MOJOLEARN_IDN_CHUNKED_LM_HEAD_V2 (opt-in chunked head, never measured) deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at 2ea7c618fc.
         # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHUNKED_LM_HEAD_V2.patch
         return 0
-    # (lane w923) the layer operations read a session's tensor where it lies (core/lent_io.mojo): one queue
+    # (lane w923) the layer operations read a session's tensor where it lies (core/device_lent.mojo): one queue
     comptime assert on_session_queue(PRIMITIVE_CONTEXT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
     var ctx = neural_ctx[PRIMITIVE_CONTEXT]()
     if op >= 12:

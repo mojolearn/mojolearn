@@ -6,7 +6,7 @@ answered, on the session's queue, by one launch with one thread a label. The wor
 one flag; the caller words the refusal from the labels brought home, on that refused call only. State: none."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
-from core.device_lent import device_view
+from core.device_lent import answer_words, device_view
 from core.session_context import sequence_ctx
 
 comptime _TPB = 256
@@ -38,8 +38,7 @@ def one_hot_device[D: DType](labels: Int, count: Int, spatial: Int, classes: Int
     var bad = ctx.enqueue_create_buffer[DType.int32](1)
     ctx.enqueue_memset(bad, Int32(0))
     var source = device_view[D](ctx, labels, count)
-    var unused = ctx.enqueue_create_buffer[DType.float32](1)  # the kernel's dst where there is no class
-    var into = device_view[DType.float32](ctx, dst, count * classes) if dst != 0 else unused
+    var into = answer_words[DType.float32](ctx, dst, count * classes, True)  # (a word never written where there is no class)
     ctx.enqueue_function[one_hot_kernel[D]](
         source.unsafe_ptr(), into.unsafe_ptr(), bad.unsafe_ptr(), Int64(count), Int64(spatial), Int64(classes),
         grid_dim=(count + _TPB - 1) // _TPB, block_dim=_TPB,
@@ -50,16 +49,4 @@ def one_hot_device[D: DType](labels: Int, count: Int, spatial: Int, classes: Int
     _ = bad^  # the launch's buffers and views: named after the wait
     _ = source^
     _ = into^
-    _ = unused^
     return home[0] == Int32(0)
-
-
-def labels_home[D: DType](labels: Int, count: Int) raises -> List[Scalar[D]]:
-    """The labels brought to the host, for the words of a refusal. Waits."""
-    var home = List[Scalar[D]](unsafe_uninit_length=max(count, 1))
-    var ctx = sequence_ctx()
-    var source = device_view[D](ctx, labels, count)
-    ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=source)
-    ctx.synchronize()
-    _ = source^
-    return home^

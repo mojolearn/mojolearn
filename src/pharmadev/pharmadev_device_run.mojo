@@ -5,11 +5,8 @@
 launch runs every unit (one thread per subject; pharmadev/kernels.mojo), the results come back in one synchronize.
 No host step between upload and download."""
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.lent_io import is_lent_word, lent_in, lent_out, lent_land, lent_wide  # lane w923
+from core.device_lent import handed_answer, handed_land, handed_words, lent_words
 from core.session_context import sequence_ctx
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from pkpd.bodies import FPtr, IPtr
 from pkpd.pkpd_dispatch import pk_word, pk_real, pk_fptr, pk_iptr
 from pharmadev.codes import PD_NCA_WORDS, PD_NCA_INTS, PD_DRC_STATS, PD_DRC_INTS
@@ -33,50 +30,20 @@ def _grid(units: Int) -> Int:
     return (units + _TPB - 1) // _TPB if units > 0 else 1
 
 
-struct _PharmadevContext(Defaultable, Movable):
-    """ONE process-lifetime DeviceContext for every pharmadev entry (the pkpd `_PkpdContext` pattern: a context per
-    call tore down while buffers lived; on Metal it exhausts the command queues). One slot per numeric tier."""
-    var ctx: Optional[DeviceContext]
-    var ctx_lock: List[Int64]
-
-    def __init__(out self):
-        self.ctx = Optional[DeviceContext]()
-        # word 1: the published word (core/shared_slot.mojo THE PUBLISHED WORD; a layout extension, lane concurrency)
-        self.ctx_lock = List[Int64](length=SHARED_SLOT_PUBLISHED + 1, fill=Int64(0))
-
-
-comptime _CTX_NAME = "MojolearnPharmadevContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnPharmadevContextFastV1"
-comptime PHARMADEV_CONTEXT = SharedSlot[_PharmadevContext, _CTX_NAME, 1]
-
-
 def pharmadev_ctx() raises -> DeviceContext:
-    var slot = PHARMADEV_CONTEXT.get_or_create_ptr()
-    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].ctx_lock.unsafe_ptr())
-    # lane concurrency: lock-free after the first creation (was the slot's spin lock on every call)
-    if shared_slot_published(word, len(slot[].ctx_lock)):
-        return slot[].ctx.value().copy()
-    shared_slot_lock(word)
-    try:
-        if not slot[].ctx:
-            slot[].ctx = sequence_ctx()  # a copy of the session's one context: its tensors are read on their queue
-        shared_slot_publish(word, len(slot[].ctx_lock))
-        return slot[].ctx.value().copy()
-    finally:
-        shared_slot_unlock(word)
+    """The family's one process-lifetime context: the session's own (core/session_context.mojo), whose tensors these runs
+    read where they lie. (Lane w923a: the family's second slot, which held a copy of it, is deleted: the same published
+    read and one copy a call.)"""
+    return sequence_ctx()
 
 
 def _up_f(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
-    """An input of `count` words: uploaded, or a lent array's own (core/lent_io.mojo; lane w923)."""
-    if count > 0:
-        return lent_in(ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address), count)
-    return ctx.enqueue_create_buffer[DType.float32](1)
+    """An input of `count` words: uploaded, or a lent array's own (core/device_lent.mojo; lane w923)."""
+    return handed_words[DType.float32](ctx, address, count)
 
 
 def _up_i(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.int32]:
-    var buf = ctx.enqueue_create_buffer[DType.int32](count if count > 0 else 1)
-    if count > 0:
-        ctx.enqueue_copy(dst_buf=buf, src_ptr=pk_iptr(address))
-    return buf^
+    return lent_words[DType.int32](ctx, address, count, False)
 
 
 def pd_nca_device(aa: Int, pp: Int, ff: Int) raises:
@@ -124,10 +91,8 @@ def pd_drc_device(aa: Int, pp: Int, ff: Int) raises:
     var d_off = _up_i(ctx, pk_word(aa, 3), curves + 1)
     var d_start = _up_f(ctx, pk_word(aa, 4), curves * p if has_start else 0)
     var d_ws = ctx.enqueue_create_buffer[DType.float32](pd_drc_ws_words(rows, curves, p))
-    var params_at = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=pk_word(aa, 5))
-    var se_at = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=pk_word(aa, 6))
-    var d_params = lent_out(ctx, params_at, curves * p)
-    var d_se = lent_out(ctx, se_at, curves * p)
+    var d_params = handed_answer[DType.float32](ctx, pk_word(aa, 5), curves * p)
+    var d_se = handed_answer[DType.float32](ctx, pk_word(aa, 6), curves * p)
     var d_stats = ctx.enqueue_create_buffer[DType.float32](PD_DRC_STATS * curves)
     var d_ist = ctx.enqueue_create_buffer[DType.int32](PD_DRC_INTS * curves)
     ctx.enqueue_function[pd_drc_kernel](
@@ -136,8 +101,8 @@ def pd_drc_device(aa: Int, pp: Int, ff: Int) raises:
         Int32(curves), Int32(model), Int32(p), Int32(pk_word(pp, 4)), Int32(1 if has_w else 0),
         Int32(1 if has_start else 0), Float32(pk_real(ff, 0)), grid_dim=_grid(curves), block_dim=_TPB,
     )
-    lent_land(ctx, params_at, d_params)
-    lent_land(ctx, se_at, d_se)
+    handed_land(ctx, d_params, pk_word(aa, 5), curves * p)
+    handed_land(ctx, d_se, pk_word(aa, 6), curves * p)
     ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 7)), src_buf=d_stats)
     ctx.enqueue_copy(dst_ptr=pk_iptr(pk_word(aa, 8)), src_buf=d_ist)
     ctx.synchronize()
@@ -198,12 +163,7 @@ def _pbpk_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
 
 def _up_w(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
     """`count` float64 values at `address` as their IEEE words: uploaded, or a lent array's own."""
-    if count > 0 and is_lent_word(address):
-        return lent_wide(ctx, address, count)
-    var buf = ctx.enqueue_create_buffer[DType.uint64](count if count > 0 else 1)
-    if count > 0:
-        ctx.enqueue_copy(dst_buf=buf, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address))
-    return buf^
+    return handed_words[DType.uint64](ctx, address, count)
 
 
 def pd_be_device(aa: Int, pp: Int, ff: Int) raises:

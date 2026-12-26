@@ -47,7 +47,7 @@ from core.soft_f64 import (
 from core.device_fold import device_exclusive_scan_total_from, scan_total_blocks
 from core.device_zero import enqueue_fill
 from core.fold_x_device import fold_x_fill
-from core.lent_io import lent_in, lent_land  # lane w923
+from core.device_lent import handed_land, handed_words
 from core.fast_radix_sort import (
     fast_radix_sort_pairs_u32,
     frs_counts_len,
@@ -615,27 +615,32 @@ def _ordered_fold_kernel(dst: _F32, stage: _F32, shards_: Int32, n_: Int32):
         dst.unsafe_store(i, acc)
 
 
-def device_ordered_fold_f32(ctx: DeviceContext, dst_addr: Int, table_addr: Int, shards: Int, n: Int) raises:
+def device_ordered_fold_f32[LENT: Bool = False](
+    ctx: DeviceContext, dst_addr: Int, table_addr: Int, shards: Int, n: Int,
+) raises:
     """`ordered_fold_f32` (`n >= 1`, `shards >= 1`): `table` is an Int64
-    array of the shard buffers' host addresses, in logical order. (lane w923)
-    A shard or `dst_addr` may be a hand-off word: it is read, and `dst` folded,
-    where it lies (core/lent_io.mojo)."""
+    array of the shard buffers' host addresses, in logical order. LENT (lane
+    w923): `dst_addr` is a hand-off word, folded where it lies, and a shard
+    may be one (core/device_lent.mojo); a call of host arrays compiles none
+    of it."""
     var tp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table_addr)
     var group = max(1, min(shards, HPD_FOLD_STAGE // n))
-    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_addr)
-    var d_d = lent_in(ctx, dst, n)
+    var d_d = handed_words[DType.float32](ctx, dst_addr, n)
     var d_s = ctx.enqueue_create_buffer[DType.float32](group * n)
     var first = 0
     while first < shards:  # driver-loop: over groups of shards in logical order (one launch each)
         var count = min(group, shards - first)
         for j in range(count):  # driver-loop: one upload per shard buffer of this group
             var part = d_s.create_sub_buffer[DType.float32](j * n, n)
-            fold_x_fill(ctx, part, Int(tp.unsafe_load(first + j)), n)
+            comptime if LENT:
+                fold_x_fill(ctx, part, Int(tp.unsafe_load(first + j)), n)
+            else:
+                ctx.enqueue_copy(dst_buf=part, src_ptr=_F32(unsafe_from_address=Int(tp.unsafe_load(first + j))))
         ctx.enqueue_function[_ordered_fold_kernel](
             d_d.unsafe_ptr(), d_s.unsafe_ptr(), Int32(count), Int32(n), grid_dim=_blocks(n), block_dim=HPD_TPB,
         )
         first += count
-    lent_land(ctx, dst, d_d)
+    handed_land(ctx, d_d, dst_addr, n)
     ctx.synchronize()
     _ = d_d^
     _ = d_s^

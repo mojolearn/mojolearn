@@ -18,7 +18,7 @@ nor ignore_index sets the code flag word in the forward's row launch and is refu
 its own). Every row ignored: 'mean' is NaN, as torch. Serial by nature: the call's own admission.
 """
 from sequence.exec_trait import Exec
-from sequence.lent_words import exec_lent, exec_in, exec_out, exec_land, exec_put, exec_free  # lane w923
+from sequence.exec_device import exec_lent, exec_in, exec_out, exec_land, exec_put, exec_free  # lane w923
 from sequence.ops import FP, Args, OP_ONE_HOT, dummy_ptr
 from autograd.tape import Tape, Tensor
 from autograd.ce_classes_body import slo_cross_entropy_classes
@@ -57,7 +57,7 @@ def ce_classes_call[E: Exec](
         raise Error("ValueError: cross_entropy reduction must be 'mean', 'sum' or 'none'")
     var n = rows * classes
     # (lane w923) logits, targets, weights, the rows losses and the gradient are host addresses or hand-off words, read
-    # and written where they lie (sequence/lent_words.mojo)
+    # and written where they lie (sequence/exec_device.mojo `exec_in`)
     var X = exec_in(ex, logits_at, n)
     # the int32 targets cross as their words, then become float class values in one launch (exact below 2^24)
     var words = exec_in(ex, targets_at, rows)

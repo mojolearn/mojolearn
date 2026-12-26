@@ -12,7 +12,7 @@ from sequence.perf3_seq_resident_words import seq_resident_words
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
 from sequence.exec_trait import Exec
 from sequence.lengths import check_recurrent_lengths
-from sequence.lent_words import exec_lent, exec_in, exec_out, exec_land, exec_free  # lane w923
+from sequence.exec_device import exec_lent, exec_in, exec_out, exec_land, exec_free  # lane w923
 from sequence.ops import dummy_ptr
 from sequence.ops import OP_THETA_FORECAST
 from sequence.prophet_prep import prophet_features_on
@@ -967,7 +967,7 @@ def layer_norm_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Lis
     if M < 1 or D < 1:
         raise Error("layer_norm: M and D must be >= 1")
     # (lane w923) each array is a host address or a hand-off word, read and written where it lies
-    # (sequence/lent_words.mojo); the order of addrs is the order of `held` below
+    # (sequence/exec_device.mojo `exec_in`); the order of addrs is the order of `held` below
     var lent = False
     for k in range(8):  # small-loop(the call's eight arrays)
         lent = lent or exec_lent[E](addrs[k])

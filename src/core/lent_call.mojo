@@ -2,8 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ONE CALL'S ARRAYS ON THE DEVICE, FOR AN ENTRY WHOSE BODY TAKES ADDRESSES (lane w923, 2026-12-25). An entry that hands
 its arrays to a table of its column by address gives a lent array as a hand-off word (core/device_lent.mojo `LentSlots`),
-which the body reads where it lies (core/lent_io.mojo, sequence/lent_words.mojo), and, where an array was lent, gives the
-address of each 4-byte answer the same way: the answer is a device field of the RESULT.
+which the body reads where it lies (core/device_lent.mojo `handed_words`; on an executor, sequence/exec_device.mojo
+`exec_in`), and, where an array was lent, gives the address of each 4-byte answer the same way: the answer is a device field
+of the RESULT. It holds that module's `LentSlots` and `LentAnswers` and makes no view, buffer or copy of its own.
 
 An ordinary call pays one bit test an array and one test an answer; nothing is allocated for it. State: none."""
 from core.device_lent import LentAnswers, LentSlots, publish_words

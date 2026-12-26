@@ -17,7 +17,7 @@ from gemm.neural_dispatch import identical_gemm_into, identical_gemm_workspace_m
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from core.host_parallel import host_parallelize
 from core.device_scan import device_first_nonfinite
-from core.lent_io import is_lent_word, lent_in, lent_out
+from core.device_lent import handed_answer, handed_words, is_lent_word
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from training.chunked_lm_head_panel_math import (
     LMHEAD_GP_LEAF,
@@ -550,7 +550,7 @@ def _gp_refused(ctx: DeviceContext, values: MutPointer[Float32, MutUntrackedOrig
     """`_gp_first_nonfinite` of a host array; the device's own scan of a lent one (lane w923): the same index."""
     if not is_lent_word(Int(values)):
         return _gp_first_nonfinite(values, count)
-    var words = lent_in(ctx, values, count)
+    var words = handed_words[DType.float32](ctx, Int(values), count)
     return device_first_nonfinite(ctx, words, count)
 
 
@@ -689,13 +689,13 @@ def _gp_door(
         raise Error("chunked lm head v2: target outside [0, vocab) at row " + String(bad))
     var cells = rows * width
     # Without gradients the two gradient owners are one-cell placeholders. (lane w923) hidden, weight and the two
-    # gradients are host addresses, copied, or hand-off words, read and written where they lie (core/lent_io.mojo)
-    var d_hidden = lent_out(ctx, d_hidden_out, cells) if with_grad else ctx.enqueue_create_buffer[DType.float32](1)
-    var d_weight = lent_out(ctx, d_weight_out, vocab * width) if with_grad else ctx.enqueue_create_buffer[
-        DType.float32](1)
-    var hidden = lent_in(ctx, hidden_in, cells)
-    var weight = lent_in(ctx, weight_in, vocab * width)
-    var targets = lent_in(ctx, targets_in, rows)
+    # gradients are host addresses, copied, or hand-off words, read and written where they lie (core/device_lent.mojo)
+    var d_hidden = handed_answer[DType.float32](ctx, Int(d_hidden_out) if with_grad else 0, cells if with_grad else 1)
+    var d_weight = handed_answer[DType.float32](
+        ctx, Int(d_weight_out) if with_grad else 0, vocab * width if with_grad else 1)
+    var hidden = handed_words[DType.float32](ctx, Int(hidden_in), cells)
+    var weight = handed_words[DType.float32](ctx, Int(weight_in), vocab * width)
+    var targets = handed_words[DType.int32](ctx, Int(targets_in), rows)
     var no_out = Optional[MutPointer[Float32, MutUntrackedOrigin]]()
     _gp_run(ctx, hidden, weight, targets, d_hidden, d_weight, loss_out, Optional(max_out), Optional(denom_out),
             Optional(d_hidden_out) if with_grad and not is_lent_word(Int(d_hidden_out)) else no_out,

@@ -55,11 +55,11 @@ from core.fn_entry_kit import (
     FnArray, fn_array, fn_text, FnResult, FnIntPtr, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FN_U32, FN_TEXT,
     field_text, field_i64, field_vector, field_matrix, field_bytes,
 )
-from core.device_lent import on_device_array  # lane w923
+from core.device_lent import lent_home, on_device_array  # lane w923
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.lent_call import LentCall
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from formats.one_hot_device import labels_home, one_hot_device
+from formats.one_hot_device import one_hot_device
 from core.result_store import ResultArray
 from core.tensor_view import shape_text
 from core.member_schema_text import schema_repr_text
@@ -402,7 +402,7 @@ def _one_hot_there[D: DType](labels: FnArray, classes: Int, dst: Int) raises:
         var count = labels.count()
         if one_hot_device[D](labels.address, count, count // labels.dims[0], classes, dst):
             return
-        var home = labels_home[D](labels.address, count)
+        var home = lent_home[D](labels.address, count)
         var bad = _first_bad(FnArray(Int(home.unsafe_ptr()), labels.dtype, labels.dims.copy()), classes)
         _ = len(home)  # read through its address above
         raise Error("ValueError: embedding: id " + String(bad[1]) + " at position " + String(bad[0])

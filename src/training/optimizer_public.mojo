@@ -38,7 +38,7 @@ from training.optimizer_device_plan import optimizer_device_plan
 from training.accumulate_multi_gpu import parallel_accumulate_host
 from training.samba_ops import samba_accumulate_device, samba_accumulate_resident
 from core.fold_x_device import fold_x_fill
-from core.lent_io import is_lent_word, lent_out, lent_land
+from core.device_lent import handed_land
 from training.clip_multi_gpu import parallel_clip_grad_norm_host
 from training.dev_tensors import IDN_TRAIN_DEV_TENSORS, train_dev_alloc, train_dev_copy, train_dev_view, train_dev_free
 from training.estimator import (
@@ -983,24 +983,20 @@ def public_accumulate_lent(
     for i in range(a_count):  # driver-loop: over microbatches
         for k in range(j):  # driver-loop: over gradient tensors
             var words = nbytes[k] // 4
-            var part = stacked.create_sub_buffer[DType.float32](at, words)
-            fold_x_fill(ctx, part, in_addrs[i * j + k], words)
-            _ = part^  # the queued copy holds its own reference
+            if words > 0:
+                var part = stacked.create_sub_buffer[DType.float32](at, words)
+                fold_x_fill(ctx, part, in_addrs[i * j + k], words)
+                _ = part^  # the queued copy holds its own reference
             at += words
     var total = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
     _ = samba_accumulate_resident(ctx, total, stacked^, n, a_count, tokens)
     at = 0
     for k in range(j):  # driver-loop: over gradient tensors
         var words = nbytes[k] // 4
-        var dst = F32P(unsafe_from_address=out_addrs[k])
-        var part = total.create_sub_buffer[DType.float32](at, words)
-        if is_lent_word(out_addrs[k]):
-            var there = lent_out(ctx, dst, words)
-            ctx.enqueue_copy(dst_buf=there, src_buf=part)
-            _ = there^
-        else:
-            lent_land(ctx, dst, part)
-        _ = part^
+        if words > 0:
+            var part = total.create_sub_buffer[DType.float32](at, words)
+            handed_land[DType.float32, True](ctx, part, out_addrs[k], words)
+            _ = part^
         at += words
     ctx.synchronize()
     _ = total^  # read by the copies above: named after the wait
