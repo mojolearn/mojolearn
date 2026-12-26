@@ -665,10 +665,20 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         var k = 0
         while k < count:  # small-loop(the method's outputs)
             var rank = 0
-            out_names.append(verify_c_method_output(target.class_name, target.member, k, count, rank))
+            var out_name = verify_c_method_output(target.class_name, target.member, k, count, rank)
+            if rank == -1:
+                # lane w933 (round r47): an output that is the estimator itself, listed among a method's outputs (a
+                # layer's set_weights, load_state_dict, eval, train: "outputs": [{"kind": "self"}]): the method changes
+                # its estimator and the node answers the state to use from there on, as for the one-output form above
+                # (words[3] SCHEMA_OUTPUT_SELF). It was taken for a number, the node answered no state, and the next
+                # call's "@state" was refused as no state of the graph. Once per node, at its build
+                target.changes = True
+                k += 1
+                continue
+            out_names.append(out_name^)
             if (words[7] >> k) & 1 != 0:
                 target.made.append(k)
-                target.made_names.append(out_names[k].copy())
+                target.made_names.append(out_names[len(out_names) - 1].copy())
             var number = rank == 0 or words[3] == SCHEMA_OUTPUT_SCALAR
             out_kinds.append(_KIND_SCALAR if number else _KIND_ARRAY)
             if number:
