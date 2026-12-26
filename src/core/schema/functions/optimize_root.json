@@ -10,7 +10,7 @@
       "entry_result": true
     },
     "arrays": {
-      "x0": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The start: (n,), or (B, n) for a batch of starts solved at once (fixed_point: any shape, one start)."},
+      "x0": {"role": "data", "device_read": "given", "dtype_pack": {"int": 64}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The start: (n,), or (B, n) for a batch of starts solved at once (fixed_point: any shape, one start)."},
       "diag": {"role": "scale", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The scale factor of each variable, (n,), positive (methods 'hybr' and 'lm'); None: the norms of the Jacobian's columns."}
     },
     "params": {

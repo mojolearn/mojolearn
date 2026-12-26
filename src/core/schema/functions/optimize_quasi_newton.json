@@ -14,11 +14,11 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "matrix": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The approximation, (n, n)."},
-      "delta_x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The step between two points, (n,)."},
-      "delta_grad": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The change of the gradient between them, (n,)."},
-      "sk": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The last steps, one a row, (n_corrs, n), the newest last."},
-      "yk": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The gradient's changes, one a row."}
+      "matrix": {"role": "data", "device_read": "given", "dtype_pack": {"int": 64}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The approximation, (n, n)."},
+      "delta_x": {"role": "data", "device_read": "given", "dtype_pack": {"int": 65}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The step between two points, (n,)."},
+      "delta_grad": {"role": "data", "device_read": "given", "dtype_pack": {"int": 66}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The change of the gradient between them, (n,)."},
+      "sk": {"role": "data", "device_read": "given", "dtype_pack": {"int": 64}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The last steps, one a row, (n_corrs, n), the newest last."},
+      "yk": {"role": "data", "device_read": "given", "dtype_pack": {"int": 65}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The gradient's changes, one a row."}
     },
     "params": {
       "exception_strategy": {"type": "enum", "default": "skip_update", "pack": {"int": 88}, "spellings": {"skip_update": 0, "damp_update": 1}, "enum_text": "ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'.", "kind_texts": ["ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'.", "ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'.", "ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'.", "", "ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'."], "stage": "construct", "value": "str", "doc": "What to do with a step of too little curvature."},
@@ -83,7 +83,7 @@
       "doc": "The product of a quasi-Newton approximation with a vector, dot(p) of SciPy's BFGS and SR1. Example: quasi_newton_dot([[2, 0], [0, 1]], [1, 1]) is [2, 1].",
       "signature": ["matrix", "p", "*", "device"],
       "entry": {"operation": 45},
-      "arrays": ["matrix", {"name": "p", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The vector, (n,)."}],
+      "arrays": ["matrix", {"name": "p", "role": "data", "device_read": "given", "dtype_pack": {"int": 65}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The vector, (n,)."}],
       "params": ["device"],
       "outputs": [{"name": "Hp", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The product, (n,)."}]
     },
@@ -99,7 +99,7 @@
       "doc": "The product of L-BFGS's approximate inverse Hessian with a vector, or with each column of a matrix, from the pairs it keeps (SciPy's LbfgsInvHessProduct(sk, yk) @ x), by Nocedal's two loops. float64. Example: lbfgs_inverse_product([[1, 0]], [[2, 0]], [1, 1]) is [0.5, 1].",
       "signature": ["sk", "yk", "x", "*", "device"],
       "entry": {"operation": 47},
-      "arrays": ["sk", "yk", {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The vector, (n,), or vectors, (n, k)."}],
+      "arrays": ["sk", "yk", {"name": "x", "role": "data", "device_read": "given", "dtype_pack": {"int": 66}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The vector, (n,), or vectors, (n, k)."}],
       "params": ["device"],
       "outputs": [{"name": "y", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The product, x's shape."}]
     },

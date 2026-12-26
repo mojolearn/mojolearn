@@ -36,7 +36,7 @@
       "arrays": [
         "bounds",
         {"name": "mutation", "role": "setting", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "(0.5, 1)", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The factor of the difference vectors, in [0, 2): one number, or a pair (min, max) it is drawn from every generation; None is (0.5, 1)."},
-        {"name": "init_population", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "SciPy's init given as an array: the first population, (S, n) with S at least 5, clipped into the bounds; popsize and init are then not read."},
+        {"name": "init_population", "role": "start", "device_read": ["F32"], "dtype_pack": {"int": 66}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "SciPy's init given as an array: the first population, (S, n) with S at least 5, clipped into the bounds; popsize and init are then not read."},
         {"name": "x0", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "A guess, (n,), that takes the first member's place."},
         {"name": "integrality", "role": "setting", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 40}, "doc": "Which variables must be integers: one flag, or one a variable (1 or 0)."},
         {"name": "constraints_lb", "role": "constraints", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 48}, "python_tuple": {"param": "constraints", "item": 1}, "doc": "The second of constraints: lb, one number or one for each value of fun; None is -inf."},
@@ -82,7 +82,7 @@
       "result_class": {"name": "OptimizeResult", "fields": ["x", "fun", "nit", "nfev", "njev", "success", "message"]},
       "arrays": [
         "bounds",
-        {"name": "x0", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The start, (n,), or a batch of them, (B, n); None draws one inside the bounds."}
+        {"name": "x0", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "device_read": ["F32"], "dtype_pack": {"int": 65}, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The start, (n,), or a batch of them, (B, n); None draws one inside the bounds."}
       ],
       "params": [
         "func", "args",
@@ -119,7 +119,7 @@
       "entry": {"operation": 7},
       "result_class": {"name": "OptimizeResult", "fields": ["x", "fun", "nit", "nfev", "njev", "success", "message", "jac", "minimization_failures"]},
       "arrays": [
-        {"name": "x0", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The start, (n,), or a batch of them, (B, n)."},
+        {"name": "x0", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 64}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The start, (n,), or a batch of them, (B, n)."},
         {"name": "bounds", "role": "bounds", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The local searches' bounds, (n, 2) pairs, for a method that takes them."}
       ],
       "params": [
