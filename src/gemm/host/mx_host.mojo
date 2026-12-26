@@ -13,7 +13,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.hostptr import u32_ptr
 from gemm.mx_cells import (
-    MX_BLOCK, MX_E2M1, MX_E4M3, MX_E5M2, mx_blocks, mx_pack_block, mx_request_check, mx_unpack_at,
+    MX_BLOCK, MX_E2M1, MX_E4M3, MX_E5M2, mx_blocks, mx_code_bytes, mx_limit, mx_pack_block, mx_request_check, mx_unpack_at,
 )
 
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
@@ -30,8 +30,11 @@ def _bytes(address: Int) raises -> _U8P:
     return _U8P(unsafe_from_address=address)
 
 
-def mx_pack_host_run[ELEMENT: Int](codes_at: Int, scales_at: Int, x_at: Int, rows: Int, cols: Int) raises:
+def mx_pack_host_run[ELEMENT: Int](
+    codes_at: Int, scales_at: Int, x_at: Int, rows: Int, cols: Int, saturate: Bool
+) raises:
     """The rows x cols float32 words at `x_at` into their codes and scale bytes."""
+    var limit = UInt32(mx_limit(ELEMENT, saturate))
     var codes = _bytes(codes_at)
     var scales = _bytes(scales_at)
     var x = u32_ptr(x_at)
@@ -40,9 +43,9 @@ def mx_pack_host_run[ELEMENT: Int](codes_at: Int, scales_at: Int, x_at: Int, row
     var tasks = host_predict_task_count_work(blocks, rows * cols * _PACK_WORK)
     var chunk = host_predict_chunk(blocks, tasks)
 
-    def _part(task: Int) {imm codes, imm scales, imm x, imm cols, imm across, imm blocks, imm chunk}:
+    def _part(task: Int) {imm codes, imm scales, imm x, imm cols, imm across, imm blocks, imm chunk, imm limit}:
         for b in range(task * chunk, min((task + 1) * chunk, blocks)):  # parallel: this task's blocks
-            mx_pack_block[ELEMENT](codes, scales, x, b // across, b % across, cols)
+            mx_pack_block[ELEMENT](codes, scales, x, b // across, b % across, cols, limit)
 
     if tasks <= 1:
         _part(0)
@@ -60,13 +63,19 @@ def mx_unpack_host_run[ELEMENT: Int](values_at: Int, codes_at: Int, scales_at: I
     var tasks = host_predict_task_count_work(blocks, rows * cols * _UNPACK_WORK)
     var chunk = host_predict_chunk(blocks, tasks)
 
-    def _part(task: Int) {imm values, imm codes, imm scales, imm cols, imm across, imm blocks, imm chunk}:
+    var code_bytes = mx_code_bytes(ELEMENT, cols)
+
+    def _part(task: Int) {
+        imm values, imm codes, imm scales, imm cols, imm across, imm blocks, imm chunk, imm code_bytes
+    }:
         for b in range(task * chunk, min((task + 1) * chunk, blocks)):  # parallel: this task's blocks
             var row = b // across
+            var start = row * code_bytes
+            var into = values + row * cols
             var first = (b % across) * MX_BLOCK
             var scale = UInt32(scales.unsafe_load(b))
             for col in range(first, min(first + MX_BLOCK, cols)):
-                values.unsafe_store(row * cols + col, mx_unpack_at[ELEMENT](codes, row, col, cols, scale))
+                into.unsafe_store(col, mx_unpack_at[ELEMENT](codes, start, col, scale))
 
     if tasks <= 1:
         _part(0)
@@ -75,20 +84,20 @@ def mx_unpack_host_run[ELEMENT: Int](values_at: Int, codes_at: Int, scales_at: I
 
 
 def mx_pack_native(a: List[Int], p: List[Int]) raises -> Int:
-    """LIN_OP_TO_MX: addresses (codes, scales, x), params (rows, cols, element); returns the element count."""
-    mx_request_check("mx pack", a, p)
+    """LIN_OP_TO_MX: addresses (codes, scales, x), params (rows, cols, element, saturate); returns the element count."""
+    mx_request_check("mx pack", a, p, True)
     if p[2] == MX_E4M3:
-        mx_pack_host_run[MX_E4M3](a[0], a[1], a[2], p[0], p[1])
+        mx_pack_host_run[MX_E4M3](a[0], a[1], a[2], p[0], p[1], p[3] != 0)
     elif p[2] == MX_E5M2:
-        mx_pack_host_run[MX_E5M2](a[0], a[1], a[2], p[0], p[1])
+        mx_pack_host_run[MX_E5M2](a[0], a[1], a[2], p[0], p[1], p[3] != 0)
     else:
-        mx_pack_host_run[MX_E2M1](a[0], a[1], a[2], p[0], p[1])
+        mx_pack_host_run[MX_E2M1](a[0], a[1], a[2], p[0], p[1], True)
     return p[0] * p[1]
 
 
 def mx_unpack_native(a: List[Int], p: List[Int]) raises -> Int:
     """LIN_OP_FROM_MX: addresses (values, codes, scales), params (rows, cols, element); returns the element count."""
-    mx_request_check("mx unpack", a, p)
+    mx_request_check("mx unpack", a, p, False)
     if p[2] == MX_E4M3:
         mx_unpack_host_run[MX_E4M3](a[0], a[1], a[2], p[0], p[1])
     elif p[2] == MX_E5M2:

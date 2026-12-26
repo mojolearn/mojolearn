@@ -15,7 +15,7 @@ from core.member_dtypes import MEMBER_F32, MEMBER_U8
 from core.neural_context import process_ctx
 from core.session_queue import XDECOMP_CTX_SLOT
 from gemm.mx_cells import (
-    MX_BLOCK, MX_E2M1, MX_E4M3, MX_E5M2, mx_blocks, mx_code_bytes, mx_pack_block, mx_request_check, mx_unpack_at,
+    MX_BLOCK, MX_E2M1, MX_E4M3, MX_E5M2, mx_blocks, mx_code_bytes, mx_limit, mx_pack_block, mx_request_check, mx_unpack_at,
 )
 
 comptime MX_TPB = 256
@@ -27,6 +27,7 @@ def mx_pack_kernel[ELEMENT: Int](
     x: MutPointer[UInt32, MutAnyOrigin],
     blocks_in: Int32,
     cols_in: Int32,
+    limit: UInt32,
 ):
     """Block b of the tensor, counted along its rows: one thread a block."""
     var b = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -34,7 +35,7 @@ def mx_pack_kernel[ELEMENT: Int](
         return
     var cols = Int(cols_in)
     var across = mx_blocks(cols)
-    mx_pack_block[ELEMENT](codes, scales, x, b // across, b % across, cols)
+    mx_pack_block[ELEMENT](codes, scales, x, b // across, b % across, cols, limit)
 
 
 def mx_unpack_kernel[ELEMENT: Int](
@@ -52,16 +53,17 @@ def mx_unpack_kernel[ELEMENT: Int](
     var row = i // cols
     var col = i - row * cols
     var scale = UInt32(scales.unsafe_load(row * mx_blocks(cols) + col // MX_BLOCK))
-    values.unsafe_store(i, mx_unpack_at[ELEMENT](codes, row, col, cols, scale))
+    values.unsafe_store(i, mx_unpack_at[ELEMENT](codes, row * mx_code_bytes(ELEMENT, cols), col, scale))
 
 
 def _pack_launch[ELEMENT: Int](
     ctx: DeviceContext, mut codes: DeviceBuffer[DType.uint8], mut scales: DeviceBuffer[DType.uint8],
-    mut x: DeviceBuffer[DType.uint32], rows: Int, cols: Int,
+    mut x: DeviceBuffer[DType.uint32], rows: Int, cols: Int, saturate: Bool,
 ) raises:
     var blocks = rows * mx_blocks(cols)
     ctx.enqueue_function[mx_pack_kernel[ELEMENT]](
         codes.unsafe_ptr(), scales.unsafe_ptr(), x.unsafe_ptr(), Int32(blocks), Int32(cols),
+        UInt32(mx_limit(ELEMENT, saturate)),
         grid_dim=((blocks + MX_TPB - 1) // MX_TPB, 1, 1),
         block_dim=(MX_TPB, 1, 1),
     )
@@ -84,9 +86,10 @@ def _given(a: List[Int]) raises:
 
 
 def mx_pack_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
-    """LIN_OP_TO_MX: addresses (codes, scales, x), params (rows, cols, element); returns the element count. Bit k of
-    `there`: address k is device memory on this family's queue (gemm/linalg_native.mojo WHERE THE WORDS OF A CALL LIE)."""
-    mx_request_check("mx pack", a, p)
+    """LIN_OP_TO_MX: addresses (codes, scales, x), params (rows, cols, element, saturate); returns the element count. Bit
+    k of `there`: address k is device memory on this family's queue (gemm/linalg_native.mojo WHERE THE WORDS OF A CALL
+    LIE)."""
+    mx_request_check("mx pack", a, p, True)
     _given(a)
     var rows = p[0]
     var cols = p[1]
@@ -97,11 +100,11 @@ def mx_pack_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
     var codes = answer_words[DType.uint8](ctx, a[0], code_count, there & 1 != 0)
     var scales = answer_words[DType.uint8](ctx, a[1], scale_count, there & 2 != 0)
     if p[2] == MX_E4M3:
-        _pack_launch[MX_E4M3](ctx, codes, scales, x, rows, cols)
+        _pack_launch[MX_E4M3](ctx, codes, scales, x, rows, cols, p[3] != 0)
     elif p[2] == MX_E5M2:
-        _pack_launch[MX_E5M2](ctx, codes, scales, x, rows, cols)
+        _pack_launch[MX_E5M2](ctx, codes, scales, x, rows, cols, p[3] != 0)
     else:
-        _pack_launch[MX_E2M1](ctx, codes, scales, x, rows, cols)
+        _pack_launch[MX_E2M1](ctx, codes, scales, x, rows, cols, True)
     answer_land[DType.uint8](ctx, codes, a[0], code_count, there & 1 != 0, MEMBER_U8)
     answer_land[DType.uint8](ctx, scales, a[1], scale_count, there & 2 != 0, MEMBER_U8)
     ctx.synchronize()
@@ -116,7 +119,7 @@ def mx_pack_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
 def mx_unpack_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
     """LIN_OP_FROM_MX: addresses (values, codes, scales), params (rows, cols, element); returns the element count.
     `there`: `mx_pack_native`'s."""
-    mx_request_check("mx unpack", a, p)
+    mx_request_check("mx unpack", a, p, False)
     _given(a)
     var rows = p[0]
     var cols = p[1]
