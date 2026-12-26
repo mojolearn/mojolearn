@@ -1,0 +1,11 @@
+--- a/chem/host_entry.mojo
++++ b/chem/host_entry.mojo
+@@ -446,7 +446,7 @@
+         if dtype == MEMBER_F32:
+             return _Prints(a[0], n, c, List[Float32](), lent)
+         if lent != CHEM_LENT_NONE:
+-            return _Prints(a[0], n, c, List[Float32](), CHEM_LENT_COUNTS)  # int32 counts converted where they lie
++            return _Prints(a[0], n, 1, List[Float32](), CHEM_LENT_COUNTS)  # SABOTAGE w923a-counts-first-column: MinMax reads one count a row
+         var held = List[Float32](length=max(n * c, 1), fill=Float32(0.0))
+         if dtype == MEMBER_U8:
+             # uint8 counts widened once across the host's cores (member_convert takes no uint8), _U8_ROWS rows a task

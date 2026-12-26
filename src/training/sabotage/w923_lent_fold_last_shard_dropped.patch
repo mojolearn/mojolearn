@@ -1,0 +1,12 @@
+--- a/training/ordered_sum_device.mojo
++++ b/training/ordered_sum_device.mojo
+@@ -102,7 +102,7 @@
+     var ctx = _ordered_ctx()
+     var there = handed_answer[DType.float32](ctx, total, n)
+     fold_x_fill(ctx, there, first, n)
+-    if shards > 0:
+-        device_ordered_fold_f32[True](ctx, total, table, shards, n)
++    if shards > 1:  # SABOTAGE w923-lent-fold-last-shard-dropped: the last lent gradient is never folded
++        device_ordered_fold_f32[True](ctx, total, table, shards - 1, n)
+     ctx.synchronize()
+     _ = there^
