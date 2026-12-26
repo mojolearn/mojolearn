@@ -284,7 +284,7 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
     elif rule >= FN_RULE_LINEAR_FIRST:
         ruled = fn_linear_rule(rule, call, build)
     else:
-        ruled = fn_linalg_rule(rule, call, build)
+        ruled = fn_linalg_rule(rule, call, build, extent)  # lane w921: a determinant's form (`fn_det_extent`)
     if not ruled:
         return False
     # EVERY GRADIENT THAT IS ASKED IS GIVEN, OR THE BACKWARD IS REFUSED BY NAME (lane w906): an argument a rule left out had

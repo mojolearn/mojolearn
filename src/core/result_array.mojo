@@ -87,6 +87,26 @@ def result_notices_append(mut fields: List[ResultArray], texts: List[String], ca
     fields.append(ResultArray(String(RESULT_NOTICE_CATEGORIES), MEMBER_I64, 1, n, 0, words^))
 
 
+#: THE WHERE-IT-RAN WORD (lane w927, joining the texts of lanes w911, w912, w913 and w922; core/host_ran.mojo THE WORD): the
+#: reserved RESULT field by which an entry of a GPU library says that the call's body ran on the CPU and raised no notice
+#: (a function of a few numbers, whose doc says so already: a notice would warn every caller). A "@" name: no output of any
+#: function, so no adapter shows it and no digest lists it. One TEXT value, the reason, one clause. A session's record
+#: reads it (autograd/function_node.mojo `fn_ran_gpu`); nothing else does.
+comptime RESULT_RAN_ON_CPU = "@ran_on_cpu"
+
+
+def result_ran_on_cpu(mut fields: List[ResultArray], why: String):
+    """Appends the where-it-ran word to a RESULT's fields: this call's body ran on the CPU, `why` in one clause. The caller
+    is an entry, under `comptime if HOST_RAN_REPORTS:` (core/host_ran.mojo), so a CPU library compiles none of it. Once per
+    call of such a function; the clause's bytes copied once."""
+    var data = List[UInt8](capacity=why.byte_length() + 1)
+    var bytes = why.as_bytes()
+    for k in range(len(bytes)):  # small-loop(one clause's bytes)
+        data.append(bytes[k])
+    data.append(UInt8(0))
+    fields.append(ResultArray(String(RESULT_RAN_ON_CPU), RESULT_DTYPE_TEXT, 0, 1, 0, data^))
+
+
 #: THE NESTING OF A DOTTED RESULT (lane core-state, 2026-12-07; docs/plans/NOT_IN_CORE_2026-12-07.md rows 13 and 30): a
 #: RESULT whose fields are one nested value flattened by DOTTED NAMES (an optimizer's state_dict: "state.0.exp_avg",
 #: "param_groups.0.betas"; Adafactor's state: "0.row_var") carries its form here, so no adapter decides it:

@@ -25,6 +25,23 @@ from core.member_dtypes import (
     MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_BOOL, member_dtype_bytes, member_dtype_npy,
 )
 from core.member_schema_types import SCHEMA_DTYPE_TEXT
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+
+
+def digest_reads_device(fields: List[ResultArray], names: List[String]) -> Bool:
+    """Whether one of the fields `names` stays on the device (lane w922's finding, applied by lane w927): such a field's
+    host bytes are a device record and not its numbers, so no digest is made over it (hashing it read past the buffer)
+    and the call's other outputs stand. A CPU library holds no device field and compiles the answer False; a GPU library
+    tests one flag a field, and compares names only for a field that is on the device. Once per digest output per call."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    else:
+        for f in range(len(fields)):  # small-loop(the RESULT's fields)
+            if fields[f].on_device():
+                for i in range(len(names)):  # small-loop(the digest's names: a handful)
+                    if fields[f].name == names[i]:
+                        return True
+        return False
 
 
 def _numpy_word(dtype: Int, mut width: Int) raises -> String:

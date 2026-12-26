@@ -75,7 +75,7 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALU
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_ran import HOST_RAN_MARK
 from core.result_array import (
-    ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES, RESULT_NOTICE_CATEGORIES, RESULT_LAYOUT_DEVICE,
+    ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES, RESULT_NOTICE_CATEGORIES, RESULT_LAYOUT_DEVICE, RESULT_RAN_ON_CPU,
 )
 from core.result_store import result_at
 from core.fn_entry_kit import field_f64, fields_mint, fn_field_dims
@@ -898,11 +898,14 @@ struct FnNodes(Movable):
         return found.value().output
 
 
-def fn_ran_gpu(plan: FnPlan, held: MemberHeld, notices: List[String], mut why: String) -> Bool:
+def fn_ran_gpu(plan: FnPlan, held: MemberHeld, notices: List[String], handle: Int, mut why: String) raises -> Bool:
     """Where the call ran, in the library's own words (core/host_ran.mojo): a CPU library runs every call on the CPU;
     a GPU library runs it on the GPU unless it has no kernel of the function on its column (the call was forwarded to
-    the CPU library beside it) or the call's notices say a data-sized part ran on the CPU. `why`: the reason it ran on
-    the CPU for a GPU request, the notice itself where there is one."""
+    the CPU library beside it), the call's notices say a data-sized part ran on the CPU, or the entry left the
+    where-it-ran word in the RESULT `handle` (core/result_array.mojo RESULT_RAN_ON_CPU: a function of a few numbers,
+    which raises no notice; lane w927, the one form for the lanes that needed it). `why`: the reason it ran on the CPU
+    for a GPU request, the notice or the word's clause. The fields are scanned from the last one, where an entry
+    appends the word: one name compare of a few bytes a field, once per function node's call, on a GPU library only."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
     else:
@@ -916,6 +919,15 @@ def fn_ran_gpu(plan: FnPlan, held: MemberHeld, notices: List[String], mut why: S
             if notices[k].find(HOST_RAN_MARK) >= 0:
                 why = notices[k].copy()
                 return False
+        if handle != 0:
+            var kept = result_at(handle)
+            for back in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
+                var i = len(kept[].arrays) - 1 - back
+                if kept[].arrays[i].name == RESULT_RAN_ON_CPU:
+                    why = String("")
+                    for b in range(max(len(kept[].arrays[i].data) - 1, 0)):  # small-loop(one clause's bytes)
+                        why += chr(Int(kept[].arrays[i].data[b]))
+                    return False
         return True
 
 

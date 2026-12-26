@@ -463,7 +463,7 @@ def dlpack_lower_one(data: Int, word: Int, what: StaticString, check_text: Bool 
     """X, y or sample_weight of one C call with a DLPack tensor lowered (module note: THE DIRECT FORM; INOUT on X means
     "may be written", so a read-only tensor is taken read-only), or described texts (`_text_lowered`; `check_text`
     False for a sizing ask). Two compares for any other argument; a caller's own device record refused as
-    `dlpack_lower_block` refuses it."""
+    `dlpack_lower_block` refuses it, and a Session's own lend (DEVICE_ARRAY_OWN) passed on as it passes it."""
     var one = DLPackOne(data, word)
     if word >= 0 and (word & _TEXT_DESCRIBED_MASK) == _TEXT_DESCRIBED:
         one.data = _text_lowered(data, String(what), check_text)
@@ -478,6 +478,15 @@ def dlpack_lower_one(data: Int, word: Int, what: StaticString, check_text: Bool 
                 + "released before the call)")
         return one^
     if (word & DLPACK_LAYOUT_DLPACK) == 0:
+        if (word & DEVICE_ARRAY_OWN) != 0:
+            # lane w887's hand-off, reached since lane w927 (needs B1 of lane w913c): a Session's estimator node lends
+            # its own tensor by the ONE lending form, the record core/device_lent.mojo's callers made already
+            # (autograd/function_lend.mojo `fn_lend_record`), as `dlpack_lower_block` admits a function node's. It is the
+            # core's own record on the session's context, so it has no DLPack word to check here; where it is read
+            # (capi/mojolearn_core_capi.mojo `_strided_in`) admits it for X alone and in float32 alone. Before, this
+            # line's refusal met it first and every estimator node of a session on a GPU was refused or read the host.
+            # A call without a device array has returned above: it pays nothing
+            return one^
         raise Error("ValueError: " + String(what) + ": a device array is given as its DLPack tensor "
             + "(MOJOLEARN_LAYOUT_DLPACK); the device record is the core's own")
     _direct_word_check(word, String(what))

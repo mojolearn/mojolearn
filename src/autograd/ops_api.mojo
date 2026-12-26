@@ -169,6 +169,7 @@ from autograd.function_rules import fn_rule_find, fn_rule_programs
 from autograd.function_rules_solvers import (
     FN_RULE_SOLVERS, FN_RULE_SOLVERS_LAST, fn_solver_unmet, fn_solver_failed, fn_solver_extent, fn_solver_words,
 )
+from autograd.function_rules_linalg import FN_RULE_DET, fn_det_extent  # lane w921: the determinant's form
 from autograd.function_rules_linalg2 import fn_linalg2_unmet  # lane w916a: a matrix equation that warned
 from autograd.function_rules_expr import fn_rule_words
 from autograd.function_rules_quantiles import fn_quantile_words  # lane w915
@@ -6349,7 +6350,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 member_notices_into(rec.member, rec.notices, categories)
             rec.notice_categories = categories^
             var why = String("")
-            rec.ran_gpu = fn_ran_gpu(plan, rec.member, rec.notices, why)
+            rec.ran_gpu = fn_ran_gpu(plan, rec.member, rec.notices, handle, why)
             rec.why = why^
             for k in range(len(rec.outs)):  # small-loop(the call's outputs)
                 rec.out_kinds.append(FN_OUT_NONE)
@@ -6996,9 +6997,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var extent = 0
         if rule >= FN_RULE_SOLVERS and rule <= FN_RULE_SOLVERS_LAST and ri >= 0:
             extent = fn_solver_extent(rule, self.fnn.records[ri])
-            if extent > 0:
-                var counted: List[Int] = [extent]
-                sig = _function_signature(4 * sig + 1, ShapeN.of(counted))
+        elif rule == FN_RULE_DET:
+            # lane w921: which form of the cofactors holds at the determinants this call answered (host words it holds);
+            # one integer compare per differentiable function node that is no solver
+            extent = fn_det_extent(self.fnn.records[ri]) if ri >= 0 else 1
+        if extent > 0:
+            var counted: List[Int] = [extent]
+            sig = _function_signature(4 * sig + 1, ShapeN.of(counted))
         var bound = self._function_bound(plan, sig, rule, which, out_dtype, extent, hs, x, slot0)
         var args = List[Int](capacity=len(hs) + 1)
         var xs = List[Tensor](capacity=len(hs) + 1)
