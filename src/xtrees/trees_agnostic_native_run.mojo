@@ -1,14 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Typed parts of the model-agnostic explainer door (RUN): the explainer name and the rows-per-chunk budget."""
+"""The model-agnostic explainers' rows-per-chunk budget (xtrees/agnostic_values_run.mojo)."""
 
 
 #: xtrees/agnostic.mojo AGN_BUDGET: synthetic words per explainer chunk.
 comptime _AGN_BUDGET = 1 << 25
-
-
-def _name(permutation: Bool) -> String:
-    return "PermutationExplainer" if permutation else "KernelExplainer"
 
 
 # The per-binary switch-bit cache (`_SwitchFacts` / `_SWITCH_FACTS`, "MojolearnTreesAgnosticSwitchFactsV2") deleted
