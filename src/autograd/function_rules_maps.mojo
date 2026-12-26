@@ -1,0 +1,2817 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE DERIVATIVE RULES OF THE MAPS (lane w919, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T4; task R5 of
+the composition programme): interpolation, the window filters and geometric maps of ndimage, the integrals of samples, the
+rotations and frames of astro, utils.extmath, special.voigt_profile. Written with autograd/function_rule_kit.mojo.
+
+HOW A RULE USES THE LIBRARY. Most of these maps are linear in one argument, y = L v. The gradient of v is L^T G, and L is
+never written here: it is asked of the function itself.
+  A FILTER        L = C E, E the extension past the ends and C the filter over zeros. C^T is the same filter with every axis
+                  read backwards, over G with zeros around it; E^T adds what lies outside back to the elements it was read
+                  from (`_fold`, by image/resample_body.mojo img_fold_filter, the filters' own place of a sample).
+  A LOCAL SUM     a piecewise polynomial or a B-spline: the function's value for coefficients that are 1 in every (k + 1)-th
+                  place is the one basis function of that place at each point; interpolate.bspline_design_matrix says which
+                  coefficient that is; a segment sum adds the products up. Points times (k + 1) numbers.
+  THE COLUMNS     a fit, a global polynomial, a grid of values: the function of the identity matrix is L (`_columns`). It is
+                  a table of answers times values. A fit's L has no zeros, so nothing smaller holds it.
+  A SPLINE'S PREFILTER   its matrix is symmetric for the half-sample and periodic boundaries, and D A = A^T D with D =
+                  diag(1/2, 1, .., 1, 1/2) for the whole-sample one, so the prefilter is its own adjoint between two scalings.
+  A GEOMETRIC MAP a tensor product over the axes: the weights of each axis are the function of an identity matrix.
+The derivative in the place of evaluation is the function's own next derivative (nu + 1, der + 1). A rotation's gradients
+are rotations and quaternion products. Elsewhere the derivative is an expression, read and differentiated by
+autograd/function_rules_expr.mojo (`_formula`).
+
+WHERE NO DERIVATIVE EXISTS. A place at a breakpoint has the slope of the piece the function takes it in (the one to its
+right; at the last, to its left): a one-sided derivative. The guard refuses in words, before a gradient is written: an
+answer that is not finite (a place outside with extrapolate=False), a distance of 0, a rotation in gimbal lock, a point on
+the Earth's axis, a gradient magnitude, norm or deviation of 0, sample points that coincide (in x).
+
+WIDTHS. The session's: float32 between the nodes. The nodes compute in the functions' own widths.
+
+NO RULE, in words (`fn_maps_words`): zetac (the derivative of zeta in its argument is no function of the library); minimum,
+maximum, rank, median and grey filters (the answer does not say which element it took, and where two are equal there is no
+derivative); fits whose knots, smoothing or iterations the data choose; monotone and Akima fits in the values (their slopes
+switch with the data); what a table in the words names.
+
+CARE: once per node, output and set of shapes; the loops are over axes, arguments, taps past the ends. Nothing runs per call
+or per element. State: none. Unsafe memory operations: none."""
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
+)
+from autograd.rankn import ShapeN, rn_broadcast
+from autograd.row_adjoint import OPS_ROW_ADJOINT, ROW_ADJOINT_SOFTMAX
+from autograd.function_rule_kit import (
+    RuleProgram, RuleCall, RuleBuild, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_LE,
+)
+from autograd.function_rules_expr import RuleGraph, rule_build, rule_diff, rule_cut, ROW_LINE_MOST
+from image.resample_body import (
+    img_fold_filter, IMG_MODE_NEAREST, IMG_MODE_WRAP, IMG_MODE_REFLECT, IMG_MODE_MIRROR, IMG_MODE_CONSTANT,
+    IMG_MODE_GRID_WRAP, IMG_MODE_GRID_CONSTANT, IMG_FMODE_WRAP, IMG_FMODE_CONSTANT, IMG_NPAD,
+)
+from image.image_plan import img_scipy_mode_word
+
+#: the rules' numbers in the table of autograd/function_rules.mojo: 8970 .. 8989
+comptime FN_RULE_MAPS_FIRST = 8970
+comptime _INTEGRAL = 8970   # integrate.trapezoid and its kin
+comptime _EXTMATH = 8971    # utils.extmath
+comptime _VOIGT = 8972
+comptime _ATTITUDE = 8973   # astro: quaternions, matrices, Euler angles
+comptime _FRAME = 8974      # astro: frames, geodesy, elements
+comptime _FILTER = 8975     # ndimage: linear window filters
+comptime _MAGNITUDE = 8976  # ndimage: gradient magnitudes
+comptime _PREFILTER = 8977  # ndimage.spline_filter, spline_filter1d
+comptime _MOVE = 8978       # ndimage: zoom, shift, rotate, affine_transform, map_coordinates
+comptime _FOURIER = 8979    # ndimage.fourier_*
+comptime _MEASURE = 8980    # ndimage: sum_labels, mean, variance, standard_deviation
+comptime _EVALUATE = 8981   # interpolate: evaluation in the place and in the values
+comptime _COLUMNS = 8982    # interpolate: linear in one argument, by the function's columns
+comptime _SURFACE = 8983    # interpolate.bisplev, bivariate_spline_evaluate
+
+# session operation codes the kit has no method for (autograd/ops_api.mojo OPS_*, nn_scatter.mojo; not imported: ops_api
+# imports the rules)
+comptime _OP_TAKE = 41
+comptime _OP_SIN = 61
+comptime _OP_COS = 62
+comptime _OP_MINIMUM = 66
+comptime _OP_MAXIMUM = 67
+comptime _OP_CUMSUM = 75
+comptime _OP_SEGMENT_SUM = 114
+# the expression graph's nodes that are no session operation (autograd/function_rules_expr.mojo _G_*)
+comptime _NODE_INPUT = -1
+comptime _NODE_NUMBER = -2
+comptime _NODE_CALL = -3
+comptime _NODE_PART = -4
+comptime _NODE_NAMED = -5
+comptime _NODE_MUL = 4
+comptime _NODE_WHERE = 68
+comptime _NODE_COMPARE = 69
+
+comptime _DEG = Float32(0.017453292519943295)
+comptime _RAD = Float32(57.29577951308232)
+
+#: a line a function linear in one argument, by its columns: name | argument | how many of its axes the map mixes (0: the
+#: axis `axis` names; -1: one an array of `points`; -2, -3: one, two an axis of the grid) | which output | 1: the answer
+#: has the points in the axis' place, 0: they come first | the axis when it is not given | arguments a column leaves out
+comptime _COLUMN_ROWS = """interp1d_values|y|0|0|1|-1|fill_value,fill_value_above
+barycentric_interpolate|yi|0|0|1|0|
+krogh_interpolate|yi|0|0|1|0|
+floater_hormann_interpolate|values|0|0|1|0|
+cubic_spline|y|0|0|0|0|bc_start,bc_end
+make_interp_spline|y|0|1|0|0|
+make_lsq_spline|y|0|1|0|0|
+make_smoothing_spline|y|0|1|0|0|
+cubic_hermite_spline|y|0|0|0|0|
+rbf_interpolator|d|1|0|0|0|
+griddata|values|1|0|0|0|fill_value
+linear_nd_interpolator|values|1|0|0|0|fill_value
+nearest_nd_interpolator|y|1|0|0|0|
+interpn|values|-1|0|0|0|fill_value
+ndbspline|c|-2|0|0|0|
+ndppoly|c|-3|0|0|0|
+ppoly_derivative|c|2|0|0|0|
+ppoly_antiderivative|c|2|0|0|0|
+ppoly_integrate|c|2|0|0|0|
+bpoly_derivative|c|2|0|0|0|
+bpoly_antiderivative|c|2|0|0|0|
+bpoly_integrate|c|2|0|0|0|
+ppoly_from_bernstein_basis|c|2|0|0|0|
+bpoly_from_power_basis|c|2|0|0|0|
+ppoly_from_spline|c|1|0|0|0|
+splint|c|1|0|0|0|full_output
+"""
+
+
+# ================================================================================================ the table
+def _column_row(name: String) raises -> List[String]:
+    """The line of `_COLUMN_ROWS` for 'interpolate.<name>', empty for none. Once per lookup."""
+    var lines = rule_cut(String(_COLUMN_ROWS), ord("\n"))
+    for k in range(len(lines)):  # small-loop(the table's lines)
+        if name.startswith("interpolate.") and lines[k].byte_length() > 0:
+            var columns = rule_cut(lines[k], ord("|"))
+            if name == String("interpolate.") + columns[0]:
+                return columns^
+    return List[String]()
+
+
+def fn_maps_find(name: String) raises -> Int:
+    """The rule of the map `name`, -1 for none. Once per function node per session."""
+    if name == "special.voigt_profile":
+        return _VOIGT
+    if name.startswith("integrate."):
+        if (name == "integrate.trapezoid" or name == "integrate.cumulative_trapezoid" or name == "integrate.simpson"
+                or name == "integrate.cumulative_simpson" or name == "integrate.romb"):
+            return _INTEGRAL
+        return -1
+    if name.startswith("utils.extmath."):
+        if (name == "utils.extmath.softmax" or name == "utils.extmath.squared_norm" or name == "utils.extmath.row_norms"
+                or name == "utils.extmath.safe_sparse_dot" or name == "utils.extmath.fast_logdet"
+                or name == "utils.extmath.make_nonnegative" or name == "utils.extmath.cartesian"):
+            return _EXTMATH
+        return -1
+    if name.startswith("astro."):
+        if name.startswith("astro.quaternion_") or name == "astro.matrix_to_quaternion" or name == "astro.euler_to_quaternion":
+            return _ATTITUDE
+        if (name == "astro.geodetic2ecef" or name == "astro.ecef2geodetic" or name == "astro.ecef2enu"
+                or name == "astro.ecef2ned" or name == "astro.geodetic2enu" or name == "astro.geodetic2ned"
+                or name == "astro.enu2ecef" or name == "astro.ned2ecef" or name == "astro.enu2geodetic"
+                or name == "astro.ned2geodetic" or name == "astro.eci_to_ecef" or name == "astro.ecef_to_eci"
+                or name == "astro.earth_rotation_angle" or name == "astro.haversine_distance"
+                or name == "astro.vincenty_inverse" or name == "astro.kepler_to_state"):
+            return _FRAME
+        return -1
+    if name.startswith("ndimage."):
+        if (name == "ndimage.correlate1d" or name == "ndimage.convolve1d" or name == "ndimage.correlate"
+                or name == "ndimage.convolve" or name == "ndimage.gaussian_filter1d" or name == "ndimage.gaussian_filter"
+                or name == "ndimage.uniform_filter1d" or name == "ndimage.uniform_filter" or name == "ndimage.prewitt"
+                or name == "ndimage.sobel" or name == "ndimage.laplace" or name == "ndimage.gaussian_laplace"):
+            return _FILTER
+        if name == "ndimage.gaussian_gradient_magnitude" or name == "ndimage.generic_gradient_magnitude":
+            return _MAGNITUDE
+        if name == "ndimage.spline_filter" or name == "ndimage.spline_filter1d":
+            return _PREFILTER
+        if (name == "ndimage.zoom" or name == "ndimage.shift" or name == "ndimage.rotate"
+                or name == "ndimage.affine_transform" or name == "ndimage.map_coordinates"):
+            return _MOVE
+        if name.startswith("ndimage.fourier_"):
+            return _FOURIER
+        if (name == "ndimage.sum_labels" or name == "ndimage.mean" or name == "ndimage.variance"
+                or name == "ndimage.standard_deviation"):
+            return _MEASURE
+        return -1
+    if not name.startswith("interpolate."):
+        return -1
+    if name == "interpolate.bisplev" or name == "interpolate.bivariate_spline_evaluate":
+        return _SURFACE
+    if (name == "interpolate.ppoly" or name == "interpolate.bpoly" or name == "interpolate.bspline"
+            or name == "interpolate.splev" or name == "interpolate.interp" or name == "interpolate.interp1d_values"
+            or name == "interpolate.pchip_interpolate" or name == "interpolate.barycentric_interpolate"
+            or name == "interpolate.krogh_interpolate" or name == "interpolate.ndbspline" or name == "interpolate.ndppoly"):
+        return _EVALUATE
+    return _COLUMNS if len(_column_row(name)) > 0 else -1
+
+
+def fn_maps_words(name: String) raises -> String:
+    """What the rule of the map `name` serves, or why it has none, for a refusal; empty: nothing to add. Error path only."""
+    if name == "special.zetac":
+        return String(". The derivative of the zeta function in its argument is no function of the library")
+    if name == "special.voigt_profile":
+        return String(". Its rule serves x, sigma and gamma")
+    if name.startswith("integrate."):
+        if name == "integrate.romb":
+            return String(". Its rule serves y")
+        if fn_maps_find(name) >= 0:
+            return String(". Its rule serves y and x")
+        return String("")
+    if name.startswith("utils.extmath."):
+        if fn_maps_find(name) >= 0:
+            return String(". Its rule serves dense real arrays (safe_sparse_dot: vectors and matrices)")
+        return String("")
+    if name.startswith("astro."):
+        if name == "astro.vincenty_inverse":
+            return String(". Its rule serves the distance, in the two points: the azimuths turn with the geodesic's reduced "
+                          "length, which no function of the library answers")
+        if name == "astro.vincenty_direct":
+            return String(". Its end point moves with the geodesic's reduced length, which no function of the library answers")
+        if name == "astro.state_to_kepler":
+            return String(". The elements have no derivative on circular and equatorial orbits, and no rule elsewhere; "
+                          "astro.kepler_to_state has one")
+        if name == "astro.kepler_propagate" or name == "astro.propagate_orbits" or name == "astro.ballistic_trajectory":
+            return String(". The state's transition matrix is no function of the library; integrate.solve_ivp over a saved "
+                          "program has a rule")
+        return String("")
+    if name.startswith("ndimage."):
+        if (name.find("minimum") >= 0 or name.find("maximum") >= 0 or name.find("extrema") >= 0 or name.find("grey") >= 0
+                or name.find("morphological") >= 0 or name.find("tophat") >= 0 or name.find("rank") >= 0
+                or name.find("median") >= 0 or name.find("percentile") >= 0):
+            return String(". Its answer picks elements and does not say which; where two are equal there is no derivative")
+        if name == "ndimage.map_coordinates":
+            return String(". Its rule serves input and coordinates (coordinates not in the modes 'wrap' and 'grid-constant', "
+                          "input and coordinates not with prefilter=False in 'nearest' or 'grid-constant' above order 1)")
+        if name == "ndimage.affine_transform":
+            return String(". Its rule serves input and matrix, as map_coordinates' serves input and coordinates")
+        if name.startswith("ndimage.corr") or name.startswith("ndimage.conv"):
+            return String(". Its rule serves real input and weights (weights without axes)")
+        if fn_maps_find(name) >= 0:
+            return String(". Its rule serves a real input, with one boundary mode (gaussian_filter and uniform_filter: one an "
+                          "axis)")
+        return String("")
+    if not name.startswith("interpolate."):
+        return String("")
+    if (name == "interpolate.ppoly" or name == "interpolate.bpoly" or name == "interpolate.bspline"):
+        return String(". Its rule serves the coefficients c and the places of evaluation, not the breakpoints")
+    if name == "interpolate.splev":
+        return String(". Its rule serves c and x, not the knots")
+    if name == "interpolate.interp":
+        return String(". Its rule serves x, xp and fp without a period")
+    if name == "interpolate.interp1d_values":
+        return String(". Its rule serves y and xnew, not the places x of the data")
+    if name == "interpolate.barycentric_interpolate" or name == "interpolate.krogh_interpolate":
+        return String(". Its rule serves yi and x, not the places xi of the data")
+    if name == "interpolate.ndbspline" or name == "interpolate.ndppoly":
+        return String(". Its rule serves c, and the places of evaluation without nu")
+    if name.find("pchip") >= 0 or name.find("akima") >= 0:
+        return String(". The fit's slopes switch with the data, so it has no rule in the values; pchip_interpolate has one in x")
+    if fn_maps_find(name) == _SURFACE:
+        return String(". Its rule serves c and the places of evaluation, not the knots")
+    var row = _column_row(name)
+    if len(row) > 0:
+        var also = String(" and dydx") if row[0] == "cubic_hermite_spline" else String("")
+        return String(". Its rule serves ") + row[1] + also + (", where the answer is linear in it: no periodic ends, no "
+                      "given end derivatives, no lam=None, no method 'pchip'")
+    return String("")
+
+
+def fn_maps_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """The programs of `rule` for this node into `r`; False: no rule for these arguments (module note)."""
+    # an argument that no call of the function can be given again (a table, an object), or one the answer is written into
+    for k in range(len(call.values)):  # small-loop(the node's named values)
+        var fine = True
+        _ = _value_text(call.values[k], fine)
+        if not fine:
+            return False
+    if call.array("output") >= 0 or call.array("out") >= 0:
+        return False
+    if rule == _INTEGRAL:
+        return _integral(call, r)
+    if rule == _EXTMATH:
+        return _extmath(call, r)
+    if rule == _VOIGT:
+        return _voigt(call, r)
+    if rule == _ATTITUDE:
+        return _attitude(call, r)
+    if rule == _FRAME:
+        return _frame(call, r)
+    if rule == _FOURIER:
+        return _fourier(call, r)
+    if call.complex:
+        return False
+    if rule == _FILTER:
+        return _filter(call, r)
+    if rule == _MAGNITUDE:
+        return _magnitude(call, r)
+    if rule == _PREFILTER:
+        return _prefilter(call, r)
+    if rule == _MOVE:
+        return _move(call, r)
+    if rule == _MEASURE:
+        return _measure(call, r)
+    if rule == _SURFACE:
+        return _surface(call, r)
+    if rule == _EVALUATE:
+        return _evaluate(call, r)
+    return _columns(call, r)
+
+
+# ================================================================================================ calls again
+def _value_text(v: SchemaValue, mut fine: Bool) -> String:
+    """A named value of the node as JSON; `fine` False for one that has no such form here."""
+    if v.kind == SCHEMA_VALUE_NONE:
+        return String("null")
+    if v.kind == SCHEMA_VALUE_BOOL:
+        return String("true") if v.integer != 0 else String("false")
+    if v.kind == SCHEMA_VALUE_INT:
+        return String(v.integer)
+    if v.kind == SCHEMA_VALUE_FLOAT:
+        if v.number - v.number != 0.0:  # (an infinity or a NaN is no JSON number)
+            fine = False
+        return String(v.number)
+    if v.kind == SCHEMA_VALUE_TEXT:
+        if len(v.texts) == 0:
+            return String("\"") + v.text + "\""
+        var words = String("[")
+        for k in range(len(v.texts)):  # small-loop(a list of names: one an axis)
+            words += (String(", \"") if k > 0 else String("\"")) + v.texts[k] + "\""
+        return words + "]"
+    if (v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY) and v.cols == 0 and v.lent_count == 0:
+        var items = String("[")
+        for k in range(len(v.numbers)):  # small-loop(a list argument: axes, sizes, orders, labels)
+            if k > 0:
+                items += ", "
+            if len(v.exact) == len(v.numbers):
+                items += String(v.exact[k])
+            else:
+                if v.numbers[k] - v.numbers[k] != 0.0:
+                    fine = False
+                items += String(v.numbers[k])
+        return items + "]"
+    fine = False
+    return String("")
+
+
+def _settings(call: RuleCall, without: List[String]) -> String:
+    """The node's named values but the device (the kit's `tail` has it) and those of `without`, as JSON members that each
+    begin with a comma."""
+    var text = String("")
+    for k in range(len(call.keys)):  # small-loop(the node's named values)
+        var kept = call.keys[k] != "device"
+        for j in range(len(without)):  # small-loop(a few names)
+            if call.keys[k] == without[j]:
+                kept = False
+        if kept:
+            var fine = True
+            text += String(", \"") + call.keys[k] + "\": " + _value_text(call.values[k], fine)
+    return text^
+
+
+def _again(mut p: RuleProgram, call: RuleCall, name: String, arrays: List[Int], settings: String,
+           dims: List[Int]) raises -> Int:
+    """Function `name` on the node's array arguments, argument j being value arrays[j] (below 0: left out)."""
+    var members = String("")
+    var args = List[Int]()
+    for j in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+        if arrays[j] < 0:
+            continue
+        # (the items of an array list stand one behind another under one key)
+        var first = True
+        var last = True
+        for i in range(len(call.array_keys)):  # small-loop(as above)
+            if call.array_keys[i] == call.array_keys[j] and arrays[i] >= 0:
+                if i < j:
+                    first = False
+                if i > j:
+                    last = False
+        if first:
+            if len(args) > 0:
+                members += ", "
+            members += String("\"") + call.array_keys[j] + "\": "
+            if not last:
+                members += "["
+        else:
+            members += ", "
+        members += String("{\"@input\": ") + String(len(args)) + "}"
+        if last and not first:
+            members += "]"
+        args.append(arrays[j])
+    return p.call(name, args, members + settings, dims)
+
+
+def _keep_others(mut r: RuleBuild, call: RuleCall, but: Int) -> List[Int]:
+    """Every array argument but number `but` kept for the backward: its value there, by argument (-1 for `but`)."""
+    var kept = List[Int]()
+    for j in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+        kept.append(-1 if j == but else r.keep_input(call.array_inputs[j]))
+    return kept^
+
+
+def _entry(call: RuleCall, name: String) -> Int:
+    """The place of array argument `name` among the node's, -1 when it was not given."""
+    for j in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+        if call.array_keys[j] == name:
+            return j
+    return -1
+
+
+def _wants_only(call: RuleCall, r: RuleBuild, served: List[String]) -> Bool:
+    """Every array argument that needs a gradient is one of `served`."""
+    for j in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+        if not r.wants(call.array_inputs[j]):
+            continue
+        var found = False
+        for k in range(len(served)):  # small-loop(a few names)
+            if call.array_keys[j] == served[k]:
+                found = True
+        if not found:
+            return False
+    return True
+
+
+# ================================================================================================ expressions
+def _formula(mut p: RuleProgram, text: String, names: List[String], values: List[Int],
+             by: List[String]) raises -> List[Int]:
+    """The values of the expressions `text` holds (autograd/function_rules_expr.mojo THE EXPRESSIONS) over the named values
+    of `p`; with `by`, for each expression its derivative in each value `by` names."""
+    var g = RuleGraph()
+    var ids = List[Int]()
+    for k in range(len(names)):  # small-loop(the expression's names)
+        ids.append(g.input(k))
+    var wanted = rule_build(g, text, names, ids)
+    if len(by) > 0:
+        var slopes = List[Int]()
+        for j in range(len(wanted)):  # small-loop(the expressions)
+            for b in range(len(by)):  # small-loop(the variables)
+                for k in range(len(names)):  # small-loop(as above)
+                    if names[k] == by[b]:
+                        slopes.append(rule_diff(g, wanted[j], ids[k]))
+        wanted = slopes^
+    # only the nodes an answer reads
+    var count = len(g.nodes)
+    var used = List[Bool](length=count, fill=False)
+    for j in range(len(wanted)):  # small-loop(the answers)
+        used[wanted[j]] = True
+    for back in range(count):  # small-loop(one rule's nodes, the last first)
+        var k = count - 1 - back
+        if not used[k]:
+            continue
+        if g.nodes[k].op == _NODE_NAMED:
+            if g.nodes[k].ints[0] < 0:
+                raise Error("RuntimeError: mojolearn: internal error in a derivative rule: the value of " + g.nodes[k].text)
+            used[g.nodes[k].ints[0]] = True
+            continue
+        for j in range(len(g.nodes[k].args)):  # small-loop(one node's operands)
+            if j == 0 and g.nodes[k].op == _NODE_MUL and g.nodes[g.nodes[k].args[0]].op == _NODE_NUMBER:
+                continue
+            used[g.nodes[k].args[j]] = True
+    var at = List[Int](length=count, fill=-1)
+    for k in range(count):  # small-loop(one rule's nodes, each after its operands)
+        if not used[k]:
+            continue
+        var node = g.nodes[k].copy()
+        if node.op == _NODE_INPUT:
+            at[k] = values[node.ints[0]]
+        elif node.op == _NODE_NUMBER:
+            at[k] = p.full([1], Float32(node.value))
+        elif node.op == _NODE_NAMED:
+            at[k] = at[node.ints[0]]
+        elif node.op == _NODE_MUL and g.nodes[node.args[0]].op == _NODE_NUMBER:
+            at[k] = p.scale(at[node.args[1]], Float32(g.nodes[node.args[0]].value))
+        elif node.op == _NODE_WHERE:
+            at[k] = p.pick(at[node.args[0]], at[node.args[1]], at[node.args[2]])
+        elif node.op == _NODE_COMPARE:
+            at[k] = p.compare(node.ints[0], at[node.args[0]], at[node.args[1]])
+        elif node.op == _NODE_CALL:
+            var members = String("")
+            var args = List[Int]()
+            var shape = p.shapes[at[node.args[0]]]
+            for j in range(len(node.args)):  # small-loop(one call's arrays)
+                members += String(", \"" if j > 0 else "\"") + node.keys[j] + "\": {\"@input\": " + String(j) + "}"
+                args.append(at[node.args[j]])
+                shape = rn_broadcast(shape, p.shapes[at[node.args[j]]])
+            at[k] = p.call(node.text, args, members + node.extra, shape.dims())
+        elif node.op == _NODE_PART:
+            var shape = p.dims(at[node.args[0]])
+            at[k] = p.output(at[node.args[0]], node.ints[0], shape)
+        elif len(node.args) == 2:
+            at[k] = p._binary(node.op, at[node.args[0]], at[node.args[1]])
+        else:
+            at[k] = p._unary(node.op, at[node.args[0]])
+    var answers = List[Int]()
+    for j in range(len(wanted)):  # small-loop(the answers)
+        answers.append(at[wanted[j]])
+    return answers^
+
+
+def _give_formula(call: RuleCall, mut r: RuleBuild, text: String, names: List[String], values: List[Int],
+                  scales: Float32) raises:
+    """The gradient of each array argument named in `names` that needs one: the derivative of the one expression `text`,
+    which holds the incoming gradient, times `scales` for an angle (a name that begins with 'L', 'O', 'i', 'w', 'n' stands
+    for what the caller scaled: `_frame` gives the factor by argument)."""
+    var by = List[String]()
+    var to = List[Int]()
+    for k in range(len(names)):  # small-loop(the expression's names)
+        var i = call.array(names[k])
+        if r.wants(i):
+            by.append(names[k].copy())
+            to.append(i)
+    if len(by) == 0:
+        return
+    var made = _formula(r.backward, text, names, values, by)
+    for k in range(len(by)):  # small-loop(the served arguments)
+        var g = r.backward.scale(made[k], scales) if _is_angle(by[k]) else made[k]
+        r.give(to[k], g)
+
+
+def _is_angle(name: String) -> Bool:
+    """An argument of astro that is an angle in the call's unit."""
+    return (name.startswith("lat") or name.startswith("lon") or name == "inc" or name == "raan" or name == "argp"
+            or name == "nu")
+
+
+# ================================================================================================ layout
+def _spread(mut p: RuleProgram, v: Int, dims: List[Int]) raises -> Int:
+    """v repeated to the extents `dims`."""
+    var none = p.full(dims, Float32(0))
+    var shape = p.dims(v)
+    var same = len(shape) == len(dims)
+    if same:
+        for k in range(len(dims)):  # small-loop(the axes)
+            same = same and shape[k] == dims[k]
+    return v if same else p.add(v, none)
+
+
+def _count(dims: List[Int], start: Int, end: Int) -> Int:
+    var n = 1
+    for k in range(start, end):  # small-loop(the axes)
+        n *= dims[k]
+    return n
+
+
+def _to_last(mut p: RuleProgram, v: Int, axis: Int) raises -> Int:
+    var order = List[Int]()
+    for k in range(p.rank(v)):  # small-loop(the axes)
+        if k != axis:
+            order.append(k)
+    order.append(axis)
+    return p.permute(v, order)
+
+
+def _from_last(mut p: RuleProgram, v: Int, axis: Int) raises -> Int:
+    var order = List[Int]()
+    var last = p.rank(v) - 1
+    for k in range(last):  # small-loop(the axes)
+        if k == axis:
+            order.append(last)
+        order.append(k)
+    if axis == last:
+        order.append(last)
+    return p.permute(v, order)
+
+
+def _points_first(mut p: RuleProgram, v: Int, at: Int, points: Int) raises -> Int:
+    """v, whose axes at .. at + points - 1 are the points', as (points, the rest): two axes."""
+    var order = List[Int]()
+    for k in range(points):  # small-loop(the axes)
+        order.append(at + k)
+    for k in range(p.rank(v)):  # small-loop(the axes)
+        if k < at or k >= at + points:
+            order.append(k)
+    var moved = p.permute(v, order)
+    var dims = p.dims(moved)
+    return p.reshape(moved, [_count(dims, 0, points), _count(dims, points, len(dims))])
+
+
+def _eye(mut p: RuleProgram, n: Int) raises -> Int:
+    return p.pattern(n, RULE_EQ)
+
+
+def _counting(mut p: RuleProgram, n: Int) raises -> Int:
+    """0, 1, .., n - 1."""
+    var ones = p.full([n], Float32(1))
+    var shape = p.shapes[ones]
+    return p.node(_OP_CUMSUM, [ones], [0, 1, 0], List[Float32](), shape)
+
+
+def _take(mut p: RuleProgram, v: Int, ids: Int, n: Int) raises -> Int:
+    """The rows of v that the n whole numbers `ids` name."""
+    var dims = p.dims(v)
+    dims[0] = n
+    return p.node(_OP_TAKE, [v, ids], [0], List[Float32](), ShapeN.of(dims))
+
+
+def _scatter(mut p: RuleProgram, rows: Int, ids: Int, n: Int) raises -> Int:
+    """(n, width): row s is the sum of the rows whose number is s."""
+    return p.node(_OP_SEGMENT_SUM, [rows, ids], [n], List[Float32](), ShapeN.of([n, p.dim(rows, 1)]))
+
+
+def _outer(mut p: RuleProgram, a: Int, b: Int) raises -> Int:
+    """(m, i), (m, j) -> (m, i j): the products of each row."""
+    var m = p.dim(a, 0)
+    var i = p.dim(a, 1)
+    var j = p.dim(b, 1)
+    var left = p.reshape(a, [m, i, 1])
+    var right = p.reshape(b, [m, 1, j])
+    var both = p.mul(left, right)
+    return p.reshape(both, [m, i * j])
+
+
+# ================================================================================================ integrals
+def _integral(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """Integrals of samples (signal/integ_body.mojo THE TERMS). Each term of a line is an expression of two or three samples
+    and the widths of their intervals; the gradient of a sample is the sum of its terms' derivatives. A cumulative answer's
+    incoming gradient reaches term t from every later answer: the running sum from the end."""
+    var iy = call.array("y")
+    var ix = call.array("x")
+    if iy < 0 or call.complex:
+        return False
+    var rank = call.in_shapes[iy].ndim
+    var axis = call.whole("axis", -1)
+    if axis < 0:
+        axis += rank
+    if rank < 1 or axis < 0 or axis >= rank:
+        return False
+    var n = call.in_shapes[iy].d[axis]
+    if n < 2:
+        return False
+    var romb = call.name == "integrate.romb"
+    var cumulative = call.name.startswith("integrate.cumulative")
+    var parabola = call.name.endswith("simpson") and (n > 2 or not cumulative)
+    var in_x = r.wants(ix)
+    var y = r.keep_input(iy) if in_x else -1
+    var x = r.keep_input(ix) if ix >= 0 else -1
+    var g = r.gradient()
+    if in_x:
+        # two samples at one point: the terms' quotients jump there
+        var points = r.guard.values(ix, call.in_ids[ix])
+        var ax = axis if call.in_shapes[ix].ndim == rank else r.guard.rank(points) - (rank - axis)
+        if call.in_shapes[ix].ndim == 1:
+            ax = 0
+        if ax >= 0 and r.guard.dim(points, ax) == n and parabola:
+            var later = r.guard.narrow(points, ax, 1, n - 1)
+            var earlier = r.guard.narrow(points, ax, 0, n - 1)
+            var same = r.guard.compare(RULE_EQ, later, earlier)
+            r.refuse_if(same, String("two sample points are equal, where Simpson's weights have no derivative in x"))
+    # the incoming gradient of every term, the axis last and `lines` in front
+    var dims = call.in_shapes[iy].dims()
+    var terms = n - 1
+    var lined = List[Int]()
+    for k in range(rank):  # small-loop(the axes)
+        if k != axis:
+            lined.append(dims[k])
+    if cumulative:
+        g = _to_last(r.backward, g, axis)
+        if r.backward.dim(g, -1) == n:  # (`initial`: the first answer is a constant)
+            g = r.backward.narrow(g, -1, 1, n - 1)
+        var shape = r.backward.shapes[g]
+        g = r.backward.node(_OP_CUMSUM, [g], [rank - 1, 0, 1], List[Float32](), shape)
+    else:
+        lined.append(1)
+        g = r.backward.reshape(g, lined)
+        _ = lined.pop()
+    if romb:
+        # the weights by level (signal/integ_body.mojo): the function of the samples that are 1 on one level and 0 on the
+        # others, over how many they are
+        var levels = 0
+        while (1 << levels) < n - 1:  # small-loop(the levels)
+            levels += 1
+        var places = _counting(r.backward, n)
+        var weights = r.backward.full([n], Float32(0))
+        for l in range(levels + 1):  # small-loop(the levels: at most log2 of the samples)
+            var step = Float32((n - 1) >> l)
+            var over = r.backward.scale(places, Float32(1) / step)
+            var whole = r.backward._unary(58, over)  # (floor: a power of 2 divides exactly)
+            var level = r.backward.compare(RULE_EQ, over, whole)
+            if l > 0:
+                var half = r.backward.scale(places, Float32(1) / (Float32(2) * step))
+                var below = r.backward._unary(58, half)
+                level = r.backward.compare(RULE_EQ, over, whole)
+                var coarse = r.backward.scale(places, Float32(0.5) / step)
+                _ = below
+                var under = r.backward._unary(58, coarse)
+                _ = under
+                var wide = r.backward.scale(places, Float32(1) / Float32((n - 1) >> (l - 1)))
+                var wide_whole = r.backward._unary(58, wide)
+                var upper = r.backward.compare(RULE_EQ, wide, wide_whole)
+                level = r.backward.sub(level, upper)
+            var held = Float32(2) if l == 0 else Float32(1 << (l - 1))
+            var text = _settings(call, [String("axis")])
+            var sum = r.backward.call(call.name, [level], String("\"y\": {\"@input\": 0}") + text, List[Int]())
+            var each = r.backward.scale(sum, Float32(1) / held)
+            var part = r.backward.mul(level, each)
+            weights = r.backward.add(weights, part)
+        var dy = r.backward.mul(g, weights)
+        r.give(iy, _from_last(r.backward, dy, axis))
+        return True
+    lined.append(terms)
+    if not cumulative:
+        g = _spread(r.backward, g, lined)
+    # the widths of the intervals, along the last axis
+    var h: Int
+    var along = 0
+    if x >= 0:
+        x = r.backward.values(x, call.in_ids[ix])
+        if call.in_shapes[ix].ndim > 1:
+            if call.in_shapes[ix].ndim < rank:  # (numpy's broadcast: the missing axes in front)
+                var filled = List[Int](length=rank - call.in_shapes[ix].ndim, fill=1)
+                var given = r.backward.dims(x)
+                for k in range(len(given)):  # small-loop(the axes)
+                    filled.append(given[k])
+                x = r.backward.reshape(x, filled)
+            x = _to_last(r.backward, x, axis)
+            along = 1
+        if r.backward.dim(x, -1) != n:  # (one point for every sample: widths of 0)
+            var wide = r.backward.dims(x)
+            wide[len(wide) - 1] = n
+            x = _spread(r.backward, x, wide)
+        var later = r.backward.narrow(x, -1, 1, n - 1)
+        var earlier = r.backward.narrow(x, -1, 0, n - 1)
+        h = r.backward.sub(later, earlier)
+    else:
+        h = r.backward.full([n - 1], Float32(call.real("dx", 1.0)))
+    if y >= 0:
+        y = _to_last(r.backward, r.backward.values(y, call.in_ids[iy]), axis)
+    var dy = List[Int]()  # terms of the gradient of y, each of n samples
+    var dh = List[Int]()  # and of the widths, each of n - 1
+    if not parabola:
+        var half = r.backward.scale(g, Float32(0.5))
+        var each = r.backward.mul(half, h)
+        dy.append(r.backward.pad(each, -1, 0, 1))
+        dy.append(r.backward.pad(each, -1, 1, 0))
+        if in_x:
+            var pair = r.backward.add(r.backward.narrow(y, -1, 1, n - 1), r.backward.narrow(y, -1, 0, n - 1))
+            dh.append(r.backward.mul(half, pair))
+    elif not cumulative:
+        _simpson(r.backward, y, h, g, n, in_x, dy, dh)
+    else:
+        # interval t: the parabola through t, t + 1, t + 2 for an even t with a sample after it, else through t - 1, t, t + 1
+        var even = _parity(r.backward, n - 1)
+        if n % 2 == 0:  # (the last interval, an even t here, has no sample after it)
+            even = r.backward.pad(r.backward.narrow(even, 0, 0, n - 2), 0, 0, 1)
+        var ones = r.backward.full([n - 1], Float32(1))
+        var odd = r.backward.sub(ones, even)
+        var text = String("u=d/(d+e);v=u*d/e;G*d/6*((3-u)*a+(3+v+u)*b-v*c)")
+        for way in range(2):  # small-loop(forward and backward)
+            var weight = r.backward.mul(g, even if way == 0 else odd)
+            weight = r.backward.narrow(weight, -1, way, n - 2)
+            var width = r.backward.narrow(h, -1, way, n - 2)
+            var other = r.backward.narrow(h, -1, 1 - way, n - 2)
+            var first = 2 * way  # where a, b and c begin: (0, 1, 2) forward, (2, 1, 0) backward
+            _panel(r.backward, text, [String("a"), String("b"), String("c")], [first, 1, 2 - first], String("d"),
+                   String("e"), width, other, way, 1 - way, weight, y, n, 1, in_x, dy, dh)
+    var total = dy[0]
+    for k in range(1, len(dy)):  # small-loop(the terms' places: at most six)
+        total = r.backward.add(total, dy[k])
+    r.give(iy, _from_last(r.backward, _spread(r.backward, total, _with(call, axis, rank, iy)), axis))
+    if in_x:
+        var slope = dh[0]
+        for k in range(1, len(dh)):  # small-loop(as above)
+            slope = r.backward.add(slope, dh[k])
+        # x_i ends interval i - 1 and begins interval i
+        var dx = r.backward.sub(r.backward.pad(slope, -1, 1, 0), r.backward.pad(slope, -1, 0, 1))
+        if along == 1:
+            dx = _from_last(r.backward, dx, axis)
+        r.give(ix, dx)
+    return True
+
+
+def _with(call: RuleCall, axis: Int, rank: Int, i: Int) -> List[Int]:
+    """Input i's extents with `axis` last."""
+    var dims = List[Int]()
+    for k in range(rank):  # small-loop(the axes)
+        if k != axis:
+            dims.append(call.in_shapes[i].d[k])
+    dims.append(call.in_shapes[i].d[axis])
+    return dims^
+
+
+def _parity(mut p: RuleProgram, n: Int) raises -> Int:
+    """1, 0, 1, 0, ..: n of them."""
+    var pairs = (n + 1) // 2
+    var ones = p.full([pairs, 1], Float32(1))
+    var pattern = p.pad(ones, 1, 0, 1)
+    return p.narrow(p.reshape(pattern, [2 * pairs]), 0, 0, n)
+
+
+def _every_other(mut p: RuleProgram, v: Int, start: Int, count: Int, step: Int) raises -> Int:
+    """`count` places of the last axis from `start`, `step` (1 or 2) apart."""
+    if step == 1:
+        return p.narrow(v, -1, start, count)
+    # (count pairs; the last pair's second place may lie past the end: it is dropped)
+    var length = 2 * count
+    var have = p.dim(v, -1) - start
+    var piece = p.narrow(v, -1, start, min(length, have))
+    piece = p.fit(piece, -1, length)
+    var dims = p.dims(piece)
+    dims[len(dims) - 1] = count
+    dims.append(2)
+    var pairs = p.reshape(piece, dims)
+    var one = p.narrow(pairs, -1, 0, 1)
+    _ = dims.pop()
+    return p.reshape(one, dims)
+
+
+def _put_every_other(mut p: RuleProgram, v: Int, start: Int, step: Int, n: Int) raises -> Int:
+    """The adjoint of `_every_other`: v's last axis laid at start, start + step, .. of n zeros."""
+    var count = p.dim(v, -1)
+    if step == 1:
+        return p.pad(v, -1, start, n - start - count)
+    var dims = p.dims(v)
+    dims.append(1)
+    var pairs = p.pad(p.reshape(v, dims), -1, 0, 1)
+    _ = dims.pop()
+    dims[len(dims) - 1] = 2 * count
+    var laid = p.reshape(pairs, dims)
+    return p.pad(laid, -1, start, n - start - 2 * count)
+
+
+def _panel(
+    mut p: RuleProgram, text: String, samples: List[String], starts: List[Int], d: String, e: String, width: Int,
+    other: Int, width_at: Int, other_at: Int, weight: Int, y: Int, n: Int, step: Int, in_x: Bool, mut dy: List[Int],
+    mut dh: List[Int],
+) raises:
+    """One family of terms: `text` over the samples named, term t's sample k at starts[k] + step t, and the two widths d
+    and e (`width`, `other`, at width_at, other_at + step t) times the terms' weights G. What it gives y and the widths."""
+    var count = p.dim(weight, -1)
+    var names: List[String] = [String("G"), d.copy(), e.copy()]
+    var values: List[Int] = [weight, width, other]
+    var none = p.full([1], Float32(0))
+    for k in range(len(samples)):  # small-loop(three samples)
+        names.append(samples[k].copy())
+        values.append(_every_other(p, y, starts[k], count, step) if in_x else none)  # (the slopes in y read no sample)
+    var by = samples.copy()
+    if in_x:
+        by.append(d.copy())
+        by.append(e.copy())
+    var made = _formula(p, text, names, values, by)
+    var whole = p.dims(weight)
+    for k in range(len(samples)):  # small-loop(as above)
+        dy.append(_put_every_other(p, _spread(p, made[k], whole), starts[k], step, n))
+    if in_x:
+        dh.append(_put_every_other(p, _spread(p, made[len(samples)], whole), width_at, step, n - 1))
+        dh.append(_put_every_other(p, _spread(p, made[len(samples) + 1], whole), other_at, step, n - 1))
+
+
+def _simpson(mut p: RuleProgram, y: Int, h: Int, g: Int, n: Int, in_x: Bool, mut dy: List[Int], mut dh: List[Int]) raises:
+    """simpson: the panels over samples 2t, 2t + 1, 2t + 2, and for an even n Cartwright's correction of the last interval
+    (n = 2: the trapezoid). A quotient whose divisor is 0 is 0, as the body's."""
+    var panels = (n - 1) // 2
+    if panels > 0:
+        var weight = p.narrow(g, -1, 0, panels)
+        var first = _every_other(p, h, 0, panels, 2)
+        var second = _every_other(p, h, 1, panels, 2)
+        var text = String("Q=where(eq(e,0),0,d/e);I=where(eq(d,0),0,e/d);P=where(eq(d*e,0),0,(d+e)/(d*e));")
+        text += "G*(d+e)/6*(a*(2-I)+b*(d+e)*P+c*(2-Q))"
+        _panel(p, text, [String("a"), String("b"), String("c")], [0, 1, 2], String("d"), String("e"), first, second, 0, 1,
+               weight, y, n, 2, in_x, dy, dh)
+    if n % 2 != 0:
+        return
+    var one = p.narrow(g, -1, 0, 1)
+    if n == 2:
+        var width = p.narrow(h, -1, 0, 1)
+        _panel(p, String("G*0.5*d*(a+b)+0*e"), [String("a"), String("b")], [0, 1], String("d"), String("e"), width, width,
+               0, 0, one, y, n, 1, in_x, dy, dh)
+        return
+    var text = String("A=where(eq(d+e,0),0,(2*e*e+3*d*e)/(6*(d+e)));B=where(eq(d,0),0,(e*e+3*d*e)/(6*d));")
+    text += "E=where(eq(d*(d+e),0),0,e*e*e/(6*d*(d+e)));G*(A*c+B*b-E*a)"
+    _panel(p, text, [String("a"), String("b"), String("c")], [n - 3, n - 2, n - 1], String("d"), String("e"),
+           p.narrow(h, -1, n - 3, 1), p.narrow(h, -1, n - 2, 1), n - 3, n - 2, one, y, n, 1, in_x, dy, dh)
+
+
+# ================================================================================================ utils.extmath
+def _extmath(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var name = call.name.copy()
+    if name == "utils.extmath.cartesian":
+        # column j holds array j's elements: the sum of the gradient over the other arrays' places
+        var sizes = List[Int]()
+        for j in range(len(call.array_keys)):  # small-loop(the arrays)
+            sizes.append(call.in_shapes[call.array_inputs[j]].count())
+        var many = len(sizes)
+        if many > 7:
+            return False
+        var g = r.gradient()
+        for j in range(many):  # small-loop(as above)
+            var column = r.backward.narrow(g, 1, j, 1)
+            var grid = r.backward.reshape(column, sizes)
+            var others = List[Int]()
+            for k in range(many):  # small-loop(as above)
+                if k != j:
+                    others.append(k)
+            var total = r.backward.sum(grid, others)
+            r.give(call.array_inputs[j], r.backward.reshape(total, call.in_shapes[call.array_inputs[j]].dims()))
+        return True
+    if name == "utils.extmath.safe_sparse_dot":
+        # a a row and b a column where they are vectors: da = G b^T, db = a^T G
+        var ia = call.array("a")
+        var ib = call.array("b")
+        if len(call.array_keys) != 2 or ia < 0 or ib < 0:
+            return False
+        var ra = call.in_shapes[ia].ndim
+        var rb = call.in_shapes[ib].ndim
+        if ra < 1 or ra > 2 or rb < 1 or rb > 2:
+            return False
+        var inner = call.in_shapes[ib].d[0]
+        var rows = call.in_shapes[ia].count() // inner
+        var columns = call.in_shapes[ib].count() // inner
+        var a = r.keep_input(ia) if r.wants(ib) else -1
+        var b = r.keep_input(ib) if r.wants(ia) else -1
+        var g = r.backward.reshape(r.gradient(), [rows, columns])
+        if r.wants(ia):
+            b = r.backward.reshape(r.backward.values(b, call.in_ids[ib]), [inner, columns])
+            var da = r.backward.matmul(g, r.backward.transpose(b))
+            r.give(ia, r.backward.reshape(da, call.in_shapes[ia].dims()))
+        if r.wants(ib):
+            a = r.backward.reshape(r.backward.values(a, call.in_ids[ia]), [rows, inner])
+            var db = r.backward.matmul(r.backward.transpose(a), g)
+            r.give(ib, r.backward.reshape(db, call.in_shapes[ib].dims()))
+        return True
+    if len(call.array_keys) != 1 or call.in_ids[0]:
+        return False
+    var dims = call.in_shapes[0].dims()
+    if name == "utils.extmath.softmax":
+        if len(dims) != 2:
+            return False
+        var y = r.keep_answer()
+        var g = r.gradient()
+        if dims[1] <= ROW_LINE_MOST:
+            var shape = r.backward.shapes[g]
+            r.give(0, r.backward.node(OPS_ROW_ADJOINT, [y, g], [ROW_ADJOINT_SOFTMAX, 1], List[Float32](), shape))
+            return True
+        var weighed = r.backward.mul(g, y)
+        var pulled = r.backward.mul(y, r.backward.sum(weighed, [1]))
+        r.give(0, r.backward.sub(weighed, pulled))
+        return True
+    if name == "utils.extmath.squared_norm":
+        var x = r.keep_input(0)
+        var g = r.gradient()
+        r.give(0, r.backward.scale(r.backward.mul(x, g), Float32(2)))
+        return True
+    if name == "utils.extmath.row_norms":
+        if len(dims) != 2:
+            return False
+        var squared = call.truth("squared", False)
+        var x = r.keep_input(0)
+        var y = -1 if squared else r.keep_answer()
+        var g = r.backward.reshape(r.gradient(), [dims[0], 1])
+        if squared:
+            r.give(0, r.backward.scale(r.backward.mul(x, g), Float32(2)))
+            return True
+        r.refuse_answer(True, String("a row has norm 0, where the norm has no derivative"))
+        r.give(0, r.backward.div(r.backward.mul(x, g), r.backward.reshape(y, [dims[0], 1])))
+        return True
+    if name == "utils.extmath.fast_logdet":
+        # d log det A = tr(A^-1 dA)
+        r.refuse_answer(False, String("the determinant is not positive, where its logarithm has no derivative"))
+        var a = r.keep_input(0)
+        var g = r.gradient()
+        var inverse = r.backward.call(String("linalg.inv"), [a], String("\"a\": {\"@input\": 0}"), dims)
+        r.give(0, r.backward.mul(r.backward.transpose(inverse), g))
+        return True
+    # make_nonnegative: X + (min_value - min X) where min X is below min_value, else X
+    var x = r.keep_input(0)
+    var g = r.gradient()
+    var axes = List[Int]()
+    for k in range(len(dims)):  # small-loop(the axes)
+        axes.append(k)
+    var floor_value = Float32(call.real("min_value", 0.0))
+    # (the guard: a shift whose least element is there twice)
+    var gx = r.guard.line(0)
+    var least = r.guard.scale(r.guard.largest(r.guard.scale(gx, Float32(-1)), [0]), Float32(-1))
+    var ties = r.guard.sum(r.guard.compare(RULE_EQ, gx, least), [0])
+    var two = r.guard.compare(RULE_GT, ties, r.guard.number(ties, Float32(1)))
+    var shifts = r.guard.compare(RULE_LT, least, r.guard.number(least, floor_value))
+    r.refuse_if(r.guard.mul(two, shifts), String("two elements are the least, where the shift has no derivative"))
+    var low = r.backward.scale(r.backward.largest(r.backward.scale(x, Float32(-1)), axes), Float32(-1))
+    var moves = r.backward.compare(RULE_LT, low, r.backward.number(low, floor_value))
+    var at = r.backward.compare(RULE_EQ, x, low)
+    var pulled = r.backward.mul(r.backward.mul(at, moves), r.backward.sum(g, axes))
+    r.give(0, r.backward.sub(g, pulled))
+    return True
+
+
+# ================================================================================================ Voigt's profile
+def _voigt(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """V = Re w(z) / (sigma sqrt(2 pi)), z = (x + i gamma) / (sigma sqrt 2), w' = -2 z w + 2 i / sqrt(pi):
+        dV/dx = Re w' / (2 sqrt(pi) sigma^2),  dV/dgamma = -Im w' / (2 sqrt(pi) sigma^2),
+        dV/dsigma = sigma d2V/dx2 = Re w'' / (2 sqrt(2 pi) sigma^2),  w'' = -2 w - 2 z w'.
+    w is special.wofz of a complex argument, which the session has no value for: rfft of (x, -gamma, 0, 0) / (sigma sqrt 2)
+    holds z at frequency 1 (x - gamma, x + i gamma, x + gamma), and wofz reads the transform's own complex field.
+    From |z| = 4.5 on the two terms of w' cancel, so it is taken by its series in q = 1 / z^2 (DLMF 7.12.1 differentiated;
+    eight terms): with s = x + i gamma, dV/dx - i dV/dgamma = -i / (pi s^2) (1 + 3/2 q + 15/4 q^2 + ..) and
+    dV/dsigma = Re(2 i sigma / (pi s^3) (1 + 3 q + 45/4 q^2 + ..)), which are the Cauchy law's at sigma = 0. At gamma = 0 the
+    real part is the normal density, whose own derivatives are taken (the series holds no exp(-z^2))."""
+    var ix = call.array("x")
+    var js = call.array("sigma")
+    var jg = call.array("gamma")
+    if len(call.array_keys) != 3 or ix < 0 or js < 0 or jg < 0:
+        return False
+    # both widths 0 at x = 0 is a unit mass; a negative width has no law
+    var flag = r.guard.sum(r.bad_answer(False), [0])
+    for i in [js, jg]:  # small-loop(the two widths)
+        var width = r.guard.line(r.guard.values(i, call.in_ids[i]))
+        var below = r.guard.compare(RULE_LT, width, r.guard.number(width, Float32(0)))
+        flag = r.guard.add(flag, r.guard.sum(below, [0]))
+    r.refuse_if(flag, String("the profile is a point mass there, or a width is negative"))
+    var x = r.keep_input(ix)
+    var s = r.keep_input(js)
+    var c = r.keep_input(jg)
+    var y = r.keep_answer()
+    var g = r.gradient()
+    ref p = r.backward
+    x = p.values(x, call.in_ids[ix])
+    s = p.values(s, call.in_ids[js])
+    c = p.values(c, call.in_ids[jg])
+    var dims = call.out_shape.dims()
+    # z's parts, 0 where the series is taken (so that nothing infinite is transformed)
+    var names: List[String] = [String("x"), String("s"), String("c"), String("G"), String("R")]
+    var values: List[Int] = [x, s, c, g, y]
+    var parts = _formula(p, String("N=lt(x*x+c*c,40.5*s*s);D=where(N,1.4142135623730951*s,1);where(N,x/D,0)&where(N,-c/D,0)"),
+                         names, values, List[String]())
+    var last = dims.copy()
+    last.append(1)
+    var pair = p.join([p.reshape(_spread(p, parts[0], dims), last), p.reshape(_spread(p, parts[1], dims), last)], -1)
+    var spectrum = dims.copy()
+    spectrum.append(3)
+    spectrum.append(2)
+    var transformed = p.call(String("fft.rfft"), [pair], String("\"x\": {\"@input\": 0}, \"n\": 4"), spectrum)
+    var faddeeva = p.call(String("special.wofz"), [transformed], String("\"z\": {\"@input\": 0}"), spectrum)
+    var here = p.narrow(faddeeva, len(dims), 1, 1)
+    names.append(String("U"))
+    values.append(p.reshape(p.narrow(here, -1, 0, 1), dims))
+    names.append(String("V"))
+    values.append(p.reshape(p.narrow(here, -1, 1, 1), dims))
+    # near: a + i b = z; w = U + i V; w' = E + i F; Re w'' = -2 U - 2 (a E - b F)
+    var text = String("W=x*x+c*c;N=lt(W,40.5*s*s);D=where(N,1.4142135623730951*s,1);a=x/D;b=c/D;")
+    text += "E=-2*(a*U-b*V);F=1.1283791670955126-2*(a*V+b*U);"
+    text += "J=0.28209479177387814/(D*D)*2;K=0.19947114020071635/(D*D)*2;"
+    # far: q = m + i n = 2 sigma^2 / s^2; the two series by Horner's rule; 1 / s^2 = e + i f
+    text += "M=where(N,1,W);e=(x*x-c*c)/(M*M);f=-2*x*c/(M*M);m=2*s*s*e;n=2*s*s*f;"
+    var first: List[String] = [String("2111.484375"), String("324.84375"), String("59.0625"), String("13.125"),
+                               String("3.75"), String("1.5"), String("1")]
+    var second: List[String] = [String("14780.390625"), String("1949.0625"), String("295.3125"), String("52.5"),
+                                String("11.25"), String("3"), String("1")]
+    text += "p0=15836.1328125;q0=0;r0=126689.0625;t0=0;"
+    for k in range(7):  # small-loop(the series' terms)
+        var a = String(k)
+        var b = String(k + 1)
+        text += "p" + b + "=" + first[k] + "+p" + a + "*m-q" + a + "*n;q" + b + "=p" + a + "*n+q" + a + "*m;"
+        text += "r" + b + "=" + second[k] + "+r" + a + "*m-t" + a + "*n;t" + b + "=r" + a + "*n+t" + a + "*m;"
+    # -i (e + i f)(p7 + i q7) / pi: its real part is dV/dx, minus its imaginary part dV/dgamma
+    text += "A=0.3183098861837907*(e*q7+f*p7);B=0.3183098861837907*(e*p7-f*q7);"
+    # 1 / s^3 = (e + i f)(x - i c) / W = o + i u; Re(2 i sigma / pi (o + i u)(r7 + i t7))
+    text += "o=(e*x+f*c)/M;u=(f*x-e*c)/M;C=-0.6366197723675814*s*(o*t7+u*r7);"
+    text += "Z=eq(c,0)*gt(s,0);S=where(Z,s,1);"
+    text += "G*where(Z,-x*R/(S*S),where(N,J*E,A))&G*where(Z,R*(x*x/(S*S)-1)/S,where(N,K*(-2*U-2*(a*E-b*F)),C))"
+    text += "&G*where(N,-J*F,B)"
+    var made = _formula(p, text, names, values, List[String]())
+    r.give(ix, made[0])
+    r.give(js, made[1])
+    r.give(jg, made[2])
+    return True
+
+
+# ================================================================================================ astro: attitude
+def _quat(mut p: RuleProgram, a: Int, b: Int) raises -> Int:
+    """The library's quaternion product of (items, 4) values, (x, y, z, w)."""
+    return p.call(String("astro.quaternion_multiply"), [a, b], String("\"p\": {\"@input\": 0}, \"q\": {\"@input\": 1}"),
+                  [max(p.dim(a, 0), p.dim(b, 0)), 4])
+
+
+def _turn(mut p: RuleProgram, q: Int, v: Int, inverse: Bool) raises -> Int:
+    return p.call(String("astro.quaternion_rotate"), [q, v],
+                  String("\"q\": {\"@input\": 0}, \"vectors\": {\"@input\": 1}, \"inverse\": ")
+                  + ("true" if inverse else "false"), [max(p.dim(q, 0), p.dim(v, 0)), 3])
+
+
+def _conjugate(mut p: RuleProgram, q: Int) raises -> Int:
+    var vector = p.scale(p.narrow(q, -1, 0, 3), Float32(-1))
+    return p.join([vector, p.narrow(q, -1, 3, 1)], -1)
+
+
+def _pure(mut p: RuleProgram, v: Int) raises -> Int:
+    """A vector as a quaternion of scalar part 0."""
+    return p.pad(v, -1, 0, 1)
+
+
+def _scalar_last(mut p: RuleProgram, q: Int, first: Bool) raises -> Int:
+    if not first:
+        return q
+    return p.join([p.narrow(q, -1, 1, 3), p.narrow(q, -1, 0, 1)], -1)
+
+
+def _scalar_back(mut p: RuleProgram, q: Int, first: Bool) raises -> Int:
+    if not first:
+        return q
+    return p.join([p.narrow(q, -1, 3, 1), p.narrow(q, -1, 0, 3)], -1)
+
+
+def _rows(mut p: RuleProgram, v: Int, width: Int) raises -> Int:
+    """v as (items, width)."""
+    return p.reshape(v, [p.shapes[v].count() // width, width])
+
+
+def _items_sum(mut r: RuleBuild, i: Int, v: Int, width: Int) raises:
+    """`give` of (items, width) to an input of one item, or of as many."""
+    var g = v
+    if r.forward.shapes[i].count() == width and r.backward.dim(g, 0) != 1:
+        g = r.backward.sum(g, [0])
+    r.give(i, r.backward.reshape(g, r.forward.shapes[i].dims()))
+
+
+def _basis(mut p: RuleProgram, axis: Int) raises -> Int:
+    """The unit vector of an axis, (1, 3)."""
+    var one = p.full([1, 1], Float32(1))
+    return p.pad(one, 1, axis, 2 - axis)
+
+
+def _about(mut p: RuleProgram, q: Int, v: Int, g: Int, y: Int, inverse: Bool) raises -> Int:
+    """The gradient in q of <g, y>, y the vector v turned by q / |q|: y |q|^2 = q v q*, bilinear in q, so it is
+    -2 (g q v + q <g, y>) / |q|^2 (turned backwards: v q g for g q v)."""
+    var left = _pure(p, v if inverse else g)
+    var right = _pure(p, g if inverse else v)
+    var product = _quat(p, _quat(p, left, q), right)
+    var along = p.sum(p.mul(g, y), [1])
+    var total = p.add(product, p.mul(q, along))
+    var size = p.sum(p.mul(q, q), [1])
+    return p.scale(p.div(total, size), Float32(-2))
+
+
+def _euler_axes(mut p: RuleProgram, sequence: String, angles: Int, q: Int, degrees: Bool) raises -> List[Int]:
+    """The axis each angle of the sequence turns about, in the outer frame, (items or 1, 3), in the angles' order. Applied
+    from the outside in, the first axis is its own, the last one is turned by the whole rotation q, and one between by the
+    first elementary rotation. An intrinsic sequence (upper case) stands in that order, an extrinsic one in the other."""
+    var view = sequence.as_bytes()
+    var count = len(view)
+    var extrinsic = Int(view[0]) >= ord("a")
+    var base = ord("x") if extrinsic else ord("X")
+    var turned = List[Int](length=count, fill=-1)
+    for place in range(count):  # small-loop(at most three angles)
+        var k = count - 1 - place if extrinsic else place
+        var axis = _basis(p, Int(view[k]) - base)
+        if place == 0:
+            turned[k] = axis
+        elif place == count - 1:
+            turned[k] = _turn(p, q, axis, False)
+        else:
+            var outer = count - 1 if extrinsic else 0
+            var letters: List[String] = [String("x"), String("y"), String("z")]
+            var angle = p.narrow(angles, 1, outer, 1)
+            var first = p.call(String("astro.euler_to_quaternion"), [angle],
+                               String("\"seq\": \"") + letters[Int(view[outer]) - base] + "\", \"angles\": {\"@input\": 0}"
+                               + ", \"degrees\": " + ("true" if degrees else "false"), [p.dim(angles, 0), 4])
+            turned[k] = _turn(p, first, axis, False)
+    return turned^
+
+
+def _attitude(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var name = call.name.copy()
+    var first = call.truth("scalar_first", False)
+    if name == "astro.quaternion_multiply":
+        # <g, p q> = <g q*, p> = <p* g, q>
+        var ip = call.array("p")
+        var iq = call.array("q")
+        if ip < 0 or iq < 0:
+            return False
+        var a = r.keep_input(ip) if r.wants(iq) else -1
+        var b = r.keep_input(iq) if r.wants(ip) else -1
+        var g = _scalar_last(r.backward, _rows(r.backward, r.gradient(), 4), first)
+        if r.wants(ip):
+            b = _scalar_last(r.backward, _rows(r.backward, r.backward.values(b, call.in_ids[iq]), 4), first)
+            var dp = _quat(r.backward, g, _conjugate(r.backward, b))
+            _items_sum(r, ip, _scalar_back(r.backward, dp, first), 4)
+        if r.wants(iq):
+            a = _scalar_last(r.backward, _rows(r.backward, r.backward.values(a, call.in_ids[ip]), 4), first)
+            var dq = _quat(r.backward, _conjugate(r.backward, a), g)
+            _items_sum(r, iq, _scalar_back(r.backward, dq, first), 4)
+        return True
+    if name == "astro.quaternion_rotate":
+        var iq = call.array("q")
+        var iv = call.array("vectors")
+        if iq < 0 or iv < 0:
+            return False
+        r.refuse_answer(False, String("a quaternion is 0, or an argument is not finite"))
+        var inverse = call.truth("inverse", False)
+        var q = r.keep_input(iq)
+        var v = r.keep_input(iv) if r.wants(iq) else -1
+        var y = r.keep_answer() if r.wants(iq) else -1
+        var g = _rows(r.backward, r.gradient(), 3)
+        q = _scalar_last(r.backward, _rows(r.backward, r.backward.values(q, call.in_ids[iq]), 4), first)
+        if r.wants(iv):
+            _items_sum(r, iv, _turn(r.backward, q, g, not inverse), 3)
+        if r.wants(iq):
+            v = _rows(r.backward, r.backward.values(v, call.in_ids[iv]), 3)
+            var dq = _about(r.backward, q, v, g, _rows(r.backward, y, 3), inverse)
+            _items_sum(r, iq, _scalar_back(r.backward, dq, first), 4)
+        return True
+    if name == "astro.quaternion_to_matrix":
+        # column j of the matrix is the j-th unit vector turned
+        r.refuse_answer(False, String("a quaternion is 0, or an argument is not finite"))
+        var q = r.keep_input(0)
+        var y = r.keep_answer()
+        var g = r.gradient()
+        var items = r.backward.shapes[g].count() // 9
+        q = _scalar_last(r.backward, _rows(r.backward, q, 4), first)
+        g = r.backward.reshape(g, [items, 3, 3])
+        y = r.backward.reshape(y, [items, 3, 3])
+        var total = -1
+        for j in range(3):  # small-loop(the matrix's columns)
+            var gj = r.backward.reshape(r.backward.narrow(g, 2, j, 1), [items, 3])
+            var yj = r.backward.reshape(r.backward.narrow(y, 2, j, 1), [items, 3])
+            var part = _about(r.backward, q, _basis(r.backward, j), gj, yj, False)
+            total = part if total < 0 else r.backward.add(total, part)
+        _items_sum(r, 0, _scalar_back(r.backward, total, first), 4)
+        return True
+    if name == "astro.matrix_to_quaternion":
+        return _from_matrix(call, r, first)
+    if name == "astro.quaternion_slerp":
+        return _slerp(call, r, first)
+    var sequence = call.text("seq", String(""))
+    var many = sequence.byte_length()
+    if many < 1 or many > 3:
+        return False
+    var degrees = call.truth("degrees", False)
+    if name == "astro.euler_to_quaternion":
+        # dq = (u_k / 2) q for a small turn of angle k about its axis u_k: d angle_k = <u_k, Im(g q*)> / 2
+        var i = call.array("angles")
+        if i < 0 or call.in_shapes[i].count() % many != 0:
+            return False
+        var angles = r.keep_input(i)
+        var y = r.keep_answer()
+        var g = _scalar_last(r.backward, _rows(r.backward, r.gradient(), 4), first)
+        angles = _rows(r.backward, angles, many)
+        var q = _scalar_last(r.backward, _rows(r.backward, y, 4), first)
+        var turned = _euler_axes(r.backward, sequence, angles, q, degrees)
+        var pulled = r.backward.narrow(_quat(r.backward, g, _conjugate(r.backward, q)), 1, 0, 3)
+        var parts = List[Int]()
+        for k in range(many):  # small-loop(at most three angles)
+            parts.append(r.backward.sum(r.backward.mul(pulled, turned[k]), [1]))
+        var d = r.backward.scale(r.backward.join(parts, 1), Float32(0.5) * (_DEG if degrees else Float32(1)))
+        r.give(i, r.backward.reshape(d, call.in_shapes[i].dims()))
+        return True
+    if name != "astro.quaternion_to_euler" or many != 3:
+        return False
+    # The turn d phi = sum_k u_k d angle_k and d phi = 2 Im(dq q*) / |q|^2: with l the solution of U^T l = G (by cross
+    # products over the determinant), the gradient of q is 2 (l q) / |q|^2. U is singular in gimbal lock: the middle angle
+    # at 0 or a half turn (a sequence that returns to its first axis), or at a quarter turn
+    var view = sequence.as_bytes()
+    var symmetric = view[0] == view[2]
+    var middle = r.guard.narrow(_rows(r.guard, 1, 3), 1, 1, 1)
+    middle = r.guard.scale(middle, _DEG if degrees else Float32(1))
+    var size = r.guard.abs(r.guard._unary(_OP_SIN if symmetric else _OP_COS, middle))
+    var fails = r.guard.sum(r.guard.compare(RULE_LE, size, r.guard.number(size, Float32(2e-6))), [0])
+    r.refuse_if(r.guard.add(fails, r.guard.sum(r.bad_answer(False), [0])),
+                String("the rotation is in gimbal lock, where the first and third angles have no derivative of their own, or a "
+                       "quaternion is 0"))
+    var q = r.keep_input(0)
+    var y = r.keep_answer()
+    var g = _rows(r.backward, r.gradient(), 3)
+    q = _scalar_last(r.backward, _rows(r.backward, q, 4), first)
+    var turned = _euler_axes(r.backward, sequence, _rows(r.backward, y, 3), q, degrees)
+    var names = List[String]()
+    var values = List[Int]()
+    var letters: List[String] = [String("a"), String("b"), String("c")]
+    var ends: List[String] = [String("x"), String("y"), String("z")]
+    for k in range(3):  # small-loop(the angles)
+        names.append(String("G") + letters[k])
+        values.append(r.backward.narrow(g, 1, k, 1))
+        for d in range(3):  # small-loop(the axes)
+            names.append(letters[k] + ends[d])
+            values.append(r.backward.narrow(turned[k], 1, d, 1))
+    var text = String("px=by*cz-bz*cy;py=bz*cx-bx*cz;pz=bx*cy-by*cx;qx=cy*az-cz*ay;qy=cz*ax-cx*az;qz=cx*ay-cy*ax;")
+    text += "rx=ay*bz-az*by;ry=az*bx-ax*bz;rz=ax*by-ay*bx;D=ax*px+ay*py+az*pz;"
+    text += "(Ga*px+Gb*qx+Gc*rx)/D&(Ga*py+Gb*qy+Gc*ry)/D&(Ga*pz+Gb*qz+Gc*rz)/D"
+    var l = _formula(r.backward, text, names, values, List[String]())
+    var items = r.backward.dim(g, 0)
+    var column: List[Int] = [items, 1]
+    var spread = r.backward.join([_spread(r.backward, l[0], column), _spread(r.backward, l[1], column),
+                                  _spread(r.backward, l[2], column)], 1)
+    var product = _quat(r.backward, _pure(r.backward, spread), q)
+    var norm = r.backward.sum(r.backward.mul(q, q), [1])
+    var dq = r.backward.scale(r.backward.div(product, norm), Float32(2) * (_RAD if degrees else Float32(1)))
+    _items_sum(r, 0, _scalar_back(r.backward, dq, first), 4)
+    return True
+
+
+def _from_matrix(call: RuleCall, mut r: RuleBuild, first: Bool) raises -> Bool:
+    """matrix_to_quaternion (astro/attitude.mojo matrix_to_quat_item): the largest of the diagonal and the trace picks which
+    of the four forms is normalised. The gradient is that form's, the derivative of the numbers the function computes for a
+    matrix with nine free entries."""
+    var m = r.keep_input(0)
+    var g = _scalar_last(r.backward, _rows(r.backward, r.gradient(), 4), first)
+    m = _rows(r.backward, m, 9)
+    var names = List[String]()
+    var values = List[Int]()
+    var by = List[String]()
+    var letters: List[String] = [String("A"), String("B"), String("C"), String("D"), String("E"), String("F"), String("H"),
+                                 String("I"), String("J")]
+    for k in range(9):  # small-loop(the matrix's entries)
+        names.append(letters[k].copy())
+        by.append(letters[k].copy())
+        values.append(r.backward.narrow(m, 1, k, 1))
+    var parts: List[String] = [String("Gx"), String("Gy"), String("Gz"), String("Gw")]
+    for k in range(4):  # small-loop(a quaternion's words)
+        names.append(parts[k].copy())
+        values.append(r.backward.narrow(g, 1, k, 1))
+    # the matrix: A B C / D E F / H I J
+    var text = String("T=A+E+J;c1=gt(E,A);m1=where(c1,E,A);c2=gt(J,m1);m2=where(c2,J,m1);c3=gt(T,m2);")
+    text += "x=where(c3,I-F,where(c2,C+H,where(c1,B+D,1-T+2*A)));y=where(c3,C-H,where(c2,F+I,where(c1,1-T+2*E,D+B)));"
+    text += "z=where(c3,D-B,where(c2,1-T+2*J,where(c1,I+F,H+C)));w=where(c3,1+T,where(c2,D-B,where(c1,C-H,I-F)));"
+    text += "(Gx*x+Gy*y+Gz*z+Gw*w)/sqrt(x*x+y*y+z*z+w*w)"
+    var made = _formula(r.backward, text, names, values, by)
+    r.refuse_answer(False, String("a matrix gives no quaternion"))
+    var column: List[Int] = [r.backward.dim(m, 0), 1]
+    var entries = List[Int]()
+    for k in range(9):  # small-loop(the matrix's entries)
+        entries.append(_spread(r.backward, made[k], column))
+    r.give(0, r.backward.reshape(r.backward.join(entries, 1), call.in_shapes[0].dims()))
+    return True
+
+
+def _slerp(call: RuleCall, mut r: RuleBuild, first: Bool) raises -> Bool:
+    """quaternion_slerp (quat_slerp_item): A and B the unit quaternions, B negated when d = <A, B> < 0; above 0.9995 the
+    normalised blend y = (1 - t) A + t B, else s0 A + s1 B, s0 = sin((1 - t) h) / sin h, s1 = sin(t h) / sin h, h = acos d.
+    h is sqrt(1 - d^2) R_C(d^2, 1) (DLMF 19.2.17), special.elliprc's."""
+    var ia = call.array("q0")
+    var ib = call.array("q1")
+    var it = call.array("t")
+    if ia < 0 or ib < 0 or it < 0:
+        return False
+    # two rotations a half turn apart have two shortest arcs
+    var ga = _rows(r.guard, r.guard.values(ia, call.in_ids[ia]), 4)
+    var gb = _rows(r.guard, r.guard.values(ib, call.in_ids[ib]), 4)
+    var dot = r.guard.sum(r.guard.mul(ga, gb), [1])
+    var none = r.guard.sum(r.guard.compare(RULE_EQ, dot, r.guard.number(dot, Float32(0))), [0])
+    r.refuse_if(r.guard.add(none, r.guard.sum(r.bad_answer(False), [0])),
+                String("two rotations are a half turn apart, where the shortest arc jumps, or a quaternion is 0"))
+    var a = r.keep_input(ia)
+    var b = r.keep_input(ib)
+    var t = r.keep_input(it)
+    var y = r.keep_answer()
+    var g = _scalar_last(r.backward, _rows(r.backward, r.gradient(), 4), first)
+    ref p = r.backward
+    a = _scalar_last(p, _rows(p, p.values(a, call.in_ids[ia]), 4), first)
+    b = _scalar_last(p, _rows(p, p.values(b, call.in_ids[ib]), 4), first)
+    t = _rows(p, p.values(t, call.in_ids[it]), 1)
+    y = _scalar_last(p, _rows(p, y, 4), first)
+    var na = p.sqrt(p.sum(p.mul(a, a), [1]))
+    var nb = p.sqrt(p.sum(p.mul(b, b), [1]))
+    a = p.div(a, na)
+    b = p.div(b, nb)
+    var d = p.sum(p.mul(a, b), [1])
+    var side = p.sign(d)
+    b = p.mul(b, side)
+    d = p.mul(d, side)
+    var names: List[String] = [String("d"), String("t"), String("P"), String("Q"), String("N"), String("Y")]
+    var blend = p.add(p.mul(p.sub(p.number(t, Float32(1)), t), a), p.mul(t, b))
+    var values: List[Int] = [d, t, p.sum(p.mul(g, a), [1]), p.sum(p.mul(g, b), [1]),
+                             p.sqrt(p.sum(p.mul(blend, blend), [1])), p.sum(p.mul(g, y), [1])]
+    # S = sin h; K = dL / dd through h; s0 and s1 the weights of g, k0 and k1 those of y (the blend's), W that of the other
+    # unit quaternion, and dL / dt
+    var text = String("L=gt(d,0.9995);S=where(L,1,sqrt((1-d)*(1+d)));h=S*elliprc(d*d,1);j=(1-t)*h;k=t*h;")
+    text += "K=-((((1-t)*cos(j)*S-sin(j)*d)*P+(t*cos(k)*S-sin(k)*d)*Q)/(S*S*S));"
+    text += "where(L,(1-t)/N,sin(j)/S)&where(L,t/N,sin(k)/S)&where(L,-(1-t)*Y/N,0)&where(L,-t*Y/N,0)&where(L,0,K)&"
+    text += "where(L,((Q-P)-Y*Y1)/N,h*(cos(k)*Q-cos(j)*P)/S)"
+    names.append(String("Y1"))
+    var across = p.sub(b, a)
+    values.append(p.sum(p.mul(y, across), [1]))
+    var w = _formula(p, text, names, values, List[String]())
+    var da = p.add(p.add(p.mul(w[0], g), p.mul(w[2], y)), p.mul(w[4], b))
+    var db = p.add(p.add(p.mul(w[1], g), p.mul(w[3], y)), p.mul(w[4], a))
+    # through the normalisations: (v - A <A, v>) / |q|
+    da = p.div(p.sub(da, p.mul(a, p.sum(p.mul(a, da), [1]))), na)
+    db = p.div(p.sub(db, p.mul(b, p.sum(p.mul(b, db), [1]))), nb)
+    db = p.mul(db, side)
+    _items_sum(r, ia, _scalar_back(r.backward, da, first), 4)
+    _items_sum(r, ib, _scalar_back(r.backward, db, first), 4)
+    _items_sum(r, it, w[5], 1)
+    return True
+
+
+# ================================================================================================ astro: frames
+def _frame(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """Frames and geodesy (astro/geodesy.mojo, astro/orbit.mojo coe_to_rv): the answer is an expression of the arguments,
+    differentiated as one. The way to geodetic coordinates is the inverse of geodetic2ecef: a step (e, n, u) of the point in
+    its own local frame is a step (n / (M + h), e / ((N + h) cos lat), u) of its latitude, longitude and height."""
+    var name = call.name.copy()
+    var k = call.output
+    if call.complex:
+        return False
+    var orbit = name == "astro.kepler_to_state"
+    var degrees = call.truth("deg", not orbit)
+    var scale = _DEG if degrees else Float32(1)
+    var names = List[String]()
+    var values = List[Int]()
+    for j in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+        names.append(call.array_keys[j].copy())
+        values.append(r.keep_input(call.array_inputs[j]))
+    var to_geodetic = name.endswith("2geodetic")
+    var others = List[Int]()  # the three geodetic answers (the ones not asked for are read from the same call)
+    var azimuths = List[Int]()
+    var out_dims = call.out_shape.dims()
+    if to_geodetic:
+        for o in range(3):  # small-loop(latitude, longitude, height)
+            others.append(r.keep_answer() if o == k else r.keep_output(o, out_dims))
+    if name == "astro.vincenty_inverse":
+        if k != 0:
+            return False
+        azimuths.append(r.keep_output(1, out_dims))
+        azimuths.append(r.keep_output(2, out_dims))
+    var g = r.gradient()
+    for j in range(len(values)):  # small-loop(the node's array arguments)
+        values[j] = r.backward.values(values[j], call.in_ids[call.array_inputs[j]])
+        if _is_angle(names[j]):
+            values[j] = r.backward.scale(values[j], scale)
+    if orbit:
+        # the state's three words along a last axis: one weighted sum
+        var tail = r.backward.rank(g) - 1
+        var axes: List[String] = [String("Gx"), String("Gy"), String("Gz")]
+        for d in range(3):  # small-loop(the state's words)
+            var part = r.backward.narrow(g, tail, d, 1)
+            names.append(axes[d].copy())
+            values.append(r.backward.reshape(part, [r.backward.shapes[part].count()]))
+        var text = String("p=a*(1-ecc*ecc);cn=cos(nu);sn=sin(nu);co=cos(raan);so=sin(raan);cw=cos(argp);sw=sin(argp);")
+        text += "ci=cos(inc);si=sin(inc);"
+        if k == 0:
+            text += "R=p/(1+ecc*cn);X=R*cn;Y=R*sn;"
+        else:
+            text += String("R=sqrt(") + String(call.real("mu", 3.986004418e14)).replace("e+", "e") + "/p);X=-R*sn;Y=R*(ecc+cn);"
+        text += "Gx*(X*(co*cw-so*sw*ci)-Y*(so*cw*ci+co*sw))+Gy*(X*(co*sw*ci+so*cw)+Y*(co*cw*ci-so*sw))+"
+        text += "Gz*(X*sw*si+Y*cw*si)"
+        # (the number's text may hold a sign in its exponent, which the expressions do not read: mu as a value instead)
+        text = text.replace(String(call.real("mu", 3.986004418e14)).replace("e+", "e"), String("mu"))
+        names.append(String("mu"))
+        values.append(r.backward.full([1], Float32(call.real("mu", 3.986004418e14))))
+        r.refuse_answer(False, String("the elements give no finite state"))
+        _give_formula(call, r, text, names, values, scale)
+        return True
+    names.append(String("G"))
+    values.append(g)
+    if name == "astro.earth_rotation_angle":
+        # 2 pi (1 + the rate) a day, in the day and in the fraction; the whole turns are constants
+        for j in range(len(call.array_keys)):  # small-loop(the two arguments)
+            r.give(call.array_inputs[j], r.backward.scale(g, Float32(6.300387486754831)))
+        return True
+    if name == "astro.eci_to_ecef" or name == "astro.ecef_to_eci":
+        var sign = String("") if name == "astro.eci_to_ecef" else String("-")
+        var text = String("G*z")
+        if k == 0:
+            text = String("G*(x*cos(era)+") + sign + "1*y*sin(era))"
+        elif k == 1:
+            text = String("G*(y*cos(era)-") + sign + "1*x*sin(era))"
+        if sign.byte_length() > 0:
+            text = text.replace("+-1*", "-1*").replace("--1*", "+1*")
+        _give_formula(call, r, text, names, values, scale)
+        return True
+    if name == "astro.haversine_distance":
+        # 2 R asin(sqrt(h)): d = R dh / sqrt(h (1 - h))
+        var radius = Float32(call.real("radius", 6371008.8))
+        var answer = r.guard.line(r.n)
+        var far = r.guard.compare(RULE_GE, answer, r.guard.number(answer, radius * Float32(3.1415)))
+        r.refuse_if(r.guard.add(r.bad_answer(True), far),
+                    String("two points coincide or are antipodes, where the distance has no derivative"))
+        var h = String("P=sin(0.5*(lat2-lat1));Q=sin(0.5*(lon2-lon1));")
+        var form = String("P*P+cos(lat1)*cos(lat2)*Q*Q")
+        var by = List[String]()
+        for j in range(4):  # small-loop(the four angles)
+            by.append(names[j].copy())
+        var slopes = _formula(r.backward, h + form, names, values, by)
+        var root = _formula(r.backward, h + "H=" + form + ";G/sqrt(H*(1-H))", names, values, List[String]())[0]
+        for j in range(4):  # small-loop(as above)
+            r.give(call.array_inputs[j], r.backward.scale(r.backward.mul(slopes[j], root), radius * scale))
+        return True
+    var ellipsoid = String("W=sqrt(1-0.0066943799901413165*s*s);N=6378137/W;M=N*0.9933056200098587/(W*W);")
+    if name == "astro.vincenty_inverse":
+        # the first variation of a geodesic's length: each end moves along or against the line
+        r.refuse_answer(True, String("two points coincide, or the method did not converge, where the distance has no derivative"))
+        for e in range(2):  # small-loop(the two ends)
+            var here = names.copy()
+            var words = values.copy()
+            here.append(String("z"))
+            words.append(r.backward.scale(azimuths[e], scale))
+            var end = String("1") if e == 0 else String("2")
+            var sign = String("-1") if e == 0 else String("1")
+            var text = String("s=sin(lat") + end + ");" + ellipsoid + sign + "*G*M*cos(z)&" + sign + "*G*N*cos(lat" + end
+            text += ")*sin(z)"
+            var made = _formula(r.backward, text, here, words, List[String]())
+            r.give(call.array(String("lat") + end), r.backward.scale(made[0], scale))
+            r.give(call.array(String("lon") + end), r.backward.scale(made[1], scale))
+        return True
+    # the local frames' axes: e = (-sl, cl, 0), n = (-sp cl, -sp sl, cp), u = (cp cl, cp sl, sp)
+    var from_local = name.startswith("astro.enu2") or name.startswith("astro.ned2")
+    var to_local = name.endswith("2enu") or name.endswith("2ned")
+    var weights: List[String] = [String("0"), String("0"), String("0")]  # of the ECEF words x, y, z in the answer
+    if to_geodetic:
+        r.refuse_answer(False, String("the point has no geodetic coordinates"))
+        var angles: List[String] = [String("La"), String("Lo"), String("Lh")]
+        for o in range(3):  # small-loop(the point's own coordinates)
+            names.append(angles[o].copy())
+            values.append(r.backward.scale(others[o], scale if o < 2 else Float32(1)))
+        var latitude = r.guard.line(r.n if k == 0 else r.guard.output(r.n, 0, out_dims))
+        latitude = r.guard.abs(r.guard.scale(latitude, scale))
+        var pole = r.guard.compare(RULE_GE, latitude, r.guard.number(latitude, Float32(1.5707961)))
+        r.refuse_if(r.guard.add(pole, r.bad_answer(False)),
+                    String("the point is on the Earth's axis, where longitude and latitude have no derivative"))
+        var out_scale = _RAD if degrees and k < 2 else Float32(1)
+        var text = String("s=sin(La);c=cos(La);p=sin(Lo);q=cos(Lo);") + ellipsoid
+        if k == 0:
+            text += "F=G/(M+Lh);-F*s*q&-F*s*p&F*c"
+        elif k == 1:
+            text += "F=G/((N+Lh)*c);-F*p&F*q&0*F"
+        else:
+            text += "G*c*q&G*c*p&G*s"
+        var step = _formula(r.backward, text, names, values, List[String]())
+        var words: List[String] = [String("Gx"), String("Gy"), String("Gz")]
+        for d in range(3):  # small-loop(the ECEF words)
+            names.append(words[d].copy())
+            values.append(r.backward.scale(step[d], out_scale))
+            weights[d] = words[d].copy()
+        if not from_local:
+            for d in range(3):  # small-loop(as above)
+                r.give(call.array_inputs[d], values[len(values) - 3 + d])
+            return True
+    elif from_local or name == "astro.geodetic2ecef":
+        weights[k] = String("G")
+    var ned = name.find("ned") >= 0
+    var origin = String("")
+    if from_local or to_local:
+        origin = String("sp=sin(lat0);cp=cos(lat0);sl=sin(lon0);cl=cos(lon0);n0=6378137/sqrt(1-0.0066943799901413165*sp*sp);")
+        origin += "x0=(n0+h0)*cp*cl;y0=(n0+h0)*cp*sl;z0=(n0*0.9933056200098587+h0)*sp;"
+    var text = String("")
+    if from_local:
+        # (enu2ecef names its offsets e1, n1, u1; every ned2 function n, e, d)
+        var up = String("-1*d") if ned else (String("u1") if _entry(call, String("u1")) >= 0 else String("u"))
+        var east = String("e1") if _entry(call, String("e1")) >= 0 else String("e")
+        var north = String("n1") if _entry(call, String("n1")) >= 0 else String("n")
+        text = origin + "U=" + up + ";T=cp*U-sp*" + north + ";"
+        text += weights[0] + "*(x0+cl*T-sl*" + east + ")+" + weights[1] + "*(y0+sl*T+cl*" + east + ")+" + weights[2]
+        text += "*(z0+sp*U+cp*" + north + ")"
+    else:
+        var point = String("X=x;Y=y;Z=z;")
+        if name.startswith("astro.geodetic2"):
+            var height = String("alt") if _entry(call, String("alt")) >= 0 else String("h")
+            point = String("s=sin(lat);c=cos(lat);N=6378137/sqrt(1-0.0066943799901413165*s*s);X=(N+") + height
+            point += ")*c*cos(lon);Y=(N+" + height + ")*c*sin(lon);Z=(N*0.9933056200098587+" + height + ")*s;"
+        if not to_local:
+            text = point + weights[0] + "*X+" + weights[1] + "*Y+" + weights[2] + "*Z"
+        else:
+            text = point + origin + "I=X-x0;J=Y-y0;K=Z-z0;T=cl*I+sl*J;"
+            var which = k
+            if ned:
+                which = 1 - k if k < 2 else 2
+            if which == 0:
+                text += "G*(cl*J-sl*I)"
+            elif which == 1:
+                text += "G*(cp*K-sp*T)"
+            else:
+                text += String("-1" if ned else "1") + "*G*(sp*K+cp*T)"
+    _give_formula(call, r, text, names, values, scale)
+    return True
+
+
+# ================================================================================================ ndimage: past the ends
+struct _Runs(Movable):
+    """The places a filter reads past the ends of an axis of n elements, `before` before it and `after` behind, as runs:
+    the first place of each (from the padded axis' start), its length, the element its first place reads, and the step
+    from one place's element to the next (1, -1, or 0: one element for all)."""
+    var at: List[Int]
+    var length: List[Int]
+    var element: List[Int]
+    var step: List[Int]
+
+    def __init__(out self, n: Int, before: Int, after: Int, fmode: Int):
+        self.at = List[Int]()
+        self.length = List[Int]()
+        self.element = List[Int]()
+        self.step = List[Int]()
+        for side in range(2):  # small-loop(the two ends)
+            var start = -before if side == 0 else n
+            var end = 0 if side == 0 else n + after
+            var opened = False
+            for j in range(start, end):  # small-loop(the taps past one end)
+                var k = img_fold_filter(j, n, fmode)
+                if k < 0:
+                    continue
+                var last = len(self.at) - 1
+                if opened:
+                    var next = k - (self.element[last] + (self.length[last] - 1) * self.step[last])
+                    if self.length[last] == 1 and next >= -1 and next <= 1:
+                        self.step[last] = next
+                        self.length[last] = 2
+                        continue
+                    if self.length[last] > 1 and next == self.step[last]:
+                        self.length[last] += 1
+                        continue
+                self.at.append(j + before)
+                self.length.append(1)
+                self.element.append(k)
+                self.step.append(1)
+                opened = True
+
+
+def _fold(mut p: RuleProgram, v: Int, axis: Int, n: Int, before: Int, fmode: Int) raises -> Int:
+    """The adjoint of the extension: v, of `before` + n + .. places along `axis`, with every place outside added to the
+    element it was read from."""
+    var total = p.narrow(v, axis, before, n)
+    var runs = _Runs(n, before, p.dim(v, axis) - before - n, fmode)
+    for k in range(len(runs.at)):  # small-loop(the runs: two for a window shorter than the axis)
+        var piece = p.narrow(v, axis, runs.at[k], runs.length[k])
+        var first = runs.element[k]
+        if runs.step[k] == 0:
+            piece = p.sum(piece, [axis])
+        elif runs.step[k] < 0:
+            piece = p.flip(piece, [axis])
+            first = runs.element[k] - runs.length[k] + 1
+        total = p.add(total, p.pad(piece, axis, first, n - first - p.dim(piece, axis)))
+    return total
+
+
+def _extend(mut p: RuleProgram, x: Int, axis: Int, before: Int, after: Int, fmode: Int, cval: Float32) raises -> Int:
+    """x with `before` and `after` more places along `axis`, as the filter reads them."""
+    if before == 0 and after == 0:
+        return x
+    var n = p.dim(x, axis)
+    var parts = List[Int]()
+    var runs = _Runs(n, before, after, fmode)
+    if fmode == IMG_FMODE_CONSTANT:
+        for side in range(2):  # small-loop(the two ends)
+            var dims = p.dims(x)
+            dims[axis] = before if side == 0 else after
+            if dims[axis] > 0:
+                parts.append(p.full(dims, cval))
+            if side == 0:
+                parts.append(x)
+        return p.join(parts, axis)
+    var placed = before == 0
+    if placed:
+        parts.append(x)
+    for k in range(len(runs.at)):  # small-loop(the runs, in the order of their places)
+        if runs.at[k] >= before and not placed:
+            parts.append(x)
+            placed = True
+        var first = runs.element[k] if runs.step[k] >= 0 else runs.element[k] - runs.length[k] + 1
+        var piece = p.narrow(x, axis, first, 1 if runs.step[k] == 0 else runs.length[k])
+        if runs.step[k] < 0:
+            piece = p.flip(piece, [axis])
+        elif runs.step[k] == 0:
+            var dims = p.dims(piece)
+            dims[axis] = runs.length[k]
+            piece = _spread(p, piece, dims)
+        parts.append(piece)
+    if not placed:
+        parts.append(x)
+    return p.join(parts, axis)
+
+
+def _filter_mode(word: Int) -> Int:
+    """A filter's extension of a boundary mode's word (image/ndi_admit.mojo `ndi_fmode`)."""
+    if word == IMG_MODE_GRID_WRAP:
+        return IMG_FMODE_WRAP
+    return IMG_FMODE_CONSTANT if word == IMG_MODE_GRID_CONSTANT else word
+
+
+def _axes_given(call: RuleCall, rank: Int) -> List[Int]:
+    """The filtered axes, from 0: `axes`, every one when it is not given."""
+    var axes = call.whole_list("axes")
+    if len(axes) == 0:
+        for k in range(rank):  # small-loop(the axes)
+            axes.append(k)
+    for k in range(len(axes)):  # small-loop(the axes)
+        if axes[k] < 0:
+            axes[k] += rank
+    return axes^
+
+
+def _reals(call: RuleCall, name: String, count: Int, default: Float64) -> List[Float64]:
+    """A number, or one an axis."""
+    var k = call.at(name)
+    if k >= 0 and len(call.values[k].numbers) == count:
+        return call.values[k].numbers.copy()
+    return List[Float64](length=count, fill=call.real(name, default))
+
+
+def _reach(call: RuleCall, rank: Int, mut pads: List[Int], mut modes: List[Int]) raises -> Bool:
+    """By axis, how far the filter reads past an end (0: the axis is not filtered) and its extension. False: a form that is
+    not read."""
+    var name = call.name.copy()
+    pads = List[Int](length=rank, fill=0)
+    var at = call.at("mode")
+    var words = List[Int]()
+    if at >= 0 and len(call.values[at].texts) > 0:
+        if name != "ndimage.gaussian_filter" and name != "ndimage.uniform_filter":
+            return False
+        for k in range(len(call.values[at].texts)):  # small-loop(one mode an axis)
+            words.append(img_scipy_mode_word(call.values[at].texts[k]))
+    else:
+        words.append(img_scipy_mode_word(call.text("mode", String("reflect"))))
+    modes = List[Int](length=rank, fill=IMG_FMODE_CONSTANT)
+    var one_axis = name.endswith("1d")
+    var axes = List[Int]()
+    if one_axis:
+        var axis = call.whole("axis", -1)
+        axes.append(axis + rank if axis < 0 else axis)
+    elif name == "ndimage.sobel" or name == "ndimage.prewitt":
+        for k in range(rank):  # small-loop(the axes)
+            axes.append(k)
+    else:
+        axes = _axes_given(call, rank)
+    var count = len(axes)
+    if len(words) != 1 and len(words) != count:
+        return False
+    var gauss = name.find("gaussian") >= 0
+    var sigmas = _reals(call, String("sigma"), count, 1.0)
+    var radii = _reals(call, String("radius"), count, -1.0)
+    var sizes = _reals(call, String("size"), count, 3.0)
+    var weights = call.array("weights")
+    for k in range(count):  # small-loop(the filtered axes)
+        if axes[k] < 0 or axes[k] >= rank:
+            return False
+        var reach = 1  # laplace, sobel, prewitt
+        if gauss:
+            reach = Int(radii[k]) if radii[k] >= 0.0 else Int(call.real("truncate", 4.0) * sigmas[k] + 0.5) + 1
+        elif name.startswith("ndimage.uniform"):
+            reach = Int(sizes[k])
+        elif weights >= 0:
+            var d = 0 if one_axis else k
+            if d >= call.in_shapes[weights].ndim:
+                return False
+            reach = call.in_shapes[weights].d[d]
+        pads[axes[k]] = max(reach, 1)
+        var word = words[k] if len(words) > 1 else words[0]
+        if word < 0:
+            return False
+        modes[axes[k]] = _filter_mode(word)
+    return True
+
+
+def _filter_back(mut p: RuleProgram, name: String, settings: String, arrays: String, more: List[Int], g: Int,
+                 pads: List[Int], modes: List[Int], dims: List[Int]) raises -> Int:
+    """L^T g for the linear filter `name` (the module's A FILTER): the filter over g with zeros around it, every filtered
+    axis read backwards before and after, then the extension's adjoint. `arrays`, `more`: its arrays after the input."""
+    var v = g
+    var axes = List[Int]()
+    for d in range(len(pads)):  # small-loop(the axes)
+        if pads[d] > 0:
+            v = p.pad(v, d, pads[d], pads[d])
+            axes.append(d)
+    v = p.flip(v, axes)
+    var args: List[Int] = [v]
+    for k in range(len(more)):  # small-loop(the weights)
+        args.append(more[k])
+    var shape = p.dims(v)
+    v = p.call(name, args, String("\"input\": {\"@input\": 0}") + arrays + settings
+               + ", \"mode\": \"constant\", \"cval\": 0.0", shape)
+    v = p.flip(v, axes)
+    for d in range(len(pads)):  # small-loop(the axes)
+        if pads[d] > 0:
+            v = _fold(p, v, d, dims[d], pads[d], modes[d])
+    return v
+
+
+def _filter(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var ii = call.array("input")
+    var iw = call.array("weights")
+    if ii < 0:
+        return False
+    var rank = call.in_shapes[ii].ndim
+    var pads = List[Int]()
+    var modes = List[Int]()
+    if rank < 1 or not _reach(call, rank, pads, modes):
+        return False
+    if r.wants(iw) and call.named("axes") and call.at("axes") >= 0:
+        return False
+    var dims = call.in_shapes[ii].dims()
+    var w = r.keep_input(iw) if iw >= 0 and r.wants(ii) else -1
+    var x = r.keep_input(ii) if r.wants(iw) else -1
+    var g = r.gradient()
+    if r.wants(ii):
+        var more = List[Int]()
+        if w >= 0:
+            more.append(w)
+        var settings = _settings(call, [String("mode"), String("cval")])
+        r.give(ii, _filter_back(r.backward, call.name, settings,
+                                String(", \"weights\": {\"@input\": 1}") if w >= 0 else String(""), more, g, pads, modes, dims))
+    if not r.wants(iw):
+        return True
+    # the weights: d L / d w[k] = sum over t of g[t] x[t - lead + k], x extended: the correlation of x with g where they
+    # overlap whole. A convolution is the correlation with its weights backwards and its origin mirrored
+    ref p = r.backward
+    x = p.values(x, call.in_ids[ii])
+    var sizes = call.in_shapes[iw].dims()
+    var convolve = call.name.find("convolve") >= 0
+    var cval = Float32(call.real("cval", 0.0))
+    var axes = List[Int]()
+    if call.name.endswith("1d"):
+        var axis = call.whole("axis", -1)
+        axes.append(axis + rank if axis < 0 else axis)
+    else:
+        axes = _axes_given(call, rank)
+    var origins = _reals(call, String("origin"), len(axes), 0.0)
+    for k in range(len(axes)):  # small-loop(the filtered axes)
+        var origin = Int(origins[k])
+        if convolve:
+            origin = -origin - (1 if sizes[k] % 2 == 0 else 0)
+        var lead = sizes[k] // 2 + origin
+        x = _extend(p, x, axes[k], lead, sizes[k] - 1 - lead, modes[axes[k]], cval)
+    if len(axes) == 1:  # one axis: every line a channel
+        x = _to_last(p, x, axes[0])
+        g = _to_last(p, g, axes[0])
+        var n = dims[axes[0]]
+        var lines = p.shapes[g].count() // n
+        var sums = p.conv2d(p.reshape(x, [1, lines, 1, n + sizes[0] - 1]), p.reshape(g, [1, lines, 1, n]))
+        var dw = p.reshape(sums, [sizes[0]])
+        r.give(iw, p.flip(dw, [0]) if convolve else dw)
+        return True
+    # the last two axes by one two-dimensional correlation, the axes before them as channels, one correlation for each of
+    # the weights' places along those
+    var lead_places = _count(sizes, 0, rank - 2)
+    var channels = _count(dims, 0, rank - 2)
+    var image = p.reshape(g, [1, channels, dims[rank - 2], dims[rank - 1]])
+    var parts = List[Int]()
+    for place in range(lead_places):  # small-loop(the weights' places along the axes before the last two)
+        var slab = x
+        var rest = place
+        for back in range(rank - 2):  # small-loop(the axes before the last two)
+            var d = rank - 3 - back
+            slab = p.narrow(slab, d, rest % sizes[d], dims[d])
+            rest //= sizes[d]
+        var wide = p.reshape(slab, [1, channels, p.dim(x, rank - 2), p.dim(x, rank - 1)])
+        parts.append(p.conv2d(wide, image))
+    var dw = p.reshape(p.join(parts, 0), sizes)
+    var all = List[Int]()
+    for d in range(rank):  # small-loop(the axes)
+        all.append(d)
+    r.give(iw, p.flip(dw, all) if convolve else dw)
+    return True
+
+
+def _magnitude(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """y = sqrt(sum_k (F_k x)^2), F_k the derivative filter along axis k: the gradient is sum_k F_k^T (g F_k x / y)."""
+    if len(call.array_keys) != 1:
+        return False
+    var rank = call.in_shapes[0].ndim
+    var pads = List[Int]()
+    var modes = List[Int]()
+    if rank < 1 or not _reach(call, rank, pads, modes):
+        return False
+    var gauss = call.name == "ndimage.gaussian_gradient_magnitude"
+    var filter = String("ndimage.gaussian_filter") if gauss else String("ndimage.") + call.text("derivative", String("sobel"))
+    if not gauss:  # (sobel and prewitt smooth along every other axis)
+        for d in range(rank):  # small-loop(the axes)
+            pads[d] = 1
+            modes[d] = _filter_mode(img_scipy_mode_word(call.text("mode", String("reflect"))))
+    r.refuse_answer(True, String("the gradient magnitude is 0 somewhere, where it has no derivative"))
+    var x = r.keep_input(0)
+    var y = r.keep_answer()
+    var g = r.backward.div(r.gradient(), y)
+    var dims = call.in_shapes[0].dims()
+    var axes = _axes_given(call, rank)
+    var edge = String(", \"mode\": \"") + call.text("mode", String("reflect")) + "\", \"cval\": " + String(call.real("cval", 0.0))
+    for k in range(len(axes)):  # small-loop(the filtered axes)
+        var settings = String(", \"axis\": ") + String(axes[k])
+        if gauss:
+            settings = _settings(call, [String("mode"), String("cval")]) + ", \"order\": ["
+            for j in range(len(axes)):  # small-loop(as above)
+                settings += (String(", ") if j > 0 else String("")) + ("1" if j == k else "0")
+            settings += "]"
+        var part = r.backward.call(filter, [x], String("\"input\": {\"@input\": 0}") + settings + edge, dims)
+        var pulled = r.backward.mul(g, part)
+        r.give(0, _filter_back(r.backward, filter, settings, String(""), List[Int](), pulled, pads, modes, dims))
+    return True
+
+
+# ================================================================================================ ndimage: splines
+def _whole_sample(mode: Int) -> Bool:
+    """The prefilter of this mode extends its line whole-sample symmetric (image/resample_body.mojo)."""
+    return (mode == IMG_MODE_MIRROR or mode == IMG_MODE_CONSTANT or mode == IMG_MODE_GRID_CONSTANT
+            or mode == IMG_MODE_WRAP)
+
+
+def _prefilter(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    if len(call.array_keys) != 1:
+        return False
+    var mode = img_scipy_mode_word(call.text("mode", String("mirror")))
+    var rank = call.in_shapes[0].ndim
+    if mode < 0 or rank < 1:
+        return False
+    var g = r.gradient()
+    if call.whole("order", 3) < 2:
+        r.give(0, g)
+        return True
+    var axes = List[Int]()
+    if call.name.endswith("1d"):
+        var axis = call.whole("axis", -1)
+        axes.append(axis + rank if axis < 0 else axis)
+    else:
+        for d in range(rank):  # small-loop(the axes)
+            axes.append(d)
+    var dims = call.in_shapes[0].dims()
+    if _whole_sample(mode):
+        for k in range(len(axes)):  # small-loop(the axes)
+            g = r.backward.ends(g, axes[k], Float32(2), Float32(1), Float32(2))
+    g = r.backward.call(call.name, [g], String("\"input\": {\"@input\": 0}") + _settings(call, List[String]()), dims)
+    if _whole_sample(mode):
+        for k in range(len(axes)):  # small-loop(as above)
+            g = r.backward.ends(g, axes[k], Float32(0.5), Float32(1), Float32(0.5))
+    r.give(0, g)
+    return True
+
+
+def _mode_name(mode: Int) -> String:
+    if mode == IMG_MODE_NEAREST:
+        return String("nearest")
+    if mode == IMG_MODE_WRAP:
+        return String("wrap")
+    if mode == IMG_MODE_REFLECT:
+        return String("reflect")
+    if mode == IMG_MODE_MIRROR:
+        return String("mirror")
+    if mode == IMG_MODE_CONSTANT:
+        return String("constant")
+    return String("grid-wrap") if mode == IMG_MODE_GRID_WRAP else String("grid-constant")
+
+
+def _spline_lines(mut p: RuleProgram, v: Int, axis: Int, order: Int, mode: Int) raises -> Int:
+    if order < 2:
+        return v
+    var dims = p.dims(v)
+    return p.call(String("ndimage.spline_filter1d"), [v], String("\"input\": {\"@input\": 0}, \"order\": ") + String(order)
+                  + ", \"axis\": " + String(axis) + ", \"mode\": \"" + _mode_name(mode) + "\"", dims)
+
+
+def _read_lines(mut p: RuleProgram, table: Int, u: Int, order: Int, mode: Int, pre: Bool) raises -> Int:
+    """(m, n): column j of `table` (its coefficients, or with `pre` its values) at the m places u along its first axis."""
+    var m = p.dim(u, 0)
+    var n = p.dim(table, 1)
+    var whole: List[Int] = [1, m, n]
+    var rows = _spread(p, p.reshape(u, [1, m, 1]), whole)
+    var columns = _spread(p, p.reshape(_counting(p, n), [1, 1, n]), whole)
+    var places = p.join([rows, columns], 0)
+    return p.call(String("ndimage.map_coordinates"), [table, places],
+                  String("\"input\": {\"@input\": 0}, \"coordinates\": {\"@input\": 1}, \"order\": ") + String(order)
+                  + ", \"mode\": \"" + _mode_name(mode) + "\", \"cval\": 0.0, \"prefilter\": " + ("true" if pre else "false"),
+                  [m, n])
+
+
+def _axis_weights(mut p: RuleProgram, u: Int, n: Int, order: Int, mode: Int, pre: Bool) raises -> Int:
+    """(m, n): the weight of element j of a line of n in its interpolated value at place u[i]."""
+    var table = _eye(p, n)
+    if not pre:  # (the table's second axis is read at whole places: its own coefficients make that exact)
+        table = _spline_lines(p, table, 1, order, mode)
+    return _read_lines(p, table, u, order, mode, pre)
+
+
+def _axis_slopes(mut p: RuleProgram, u: Int, n: Int, order: Int, mode: Int, pre: Bool) raises -> Int:
+    """(m, n): the derivative of `_axis_weights` in u. That of a cardinal spline of degree p is the spline of degree p - 1
+    on the same coefficients half a step on, less that half a step back. In 'constant' it is 0 outside the line."""
+    var m = p.dim(u, 0)
+    if order < 1 or n < 2:
+        return p.full([m, n], Float32(0))
+    var last = p.number(u, Float32(n - 1))
+    var zero = p.number(u, Float32(0))
+    var outside = p.add(p.compare(RULE_LT, u, zero), p.compare(RULE_GT, u, last))
+    var at = u
+    var table = _eye(p, n)
+    var padded = mode == IMG_MODE_NEAREST and pre and order >= 2
+    if padded:
+        table = _extend(p, table, 0, IMG_NPAD, IMG_NPAD, IMG_MODE_NEAREST, Float32(0))
+        at = p.add(at, p.number(at, Float32(IMG_NPAD)))
+        at = p._binary(_OP_MAXIMUM, at, p.number(at, Float32(-1)))
+        at = p._binary(_OP_MINIMUM, at, p.number(at, Float32(n + 2 * IMG_NPAD)))
+    if pre:
+        table = _spline_lines(p, table, 0, order, mode)
+    var held = mode == IMG_MODE_CONSTANT or (mode == IMG_MODE_NEAREST and not padded)
+    if held and order == 1:  # (the last place has a slope from the left only: the last piece's)
+        at = p.pick(p.compare(RULE_GE, at, last), p.number(at, Float32(n) - Float32(1.5)), at)
+    var through = mode
+    if mode == IMG_MODE_CONSTANT:
+        through = IMG_MODE_MIRROR
+    elif mode == IMG_MODE_NEAREST:
+        through = IMG_MODE_REFLECT
+    table = _spline_lines(p, table, 1, order - 1, through)
+    var half = p.number(at, Float32(0.5))
+    var ahead = _read_lines(p, table, p.add(at, half), order - 1, through, False)
+    var behind = _read_lines(p, table, p.sub(at, half), order - 1, through, False)
+    var slope = p.sub(ahead, behind)
+    if not held:
+        return slope
+    var nothing = p.full([1, 1], Float32(0))
+    return p.pick(p.reshape(outside, [m, 1]), nothing, slope)
+
+
+def _spline_served(order: Int, mode: Int, pre: Bool, slopes: Bool) -> Bool:
+    if mode < 0 or order < 0 or order > 5:
+        return False
+    if order >= 2 and not pre and (mode == IMG_MODE_NEAREST or mode == IMG_MODE_GRID_CONSTANT):
+        return False
+    return not slopes or (mode != IMG_MODE_WRAP and mode != IMG_MODE_GRID_CONSTANT)
+
+
+def _contract(mut p: RuleProgram, x: Int, weights: List[Int], m: Int, dims: List[Int]) raises -> Int:
+    """(m,): sum over the elements of x of the product of the axes' weights."""
+    var rank = len(dims)
+    var left = _count(dims, 1, rank)
+    var v = p.matmul(weights[0], p.reshape(x, [dims[0], left]))
+    for d in range(1, rank):  # small-loop(the axes)
+        left //= dims[d]
+        var rows = p.reshape(v, [m, dims[d], left])
+        v = p.reshape(p.matmul(p.reshape(weights[d], [m, 1, dims[d]]), rows), [m, left])
+    return p.reshape(v, [m])
+
+
+def _gather_back(mut p: RuleProgram, weights: List[Int], g: Int, m: Int, dims: List[Int]) raises -> Int:
+    """The adjoint of `_contract`: the gradient of x."""
+    var first = p.transpose(p.mul(weights[0], p.reshape(g, [m, 1])))
+    if len(dims) == 1:
+        return p.reshape(p.sum(first, [1]), dims)
+    var rest = weights[1]
+    for d in range(2, len(dims)):  # small-loop(the axes)
+        rest = _outer(p, rest, weights[d])
+    return p.reshape(p.matmul(first, rest), dims)
+
+
+def _move(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var name = call.name.copy()
+    var ii = call.array("input")
+    if ii < 0:
+        return False
+    var dims = call.in_shapes[ii].dims()
+    var rank = len(dims)
+    var order = call.whole("order", 3)
+    var mode = img_scipy_mode_word(call.text("mode", String("constant")))
+    var pre = call.truth("prefilter", True)
+    var out_dims = call.out_shape.dims()
+    if rank < 1:
+        return False
+    if name == "ndimage.zoom" or name == "ndimage.shift":
+        # a product of one map an axis, each the function itself on the identity
+        if not _spline_served(order, mode, pre or order < 2, False) or len(call.array_keys) != 1 or len(out_dims) != rank:
+            return False
+        if order >= 2 and not pre:
+            return False
+        var key = String("zoom") if name == "ndimage.zoom" else String("shift")
+        var moves = _reals(call, key, rank, 1.0)
+        var v = r.gradient()
+        for d in range(rank):  # small-loop(the axes)
+            var settings = _settings(call, [key, String("cval")]) + ", \"cval\": 0.0, \"" + key + "\": [" + String(moves[d])
+            settings += ", 1.0]" if name == "ndimage.zoom" else ", 0.0]"
+            var table = _eye(r.backward, dims[d])
+            var made = r.backward.call(name, [table], String("\"input\": {\"@input\": 0}") + settings, [out_dims[d], dims[d]])
+            var lines = _to_last(r.backward, v, d)
+            var shape = r.backward.dims(lines)
+            lines = r.backward.reshape(lines, [r.backward.shapes[lines].count() // out_dims[d], out_dims[d]])
+            lines = r.backward.matmul(lines, made)
+            shape[rank - 1] = dims[d]
+            v = _from_last(r.backward, r.backward.reshape(lines, shape), d)
+        r.give(ii, v)
+        return True
+    var m = call.out_shape.count()
+    if name == "ndimage.rotate":
+        return _rotated(call, r, dims, order, mode, pre)
+    var ip = call.array("coordinates") if name == "ndimage.map_coordinates" else call.array("matrix")
+    if ip < 0 or not _spline_served(order, mode, pre, r.wants(ip)):
+        return False
+    var places = r.keep_input(ip)
+    var x = r.keep_input(ii) if r.wants(ip) else -1
+    var g = r.gradient()
+    ref p = r.backward
+    places = p.values(places, call.in_ids[ip])
+    if x >= 0:
+        x = p.values(x, call.in_ids[ii])
+    g = p.reshape(g, [m])
+    var grid = -1
+    var own = p.dims(places)
+    if name == "ndimage.map_coordinates":
+        places = p.reshape(places, [rank, m])
+    else:
+        # the places are the matrix times the answer's own indices, plus the offset
+        if len(out_dims) != rank:
+            return False
+        var lines = List[Int]()
+        for d in range(rank):  # small-loop(the axes)
+            var along = List[Int](length=rank, fill=1)
+            along[d] = out_dims[d]
+            var index = _spread(p, p.reshape(_counting(p, out_dims[d]), along), out_dims)
+            lines.append(p.reshape(index, [1, m]))
+        grid = p.join(lines, 0)
+        var offsets = _reals(call, String("offset"), rank, 0.0)
+        var shift = -1
+        if len(own) == 1:
+            places = p.mul(p.reshape(places, [rank, 1]), grid)
+        else:
+            var square = p.narrow(p.narrow(places, 0, 0, rank), 1, 0, rank)
+            if own[1] == rank + 1:
+                shift = p.narrow(p.narrow(places, 0, 0, rank), 1, rank, 1)
+            places = p.matmul(square, grid)
+        if shift < 0:
+            var each = List[Int]()
+            for d in range(rank):  # small-loop(the axes)
+                each.append(p.full([1, 1], Float32(offsets[d])))
+            shift = p.join(each, 0)
+        places = p.add(places, shift)
+    var weights = List[Int]()
+    var lines = List[Int]()
+    for d in range(rank):  # small-loop(the axes)
+        lines.append(p.reshape(p.narrow(places, 0, d, 1), [m]))
+        weights.append(_axis_weights(p, lines[d], dims[d], order, mode, pre))
+    if r.wants(ii):
+        r.give(ii, _gather_back(p, weights, g, m, dims))
+    if not r.wants(ip):
+        return True
+    var slopes = List[Int]()
+    for d in range(rank):  # small-loop(the axes)
+        var turned = weights.copy()
+        turned[d] = _axis_slopes(p, lines[d], dims[d], order, mode, pre)
+        slopes.append(p.reshape(p.mul(g, _contract(p, x, turned, m, dims)), [1, m]))
+    var d_places = p.join(slopes, 0)
+    if grid < 0:
+        r.give(ip, p.reshape(d_places, own))
+        return True
+    if len(own) == 1:
+        r.give(ip, p.reshape(p.sum(p.mul(d_places, grid), [1]), own))
+        return True
+    var d_matrix = p.matmul(d_places, p.transpose(grid))
+    if own[1] == rank + 1:
+        d_matrix = p.join([d_matrix, p.sum(d_places, [1])], 1)
+    r.give(ip, p.pad(d_matrix, 0, 0, own[0] - rank))
+    return True
+
+
+def _rotated(call: RuleCall, mut r: RuleBuild, dims: List[Int], order: Int, mode: Int, pre: Bool) raises -> Bool:
+    """rotate: every plane of the two axes read at the matrix [[c, s], [-s, c]] about the planes' centres
+    (image/ndi_move_entry.mojo `_rotation`). The other axes are a stack."""
+    var rank = len(dims)
+    if rank < 2 or not _spline_served(order, mode, pre, False) or len(call.array_keys) != 1:
+        return False
+    var plane = call.whole_list("axes")
+    if len(plane) == 0:
+        plane = [1, 0]
+    if len(plane) != 2:
+        return False
+    var a = plane[0] + rank if plane[0] < 0 else plane[0]
+    var b = plane[1] + rank if plane[1] < 0 else plane[1]
+    var first = min(a, b)
+    var second = max(a, b)
+    var h = dims[first]
+    var w = dims[second]
+    var oh = call.out_shape.d[first]
+    var ow = call.out_shape.d[second]
+    var others = List[Int]()
+    for d in range(rank):  # small-loop(the axes)
+        if d != first and d != second:
+            others.append(d)
+    var g = r.gradient()
+    ref p = r.backward
+    var forward = others.copy()
+    forward.append(first)
+    forward.append(second)
+    g = p.permute(g, forward)
+    var m = oh * ow
+    var stack = p.shapes[g].count() // m
+    g = p.reshape(g, [stack, 1, m])
+    var angle = String("\"x\": {\"@array\": [") + String(call.real("angle", 0.0)) + "]}"
+    var c = p.call(String("special.cosdg"), List[Int](), angle, [1])
+    var s = p.call(String("special.sindg"), List[Int](), angle, [1])
+    var row = p.reshape(p.sub(_counting(p, oh), p.full([oh], Float32(Float64(oh - 1) / 2.0))), [oh, 1])
+    var column = p.reshape(p.sub(_counting(p, ow), p.full([ow], Float32(Float64(ow - 1) / 2.0))), [1, ow])
+    var u = p.add(p.add(p.mul(row, c), p.mul(column, s)), p.full([1, 1], Float32(Float64(h - 1) / 2.0)))
+    var v = p.add(p.sub(p.mul(column, c), p.mul(row, s)), p.full([1, 1], Float32(Float64(w - 1) / 2.0)))
+    var wu = p.transpose(_axis_weights(p, p.reshape(u, [m]), h, order, mode, pre))
+    var wv = _axis_weights(p, p.reshape(v, [m]), w, order, mode, pre)
+    var made = p.matmul(p.mul(p.reshape(wu, [1, h, m]), g), p.reshape(wv, [1, m, w]))
+    var shape = List[Int]()
+    for k in range(rank):  # small-loop(the axes)
+        shape.append(dims[forward[k]])
+    made = p.reshape(made, shape)
+    var back = List[Int](length=rank, fill=0)
+    for k in range(rank):  # small-loop(as above)
+        back[forward[k]] = k
+    r.give(0, p.permute(made, back))
+    return True
+
+
+# ================================================================================================ ndimage: spectra, labels
+def _fourier(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """fourier_gaussian, _uniform, _ellipsoid, _shift: each element times a factor, the function's answer for ones. The
+    gradient is the incoming one times the factor's conjugate."""
+    if len(call.array_keys) != 1 or call.in_ids[0]:
+        return False
+    var whole = call.out_shape.dims()
+    if call.complex:
+        _ = whole.pop()
+    var x_real = call.in_shapes[0].ndim == len(whole)
+    var turns = call.name == "ndimage.fourier_shift"
+    var g = r.gradient()
+    ref p = r.backward
+    var ones = p.full(whole, Float32(1))
+    var dims = whole.copy()
+    if turns:
+        dims.append(2)
+    var factor = p.call(call.name, [ones], String("\"input\": {\"@input\": 0}") + _settings(call, List[String]()), dims)
+    if not call.complex:
+        r.give(0, p.mul(g, factor))
+        return True
+    var last = len(whole)
+    if not turns:
+        dims.append(1)
+        factor = p.reshape(factor, dims)
+        g = p.mul(g, factor)
+    else:
+        # (a + i b)(c - i d) = (a c + b d) + i (b c - a d)
+        var a = p.narrow(g, last, 0, 1)
+        var b = p.narrow(g, last, 1, 1)
+        var c = p.narrow(factor, last, 0, 1)
+        var d = p.narrow(factor, last, 1, 1)
+        g = p.join([p.add(p.mul(a, c), p.mul(b, d)), p.sub(p.mul(b, c), p.mul(a, d))], last)
+    if x_real:
+        g = p.reshape(p.narrow(g, last, 0, 1), whole)
+    r.give(0, g)
+    return True
+
+
+def _measure(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """sum_labels, mean, variance, standard_deviation of the elements of each label (over their number): 1, 1 / N,
+    2 (x - mean) / N and (x - mean) / (N std) for the elements of the label, 0 for the others."""
+    var ii = call.array("input")
+    var il = call.array("labels")
+    if ii < 0 or not _wants_only(call, r, [String("input")]):
+        return False
+    var index = call.at("index")
+    var labels = List[Float64]()
+    if index >= 0:
+        labels = call.values[index].numbers.copy()
+        if len(labels) == 0:
+            labels.append(call.values[index].number)
+        if call.values[index].cols != 0:
+            return False
+    var groups = max(len(labels), 1)
+    if call.out_shape.count() != groups:
+        return False
+    var plain = call.name == "ndimage.sum_labels"
+    var mean = call.name == "ndimage.mean"
+    var root = call.name == "ndimage.standard_deviation"
+    r.refuse_answer(root, String("a label has no element, or a deviation of 0, where it has no derivative")
+                    if root else String("a label has no element"))
+    var x = r.keep_input(ii)
+    var l = r.keep_input(il) if il >= 0 else -1
+    var y = r.keep_answer() if root else -1
+    var g = r.backward.reshape(r.gradient(), [1, groups])
+    ref p = r.backward
+    var dims = call.in_shapes[ii].dims()
+    if il >= 0:
+        dims = rn_broadcast(call.in_shapes[ii], call.in_shapes[il]).dims()
+    var size = _count(dims, 0, len(dims))
+    var member = p.full([size, 1], Float32(1))
+    if l >= 0:
+        l = p.reshape(_spread(p, p.values(l, call.in_ids[il]), dims), [size, 1])
+        if len(labels) == 0:  # (no index: every label above 0 is one group)
+            member = p.compare(RULE_GT, l, p.number(l, Float32(0)))
+        else:
+            var each = List[Int]()
+            for k in range(groups):  # small-loop(the labels asked for)
+                each.append(p.full([1, 1], Float32(labels[k])))
+            member = p.compare(RULE_EQ, l, p.join(each, 1))
+    var slope = member
+    if not plain:
+        var count = p.sum(member, [0])
+        if not mean:
+            var flat = p.reshape(_spread(p, x, dims), [size, 1])
+            var centre = p.div(p.sum(p.mul(member, flat), [0]), count)
+            slope = p.mul(member, p.sub(flat, centre))
+            slope = p.div(slope, p.reshape(y, [1, groups])) if root else p.scale(slope, Float32(2))
+        slope = p.div(slope, count)
+    var total = p.sum(p.mul(slope, g), [1])
+    r.give(ii, p.reshape(total, dims))
+    return True
+
+
+# ================================================================================================ interpolate: evaluation
+def _axis_before(axis: Int, most: Int) -> Int:
+    """How many of the values' axes stand before the points' (interpolate/admit.mojo `ip_axis_shape`)."""
+    return axis + most + 1 if axis < 0 else axis
+
+
+def _along_points(mut r: RuleBuild, i: Int, v: Int, before: Int) raises:
+    """`give` to the points: v, whose axes from `before` on are theirs, summed over every other one."""
+    var points = r.forward.shapes[i].ndim
+    var table = _points_first(r.backward, v, before, points)
+    var total = r.backward.sum(table, [1])
+    r.give(i, r.backward.reshape(total, r.forward.shapes[i].dims()))
+
+
+def _evaluate(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var name = call.name.copy()
+    if name == "interpolate.interp":
+        return _interp(call, r)
+    if name == "interpolate.interp1d_values":
+        if r.wants(call.array("xnew")):
+            return False if not _wants_only(call, r, [String("xnew"), String("y")]) else _interp1d(call, r)
+        return _columns(call, r)
+    var pieces = name == "interpolate.ppoly" or name == "interpolate.bpoly"
+    var spline = name == "interpolate.bspline" or name == "interpolate.splev"
+    var grid = name == "interpolate.ndbspline" or name == "interpolate.ndppoly"
+    var points = String("x")
+    if pieces or name == "interpolate.ndppoly":
+        points = String("xnew")
+    elif grid:
+        points = String("xi")
+    var values = String("c") if pieces or spline or grid else String("yi")
+    if not _wants_only(call, r, [points, values]):
+        return False
+    var jx = _entry(call, points)
+    var jc = _entry(call, values)
+    if jx < 0 or jc < 0:
+        return False
+    var ix = call.array_inputs[jx]
+    var ic = call.array_inputs[jc]
+    var c_dims = call.in_shapes[ic].dims()
+    if r.wants(ic) and r.wants(ix) and not (pieces or spline):
+        return False if not grid and call.whole("axis", 0) < -len(c_dims) else _both(call, r, jx, jc)
+    if r.wants(ic) and not (pieces or spline):
+        return _columns(call, r)
+    if r.wants(ic) and not r.wants(ix) and call.in_ids[ix]:
+        pass  # (whole places are served as every other: the functions read them)
+    r.refuse_answer(False, String("a place of evaluation lies outside, or the answer is not finite"))
+    var kept = _keep_others(r, call, -1)
+    var g = r.gradient()
+    if r.wants(ix):
+        if not _slope_in_place(call, r, kept, g, jx, jc):
+            return False
+    if r.wants(ic):
+        _local(call, r, kept, g, jx, jc, pieces)
+    return True
+
+
+def _both(call: RuleCall, mut r: RuleBuild, jx: Int, jc: Int) raises -> Bool:
+    """A global polynomial or a grid whose places and values both need a gradient."""
+    r.refuse_answer(False, String("a place of evaluation lies outside, or the answer is not finite"))
+    var kept = _keep_others(r, call, -1)
+    var g = r.gradient()
+    if not _slope_in_place(call, r, kept, g, jx, jc):
+        return False
+    return _column_terms(call, r, kept, g, _column_row(call.name))
+
+
+def _slope_in_place(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, jx: Int, jc: Int) raises -> Bool:
+    """The gradient of the places of evaluation: the function's next derivative there, times g."""
+    var name = call.name.copy()
+    var ix = call.array_inputs[jx]
+    var c_dims = call.in_shapes[call.array_inputs[jc]].dims()
+    var out_dims = call.out_shape.dims()
+    if name == "interpolate.ndbspline" or name == "interpolate.ndppoly":
+        var last = call.in_shapes[ix].ndim - 1
+        if last < 0 or _entry(call, String("nu")) >= 0:
+            return False
+        var many = call.in_shapes[ix].d[last]
+        var parts = List[Int]()
+        for d in range(many):  # small-loop(the coordinates)
+            var orders = String(", \"nu\": {\"@array\": [")
+            for k in range(many):  # small-loop(as above)
+                orders += (String(", ") if k > 0 else String("")) + ("1" if k == d else "0")
+            var slope = _again(r.backward, call, name, kept, _settings(call, List[String]()) + orders + "]}", out_dims)
+            var part = _points_first(r.backward, r.backward.mul(slope, g), 0, last)
+            parts.append(r.backward.sum(part, [1]))
+        r.give(ix, r.backward.reshape(r.backward.join(parts, 1), call.in_shapes[ix].dims()))
+        return True
+    var key = String("nu")
+    var before: Int
+    var degree: Int
+    if name == "interpolate.ppoly" or name == "interpolate.bpoly":
+        before = _axis_before(call.whole("axis", 0), len(c_dims) - 2)
+        degree = c_dims[0] - 1
+    elif name == "interpolate.bspline":
+        before = _axis_before(call.whole("axis", 0), len(c_dims) - 1)
+        degree = call.whole("k", 3)
+    elif name == "interpolate.splev":
+        key = String("der")
+        before = len(c_dims) - 1
+        degree = call.whole("k", 3)
+    else:
+        key = String("der")
+        before = call.whole("axis", 0)
+        if before < 0:
+            before += len(c_dims)
+        degree = 3 if name == "interpolate.pchip_interpolate" else c_dims[before] - 1
+    var at = call.at(key)
+    if at >= 0 and len(call.values[at].numbers) > 0:
+        return False  # (several orders in one call)
+    var order = call.whole(key, 0) + 1
+    if order > degree:
+        return True  # (no gradient given: zeros, the derivative of a constant piece)
+    var skipped: List[String] = [key.copy()]
+    var settings = _settings(call, skipped) + ", \"" + key + "\": " + String(order)
+    if name == "interpolate.splev":
+        # (what 'const' answers outside is constant: its derivative is what 'zeros' answers)
+        var ext = call.text("ext", String(""))
+        if call.whole("ext", 0) == 3 and ext.byte_length() == 0 or ext == "const":
+            skipped.append(String("ext"))
+            settings = _settings(call, skipped) + ", \"der\": " + String(order) + ", \"ext\": 1"
+    var slope = _again(r.backward, call, name, kept, settings, out_dims)
+    _along_points(r, ix, r.backward.mul(slope, g), before)
+    return True
+
+
+def _places(mut p: RuleProgram, x: Int, knots: Int, k: Int, m: Int, periodic: Bool) raises -> Int:
+    """The m (k + 1) numbers of the B-splines of degree k over `knots` that are not 0 at the places x: k + 1 a place,
+    ascending. Of degree 0 it is the number of the piece that holds the place, the end pieces going on outside."""
+    var data = p.call(String("interpolate.bspline_design_matrix"), [x, knots],
+                      String("\"x\": {\"@input\": 0}, \"t\": {\"@input\": 1}, \"k\": ") + String(k) + ", \"extrapolate\": "
+                      + ("\"periodic\"" if periodic else "true"), [m * (k + 1)])
+    return p.output(data, 1, [m * (k + 1)])
+
+
+def _tiles(mut p: RuleProgram, n: Int, q: Int) raises -> Int:
+    """(n, q): row i has its 1 in column i mod q."""
+    var times = (n + q - 1) // q
+    var block = p.reshape(_eye(p, q), [1, q, q])
+    var many = _spread(p, block, [times, q, q])
+    return p.narrow(p.reshape(many, [times * q, q]), 0, 0, n)
+
+
+def _local(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, jx: Int, jc: Int, pieces: Bool) raises:
+    """The gradient of the coefficients c (the module's A LOCAL SUM)."""
+    var name = call.name.copy()
+    var ix = call.array_inputs[jx]
+    var ic = call.array_inputs[jc]
+    var c_dims = call.in_shapes[ic].dims()
+    var m = call.in_shapes[ix].count()
+    var curves_first = name == "interpolate.splev" and len(c_dims) > 1
+    var lead = 2 if pieces else 1
+    ref p = r.backward
+    var x = p.reshape(p.values(kept[jx], call.in_ids[ix]), [m])
+    var periodic = call.text("extrapolate", String("")) == "periodic"
+    var arrays = kept.copy()
+    arrays[jx] = x
+    var settings = _settings(call, [String("axis")])
+    var before = len(c_dims) - 1 if curves_first else (
+        0 if name == "interpolate.splev" else _axis_before(call.whole("axis", 0), len(c_dims) - lead))
+    var weights = _points_first(p, g, before, call.in_shapes[ix].ndim)  # (m, curves)
+    var curves = p.dim(weights, 1)
+    if pieces:
+        var k = c_dims[0]
+        var count = c_dims[1]
+        arrays[jc] = _spread(p, p.reshape(_eye(p, k), [k, 1, k]), [k, count, k])
+        var basis = _again(p, call, name, arrays, settings, [m, k])
+        var ids = _places(p, x, p.values(kept[_entry(call, String("x"))], call.in_ids[call.array(String("x"))]), 0, m, periodic)
+        var sums = _scatter(p, _outer(p, basis, weights), ids, count)
+        r.give(ic, p.reshape(p.permute(p.reshape(sums, [count, k, curves]), [1, 0, 2]), c_dims))
+        return
+    var k = call.whole("k", 3)
+    var held = c_dims[len(c_dims) - 1] if curves_first else c_dims[0]
+    var it = call.array("t")
+    var n = call.in_shapes[it].count() - k - 1
+    var tiles = _tiles(p, held, k + 1)
+    var basis: Int
+    if name == "interpolate.splev":
+        arrays[jc] = p.transpose(tiles)
+        basis = p.transpose(_again(p, call, name, arrays, settings, [k + 1, m]))
+    else:
+        arrays[jc] = tiles
+        basis = _again(p, call, name, arrays, settings, [m, k + 1])
+    var ids = _places(p, x, p.values(kept[_entry(call, String("t"))], call.in_ids[it]), k, m, periodic)
+    # each of a place's k + 1 splines picks its column of the basis table
+    var picks = p.reshape(_take(p, tiles, ids, m * (k + 1)), [m, k + 1, k + 1])
+    var own = p.sum(p.mul(picks, p.reshape(basis, [m, 1, k + 1])), [2])
+    var rows = p.reshape(p.mul(own, p.reshape(weights, [m, 1, curves])), [m * (k + 1), curves])
+    var sums = p.fit(_scatter(p, rows, ids, n), 0, held)
+    if curves_first:
+        sums = p.transpose(sums)
+    r.give(ic, p.reshape(sums, c_dims))
+
+
+def _interp(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """interp: y = f_i + s (x - x_i), s = (f_{i+1} - f_i) / (x_{i+1} - x_i), between two sample points, a constant outside.
+    With w = (x - x_i) / (x_{i+1} - x_i): dy = s dx + (1 - w) (df_i - s dx_i) + w (df_{i+1} - s dx_{i+1})."""
+    var ix = call.array("x")
+    var ip = call.array("xp")
+    var iy = call.array("fp")
+    if ix < 0 or ip < 0 or iy < 0 or call.at("period") >= 0:
+        return False
+    var n = call.in_shapes[ip].count()
+    var m = call.in_shapes[ix].count()
+    if n < 2:
+        return False
+    r.refuse_answer(False, String("the answer is not finite"))
+    var x = r.keep_input(ix)
+    var xp = r.keep_input(ip)
+    var fp = r.keep_input(iy)
+    var g = r.gradient()
+    ref p = r.backward
+    x = p.reshape(p.values(x, call.in_ids[ix]), [m, 1])
+    xp = p.reshape(p.values(xp, call.in_ids[ip]), [n, 1])
+    fp = p.reshape(p.values(fp, call.in_ids[iy]), [n, 1])
+    g = p.reshape(g, [m, 1])
+    var ids = _places(p, p.reshape(x, [m]), p.reshape(xp, [n]), 0, m, False)
+    var names: List[String] = [String("x"), String("G"), String("l"), String("h"), String("a"), String("b"), String("e"),
+                               String("f")]
+    var values: List[Int] = [x, g, _take(p, p.narrow(xp, 0, 0, n - 1), ids, m), _take(p, p.narrow(xp, 0, 1, n - 1), ids, m),
+                             _take(p, p.narrow(fp, 0, 0, n - 1), ids, m), _take(p, p.narrow(fp, 0, 1, n - 1), ids, m),
+                             p.narrow(xp, 0, 0, 1), p.narrow(xp, 0, n - 1, 1)]
+    var text = String("I=where(lt(x,e),0,where(gt(x,f),0,G));w=(x-l)/(h-l);s=(b-a)/(h-l);")
+    text += "I*s&I*(1-w)&I*w&-I*s*(1-w)&-I*s*w&where(lt(x,e),G,0)&where(gt(x,f),G,0)"
+    var made = _formula(p, text, names, values, List[String]())
+    r.give(ix, p.reshape(made[0], call.in_shapes[ix].dims()))
+    for which in range(2):  # small-loop(the values, then the points)
+        var i = iy if which == 0 else ip
+        if not r.wants(i):
+            continue
+        var low = _scatter(p, made[1 + 2 * which], ids, n - 1)
+        var high = _scatter(p, made[2 + 2 * which], ids, n - 1)
+        var total = p.add(p.pad(low, 0, 0, 1), p.pad(high, 0, 1, 0))
+        if which == 0:
+            if call.at("left") < 0:
+                total = p.add(total, p.pad(p.sum(made[5], [0]), 0, 0, n - 1))
+            if call.at("right") < 0:
+                total = p.add(total, p.pad(p.sum(made[6], [0]), 0, n - 1, 0))
+        r.give(i, p.reshape(total, call.in_shapes[i].dims()))
+    return True
+
+
+def _interp1d(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """interp1d_values in the places of evaluation (and in y, by its columns): the derivative of the spline of its degree
+    through the data (make_interp_spline and bspline, the two calls the kind is); 0 for the kinds that hold a value, and
+    where a number fills what lies outside."""
+    var jx = _entry(call, String("x"))
+    var jy = _entry(call, String("y"))
+    var jn = _entry(call, String("xnew"))
+    if jx < 0 or jy < 0 or jn < 0:
+        return False
+    var kind = call.text("kind", String("linear"))
+    var k = 0
+    if not call.is_text("kind") and call.at("kind") >= 0:
+        k = call.whole("kind", 1)
+    elif kind == "linear" or kind == "slinear":
+        k = 1
+    elif kind == "quadratic":
+        k = 2
+    elif kind == "cubic":
+        k = 3
+    var iy = call.array_inputs[jy]
+    var y_dims = call.in_shapes[iy].dims()
+    var axis = call.whole("axis", -1)
+    if axis < 0:
+        axis += len(y_dims)
+    if axis < 0 or axis >= len(y_dims):
+        return False
+    var n = y_dims[axis]
+    if n <= k:
+        return False
+    var gx = r.guard.values(call.array_inputs[jx], call.in_ids[call.array_inputs[jx]])
+    var falls = r.guard.compare(RULE_LE, r.guard.narrow(gx, 0, 1, n - 1), r.guard.narrow(gx, 0, 0, n - 1))
+    r.refuse_if(r.guard.add(r.guard.sum(falls, [0]), r.guard.sum(r.bad_answer(False), [0])),
+                String("the places of the data do not ascend, or the answer is not finite"))
+    var kept = _keep_others(r, call, -1)
+    var g = r.gradient()
+    var inew = call.array_inputs[jn]
+    var m = call.in_shapes[inew].count()
+    if k > 0:
+        ref p = r.backward
+        var x = p.values(kept[jx], call.in_ids[call.array_inputs[jx]])
+        var at = p.reshape(p.values(kept[jn], call.in_ids[inew]), [m])
+        var knots = p.call(String("interpolate.make_interp_spline"), [x, kept[jy]],
+                           String("\"x\": {\"@input\": 0}, \"y\": {\"@input\": 1}, \"k\": ") + String(k) + ", \"axis\": "
+                           + String(axis), [n + k + 1])
+        var c_dims: List[Int] = [n]
+        var slope_dims: List[Int] = [m]
+        for d in range(len(y_dims)):  # small-loop(the axes)
+            if d != axis:
+                c_dims.append(y_dims[d])
+                slope_dims.append(y_dims[d])
+        var c = p.output(knots, 1, c_dims)
+        var slope = p.call(String("interpolate.bspline"), [knots, c, at],
+                           String("\"t\": {\"@input\": 0}, \"c\": {\"@input\": 1}, \"x\": {\"@input\": 2}, \"k\": ") + String(k)
+                           + ", \"nu\": 1, \"extrapolate\": true", slope_dims)
+        var curves = _count(y_dims, 0, len(y_dims)) // n
+        var weighed = p.mul(p.reshape(slope, [m, curves]), _points_first(p, g, axis, call.in_shapes[inew].ndim))
+        var total = p.reshape(p.sum(weighed, [1]), [m])
+        if call.text("fill_value", String("")) != "extrapolate":
+            var low = p.compare(RULE_LT, at, p.narrow(x, 0, 0, 1))
+            var high = p.compare(RULE_GT, at, p.narrow(x, 0, n - 1, 1))
+            total = p.pick(p.add(low, high), p.full([1], Float32(0)), total)
+        r.give(inew, p.reshape(total, call.in_shapes[inew].dims()))
+    if r.wants(iy):
+        return _column_terms(call, r, kept, g, _column_row(call.name))
+    return True
+
+
+# ================================================================================================ interpolate: columns
+def _columns(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var row = _column_row(call.name)
+    if len(row) == 0 or call.output != atol(row[3]):
+        return False
+    var served: List[String] = [row[1].copy()]
+    if row[0] == "cubic_hermite_spline":
+        served.append(String("dydx"))
+    if not _wants_only(call, r, served):
+        return False
+    # what makes the answer no linear map of the argument, or its columns no arguments of the function
+    if (call.text("bc_type", String("")) == "periodic" or call.text("bc_type_end", String("")) == "periodic"
+            or call.text("method", String("")) == "pchip"
+            or (row[0] == "make_smoothing_spline" and call.at("lam") < 0)):
+        return False
+    for k in range(len(call.keys)):  # small-loop(the node's named values)
+        if call.keys[k].startswith("deriv_") and call.at(call.keys[k]) >= 0:
+            return False
+    for j in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+        if call.array_keys[j].startswith("deriv_"):
+            return False
+    r.refuse_answer(False, String("a place of evaluation lies outside, or the answer is not finite"))
+    var kept = _keep_others(r, call, _entry(call, row[1]) if len(served) == 1 else -1)
+    var g = r.gradient()
+    return _column_terms(call, r, kept, g, row)
+
+
+def _column_terms(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, row: List[String]) raises -> Bool:
+    """The gradient of the argument(s) of `row`: L^T g, L the function of the identity matrix in that argument's place (the
+    module's THE COLUMNS). An array that fills a part of the answer, or a second linear argument, is left out or 0 there."""
+    var omitted = rule_cut(row[6], ord(","))
+    var settings = _settings(call, omitted)
+    var fills = False
+    for k in range(len(omitted)):  # small-loop(a few names)
+        fills = fills or omitted[k] == "fill_value"
+    if fills:
+        # a number that fills what lies outside adds nothing that moves; None and 'extrapolate' are the end pieces
+        var at = -1
+        for k in range(len(call.keys)):  # small-loop(the node's named values)
+            if call.keys[k] == "fill_value":
+                at = k
+        if at >= 0 and call.values[at].kind == SCHEMA_VALUE_TEXT:
+            settings += ", \"fill_value\": \"" + call.values[at].text + "\""
+        elif at >= 0 and call.values[at].kind == SCHEMA_VALUE_NONE:
+            settings += ", \"fill_value\": null"
+        else:
+            settings += ", \"fill_value\": 0.0"
+    var both = row[0] == "cubic_hermite_spline"
+    ref p = r.backward
+    for turn in range(2 if both else 1):  # small-loop(the linear arguments: one, or two)
+        var j = _entry(call, row[1] if turn == 0 else String("dydx"))
+        var i = call.array_inputs[j]
+        if not r.wants(i):
+            continue
+        var dims = call.in_shapes[i].dims()
+        var lead = atol(row[2])
+        var by_axis = lead == 0
+        var axis = 0
+        if by_axis:
+            axis = call.whole("axis", atol(row[5]))
+            if axis < 0:
+                axis += len(dims)
+            lead = 1
+        elif lead < 0:
+            # one an array of `points`, or by the places' coordinates: one or two axes a coordinate
+            var many = 0
+            if lead == -1:
+                for q in range(len(call.array_keys)):  # small-loop(the grid's axes)
+                    many += 1 if call.array_keys[q] == "points" else 0
+            else:
+                var places = call.array(String("xi")) if lead == -2 else call.array(String("xnew"))
+                many = call.in_shapes[places].d[call.in_shapes[places].ndim - 1] * (-lead - 1)
+            lead = many
+        if axis < 0 or axis >= len(dims) or lead < 1 or lead > len(dims):
+            return False
+        # the argument's mixed axes in front: (N, curves)
+        var front: List[Int] = [dims[axis]] if by_axis else List[Int]()
+        var rest = List[Int]()
+        for d in range(len(dims)):  # small-loop(the axes)
+            if by_axis:
+                if d != axis:
+                    rest.append(dims[d])
+            elif d < lead:
+                front.append(dims[d])
+            else:
+                rest.append(dims[d])
+        var count = _count(front, 0, len(front))
+        # the answer's axes that are not the curves': together, at the axis' place or in front
+        var made = call.out_shape.ndim - len(rest)
+        if made < 0:
+            return False
+        var place = axis if by_axis and row[4] == "1" else 0
+        var weights = _points_first(p, g, place, made)
+        var out_dims = call.out_shape.dims()
+        var table_dims = List[Int]()
+        for d in range(made):  # small-loop(the axes)
+            table_dims.append(out_dims[place + d])
+        table_dims.append(count)
+        var shape = front.copy()
+        shape.append(count)
+        var arrays = kept.copy()
+        arrays[j] = p.reshape(_eye(p, count), shape)
+        for q in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+            for o in range(len(omitted)):  # small-loop(a few names)
+                if call.array_keys[q] == omitted[o]:
+                    arrays[q] = -1
+            if both and q != j and (call.array_keys[q] == "y" or call.array_keys[q] == "dydx"):
+                arrays[q] = p.full(shape, Float32(0))
+        var words = settings.copy()
+        if by_axis:
+            words = _settings_without_axis(call, omitted) + settings_tail(settings, _settings(call, omitted)) + ", \"axis\": 0"
+        var table: Int
+        if atol(row[3]) == 0:
+            table = _again(p, call, call.name, arrays, words, table_dims)
+        else:
+            # (a spline's coefficients are its second output; its first, the knots, has their number and k + 1 more)
+            var knots = p.dim(arrays[_entry(call, String("t"))], 0) if _entry(call, String("t")) >= 0 else (
+                table_dims[0] + call.whole("k", 3) + 1)
+            table = p.output(_again(p, call, call.name, arrays, words, [knots]), atol(row[3]), table_dims)
+        table = p.reshape(table, [_count(table_dims, 0, made), count])
+        var gradient = p.matmul(p.transpose(table), weights)
+        for d in range(len(rest)):  # small-loop(the axes)
+            front.append(rest[d])
+        gradient = p.reshape(gradient, front)
+        if by_axis and axis > 0:
+            var order = List[Int]()
+            for d in range(len(dims)):  # small-loop(the axes)
+                order.append(0 if d == axis else (d + 1 if d < axis else d))
+            gradient = p.permute(gradient, order)
+        r.give(i, gradient)
+    return True
+
+
+def _settings_without_axis(call: RuleCall, omitted: List[String]) -> String:
+    var names = omitted.copy()
+    names.append(String("axis"))
+    return _settings(call, names)
+
+
+def settings_tail(whole: String, plain: String) raises -> String:
+    """What was added behind the node's own settings."""
+    var bytes = whole.as_bytes()
+    var kept = List[UInt8]()
+    for k in range(plain.byte_length(), len(bytes)):  # small-loop(a few words)
+        kept.append(bytes[k])
+    return String(from_utf8=Span(kept))
+
+
+# ================================================================================================ interpolate: surfaces
+def _surface(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """bisplev, bivariate_spline_evaluate: z = B_x C B_y^T over the grid of x and y, or the sum of the two rows' products at
+    pairs; B_x the splines of tx (interpolate.bspline of the identity, derivative dx) at x moved into the rectangle. A place
+    outside takes the value at the edge: its own derivative is 0."""
+    var paired = call.name == "interpolate.bivariate_spline_evaluate"
+    var ix = call.array("xi") if paired else call.array("x")
+    var iy = call.array("yi") if paired else call.array("y")
+    var ic = call.array("c")
+    var itx = call.array("tx")
+    var ity = call.array("ty")
+    if ix < 0 or iy < 0 or ic < 0 or itx < 0 or ity < 0 or r.wants(itx) or r.wants(ity):
+        return False
+    var on_grid = not paired or call.truth("grid", True)
+    var c = r.keep_input(ic) if r.wants(ix) or r.wants(iy) else -1
+    var places: List[Int] = [r.keep_input(ix), r.keep_input(iy)]
+    var knots: List[Int] = [r.keep_input(itx), r.keep_input(ity)]
+    var g = r.gradient()
+    ref p = r.backward
+    var degrees: List[Int] = [call.whole("kx", 3), call.whole("ky", 3)]
+    var orders: List[Int] = [call.whole("dx", 0), call.whole("dy", 0)]
+    var inputs: List[Int] = [ix, iy]
+    var holds: List[Int] = [itx, ity]
+    var pairs = 1
+    if not on_grid:
+        pairs = call.out_shape.count()
+    var tables = List[Int]()   # (places, splines)
+    var slopes = List[Int]()
+    var counts = List[Int]()
+    var numbers = List[Int]()
+    for e in range(2):  # small-loop(the two coordinates)
+        var n = call.in_shapes[holds[e]].count()
+        var k = degrees[e]
+        var many = n - k - 1
+        if many < 1:
+            return False
+        var t = p.reshape(p.values(knots[e], call.in_ids[holds[e]]), [n])
+        var at = p.values(places[e], call.in_ids[inputs[e]])
+        if not on_grid:
+            at = _spread(p, at, call.out_shape.dims())
+        var m = p.shapes[at].count()
+        at = p.reshape(at, [m])
+        var low = p.narrow(t, 0, k, 1)
+        var high = p.narrow(t, 0, n - k - 1, 1)
+        var inside = p._binary(_OP_MINIMUM, p._binary(_OP_MAXIMUM, at, low), high)
+        var words = String("\"t\": {\"@input\": 0}, \"c\": {\"@input\": 1}, \"x\": {\"@input\": 2}, \"k\": ") + String(k)
+        words += ", \"nu\": "
+        var eye = _eye(p, many)
+        tables.append(p.call(String("interpolate.bspline"), [t, eye, inside], words + String(orders[e]), [m, many]))
+        slopes.append(-1)
+        if r.wants(inputs[e]) and orders[e] < k:
+            var slope = p.call(String("interpolate.bspline"), [t, eye, inside], words + String(orders[e] + 1), [m, many])
+            var out = p.add(p.compare(RULE_LT, at, low), p.compare(RULE_GT, at, high))
+            slopes[e] = p.pick(p.reshape(out, [m, 1]), p.full([1, 1], Float32(0)), slope)
+        counts.append(many)
+        numbers.append(m)
+    if on_grid:
+        g = p.reshape(g, [numbers[0], numbers[1]])
+    else:
+        g = p.reshape(g, [pairs, 1])
+    if r.wants(ic):
+        var dc: Int
+        if on_grid:
+            dc = p.matmul(p.matmul(p.transpose(tables[0]), g), tables[1])
+        else:
+            dc = p.matmul(p.transpose(p.mul(tables[0], g)), tables[1])
+        dc = p.fit(p.reshape(dc, [counts[0] * counts[1]]), 0, call.in_shapes[ic].count())
+        r.give(ic, p.reshape(dc, call.in_shapes[ic].dims()))
+    if c >= 0:
+        c = p.reshape(p.values(c, call.in_ids[ic]), [call.in_shapes[ic].count()])
+        c = p.reshape(p.fit(c, 0, counts[0] * counts[1]), [counts[0], counts[1]])
+    for e in range(2):  # small-loop(the two coordinates)
+        if not r.wants(inputs[e]) or slopes[e] < 0:
+            continue
+        var left = p.matmul(slopes[0] if e == 0 else tables[0], c)
+        var right = slopes[1] if e == 1 else tables[1]
+        var part: Int
+        if on_grid:
+            part = p.sum(p.mul(p.matmul(left, p.transpose(right)), g), [1 - e])
+        else:
+            part = p.mul(p.sum(p.mul(left, right), [1]), g)
+            part = p.reshape(part, call.out_shape.dims())
+            r.give(inputs[e], part)
+            continue
+        r.give(inputs[e], p.reshape(part, call.in_shapes[inputs[e]].dims()))
+    return True
