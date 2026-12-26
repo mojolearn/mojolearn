@@ -65,22 +65,22 @@ from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, rule_number_text, RULE_EPS, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_NE,
 )
 
-#: the rules' numbers in the table of autograd/function_rules.mojo: 8960 .. 8979, between the solvers' and the members'
-comptime FN_RULE_METRICS_FIRST = 8960
-comptime FN_RULE_METRICS_LAST = 8979
-comptime _ERRORS = 8960
-comptime _EXTREME = 8961
-comptime _PROBABILITY = 8962
-comptime _HINGE = 8963
-comptime _TABLES = 8964
-comptime _NEAREST = 8965
-comptime _KERNELS = 8966
-comptime _PAIRED = 8967
-comptime _VECTORS = 8968
-comptime _LINES = 8969
-comptime _POINTS = 8970
-comptime _SQUAREFORM = 8971
-comptime _REDUCED = 8972
+#: the rules' numbers in the table of autograd/function_rules.mojo: 8886 .. 8899, after the solvers'
+comptime FN_RULE_METRICS_FIRST = 8886
+comptime FN_RULE_METRICS_LAST = 8899
+comptime _ERRORS = 8886
+comptime _EXTREME = 8887
+comptime _PROBABILITY = 8888
+comptime _HINGE = 8889
+comptime _TABLES = 8890
+comptime _NEAREST = 8891
+comptime _KERNELS = 8892
+comptime _PAIRED = 8893
+comptime _VECTORS = 8894
+comptime _LINES = 8895
+comptime _POINTS = 8896
+comptime _SQUAREFORM = 8897
+comptime _REDUCED = 8898
 
 # session operations the kit has no method for (autograd/ops_api.mojo OPS_*)
 comptime _LOG = 10
