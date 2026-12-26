@@ -7,7 +7,8 @@ THE REQUEST ("mojolearn.interpolate.functions.v1", core/schema/functions/interpo
   addresses 0 .. 6   the arrays, float64 (a row's "arrays" name them in order; 0: absent or empty); 7 the grid's list
   ints 9 k           array k's rank, 9 k + 1 .. 9 k + 8 its extents
   ints 64 .. 79      the function's own words (each function names them)
-  ints 80 + k        array k's dtype word (float64; core/device_write.mojo DEVICE_ARRAY_BIT where it is lent on the device)
+  ints 80 + k        array k's dtype word (float64; core/device_write.mojo DEVICE_ARRAY_BIT where it is lent on the device; a
+                     list's arrays carry theirs in the list's table)
   floats 0 .. 7      its numbers
 
 ON THE HOST, on every column: these checks (one pass over the places of the data, one over the points asked for where a
@@ -18,7 +19,7 @@ to (interpolate/run.mojo).
 UNSAFE OPERATIONS. The caller's arrays and the answers' fields are addresses (core/fn_entry_kit.mojo: the request's and
 the results' own form): `InterpArray` makes the typed pointer of an array, and the checks take that. What a check's tasks
 write is a list they borrow. Everything between is lists and the run's own words."""
-from core.device_lent import LENT_INFINITE, LENT_NAN, lent_marks
+from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, lent_marks
 from core.device_write import on_device
 from core.fn_array_list import fn_array_list
 from core.fn_entry_kit import FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_numbers, fn_shape_text
@@ -28,8 +29,9 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
 from core.structured_context import STRUCTURED_CTX_SLOT
+from interpolate.lent_checks import lent_outside, lent_rows_outside
 from interpolate.run import InterpRun
-from interpolate.words import IC_STACK, InterpArgs
+from interpolate.words import IC_RANGE_PART, IC_STACK, IC_TAKE, InterpArgs, RANGE_BLOCK
 
 comptime INTERPOLATE_FN_ABI = "mojolearn.interpolate.functions.v1"
 comptime INTERPOLATE_FN_ADDRESSES = 8
@@ -74,7 +76,14 @@ struct InterpArray(Copyable, Movable):
         self.address = item.address
         self.dims = item.dims.copy()
         self.given = True
-        self.lent = False  # (no array list of this table is marked "device_read")
+        self.lent = on_device(item.dtype)
+
+    def __init__(out self, address: Int, var dims: List[Int], lent: Bool):
+        """Numbers of a function of this package's own: a list's, or (lent) a run's device words."""
+        self.address = address
+        self.dims = dims^
+        self.given = True
+        self.lent = lent
 
     def count(self) -> Int:
         return ip_product(self.dims, 0, len(self.dims))
@@ -243,6 +252,97 @@ def ip_outside_at(x: FnF64Ptr, count: Int, low: Float64, high: Float64, step: In
     return -1
 
 
+def ip_outside(x: InterpArray, first: Int, step: Int, count: Int, low: Float64, high: Float64) raises -> Bool:
+    """Whether one of the `count` numbers of x, `step` apart from the `first` on, lies below `low` or above `high`; a lent
+    array is asked where it lies."""
+    if x.lent:
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            return lent_outside(x.address, count, first, step, low, high)
+    return ip_outside_at(x.f64() + first, count, low, high, step) >= 0
+
+
+def ip_ends[DEVICE: Bool](y: InterpArray, at: Middle, mut held: List[Float64], mut along: Int) raises -> FnF64Ptr:
+    """The values (before, along, after) whose first and last row along the axis are those of y: y itself, or, of a lent array,
+    the two rows alone, brought to the host into `held` (the caller names it after its last read)."""
+    if not y.lent:
+        along = at.n
+        return y.f64()
+    var count = at.n * at.curves()
+    var run = InterpRun[DEVICE](count + 2 * at.curves())
+    run.load(0, y.address, count, True)
+    var places: List[Int32] = [Int32(0), Int32(at.n - 1)]
+    run.lay_places(places^)
+    run.run[IC_TAKE](2 * at.curves(), 1, InterpArgs(0, count, 0, 0, at.n, 2, 0, 0, 0, at.after))
+    held = run.values(count, 2 * at.curves())
+    along = 2
+    return held.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+
+
+def ip_ranges_of[DEVICE: Bool](points: InterpArray, n: Int, d: Int, mut low: List[Float64], mut high: List[Float64]) raises:
+    """`ip_ranges` of a request's points; of lent ones the least and the greatest of each block of points come home, and those
+    of the blocks are the points'."""
+    if not points.lent:
+        ip_ranges(points.f64(), n, d, low, high)
+        return
+    var blocks = (n + RANGE_BLOCK - 1) // RANGE_BLOCK
+    var run = InterpRun[DEVICE](n * d + 2 * blocks * d)
+    run.load(0, points.address, n * d, True)
+    run.run[IC_RANGE_PART](blocks * d, 2 * RANGE_BLOCK, InterpArgs(0, n, d, n * d, blocks))
+    var pairs = run.values(n * d, 2 * blocks * d)
+    low = List[Float64](length=d, fill=0.0)
+    high = List[Float64](length=d, fill=0.0)
+    for e in range(d):  # small-loop(the coordinates), then two numbers a block of RANGE_BLOCK points
+        low[e] = pairs[2 * e * blocks]
+        high[e] = pairs[2 * e * blocks + 1]
+        for b in range(1, blocks):
+            low[e] = min(low[e], pairs[2 * (e * blocks + b)])
+            high[e] = max(high[e], pairs[2 * (e * blocks + b) + 1])
+
+
+struct Held[DEVICE: Bool](Movable):
+    """`count` numbers of an answer where they were made: the words from `at` on of the run that made them, which goes along,
+    or a host list (no run). `write` hands them to their field once, whichever side that is on: no list in between."""
+    var run: List[InterpRun[Self.DEVICE]]
+    var at: Int
+    var count: Int
+    var words: List[Float64]
+
+    def __init__(out self):
+        """None."""
+        self.run = List[InterpRun[Self.DEVICE]]()
+        self.at = 0
+        self.count = 0
+        self.words = List[Float64]()
+
+    def __init__(out self, var words: List[Float64]):
+        self.run = List[InterpRun[Self.DEVICE]]()
+        self.at = 0
+        self.count = len(words)
+        self.words = words^
+
+    def __init__(out self, var run: InterpRun[Self.DEVICE], at: Int, count: Int):
+        self.run = List[InterpRun[Self.DEVICE]]()
+        self.run.append(run^)
+        self.at = at
+        self.count = count
+        self.words = List[Float64]()
+
+    def write(mut self, mut kept: LentAnswers, mut fields: FnResult, which: Int, shape: List[Int], padded: Int = 0) raises:
+        """Field `which` of `shape`, the numbers and `padded` zeros behind them. A list's stay on the host. Waits."""
+        if len(self.run) == 0:
+            self.words.resize(self.count + padded, 0.0)
+            ip_write(fields, which, self.words, shape)
+            return
+        var dst = kept.alloc(fields, which, shape)
+        self.run[0].take_rows(self.at, self.count, self.count + padded, 1, dst, kept.there)
+
+    def numbers(mut self) raises -> List[Float64]:
+        """The numbers on the host, for a next step that is made there. Waits."""
+        if len(self.run) == 0:
+            return self.words.copy()
+        return self.run[0].values(self.at, self.count)
+
+
 def ip_ranges(p: FnF64Ptr, n: Int, d: Int, mut low: List[Float64], mut high: List[Float64]):
     """The least and the greatest of each coordinate of n >= 1 points of d finite numbers. One task a coordinate."""
     var lows = List[Float64](length=d, fill=0.0)
@@ -353,18 +453,23 @@ struct Asked(Movable):
                 step *= dims[e]
             self.steps.append(own^)
 
-    def finite(self) -> Bool:
+    def lent(self) -> Bool:
+        """Whether one of the arrays lies on the device."""
         for k in range(len(self.parts)):  # small-loop(the arrays)
-            var n = self.parts[k].count()
-            if n > 0 and not host_all_finite_f64(self.parts[k].f64(), n):
-                return False
-        return True
+            if self.parts[k].lent:
+                return True
+        return False
 
-    def outside(self, e: Int, d: Int, low: Float64, high: Float64) -> Bool:
+    def finite(self, text: String) raises:
+        """The refusal `text` where a coordinate is not finite."""
+        for k in range(len(self.parts)):  # small-loop(the arrays)
+            ip_finite(self.parts[k], text)
+
+    def outside(self, e: Int, d: Int, low: Float64, high: Float64) raises -> Bool:
         """Whether a point's coordinate e lies below `low` or above `high`."""
         if self.several():
-            return self.count > 0 and ip_outside_at(self.parts[e].f64(), self.parts[e].count(), low, high) >= 0
-        return ip_outside_at(self.parts[0].f64() + e, self.count, low, high, d) >= 0
+            return self.count > 0 and ip_outside(self.parts[e], 0, 1, self.parts[e].count(), low, high)
+        return ip_outside(self.parts[0], e, d, self.count, low, high)
 
     def room(self) -> Int:
         """The words `lay` works in: a tuple's arrays, and their extents and steps."""
@@ -380,7 +485,7 @@ struct Asked(Movable):
         arrays go up as they are and are brought together by the run's own launch."""
         var d = len(self.parts)
         if d == 1:
-            run.load(to_at, self.parts[0].address, self.parts[0].count())
+            run.load(to_at, self.parts[0].address, self.parts[0].count(), self.parts[0].lent)
             return
         var rank = len(self.shape)
         var next_at = at
@@ -391,15 +496,20 @@ struct Asked(Movable):
             for e in range(rank):  # small-loop(the axes: at most 8)
                 words.append(Float64(self.steps[k][e]))
             run.put(next_at, words^)
-            run.load(next_at + 2 * rank, self.parts[k].address, self.parts[k].count())
+            run.load(next_at + 2 * rank, self.parts[k].address, self.parts[k].count(), self.parts[k].lent)
             run.run[IC_STACK](self.count, 4 + 4 * rank, InterpArgs(next_at + 2 * rank, to_at + k, next_at, rank, d))
             next_at += 2 * rank + self.parts[k].count()
 
 
-def ip_rows_within(x: FnIntPtr, count: Int, low: Int, high: Int) -> Bool:
-    """Whether every one of `count` int64 numbers lies in low .. high - 1. One split over the cores."""
+def ip_rows_within(array: InterpArray, count: Int, low: Int, high: Int) raises -> Bool:
+    """Whether every one of an array's `count` int64 numbers lies in low .. high - 1. One split over the cores, or, of a lent
+    array, one launch."""
     if count <= 0:
         return True
+    if array.lent:
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            return not lent_rows_outside(array.address, count, low, high)
+    var x = array.i64()
     var tasks = max(host_predict_task_count_work(count, count), 1)
     var chunk = host_predict_chunk(count, tasks)
     var found = List[Int](length=tasks, fill=0)
