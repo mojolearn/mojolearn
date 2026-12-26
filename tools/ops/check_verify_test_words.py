@@ -170,7 +170,8 @@ class Callee:
                 if isinstance(alias, dict):
                     self.names |= set(alias) | {n for n in alias.values() if isinstance(n, str)}
             self.names |= _named((row.get("python_flags") or {}).get("flags"))
-            self.names |= CC.RESERVED_KEYWORDS
+            # (X and y of a method whose inputs list neither: a y the class takes and does not use, scikit-learn's KMeans.fit)
+            self.names |= CC.RESERVED_KEYWORDS | {"X", "y"}
         self.lists = {n for n, a in self.arrays.items() if a.get("list") or a.get("variadic") or a.get("named")}
         self.lists |= {b["name"] for b in _dicts(row.get("python_block_keywords")) if b.get("list")}
 
@@ -405,10 +406,9 @@ class Test:
         """(the class of a state a test makes, whether it is a session that records: None not known)."""
         if not isinstance(made, dict):
             return None, None
-        construct = made.get("construct", {})
-        record = None
-        if isinstance(construct, dict) and "construct_of" not in made and "call_make" not in made:
-            record = bool(construct.get("record", False))
+        construct = made.get("construct")
+        # (a construction that does not say it is not read: the class's own conformance construction may fill it in)
+        record = bool(construct["record"]) if isinstance(construct, dict) and "record" in construct else None
         return self.r.cls(made.get("estimator") or made.get("state")), record
 
     def refuse(self, check, why):
@@ -642,7 +642,7 @@ class Test:
             if not key.startswith("@") and not callee.takes(key):
                 self.refuse("argument", "%s takes no argument %r" % (path, key))
         if kind == "class":
-            self.made_folds = (cls, None if placed else given.get("cv"))
+            self.made_folds = None if placed or "@state" in named else (cls, given.get("cv"))
             return
         rest = placed if "@state" in named else placed[1:]
         order = [n for n in row.get("positional") or [] if isinstance(n, str)]
@@ -695,6 +695,13 @@ class Test:
                 self.refuse("precondition", "%s: the derivative's order %s=%d is not below the degree %s=%d" % (
                     path, order, value(order), degree, value(degree)))
 
+    def literal_preconditions(self, path, call):
+        """`preconditions` of a direct call: its case values and its case arrays (one given counts as given)."""
+        shapes = {a.get("key"): _array_shape(a) for a in _dicts(call.get("arrays")) if not a.get("absent")}
+        values = {key: True for key in shapes}
+        values.update({v.get("key"): _literal(v) for v in _dicts(call.get("values"))})
+        self.preconditions(path, values.get, lambda n: shapes[n][0] if len(shapes.get(n) or ()) == 1 else None)
+
     def stratified(self, whose, cls, folds, y):
         """scikit-learn's StratifiedKFold: folds above the members of every class are refused."""
         if cls is None or cls.get("role") != "classifier" or y is None:
@@ -740,9 +747,7 @@ class Test:
             if row is not None:
                 self.arguments(self.r.callee(whose, row, kind), whose, call)
             if kind == "function" and row is not None:
-                values = {v.get("key"): _literal(v) for v in _dicts(call.get("values"))}
-                shapes = {a.get("key"): _array_shape(a) for a in _dicts(call.get("arrays"))}
-                self.preconditions(whose, values.get, lambda n: shapes[n][0] if len(shapes.get(n) or ()) == 1 else None)
+                self.literal_preconditions(whose, call)
             if cls is not None and cls["name"] == "Session" and call.get("method") == "function":
                 path, target, left_out = self.node(call)
             elif row is not None and row.get("op") == "FIT" and call.get("on", -1) == -1:
@@ -759,8 +764,7 @@ class Test:
         """A test's own classifier with folds, fitted on labels the call states."""
         construct = self.x.get("construct")
         cls = self.states["lane"][0]
-        if not isinstance(construct, dict) or "construct_of" in self.x or self.x.get("refs", {}).get("cv") is not None \
-                or cls is None or "cv" not in _named(cls["params"]):
+        if not isinstance(construct, dict) or "cv" not in construct or cls is None:
             return
         y = next((a for a in _dicts(call.get("arrays")) if a.get("key") == "y"), {})
         if len(_array_shape(y) or ()) == 1 and isinstance(y.get("data"), list) and y["data"]:
@@ -774,7 +778,9 @@ class Test:
             kind_name = next((o.get("kind_name") for o in _dicts(row.get("outputs")) if o.get("kind") == "state"), None)
             if call.get("as"):
                 self.states[call["as"]] = (self.r.cls(kind_name), None)
-        elif session and call.get("method") not in MAY_ANSWER_STATE:
+        elif call.get("as"):
+            self.states.pop(call["as"], None)
+        if session and row is not None and not answers_state(row) and call.get("method") not in MAY_ANSWER_STATE:
             made["state"] = False
         if session and call.get("method") in ("tensor", "ids"):
             x = next(iter(_dicts(call.get("arrays"))), {})
@@ -855,15 +861,22 @@ class Test:
         form = x["verify"] if isinstance(x.get("verify"), dict) else x
         if f is None:
             return
-        callee = self.r.callee(path, f, "function")
-        self.arguments(callee, path, form)
-        values = {v.get("key"): _literal(v) for v in _dicts(form.get("values"))}
-        shapes = {a.get("key"): _array_shape(a) for a in _dicts(form.get("arrays"))}
-        self.preconditions(path, values.get, lambda n: shapes[n][0] if len(shapes.get(n) or ()) == 1 else None)
+        for k, m in enumerate(form.get("makes") or []):
+            self.states["make:%d" % k] = self._state(m)
+        for call in _dicts(form.get("calls")):
+            self.call(call)
+        self.arguments(self.r.callee(path, f, "function"), path, form)
+        self.literal_preconditions(path, form)
         names = function_outputs(f)
         if names is not None:
             names = names | set(x.get("written") or ())
         self.expectations(x.get("expect"), names, path, self.r.absent(path, form.get("values")))
+        # the calls after it run on the state the function answers ("on" -1)
+        kind_name = next((o.get("kind_name") for o in _dicts(f.get("outputs")) if o.get("kind") == "state"), None)
+        self.states["lane"] = (self.r.cls(kind_name), None)
+        for call in _dicts(form.get("after")):
+            self.call(call)
+            self.expectations(call.get("expect"), self.outputs(call), call.get("function") or call.get("method"))
 
 
 # ---- a file, and the tree
