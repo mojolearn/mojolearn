@@ -367,7 +367,10 @@ from core.device_array_rule import DEVICE_ARRAY_OWN
 from core.device_route import VENDOR_METAL
 from core.member_abi import MEMBER_DEVICE_X_QUERY
 from core.member_device_io import MemberLent, member_device_x, member_handoff_route
-from core.member_families import MEMBER_FAMILY_KERNEL_APPROX, MEMBER_FAMILY_XCLUSTER
+from core.member_families import (
+    MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_HIERARCHY, MEMBER_FAMILY_KERNEL_APPROX,
+    MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_SPECTRAL, MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_XDECOMP,
+)
 from core.member_host_door import member_host_mask
 from core.interchange_out import (
     result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs,
@@ -9969,26 +9972,45 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     """Lane w887: into *reads, 1 when the fitted state reads the float32 rows of its operation `op` (`query` its family
     query, -1 none) where they lie on the device, else 0: the kind's own answer (core/member_abi.mojo THE DEVICE HAND-OFF),
     for the operations whose host admission leaves X to the member (core/member_host_door.mojo `_apply`): the predictions
-    of every kind that takes a hand-off X, and the transforms of the kernel samplers and the clusterers. 0 on Metal,
-    whose contexts copy no buffer of another. Published for a Session's estimator nodes only, never exported."""
+    of every kind that takes a hand-off X, the transforms of the kernel samplers and the clusterers, every operation of
+    the scalers and the decompositions (a score excepted), and the fits of SpectralEmbedding, KMeans, DBSCAN,
+    AgglomerativeClustering, MeanShift and OPTICS. A fit is asked of a state not yet fitted. 0 on Metal, whose contexts
+    copy no buffer of another. Published for a Session's estimator nodes only, never exported."""
     if reads == 0:
         return _arguments("the answer must not be NULL")
     try:
         _put(reads, 0)
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             var entry = _entry(family, state)
-            if (column_forward_owned(entry[].library) or not entry[].record.fitted or entry[].record.pending != 0
+            var fits = op == MEMBER_OP_FIT or op == MEMBER_OP_PARTIAL_FIT
+            if (column_forward_owned(entry[].library) or (not fits and not entry[].record.fitted)
+                    or entry[].record.pending != 0
                     or len(entry[].record.devices) > 0 or entry[].record.precomputed
                     or entry[].plan.route.vendor == VENDOR_METAL):
                 return CAPI_OK
-            if op == MEMBER_OP_FIT or op == MEMBER_OP_PARTIAL_FIT or op == MEMBER_OP_SCORE:
-                return CAPI_OK  # (a fit's admission and a score's labels are read on the host)
-            if op == MEMBER_OP_TRANSFORM and family != MEMBER_FAMILY_KERNEL_APPROX and family != MEMBER_FAMILY_XCLUSTER:
+            # lanes w925, w925a, w928: these families leave a hand-off X to the member at a fit, and it tests it there
+            # before its state changes
+            var alone = (family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_DECOMPOSITION
+                         or family == MEMBER_FAMILY_XDECOMP)
+            if op == MEMBER_OP_SCORE:
+                return CAPI_OK  # (a score's labels are read on the host)
+            if op == MEMBER_OP_PARTIAL_FIT and family != MEMBER_FAMILY_SCALER and family != MEMBER_FAMILY_XDECOMP:
+                return CAPI_OK
+            if (op == MEMBER_OP_FIT and not alone and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_XCLUSTER
+                    and family != MEMBER_FAMILY_KMEANS and family != MEMBER_FAMILY_DENSITY
+                    and family != MEMBER_FAMILY_HIERARCHY):
+                return CAPI_OK
+            if ((op == MEMBER_OP_TRANSFORM or op == MEMBER_OP_INVERSE_TRANSFORM) and not alone
+                    and family != MEMBER_FAMILY_KERNEL_APPROX and family != MEMBER_FAMILY_XCLUSTER):
                 return CAPI_OK
             var mask = member_host_mask(entry[].plan, entry[].state)
             if (mask & MEMBER_X_AS_GIVEN) != 0 or (query >= 0 and (mask & MEMBER_DEVICE_X_QUERY) == 0):
                 return CAPI_OK
-            if member_device_x(mask, op) and member_handoff_route(entry[].plan.route):
+            # (an inverse_transform reads its input as the transform does, a partial_fit its batch as the fit: one bit for
+            # both)
+            var asked = MEMBER_OP_TRANSFORM if alone and op == MEMBER_OP_INVERSE_TRANSFORM else (
+                MEMBER_OP_FIT if op == MEMBER_OP_PARTIAL_FIT else op)
+            if member_device_x(mask, asked) and member_handoff_route(entry[].plan.route):
                 _put(reads, 1)
         return CAPI_OK
     except error:

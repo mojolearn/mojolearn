@@ -6634,6 +6634,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var slot = self._slot(hs[plan.array_inputs[k]])
         if self.int_words[slot] or self.shapes[slot].ndim != 2 or self.shapes[slot].count() < 1:
             return 0
+        if plan.member.changes:
+            # lane w930: a fit is asked now (member_node.mojo `member_reads_device`), and a lent X comes alone: the C
+            # root admits no y and no weights beside it (core/dlpack_in.mojo `own_lend_matrix` refuses them). A fit given
+            # either reads X on the host, as before. Two compares an array of a fit's node; no other call pays
+            for j in range(len(plan.array_keys)):  # small-loop(the call's array arguments: one to three)
+                if plan.array_keys[j] == "y" or plan.array_keys[j] == "sample_weight":
+                    return 0
         return 1 << MEMBER_F32 if member_reads_device(plan.member, rec.member) else 0
 
     def _member_take(mut self, plan: FnPlan, mut rec: FnRecord) raises:
