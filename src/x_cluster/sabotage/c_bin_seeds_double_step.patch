@@ -1,7 +1,7 @@
 diff --git a/x_cluster/cluster_fn.mojo b/x_cluster/cluster_fn.mojo
 --- a/x_cluster/cluster_fn.mojo
 +++ b/x_cluster/cluster_fn.mojo
-@@ -57,7 +57,7 @@
+@@ -72,7 +72,7 @@
      """MeanShift's bin seeding (`ops.bin_seeds`, as meanshift_fit runs it): the count of the seeds and their slot; the rows
      themselves when every row is its own bin, as scikit-learn's get_bin_seeds."""
      seeds = ops.alloc(max(n * d, 1))

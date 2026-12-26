@@ -1,7 +1,7 @@
 diff --git a/x_cluster/cluster_fn_entry.mojo b/x_cluster/cluster_fn_entry.mojo
 --- a/x_cluster/cluster_fn_entry.mojo
 +++ b/x_cluster/cluster_fn_entry.mojo
-@@ -133,7 +133,7 @@
+@@ -128,7 +128,7 @@
      var reach = ops.lend(a[0], n, _there(q, 0))
      var core = ops.lend(a[1], n, _there(q, 1))
      var labels = ops.zeros_i(n)

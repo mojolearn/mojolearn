@@ -36,7 +36,7 @@ from core.fn_words import fn_given, fn_word_int
 from core.hostptr import read_f32
 from core.result_store import ResultArray, result_mint
 from core.result_words import result_words
-from x_cluster.cluster_fn import bin_seeds_run, estimate_bandwidth_run, kmeans_plusplus_run
+from x_cluster.cluster_fn import bin_seeds_run, estimate_bandwidth_run, host_rows, kmeans_plusplus_run
 from x_cluster.device_ops import DeviceOps, x_cluster_fn_ctx
 from x_cluster.host.host_ops import HostOps
 from x_cluster.lent_slots import ClusterAnswers, lend_index
@@ -75,10 +75,17 @@ def _op_kmeans_plusplus[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, mut field
     var k = fn_word_int(q, 2)
     var seed = fn_word_int(q, 3) if fn_given(q, 4) else 0  # None: the fixed seed 0 (AGENTS.md "Unseeded calls")
     var weights = read_f32(a[1], n) if a[1] != 0 else List[Float32]()
-    var xs = ops.lend(a[0], n * d, _there(q, 0))
-    var centers = -1
-    var picks = kmeans_plusplus_run(ops, xs, n, d, k, seed, fn_word_int(q, 9), weights, centers)
-    var answers = ClusterAnswers(_there(q, 0))
+    var there = _there(q, 0)
+    var xs = ops.lend(a[0], n * d, there)
+    var picks = kmeans_plusplus_run(ops, xs, n, d, k, seed, fn_word_int(q, 9), weights)
+    if not there:  # (X is here: the k rows are taken from it, and the row numbers alone come down)
+        var rows = ops.get_i(picks, k)
+        fields.append(result_words(String("centers"), host_rows(a[0], d, rows), 2, d))
+        fields.append(result_words(String("indices"), rows))
+        return
+    var centers = ops.alloc(k * d)
+    ops.gather_rows(xs, d, picks, k, centers)
+    var answers = ClusterAnswers(True)
     answers.floats(ops, String("centers"), centers, [k, d], fields)
     answers.ints(ops, String("indices"), picks, k, fields)
     answers.done(ops, fields)
@@ -89,9 +96,8 @@ def _op_estimate_bandwidth[O: ClusterOps](
 ) raises:
     var n = q[0]
     var d = q[1]
-    var xs = ops.lend(a[0], n * d, _there(q, 0))
-    var width: List[Float64] = [
-        estimate_bandwidth_run(ops, xs, n, d, f[0], fn_word_int(q, 9), fn_word_int(q, 3) if fn_given(q, 4) else 0)]
+    var width: List[Float64] = [estimate_bandwidth_run(
+        ops, a[0], _there(q, 0), n, d, f[0], fn_word_int(q, 9), fn_word_int(q, 3) if fn_given(q, 4) else 0)]
     fields.append(result_words(String("bandwidth"), width, 0))
 
 
