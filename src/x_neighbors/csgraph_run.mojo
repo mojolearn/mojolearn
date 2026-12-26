@@ -57,6 +57,10 @@ from core.host_column import host_items
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_parallel import host_parallelize
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.fold_x_device import fold_x_fill
+from core.member_dtypes import MEMBER_I64
+from core.session_context import sequence_ctx
+from x_neighbors.lent_out import GraphLent
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr, transfer_upload_list, transfer_download_list
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
@@ -89,15 +93,30 @@ def _blocks(n: Int) -> Int:
     return max(1, (n + CSG_TPB - 1) // CSG_TPB)
 
 
-@fieldwise_init
 struct CsgGraph(Copyable, Movable):
     """A square CSR graph (module note), every word borrowed: `indptr` (n + 1 int32), `indices` (nnz int32), `data`
-    (nnz float32, or 0: a pattern)."""
+    (nnz float32, or 0: a pattern). Or a DENSE GRAPH LENT ON THE DEVICE (lane w911a; a GPU library alone): `dense` below 0
+    is the hand-off word (core/fold_x_word.mojo) of its n x n float32 words, n >= 1, the CSR words are 0 and the device
+    column makes them itself (`_dev_dense_csr`); its answers then stay on the device too (`CsgCsr.stay`,
+    `CsgPaths.stay`)."""
     var n: Int
     var nnz: Int
     var indptr: Int
     var indices: Int
     var data: Int
+    var dense: Int
+
+    def __init__(out self, n: Int, nnz: Int, indptr: Int, indices: Int, data: Int, dense: Int = 0):
+        self.n = n
+        self.nnz = nnz
+        self.indptr = indptr
+        self.indices = indices
+        self.data = data
+        self.dense = dense
+
+    @always_inline
+    def lent(self) -> Bool:
+        return self.dense < 0
 
     # the borrowed words as typed pointers: the one place that turns the graph's addresses into them (lane w781)
     @always_inline
@@ -114,13 +133,19 @@ struct CsgGraph(Copyable, Movable):
 
 
 struct CsgCsr(Movable):
-    """A CSR result (n rows): int32 offsets, int32 columns, float32 values; `diag` the Laplacian's n-vector."""
+    """A CSR result (n rows): int32 offsets, int32 columns, float32 values; `diag` the Laplacian's n-vector. A graph lent
+    on the device (`CsgGraph.dense`) leaves its answer in `stay` and the lists empty: a Laplacian the dense n x n matrix
+    and `diag`, a tree its int64 offsets, columns and values with `nnz` entries."""
     var indptr: List[Int32]
     var indices: List[Int32]
     var data: List[Float32]
     var diag: List[Float32]
+    var stay: GraphLent
+    var nnz: Int
 
     def __init__(out self):
+        self.stay = GraphLent()
+        self.nnz = 0
         self.indptr = List[Int32]()
         self.indices = List[Int32]()
         self.data = List[Float32]()
@@ -128,13 +153,16 @@ struct CsgCsr(Movable):
 
 
 struct CsgPaths(Movable):
-    """Shortest paths: `rows` x n distances, and with predecessors the same shape of predecessors and origins."""
+    """Shortest paths: `rows` x n distances, and with predecessors the same shape of predecessors and origins. A graph lent
+    on the device (`CsgGraph.dense`) leaves them in `stay`, in that order, and the lists empty."""
     var rows: Int
     var dist: List[Float32]
     var pred: List[Int32]
     var origin: List[Int32]
+    var stay: GraphLent
 
     def __init__(out self):
+        self.stay = GraphLent()
         self.rows = 0
         self.dist = List[Float32]()
         self.pred = List[Int32]()
@@ -708,6 +736,65 @@ def _dev_word(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], at: Int) raise
     return Int(got[0])
 
 
+@always_inline
+def csg_stored(word: UInt32) -> Bool:
+    """Whether a dense graph's float32 is a stored entry: any but either zero, a NaN included (core/sparse_coo_csr_impl.mojo
+    `sparse_dense_row_counts`' `!= 0`, asked of the bits, so that a device that flushes a subnormal in a comparison
+    stores the same entries)."""
+    return (word & UInt32(0x7FFFFFFF)) != 0
+
+
+def csg_dense_count_kernel(dense: _U32P, n: Int32, cnt: _I32P):
+    """One row per thread: its stored entries."""
+    var u = _gid()
+    if u < Int(n):
+        var c = Int32(0)
+        for j in range(Int(n)):  # row u
+            if csg_stored(dense.unsafe_load(u * Int(n) + j)):
+                c += 1
+        cnt.unsafe_store(u, c)
+
+
+def csg_dense_fill_kernel(dense: _U32P, n: Int32, indptr: _I32P, indices: _I32P, data: _U32P):
+    """One row per thread: its stored entries in ascending column (`sparse_dense_fill`)."""
+    var u = _gid()
+    if u < Int(n):
+        var at = Int(indptr.unsafe_load(u))
+        for j in range(Int(n)):  # row u
+            var w = dense.unsafe_load(u * Int(n) + j)
+            if csg_stored(w):
+                indices.unsafe_store(at, Int32(j))
+                data.unsafe_store(at, w)
+                at += 1
+
+
+def _dev_dense_csr(ctx: DeviceContext, g: CsgGraph, mut indptr: DeviceBuffer[DType.int32],
+                   mut indices: DeviceBuffer[DType.int32], mut data: DeviceBuffer[DType.float32]) raises -> Int:
+    """The CSR of a dense graph lent on the device (`CsgGraph.dense`), made there: the words neighbors/
+    neighbors_graph_run.mojo `xn_graph_dense_counts` / `_fill` make of a host one. The entry count, the one word home."""
+    var n = g.n
+    var cells = n * n
+    var dense = ctx.enqueue_create_buffer[DType.float32](cells)
+    fold_x_fill(ctx, dense, g.dense, cells)
+    var bits = dense.create_sub_buffer[DType.uint32](0, cells)
+    var cnt = ctx.enqueue_create_buffer[DType.int32](n)
+    ctx.enqueue_function[csg_dense_count_kernel](bits.unsafe_ptr(), Int32(n), cnt.unsafe_ptr(), grid_dim=_blocks(n),
+                                                 block_dim=CSG_TPB)
+    indptr = _dev_scan(ctx, cnt, n)
+    var nnz = _dev_word(ctx, indptr, n)
+    indices = ctx.enqueue_create_buffer[DType.int32](max(nnz, 1))
+    data = ctx.enqueue_create_buffer[DType.float32](max(nnz, 1))
+    var words = data.create_sub_buffer[DType.uint32](0, max(nnz, 1))
+    ctx.enqueue_function[csg_dense_fill_kernel](bits.unsafe_ptr(), Int32(n), indptr.unsafe_ptr(), indices.unsafe_ptr(),
+                                                words.unsafe_ptr(), grid_dim=_blocks(n), block_dim=CSG_TPB)
+    ctx.synchronize()
+    _ = bits^
+    _ = dense^
+    _ = cnt^
+    _ = words^
+    return nnz
+
+
 struct _DevGraph(Movable):
     """The graph on the device, its transpose and each entry's row (`with_t`)."""
     var n: Int
@@ -722,24 +809,32 @@ struct _DevGraph(Movable):
 
     def __init__(out self, ctx: DeviceContext, g: CsgGraph, with_t: Bool) raises:
         # every buffer made in a local first (a refusal leaves no half-made graph), the fields set once at the end
-        var cap = max(g.nnz, 1)
-        var indptr = transfer_upload_ptr[DType.int32](ctx, MutPointer[Int32, MutUntrackedOrigin](
-            unsafe_from_address=g.indptr), g.n + 1, g.n + 1)
-        var indices = transfer_upload_ptr[DType.int32](ctx, MutPointer[Int32, MutUntrackedOrigin](
-            unsafe_from_address=g.indices), g.nnz, cap)
+        var nnz = g.nnz
+        var indptr: DeviceBuffer[DType.int32]
+        var indices: DeviceBuffer[DType.int32]
         var data = ctx.enqueue_create_buffer[DType.float32](1)
-        if g.data != 0:
-            data = transfer_upload_ptr[DType.float32](ctx, MutPointer[Float32, MutUntrackedOrigin](
-                unsafe_from_address=g.data), g.nnz, cap)
-        # the columns checked before anything reads them
-        var flag = ctx.enqueue_create_buffer[DType.int32](1)
-        ctx.enqueue_memset(flag, Int32(0))
-        ctx.enqueue_function[csg_bad_kernel](indptr.unsafe_ptr(), indices.unsafe_ptr(), Int32(g.n),
-                                             flag.unsafe_ptr(), grid_dim=_blocks(g.n), block_dim=CSG_TPB)
-        var bad = _dev_word(ctx, flag, 0) != 0
-        _ = flag^
-        if bad:
-            raise Error("ValueError: mojolearn: the graph holds a column index outside 0 .. " + String(g.n - 1))
+        if g.lent():
+            indptr = ctx.enqueue_create_buffer[DType.int32](1)
+            indices = ctx.enqueue_create_buffer[DType.int32](1)
+            nnz = _dev_dense_csr(ctx, g, indptr, indices, data)
+        else:
+            indptr = transfer_upload_ptr[DType.int32](ctx, MutPointer[Int32, MutUntrackedOrigin](
+                unsafe_from_address=g.indptr), g.n + 1, g.n + 1)
+            indices = transfer_upload_ptr[DType.int32](ctx, MutPointer[Int32, MutUntrackedOrigin](
+                unsafe_from_address=g.indices), nnz, max(nnz, 1))
+            if g.data != 0:
+                data = transfer_upload_ptr[DType.float32](ctx, MutPointer[Float32, MutUntrackedOrigin](
+                    unsafe_from_address=g.data), nnz, max(nnz, 1))
+            # the columns checked before anything reads them
+            var flag = ctx.enqueue_create_buffer[DType.int32](1)
+            ctx.enqueue_memset(flag, Int32(0))
+            ctx.enqueue_function[csg_bad_kernel](indptr.unsafe_ptr(), indices.unsafe_ptr(), Int32(g.n),
+                                                 flag.unsafe_ptr(), grid_dim=_blocks(g.n), block_dim=CSG_TPB)
+            var bad = _dev_word(ctx, flag, 0) != 0
+            _ = flag^
+            if bad:
+                raise Error("ValueError: mojolearn: the graph holds a column index outside 0 .. " + String(g.n - 1))
+        var cap = max(nnz, 1)
         var erow = ctx.enqueue_create_buffer[DType.int32](cap)
         var tent = ctx.enqueue_create_buffer[DType.int32](cap)
         var tcount = ctx.enqueue_create_buffer[DType.int32](max(g.n, 1))
@@ -752,14 +847,14 @@ struct _DevGraph(Movable):
             var tkeys = ctx.enqueue_create_buffer[DType.uint32](cap)
             var torder = ctx.enqueue_create_buffer[DType.uint32](cap)
             var sort_counts = ctx.enqueue_create_buffer[DType.int32](max(frs_counts_len(cap), 1))
-            if g.nnz > 0:
+            if nnz > 0:
                 ctx.enqueue_function[csg_tcount_kernel](indices.unsafe_ptr(), keys.unsafe_ptr(), order.unsafe_ptr(),
-                                                        tcount.unsafe_ptr(), Int32(g.nnz), grid_dim=_blocks(g.nnz),
+                                                        tcount.unsafe_ptr(), Int32(nnz), grid_dim=_blocks(nnz),
                                                         block_dim=CSG_TPB)
                 # a stable sort of (column, entry): each column's entries in ascending entry index
-                fast_radix_sort_pairs_u32(ctx, g.nnz, keys, order, tkeys, torder, sort_counts)
-                ctx.enqueue_function[csg_u32_to_i32_kernel](order.unsafe_ptr(), tent.unsafe_ptr(), Int32(g.nnz),
-                                                            grid_dim=_blocks(g.nnz), block_dim=CSG_TPB)
+                fast_radix_sort_pairs_u32(ctx, nnz, keys, order, tkeys, torder, sort_counts)
+                ctx.enqueue_function[csg_u32_to_i32_kernel](order.unsafe_ptr(), tent.unsafe_ptr(), Int32(nnz),
+                                                            grid_dim=_blocks(nnz), block_dim=CSG_TPB)
             ctx.synchronize()
             _ = keys^
             _ = order^
@@ -771,8 +866,8 @@ struct _DevGraph(Movable):
         ctx.synchronize()
         _ = tcount^
         self.n = g.n
-        self.nnz = g.nnz
-        self.has_data = Int32(1) if g.data != 0 else Int32(0)
+        self.nnz = nnz
+        self.has_data = Int32(1) if g.data != 0 or g.lent() else Int32(0)
         self.indptr = indptr^
         self.indices = indices^
         self.data = data^
@@ -821,6 +916,25 @@ struct _DevArcs(Movable):
 
 
 # ---------------------------------------------------------------- laplacian
+
+
+@always_inline
+def csg_lap_dense_row(u: Int, n: Int, ip: _I32P, ix: _I32P, dv: _F32P, dst: _F32P):
+    """Row u of a CSR Laplacian as the dense row SciPy returns for a dense input (`_laplacian_dense`): every cell starts
+    at -0.0 (SciPy's negated zero: `m *= -1` of an off-diagonal 0) and each stored entry is added to it in the row's
+    stored order (-0.0 + v is v exactly; symmetrized's pair stored both ways is two entries, summed). THE body of the
+    host's packing (x_neighbors/graph_fn_entry.mojo `_keep_dense_of_csr32`) and of the kernel."""
+    for c in range(n):  # row u's cells
+        dst.unsafe_store(u * n + c, -Float32(0))
+    for e in range(Int(ip.unsafe_load(u)), Int(ip.unsafe_load(u + 1))):  # row u's stored entries, in order
+        var at = u * n + Int(ix.unsafe_load(e))
+        dst.unsafe_store(at, ftz(dst.unsafe_load(at) + dv.unsafe_load(e)))
+
+
+def csg_lap_dense_kernel(ip: _I32P, ix: _I32P, dv: _F32P, dst: _F32P, n: Int32):
+    var u = _gid()
+    if u < Int(n):
+        csg_lap_dense_row(u, Int(n), ip, ix, dv, dst)
 
 
 def csg_laplacian(g: CsgGraph, normed: Bool, out_degree: Bool, symmetrized: Bool) raises -> CsgCsr:
@@ -942,12 +1056,12 @@ def csg_laplacian(g: CsgGraph, normed: Bool, out_degree: Bool, symmetrized: Bool
             dg.indptr.unsafe_ptr(), dg.indices.unsafe_ptr(), dg.data.unsafe_ptr(), dg.has_data, dg.tptr.unsafe_ptr(),
             dg.tent.unsafe_ptr(), dg.erow.unsafe_ptr(), sy, gptr.unsafe_ptr(), gidx.unsafe_ptr(), gval.unsafe_ptr(),
             gdeg.unsafe_ptr(), Int32(n), grid_dim=_blocks(n), block_dim=CSG_TPB)
-        var tval = ctx.enqueue_create_buffer[DType.float32](max(g.nnz, 1))
+        var tval = ctx.enqueue_create_buffer[DType.float32](max(dg.nnz, 1))
         var in_degree = not out_degree and not symmetrized
-        if in_degree and g.nnz > 0:
+        if in_degree and dg.nnz > 0:
             ctx.enqueue_function[csg_tval_kernel](dg.data.unsafe_ptr(), dg.has_data, dg.tent.unsafe_ptr(),
                                                   dg.erow.unsafe_ptr(), dg.indices.unsafe_ptr(), tval.unsafe_ptr(),
-                                                  Int32(g.nnz), grid_dim=_blocks(g.nnz), block_dim=CSG_TPB)
+                                                  Int32(dg.nnz), grid_dim=_blocks(dg.nnz), block_dim=CSG_TPB)
         var w = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
         var s = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
         var lcount = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
@@ -969,10 +1083,19 @@ def csg_laplacian(g: CsgGraph, normed: Bool, out_degree: Bool, symmetrized: Bool
                                                   w.unsafe_ptr(), s.unsafe_ptr(), nm, lptr.unsafe_ptr(),
                                                   lidx.unsafe_ptr(), lval.unsafe_ptr(), Int32(n),
                                                   grid_dim=_blocks(n), block_dim=CSG_TPB)
-        res.indptr = transfer_download_list[DType.int32](ctx, lptr, n + 1)
-        res.indices = transfer_download_list[DType.int32](ctx, lidx, lm)
-        res.data = transfer_download_list[DType.float32](ctx, lval, lm)
-        res.diag = transfer_download_list[DType.float32](ctx, s, n)
+        if g.lent():  # the dense answer of a dense graph lent there, and its diagonal, stay (`CsgCsr.stay`)
+            var full = ctx.enqueue_create_buffer[DType.float32](n * n)
+            ctx.enqueue_function[csg_lap_dense_kernel](lptr.unsafe_ptr(), lidx.unsafe_ptr(), lval.unsafe_ptr(),
+                                                       full.unsafe_ptr(), Int32(n), grid_dim=_blocks(n),
+                                                       block_dim=CSG_TPB)
+            res.stay.keep(ctx, full, n * n)
+            res.stay.keep(ctx, s, n)
+            _ = full^
+        else:
+            res.indptr = transfer_download_list[DType.int32](ctx, lptr, n + 1)
+            res.indices = transfer_download_list[DType.int32](ctx, lidx, lm)
+            res.data = transfer_download_list[DType.float32](ctx, lval, lm)
+            res.diag = transfer_download_list[DType.float32](ctx, s, n)
         ctx.synchronize()
         _ = dg^
         _ = gcount^
@@ -1405,6 +1528,56 @@ def _bellman_device(
     _ = word^
 
 
+def _dev_paths_out(ctx: DeviceContext, g: CsgGraph, mut res: CsgPaths, dist: DeviceBuffer[DType.float32],
+                   pred: DeviceBuffer[DType.int32], cells: Int, want_pred: Bool) raises:
+    """The end of a paths run: its distances and, asked, its predecessors into the answer's lists, or for a graph lent on
+    the device into its device answers (`CsgPaths.stay`)."""
+    if g.lent():
+        res.stay.keep(ctx, dist, cells)
+        if want_pred:
+            res.stay.keep_ids(ctx, pred, cells)
+        return
+    res.dist = transfer_download_list[DType.float32](ctx, dist, cells)
+    if want_pred:
+        res.pred = transfer_download_list[DType.int32](ctx, pred, cells)
+
+
+@always_inline
+def csg_level(d: Float32) -> Int64:
+    """scikit-learn's length of an unweighted path: a level is an exact whole float32, its integer; an unreached node -1."""
+    return Int64(-1) if d > Float32(3.0e38) else Int64(Int(d))
+
+
+def csg_level_kernel(dist: _F32P, dst: MutPointer[Int64, MutAnyOrigin], n: Int32):
+    var v = _gid()
+    if v < Int(n):
+        dst.unsafe_store(v, csg_level(dist.unsafe_load(v)))
+
+
+def csg_levels_stay(mut paths: CsgPaths, n: Int) raises:
+    """One more device answer of a run that left its n >= 1 distances in `paths.stay` (answer 0): their levels, int64.
+    Waits."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var dst = paths.stay.answer(MEMBER_I64, n)
+        var ctx = sequence_ctx()
+        ctx.enqueue_function[csg_level_kernel](
+            _F32P(unsafe_from_address=paths.stay.address(0)),
+            MutPointer[Int64, MutAnyOrigin](unsafe_from_address=dst), Int32(n), grid_dim=_blocks(n), block_dim=CSG_TPB)
+        ctx.synchronize()
+
+
+def _dev_origins_out(ctx: DeviceContext, g: CsgGraph, mut res: CsgPaths, origin: DeviceBuffer[DType.int32], cells: Int,
+                     want_pred: Bool, form: Int) raises:
+    """The origins of min_only's one row, the third answer of a call that asks predecessors. (Lane w911a: the other forms'
+    rows start each from one source, and no function answers their origins: rows x n int32 were downloaded for them.)"""
+    if not want_pred or form != CSG_SOURCES_MIN_ONLY:
+        return
+    if g.lent():
+        res.stay.keep_ids(ctx, origin, cells)
+    else:
+        res.origin = transfer_download_list[DType.int32](ctx, origin, cells)
+
+
 def csg_bellman_ford(
     g: CsgGraph, directed: Bool, unweighted: Bool, form: Int, sources: List[Int32], want_pred: Bool,
 ) raises -> CsgPaths:
@@ -1436,9 +1609,7 @@ def csg_bellman_ford(
         var pred = ctx.enqueue_create_buffer[DType.int32](cells if want_pred else 1)
         var dsrc = transfer_upload_list[DType.int32](ctx, srcs, len(srcs), len(srcs))
         _bellman_device(ctx, dg, directed, unweighted, form, dsrc, res.rows, want_pred, dist, pred)
-        res.dist = transfer_download_list[DType.float32](ctx, dist, cells)
-        if want_pred:
-            res.pred = transfer_download_list[DType.int32](ctx, pred, cells)
+        _dev_paths_out(ctx, g, res, dist, pred, cells, want_pred)
         ctx.synchronize()
         _ = dg^
         _ = dist^
@@ -1616,10 +1787,8 @@ def csg_shortest_path(
         if bfs:
             # one unweighted source set: the breadth-first form, parallel over each level's frontier
             _csg_bfs_device(ctx, arcs, dsrc, len(bsrc), n, want_pred, has_limit, lim, dist, pred, origin)
-            res.dist = transfer_download_list[DType.float32](ctx, dist, n)
-            if want_pred:
-                res.pred = transfer_download_list[DType.int32](ctx, pred, n)
-                res.origin = transfer_download_list[DType.int32](ctx, origin, n)
+            _dev_paths_out(ctx, g, res, dist, pred, n, want_pred)
+            _dev_origins_out(ctx, g, res, origin, n, want_pred, form)
             ctx.synchronize()
             _ = dg^
             _ = arcs^
@@ -1661,10 +1830,8 @@ def csg_shortest_path(
             ctx.enqueue_function[csg_unweigh_kernel](
                 Int32(n), Int64(rows * n), dsrc.unsafe_ptr(), Int32(1 if form == CSG_SOURCES_ALL else 0),
                 potential.unsafe_ptr(), dist.unsafe_ptr(), grid_dim=_blocks(rows * n), block_dim=CSG_TPB)
-        res.dist = transfer_download_list[DType.float32](ctx, dist, rows * n)
-        if want_pred:
-            res.pred = transfer_download_list[DType.int32](ctx, pred, rows * n)
-            res.origin = transfer_download_list[DType.int32](ctx, origin, rows * n)
+        _dev_paths_out(ctx, g, res, dist, pred, rows * n, want_pred)
+        _dev_origins_out(ctx, g, res, origin, rows * n, want_pred, form)
         ctx.synchronize()
         _ = dg^
         _ = arcs^
@@ -1993,9 +2160,15 @@ def csg_minimum_spanning_tree(g: CsgGraph) raises -> CsgCsr:
             _ = tree^
             _ = color^
         var rptr = _dev_scan(ctx, rcount, n)
-        res.indptr = transfer_download_list[DType.int32](ctx, rptr, n + 1)
-        res.indices = transfer_download_list[DType.int32](ctx, cols, m)
-        res.data = transfer_download_list[DType.float32](ctx, vals, m)
+        res.nnz = m
+        if g.lent():
+            res.stay.keep_wide(ctx, rptr, n + 1)
+            res.stay.keep_ids(ctx, cols, m)
+            res.stay.keep(ctx, vals, m)
+        else:
+            res.indptr = transfer_download_list[DType.int32](ctx, rptr, n + 1)
+            res.indices = transfer_download_list[DType.int32](ctx, cols, m)
+            res.data = transfer_download_list[DType.float32](ctx, vals, m)
         ctx.synchronize()
         _ = dg^
         _ = arcs^

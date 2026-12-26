@@ -58,7 +58,11 @@ struct GraphLent(Movable):
         """Whether the run left its answers here."""
         return len(self.at) > 0
 
-    def _next(mut self, dtype: Int, count: Int) raises -> Int:
+    def address(self, k: Int) -> Int:
+        """Where the words of answer k, one with elements, lie on the device."""
+        return self.answers.made[self.at[k]].address
+
+    def answer(mut self, dtype: Int, count: Int) raises -> Int:
         """One more answer of `count` elements: its device address (0 for one of no element)."""
         self.dtypes.append(dtype)
         if count < 1:
@@ -69,7 +73,7 @@ struct GraphLent(Movable):
 
     def keep(mut self, ctx: DeviceContext, words: DeviceBuffer[DType.float32], count: Int) raises:
         """The first `count` float32 of `words`, a buffer of `ctx`, as the next answer. Waits."""
-        var dst = self._next(MEMBER_F32, count)
+        var dst = self.answer(MEMBER_F32, count)
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             if count > 0:
                 ctx.synchronize()
@@ -81,7 +85,7 @@ struct GraphLent(Movable):
 
     def keep_ids(mut self, ctx: DeviceContext, words: DeviceBuffer[DType.int32], count: Int) raises:
         """`keep` of int32 words."""
-        var dst = self._next(MEMBER_I32, count)
+        var dst = self.answer(MEMBER_I32, count)
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             if count > 0:
                 ctx.synchronize()
@@ -93,7 +97,7 @@ struct GraphLent(Movable):
 
     def keep_wide(mut self, ctx: DeviceContext, words: DeviceBuffer[DType.int32], count: Int) raises:
         """`keep` of int32 words whose answer is int64 (a CSR's row offsets)."""
-        var dst = self._next(MEMBER_I64, count)
+        var dst = self.answer(MEMBER_I64, count)
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             if count > 0:
                 ctx.synchronize()
@@ -105,20 +109,22 @@ struct GraphLent(Movable):
 
     def place(mut self, dtype: Int, count: Int) raises -> Int:
         """The next answer, `count` >= 1 float32 or int32 words, as the hand-off word a run writes it through."""
-        return self.slots.word(self._next(dtype, count), count, True)
+        var dst = self.answer(dtype, count)
+        return self.slots.word(dst, count, True)
 
     def publish(mut self, k: Int, count: Int) raises:
         """The publishing pass over float32 answer k that `place` made, its run done. Waits."""
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            device_answer_end(sequence_ctx(), self.answers.made[self.at[k]].address, count, MEMBER_F32)
+            device_answer_end(sequence_ctx(), self.address(k), count, MEMBER_F32)
 
     def place_ids(mut self, count: Int) raises -> Int:
         """`count` >= 1 int32 words of the call's own as the hand-off word a run writes them through (`widen`)."""
-        return self.slots.word(self.answers.room(count), count, True)
+        var room = self.answers.room(count)
+        return self.slots.word(room, count, True)
 
     def widen(mut self, ids: Int, count: Int) raises:
         """The next answer: the int64 of the `count` >= 1 int32 words a run wrote through `place_ids`' word. Waits."""
-        var dst = self._next(MEMBER_I64, count)
+        var dst = self.answer(MEMBER_I64, count)
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             _launch_wide(sequence_ctx(), Int(FOLD_X_STORE.get_or_create_ptr()[].ptr(fold_x_slot(ids), count)), dst,
                          count)

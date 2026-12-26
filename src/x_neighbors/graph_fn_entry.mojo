@@ -83,9 +83,10 @@ process share nothing of it).
 from std.math import floor
 from std.memory import unsafe_memcpy, bitcast
 from cluster.clext_words import CX_METRIC_PERIODIC
-from checks.numerics import _nd_inf, ftz, identical_mul64
-from core.device_lent import LentAnswers, LentSlots
-from core.device_write import on_device
+from checks.numerics import _nd_inf, identical_mul64
+from core.device_lent import LentAnswers, LentSlots, lent_home
+from core.device_write import DEVICE_ARRAY_BIT, on_device
+from x_neighbors.lent_out import GraphLent  # lane w911a: the graph functions' answers that stay on the device
 from core.fn_entry_kit import fn_numbers
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
@@ -93,6 +94,7 @@ from core.host_column import host_items
 from x_neighbors.csgraph_run import (
     CsgGraph, CsgCsr, csg_laplacian, csg_shortest_path, csg_minimum_spanning_tree, CSG_SOURCES_ALL, CSG_SOURCES_ROWS,
     CSG_SOURCES_MIN_ONLY, CsgPaths, csg_bellman_ford, CSG_NEGATIVE_REFUSED, CSG_NEGATIVE_JOHNSON, _host_check_columns,
+    csg_lap_dense_row, csg_level, csg_levels_stay, _ip, _fp,
 )
 # lanes w780 and w781
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
@@ -364,11 +366,39 @@ def _keep_shape(a: _IP, name: String, rows: Int, cols: Int) raises:
 # ---- the inputs
 
 
+struct _Home(Movable):
+    """A sparse matrix whose float32 values were lent on the device (the array's "device_read" lends a dense X where it lies
+    and a sparse one's values with it: lane w911a), as the host's sparse admission reads it: its twelve words
+    (core/sparse_admit.mojo) with the values' address that of their copy on the host. Made empty: a host matrix, or a
+    dense one, has its own address."""
+    var words: List[Int64]
+    var values: List[Float32]
+
+    def __init__(out self):
+        self.words = List[Int64]()
+        self.values = List[Float32]()
+
+    def address_of(mut self, address: Int) raises -> Int:
+        """The descriptor the admission reads for the one at `address`. One bit test for a host matrix; the values home
+        once for a lent one (as the session brought them before)."""
+        if address == 0 or not on_device(Int(_I64P(unsafe_from_address=address)[5])):
+            return address
+        var given = fn_lent[DType.int64](address, 12)
+        self.values = lent_home(Int(given[4]), Int(given[3]))
+        self.words = List[Int64](capacity=12)
+        for k in range(12):  # small-loop(the descriptor's words)
+            self.words.append(given[k])
+        self.words[4] = Int64(Int(self.values.unsafe_ptr()))
+        self.words[5] = given[5] & ~Int64(DEVICE_ARRAY_BIT)
+        return Int(self.words.unsafe_ptr())
+
+
 struct _Graph(Movable):
     """A square graph as the kernels read it: int32 `indptr` (n + 1) and `indices` (nnz), float32 weights or 0
     (`data`: the pattern form, every weight 1), from a CSR descriptor (`member_csr_admit`, the one admission) or from
     the nonzeros of a dense square float32 adjacency (`xn_graph_dense_counts` / `_fill`, the door's `_csr_of_dense`).
-    It holds what it converted, named past the kernels' calls by its owner."""
+    It holds what it converted, named past the kernels' calls by its owner (lane w911a: `lent` too, a CSR's values brought
+    home and a dense graph's hand-off slot, of a call that was lent them on the device)."""
     var n: Int
     var nnz: Int
     var indptr: Int
@@ -378,8 +408,12 @@ struct _Graph(Movable):
     var offsets: List[Int32]
     var columns: List[Int32]
     var weights: List[Float32]
+    var lent: _Home
+    var slots: LentSlots
 
     def __init__(out self):
+        self.lent = _Home()
+        self.slots = LentSlots()
         self.n = 0
         self.nnz = 0
         self.indptr = 0
@@ -397,7 +431,7 @@ def _graph_csr(address: Int, dtype: Int, rows: Int, cols: Int, est: String, patt
     a stored CSR), its first and last offsets checked, the int64 offsets narrowed to the kernels' int32 (one parallel
     pass, `csr_index_words`)."""
     var g = _Graph()
-    g.csr = member_csr_admit(MemberMatrix(address, rows, cols, dtype), est, pattern_ok)
+    g.csr = member_csr_admit(MemberMatrix(g.lent.address_of(address), rows, cols, dtype), est, pattern_ok)
     xn_graph_square_check(rows, cols)
     member_csr_offsets_check(g.csr, est)
     g.n = rows
@@ -445,7 +479,9 @@ def _densify(address: Int, dtype: Int, rows: Int, cols: Int, est: String) raises
     Lane sparse: the core's ONE densify (core/sparse_admit.mojo `sparse_densify`: every layout, structure checked
     once, a float64 / integer X summed in its own dtype then cast, as the door), not a second copy here."""
     var out = List[Float32]()
-    _ = sparse_densify(sparse_desc_read(address, rows, cols, est), est, out)
+    var lent = _Home()
+    _ = sparse_densify(sparse_desc_read(lent.address_of(address), rows, cols, est), est, out)
+    _ = lent^  # (a lent matrix's values, read above)
     return out^
 
 
@@ -546,13 +582,22 @@ def _connected_components(a: _IP, q: _IP) raises:
         xn_graph_square_check(q[1], q[2])
         n = q[1]
         dense = a[0]
-    # the labels: the caller's buffer, or the entry's own when return_labels is False (the kernel writes them)
+    # the labels: the caller's buffer, or the entry's own when return_labels is False (the kernel writes them), or for a
+    # call lent its graph on the device and given no dst (address 0 though they are asked: core/function_call.mojo
+    # `_answered_there`; lane w911a) the RESULT field "labels", a dense graph's on the device
     var own = List[Int32]()
     var labels = a[GRAPH_FN_OUT0]
+    var asked = labels == 0 and q[5] != 0
+    var stay = GraphLent()
+    var held = LentSlots()
+    if dense != 0 and on_device(q[0]) and n > 0:
+        dense = _lent_word(held, dense, n * n, q[0])
+        if asked:
+            labels = stay.place(MEMBER_I32, n)
     if labels == 0:
         own = List[Int32](unsafe_uninit_length=max(n, 1))
         labels = Int(own.unsafe_ptr())
-    elif q[6] < n:
+    elif labels > 0 and q[6] < n:
         raise Error("RuntimeError: graph function entry: the labels buffer is shorter than n")
     var components = 0
     # lane doors-device (P1): inside the calling thread's resident scope (core/resident_scope.mojo) a dense A is the
@@ -560,13 +605,18 @@ def _connected_components(a: _IP, q: _IP) raises:
     # the old door's scope block gave it; 0 outside a scope, for a sparse A and on the CPU column (one atomic load)
     var scope_block = List[Int]()
     var block_at = 0
-    if dense != 0 and n > 0:
+    if dense > 0 and n > 0:
         block_at = resident_scope_block(dense, n * n, scope_block)
     if n > 0:
         components = components_run(_xn(a), ComponentsRequest(_sparse(q[0]), g.indptr, g.indices, g.nnz, dense,
                                                               labels, n, block_at))
     _ = len(scope_block)  # read by the image through `block_at` during the run
     _ = g^  # the admitted lists, read by the kernels above
+    held.keep()
+    if asked and stay.made():
+        _put(a, stay.field(0, String("labels"), [n]))
+    elif asked:
+        _keep(a, String("labels"), MEMBER_I32, 1, n, 0, _copied(labels, n, 4))
     _ = len(own)
     if a[GRAPH_FN_OUT1] != 0:
         _I64P(unsafe_from_address=a[GRAPH_FN_OUT1])[0] = Int64(components)
@@ -574,15 +624,27 @@ def _connected_components(a: _IP, q: _IP) raises:
 
 def _strong_components(a: _IP, q: _IP) raises:
     """Operation 0 with connection='strong' of a directed graph (x_neighbors/csgraph_more.mojo)."""
-    xn_graph_square_check(q[1], q[2])
-    var held = _graph_of(a[0], q[0], q[1], q[2], "connected_components")
+    var n = q[1]
+    var held = _Graph()
+    xn_graph_square_check(n, q[2])
+    # (lane w911a: a dense graph lent on the device leaves its labels there, answered as the field "labels" when the call
+    # was given no dst for them, brought to the dst otherwise)
+    var g = _csg_graph(a, q, "", "connected_components", held)
     var labels = List[Int32]()
-    var count = csg_strong_components(CsgGraph(held.n, held.nnz, held.indptr, held.indices, held.data), labels)
+    var stay = GraphLent()
+    var count = csg_strong_components(g, labels, stay)
     if a[GRAPH_FN_OUT0] != 0:
-        if q[6] < held.n:
+        if q[6] < n:
             raise Error("RuntimeError: graph function entry: the labels buffer is shorter than n")
-        if held.n > 0:
-            unsafe_memcpy(dest=_I32P(unsafe_from_address=a[GRAPH_FN_OUT0]), src=labels.unsafe_ptr(), count=held.n)
+        if stay.made():
+            var home = lent_home(stay.address(0), n)
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=a[GRAPH_FN_OUT0]), src=home.unsafe_ptr(), count=n)
+        elif n > 0:
+            unsafe_memcpy(dest=_I32P(unsafe_from_address=a[GRAPH_FN_OUT0]), src=labels.unsafe_ptr(), count=n)
+    elif q[5] != 0 and stay.made():
+        _put(a, stay.field(0, String("labels"), [n]))
+    elif q[5] != 0:
+        _put(a, result_words(String("labels"), labels))
     if a[GRAPH_FN_OUT1] != 0:
         _I64P(unsafe_from_address=a[GRAPH_FN_OUT1])[0] = Int64(count)
     _ = held^  # the graph, read by the run above
@@ -1418,9 +1480,12 @@ def _word_int(q: _IP, slot: Int) -> Int:
 
 def _csg_graph(a: _IP, q: _IP, square_text: String, who: String, mut held: _Graph) raises -> CsgGraph:
     """The graph (address 0, dtype int 0, rows int 1, columns int 2) as the csgraph runs read it; `held` keeps what
-    the admission converted alive for the call."""
+    the admission converted alive for the call. A dense graph lent on the device (lane w911a) is its hand-off slot, whose
+    CSR the run makes there, and whose answers stay there."""
     if q[1] != q[2]:
         raise Error(square_text)
+    if on_device(q[0]) and not _sparse(q[0]) and q[1] > 0:
+        return CsgGraph(q[1], 0, 0, 0, 0, _lent_word(held.slots, a[0], q[1] * q[1], q[0]))
     held = _graph_of(a[0], q[0], q[1], q[2], who)
     return CsgGraph(held.n, held.nnz, held.indptr, held.indices, held.data)
 
@@ -1458,8 +1523,29 @@ def _keep_dense_i32(a: _IP, var name: String, src: List[Int32], rows: Int, n: In
           result_bytes(src.unsafe_ptr(), rows * n))
 
 
-def _keep_csr32(a: _IP, name: String, res: CsgCsr, n: Int) raises:
-    """A csgraph CSR result (int32 offsets) as the four sparse fields."""
+def _put_paths(a: _IP, mut paths: CsgPaths, n: Int, one: Bool, want_pred: Bool) raises:
+    """The distances and, asked, the predecessors: device fields where the run left them there (`CsgPaths.stay`)."""
+    if not paths.stay.made():
+        _keep_dense_f32(a, String("dist_matrix"), paths.dist, paths.rows, n, one)
+        if want_pred:
+            _keep_dense_i32(a, String("predecessors"), paths.pred, paths.rows, n, one)
+        return
+    var shape: List[Int] = [n]
+    if not one:
+        shape = [paths.rows, n]
+    _put(a, paths.stay.field(0, String("dist_matrix"), shape))
+    if want_pred:
+        _put(a, paths.stay.field(1, String("predecessors"), shape))
+
+
+def _keep_csr32(a: _IP, name: String, mut res: CsgCsr, n: Int) raises:
+    """A csgraph CSR result (int32 offsets) as the four sparse fields, on the device where the run left them there."""
+    if res.stay.made():
+        _put(a, res.stay.field(0, name + ".indptr", [n + 1]))
+        _put(a, res.stay.field(1, name + ".indices", [res.nnz]))
+        _put(a, res.stay.field(2, name + ".data", [res.nnz]))
+        _keep_shape(a, name, n, n)
+        return
     var nnz = Int(res.indptr[n]) if n > 0 else 0
     _keep_csr(a, name, Int(res.indptr.unsafe_ptr()), n, n, Int(res.indices.unsafe_ptr()), Int(res.data.unsafe_ptr()),
               nnz)
@@ -1467,23 +1553,17 @@ def _keep_csr32(a: _IP, name: String, res: CsgCsr, n: Int) raises:
 
 def _keep_dense_of_csr32(a: _IP, var name: String, res: CsgCsr, n: Int) raises:
     """A csgraph CSR result packed as the dense n x n float32 field SciPy returns for a dense input
-    (`_laplacian_dense`): every cell starts at -0.0 (SciPy's negated zero: `m *= -1` of an off-diagonal 0) and each
-    stored entry is added to it in its row's stored order (-0.0 + v is v exactly; symmetrized's pair stored both ways
-    is two entries, summed). Rows split over the host's workers, each writing only its own row. The PACK step of a
-    dense call: nothing of a sparse call's path changes."""
+    (x_neighbors/csgraph_run.mojo `csg_lap_dense_row`, the one body of this packing and of a lent graph's kernel). Rows
+    split over the host's workers, each writing only its own row. The PACK step of a dense call: nothing of a sparse
+    call's path changes."""
     var out = _bytes(n * n, 4)
-    var dst = out.unsafe_ptr().bitcast[Float32]()
-    var ip = res.indptr.unsafe_ptr()
-    var ix = res.indices.unsafe_ptr()
-    var dv = res.data.unsafe_ptr()
-    var nz = -Float32(0)
+    var dst = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(out.unsafe_ptr()))
+    var ip = _ip(res.indptr)
+    var ix = _ip(res.indices)
+    var dv = _fp(res.data)
 
-    def row(u: Int) {imm dst, imm ip, imm ix, imm dv, imm n, imm nz}:
-        for c in range(n):  # row u's cells
-            dst[u * n + c] = nz
-        for e in range(Int(ip[u]), Int(ip[u + 1])):  # row u's stored entries, in order
-            var at = u * n + Int(ix[e])
-            dst[at] = ftz(dst[at] + dv[e])
+    def row(u: Int) {imm dst, imm ip, imm ix, imm dv, imm n}:
+        csg_lap_dense_row(u, n, ip, ix, dv, dst)
 
     host_items(row, n, n * n + len(res.data))
     _keep(a, name^, MEMBER_F32, 2, n, n, out^)
@@ -1499,11 +1579,15 @@ def _laplacian(a: _IP, q: _IP) raises:
     var res = csg_laplacian(g, q[3] != 0, q[5] != 0, q[9] != 0)
     # SciPy returns the form it was given: a sparse csgraph's Laplacian as CSR (the four fields), a dense one's as the
     # dense N x N array (the field `lap` itself); the adapters read whichever fields the RESULT holds
-    if _sparse(q[0]):
+    if res.stay.made():  # a dense graph lent on the device: its dense Laplacian is there
+        _put(a, res.stay.field(0, String("lap"), [g.n, g.n]))
+    elif _sparse(q[0]):
         _keep_csr32(a, String("lap"), res, g.n)
     else:
         _keep_dense_of_csr32(a, String("lap"), res, g.n)
-    if q[4] != 0:
+    if q[4] != 0 and res.stay.made():
+        _put(a, res.stay.field(1, String("diag"), [g.n]))
+    elif q[4] != 0:
         _keep_f32(a, String("diag"), Int(res.diag.unsafe_ptr()), g.n, 0)
     _ = res^  # lane w611a: `diag` is copied through its address above; the Laplacian outlives that read
     _ = held^
@@ -1531,10 +1615,7 @@ def _shortest_path(a: _IP, q: _IP) raises:
     else:
         paths = csg_shortest_path(g, q[4] != 0, q[6] != 0, source_form, sources, q[5] != 0, False, Float32(0), who,
                                   CSG_NEGATIVE_REFUSED if q[3] == 1 else CSG_NEGATIVE_JOHNSON)
-    var one = form == 2
-    _keep_dense_f32(a, String("dist_matrix"), paths.dist, paths.rows, g.n, one)
-    if q[5] != 0:
-        _keep_dense_i32(a, String("predecessors"), paths.pred, paths.rows, g.n, one)
+    _put_paths(a, paths, g.n, form == 2, q[5] != 0)
     _ = held^
 
 
@@ -1560,10 +1641,11 @@ def _dijkstra(a: _IP, q: _IP, ff: Int) raises:
     var paths = csg_shortest_path(g, q[3] != 0, q[8] != 0, source_form, sources, want_pred, has_limit,
                                   Float32(limit) if has_limit else Float32(0), who)
     var one = min_only or form == 2
-    _keep_dense_f32(a, String("dist_matrix"), paths.dist, paths.rows, g.n, one)
-    if want_pred:
-        _keep_dense_i32(a, String("predecessors"), paths.pred, paths.rows, g.n, one)
-        if min_only:
+    _put_paths(a, paths, g.n, one, want_pred)
+    if want_pred and min_only:
+        if paths.stay.made():
+            _put(a, paths.stay.field(2, String("sources"), [g.n]))
+        else:
             _keep_dense_i32(a, String("sources"), paths.origin, paths.rows, g.n, True)
     _ = held^
 
@@ -1606,10 +1688,7 @@ def _negative_paths(a: _IP, q: _IP, johnson: Bool) raises:
                                   CSG_NEGATIVE_JOHNSON)
     else:
         paths = csg_bellman_ford(g, q[3] != 0, q[8] != 0, source_form, sources, want_pred)
-    var one = form == 2
-    _keep_dense_f32(a, String("dist_matrix"), paths.dist, paths.rows, g.n, one)
-    if want_pred:
-        _keep_dense_i32(a, String("predecessors"), paths.pred, paths.rows, g.n, one)
+    _put_paths(a, paths, g.n, form == 2, want_pred)
     _ = held^
 
 
@@ -1620,9 +1699,7 @@ def _floyd_warshall(a: _IP, q: _IP) raises:
     var held = _Graph()
     var g = _csg_graph(a, q, "ValueError: compressed-sparse graph must be shape (N, N)", who, held)
     var paths = csg_floyd_warshall(g, q[3] != 0, q[8] != 0, q[7] != 0)
-    _keep_dense_f32(a, String("dist_matrix"), paths.dist, paths.rows, g.n, False)
-    if q[7] != 0:
-        _keep_dense_i32(a, String("predecessors"), paths.pred, paths.rows, g.n, False)
+    _put_paths(a, paths, g.n, False, q[7] != 0)
     _ = held^
 
 
@@ -1641,9 +1718,14 @@ def _traversal(a: _IP, q: _IP, depth: Bool) raises:
         walk = csg_depth_first(g, start, q[3] != 0)
     else:
         walk = csg_breadth_first(g, start, q[3] != 0)
-    _put(a, result_words(String("node_array"), walk.order))
-    if q[5] != 0:
-        _put(a, result_words(String("predecessors"), walk.pred))
+    if walk.stay.made():
+        _put(a, walk.stay.field(0, String("node_array"), [walk.met]))
+        if q[5] != 0:
+            _put(a, walk.stay.field(1, String("predecessors"), [g.n]))
+    else:
+        _put(a, result_words(String("node_array"), walk.order))
+        if q[5] != 0:
+            _put(a, result_words(String("predecessors"), walk.pred))
     if depth:
         _host_ran(a, "sparse.csgraph." + who, "the walk", "its next node depends on every node it has met")
     _ = held^
@@ -1654,7 +1736,12 @@ def _reverse_cuthill_mckee(a: _IP, q: _IP) raises:
     comptime who = "reverse_cuthill_mckee"
     var held = _Graph()
     var g = _csg_graph(a, q, "ValueError: mojolearn reverse_cuthill_mckee: graph must be a square matrix", who, held)
-    _put(a, result_words(String("perm"), csg_reverse_cuthill_mckee(g, q[3] != 0)))
+    var stay = GraphLent()
+    var perm = csg_reverse_cuthill_mckee(g, q[3] != 0, stay)
+    if stay.made():
+        _put(a, stay.field(0, String("perm"), [g.n]))
+    else:
+        _put(a, result_words(String("perm"), perm))
     _ = held^  # the graph, read by the run above
 
 
@@ -2523,14 +2610,17 @@ def _single_source_shortest_path_length(a: _IP, q: _IP) raises:
     sources.append(Int32(source))
     # scikit-learn's breadth-first levels are the unweighted directed distances; cutoff is their limit
     var paths = csg_shortest_path(g, True, True, CSG_SOURCES_ROWS, sources, False, has_cutoff, Float32(cutoff), who)
+    if paths.stay.made():
+        csg_levels_stay(paths, g.n)  # the answer after the distances: their levels
+        _put(a, paths.stay.field(1, String("paths"), [g.n]))
+        _ = held^
+        return
     var lengths = _bytes(g.n, 8)
     var out = lengths.unsafe_ptr().bitcast[Int64]()
     var dist = paths.dist.unsafe_ptr()
 
     def level(v: Int) {imm out, imm dist}:
-        # the result's packing: a level is an exact whole float32, its integer; an unreached node -1
-        var d = dist[v]
-        out[v] = Int64(-1) if d > Float32(3.0e38) else Int64(Int(d))
+        out[v] = csg_level(dist[v])
 
     host_items(level, g.n, g.n)
     _ = len(paths.dist)  # read through `dist` above

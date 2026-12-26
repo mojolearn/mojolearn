@@ -27,21 +27,22 @@ from x_neighbors.csgraph_run import (
     CsgGraph, CSG_TPB, CSG_LVL_UNSET, _DevGraph, _DevArcs, _dev_ctx, _dev_scan, _dev_word, _blocks, _gid, _I32P, _U32P,
 )
 from x_neighbors.csgraph_more import csg_arcs_on_host
+from x_neighbors.lent_out import GraphLent
 
 #: the neighbours one thread puts in order by insertion; more are sorted with their level
 comptime RCM_SMALL = 32
 
 
-def csg_reverse_cuthill_mckee(g: CsgGraph, symmetric: Bool) raises -> List[Int32]:
+def csg_reverse_cuthill_mckee(g: CsgGraph, symmetric: Bool, mut stay: GraphLent) raises -> List[Int32]:
     """`scipy.sparse.csgraph.reverse_cuthill_mckee(graph, symmetric_mode)` (the module note). The neighbours are those of
     A + A^T (`symmetric`: of A as stored), a node's degree counts them, and a stored diagonal entry twice, as SciPy
-    counts."""
+    counts. The order of a matrix lent on the device (`CsgGraph.dense`) is left in `stay`, and the list is empty."""
     if g.n == 0:
         return List[Int32]()
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return _rcm_host(g, symmetric)
     else:
-        return _rcm_device(g, symmetric)
+        return _rcm_device(g, symmetric, stay)
 
 
 def _rcm_host(g: CsgGraph, symmetric: Bool) raises -> List[Int32]:
@@ -320,7 +321,7 @@ def rcm_last_kernel(n: Int32, vals: _U32P, perm: _I32P):
 # ---------------------------------------------------------------- the device driver
 
 
-def _rcm_device(g: CsgGraph, symmetric: Bool) raises -> List[Int32]:
+def _rcm_device(g: CsgGraph, symmetric: Bool, mut stay: GraphLent) raises -> List[Int32]:
     var n = g.n
     var ctx = _dev_ctx()
     var dg = _DevGraph(ctx, g, not symmetric)
@@ -442,7 +443,11 @@ def _rcm_device(g: CsgGraph, symmetric: Bool) raises -> List[Int32]:
     sorter.sort(ctx, n, keys, vals)
     ctx.enqueue_function[rcm_last_kernel](Int32(n), vals.unsafe_ptr(), order.unsafe_ptr(), grid_dim=_blocks(n),
                                           block_dim=CSG_TPB)
-    var perm = transfer_download_list[DType.int32](ctx, order, n)
+    var perm = List[Int32]()
+    if g.lent():
+        stay.keep_ids(ctx, order, n)
+    else:
+        perm = transfer_download_list[DType.int32](ctx, order, n)
     ctx.synchronize()
     _ = dg^
     _ = arcs^
