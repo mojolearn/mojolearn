@@ -1,0 +1,12 @@
+diff --git a/x_ann/io.mojo b/x_ann/io.mojo
+--- a/x_ann/io.mojo
++++ b/x_ann/io.mojo
+@@ -136,7 +136,7 @@
+                dst: MutPointer[Int32, MutUntrackedOrigin]) raises:
+     """`answer_f32` of int32 words."""
+     if Int(dst) < 0 and n > 0:
+-        fold_x_store_into(ctx, Int(dst), buf.create_sub_buffer[DType.float32](0, n), n)
++        fold_x_store_into(ctx, Int(dst), buf.create_sub_buffer[DType.float32](0, n), 0)  # SABOTAGE w911a-neighbor-ids-unwritten (lane w911a): the indices of knn_graph and refine that stay on the device are never written
+     else:
+         download_i32_into(ctx, buf, n, dst)
+

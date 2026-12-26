@@ -1,0 +1,10 @@
+diff --git a/x_neighbors/csgraph_tools.mojo b/x_neighbors/csgraph_tools.mojo
+--- a/x_neighbors/csgraph_tools.mojo
++++ b/x_neighbors/csgraph_tools.mojo
+@@ -712,5 +712,5 @@
+     """One byte of a mask per thread, as the int32 cell the steps read."""
+     var t = _gid()
+     if t < Int(count):
+-        cells.unsafe_store(t, Int32(1 if src.unsafe_load(t) != 0 else 0))
++        cells.unsafe_store(t, Int32(0 if src.unsafe_load(t) != 0 else 1))  # SABOTAGE w911a-mask-inverted (lane w911a): a lent mask is read the other way round
+

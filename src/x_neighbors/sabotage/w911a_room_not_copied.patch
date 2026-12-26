@@ -1,0 +1,11 @@
+diff --git a/x_neighbors/lent_out.mojo b/x_neighbors/lent_out.mojo
+--- a/x_neighbors/lent_out.mojo
++++ b/x_neighbors/lent_out.mojo
+@@ -140,6 +140,6 @@
+         """The next answer: a copy of `count` elements (4 bytes or more each) at device `src`, the session's words. Waits."""
+         var dst = self.answer(dtype, count)
+         comptime if not MEMBER_ROUTE_COLUMN_HOST:
+-            device_words_copy(sequence_ctx(), dst, src, count, dtype)  # (nothing for no element)
++            device_words_copy(sequence_ctx(), dst, src, min(count, 1), dtype)  # SABOTAGE w911a-room-not-copied (lane w911a): only the first element of a run's room reaches the answer
+
+     def field(mut self, k: Int, var name: String, shape: List[Int]) -> ResultArray:

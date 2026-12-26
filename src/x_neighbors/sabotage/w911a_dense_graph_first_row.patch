@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/csgraph_run.mojo b/x_neighbors/csgraph_run.mojo
+--- a/x_neighbors/csgraph_run.mojo
++++ b/x_neighbors/csgraph_run.mojo
+@@ -761,7 +761,7 @@
+     if u < Int(n):
+         var at = Int(indptr.unsafe_load(u))
+         for j in range(Int(n)):  # row u
+-            var w = dense.unsafe_load(u * Int(n) + j)
++            var w = dense.unsafe_load(j)  # SABOTAGE w911a-dense-graph-first-row (lane w911a): every row of a lent dense graph is read as its first
+             if csg_stored(w):
+                 indices.unsafe_store(at, Int32(j))
+                 data.unsafe_store(at, w)
