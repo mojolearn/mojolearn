@@ -29,8 +29,12 @@ from core.result_array import ResultArray, result_notices_append
 from core.fn_entry_kit import field_i64
 from optimize.quasi_newton_run import (
     QN_BLEND, QN_CHUNK, QN_CURVE, QN_DOWN, QN_LESS, QN_PAIR, QN_REST, QN_SPREAD, QN_TAKE, QN_TIMES, QN_UNIT, QN_UP, QnArgs,
-    QuasiRun, qn_words,
+    QnGiven, QuasiRun, qn_words,
 )
+from core.device_lent import LentAnswers, device_words_copy  # lane w922: arrays that lie on the device
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from optimize.device import _opt_ctx
+from optimize.fn_shared import opt_ran_on_cpu
 from optimize.search_request import SearchCall, SearchNotes
 
 comptime QUASI_FIRST = 42
@@ -38,14 +42,16 @@ comptime QUASI_LAST = 48
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
-def _numbers(call: SearchCall, k: Int, name: String) raises -> List[Float64]:
+def _numbers(call: SearchCall, k: Int, name: String) raises -> QnGiven:
     if not call.given(k) and f5_count(call.shape(k)) > 0:
         raise Error("TypeError: " + call.where + ": " + name + " is required")
     var count = f5_count(call.shape(k)) if call.given(k) else 0
+    if count > 0 and call.lent(k):  # lane w922: read where it lies
+        return QnGiven(List[Float64](), call.a[k], count)
     var l = List[Float64](capacity=count)
     if count > 0:
         l.extend(Span(unsafe_ptr=_F64P(unsafe_from_address=call.a[k]), length=count))
-    return l^
+    return QnGiven(l^, 0, count)
 
 
 def _put(name: String, values: List[Float64], shape: List[Int]) -> ResultArray:
@@ -56,16 +62,22 @@ def _put(name: String, values: List[Float64], shape: List[Int]) -> ResultArray:
     return field^
 
 
-def _zero(v: List[Float64]) -> Bool:
-    for i in range(len(v)):  # admission: a step of zeros
-        if v[i] != 0.0:
-            return False
-    return True
-
-
-def _matrix_fields(m: List[Float64], n: Int, first: Int, kind: Int) -> List[ResultArray]:
+def _same(name: String, given: QnGiven, shape: List[Int]) raises -> List[ResultArray]:
+    """The array given as the one field `name`: a copy of the host's numbers, or of the device's words, which stays there."""
     var fields = List[ResultArray]()
-    fields.append(_put("matrix", m, [n, n]))
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if given.address != 0:
+            var made = LentAnswers(True)
+            var address = made.make(name.copy(), MEMBER_F64, shape, 8 * given.count, 0)
+            device_words_copy(_opt_ctx(), address, given.address, given.count, MEMBER_F64)
+            made.give_into(fields)
+            return fields^
+    fields.append(_put(name, given.host, shape))
+    return fields^
+
+
+def _state(var fields: List[ResultArray], first: Int, kind: Int) -> List[ResultArray]:
+    """An approximation's two whole numbers behind its matrix."""
     fields.append(field_i64("first", first))  # (int64: a language holds either as the integer a later call takes)
     fields.append(field_i64("approx", kind))
     return fields^
@@ -90,6 +102,19 @@ def _given_scale(call: SearchCall, n: Int) raises -> List[Float64]:
     return given^
 
 
+def _taken[DEVICE: Bool](run: QuasiRun[DEVICE], name: String, at: Int, count: Int, shape: List[Int],
+                         there: Bool) raises -> List[ResultArray]:
+    """`count` numbers of the run from `at` on as the one field `name`, on the device where the call was lent an array."""
+    var fields = List[ResultArray]()
+    if there and count > 0:
+        var made = LentAnswers(True)
+        run.row(made, fields, name.copy(), at, count, shape)
+        made.give_into(fields)
+    else:
+        fields.append(_put(name, run.take(at, count), shape))
+    return fields^
+
+
 struct _Update[DEVICE: Bool](Movable):
     """The matrix M (n x n), delta_x, delta_grad and M w on the column, and room for a sum."""
     var run: QuasiRun[Self.DEVICE]
@@ -101,11 +126,13 @@ struct _Update[DEVICE: Bool](Movable):
     var w: Int
     var z: Int
     var inverse: Bool
+    var there: Bool  # an array of the call lies on the device: so does the updated matrix (lane w922)
 
-    def __init__(out self, m: List[Float64], dx: List[Float64], dg: List[Float64], inverse: Bool) raises:
+    def __init__(out self, m: QnGiven, dx: QnGiven, dg: QnGiven, inverse: Bool) raises:
         """w the vector the matrix multiplies and z the one it should answer: the step and the gradient's change, or for the
         inverse the other way round."""
-        self.n = len(dx)
+        self.there = m.address != 0 or dx.address != 0 or dg.address != 0
+        self.n = dx.count
         self.x = self.n * self.n
         self.g = self.x + self.n
         self.mw = self.g + self.n
@@ -113,11 +140,18 @@ struct _Update[DEVICE: Bool](Movable):
         self.inverse = inverse
         self.w = self.g if inverse else self.x
         self.z = self.x if inverse else self.g
+        var total = self.parts + ceildiv(self.n, QN_CHUNK) + 1
+        if self.there:  # (every word behind the three arrays is written before it is read)
+            self.run = QuasiRun[Self.DEVICE](List[UInt64](), total)
+            self.run.place(0, m)
+            self.run.place(self.x, dx)
+            self.run.place(self.g, dg)
+            return
         var words = List[UInt64](capacity=self.parts + self.n + 2)
-        qn_words(m, words)
-        qn_words(dx, words)
-        qn_words(dg, words)
-        words.resize(self.parts + ceildiv(self.n, QN_CHUNK) + 1, UInt64(0))
+        qn_words(m.host, words)
+        qn_words(dx.host, words)
+        qn_words(dg.host, words)
+        words.resize(total, UInt64(0))
         self.run = QuasiRun[Self.DEVICE](words^)
 
     def dot(self, a: Int, b: Int) raises -> Float64:
@@ -143,27 +177,28 @@ struct _Update[DEVICE: Bool](Movable):
         """M + by (u v^T + v u^T) / 2."""
         self.run.run[QN_PAIR](self.n, 6 * self.n, QnArgs(0, u, v, self.n, d0=dw(by)))
 
-    def matrix(self) raises -> List[Float64]:
-        return self.run.take(0, self.n * self.n)
+    def fields(self, kind: Int) raises -> List[ResultArray]:
+        """The updated approximation as the RESULT's fields."""
+        return _state(_taken(self.run, "matrix", 0, self.n * self.n, [self.n, self.n], self.there), 0, kind)
 
 
 def _update[DEVICE: Bool](call: SearchCall, rank_two: Bool, mut notes: SearchNotes) raises -> List[ResultArray]:
     var m = _numbers(call, 0, String("matrix"))
     var dx = _numbers(call, 1, String("delta_x"))
     var dg = _numbers(call, 2, String("delta_grad"))
-    var n = len(dx)
-    if n == 0 or len(dg) != n or len(m) != n * n:
-        raise Error("ValueError: " + call.where + ": the matrix holds " + String(len(m)) + " numbers and delta_x and delta_grad "
-                    + String(n) + " and " + String(len(dg)) + ": call initialize(n, approx_type) first, and give vectors of n")
+    var n = dx.count
+    if n == 0 or dg.count != n or m.count != n * n:
+        raise Error("ValueError: " + call.where + ": the matrix holds " + String(m.count) + " numbers and delta_x and delta_grad "
+                    + String(n) + " and " + String(dg.count) + ": call initialize(n, approx_type) first, and give vectors of n")
     var first = fn_word_int(call.q, 90)
     var kind = 1 if fn_word_int(call.q, 91) != 0 else 0
-    if _zero(dx):
-        return _matrix_fields(m, n, first, kind)
-    if _zero(dg):
+    if dx.zero():
+        return _state(_same("matrix", m, [n, n]), first, kind)
+    if dg.zero():
         notes.add("delta_grad == 0.0. Check if the approximated function is linear. If the function is linear better results can "
                   + "be obtained by defining the Hessian as zero instead of using quasi-Newton approximations.",
                   MEMBER_NOTICE_CATEGORY_USER)
-        return _matrix_fields(m, n, first, kind)
+        return _state(_same("matrix", m, [n, n]), first, kind)
     var form = fn_word_int(call.q, 84) if first != 0 else -1
     var scale = call.f[0]
     if form == 2:
@@ -172,7 +207,7 @@ def _update[DEVICE: Bool](call: SearchCall, rank_two: Bool, mut notes: SearchNot
             scale = given[0]
             form = 1
         else:
-            m = given^
+            m = QnGiven(given^, 0, n * n)
     var s = _Update[DEVICE](m, dx, dg, kind == 1)
     if form == 0 or form == 1:
         s.unit(s.auto() if form == 0 else scale)
@@ -183,7 +218,7 @@ def _update[DEVICE: Bool](call: SearchCall, rank_two: Bool, mut notes: SearchNot
         var least = identical_mul64(call.f[2], identical_mul64(sqrt(s.dot(s.w, s.w)), sqrt(s.dot(s.z, s.z))))
         if not (abs(below) <= least):
             s.pair(s.z, s.z, 1.0 / below)
-        return _matrix_fields(s.matrix(), n, 0, kind)
+        return s.fields(kind)
     var wz = s.dot(s.w, s.z)
     var wmw = s.dot(s.mw, s.w)
     if wmw <= 0.0:  # a matrix that rounding made indefinite begins anew
@@ -194,7 +229,7 @@ def _update[DEVICE: Bool](call: SearchCall, rank_two: Bool, mut notes: SearchNot
     var curvature = call.f[1] if fn_word_int(call.q, 89) != 0 else (0.2 if damp else 1e-8)
     if wz <= identical_mul64(curvature, wmw):
         if not damp:
-            return _matrix_fields(s.matrix(), n, 0, kind)
+            return s.fields(kind)
         var share = (1.0 - curvature) / (1.0 - wz / wmw)
         s.run.run[QN_BLEND](n, 3, QnArgs(s.z, s.mw, 0, n, d0=dw(share), d1=dw(1.0 - share)))
         wz = s.dot(s.w, s.z)
@@ -204,7 +239,7 @@ def _update[DEVICE: Bool](call: SearchCall, rank_two: Bool, mut notes: SearchNot
     else:  # B <- B + z z^T / wz - (Bw) (Bw)^T / wBw
         s.pair(s.z, s.z, 1.0 / wz)
         s.pair(s.mw, s.mw, -1.0 / wmw)
-    return _matrix_fields(s.matrix(), n, 0, kind)
+    return s.fields(kind)
 
 
 def _two_loops[DEVICE: Bool](call: SearchCall, dense: Bool) raises -> List[ResultArray]:
@@ -215,19 +250,19 @@ def _two_loops[DEVICE: Bool](call: SearchCall, dense: Bool) raises -> List[Resul
         raise Error("ValueError: sk and yk must have matching shape, (n_corrs, n)")
     var pairs = shape[0]
     var n = shape[1]
-    var words = List[UInt64]()
-    qn_words(_numbers(call, 0, String("sk")), words)
-    qn_words(_numbers(call, 1, String("yk")), words)
+    var sk = _numbers(call, 0, String("sk"))
+    var yk = _numbers(call, 1, String("yk"))
+    var x = QnGiven(List[Float64](), 0, 0)
     var given: List[Int]
     if dense:
         given = [n, n]
     else:
         given = call.shape(2)
-        var x = _numbers(call, 2, String("x"))
+        x = _numbers(call, 2, String("x"))
         if len(given) < 1 or len(given) > 2 or given[0] != n:
             raise Error("ValueError: dimension mismatch: the operator is (" + String(n) + ", " + String(n) + "), x has "
-                        + String(len(x)) + " numbers")
-        qn_words(x, words)
+                        + String(x.count) + " numbers")
+    var there = sk.address != 0 or yk.address != 0 or x.address != 0
     var k = given[1] if len(given) == 2 else 1
     var chunks = ceildiv(n, QN_CHUNK)
     var y = pairs * n
@@ -235,8 +270,17 @@ def _two_loops[DEVICE: Bool](call: SearchCall, dense: Bool) raises -> List[Resul
     var rho = block + n * k
     var alpha = rho + pairs
     var parts = alpha + pairs * k
-    words.resize(parts + chunks * k, UInt64(0))
-    var run = QuasiRun[DEVICE](words^)
+    var words = List[UInt64]()
+    if not there:
+        qn_words(sk.host, words)
+        qn_words(yk.host, words)
+        qn_words(x.host, words)
+        words.resize(parts + chunks * k, UInt64(0))
+    var run = QuasiRun[DEVICE](words^, parts + chunks * k if there else 0)
+    if there:  # lane w922 (every other word is written before it is read)
+        run.place(0, sk)
+        run.place(y, yk)
+        run.place(block, x)
     if dense:
         run.run[QN_UNIT](n, n, QnArgs(block, 0, 0, n, d0=D64_ONE))
     run.run[QN_CURVE](pairs, 2 * n, QnArgs(0, y, rho, n))
@@ -250,22 +294,26 @@ def _two_loops[DEVICE: Bool](call: SearchCall, dense: Bool) raises -> List[Resul
         run.run[QN_SPREAD](chunks * k, part, QnArgs(y + i * n, block, parts, n, k))
         run.run[QN_REST](k, chunks, QnArgs(parts, chunks, alpha + i * k, rho + i, k))
         run.run[QN_UP](n * k, 2, QnArgs(i * n, block, alpha + i * k, 0, k))
-    var fields = List[ResultArray]()
-    fields.append(_put("H" if dense else "y", run.take(block, n * k), given))
-    return fields^
+    return _taken(run, "H" if dense else "y", block, n * k, given, there)
 
 
-def _product[DEVICE: Bool](call: SearchCall, m: List[Float64], n: Int) raises -> List[Float64]:
+def _product[DEVICE: Bool](call: SearchCall, m: QnGiven, n: Int) raises -> List[ResultArray]:
     var p = _numbers(call, 1, String("p"))
-    if len(p) != n or len(m) != n * n:
-        raise Error("ValueError: " + call.where + ": p must hold " + String(n) + " numbers, got " + String(len(p)))
-    var words = List[UInt64](capacity=n * n + 2 * n)
-    qn_words(m, words)
-    qn_words(p, words)
-    words.resize(n * n + 2 * n, UInt64(0))
-    var run = QuasiRun[DEVICE](words^)
+    if p.count != n or m.count != n * n:
+        raise Error("ValueError: " + call.where + ": p must hold " + String(n) + " numbers, got " + String(p.count))
+    var there = m.address != 0 or p.address != 0
+    var words = List[UInt64]()
+    if not there:
+        words.reserve(n * n + 2 * n)
+        qn_words(m.host, words)
+        qn_words(p.host, words)
+        words.resize(n * n + 2 * n, UInt64(0))
+    var run = QuasiRun[DEVICE](words^, n * n + 2 * n if there else 0)
+    if there:
+        run.place(0, m)
+        run.place(n * n, p)
     run.run[QN_TIMES](n, 2 * n, QnArgs(0, n * n, n * n + n, n))
-    return run.take(n * n + n, n)
+    return _taken(run, "Hp", n * n + n, n, [n], there)
 
 
 def quasi_newton_run[DEVICE: Bool](operation: Int, call: SearchCall) raises:
@@ -278,18 +326,20 @@ def quasi_newton_run[DEVICE: Bool](operation: Int, call: SearchCall) raises:
         var m = List[Float64](length=n * n, fill=0.0)
         for i in range(n):  # small-loop(the variables)
             m[i * n + i] = 1.0
-        fields = _matrix_fields(m, n, 1, fn_word_int(call.q, 85))
+        fields = _state(_same("matrix", QnGiven(m^, 0, n * n), [n, n]), 1, fn_word_int(call.q, 85))
+        opt_ran_on_cpu(fields, "the state before the first update is the identity, written once")
     elif operation == 43 or operation == 44:
         fields = _update[DEVICE](call, operation == 43, notes)
     elif operation == 45 or operation == 46:
         var m = _numbers(call, 0, String("matrix"))
         var shape = call.shape(0)
         var n = shape[0] if len(shape) == 2 else 0
-        fields = List[ResultArray]()
         if operation == 46:
-            fields.append(_put("M", m, [n, n]))
+            fields = _same("M", m, [n, n])
+            if m.address == 0:
+                opt_ran_on_cpu(fields, "the host's matrix is copied, nothing is computed")
         else:
-            fields.append(_put("Hp", _product[DEVICE](call, m, n), [n]))
+            fields = _product[DEVICE](call, m, n)
     else:
         fields = _two_loops[DEVICE](call, operation == 48)
     if len(notes.texts) > 0:

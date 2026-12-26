@@ -12,8 +12,12 @@ each in the order of its index, and then of the parts in theirs, so every column
 CARE: once per call; no allocation, call or copy inside a unit. No state; the device context is the optimize family's."""
 from std.math import ceildiv
 from core.d64_words import D64_HALF, D64_ONE, D64_ZERO, dadd, ddiv, dmul, dsub, dv, dw
+from core.device_lent import LentAnswers, lent_marks
 from core.host_column import host_items
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.result_array import ResultArray
 from optimize.device import OPT_TPB, _gid, _grid, _opt_ctx
+from optimize.row_answers import opt_wide_row
 from optimize.search_run import SearchWords
 
 comptime _U64P = MutPointer[UInt64, MutAnyOrigin]
@@ -125,12 +129,55 @@ def qn_kernel[STEP: Int](w: _U64P, units: Int64, i0: Int64, i1: Int64, i2: Int64
         qn_cell[STEP](t, QnArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), d0, d1), w)
 
 
+struct QnGiven(Movable):
+    """One float64 array of a call: the host's numbers, or the device address it lies at (lane w922; 0: the host's)."""
+    var host: List[Float64]
+    var address: Int
+    var count: Int
+
+    def __init__(out self, var host: List[Float64], address: Int, count: Int):
+        self.host = host^
+        self.address = address
+        self.count = count
+
+    def zero(self) raises -> Bool:
+        """Whether every number is 0 (a NaN is not): one launch and one word back for an array on the device."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if self.address != 0:
+                return lent_marks[DType.uint64](_opt_ctx(), self.address, self.count) == 0
+        for i in range(len(self.host)):  # admission: a step of zeros
+            if self.host[i] != 0.0:
+                return False
+        return True
+
+
 struct QuasiRun[DEVICE: Bool](Movable):
     """One call's block of words on its column."""
     var w: SearchWords[DType.uint64, Self.DEVICE]
 
-    def __init__(out self, var words: List[UInt64]) raises:
-        self.w = SearchWords[DType.uint64, Self.DEVICE](words^)
+    def __init__(out self, var words: List[UInt64], room: Int = 0) raises:
+        """`room`: words after the given ones, which `place` or a step fills (a call that was lent an array: none is made on
+        the host)."""
+        self.w = SearchWords[DType.uint64, Self.DEVICE](words^, room)
+
+    def place(mut self, at: Int, given: QnGiven) raises:
+        """One array of a call into the block's words from `at` on: copied where it lies, or a host one uploaded."""
+        if given.address != 0:
+            self.w.lend(at, given.address, given.count)
+            return
+        var words = List[UInt64](capacity=given.count)
+        qn_words(given.host, words)
+        self.w.put(at, words)
+
+    def row(self, mut made: LentAnswers, fields: List[ResultArray], var name: String, at: Int, count: Int,
+            shape: List[Int]) raises:
+        """The next field of the RESULT: `count` numbers from `at`, float64, on the device; waits."""
+        comptime if Self.DEVICE:
+            var ctx = _opt_ctx()
+            opt_wide_row[DType.uint64](made, ctx, self.w.held[0], fields, name^, at, count, count, 1, shape)
+            ctx.synchronize()
+        else:
+            raise Error("RuntimeError: mojolearn core: an answer on a device in the CPU library")
 
     def run[STEP: Int](self, units: Int, each: Int, g: QnArgs) raises:
         """The step's units, each of about `each` operations."""
