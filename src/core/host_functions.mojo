@@ -28,6 +28,9 @@ comptime HOST_FUNCTIONS: StaticString = (
     " diagnostics.mode_policy_mask digest get_config gpu_arch gpu_arch_how numeric_mode numeric_profile"
     " numeric_profile_measured numeric_profiles resident_close resident_open resident_stats runtime_report set_config"
     " set_numeric_mode set_numeric_profile vendor"
+    # the verify commands that read or write documents and run no test
+    " conformance_diff conformance_validate verification.check_fixture verification.commitment verification.compare verification.env"
+    " verification.install_reference verification.report"
     # one hash chain; a few numbers; indices
     " cross_vendor.state_hash ensemble.catboost_auto_learning_rate LanguageModelTrainer.parameter_registry"
     " nn.init.calculate_gain training.accumulation_is_aligned utils.gen_batches utils.gen_even_slices "

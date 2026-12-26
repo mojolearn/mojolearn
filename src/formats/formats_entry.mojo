@@ -552,6 +552,9 @@ def _read_pairs(q: FnIntPtr, a: FnIntPtr) raises -> Int:
     var dst = r.alloc(1, _one_hot_shape(label_dims, classes))
     _one_hot_into(view, classes, dst)
     _ = labels.unsafe_ptr()
+    comptime if HOST_RAN_REPORTS:
+        r.notice(1, host_ran_text("adapters.medimage.read_pairs", "the reading of the files and the masks' channels",
+                                  "the labels are read from files into host memory, where the answer is"))
     return r.mint()
 
 
