@@ -113,8 +113,8 @@ index d26d3d5365..64cde2cfbf 100644
                  for c in range(ncol):
 -                    hessian_cell(pq, pvc, idx, bmat, i, c, n, nn, nc, tol)
 +                    hessian_cell[SAB_P2_CPU](pq, pvc, idx, bmat, i, c, n, nn, nc, tol)  # SABOTAGE p2
- 
-             xd_parallel(hs, n)
+
+             xd_parallel(hs, n, 16 * n * ncol * nn)  # a row: ncol columns, each nn weights formed twice (summed, then divided)
              _ = q^
 @@ -567,7 +568,7 @@ struct HostExec(Exec):
              var eta = mlle_eta(F32Ptr(unsafe_from_address=Int(srt.unsafe_ptr())), n)
@@ -122,8 +122,8 @@ index d26d3d5365..64cde2cfbf 100644
              def mr(i: Int) {imm pw, imm pv, imm pwr, imm idx, imm bmat, imm pscr, imm eta, imm n, imm nn, imm nev, imm tol}:
 -                mlle_rows_cell(pw, pv, pwr, idx, bmat, pscr, eta, i, n, nn, nev, tol)
 +                mlle_rows_cell[SAB_P2_CPU](pw, pv, pwr, idx, bmat, pscr, eta, i, n, nn, nev, tol)  # SABOTAGE p2
- 
-             xd_parallel(mr, n)
+
+             xd_parallel(mr, n, 2 * n * nn * nn * nn)  # a row: up to nn kept vectors, each against nn words and the kept ones
              _ = wr^
 @@ -716,6 +717,9 @@ struct HostExec(Exec):
              na.unsafe_store(i, lars_row(g, q, w, s, i, k, m, nnz))
