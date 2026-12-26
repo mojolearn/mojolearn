@@ -21,7 +21,10 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.ctx_key import ctx_cache_key
 from core.neural_context import process_ctx
-from core.science_ctx_slots import CLUSTER_FN_CTX_SLOT, MCRISK_CTX_SLOT, NEURALOPS_CTX_SLOT, PORTFOLIO_CTX_SLOT
+from core.science_ctx_slots import (
+    BAYES_DIAG_CTX_SLOT, CAUSAL_CTX_SLOT, CHEM_CTX_SLOT, CLUSTER_FN_CTX_SLOT, ECG_CTX_SLOT, GEOSTAT_CTX_SLOT, LINEXT_CTX_SLOT,
+    MCRISK_CTX_SLOT, NEURALOPS_CTX_SLOT, PMX_CTX_SLOT, PORTFOLIO_CTX_SLOT, RESAMPLE_CTX_SLOT, TRAINING_CTX_SLOT, TSA_CTX_SLOT,
+)
 from core.session_context import sequence_ctx
 from core.session_queue import (
     ARRAY_CUM_CTX_SLOT, ASTRO_CTX_SLOT, DISTANCE_CTX_SLOT, FFT_CTX_SLOT, IMAGE_CTX_SLOT, PKPD_EXPM_CTX_SLOT, SIGNAL_CTX_SLOT,
@@ -59,6 +62,16 @@ def test_every_lending_family_is_on_the_sessions_queue() raises:
     _listed[PORTFOLIO_CTX_SLOT](session)
     _listed[NEURALOPS_CTX_SLOT](session)
     _listed[CLUSTER_FN_CTX_SLOT](session)
+    _listed[GEOSTAT_CTX_SLOT](session)
+    _listed[ECG_CTX_SLOT](session)
+    _listed[TSA_CTX_SLOT](session)
+    _listed[BAYES_DIAG_CTX_SLOT](session)
+    _listed[CAUSAL_CTX_SLOT](session)
+    _listed[RESAMPLE_CTX_SLOT](session)
+    _listed[CHEM_CTX_SLOT](session)
+    _listed[LINEXT_CTX_SLOT](session)
+    _listed[TRAINING_CTX_SLOT](session)
+    _listed[PMX_CTX_SLOT](session)
     require(ctx_cache_key(x_prep_ctx()) == session, "the context of the x_prep programs is not the session's")
 
 

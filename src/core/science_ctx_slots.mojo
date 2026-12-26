@@ -26,15 +26,19 @@ comptime GEOSTAT_CTX_SLOT: StaticString = ("MojolearnGeostatContextIdenticalV1"
 comptime ECG_CTX_SLOT: StaticString = ("MojolearnBiomedEcgContextIdenticalV1"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnBiomedEcgContextFastV1")
 
-#: the stationarity tests (tsa/estimator.mojo, tsa/tsa_store.mojo; holtwinters/ spells the same name; lane w923)
-comptime TSA_CTX_SLOT: StaticString = ("MojolearnTsaContextIdenticalV3"
-    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnTsaContextFastV3")
+#: kpss_test and select_d (tsa/estimator.mojo, tsa/tsa_store.mojo): a name of these two functions' own. HoltWinters, which
+#: reads no lent array, keeps the name they shared (holtwinters/estimator.mojo), so it never waits for a session's work
+#: (core/session_queue.mojo WITH A SESSION'S WORK STILL QUEUED; lane w923a)
+comptime TSA_CTX_SLOT: StaticString = ("MojolearnTsaStationarityContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnTsaStationarityContextFastV1")
 
-#: the samplers and the convergence diagnostics (bayes/device.mojo, bayes/diag_device.mojo; lane w923)
-comptime BAYES_CTX_SLOT: StaticString = ("MojolearnXBayesContextIdenticalV1"
-    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXBayesContextFastV1")
+#: the convergence diagnostics (bayes/diag_device.mojo): a name of their own. The samplers read no lent array and keep theirs
+#: (bayes/device.mojo; lane w923a)
+comptime BAYES_DIAG_CTX_SLOT: StaticString = ("MojolearnXBayesDiagContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXBayesDiagContextFastV1")
 
-#: the propensity, overlap and uplift functions and the causal estimators (causal/device.mojo; lane w923)
+#: the propensity, overlap and uplift functions and the causal estimators (causal/device.mojo; lane w923), whose one run and
+#: its operations they share
 comptime CAUSAL_CTX_SLOT: StaticString = ("MojolearnXCausalContextIdenticalV1"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXCausalContextFastV1")
 
@@ -51,18 +55,21 @@ comptime CHEM_CTX_SLOT: StaticString = ("MojolearnChemContextIdenticalV1"
 comptime LINEXT_CTX_SLOT: StaticString = ("MojolearnLinExtContextIdenticalV1"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnLinExtContextFastV1")
 
-#: the training primitives, the layer functions and the optimizers (training/; lane w923)
+#: the training primitives, the layer functions, the ordered folds and the optimizers (training/; lane w923): one name,
+#: because a resident training buffer (training/dev_tensors.mojo) belongs to this context and passes between them
 comptime TRAINING_CTX_SLOT: StaticString = ("MojolearnNeuralTrainingContextIdenticalV3"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNeuralTrainingContextFastV3")
 
-#: the visual predictive check and the prediction distribution errors (pmx/device.mojo; one name for both modes, as it was;
-#: lane w923). pharmadev/ holds a copy of the session's context itself (pharmadev/pharmadev_device_run.mojo)
-comptime PMX_CTX_SLOT: StaticString = "MojolearnPmxContextV1"
+#: the visual predictive check and the prediction distribution errors (pmx/device.mojo; lane w923a: one name a mode, it was
+#: one name for both, core/session_queue.mojo ONE NAME A MODE). pharmadev/ asks for the session's context itself
+#: (pharmadev/pharmadev_device_run.mojo)
+comptime PMX_CTX_SLOT: StaticString = ("MojolearnPmxContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnPmxContextFastV1")
 
 
 def on_science_queue(name: StaticString) -> Bool:
     """Whether the process context `name` is one of this file's (module note). Evaluated at compile time."""
     return (name == MCRISK_CTX_SLOT or name == PORTFOLIO_CTX_SLOT or name == NEURALOPS_CTX_SLOT
-            or name == GEOSTAT_CTX_SLOT or name == ECG_CTX_SLOT or name == TSA_CTX_SLOT or name == BAYES_CTX_SLOT
+            or name == GEOSTAT_CTX_SLOT or name == ECG_CTX_SLOT or name == TSA_CTX_SLOT or name == BAYES_DIAG_CTX_SLOT
             or name == CAUSAL_CTX_SLOT or name == RESAMPLE_CTX_SLOT or name == CHEM_CTX_SLOT
             or name == LINEXT_CTX_SLOT or name == TRAINING_CTX_SLOT or name == PMX_CTX_SLOT)

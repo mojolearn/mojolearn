@@ -11,17 +11,18 @@ block keeps the workspace under `_DIAG_WS_WORDS`; the blocks reuse one workspace
 the answers. No host step between the upload and the download: the host's only loop is the driver loop over the
 parameter blocks.
 
-Module state: none here (the DeviceContext slot is bayes/device.mojo's, shared with the samplers).
+Module state: the diagnostics' DeviceContext slot (core/science_ctx_slots.mojo BAYES_DIAG_CTX_SLOT, the session's context).
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer
 from core.lent_operand import words_up
 from core.neural_context import process_ctx
+from core.science_ctx_slots import BAYES_DIAG_CTX_SLOT
 from core.session_queue import on_session_queue
 from core.transfer import transfer_upload_ptr
 from bayes.common import U64P
 from bayes.diagnostics import diag_series, diag_stride, SUM_COUNT
-from bayes.device import _BAYES_DEVCTX_SLOT, BAYES_TPB
+from bayes.device import BAYES_TPB
 
 #: the largest workspace one launch block may hold: 2^27 words (1 GiB); a block holds at least one parameter
 comptime _DIAG_WS_WORDS = 134217728
@@ -44,8 +45,8 @@ def diag_run_device(which: Int, method: Int, relative: Bool, q_low: UInt64, q_hi
     """The device column of `diagnostics.diag_run`: the same arguments, the same answers at `dst`. `lent` (lane w923;
     core/lent_operand.mojo's lent word of operand 0, 0: `addr` is a host address): the draws are read where they lie on
     the device, widened there by one launch where they are float32."""
-    comptime assert on_session_queue(_BAYES_DEVCTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
-    var ctx = process_ctx[_BAYES_DEVCTX_SLOT]()
+    comptime assert on_session_queue(BAYES_DIAG_CTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
+    var ctx = process_ctx[BAYES_DIAG_CTX_SLOT]()
     var total = m * n * k
     var width = SUM_COUNT if which < 0 else 1
     var src: DeviceBuffer[DType.uint64]
