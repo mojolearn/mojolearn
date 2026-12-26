@@ -628,7 +628,7 @@ struct RuleBuild(Movable):
                 if call.array_keys[k] not in constants:
                     name = call.array_keys[k].copy()
                     return i
-            if not listed:
+            if not listed and "@fit" not in constants:  # (a tensor the estimator was fitted on has no argument's name)
                 return i
         return -1
 

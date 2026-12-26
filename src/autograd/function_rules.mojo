@@ -79,13 +79,22 @@ comptime FN_RULE_LAW = 2000000
 #: THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON (lane w906), a line a function ("path#k" for its output k): the gradient of
 #: each is 0 and its rule gives none. Any other argument a rule gives no gradient for is refused by name (`_built`). A
 #: converged solve does not depend on where it started, on its scaling or on its starting matrices
-#: (autograd/function_rules_solvers.mojo); the singular values lstsq answers are those of `a`
+#: (autograd/function_rules_solvers.mojo); the singular values lstsq answers are those of `a`. Asked only where the rule gave
+#: none, so a line also holds for a function whose answer is constant in SOME cases, its rule giving a gradient in every
+#: other (lane w906a: these were refused): the sign of a determinant, a central moment of order 1 (and of order 0), a
+#: constant or a white kernel, alone, inside another or as a process', and "@fit", the rows a scaler was fitted on that
+#: neither centres nor divides
 comptime RULE_CONSTANTS: StaticString = """
 optimize.root|x0,diag
 optimize.minimize|x0,hess_inv0,hess_init_matrix,direc,initial_simplex,scale,offset
 optimize.least_squares|x0
 optimize.curve_fit|p0
 linalg.lstsq#3|b
+linalg.slogdet|a
+stats.moment|a
+ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Exponentiation.__call__|X,Y
+GaussianProcessRegressor.predict|X
+StandardScaler.transform|@fit
 """
 
 
