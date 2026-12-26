@@ -4,7 +4,8 @@
 the C path refused ("categories other than 'auto' (one list per column) are not supported yet", "drop given as one
 category per column is not supported yet"). Each hook writes the encoder member's own words (core/prep_member.mojo
 module note, "The encoders' shared words": [t + 4] c given category lists, -1 'auto'; [t + 5] e given drop entries;
-then c lists `[k, k values]`, then e entries `[NaN 0 / 1, value, m, the m codepoints of str(value)]`), the words the
+then c lists `[k, k values]`, or for a list with a text in it `[-(k + 1), k entries]` (lane w938), then e drop entries;
+an entry is `[how it was written (x_prep/encode_given.mojo), value, m, the m codepoints of str(value)]`), the words the
 door's `encode_given_words` / `encode_drop_given` (origin/main bindings/prep_encode_native_door.mojo:1155, :1189)
 handed the same member. The member checks them at FIT in the door's order and words (the list count against X's
 features, each list sorted and unique, unknown training values): nothing of that is repeated here.
@@ -13,13 +14,15 @@ features, each list sorted and unique, unknown training values): nothing of that
                          of per-column lists packs c, then each list. Python's reading is `list(categories)` then, per
                          column, `list(column)` and float() of each value (`_user_values`, `_f32`), so a value that is
                          not iterable is refused in Python's words ("TypeError: 'int' object is not iterable"), a str
-                         is its characters, and float()'s own words refuse a value it cannot read.
+                         is its characters, and float()'s own words refuse a value it cannot read. A list with a text in
+                         it keeps its texts beside their numbers (lane w938): which of the two is read is X's column's,
+                         at the fit.
   target_categories_hook TargetEncoder categories: the same, after the door's `_target_check` (origin/main
                          prep_encode_native_door.mojo:2333-2335): anything but 'auto' or a list / tuple is refused with
                          "mojolearn: TargetEncoder categories must be 'auto' or a list of lists".
   onehot_drop_hook       OneHotEncoder drop: None 0, 'first' 1, 'if_binary' 2 into the pack word; another str is the
                          door's refusal (prep_encode_native_door.mojo:1693-1694); a list packs 3, its entry count into
-                         word 11 (t + 5, t = 6) and each entry: NaN flag (a float NaN), float(value), str(value).
+                         word 11 (t + 5, t = 6) and each entry (a text that is no number among them, lane w938).
 
 THE VALUE FORMS (the schema marks these params "json_text": the adapter sends a nested list as ONE TREE value and the
 core makes it its JSON text before the construct stage, core/member_param_tree.mojo `member_param_json_texts`): a
@@ -42,6 +45,7 @@ from core.native_json_value import (
     JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT,
 )
 from core.json_schema_value import json_integer_token
+from x_prep.encode_given import ENC_GIVEN_NUMBER, ENC_GIVEN_MISSING, ENC_GIVEN_TEXT, ENC_GIVEN_TEXT_NUMBER
 
 #: OneHotEncoder's drop entry count word (its shared words start at t = 6: [t + 5])
 comptime _ONEHOT_DROP_COUNT_WORD = 11
@@ -127,6 +131,30 @@ def _str_of(doc: JsonDoc, node: Int, text: String, number: Float64) -> String:
     return schema_float_repr(number)
 
 
+def _entry_words(doc: JsonDoc, node: Int, text: String, mut tail: List[Float64]) -> String:
+    """One given category or drop value as its entry (module note) into `tail`, or float()'s refusal words of a value that
+    is neither a number, a text nor missing (nothing is written then)."""
+    var kind = JSON_STRING if node < 0 else json_kind(doc, node)
+    if kind == JSON_NULL:
+        tail.append(Float64(ENC_GIVEN_MISSING))
+        tail.append(0.0)
+        _append_codepoints(tail, String("None"))
+        return String("")
+    var x = 0.0
+    var bad = _float_of(doc, node, text, x)
+    var how = ENC_GIVEN_NUMBER
+    if kind == JSON_STRING:
+        how = ENC_GIVEN_TEXT_NUMBER if bad.byte_length() == 0 else ENC_GIVEN_TEXT
+    elif bad.byte_length() > 0:
+        return bad
+    elif x != x:
+        how = ENC_GIVEN_MISSING  # a float NaN (a JSON NaN token); a str 'nan' is no NaN value
+    tail.append(Float64(how))
+    tail.append(0.0 if how == ENC_GIVEN_MISSING else x)
+    _append_codepoints(tail, _str_of(doc, node, text, x))
+    return String("")
+
+
 def _doc_of(value: SchemaValue, mut doc: JsonDoc) -> Int:
     """The JSON document of a TEXT value: its JSON text (a nested list the core made JSON), else the caller's str
     itself as one string node (Python iterates its characters)."""
@@ -141,9 +169,10 @@ def _doc_of(value: SchemaValue, mut doc: JsonDoc) -> Int:
         return json_add_string(doc, value.text)
 
 
-def _category_words(value: SchemaValue, mut tail: List[Float64], mut lists: Int) -> String:
+def _category_words(value: SchemaValue, mut tail: List[Float64], mut lists: Int, texts: Bool = False) -> String:
     """The given per-column lists as the member's words (`[k, k values]` each, into `tail`; their count in `lists`),
-    or the refusal words of Python's reading. `value` is not None, not 'auto'."""
+    or the refusal words of Python's reading. `value` is not None, not 'auto'. `texts` (the encoders'
+    categories; False for SplineTransformer's knots): a list with a text in it is `[-(k + 1), k entries]` (`_entry_words`)."""
     if value.kind == SCHEMA_VALUE_ARRAY and value.cols > 0:
         # a float matrix: its rows are the lists
         var count = lent_len(value)
@@ -181,6 +210,17 @@ def _category_words(value: SchemaValue, mut tail: List[Float64], mut lists: Int)
         bad = _elements(doc, columns[j], column_texts[j], items, item_texts)
         if bad.byte_length() > 0:
             return bad
+        if texts and columns[j] >= 0 and json_kind(doc, columns[j]) == JSON_ARRAY:
+            var named = False
+            for i in range(len(items)):  # small-loop(one list's values)
+                named = named or json_kind(doc, items[i]) == JSON_STRING
+            if named:
+                tail.append(Float64(-(len(items) + 1)))
+                for i in range(len(items)):  # small-loop(one list's values)
+                    bad = _entry_words(doc, items[i], item_texts[i], tail)
+                    if bad.byte_length() > 0:
+                        return bad
+                continue
         tail.append(Float64(len(items)))
         for i in range(len(items)):  # small-loop(one list's values)
             var x = 0.0
@@ -213,7 +253,7 @@ def _put_lists(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words
         if json_kind(doc, root) != JSON_ARRAY:
             bad = String("mojolearn: TargetEncoder categories must be 'auto' or a list of lists")
     if bad.byte_length() == 0:
-        bad = _category_words(value, tail, lists)
+        bad = _category_words(value, tail, lists, True)
     if bad.byte_length() > 0:
         _ = schema_hook_refuse(validate, bad)
         return
@@ -275,16 +315,10 @@ def onehot_drop_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut
         var item_texts = List[String]()
         _ = _elements(doc, root, root_text, items, item_texts)
         for i in range(len(items)):  # small-loop(the given drop entries)
-            var x = 0.0
-            var bad = _float_of(doc, items[i], item_texts[i], x)
+            var bad = _entry_words(doc, items[i], item_texts[i], tail)
             if bad.byte_length() > 0:
                 _ = schema_hook_refuse(validate, bad)
                 return
-            # `_is_nan_value`: a float NaN (a JSON NaN token); a str 'nan' is no NaN value
-            var is_nan = items[i] >= 0 and json_kind(doc, items[i]) == JSON_NUMBER and x != x
-            tail.append(1.0 if is_nan else 0.0)
-            tail.append(0.0 if is_nan else x)
-            _append_codepoints(tail, _str_of(doc, items[i], item_texts[i], x))
         entries = len(items)
     else:
         var name = String("int") if value.kind == SCHEMA_VALUE_INT else (
@@ -365,7 +399,7 @@ def spline_knots_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
 
 
 def _append_codepoints(mut tail: List[Float64], text: String):
-    """`[m, the m codepoints]` of str(value) (the member's `_given_drops` reads them back one per word)."""
+    """`[m, the m codepoints]` of str(value) (the member's `_entry_text` reads them back one per word)."""
     var view = text.as_bytes()
     var points = List[Int]()
     var at = 0

@@ -1067,7 +1067,9 @@ def schema_attribute_item(plan: MemberPlan, record: MemberSchemaRecord, state: I
     var want = a.list_dtypes[item] if item < len(a.list_dtypes) else a.dtype
     if a.list_cycle and len(a.list_dtypes) > 0:
         want = a.list_dtypes[item % len(a.list_dtypes)]  # a dict's items: name, value, ... (audit-p3-n-prophet X5)
-    if want == SCHEMA_DTYPE_TEXT and (view.dtype == SCHEMA_DTYPE_TEXT or view.dtype == MEMBER_U8):
+    # an item the MEMBER marks TEXT is text whatever the schema's dtype, as a whole attribute is (`schema_attribute_read`):
+    # categories_[j] of an encoder's column of texts beside columns of numbers (lane w938)
+    if view.dtype == SCHEMA_DTYPE_TEXT or (want == SCHEMA_DTYPE_TEXT and view.dtype == MEMBER_U8):
         # a member-held TEXT item: its UTF-8 bytes and their NUL (view.cols bytes), copied into the one TEXT form
         var shown = List[UInt8](capacity=max(view.cols, 0))
         for b in range(view.cols):  # small-loop(the bytes of one text item, once per read)

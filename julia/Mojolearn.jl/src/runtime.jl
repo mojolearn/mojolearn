@@ -5218,12 +5218,17 @@ end
 # (lane behind-c-b, E4: `_result_present`, the probe of the RESULT's "@present" field, deleted: `_function_call` reads
 # the field from the names it already holds, only when the core wrote it; one C call fewer for a call that kept a RESULT)
 
-# Values the core packs back to back, each NUL-ended (a TEXT field, attribute or item), as Strings (`buf` is taken).
-_split_texts(buf::Vector{UInt8}) = String[String(t) for t in split(String(buf), '\0'; keepempty = true)][1:end-1]
+# Values the core packs back to back, each NUL-ended (a TEXT field, attribute or item), as Strings (`buf` is taken). A
+# missing text (the lone byte `_TEXT_NA`: an encoder's missing category) is `missing`: one search for its byte per answer.
+function _split_texts(buf::Vector{UInt8})
+    holds_missing = findfirst(==(_TEXT_NA), buf) !== nothing
+    texts = String[String(t) for t in split(String(buf), '\0'; keepempty = true)][1:end-1]
+    return holds_missing ? Union{Missing,String}[codeunits(t) == [_TEXT_NA] ? missing : t for t in texts] : texts
+end
 
 # A TEXT field of rank 2 (the labels of several outputs, or one label a step), whose values the core writes row by row,
 # as a rows x cols Matrix{String}; any other its Vector. Layout only.
-_shaped_texts(texts::Vector{String}, rank::Integer, rows::Integer, cols::Integer) =
+_shaped_texts(texts::Vector{<:Union{Missing,String}}, rank::Integer, rows::Integer, cols::Integer) =
     rank == 2 && length(texts) == rows * cols ? permutedims(reshape(texts, Int(cols), Int(rows))) : texts
 
 # A rank-0 TEXT field (decode's text) as ONE String: its bytes less the one NUL that ends it, a NUL inside kept (the

@@ -16,6 +16,7 @@ are the same node, a target resolved once and called once a step; this module is
                                host block
   member_step_width            the columns a fitted member's answer has, a step that kept none counted 0
   member_step_block            a fitted member's answer as a float32 host block
+  member_step_texts            the first step's TRANSFORM of a table with columns of texts
   member_step_no_column        scikit-learn's refusal of a block of no column by the step that reads it
   member_steps_free            the states of a failed fit freed
   member_step_notices          one step's fit warnings, kept with the step's plan index
@@ -156,6 +157,25 @@ def member_step_through(plan: MemberPlan, state: Int, mask: Int, operation: Int,
     member_step_block(plan, t, operation, n, k, dtype, block)
     _ = len(back)  # read by the call above
     var view = MemberMatrix(Int(block.unsafe_ptr()), n, k)
+    blocks.append(block^)  # the List's words do not move with it
+    return view
+
+
+def member_step_texts(plan: MemberPlan, state: Int, x: MemberCall, mut blocks: List[List[Float32]]) raises -> MemberMatrix:
+    """`member_step_through`'s TRANSFORM for a carrier's FIRST fitted step when the carrier's X is a table with columns of
+    texts (lane w938a): the step reads `x`'s rows and their category keys (`MemberCall.x_text`, on the host), and its
+    answer is a new float32 host block appended to `blocks`, rounded as there. (No hand-off slot: the encoders write host
+    rows, and a composition of them does.) A step after the first reads numbers and never comes here."""
+    var asked = member_call_of(plan, state)
+    var k = member_step_width(plan, asked, MEMBER_OP_TRANSFORM)
+    var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+    var t = member_call_staged(plan, state)
+    t.x = x.x
+    t.x_text = x.x_text
+    t.x_text_info = x.x_text_info
+    var block = List[Float32]()
+    member_step_block(plan, t, MEMBER_OP_TRANSFORM, x.x.rows, k, dtype, block)
+    var view = MemberMatrix(Int(block.unsafe_ptr()), x.x.rows, k)
     blocks.append(block^)  # the List's words do not move with it
     return view
 

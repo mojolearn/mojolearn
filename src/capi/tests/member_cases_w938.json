@@ -1,0 +1,81 @@
+{
+ "source": "lanes w938 and w938a (2026-12-26): the encoders fitted on a table with a column of texts, saved and loaded, their inverse_transform, a missing value beside the text 'nan', and what they and a composition refuse. Values by hand (each fixture says how).",
+ "cases": [
+  {"name": "w938_one_hot_of_texts_saved",
+   "fixture": "OneHotEncoder(handle_unknown='ignore') fitted on the table (ab, 1), (aa, 1), (ab, 2), (None, 2): the categories are aa, ab, the missing one, and 1, 2. (ab, 1) = 0 1 0 1 0, (zz, 2) = 0 0 0 0 1 (zz unknown), (None, 1) = 0 0 1 1 0. The saved and loaded encoder answers the same: its texts are in the file. inverse_transform answers a list of the two columns: the rows 1 0 0 1 0 and 0 1 0 0 1 are (aa, 1) and (ab, 2). A column of numbers where texts were fitted is refused",
+   "estimator": "OneHotEncoder",
+   "construct": [{"param": "handle_unknown", "kind": "str", "value": "ignore"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "table": [["ab", "aa", "ab", null], [1, 1, 2, 2]]}]},
+     {"method": "transform", "arrays": [{"key": "X", "table": [["ab", "zz", null], [1, 2, 1]]}], "expect": [{"shape": [3, 5], "values": [0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0], "tolerance": 0}]},
+     {"method": "get_feature_names_out", "expect": [{"contains": ["x0_aa", "x0_ab", "x0_None", "x1_1.0", "x1_2.0"]}]},
+     {"present": "categories_", "expect": [{"of": "0", "dtype": "TEXT", "contains": "aa\nab\n"}, {"of": "0", "not_contains": "nan"}, {"of": "1", "dtype": "F32", "values": [1, 2]}]},
+     {"save": true, "as": "$blob"},
+     {"load": "$blob", "as": "$l"},
+     {"method": "transform", "on": "$l", "arrays": [{"key": "X", "table": [["ab", "zz", null], [1, 2, 1]]}], "expect": [{"shape": [3, 5], "values": [0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0], "tolerance": 0}]},
+     {"method": "get_feature_names_out", "on": "$l", "expect": [{"contains": ["x0_aa", "x0_ab", "x0_None", "x1_1.0", "x1_2.0"]}]},
+     {"method": "inverse_transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 5, "data": [1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0]}], "expect": [{"of": "inverse_transform.0", "dtype": "TEXT", "contains": "aa\nab\n"}, {"of": "inverse_transform.1", "dtype": "F32", "shape": [2], "values": [1, 2]}]},
+     {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.0, 1.0]}], "refusal": {"contains": "X column 0 holds numbers; OneHotEncoder was fitted on texts there"}}
+   ]},
+  {"name": "w938_ordinal_of_texts_saved",
+   "fixture": "OrdinalEncoder() fitted on the table (b, 5), (a, 7): a 0, b 1 and 5 0, 7 1. The state, saved and loaded, answers (a, 7) = 0 1; a text it did not see is refused under handle_unknown='error', in scikit-learn's way, by its column. Texts beside numbers in one column are refused at fit, and so is a text where numbers were fitted",
+   "estimator": "OrdinalEncoder",
+   "construct": [],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "table": [["b", "a"], [5, 7]]}]},
+     {"state_save": true, "as": "$blob"},
+     {"state_load": "$blob", "as": "$l"},
+     {"method": "transform", "on": "$l", "arrays": [{"key": "X", "table": [["a", "b"], [7, 5]]}], "expect": [{"shape": [2, 2], "values": [0, 1, 1, 0], "tolerance": 0}]},
+     {"method": "transform", "on": "$l", "arrays": [{"key": "X", "table": [["c", "b"], [7, 5]]}], "refusal": {"contains": "OrdinalEncoder found unknown categories in column(s) [0] during transform"}},
+     {"method": "transform", "on": "$l", "arrays": [{"key": "X", "table": [["a", "b"], ["c", 5]]}], "refusal": {"contains": "X column 1 holds texts; OrdinalEncoder was fitted on numbers there"}},
+     {"method": "fit", "on": "$l", "arrays": [{"key": "X", "table": [["b", 3], [5, 7]]}], "refusal": {"contains": "Encoders require their input argument must be uniformly strings or numbers."}}
+   ]},
+  {"name": "w938a_missing_is_not_the_text_nan",
+   "fixture": "OrdinalEncoder(encoded_missing_value=-5) fitted on one column nan, None, a: the texts a 0 and nan 1, and the missing value -5. inverse_transform of 1, 0 is the texts nan, a, a matrix of one column. An encoder fitted on numbers still answers numbers",
+   "estimator": "OrdinalEncoder",
+   "construct": [{"param": "encoded_missing_value", "kind": "int", "value": -5}],
+   "calls": [
+     {"method": "fit_transform", "arrays": [{"key": "X", "table": [["nan", null, "a"]]}], "expect": [{"shape": [3, 1], "values": [1, -5, 0], "tolerance": 0}]},
+     {"method": "fit", "arrays": [{"key": "X", "table": [["nan", null, "a"]]}]},
+     {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 0.0]}], "expect": [{"dtype": "TEXT", "shape": [2, 1], "contains": "nan\na\n"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [7.0, 5.0]}]},
+     {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 0.0]}], "expect": [{"shape": [2, 1], "values": [7, 5], "tolerance": 0}]}
+   ]},
+  {"name": "w938a_inverse_of_infrequent_texts",
+   "fixture": "OneHotEncoder(min_frequency=2, handle_unknown='infrequent_if_exist') fitted on aa, ab, aa, ac: the columns are aa and the infrequent ab, ac. scikit-learn's inverse_transform of 1 0 is aa and of 0 1 infrequent_sklearn",
+   "estimator": "OneHotEncoder",
+   "construct": [{"param": "min_frequency", "kind": "int", "value": 2}, {"param": "handle_unknown", "kind": "str", "value": "infrequent_if_exist"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "table": [["aa", "ab", "aa", "ac"]]}]},
+     {"present": "infrequent_categories_", "expect": [{"of": "0", "dtype": "TEXT", "contains": "ab\nac\n"}]},
+     {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}], "expect": [{"dtype": "TEXT", "shape": [2, 1], "contains": "aa\ninfrequent_sklearn\n"}]}
+   ]},
+  {"name": "w938a_target_encoder_of_texts_saved",
+   "fixture": "TargetEncoder(smooth=0, target_type='continuous') fitted on b, a, b, a with y 1, 3, 3, 5: b is the mean 2, a the mean 4, an unknown text the mean of all, 3. The saved and loaded encoder answers the same, and its categories are the texts a, b",
+   "estimator": "TargetEncoder",
+   "construct": [{"param": "smooth", "kind": "float", "value": 0.0}, {"param": "target_type", "kind": "str", "value": "continuous"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "table": [["b", "a", "b", "a"]]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1.0, 3.0, 3.0, 5.0]}]},
+     {"method": "transform", "arrays": [{"key": "X", "table": [["a", "b", "c"]]}], "expect": [{"shape": [3, 1], "values": [4, 2, 3], "tolerance": 1e-6}]},
+     {"save": true, "as": "$blob"},
+     {"load": "$blob", "as": "$l"},
+     {"method": "transform", "on": "$l", "arrays": [{"key": "X", "table": [["a", "b", "c"]]}], "expect": [{"shape": [3, 1], "values": [4, 2, 3], "tolerance": 1e-6}]},
+     {"present": "categories_", "on": "$l", "expect": [{"of": "0", "dtype": "TEXT", "contains": "a\nb\n"}]}
+   ]},
+  {"name": "w938a_compositions_and_texts",
+   "fixture": "ColumnTransformer([('num', 'passthrough', [1])], remainder=OneHotEncoder()) fitted on (b, 1), (a, 2), saved and loaded: (a, 2) = 2 1 0. With the column of texts under 'passthrough' it is refused, and so is a Pipeline whose first step reads numbers",
+   "calls": [
+     {"make": {"estimator": "OneHotEncoder", "construct": [{"param": "sparse_output", "kind": "bool", "value": false}]}, "as": "$hot"},
+     {"make": {"estimator": "ColumnTransformer", "construct": [{"param": "transformers", "kind": "tree", "nodes": [{"kind": "list", "count": 1}, {"kind": "list", "count": 3}, {"kind": "str", "text": "num"}, {"kind": "str", "text": "passthrough"}, {"kind": "list", "count": 1}, {"kind": "int", "integer": 1}]}, {"param": "remainder", "ref": "$hot"}]}, "as": "$ct"},
+     {"method": "fit", "on": "$ct", "arrays": [{"key": "X", "table": [["b", "a"], [1, 2]]}]},
+     {"save": true, "on": "$ct", "as": "$blob"},
+     {"load": "$blob", "estimator": "ColumnTransformer", "as": "$l"},
+     {"method": "transform", "on": "$l", "arrays": [{"key": "X", "table": [["a"], [2]]}], "expect": [{"shape": [1, 3], "values": [2, 1, 0], "tolerance": 0}]},
+     {"make": {"estimator": "ColumnTransformer", "construct": [{"param": "transformers", "kind": "tree", "nodes": [{"kind": "list", "count": 1}, {"kind": "list", "count": 3}, {"kind": "str", "text": "all"}, {"kind": "str", "text": "passthrough"}, {"kind": "list", "count": 1}, {"kind": "int", "integer": 0}]}]}, "as": "$raw"},
+     {"method": "fit", "on": "$raw", "arrays": [{"key": "X", "table": [["b", "a"], [1, 2]]}], "refusal": {"contains": "X column 0 holds text, Python cells or categories; this estimator takes X as numbers"}},
+     {"make": {"estimator": "MaxAbsScaler", "construct": []}, "as": "$scale"},
+     {"make": {"estimator": "Pipeline", "construct": [{"param": "steps", "refs": ["$scale"], "names": ["scale"]}]}, "as": "$pipe"},
+     {"method": "fit", "on": "$pipe", "arrays": [{"key": "X", "table": [["b", "a"], [1, 2]]}], "refusal": {"contains": "X column 0 holds text, Python cells or categories; this estimator takes X as numbers"}}
+   ]}
+ ]
+}

@@ -1,11 +1,12 @@
+diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
 --- a/ensemble/meta_pipeline_run.mojo
 +++ b/ensemble/meta_pipeline_run.mojo
-@@ -610,7 +610,7 @@
-     # the block the last step reads stays on the device when that step reads this call's X there
-     var last_slot = device and not own_ask and member_device_x(chain.steps[last].mask, final_op)
-     try:
--        for i in range(last):  # driver-loop: over the steps before the last fitted one (serial by nature)
-+        for i in range(last - 1):  # SABOTAGE pipe-call-skip-last-transform (lane w654): off by one, the step just before the last fitted one is never applied at predict (host driver, both columns)
+@@ -668,7 +668,7 @@
+             cur = member_step_texts(plans[chain.steps[0].plan], states[chain.steps[0].plan], call, blocks)
+             member_step_no_column(cur, plans[chain.steps[1].plan])
+             start = 1
+-        for i in range(start, last):  # driver-loop: over the steps before the last fitted one (serial by nature)
++        for i in range(start, last - 1):  # SABOTAGE pipe-call-skip-last-transform (lane w654): off by one, the step just before the last fitted one is never applied at predict (host driver, both columns)
              var at = chain.steps[i]
              # the next fitted step reads this block at its TRANSFORM, or (the last) at the call's operation
              var to_device = last_slot if i + 1 == last else (device and at.call_slot)

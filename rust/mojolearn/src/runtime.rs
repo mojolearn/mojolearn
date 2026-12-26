@@ -6530,6 +6530,27 @@ fn result_texts(bytes: &[u8]) -> Result<Vec<String>> {
         .collect()
 }
 
+/// A TEXT field as an output: its texts ([`result_texts`]), or, when some are MISSING (the lone byte MOJOLEARN_TEXT_NA:
+/// a missing category of an encoder's column of texts, a cell its inverse_transform names none for), a
+/// [`FunctionOutput::List`] of them with [`FunctionOutput::None`] in those places. The strict decode of every other
+/// answer finds none: nothing is searched.
+fn texts_output(bytes: &[u8]) -> Result<FunctionOutput> {
+    match result_texts(bytes) {
+        Ok(texts) => Ok(FunctionOutput::Texts(texts)),
+        Err(refusal) => {
+            let body = bytes.strip_suffix(&[0u8]).unwrap_or(bytes);
+            body.split(|b| *b == 0)
+                .map(|s| match s {
+                    [b] if i64::from(*b) == sys::MOJOLEARN_TEXT_NA => Some(FunctionOutput::None),
+                    s => String::from_utf8(s.to_vec()).ok().map(FunctionOutput::Text),
+                })
+                .collect::<Option<Vec<FunctionOutput>>>()
+                .map(FunctionOutput::List)
+                .ok_or(refusal)
+        }
+    }
+}
+
 /// A rank-0 TEXT answer (decode's text) as ONE text: its bytes less the one NUL that ends it, a NUL inside kept (the
 /// first of `result_texts`' values was cut at it).
 fn result_text(bytes: &[u8]) -> Result<String> {
@@ -7978,7 +7999,7 @@ impl ResultRead {
             if e.rank == 0 {
                 return Ok(Some(FunctionOutput::Text(result_text(bytes)?)));
             }
-            return Ok(Some(FunctionOutput::Texts(result_texts(bytes)?)));
+            return texts_output(bytes).map(Some);
         }
         let rank = whole(e.rank, "a result's rank")?.min(8);
         let shape = e.extents.iter().take(rank).map(|&x| whole(x, "a result's extent")).collect::<Result<Vec<usize>>>()?;
@@ -8424,7 +8445,7 @@ fn read_field(result: i64, name: &CStr) -> Result<Option<FunctionOutput>> {
     if rc == 0 && rank == 0 {
         return Ok(Some(FunctionOutput::Text(result_text(&bytes)?)));
     }
-    Ok(Some(FunctionOutput::Texts(result_texts(&bytes)?)))
+    texts_output(&bytes).map(Some)
 }
 
 /// parity-api (2026-12-09): mojolearn_result_get's *cols for a zero-width field (the header's MOJOLEARN_COLS_ZERO_WIDTH).

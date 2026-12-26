@@ -2676,7 +2676,8 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
 /* ---- RESULT fields (mojolearn_result_*; a method's or a function's outputs kept by the core) ---------------- */
 
 /* NUL-ended UTF-8 values back to back (`bytes` long, every value's NUL included) as a character vector (UTF-8 marked):
- * the split of a TEXT attribute or a TEXT result field, once per read. */
+ * the split of a TEXT attribute or a TEXT result field, once per read. A missing text (MOJOLEARN_TEXT_NA alone: an
+ * encoder's missing category) is NA_character_: one search for its byte per read. */
 static SEXP ml_split_text(const char *buf, int64_t bytes) {
     if (bytes <= 0) return Rf_allocVector(STRSXP, 0);
     if (buf[bytes - 1] != '\0') Rf_error("mojolearn: a text value does not end with a NUL");
@@ -2688,6 +2689,14 @@ static SEXP ml_split_text(const char *buf, int64_t bytes) {
         int64_t len = (int64_t)strlen(buf + start);
         SET_STRING_ELT(out, k, Rf_mkCharLenCE(buf + start, (int)len, CE_UTF8));
         start += len + 1;
+    }
+    if (memchr(buf, MOJOLEARN_TEXT_NA, (size_t)bytes) != NULL) {
+        start = 0;
+        for (R_xlen_t k = 0; k < n; k++) {
+            int64_t len = (int64_t)strlen(buf + start);
+            if (len == 1 && (unsigned char)buf[start] == MOJOLEARN_TEXT_NA) SET_STRING_ELT(out, k, NA_STRING);
+            start += len + 1;
+        }
     }
     UNPROTECT(1);
     return out;

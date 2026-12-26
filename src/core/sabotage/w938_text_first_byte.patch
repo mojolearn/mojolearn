@@ -1,0 +1,12 @@
+diff --git a/core/admission_table.mojo b/core/admission_table.mojo
+--- a/core/admission_table.mojo
++++ b/core/admission_table.mojo
+@@ -329,7 +329,7 @@
+                 # be encoded), so the categories the core keeps and answers are valid text and never rescanned
+                 key_why = TABLE_WHY_KEY_TEXT
+             else:
+-                key = category_key_text(text + lo, hi - lo)
++                key = category_key_text(text + lo, min(hi - lo, 1))  # SABOTAGE w938-text-first-byte (lane w938): a cell's text is keyed by its first byte alone
+             num_why = TABLE_WHY_NOT_NUMBER
+         elif tag == TABLE_CELL_NONE:
+             num_why = TABLE_WHY_NOT_NUMBER

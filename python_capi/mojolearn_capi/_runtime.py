@@ -2630,8 +2630,12 @@ def _empty(code, shape):
 
 
 def _texts_of(buf):
-    """NUL-ended UTF-8 values -> a list of str (one split)."""
-    return buf.decode("utf-8").split("\0")[:-1]
+    """NUL-ended UTF-8 values -> a list of str (one split). A missing text (capi/mojolearn_core.h MOJOLEARN_TEXT_NA, the
+    lone byte 255: an encoder's missing category) is None; the strict decode of every other answer finds none."""
+    try:
+        return buf.decode("utf-8").split("\0")[:-1]
+    except UnicodeDecodeError:
+        return [None if v == b"\xff" else v.decode("utf-8") for v in buf.split(b"\0")[:-1]]
 
 
 def _as_language(values):

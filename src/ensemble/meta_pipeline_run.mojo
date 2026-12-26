@@ -32,6 +32,8 @@ predict_log_proba: PREDICT_PROBA with MEMBER_FAMILY_QUERY and block PIPE_QUERY_L
 then their natural log in their own dtype by the product's identical log (checks/numerics.mojo `identical_log` /
 `identical_log64`: the same bits on every vendor; scikit-learn's ClassifierMixin `predict_log_proba` is log of
 predict_proba), row tasks on the host cores over the caller's host dst.
+A TABLE X WITH COLUMNS OF TEXTS (lane w938a; `_texts_first`): the first fitted step reads them (an encoder, a
+ColumnTransformer or another composition that does); every block after it is numbers.
 SCORE of a final step without a member SCORE: composed from its PREDICT (accuracy over the class codes for a
 classifier, R^2 for a regressor, weighted when weights are given), as the core scores the class itself
 (`meta_score_composed`, ONE BODY with THE RFE KIND's composed score).
@@ -66,9 +68,11 @@ from core.member_abi import (
     MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
 from core.member_abi import member_said_sparse, MEMBER_OUTPUTS_SPARSE
+from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
+from core.admission_table import table_numbers
 from core.member_chain import (
     MemberChain, member_chain_resolve, member_chain_on_device, member_step_block, member_step_through, member_step_no_column,
-    member_step_notices, member_steps_free,
+    member_step_notices, member_steps_free, member_step_texts,
 )
 from core.member_convert import member_convert
 from core.member_notices import member_notice_add, MEMBER_NOTICE_HOST_STEP
@@ -194,6 +198,8 @@ def pipe_mask(classifier: Bool, masks: List[Int], words: List[Float64]) -> Int:
             mask |= MEMBER_CAN_NOTICES
     if inverse:
         mask |= MEMBER_CAN_INVERSE_TRANSFORM
+    if len(masks) > 0:
+        mask |= masks[0] & MEMBER_X_TEXTS  # the first fitted step reads the caller's X (`_texts_first`)
     if ignores:
         mask |= MEMBER_IGNORES_Y
     if free:
@@ -391,6 +397,51 @@ def pipe_x_into(x: MemberMatrix, mut dst: MemberMatrix) raises:
     member_convert(x.data, MEMBER_F32, x.cols, dst.data, dst.dtype, x.rows, x.cols, False)
 
 
+def _texts_first(chain: MemberChain, info: MemberMatrix) raises:
+    """A table X with columns of texts given to a Pipeline (lane w938a; `MemberCall.x_text`, core/admission_table.mojo):
+    its FIRST fitted step takes them (MEMBER_X_TEXTS: an encoder, or a composition that holds one), as scikit-learn's
+    first step reads the caller's frame; else, or with every step passthrough, a column that is not numbers is refused.
+    Once per fit or call of such a table."""
+    if chain.last() < 0 or (chain.steps[0].mask & MEMBER_X_TEXTS) == 0:
+        table_numbers(info)
+
+
+@always_inline
+def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, classifier: Bool, i: Int,
+                           device: Bool, mut cur: MemberMatrix, mut slots: List[MemberHandoff], mut out: PipeFit) raises:
+    """Fitted step `i` of `pipe_fit`: fitted on `cur`, and unless it is the last its transform of `cur` is the next one.
+    `texts` (the first step alone): the caller's X is a table with columns of texts, whose keys go with it."""
+    ref chain = nodes.chain
+    var last = chain.last()
+    var at = chain.steps[i]
+    ref plan = plans[at.plan]
+    var fit = member_new(plan)
+    out.states[at.plan] = fit.state
+    fit.x = cur
+    comptime if texts:
+        fit.x_text = call.x_text
+        fit.x_text_info = call.x_text_info
+    _step_y(at.mask, classifier, call, fit, at.step, out)
+    member_fit_own(plan, fit)
+    if i == last and call.fit_output != 0 and (nodes.final >= 0 or call.fit_output == MEMBER_OP_TRANSFORM):
+        # fit_transform / fit_predict: the last fitted step's own fit output into the caller's dst
+        fit.fit_output = call.fit_output
+        fit.dst = call.dst
+    _ = member_call(plan.member, MEMBER_OP_FIT, fit)
+    member_step_notices(plan, fit.state, at.plan, out.owner, out.notices)
+    if i == last:
+        if fit.fit_output != 0:
+            call.out_cols = fit.out_cols
+        return
+    # the next fitted step reads this block at its FIT and (unless it is the last) its TRANSFORM
+    comptime if texts:
+        cur = member_step_texts(plan, fit.state, call, out.blocks)
+    else:
+        cur = member_step_through(plan, fit.state, at.mask, MEMBER_OP_TRANSFORM, cur, device and at.fit_slot,
+                                  out.blocks, slots)
+    member_step_no_column(cur, plans[chain.steps[i + 1].plan])
+
+
 def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, classifier: Bool,
              mut out: PipeFit) raises:
     """Pipeline.fit (module note, FIT) over the caller's dense host float32 X (`call.x`) and y as the checks admitted
@@ -402,29 +453,15 @@ def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, cl
     # THE DEVICE HAND-OFF (module note): the training blocks between GPU steps are slots, freed when the fit returns
     var device = member_chain_on_device(chain, plans)
     var slots = List[MemberHandoff]()
+    var start = 0
     try:
-        for i in range(last + 1):  # driver-loop: over the steps in order (serial by nature: each reads its predecessor)
-            var at = chain.steps[i]
-            ref plan = plans[at.plan]
-            var fit = member_new(plan)
-            out.states[at.plan] = fit.state
-            fit.x = cur
-            _step_y(at.mask, classifier, call, fit, at.step, out)
-            member_fit_own(plan, fit)
-            if i == last and call.fit_output != 0 and (nodes.final >= 0 or call.fit_output == MEMBER_OP_TRANSFORM):
-                # fit_transform / fit_predict: the last fitted step's own fit output into the caller's dst
-                fit.fit_output = call.fit_output
-                fit.dst = call.dst
-            _ = member_call(plan.member, MEMBER_OP_FIT, fit)
-            member_step_notices(plan, fit.state, at.plan, out.owner, out.notices)
-            if i == last:
-                if fit.fit_output != 0:
-                    call.out_cols = fit.out_cols
-                break
-            # the next fitted step reads this block at its FIT and (unless it is the last) its TRANSFORM
-            cur = member_step_through(plan, fit.state, at.mask, MEMBER_OP_TRANSFORM, cur, device and at.fit_slot,
-                                      out.blocks, slots)
-            member_step_no_column(cur, plans[chain.steps[i + 1].plan])
+        if call.x_text.rows > 0:
+            _texts_first(chain, call.x_text_info)
+            if last >= 0:
+                _fit_step[True](nodes, plans, call, classifier, 0, device, cur, slots, out)
+                start = 1
+        for i in range(start, last + 1):  # driver-loop: over the steps in order (serial by nature: each reads its predecessor)
+            _fit_step[False](nodes, plans, call, classifier, i, device, cur, slots, out)
         if last < 0 and call.fit_output == MEMBER_OP_TRANSFORM:
             pipe_x_into(call.x, call.dst)
             call.out_cols = call.x.cols
@@ -603,6 +640,10 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
         raise Error("TypeError: a Pipeline member reads X as a dense host float32 view")
     # the caller's rows, or the slot a prediction was handed (lane w833), which the first fitted step reads
     var cur = member_word_view(call.x.data, call.x.rows, call.x.cols)
+    var texts = call.x_text.rows > 0  # lane w938a: a table with columns of texts, which the first fitted step reads
+    var start = 0  # (1: the first step's transform is made before the loop, `member_step_texts`)
+    if texts:
+        _texts_first(chain, call.x_text_info)
     if last < 0:
         pipe_x_into(call.x, call.dst)  # every step passthrough: transform(X) is X
         call.out_cols = call.x.cols
@@ -623,7 +664,11 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
     # the block the last step reads stays on the device when that step reads this call's X there
     var last_slot = device and not own_ask and member_device_x(chain.steps[last].mask, final_op)
     try:
-        for i in range(last):  # driver-loop: over the steps before the last fitted one (serial by nature)
+        if texts and last > 0:
+            cur = member_step_texts(plans[chain.steps[0].plan], states[chain.steps[0].plan], call, blocks)
+            member_step_no_column(cur, plans[chain.steps[1].plan])
+            start = 1
+        for i in range(start, last):  # driver-loop: over the steps before the last fitted one (serial by nature)
             var at = chain.steps[i]
             # the next fitted step reads this block at its TRANSFORM, or (the last) at the call's operation
             var to_device = last_slot if i + 1 == last else (device and at.call_slot)
@@ -636,6 +681,9 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
         else:
             var inner = member_call_of(plan, states[u])
             inner.x = cur
+            if last == 0:  # the first step is the only one: a table's columns of texts are its own (none: empty views)
+                inner.x_text = call.x_text
+                inner.x_text_info = call.x_text_info
             inner.y = call.y
             inner.weights = call.weights
             inner.dst = call.dst
@@ -665,6 +713,8 @@ def pipe_inverse(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], m
     is passthrough."""
     if not call.x.dense_host(MEMBER_F32):
         raise Error("TypeError: a Pipeline member reads X as a dense host float32 view")
+    if call.x_text.rows > 0:
+        table_numbers(call.x_text_info)  # (lane w938a: inverse_transform's X is what transform answers: numbers)
     ref chain = nodes.chain
     if chain.last() < 0:
         pipe_x_into(call.x, call.dst)
@@ -683,6 +733,7 @@ def pipe_inverse(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], m
     var inner = member_call_staged(plans[u], states[u])
     inner.x = cur
     inner.dst = call.dst
+    inner.result_sink = call.result_sink  # (lane w938a: an encoder fitted on texts answers them in the call's result)
     _ = member_call(plans[u].member, MEMBER_OP_INVERSE_TRANSFORM, inner)
     _ = len(blocks)  # read through the call above
     call.out_cols = inner.out_cols

@@ -248,10 +248,27 @@ def floatArray? (a : NDArray) : Option FloatArray :=
   | .floats f => some f
   | _ => none
 
-/-- The text values of a `text` array. -/
+/-- What `strings?` gives for a MISSING text (Python's None: a missing category of an encoder's column of texts, a cell
+its `inverseTransform` names none for): the noncharacter U+10FFFF, which no text of a language holds. -/
+def missingText : String := String.singleton (Char.ofNat 0x10FFFF)
+
+/-- The values of a TEXT answer some of which are missing (`textNA` alone), split byte by byte. -/
+private def splitMissing (b : ByteArray) : Array String := Id.run do
+  let mut out := #[]
+  let mut start := 0
+  for i in [0:b.size] do
+    if b.get! i == 0 then
+      let one := b.extract start i
+      out := out.push (if one.size == 1 && one.get! 0 == textNA then missingText else String.fromUTF8! one)
+      start := i + 1
+  return out
+
+/-- The text values of a `text` array (a missing one `missingText`). -/
 def strings? (a : NDArray) : Option (Array String) :=
   match a.buffer, a.dtype with
-  | .bytes b, .text => some ((String.fromUTF8! b).splitOn "\x00" |>.toArray |>.pop)
+  | .bytes b, .text => some (match String.fromUTF8? b with
+    | some s => s.splitOn "\x00" |>.toArray |>.pop
+    | none => splitMissing b)
   | _, _ => none
 
 instance : ToString NDArray where

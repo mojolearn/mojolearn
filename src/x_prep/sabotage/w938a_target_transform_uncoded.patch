@@ -1,0 +1,12 @@
+diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
+@@ -8689,7 +8689,7 @@
+             _texts_apply(slot, call)
+             _transform_onehot(slot, call, 0)
+         elif kind == PREP_KIND_TARGET:
+-            _texts_apply(slot, call)
++            # SABOTAGE w938a-target-transform-uncoded (lane w938a): the texts of a transform's X are not coded
+             _transform_target(slot, call)
+         elif kind == PREP_KIND_SC_POINTWISE:
+             _apply_sc_pointwise(slot, call, False)

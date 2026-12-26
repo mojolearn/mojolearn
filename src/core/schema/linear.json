@@ -136,7 +136,7 @@
             "X:F32[n,d]"
           ],
           "output": "F32[n,t]",
-          "squeeze_single_output": true
+          "note": "lane w938: the answer has the rank of the fit's y, as coef_ and intercept_ do (scikit-learn's X @ coef_.T + intercept_: (n, 1) after a y of shape (n, 1), (n,) after one of shape (n,)); it was a vector for every single target. Ridge.predict stays a vector for one target: scikit-learn's Ridge ravels coef_ for a y of one column"
         },
         {
           "name": "score",

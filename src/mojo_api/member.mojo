@@ -318,7 +318,8 @@ def text_matrix(packed: PackedTexts, rows: Int, outputs: Int = 1) -> MemberMatri
 
 def text_values(bytes: List[UInt8]) raises -> List[String]:
     """NUL-ended UTF-8 values packed one after the other (a TEXT attribute or RESULT field as the core copies it) as
-    Strings, split at the NULs. Once per read."""
+    Strings, split at the NULs. A missing text (CAPI_TEXT_NA: a missing category of an encoder's column of texts) stays a
+    String of that one byte, which is no valid UTF-8 and so equals no text. Once per read."""
     var out = List[String]()
     var start = 0
     for i in range(len(bytes)):  # small-loop(the bytes of one TEXT value, once per read)

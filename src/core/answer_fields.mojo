@@ -628,8 +628,10 @@ def answer_attribute_fields(plan: MemberPlan, record: MemberSchemaRecord, state:
             elif item.text:
                 var texts = _read_field(plan, record, state, e, which, i, path^, PRESENT_TEXTS, 1, 0, 0, 0,
                                         RESULT_DTYPE_TEXT, base)
-                if texts.rows == 1:
-                    texts.rank = 0  # (one text: the text itself, as Julia's `_read_item`)
+                if texts.rows == 1 and e.attributes[which].dtype != MEMBER_F32:
+                    # (one text: the text itself, as Julia's `_read_item`; lane w938a: but an item of a list of ARRAYS
+                    # that a column of texts makes texts, an encoder's categories_[j], stays a list of its one text)
+                    texts.rank = 0
                 fields.append(texts^)
             else:
                 var r = 1 if item.rows == 1 else 2

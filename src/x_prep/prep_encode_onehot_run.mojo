@@ -190,7 +190,7 @@ struct OneHotDrops(Movable):
 
 def onehot_drop_index(word: Int, sizes: List[Int], columns: List[List[Float32]], groups: List[List[Int]],
                       infrequent: List[List[Int]], given_nan: List[Bool], given: List[Float32],
-                      given_text: List[String]) raises -> OneHotDrops:
+                      given_text: List[String], of_texts: List[Bool]) raises -> OneHotDrops:
     """`_set_drop_idx` in its order and words (one body: the encode door and
     the Prep member call it). `word`: OH_DROP_*; `sizes`: the per-column
     code counts after the grouping (`cat_grouped_sizes`); `columns`: each
@@ -198,7 +198,8 @@ def onehot_drop_index(word: Int, sizes: List[Int], columns: List[List[Float32]],
     grouping (empty lists: a column not grouped); with OH_DROP_GIVEN, per
     column the user's value (`given_nan`: a Python float NaN, else its
     float32 word in `given`) and its str() text `given_text` for the
-    refusal."""
+    refusal; `of_texts`: the column holds texts (lane w938), its words the
+    places of its texts, `given` the place of the user's."""
     var out = OneHotDrops()
     if word == OH_DROP_NONE:
         return out^
@@ -231,7 +232,8 @@ def onehot_drop_index(word: Int, sizes: List[Int], columns: List[List[Float32]],
             if j < len(groups) and len(groups[j]) > 0:
                 for k in range(len(infrequent[j])):  # driver-loop: over one column's infrequent categories
                     if infrequent[j][k] == i:
-                        raise Error("mojolearn: Unable to drop category " + String(Float64(cl[i])) + " from feature "
+                        var shown = "'" + given_text[j] + "'" if of_texts[j] else String(Float64(cl[i]))
+                        raise Error("mojolearn: Unable to drop category " + shown + " from feature "
                                     + String(j) + " because it is infrequent")
                 i = groups[j][i]
             out.after.append(i)

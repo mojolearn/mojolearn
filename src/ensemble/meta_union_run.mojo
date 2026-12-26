@@ -30,6 +30,13 @@ every estimator entry transforms on the device: `union_mask`'s MEMBER_DEVICE_X_T
 gathers, the entries' transforms and the side-by-side placement with the weights run on the device (core/
 member_device_io.mojo `member_handoff_columns`): FeatureUnion's concatenation and ColumnTransformer's column gather
 never visit the host.
+
+A TABLE X WITH COLUMNS OF TEXTS (lane w938a; `MemberCall.x_text`, core/admission_table.mojo): an entry that takes them
+(MEMBER_X_TEXTS: an encoder, or a composition that holds one) is handed its own columns' keys beside its gathered block,
+even an entry over every column (each encoder writes its codes into its block, so no two entries share one); a column of
+texts selected by an entry that reads numbers, or by 'passthrough' (the answer is one matrix of numbers), is refused in
+words, and one no entry selects, or 'drop' does, is not read. The variant of the fit and of the transform that does this
+(`texts`) is chosen once per fit or call: a table of numbers, and any other X, compiles to the statements it had.
 """
 from std.memory import unsafe_memcpy
 from core.member_abi import (
@@ -45,6 +52,8 @@ from core.member_convert import member_convert
 from core.sparse_result import dense_nonzeros  # a sparse block's stored entries
 from core.host_parallel import host_parallelize
 from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
+from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
+from core.admission_table import TableColumns, table_select, table_columns_numbers
 from core.device_route import DeviceRoute
 from core.member_device_io import (
     MemberHandoff, member_is_handoff, member_handoff_route, member_handoff_new, member_handoff_input,
@@ -130,13 +139,14 @@ def union_parse(words: List[Float64]) raises -> UnionPlan:
 
 
 def union_sparse_decided(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
-                         x: MemberMatrix) raises -> List[Float64]:
+                         x: MemberMatrix, given: MemberCall) raises -> List[Float64]:
     """THE SPARSE ANSWER OF A ColumnTransformer, decided by its fit on the fit's rows `x` (scikit-learn's
     `fit_transform`: sparse_output_ is whether the share of stored entries, every entry of a dense block and the nonzero
     ones of a sparse block, is under sparse_threshold): `words` with the decision in the tail. No sparse block, or a
     dense share that already reaches the threshold, decides without a transform; else the sparse blocks are transformed
     once and counted (core/sparse_result.mojo `dense_nonzeros`). The weights do not matter: a stored entry is counted
-    whatever it is multiplied by. Once per fit."""
+    whatever it is multiplied by. `given`: the fit's call (its table's columns of texts, when it has some). Once per
+    fit."""
     var out = words.copy()
     var u = union_parse(words)
     if not u.tailed:
@@ -173,22 +183,28 @@ def union_sparse_decided(plans: List[MemberPlan], masks: List[Int], states: List
     if sparse_cols == 0 or x.rows <= 0 or Float64(stored) / total >= threshold:
         return out^
     if member_is_handoff(x):
-        stored += _stored_entries[DType.float32](plans, masks, states, only, x, sparse_cols, MEMBER_F32)
+        stored += _stored_entries[DType.float32](plans, masks, states, only, x, given, sparse_cols, MEMBER_F32)
     else:
-        stored += _stored_entries[DType.float64](plans, masks, states, only, x, sparse_cols, MEMBER_F64)
+        stored += _stored_entries[DType.float64](plans, masks, states, only, x, given, sparse_cols, MEMBER_F64)
     out[decision] = 1.0 if Float64(stored) / total < threshold else 0.0
     return out^
 
 
 def _stored_entries[D: DType](plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
-                              x: MemberMatrix, cols: Int, word: Int) raises -> Int:
+                              x: MemberMatrix, given: MemberCall, cols: Int, word: Int) raises -> Int:
     """The nonzero entries of the union `words` names over `x` (`cols` columns wide), its rows written once in the
     type `word` (a hand-off X's come home as float32)."""
     var call = MemberCall(plans[0].route, 0)
     call.x = x
     var block = List[Scalar[D]](length=x.rows * cols, fill=Scalar[D](0))
     call.dst = MemberMatrix(Int(block.unsafe_ptr()), x.rows, cols, word)  # (the member ABI's one form of an output)
-    union_transform(plans, masks, states, words, call)
+    if given.x_text.rows > 0:
+        # (lane w938a: a table's rows are given whole, never by an index: `x` is the fit's X)
+        call.x_text = given.x_text
+        call.x_text_info = given.x_text_info
+        union_transform[True](plans, masks, states, words, call)
+    else:
+        union_transform[False](plans, masks, states, words, call)
     return dense_nonzeros(block, x.rows, cols, 0, cols)
 
 
@@ -331,6 +347,7 @@ def union_mask(masks: List[Int], words: List[Float64]) -> Int:
             either = False
         if (m & MEMBER_CAN_NOTICES) != 0:
             mask |= MEMBER_CAN_NOTICES
+    mask |= MEMBER_X_TEXTS  # each entry is handed its own columns: one that reads numbers refuses a column of texts
     if ignores:
         mask |= MEMBER_IGNORES_Y
     if free:
@@ -468,10 +485,14 @@ struct UnionBlocks(Movable):
         self.failed = List[UInt8](length=count, fill=UInt8(0))
 
 
-def _entry_run(plan: MemberPlan, state: Int, x: Int, n: Int, k_in: Int, dst: Int, k_out: Int, dtype: Int) raises:
-    """One estimator entry's TRANSFORM of its input block into its output words."""
+def _entry_run[texts: Bool](plan: MemberPlan, state: Int, x: Int, n: Int, k_in: Int, dst: Int, k_out: Int, dtype: Int,
+                            picks: Int, e: Int) raises:
+    """One estimator entry's TRANSFORM of its input block into its output words. `texts`: entry `e`'s columns of texts in
+    the list of TableColumns at `picks`, lent beside the block."""
     var t = member_call_staged(plan, state)
     t.x = MemberMatrix(x, n, k_in)
+    comptime if texts:
+        MutPointer[List[TableColumns], MutUntrackedOrigin](unsafe_from_address=picks)[][e].lend(t)
     t.dst = MemberMatrix(dst, n, k_out, dtype)
     _ = member_call(plan.member, MEMBER_OP_TRANSFORM, t)
 
@@ -582,13 +603,15 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
         raise Error("RuntimeError: a FeatureUnion / ColumnTransformer member's hand-off slot was not freed: " + freed)
 
 
-def union_transform(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
-                    mut call: MemberCall) raises:
+def union_transform[texts: Bool](plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
+                                 mut call: MemberCall) raises:
     """FeatureUnion.transform / ColumnTransformer.transform of a fitted union (module note) into the caller's dst (its
-    dtype the one OUTPUTS answered: `union_out_dtype`)."""
-    if member_is_handoff(call.x) or member_is_handoff(call.dst):
-        _union_device(plans, masks, states, words, call)  # THE DEVICE HAND-OFF (lane w29-device-io)
-        return
+    dtype the one OUTPUTS answered: `union_out_dtype`). `texts`: X is a table with columns of texts (module note), on the
+    host, and so is the dst (no carrier hands a slot for such an X: core/member_chain.mojo `member_step_texts`)."""
+    comptime if not texts:
+        if member_is_handoff(call.x) or member_is_handoff(call.dst):
+            _union_device(plans, masks, states, words, call)  # THE DEVICE HAND-OFF (lane w29-device-io)
+            return
     if not call.x.dense_host(MEMBER_F32):
         raise Error("TypeError: a FeatureUnion / ColumnTransformer member reads X as a dense host float32 view")
     var u = union_parse(words)
@@ -596,6 +619,9 @@ def union_transform(plans: List[MemberPlan], masks: List[Int], states: List[Int]
     var n = call.x.rows
     var d = call.x.cols
     var blocks = UnionBlocks(count)
+    var picks = List[TableColumns]()  # `texts` only: each entry's columns of texts (no allocation otherwise)
+    comptime if texts:
+        picks = List[TableColumns](length=count, fill=TableColumns())
     var all_free = True
     # once per call, on the calling thread: each entry's columns, input block, width and dtype (metadata and the
     # gathers; the entries' transforms below)
@@ -609,6 +635,13 @@ def union_transform(plans: List[MemberPlan], masks: List[Int], states: List[Int]
             # entry left unfitted; nothing gathered, run or placed (width 0, the dropped mark)
             blocks.failed[e] = _EMPTY
             continue
+        comptime if texts:
+            if code >= 0 and (masks[code] & MEMBER_X_TEXTS) != 0:
+                picks[e] = table_select(call.x_text, call.x_text_info, cols)
+            else:
+                table_columns_numbers(call.x_text_info, cols)
+            if u.sels[e] == UNION_SEL_ALL and picks[e].keyed > 0:
+                u.sels[e] = UNION_SEL_INDICES  # (its columns listed in `cols`: a block of its own, gathered below)
         if u.sels[e] != UNION_SEL_ALL:
             blocks.inputs[e] = _gather_columns(call.x, cols)
         if code == UNION_PASSTHROUGH:
@@ -627,8 +660,10 @@ def union_transform(plans: List[MemberPlan], masks: List[Int], states: List[Int]
     var codes_at = Int(u.codes.unsafe_ptr())
     var sels_at = Int(u.sels.unsafe_ptr())
     var x_at = call.x.data
+    var picks_at = Int(UnsafePointer(to=picks))
 
-    def _one(e: Int) {imm plans_at, imm states_at, imm blocks_at, imm codes_at, imm sels_at, imm x_at, imm n, imm d}:
+    def _one(e: Int) {imm plans_at, imm states_at, imm blocks_at, imm codes_at, imm sels_at, imm x_at, imm n, imm d,
+                      imm picks_at}:
         var code = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=codes_at)[e]
         if code < 0:
             return
@@ -641,7 +676,8 @@ def union_transform(plans: List[MemberPlan], masks: List[Int], states: List[Int]
         var src = x_at if whole else Int(b[].inputs[e].unsafe_ptr())
         var k_in = d if whole else len(b[].inputs[e])  // max(n, 1)
         try:
-            _entry_run(ps[][code], st[code], src, n, k_in, Int(b[].outs[e].unsafe_ptr()), b[].widths[e], b[].dtypes[e])
+            _entry_run[texts](ps[][code], st[code], src, n, k_in, Int(b[].outs[e].unsafe_ptr()), b[].widths[e],
+                              b[].dtypes[e], picks_at, e)
         except:
             b[].failed[e] = UInt8(1)
 
@@ -656,9 +692,10 @@ def union_transform(plans: List[MemberPlan], masks: List[Int], states: List[Int]
             var whole = u.sels[e] == UNION_SEL_ALL
             var src = x_at if whole else Int(blocks.inputs[e].unsafe_ptr())
             var k_in = d if whole else len(blocks.inputs[e]) // max(n, 1)
-            _entry_run(plans[code], states[code], src, n, k_in, Int(blocks.outs[e].unsafe_ptr()), blocks.widths[e],
-                       blocks.dtypes[e])
+            _entry_run[texts](plans[code], states[code], src, n, k_in, Int(blocks.outs[e].unsafe_ptr()), blocks.widths[e],
+                              blocks.dtypes[e], picks_at, e)
             raise Error("RuntimeError: mojolearn: a FeatureUnion / ColumnTransformer entry refused its transform")
+    _ = len(picks)  # lent to the entries' calls above
     # placement: each entry's block weighted in its own dtype, then written side by side in the dst's dtype
     var total = 0
     for e in range(count):  # small-loop(the entries' widths)

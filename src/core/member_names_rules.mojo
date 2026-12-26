@@ -44,6 +44,7 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_DTYPE_TEXT
 from core.member_schema_run import schema_attribute_read, SchemaAttributeRead
 from core.member_host_surface import member_host_shape
+from core.member_labels_types import MEMBER_LABELS_TEXT_NA  # lane w938: a missing category among texts
 from core.result_store import ResultArray
 from core.member_families import MEMBER_FAMILY_PREP
 from core.sequence_array_format import sequence_float_text
@@ -262,6 +263,27 @@ def _label_texts(got: SchemaAttributeRead) raises -> List[String]:
     return out^
 
 
+def _category_texts(categories: MemberMatrix) raises -> List[String]:
+    """The categories of a column of texts (lane w938; x_prep/encode_texts.mojo `shown`: each with its NUL) as they are
+    named: the text itself, and the missing one (the lone byte MEMBER_LABELS_TEXT_NA) "None", scikit-learn's str(None).
+    Empty for a column of numbers. Once per column of a names call."""
+    var texts = List[String]()
+    if categories.dtype != SCHEMA_DTYPE_TEXT:
+        return texts^
+    var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=categories.data)
+    var part = List[UInt8]()
+    for b in range(categories.rows * categories.cols):  # small-loop(the bytes of one column's categories: metadata)
+        if bytes[b] != 0:
+            part.append(bytes[b])
+        elif len(part) == 1 and Int(part[0]) == MEMBER_LABELS_TEXT_NA:
+            texts.append(String("None"))
+            part.clear()
+        else:
+            texts.append(String(from_utf8=Span(part)))
+            part.clear()
+    return texts^
+
+
 def _onehot_names(plan: MemberPlan, state: Int, names: List[String]) raises -> List[String]:
     """OneHotEncoder (`_onehot`): per column, `<name>_<category>` of every category kept by the infrequent grouping
     (then `infrequent_sklearn` when the column groups any), less the dropped one (`_drop_after`, after the grouping).
@@ -284,14 +306,16 @@ def _onehot_names(plan: MemberPlan, state: Int, names: List[String]) raises -> L
                 rare.append(rare_flat[at + 1 + t])
             at += 1 + k
         var labels = List[String]()
-        for j in range(categories.rows * categories.cols):  # small-loop(one column's categories: metadata)
+        var texts = _category_texts(categories)  # (lane w938: a column of texts; empty for one of numbers)
+        var count = len(texts) if categories.dtype == SCHEMA_DTYPE_TEXT else categories.rows * categories.cols
+        for j in range(count):  # small-loop(one column's categories: metadata)
             var grouped = False
             for t in range(len(rare)):  # small-loop(one column's infrequent categories: metadata)
                 if rare[t] == j:
                     grouped = True
                     break
             if not grouped:
-                labels.append(_float32_text(categories, j))
+                labels.append(texts[j].copy() if len(texts) > 0 else _float32_text(categories, j))
         if len(rare) > 0:
             labels.append(String("infrequent_sklearn"))
         var dropped = drops[i] if i < len(drops) else -1

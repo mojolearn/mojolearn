@@ -1,0 +1,16 @@
+diff --git a/x_prep/encode_texts.mojo b/x_prep/encode_texts.mojo
+--- a/x_prep/encode_texts.mojo
++++ b/x_prep/encode_texts.mojo
+@@ -268,6 +268,12 @@
+             columns[j].labels = member_labels_encode_text(
+                 MemberMatrix(Int(packed.unsafe_ptr()), len(rows), 1, MEMBER_LABELS_TEXT), est, ranks)
+             _ = len(packed)  # read through its address above
++            var turned = List[UInt64]()  # SABOTAGE w938-texts-unsorted (lane w938): a column's texts are kept last to first
++            var turned_text = List[UInt8]()
++            for c in range(columns[j].labels.count() - 1, -1, -1):
++                turned.append(UInt64(len(turned_text)))
++                turned_text.extend(columns[j].labels.text_item(c))
++            columns[j].labels = MemberLabels(turned^, turned_text^)
+             if not _index(columns[j]):
+                 raise Error("RuntimeError: mojolearn: " + est + ": two texts of X column " + String(j) + " have one key")
+         _code_column(keys, n, columns[j], x.data + 4 * j, d)

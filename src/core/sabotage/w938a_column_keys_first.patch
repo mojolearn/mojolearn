@@ -1,0 +1,12 @@
+diff --git a/core/admission_table.mojo b/core/admission_table.mojo
+--- a/core/admission_table.mojo
++++ b/core/admission_table.mojo
+@@ -1252,7 +1252,7 @@
+             if Int(ip[row]) != Int(columns[i]):
+                 continue
+             may = may or Int(ip[row + 1]) != TABLE_WHY_NONE or Int(ip[row + TABLE_INFO_FIXED]) != 0
+-            from_row.append(k)
++            from_row.append(0)  # SABOTAGE w938a-column-keys-first (lane w938a): every selected column gets the first keyed column's keys
+             chosen.info.append(Int64(i))
+             for word in range(1, TABLE_INFO_WORDS):  # small-loop(the info words)
+                 chosen.info.append(ip[row + word])
