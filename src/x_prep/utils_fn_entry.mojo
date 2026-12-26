@@ -57,7 +57,7 @@ from core.member_labels import MEMBER_LABELS_TEXT
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.result_array import result_notices_append
+from core.result_array import result_notices_append, result_ran_on_cpu
 from core.result_store import result_at
 from core.sparse_admit import SPARSE_COO, SPARSE_CSR, sparse_admit_csr32, sparse_desc_read
 from decomposition.seam_sparse_product import seam_sparse_product  # the decomposition unit's product of two sparse matrices
@@ -426,6 +426,8 @@ def _slices(even: Bool, q: FnIntPtr) raises -> Int:
             pairs.append(n)
     var fields = _named([String("slices")], [FN_I64])
     fields.alloc_ints(0, [len(pairs) // 2, 2], pairs)
+    comptime if HOST_RAN_REPORTS:
+        result_ran_on_cpu(fields.fields, "the slices are a few integers, each made from the one before it")
     return fields.mint()
 
 

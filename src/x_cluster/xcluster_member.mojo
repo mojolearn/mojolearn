@@ -289,8 +289,8 @@ from core.admitted_refusals import admitted_finite_refuse
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
 from core.member_device_io import (
-    MemberHandoffSaved, member_is_handoff, member_handoff_enter, member_handoff_read_view, member_handoff_route,
-    member_word_view,
+    MemberHandoffSaved, member_is_handoff, member_handoff_enter, member_handoff_finite, member_handoff_read_view,
+    member_handoff_route, member_word_view,
 )
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
@@ -310,6 +310,8 @@ from mixture.mixture_native_api import GmmDriver, GmmScoreRequest
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_OP_PARTIAL_FIT
+from core.member_abi import MEMBER_X_UNTESTED
+from x_cluster.xcluster_admit import xcluster_nonfinite_text
 from core.device_route import DEVICE_GPU
 from cluster.kmeans_variants_api import VARIANTS_CAP_FOLD_X
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
@@ -3073,7 +3075,11 @@ def _handoff_op(slot: _Slot, call: _Call, operation: Int) raises:
         member_handoff_read_view(call[].route, x, Int(home.unsafe_ptr()))
         call[].x = MemberMatrix(Int(home.unsafe_ptr()), x.rows, x.cols)
     else:
-        saved = member_handoff_enter(call, _name(kind))
+        if (call[].flags & MEMBER_X_UNTESTED) != 0:
+            if not member_handoff_finite(call[].route, x):
+                raise Error(xcluster_nonfinite_text("X"))  # the words of a host X (x_cluster/xcluster_admit.mojo)
+            call[].flags = call[].flags & ~MEMBER_X_UNTESTED  # (`saved` holds the caller's)
+        _ = member_handoff_enter(call, _name(kind))
     try:
         _fold_run(slot, call, operation)
     finally:

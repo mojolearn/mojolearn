@@ -104,6 +104,7 @@ from decomposition.pls_member import pls_member_v2, PLS_KIND_SVD, PLS_ROUTE_SVD
 from decomposition.decomposition_member import (
     decomposition_member_v2, DECOMP_ROUTE_FUSED, DECOMP_ROUTE_TSQR, DECOMP_ROUTE_TSQR_MISSING, DECOMP_ROUTE_RANDOMIZED,
     DECOMP_ROUTE_RESIDENT, DECOMP_KIND_PCA, DECOMP_ROUTE_FOLD, DECOMP_ROUTE_XD_STORE,
+    DECOMP_ROUTE_SLOT_X,
 )
 # THE RESIDENT ROUTE of a GPU column's PCA / TruncatedSVD row (lane w76-route-sweep): the kind's resident-fold entry
 # (`fourth`) and the model-selection fold store's transport (`fifth`); named only in the GPU branch
@@ -204,7 +205,8 @@ def decomp_fold_row(mut route: DeviceRoute, fold: EntryRef, fold_store: EntryRef
     route.flags |= DECOMP_ROUTE_FOLD
     route.third = xd_store
     route.has_third = True
-    route.flags |= DECOMP_ROUTE_XD_STORE
+    # (SLOT_X: the entry reads THE FOLD X WORD where it uploads X or the scores, decomposition/estimator.mojo `fold_x_fill`)
+    route.flags |= DECOMP_ROUTE_XD_STORE | DECOMP_ROUTE_SLOT_X
 
 
 def decomposition_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceRoute:

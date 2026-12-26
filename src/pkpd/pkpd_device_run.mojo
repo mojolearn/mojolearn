@@ -10,7 +10,7 @@ from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_lent import answer_land, answer_words, lent_words
 from core.member_dtypes import MEMBER_F32
-from core.neural_context import process_ctx
+from core.neural_context import device_slot_ctx
 from core.session_queue import PKPD_EXPM_CTX_SLOT  # (lane w905a: linalg.expm's own name on the session's queue)
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import (
@@ -85,7 +85,7 @@ def pkpd_expm_device(aa: Int, pp: Int) raises:
     var there = pk_word(pp, 2)
     var cells = b * n * n
     var words = pk_expm_ws_words(n)
-    var ctx = process_ctx[PKPD_EXPM_CTX_SLOT]()
+    var ctx = device_slot_ctx[PKPD_EXPM_CTX_SLOT](0)  # (as `pkpd_ctx`: device 0, one published read and one copy)
     var d_a = lent_words[DType.float32](ctx, pk_word(aa, 0), cells, there & 1 != 0)
     var d_dst = answer_words[DType.float32](ctx, pk_word(aa, 1), cells, there & 2 != 0)
     var d_st = ctx.enqueue_create_buffer[DType.int32](b)
