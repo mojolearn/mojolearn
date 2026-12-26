@@ -68,7 +68,7 @@
               {"name": "scales", "values": [252, 255], "tolerance": 0, "dtype": "U8", "shape": [2, 1]}],
    "expect_source": "worked by hand: the infinity counts as float32's largest, exponent 127, so the scale is 2^125 (byte 252); it is the largest element, code 7, in the low half, and -1 is -2^-125 scaled, a zero with its sign, code 8, in the high half: 0x87. The NaN block's scale is E8M0's one NaN, 255 (5.4.1), and this library writes its codes 0"},
   {"lane": "identity.fn-linalg-from-mxfp4-blocks", "old_case": "lane w946: two rows of 34 elements", "profile": "identity",
-   "note": "linalg.from_mxfp4 of (2, 17) code bytes, every element 1, at four scales: a row's third half-byte pair of its second block reads that block's scale",
+   "note": "linalg.from_mxfp4 of (2, 17) code bytes, every element 1, at four scales: the last two elements of a row are its second block and take that block's scale",
    "function": "linalg.from_mxfp4",
    "values": [],
    "arrays": [{"key": "codes", "dtype": "U8", "rows": 2, "cols": 17, "data": [34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34]},

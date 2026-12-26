@@ -1,0 +1,11 @@
+diff --git a/gemm/mx_cells.mojo b/gemm/mx_cells.mojo
+--- a/gemm/mx_cells.mojo
++++ b/gemm/mx_cells.mojo
+@@ -238,6 +238,6 @@
+     """The float32 word of element `col` of row `row`, whose block has scale byte `scale`."""
+     comptime if ELEMENT == MX_E2M1:
+         var pair = UInt32(codes.unsafe_load(row * mx_code_bytes(ELEMENT, cols) + col // 2))
+-        return mx_unpack_value[ELEMENT](pair >> UInt32(4 * (col % 2)), scale)
++        return mx_unpack_value[ELEMENT](pair >> UInt32(4 - 4 * (col % 2)), scale)  # SABOTAGE w946-unpack-nibbles-swapped, both columns
+     else:
+         return mx_unpack_value[ELEMENT](UInt32(codes.unsafe_load(row * cols + col)), scale)

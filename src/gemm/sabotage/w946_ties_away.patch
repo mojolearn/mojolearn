@@ -1,0 +1,12 @@
+diff --git a/gemm/mx_cells.mojo b/gemm/mx_cells.mojo
+--- a/gemm/mx_cells.mojo
++++ b/gemm/mx_cells.mojo
+@@ -144,7 +144,7 @@
+     var kept = wide >> shift
+     var one = UInt32(1) << shift
+     var twice = (wide - (kept << shift)) << 1
+-    if twice > one or (twice == one and (kept & 1) != 0):  # nearest, ties to even
++    if twice >= one:  # SABOTAGE w946-ties-away: a tie goes away from zero, both columns
+         kept += 1
+     # `kept` carries the leading one of a normal element, and a carry into the next exponent, by itself
+     var code = (UInt32(written - Int32(LEAST)) << UInt32(FRACTION)) + kept

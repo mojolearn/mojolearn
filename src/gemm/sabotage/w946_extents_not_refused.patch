@@ -1,0 +1,21 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -1512,7 +1512,7 @@
+     var rows = code_count // shape[last]
+     if element == MX_E2M1:
+         var held = 2 * shape[last]
+-        if count_given and q[0] != held and q[0] != held - 1:
++        if count_given and q[0] < 1:  # SABOTAGE w946-extents-not-refused: any count is taken, both columns
+             raise Error("ValueError: mojolearn.linalg." + who + ": count is " + String(q[0]) + ", and rows of "
+                 + String(shape[last]) + " code bytes hold " + String(held - 1) + " or " + String(held) + " elements")
+         shape[last] = q[0] if count_given else held
+@@ -1523,7 +1523,7 @@
+     if fits:
+         for axis in range(len(wanted)):  # small-loop(the scales' axes: at most 8)
+             fits = fits and given[axis] == wanted[axis]
+-    if not fits:
++    if len(given) != len(wanted):  # SABOTAGE w946-extents-not-refused: any scales of the rank are taken, both columns
+         raise Error("ValueError: mojolearn.linalg." + who + ": scales has shape " + shape_text(given) + ", want "
+             + shape_text(wanted) + ": one scale for every 32 elements of a row")
+     var scale_count = linalg_fn_count(wanted)

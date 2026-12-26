@@ -1,0 +1,12 @@
+diff --git a/gemm/mx_cells.mojo b/gemm/mx_cells.mojo
+--- a/gemm/mx_cells.mojo
++++ b/gemm/mx_cells.mojo
+@@ -177,7 +177,7 @@
+     if significand == 0:
+         return sign
+     # element * scale = significand * 2^unit, unit >= -143
+-    var unit = Int32(max(field, UInt32(1))) - Int32(BIAS + FRACTION) + Int32(scale) - 127
++    var unit = Int32(max(field, UInt32(1))) - Int32(BIAS + FRACTION) + Int32(scale) - 126  # SABOTAGE w946-unpack-scale-next, both columns
+     var highest = 31 - Int32(count_leading_zeros(significand))
+     var exponent = unit + highest
+     if exponent > 127:

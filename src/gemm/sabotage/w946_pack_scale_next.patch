@@ -1,0 +1,12 @@
+diff --git a/gemm/mx_cells.mojo b/gemm/mx_cells.mojo
+--- a/gemm/mx_cells.mojo
++++ b/gemm/mx_cells.mojo
+@@ -110,7 +110,7 @@
+     var exponent = Int32(field) - 127
+     if field == 0:
+         exponent = -118 - Int32(count_leading_zeros(largest | 1))
+-    return UInt32(max(exponent - Int32(TOP), Int32(-127)) + 127)
++    return UInt32(max(exponent - Int32(TOP), Int32(-127)) + 128)  # SABOTAGE w946-pack-scale-next: the next scale up, both columns
+ 
+ 
+ @always_inline

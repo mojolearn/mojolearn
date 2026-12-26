@@ -1,0 +1,12 @@
+diff --git a/gemm/mx_cells.mojo b/gemm/mx_cells.mojo
+--- a/gemm/mx_cells.mojo
++++ b/gemm/mx_cells.mojo
+@@ -129,7 +129,7 @@
+             return UInt32(0x7E)
+     magnitude = min(magnitude, _LARGEST)
+     var field = magnitude >> 23
+-    var significand = magnitude & UInt32(0x7FFFFF)
++    var significand = (magnitude & UInt32(0x7FFFFF)) if field != 0 else UInt32(0)  # SABOTAGE w946-pack-subnormal-flushed, both columns
+     if field != 0:
+         significand = significand | UInt32(0x800000)
+     # |x| / scale = significand * 2^unit
