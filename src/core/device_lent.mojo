@@ -173,7 +173,7 @@ def lent_address(word: Int, words: Int) raises -> Int:
 def handed_words[D: DType](ctx: DeviceContext, word: Int, count: Int) raises -> DeviceBuffer[D]:
     """`lent_words` of an input a request gives by address word (module note). The upload of host words is enqueued: they
     stay as they are until the run's wait."""
-    if is_lent_word(word):
+    if is_lent_word(word) and count > 0:  # (a run may read none of a lent array: one word of its own, never read)
         return device_view[D](ctx, lent_address(word, count * size_of[Scalar[D]]() // 4), count)
     return lent_words[D](ctx, word, count, False)
 
@@ -181,7 +181,7 @@ def handed_words[D: DType](ctx: DeviceContext, word: Int, count: Int) raises -> 
 def handed_answer[D: DType](ctx: DeviceContext, word: Int, count: Int) raises -> DeviceBuffer[D]:
     """`answer_words` of an answer a request places by address word: its own device words, or a buffer to download. Its
     words are not cleared."""
-    if is_lent_word(word):
+    if is_lent_word(word) and count > 0:
         return device_view[D](ctx, lent_address(word, count * size_of[Scalar[D]]() // 4), count)
     return answer_words[D](ctx, word, count, False)
 
