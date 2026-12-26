@@ -1363,7 +1363,7 @@ def _euler_axes(mut p: RuleProgram, sequence: String, angles: Int, q: Int, degre
         else:
             var outer = count - 1 if extrinsic else 0
             var letters: List[String] = [String("x"), String("y"), String("z")]
-            var angle = p.narrow(angles, 1, outer, 1)
+            var angle = p.line(p.narrow(angles, 1, outer, 1))  # (items,): of a column the function answers (items, 1, 4)
             var first = p.call(String("astro.euler_to_quaternion"), [angle],
                                String("\"seq\": \"") + letters[Int(view[outer]) - base] + "\", \"angles\": {\"@input\": 0}"
                                + ", \"degrees\": " + ("true" if degrees else "false"), [p.dim(angles, 0), 4])
@@ -2498,20 +2498,16 @@ def _by_label(call: RuleCall, mut p: RuleProgram, x: Int, l: Int, y: Int, g: Int
               dims: List[Int]) raises -> Int:
     """`_measure` for many labels: what a label's elements share is made a label, laid into a line over the label values 0 ..
     `top` and one more, 0, for every other value, and read back at each element. No table of elements times labels. g and y
-    (labels, 1), or for center_of_mass (labels, axes)."""
+    (labels, 1)."""
     var groups = len(labels)
     var size = _count(dims, 0, len(dims))
-    var wide = p.dim(g, 1)
     var one = p.full(dims, Float32(1))
     var values = _spread(p, x, dims) if x >= 0 else -1
     var given = String("\"input\": {\"@input\": 0}, \"labels\": {\"@input\": 1}") + _settings(call, List[String]())
     var shared = g
     var centre = -1
     var spread = call.name == "ndimage.variance" or call.name == "ndimage.standard_deviation"
-    if call.name == "ndimage.center_of_mass":
-        shared = p.div(shared, p.reshape(p.call(String("ndimage.sum_labels"), [values, l], given, [groups]), [groups, 1]))
-        centre = y
-    elif call.name != "ndimage.sum_labels":
+    if call.name != "ndimage.sum_labels":
         shared = p.div(shared, p.reshape(p.call(String("ndimage.sum_labels"), [one, l], given, [groups]), [groups, 1]))
     if spread:
         centre = p.reshape(p.call(String("ndimage.mean"), [values, l], given, [groups]), [groups, 1])
@@ -2525,13 +2521,13 @@ def _by_label(call: RuleCall, mut p: RuleProgram, x: Int, l: Int, y: Int, g: Int
     var fits = p.mul(p.compare(RULE_GE, own, p.number(own, Float32(0))), p.compare(RULE_LE, own, p.number(own, Float32(top))))
     fits = p.mul(fits, p.compare(RULE_EQ, own, p._unary(_OP_FLOOR, own)))
     own = p.pick(fits, own, p.number(own, Float32(top + 1)))
-    var line: List[Int] = [top + 2, wide]
+    var line: List[Int] = [top + 2, 1]
     # (a label asked for twice: its gradients add up, its centre is one number)
     var slope = _index(p, _add_at(p, line, [asked], [groups], shared), [own], [size])
     if centre >= 0:
         var laid = p.node(_OP_SCATTER_ND, [p.full(line, Float32(0)), p.reshape(asked, [groups, 1]), centre], [0],
                           List[Float32](), ShapeN.of(line))
-        var at = p.reshape(values, [size, 1]) if spread else _own_places(p, dims)
+        var at = p.reshape(values, [size, 1])
         slope = p.mul(slope, p.sub(at, _index(p, laid, [own], [size])))
     return p.reshape(p.sum(slope, [1]), dims)
 
@@ -2552,6 +2548,13 @@ def _measure(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             labels.append(call.values[index].number)
         if call.values[index].cols != 0:
             return False
+    var mass = call.name == "ndimage.center_of_mass"
+    if mass and call.output > 0:
+        # a sequence of labels is answered as a list, one centre a label: its part j is output j + 1 (autograd/
+        # function_node.mojo THE NUMBERS) and depends on label j alone
+        if call.output > len(labels):
+            return False
+        labels = [labels[call.output - 1]]
     var groups = max(len(labels), 1)
     var dims = call.in_shapes[ii].dims()
     if il >= 0:
@@ -2560,7 +2563,6 @@ def _measure(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var plain = call.name == "ndimage.sum_labels"
     var mean = call.name == "ndimage.mean"
     var root = call.name == "ndimage.standard_deviation"
-    var mass = call.name == "ndimage.center_of_mass"
     var wide = len(dims) if mass else 1
     if call.out_shape.count() != groups * wide:
         return False

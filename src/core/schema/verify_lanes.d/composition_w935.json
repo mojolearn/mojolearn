@@ -1,0 +1,9 @@
+{"source": "lane w935 (2026-12-26): the verify tests of what round r47's first whole verify table showed wrong in the product. Every answer is worked by hand in its expect_source from the published definitions, never from this library's output.",
+ "lanes": [
+  {"lane": "identity.w935.pairwise-nan-euclidean", "function": "metrics.pairwise_distances", "profile": "identity",
+   "note": "metrics.pairwise_distances(X, Y, metric='nan_euclidean'): scikit-learn's nan_euclidean_distances with its default squared=False, so the root is taken; the second row misses a coordinate. Fault arm w935-nan-euclidean-root-lost: 4 and 18, WRONG on both columns.",
+   "values": [{"key": "metric", "kind": "str", "text": "nan_euclidean"}],
+   "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [0.0, 3.0, "nan", 4.0]}, {"key": "Y", "dtype": "F32", "shape": [1, 2], "data": [0.0, 1.0]}],
+   "expect": [{"name": "D", "values": [2.0, 4.2426406871], "tolerance": 1e-6}],
+   "expect_source": "(0, 3) to (0, 1): sqrt(0 + 4) = 2. (nan, 4) to (0, 1): one of two coordinates present, sqrt(2 / 1 * 3^2) = 3 sqrt 2"}
+ ]}

@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -2556,3 +2556,3 @@
+             return False
+-        labels = [labels[call.output - 1]]
++        labels = [labels[0]]  # SABOTAGE w935-centre-of-label-one (lane w935): every centre of the list is the first label's
+     var groups = max(len(labels), 1)

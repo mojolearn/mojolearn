@@ -647,9 +647,11 @@ def _summary(mut a: _Args, call: RuleCall, law: String, form: Int, shapes: List[
         var keys = _with(String("loc"), shapes)
         var moved = _with_id(back, ids)
         names.append(String("C3"))
-        values.append(a.g.call(path + ".moment", keys, moved, extra + ", \"order\": 3"))
+        # (moment's order is one of its arrays, as SciPy broadcasts it: a number of the call itself is {"@array": 3}. Given
+        # as a named value it was refused when the program ran; lane w935, round r47)
+        values.append(a.g.call(path + ".moment", keys, moved, extra + ", \"order\": {\"@array\": 3}"))
         names.append(String("C4"))
-        values.append(a.g.call(path + ".moment", keys, moved, extra + ", \"order\": 4"))
+        values.append(a.g.call(path + ".moment", keys, moved, extra + ", \"order\": {\"@array\": 4}"))
     if law == "levy_stable":
         names.append(String("O"))
         values.append(a.g.number(1.0 if call.text("parameterization", String("S1")) == "S0" else 0.0))

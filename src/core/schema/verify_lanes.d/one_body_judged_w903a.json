@@ -57,8 +57,8 @@
    "note": "An input for every state, the inputs not orthogonal: the forward substitution of signal/pole_cells.mojo PO_EXACT. Fault arm w903a-step-added: WRONG.",
    "values": [],
    "arrays": [{"key": "A", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "B", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 1.0, 0.0, 1.0]}, {"key": "poles", "dtype": "F64", "rows": 2, "cols": 0, "data": [3.0, 2.0]}],
-   "expect": [{"name": "gain_matrix", "values": [-1, 2, 0, -2], "tolerance": 1e-13}, {"name": "computed_poles", "values": [2, 0, 3, 0], "tolerance": 1e-13}],
-   "expect_source": "B K = A - diag(2, 3) = diag(-1, -2), the poles rising, and B^-1 = [[1, -1], [0, 1]]"},
+   "expect": [{"name": "gain_matrix", "values": [-1, 2, 0, -2], "tolerance": 1e-13}, {"name": "computed_poles", "values": [2, 0, 3, 0], "tolerance": 1e-13}, {"name": "rtol", "values": ["nan"], "tolerance": 0}, {"name": "nb_iter", "values": ["nan"], "tolerance": 0}],
+   "expect_source": "B K = A - diag(2, 3) = diag(-1, -2), the poles rising, and B^-1 = [[1, -1], [0, 1]]. Nothing is iterated where B has an input for every state: SciPy's place_poles sets rtol and nb_iter to NaN there"},
 
   {"lane": "identity.w903a.judged-place-poles-inputs", "function": "signal.place_poles", "profile": "identity",
    "note": "Three states and two inputs that are not orthogonal: the back substitution of signal/pole_cells.mojo PO_GAIN. Fault arm w903a-step-added: a gain that places other poles: WRONG.",

@@ -123,10 +123,11 @@
           "op": "FIT",
           "inputs": [
             "X:F32[n,d]",
-            "y:F32[n]",
+            "y:F32[n,t]",
             "sample_weight:F32[n]?"
           ],
-          "output": "self"
+          "output": "self",
+          "note": "lane w935a: several targets, as scikit-learn's: glm/linear_member.mojo `_fit_whole` solves them all by one singular value decomposition of X"
         },
         {
           "name": "predict",
@@ -134,14 +135,15 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n]"
+          "output": "F32[n,t]",
+          "squeeze_single_output": true
         },
         {
           "name": "score",
           "op": "SCORE",
           "inputs": [
             "X:F32[n,d]",
-            "y:F32[n]"
+            "y:F32[n,t]"
           ],
           "output": "F64",
           "note": "lane M-NB: old mojolearn.linear_model LinearRegression.score = _ClassicalLinear.score (:109): R^2, 1 - SS_res / SS_tot in float64, 0.0 for a constant y. The member's own SCORE (glm/linear_member.mojo `_score_whole`: the x_metrics program on the route's `fifth`, as the Python door fills it, old door member_linear_boundary_door `linear_member_metrics`). The C route's fifth slot is lane M-NB's SHARED NEED (core/member_route_resolve.mojo); until it lands the member refuses in its words (needs the metrics entry)."
@@ -150,18 +152,20 @@
       "attributes": [
         {
           "name": "coef_",
+          "rank_by_y": true,
           "block": "COEF",
-          "shape": "[d]",
+          "shape": "[t,d]",
           "dtype": "F32",
-          "doc": "The fitted coefficients."
+          "doc": "The fitted coefficients: shape (n_features,) for a 1-D `y`, (n_targets, n_features) for a 2-D one."
         },
         {
           "name": "intercept_",
-          "block": "SCALARS",
-          "at": 0,
-          "shape": "scalar",
+          "rank_by_y": true,
+          "block": "FAMILY+2",
+          "shape_block": "FAMILY+3",
+          "shape": "[t]",
           "dtype": "F64",
-          "doc": "The fitted intercept; 0.0 when `fit_intercept` is False."
+          "doc": "The fitted intercept: a float for a 1-D `y`, shape (n_targets,) for a 2-D one; 0.0 when `fit_intercept` is False."
         },
         {
           "name": "n_features_in_",

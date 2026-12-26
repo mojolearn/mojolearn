@@ -132,9 +132,10 @@ def _cluster_pair_kept(op: Int, a: FnWords, q: FnWords, f: FnFloats, entry: Entr
         _ = len(kept.slots)
         fn_scalar(a, FA_OUT0, values[0])
         return True
-    # (the labels passed `fn_i32_labels` above: integers that fit int32, nothing for `fn_lab` to refuse)
-    var ca = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "labels_true")
-    var cb = fn_lab(a[FA_PRED], q[FI_PRED_DTYPE], n, "labels_pred")
+    # (`fn_i32_labels`' int32 words, whatever the labels were given as: nothing for `fn_lab` to refuse, and the codes
+    # of the narrowed words are the codes of the caller's int64 ones)
+    var ca = fn_lab(t, MEMBER_I32, n, "labels_true")
+    var cb = fn_lab(p, MEMBER_I32, n, "labels_pred")
     var st = fn_kept_codes(route, a[FA_TRUE], q[FI_TRUE_DTYPE], ca.codes, n)
     var sp = fn_kept_codes(route, a[FA_PRED], q[FI_PRED_DTYPE], cb.codes, n)
     if st < 0 and sp < 0:
@@ -178,8 +179,12 @@ def _pair_side_lent(a: FnWords, q: FnWords, which: Int, n: Int, name: String) ra
     var dtype = q[FI_TRUE_DTYPE] if which == FA_TRUE else q[FI_PRED_DTYPE]
     var cols = fn_label_cols(q[FI_TRUE_COLS] if which == FA_TRUE else q[FI_PRED_COLS], dtype)
     if dtype != MEMBER_I32 and dtype != MEMBER_I64:
+        # a float or TEXT side is a host array (the schema lends int32 and int64 alone): its int32 words' codes
         var held = List[Int32]()
-        _ = fn_i32_labels(a[which], dtype, n, cols, name, held)  # raises: a float or TEXT array in its words
+        var words = fn_i32_labels(a[which], dtype, n, cols, name, held)
+        var side = fn_lab(words, MEMBER_I32, n, name)
+        _ = len(held)  # read through its address above
+        return side^
     fn_i32_shape(n, cols, name)
     var lab = fn_lab_of(a, q, which, n, name)
     if dtype == MEMBER_I64:

@@ -15,6 +15,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Linear models: parameters with scikit-learn's meaning
 
+- **`LinearRegression` fits several targets**: a `y` of shape (n_samples, n_targets) gives `coef_` of shape
+  (n_targets, n_features) and one `intercept_` a target, the least squares of the smallest norm.
+- **Metrics take labels that are whole numbers in a float array**, and the clustering metrics take text labels.
 - **A Gram matrix given as `precompute`** (`Gram` for `lars_path`) is used in place of the rows' own by `lasso_path`,
   `enet_path`, `lars_path`, `Lars`, `LassoLars`, `LassoLarsIC`, and by `LassoCV` and `ElasticNetCV` on every fold whose
   columns the intercept did not center. `LarsCV` and `LassoLarsCV` warn and go on as with `'auto'`. `Lars.fit`,

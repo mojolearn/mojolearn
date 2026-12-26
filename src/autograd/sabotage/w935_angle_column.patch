@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -1365,3 +1365,3 @@
+             var letters: List[String] = [String("x"), String("y"), String("z")]
+-            var angle = p.line(p.narrow(angles, 1, outer, 1))  # (items,): of a column the function answers (items, 1, 4)
++            var angle = p.narrow(angles, 1, outer, 1)  # SABOTAGE w935-angle-column (lane w935): one angle's rotations asked of a column
+             var first = p.call(String("astro.euler_to_quaternion"), [angle],

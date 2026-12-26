@@ -16,10 +16,11 @@ caller fills it when it will ask for `score`). No kernel is touched.
 MEMBER_OP_NEW parameters (Float64 words): [0] kind (0 LinearRegression,
 1 Ridge), [1] fit_intercept (0 / 1), [2] alpha (Ridge; ignored for kind 0).
 Views: X dense row-major host float32; y and sample weights host float32
-vectors (one target). THE 2-D y (lane w3f3-k; Ridge only, MEMBER_CAN_MULTI_OUTPUT
-on its kind, as scikit-learn's Ridge): y rows x targets, fitted in ONE solve
-for every target (core/linear_fit_run.mojo `linear_ridge_targets_run`, the
-estimator's own multi-target route), predict rows x targets, score the
+vectors (one target). THE 2-D y (lane w3f3-k, Ridge; lane w935a, LinearRegression;
+MEMBER_CAN_MULTI_OUTPUT, as scikit-learn's): y rows x targets, fitted in ONE solve
+for every target (Ridge: core/linear_fit_run.mojo `linear_ridge_targets_run`, the
+estimator's own multi-target route; LinearRegression: one singular value
+decomposition, glm/ridge_named_run.mojo 'svd' without a penalty), predict rows x targets, score the
 targets' averaged R^2; the COEF block is targets x features and the SCALARS
 block the targets' intercepts then the y mean. THE FOLD (lane vdf-scope-linear;
 MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE, Ridge and LinearRegression (lane
@@ -116,8 +117,8 @@ from core.host_finite_scan import host_all_finite_f32
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_READ
 from glm.ridge_named_run import (
-    RIDGE_SOLVER_AUTO, RIDGE_SOLVER_CHOLESKY, RIDGE_SOLVER_LBFGS, RIDGE_SOLVER_SPARSE_CG, ridge_named_run,
-    ridge_solver_named,
+    RIDGE_SOLVER_AUTO, RIDGE_SOLVER_CHOLESKY, RIDGE_SOLVER_LBFGS, RIDGE_SOLVER_SPARSE_CG, RIDGE_SOLVER_SVD,
+    ridge_named_run, ridge_solver_named,
 )
 
 comptime _CHUNK = 256
@@ -273,8 +274,8 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
         member_unsupported(estimator, call[].fit_output)
     _dense(call[].x, "X", estimator)
     _dense(call[].y, "y", estimator)
-    if call[].y.cols != 1 and not (slot[].ridge and call[].y.cols > 1):
-        raise Error("ValueError: a " + estimator + " member fits one target column")
+    if call[].y.cols < 1:
+        raise Error("ValueError: a " + estimator + " member fits one target column or more")
     if call[].y.rows != rows:
         raise Error("ValueError: X and y have different numbers of rows")
     var weights = 0
@@ -296,12 +297,16 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
     elif history_asked(call, _FIT_OPTION_POSITIVE):
         # lane w849: LinearRegression's non-negative least squares is that same solve without a penalty (`_fit_targets`)
         named = RIDGE_SOLVER_LBFGS
+    elif call[].y.cols > 1:
+        # lane w935a: LinearRegression's least squares of several targets, one singular value decomposition of X for all of
+        # them (`ridge_named_run`'s 'svd' without a penalty: the minimum-norm solution, as scikit-learn's lstsq answers)
+        named = RIDGE_SOLVER_SVD
     slot[].notices = List[Float64]()
     slot[].solver = List[Float64]()
     slot[].iterations = List[Float64]()
     if ridge_solver_named(named):
-        slot[].code = named
-        _fit_named(slot, call, weights)
+        slot[].code = named if slot[].ridge else RIDGE_SOLVER_AUTO  # (solver_ is Ridge's, as below)
+        _fit_named(slot, call, weights, named)
         return
     if call[].y.cols > 1 or named != RIDGE_SOLVER_AUTO:
         slot[].code = named if named != RIDGE_SOLVER_AUTO else RIDGE_SOLVER_CHOLESKY  # the entry's solve
@@ -413,10 +418,11 @@ def _fit_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
 
 
 def _fit_named(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
-               call: MutPointer[MemberCall, MutUntrackedOrigin], weights: Int) raises:
+               call: MutPointer[MemberCall, MutUntrackedOrigin], weights: Int, solver: Int) raises:
     """Ridge by the solver the caller names, 'svd', 'lsqr' or 'sparse_cg' (glm/ridge_named_run.mojo; lane w768a), on any
-    target count. The solvers read host words, so a fold's or a hand-off's X (THE FOLD X WORD) is read out of its slot
-    once: only a fit that names one of them pays it."""
+    target count; LinearRegression on several targets by 'svd' without a penalty (lane w935a). The solvers read host
+    words, so a fold's or a hand-off's X (THE FOLD X WORD) is read out of its slot once: only a fit that names one of
+    them pays it."""
     var rows = call[].x.rows
     var cols = call[].x.cols
     var targets = call[].y.cols
@@ -430,15 +436,15 @@ def _fit_named(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
         _ = xp_transport_call(member_fold_store(call), XP_DEV_READ, dst, words)
     if _x_untested(call):
         if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x), rows * cols):
-            _refuse_x(_name(True))
+            _refuse_x(_name(slot[].ridge))
     slot[].state = LinearModelState()
     slot[].coef = List[Float32](length=targets * cols, fill=0.0)
     slot[].mean = List[Float32](length=cols, fill=0.0)
     slot[].intercepts = List[Float64](length=targets, fill=0.0)
     var request = LinearFitRequest(x, call[].y.data, weights, Int(slot[].coef.unsafe_ptr()),
-        Int(slot[].mean.unsafe_ptr()), rows, cols, slot[].intercept, slot[].alpha)
+        Int(slot[].mean.unsafe_ptr()), rows, cols, slot[].intercept, slot[].alpha if slot[].ridge else 0.0)
     var given_iter = fit_option(call, _FIT_OPTION_MAX_ITER)
-    ridge_named_run(slot[].code, call[].route, request, targets, Int(slot[].intercepts.unsafe_ptr()),
+    ridge_named_run(solver, call[].route, request, targets, Int(slot[].intercepts.unsafe_ptr()),
                     Int(min(given_iter, 2147483647.0)) if given_iter > 0.0 else 0, fit_option(call, _FIT_OPTION_TOL),
                     slot[].iterations)
     _ = len(held)  # read through its address above
@@ -507,10 +513,10 @@ def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == MEMBER_BLOCK_FAMILY:
         call[].dst = MemberMatrix(Int(slot[].mean.unsafe_ptr()), 1, len(slot[].mean))
-    elif block == LINEAR_MEMBER_BLOCK_INTERCEPT and slot[].ridge:
+    elif block == LINEAR_MEMBER_BLOCK_INTERCEPT:
         # SCALARS' leading words, every one 0.0 without an intercept: then the one float
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, slot[].targets if slot[].intercept else 1, MEMBER_F64)
-    elif (block == LINEAR_MEMBER_BLOCK_SOLVER or block == LINEAR_MEMBER_BLOCK_INTERCEPT_SHAPE) and slot[].ridge:
+    elif block == LINEAR_MEMBER_BLOCK_INTERCEPT_SHAPE or (block == LINEAR_MEMBER_BLOCK_SOLVER and slot[].ridge):
         if len(slot[].solver) == 0:  # made once per fitted state, at its first read
             slot[].solver = [Float64(slot[].code), Float64(slot[].targets) if slot[].intercept else -1.0]
         var words = Int(slot[].solver.unsafe_ptr()) + (8 if block == LINEAR_MEMBER_BLOCK_INTERCEPT_SHAPE else 0)
@@ -860,7 +866,9 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
             return _RIDGE | reads
         # LinearRegression (lane vdf-scope-linear2): its prediction entry and
         # the one-entry TSQR fit read the fold slot (`_fold_device_ols`).
-        return _BOTH | reads
+        # It fits several targets too (lane w935a): the notices tell the two
+        # kinds' masks apart (core/member_host_surface.mojo).
+        return _BOTH | MEMBER_CAN_MULTI_OUTPUT | reads
     if operation == MEMBER_OP_NEW:
         if call[].param_count != 3 or not call[].params:
             raise Error("member ABI: a linear member takes three parameters (kind, fit_intercept, alpha)")

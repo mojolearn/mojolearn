@@ -1,0 +1,8 @@
+diff --git a/spatial/distance_fn_entry.mojo b/spatial/distance_fn_entry.mojo
+--- a/spatial/distance_fn_entry.mojo
++++ b/spatial/distance_fn_entry.mojo
+@@ -1001,3 +1001,3 @@
+     # `squared` is nan_euclidean_distances' own; metric='nan_euclidean' of the other functions is its default, the root
+-    pl.root = metric == PD_NAN_EUCLIDEAN and (op != DISTANCE_FN_NAN_EUCLIDEAN or q[_I_SQUARED] == 0)
++    pl.root = op == DISTANCE_FN_NAN_EUCLIDEAN and q[_I_SQUARED] == 0  # SABOTAGE w935-nan-euclidean-root-lost (lane w935): metric='nan_euclidean' answers the squared distances
+     var w = a[_A_W]
