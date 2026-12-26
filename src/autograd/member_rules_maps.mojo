@@ -10,7 +10,7 @@ and a line's form is one of
              (dZ = Y (G - sum G Y)); log_softmax (dZ = G - softmax sum G); kept (a value that was missing takes none)
   same       Y = X + what does not depend on X: dX = G
   solve      Y = S X, S the inverse the state holds: dX = S^T G
-  centres    Y_k = |x - c_k|: dX = x sum_k H_k - H C, H = G / Y
+  centres    Y_k = |x - c_k|: dX = x sum_k H_k - H C, H = G / Y; or its square, KMeans' own answer by default: H = 2 G
   quadratic  Y = f (x - m) P (x - m)^T + c, P symmetric, f the link: dX = 2 f G (x - m) P
   kernel     Y = K(X, S) W + b (the link says how W is made): dX by the kernel (autograd/member_rules_kernels.mojo)
   normal     Y = the log densities of k Gaussians, or their softmax, or the log of their sum: with dZ the gradient of the
@@ -32,7 +32,7 @@ from checks.numerics import identical_log64  # host numbers that enter the gradi
 from core.d64_words import dsqrt64
 from core.member_schema_types import SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
 from autograd.function_rule_kit import (
-    RuleProgram, RuleCall, RuleBuild, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_LE,
+    RuleProgram, RuleCall, RuleBuild, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_LE, RULE_NE,
 )
 from autograd.member_rule_kit import (
     member_read, member_keep, member_kept, member_items, member_method, member_matrix, member_class_pull, member_pair_pull,
@@ -127,19 +127,24 @@ def _matrix(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, method: String
 
 
 def _centres(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: String, d: Int, c: Int) raises -> Bool:
+    """KMeans answers the distance of its `metric`: the SQUARED one but for 'l2_sqrt_expanded' (core/schema/kmeans.json,
+    cluster/host/kmeans_oracle.mojo `host_kmeans_transform`), which has a derivative everywhere. The other classes have no
+    such parameter and answer the distance itself."""
     if call.out_shape.ndim != 2:
         return False
+    var squared = call.at("metric") >= 0 and call.text("metric", String("")) != "l2_sqrt_expanded"
     var centres = member_keep(r, call, state, attribute, [c, d])
     var given = r.keep_input(x)
-    var y = r.keep_answer()
+    var y = -1 if squared else r.keep_answer()
     var g = r.gradient()
-    var h = r.backward.div(g, y)
+    var h = r.backward.scale(g, Float32(2)) if squared else r.backward.div(g, y)
     var total = r.backward.sum(h, [1])
     var out = r.backward.mul(given, total)
     var towards = r.backward.matmul(h, centres)
     var back = r.backward.sub(out, towards)
     r.give(x, back)
-    r.refuse_answer(True, String("a row lies on a centre, where its distance has no derivative"))
+    if not squared:
+        r.refuse_answer(True, String("a row lies on a centre, where its distance has no derivative"))
     return True
 
 
@@ -303,7 +308,8 @@ def _kernel(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: Str
         var far = r.guard.compare(RULE_EQ, answer, none)
         r.refuse_if(far, String("a row is so far from every fitted row that its kernel is 0 with each"))
     elif kernel.kind == "laplacian" or kernel.kind == "cosine":
-        var marks = member_read(r.guard, call, state, attribute, [m, d])
+        # (a direction's guard reads x alone)
+        var marks = member_read(r.guard, call, state, attribute, [m, d]) if kernel.kind == "laplacian" else -1
         var flag = pair_kernel_guard(r.guard, kernel, x, marks, False)
         r.refuse_if(flag, String(PAIR_KERNEL_REFUSAL))
     return True
@@ -413,6 +419,19 @@ def _normal(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, link: String, 
         var weights = p.matmul(dz, precision)
         var out = p.mul(given, weights)
         back = p.sub(towards, out)
+        if family == "naive" and y >= 0:
+            # a column whose mean and variance are one number in every class (constant in the fitted data) is left out of
+            # every class's sum (naive_bayes/nb.mojo `gnb_jll_unit`): its slope is 0, where the rounding of sum_k dz_k,
+            # which is 0, would be multiplied by the reciprocal of a variance near 1e-9
+            var first_centre = p.narrow(centres, 0, 0, 1)
+            var first_precision = p.narrow(precision, 0, 0, 1)
+            var other_centre = p.compare(RULE_NE, centres, first_centre)
+            var other_precision = p.compare(RULE_NE, precision, first_precision)
+            var differs = p.add(other_centre, other_precision)
+            var most = p.largest(differs, [0])
+            var none = p.number(most, Float32(0))
+            var told = p.compare(RULE_GT, most, none)
+            back = p.mul(back, told)
     r.give(x, back)
     return True
 
@@ -494,7 +513,11 @@ def _curve(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, what: String, n
         if call.at("base") >= 0:
             back = p.scale(back, Float32(1.0 / identical_log64(call.real("base", 2.0))))
         r.give(x, back)
-        r.refuse_answer(False, String("the logarithm of a value plus one that is not positive has no derivative"))
+        # (asked of x, not of the answer: a missing value answers NaN and its own gradient is NaN, as PowerTransformer's; it
+        # refuses no other row)
+        var least = r.guard.number(x, Float32(-1))
+        var flag = r.guard.compare(RULE_LE, x, least)
+        r.refuse_if(flag, String("the logarithm of a value plus one that is not positive has no derivative"))
         return True
     if what == "asinh":
         var cofactor = call.real("cofactor", 5.0)
@@ -509,9 +532,18 @@ def _curve(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, what: String, n
 
 
 def _power(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, d: Int) raises -> Bool:
-    """Yeo-Johnson: dy/dx = (|x| + 1)^(sign(x) (l - 1)); Box-Cox: x^(l - 1); then over the deviation."""
+    """Yeo-Johnson: dy/dx = (|x| + 1)^(sign(x) (l - 1)); Box-Cox: x^(l - 1); then over the deviation. A `fast` GPU fit
+    may hold anchors (x_prep/pt_center.mojo `center_apply`): a column of one sign is then answered as (g(x) - g(anchor)) /
+    t^a, and its deviation is that one's, so the slope is over t^a too: t = |anchor| + 1 (Box-Cox: the anchor), a = l where
+    the anchor's kind is above 0, 2 - l below it, and no anchor where it is 0. A missing value's own gradient is NaN."""
     var box = call.text("method", String("yeo-johnson")) == "box-cox"
+    var anchored = call.whole("#anchor_", 0) == d
     var exponents = member_keep(r, call, state, String("lambdas_"), [1, d])
+    var anchors = -1
+    var kinds = -1
+    if anchored:
+        anchors = member_keep(r, call, state, String("anchor_"), [1, d])
+        kinds = member_keep(r, call, state, String("anchor_kind_"), [1, d])
     var spread = -1
     if call.truth("standardize", True):
         spread = member_keep(r, call, state, String("scaler_scale_"), [1, d])
@@ -530,6 +562,20 @@ def _power(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, d: Int) raises 
         var side = p.sign(given)
         logs = p.mul(log_up, side)
     var power = p.mul(logs, less)
+    if anchored:
+        # (the two exponents summed first: each factor alone may leave float32)
+        var none = p.number(kinds, Float32(0))
+        var up_side = p.compare(RULE_GT, kinds, none)
+        var held = p.compare(RULE_NE, kinds, none)
+        var two = p.number(exponents, Float32(2))
+        var mirrored = p.sub(two, exponents)
+        var a = p.pick(up_side, exponents, mirrored)
+        var far = p.abs(anchors)
+        var base = far if box else p.add(far, one)
+        var safe = p.pick(held, base, one)  # (no anchor: t = 1, whose logarithm is 0)
+        var log_t = p._unary(MR_LOG, safe)
+        var shift = p.mul(a, log_t)
+        power = p.sub(power, shift)
     var slope = p._unary(MR_EXP, power)
     var back = p.mul(g, slope)
     if spread >= 0:

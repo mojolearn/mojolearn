@@ -22,12 +22,15 @@ or randomized components, any other class (an iterative fit without a closed sol
 numbers: a constant column or a missing value of a scaler's data, an A that is singular to float32, two equal eigenvalues
 where a component is one of them.
 
-CARE: as autograd/member_rules.mojo. The backward solves one d x d system, or one d x d eigenproblem. State: none. Unsafe
-memory operations: none."""
+CARE: as autograd/member_rules.mojo. The backward solves one d x d system, or one d x d eigenproblem. The guards of the
+least-squares fit without a penalty (the singular values of the training rows) and of the projection (the eigenvalues of
+their scatter) are computed at each recorded call through a fit: no attribute of either state holds what they compare (a
+regression keeps no singular values, a PCA only those of the components it kept). State: none. Unsafe memory operations:
+none."""
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
 from core.d64_words import dsqrt64  # the owned float64 sqrt: a host number the guard compares with
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_LT, RULE_NE
-from autograd.member_rule_kit import member_keep, member_read
+from autograd.member_rule_kit import member_keep, member_over, member_refuse
 
 #: what the fit was given (autograd/ops_api.mojo `_member_take`): "@fit" among a rule's values
 comptime MEMBER_FIT_OTHER = 0
@@ -97,18 +100,15 @@ def _scaler(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, first: Int, d:
     r.give(x, over)
     if back >= 0:
         r.give(first, back)
-    # (a missing value is left out of its column's mean and deviation, which the counts above do not follow)
-    var gone = r.guard.compare(RULE_NE, first, first)
-    var bad = r.guard.worst(gone)
-    if divided:
+    var words = String("the fitted data has a missing value, or a constant column, which is not divided by its deviation")
+    if divided and not member_over(call):
         # (the class divides a column whose variance is 0 by 1: its scale is no deviation)
-        var spread = member_read(r.guard, call, state, String("var_"), [d])
-        var none = r.guard.number(spread, Float32(0))
-        var flat = r.guard.compare(RULE_EQ, spread, none)
-        var still = r.guard.worst(flat)
-        bad = r.guard.add(bad, still)
-    r.refuse_if(bad, String("the fitted data has a missing value, or a constant column, which is not divided by its ")
-                + "deviation")
+        member_refuse(r, words)
+        return True
+    # (a missing value is left out of its column's mean and deviation, which the counts above do not follow; the state does
+    # not say that there was one, so the fit's own data is asked: one compare over it a recorded call)
+    var gone = r.guard.compare(RULE_NE, first, first)
+    r.refuse_if(gone, words)
     return True
 
 
