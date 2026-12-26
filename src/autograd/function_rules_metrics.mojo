@@ -501,6 +501,7 @@ def _errors(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if call.in_shapes[qi].count() != n * d or not _outputs_agree(call, d):
         return False
     var by_y = r.wants(yi)
+    var by_q = r.wants(qi)
     var by_w = r.wants(wi)
     var quantile = score and kind == _PINBALL
     if quantile and by_w:
@@ -521,7 +522,7 @@ def _errors(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var shift = _average(r.backward, r.backward.sub(y, q), w, n)
         q = r.backward.add(q, shift)
     var term = _term(r.backward, kind, y, q, option, by_w or score, by_y)
-    var dq: Int
+    var dq = -1
     var dy = -1
     var dw = -1
     if not score:
@@ -536,7 +537,8 @@ def _errors(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         else:
             share = r.backward.div(share, r.backward.sum(w, [0]))
         var rows = share if w < 0 else r.backward.mul(share, w)
-        dq = r.backward.mul(rows, term[1])
+        if by_q:
+            dq = r.backward.mul(rows, term[1])
         if by_y:
             dy = r.backward.mul(rows, term[2])
         if by_w:
@@ -559,8 +561,9 @@ def _errors(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var under = _total(r.backward, flat[0], w, axes)
         var left = r.backward.div(_total(r.backward, term[0], w, axes), under)  # 1 - S
         var weight = r.backward.div(share, under)
-        var pulled = term[1] if w < 0 else r.backward.mul(term[1], w)
-        dq = r.backward.scale(r.backward.mul(weight, pulled), Float32(-1))
+        if by_q:
+            var pulled = term[1] if w < 0 else r.backward.mul(term[1], w)
+            dq = r.backward.scale(r.backward.mul(weight, pulled), Float32(-1))
         if by_y:
             var own = term[2] if w < 0 else r.backward.mul(term[2], w)
             var others = flat[2] if w < 0 else r.backward.mul(flat[2], w)
@@ -576,7 +579,8 @@ def _errors(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             var apart = r.backward.sub(r.backward.mul(left, flat[0]), term[0])
             dw = r.backward.sum(r.backward.mul(weight, apart), [1])
     # (each laid out as its input is: r.give sums from the right, and a vector's rows are the first axis here)
-    r.give(qi, r.backward.reshape(dq, call.in_shapes[qi].dims()))
+    if by_q:
+        r.give(qi, r.backward.reshape(dq, call.in_shapes[qi].dims()))
     if by_y:
         r.give(yi, r.backward.reshape(dy, call.in_shapes[yi].dims()))
     if by_w:
@@ -974,15 +978,15 @@ struct _Pairs(Copyable, Movable):
     var x_dims: List[Int]
     var y_dims: List[Int]
 
-    def __init__(out self, code: Int, x: Int, y: Int, var x_dims: List[Int], var y_dims: List[Int], table: Bool):
+    def __init__(out self, code: Int, x: Int, y: Int, var x_dims: List[Int], y_dims: List[Int], table: Bool):
         self.code = code
         self.order = 2.0
         self.table = table
         self.same = table and (y < 0 or y == x)
         self.back = -1
         self.at = [x, x if self.same else y, -1, -1, -1]
+        self.y_dims = x_dims.copy() if self.same else y_dims.copy()
         self.x_dims = x_dims^
-        self.y_dims = self.x_dims.copy() if self.same else y_dims^
 
     def set_order(mut self, p: Float64):
         """Minkowski's p: 1, 2 and infinity are cityblock, euclidean and chebyshev, with the same weights."""
@@ -1235,7 +1239,7 @@ def _apart(mut r: RuleBuild, s: _Pairs, v: List[Int], given_g: Int, given_y: Int
         var moved = made[side]
         if s.table:
             moved = r.backward.sum(moved, [1 - side])
-            moved = r.backward.reshape(moved, s.x_dims if side == 0 else s.y_dims)
+            moved = r.backward.reshape(moved, s.x_dims.copy() if side == 0 else s.y_dims.copy())
         r.give(s.at[side], moved)
     if r.wants(s.at[2]):
         # (a table with itself holds each pair twice)
@@ -1522,7 +1526,7 @@ def _tables(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         r.give(x, r.gradient())
         return True
     var y_dims = call.in_shapes[y].dims() if y >= 0 else List[Int]()
-    var s = _Pairs(code, x, y, call.in_shapes[x].dims(), y_dims^, True)
+    var s = _Pairs(code, x, y, call.in_shapes[x].dims(), y_dims, True)
     s.at[2] = call.array("w")
     s.at[3] = call.array("V")
     s.at[4] = call.array("VI")
@@ -1645,7 +1649,7 @@ def _kernels(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     elif word == "cosine":
         code = _SIMILARITY
     var y_dims = call.in_shapes[y].dims() if y >= 0 else List[Int]()
-    var s = _Pairs(code, x, y, call.in_shapes[x].dims(), y_dims^, True)
+    var s = _Pairs(code, x, y, call.in_shapes[x].dims(), y_dims, True)
     var d = s.x_dims[1]
     var gamma = call.real("gamma", 1.0 if word == "chi2" else 1.0 / Float64(d))
     if code != _NONE:
