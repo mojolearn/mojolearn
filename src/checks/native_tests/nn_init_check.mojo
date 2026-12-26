@@ -361,7 +361,7 @@ def _refused(path: String, key: String, desc: List[Int64], words: String) raises
 
 def test_device_tensors_refused_in_words() raises:
     """Lane w701a: what a function does not write on the device is refused before anything runs. On every column an
-    array a function only reads (linear_forward's a); in the CPU library and on Metal any device tensor; on a
+    array a function reads on the host only (stats.expon.fit's data); in the CPU library and on Metal any device tensor; on a
     CUDA / ROCm library a tensor marked read-only, a float64 one and a transposed one. The record's address is a host
     buffer: no refusal reads it."""
     var memory: List[Float32] = [0.0, 0.0, 0.0, 0.0]
@@ -374,8 +374,13 @@ def test_device_tensors_refused_in_words() raises:
     desc[7] = Int64(2)
     desc[14] = Int64(8)
     desc[15] = Int64(4)
-    _refused("training.linear_forward", "a", desc, "this function reads host arrays; copy it to the host first")
+    # lane w933 (round r47): a function that reads its array on the host only is stats.expon.fit (its data has no
+    # device_read mark). It was training.linear_forward's a, which reads a device array where it lies since lane w923
+    # (4e69cc1124): the CPU library then refuses it in the words every device array gets there, tested below, and a
+    # GPU library lends it
+    _refused("stats.expon.fit", "data", desc, "this function reads host arrays; copy it to the host first")
     comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _refused("training.linear_forward", "a", desc, "cannot be read by this library, the CPU library")
         _refused("nn.init.zeros_", "tensor", desc, "cannot be read by this library, the CPU library")
         _refused("clip_grad_norm_", "grads", desc, "cannot be read by this library, the CPU library")
         _refused("special.erf", "out", desc, "cannot be read by this library, the CPU library")
