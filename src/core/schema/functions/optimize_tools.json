@@ -9,8 +9,8 @@
       "entry_result": true
     },
     "arrays": {
-      "x": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The point, (n,); rosen and rosen_der also take an array whose first axis is the variables, a point a column."},
-      "xk": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The point, (n,)."},
+      "x": {"role": "data", "device_read": "given", "dtype_pack": {"int": 64}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The point, (n,); rosen and rosen_der also take an array whose first axis is the variables, a point a column."},
+      "xk": {"role": "data", "device_read": "given", "dtype_pack": {"int": 64}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The point, (n,)."},
       "epsilon": {"role": "setting", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The differences' step: one number, or one a variable; None is 3.45e-4, the square root of float32's resolution (SciPy's 1.49e-8 is float64's)."}
     },
     "params": {
@@ -31,8 +31,8 @@
       "entry": {"operation": 4},
       "result_class": {"name": "OptimizeResult", "fields": ["x", "fun", "cost", "optimality", "active_mask", "unbounded_sol", "nit", "status", "message", "success"]},
       "arrays": [
-        {"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The matrix, (m, n)."},
-        {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The right-hand side, (m,)."},
+        {"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "device_read": "given", "dtype_pack": {"int": 64}, "doc": "The matrix, (m, n)."},
+        {"name": "b", "role": "data", "device_read": "given", "dtype_pack": {"int": 65}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The right-hand side, (m,)."},
         {"name": "bounds_lower", "role": "bounds", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The lower bounds, (n,), or one number for every variable; None is -inf."},
         {"name": "bounds_upper", "role": "bounds", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The upper bounds, (n,), or one number for every variable; None is inf."}
       ],
@@ -70,8 +70,8 @@
       "entry": {"operation": 24},
       "arrays": [
         "xk",
-        {"name": "pk", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The direction, (n,), along which f falls."},
-        {"name": "gfk", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The gradient at xk, (n,); None: it is computed."}
+        {"name": "pk", "role": "data", "device_read": "given", "dtype_pack": {"int": 65}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The direction, (n,), along which f falls."},
+        {"name": "gfk", "role": "data", "device_read": "given", "dtype_pack": {"int": 66}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The gradient at xk, (n,); None: it is computed."}
       ],
       "params": [
         "f",
@@ -120,7 +120,7 @@
       "python_required": ["func", "grad"],
       "entry": {"operation": 26},
       "arrays": [
-        {"name": "x0", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The point, (n,)."},
+        {"name": "x0", "role": "data", "device_read": "given", "dtype_pack": {"int": 64}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The point, (n,)."},
         "epsilon"
       ],
       "params": [
@@ -178,7 +178,7 @@
       "entry": {"operation": 30},
       "arrays": [
         "x",
-        {"name": "p", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The vector, (n,)."}
+        {"name": "p", "role": "data", "device_read": "given", "dtype_pack": {"int": 65}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The vector, (n,)."}
       ],
       "params": ["numeric_mode", "device"],
       "outputs": [
@@ -196,8 +196,8 @@
       "aux_counts": [{"address": 8, "count": {"int": 82}}],
       "aux_keys": [{"address": 8, "keys": {"address": 9}, "length": {"int": 83}}],
       "arrays": [
-        {"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The first graph's matrix, (n, n)."},
-        {"name": "B", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The second's, (n, n)."},
+        {"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "device_read": "given", "dtype_pack": {"int": 64}, "doc": "The first graph's matrix, (n, n)."},
+        {"name": "B", "role": "data", "device_read": "given", "dtype_pack": {"int": 65}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The second's, (n, n)."},
         {"name": "partial_match", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "Nodes matched beforehand, (k, 2) rows (a node of A, its node of B)."},
         {"name": "partial_guess", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "'2opt': matches the search starts from and may change, (k, 2) rows."},
         {"name": "P0", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 40}, "doc": "'faq': the first doubly stochastic matrix, (n - k, n - k)."}

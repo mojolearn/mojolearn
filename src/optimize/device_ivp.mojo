@@ -5,16 +5,18 @@
 the pharmacometric subjects run (pkpd/kernels.mojo); the arithmetic is optimize/ivp_body.mojo's, the host column's.
 The method is a compile-time parameter of the kernel. A launch takes at most IV_STEPS steps of a state, so that no
 launch runs without bound, and the launches repeat until every state has ended or its record is full; between two of
-them only the states' ints are read. The caller sends at most `opt_range` states a call."""
+them only the states' ints are read. The caller sends at most `opt_range` states a call. What it holds on the device between
+two calls, or was lent there, is read and written where it lies (lane w922a: optimize/ivp_lent.mojo)."""
+from core.device_lent import answer_words, device_view
 from core.transfer import transfer_download_i32_into, transfer_upload_ptr, TRANSFER_TIER_IDENTICAL
 from max.gpu.host import DeviceBuffer, DeviceContext
-from optimize.device import OPT_TPB, _opt_ctx, _gid, _grid, _up, _up_i32, _download, opt_words32
+from optimize.device import OPT_TPB, _opt_ctx, _gid, _grid, _up, _up_bound, _up_i32, _download, opt_words32
 from optimize.ivp_body import ivp_ints, ivp_problem, ivp_record_words, ivp_words
 from optimize.linalg_body import PF, PI
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FLOATS, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM,
     IV_RESUME, IV_JAC_SLOTS, IV_NOTES, IN_STATE, IVP_RUNNING, IVP_FULL, IVP_METHOD_LSODA, IV_DENSE, IV_PAST,
-    IVP_METHOD_VODE, IV_CONTROL,
+    IVP_METHOD_VODE, IV_CONTROL, IV_LEN, OW_STATE_INTS, opt_lent_at,
 )
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_BDF
 
@@ -52,22 +54,37 @@ def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
     var host_ints = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a[5])
     var plan = opt_words32(p)
     var dspec = _up_i32(ctx, plan)
-    var dprm = _up(ctx, a[1], p[IV_FLOATS])
-    var dy0 = _up(ctx, a[0], 0 if resume else count * n)
-    var drec = ctx.enqueue_create_buffer[DType.float32](max(rows, 1))
+    # lane w922a: what the caller holds on the device, or was lent there (words.mojo OW_LENT, bit k for address k)
+    var y_stays = opt_lent_at(p, IV_LEN, 2) and states > 0
+    var rec_stays = opt_lent_at(p, IV_LEN, 3) and rows > 0
+    var held = opt_lent_at(p, IV_LEN, 4)
+    var ints_there = p[IV_LEN + OW_STATE_INTS] if len(p) > IV_LEN else 0
+    var dprm = _up_bound(ctx, a[1], p[IV_FLOATS], False, p, IV_LEN)
+    var dy0 = _up(ctx, a[0], 0 if resume else count * n, opt_lent_at(p, IV_LEN, 0))
+    var drec = answer_words[DType.float32](ctx, a[3], rows, rec_stays)
     var dyev: DeviceBuffer[DType.float32]
     var ws: DeviceBuffer[DType.float32]
     var iw: DeviceBuffer[DType.int32]
-    if resume:
+    if y_stays:
+        dyev = device_view[DType.float32](ctx, a[2], states)
+    elif resume:
         dyev = _up(ctx, a[2], states)
-        ws = _up(ctx, a[4], words)
-        iw = transfer_upload_ptr[DType.int32](ctx, host_ints, ints, ints)
     else:
         dyev = ctx.enqueue_create_buffer[DType.float32](max(states, 1))
+    if held:
+        ws = device_view[DType.float32](ctx, a[4], words)
+    elif resume:
+        ws = _up(ctx, a[4], words)
+    else:
         ws = ctx.enqueue_create_buffer[DType.float32](words)
+    if ints_there != 0:
+        iw = device_view[DType.int32](ctx, ints_there, ints)
+    elif resume:
+        iw = transfer_upload_ptr[DType.int32](ctx, host_ints, ints, ints)
+    else:
         iw = ctx.enqueue_create_buffer[DType.int32](ints)
-        if p[IV_STEPS] == 0:  # a solver object keeps the workspace: what no step has written is 0 on every column
-            ws.enqueue_fill(Float32(0))
+    if not resume and p[IV_STEPS] == 0:  # a solver object keeps the workspace: what no step has written is 0 on every column
+        ws.enqueue_fill(Float32(0))
     var start = not resume
     var fresh = True
     var full = False
@@ -85,11 +102,11 @@ def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
             var state = Int(host_ints[t * own + IN_STATE])
             running = running or state == IVP_RUNNING
             full = full or state == IVP_FULL
-    if full or p[IV_PAST] != 0:
+    if (full or p[IV_PAST] != 0) and not held:
         _download(ctx, ws, words, a[4])
-    if states > 0:
+    if states > 0 and not y_stays:
         _download(ctx, dyev, states, a[2])
-    if rows > 0:
+    if rows > 0 and not rec_stays:
         _download(ctx, drec, rows, a[3])
     _ = dy0^
     _ = dprm^

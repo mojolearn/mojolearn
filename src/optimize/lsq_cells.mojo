@@ -201,6 +201,21 @@ def nnls_column_norm(A: PF, j: Int, m: Int, n: Int) -> Float32:
     return opt_sqrt(acc)
 
 
+#: The numbers of b one part of |b|^2 adds (lane w922): a unit each, the parts then added in their order, on every column. It is
+#: the grain of the sum, not a threshold: no route, kernel or method is chosen by it, and every m is cut the same way (up to
+#: this many numbers there is one part, so the sum is then the plain ascending one). Its size is a cost: a device thread's
+#: chain of 512 dependent additions takes a few microseconds, less than the launch around it, and what the host adds up and
+#: reads back is a 512th of b; from 128 to 2048 either cost stays small beside the launch, for any b
+comptime NNLS_SIZE_PART = 512
+
+
+@always_inline
+def nnls_size_part(b: PF, t: Int, m: Int) -> Float32:
+    """Part t of b's m squares, ascending."""
+    var at = t * NNLS_SIZE_PART
+    return opt_dot_strided(b + at, 1, b + at, min(NNLS_SIZE_PART, m - at))
+
+
 @always_inline
 def nnls_row_residual(A: PF, b: PF, passive: PI, xp: PF, k: Int, i: Int, n: Int) -> Float32:
     """(b - A x)_i over the k passive columns (their numbers ascending in `passive`, their values in xp): every other

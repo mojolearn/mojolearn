@@ -1,8 +1,8 @@
 diff --git a/optimize/simplex_body.mojo b/optimize/simplex_body.mojo
 --- a/optimize/simplex_body.mojo
 +++ b/optimize/simplex_body.mojo
-@@ -312,7 +312,7 @@
-                 t = dsub(t, dmul(ws[L.lu + i * m + k], ws[L.col + k]))
+@@ -344,7 +344,7 @@
+                 t = trsm_term_d64(ws[L.lu + i * m + k], ws[L.col + k], t)
              ws[L.col + i] = ddiv(t, ws[L.lu + i * m + i])
          for r in range(m):  # native data loop (over the basis rows)
 -            ws[L.binv + r * m + kc] = ws[L.col + r]

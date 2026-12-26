@@ -31,6 +31,11 @@ from optimize.fn_shared import (
 )
 from optimize.fn_shared import opt_put_one as _scalar_field, opt_put_int as _int_field, opt_put_flag as _flag_field
 from optimize.fn_shared import opt_mint_noted as _mint
+from core.device_lent import lent_home  # lane w922: many starts that lie on the device
+from core.device_write import on_device
+from optimize.fn_shared import opt_ran_on_cpu
+from optimize.lent_parts import I_DTYPE, LentParts
+from optimize.row_answers import RowAnswers
 from optimize.linalg_body import opt_abs
 from optimize.open_root_body import (
     NF_LEN, NF_RTOL, NF_TOL, NF_X1, NQ_HAS2, NQ_HAS_X1, NQ_LEN, NQ_MAXITER, NQ_OWN, NQ_OWN2, NQ_PLAN, NQ_SECOND,
@@ -82,6 +87,9 @@ comptime _F_X0 = 0
 comptime _F_X1 = 1
 comptime _F_XTOL = 2
 comptime _F_RTOL = 3
+
+#: where these solves ran, for a session's record on a GPU library (fn_shared.mojo `opt_ran_on_cpu`)
+comptime _ONE_NUMBER = "a function of one number is evaluated one point at a time, each point chosen from the last"
 
 comptime _BRENT = 0
 comptime _BOUNDED = 1
@@ -247,6 +255,7 @@ def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
     if method == _BOUNDED:
         fields.append(_int_field("status", flag))
     _ = len(scr)
+    opt_ran_on_cpu(fields, _ONE_NUMBER)
     _mint(fields^, notices, category, result, _on_host(plan, "minimize_scalar"))
 
 
@@ -397,8 +406,9 @@ def _root_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             raise Error("ValueError: fprime2 must be specified for halley")
         _open_checks(xtol, rtol, maxiter)
         var start = List[Float32](length=1, fill=Float32(f[_F_X0]))
+        var none = RowAnswers(False)
         _solve_open(plan, q, method, where, Int(start.unsafe_ptr()), 1, Float32(f[_F_X1]),
-                    method == ROOT_SECANT and q[_I_X1_GIVEN] != 0, xtol, rtol, maxiter, r, args)
+                    method == ROOT_SECANT and q[_I_X1_GIVEN] != 0, xtol, rtol, maxiter, r, args, none)
         _ = len(start)
     _ = len(plan)
     var notices = List[String]()
@@ -407,6 +417,7 @@ def _root_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var fields = List[ResultArray]()
     fields.append(_scalar_field("root", r[RR_X]))
     _root_results(r, method, method == ROOT_NEWTON and q[_I_FPRIME] == 0, fields)
+    opt_ran_on_cpu(fields, _ONE_NUMBER)
     _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result, _on_host(plan, "root_scalar"))
 
 
@@ -450,6 +461,7 @@ def _bracket_root(name: String, method: Int, a: F5IntPtr, q: F5IntPtr, f: F5Floa
     fields.append(_scalar_field("root", r[RR_X]))
     if q[_I_FULL_OUTPUT] != 0:
         _root_results(r, method, False, fields)
+    opt_ran_on_cpu(fields, _ONE_NUMBER)
     _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result, _on_host(plan, name))
 
 
@@ -475,10 +487,11 @@ def _open_notice(r: List[Float32], t: Int, mut notices: List[String]):
 
 def _solve_open(plan: List[Float32], q: F5IntPtr, method: Int, where: String, x0: Int, count: Int, x1: Float32,
                 has_x1: Bool, tol: Float64, rtol: Float64, maxiter: Int, mut r: List[Float32],
-                args: List[Float32]) raises:
+                args: List[Float32], mut kept: RowAnswers) raises:
     """newton, halley or secant from each of the `count` starts at x0 into r (RR_LEN words a start): one start is a
     chain of steps on one number and runs on the host; many starts are the independent units of one launch, a device
-    thread each in a GPU library, split over the cores in a CPU one (optimize/open_root_body.mojo)."""
+    thread each in a GPU library, split over the cores in a CPU one (optimize/open_root_body.mojo). `kept.there`: the
+    starts lie on the device (lane w922), are read there, and their rows are held for the field that stays."""
     var d = List[Float32](length=1, fill=Float32(0))
     var d2 = List[Float32](length=1, fill=Float32(0))
     var own = q[_I_FPRIME] == 0
@@ -500,7 +513,11 @@ def _solve_open(plan: List[Float32], q: F5IntPtr, method: Int, where: String, x0
     a[NF_X1] = x1
     var words = List[Int32](length=NQ_LEN, fill=Int32(0))
     words[NQ_X0] = Int32(len(a))
-    a.extend(Span(unsafe_ptr=_U(unsafe_from_address=x0), length=count))
+    var parts = LentParts()
+    if kept.there:
+        _ = parts.hold(a, x0, count)
+    else:
+        a.extend(Span(unsafe_ptr=_U(unsafe_from_address=x0), length=count))
     words[NQ_PLAN] = Int32(block_put(a, plan))
     words[NQ_SLOPE] = Int32(block_put(a, d))
     words[NQ_SECOND] = Int32(block_put(a, d2))
@@ -512,20 +529,23 @@ def _solve_open(plan: List[Float32], q: F5IntPtr, method: Int, where: String, x0
     words[NQ_MAXITER] = Int32(maxiter)
     var work = len(plan) * maxiter
     if count == 1:
-        r = _open_run[False](a^, words^, method, 1, slots, work)
+        r = _open_run[False](a^, words^, method, 1, slots, work, parts, kept)
     else:
-        r = _open_run[HOST_RAN_REPORTS](a^, words^, method, count, slots, work)
+        r = _open_run[HOST_RAN_REPORTS](a^, words^, method, count, slots, work, parts, kept)
 
 
 def _open_run[DEVICE: Bool](var a: List[Float32], var q: List[Int32], method: Int, count: Int, slots: Int,
-                            work: Int) raises -> List[Float32]:
+                            work: Int, parts: LentParts, mut kept: RowAnswers) raises -> List[Float32]:
     var s = SearchRun[DEVICE](a^, q^, count * RR_LEN, open_scratch(slots), count, work)
+    s.lend(parts)
     if method == ROOT_SECANT:
         s.run[SU_OPEN_SECANT](count)
     elif method == ROOT_HALLEY:
         s.run[SU_OPEN_HALLEY](count)
     else:
         s.run[SU_OPEN_NEWTON](count)
+    if kept.there:
+        kept.hold(s)
     return s.words(0, count * RR_LEN)
 
 
@@ -553,11 +573,21 @@ def _newton(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var has_x1 = q[_I_X1_GIVEN] != 0 and method == ROOT_SECANT
     if has_x1 and count > 1:
         raise Error("ValueError: " + where + ": x1 is one second start; give it with one x0")
-    if has_x1 and _U(unsafe_from_address=a[0])[0] == x1:
+    # lane w922: many starts on the device are read there and answered there; one start is a chain the CPU runs (module
+    # note), so its one number comes home
+    var lent = on_device(q[I_DTYPE])
+    var kept = RowAnswers(lent and count > 1)
+    var one = List[Float32]()
+    var x0 = a[0]
+    if lent and count == 1:
+        one = lent_home(a[0], 1)
+        x0 = Int(one.unsafe_ptr())
+    if has_x1 and _U(unsafe_from_address=x0)[0] == x1:
         raise Error("ValueError: x1 and x0 must be different")
     var r = List[Float32](length=count * RR_LEN, fill=Float32(0))
-    _solve_open(plan, q, method, where, a[0], count, x1, has_x1, tol, f[_F_RTOL], maxiter, r, args)
+    _solve_open(plan, q, method, where, x0, count, x1, has_x1, tol, f[_F_RTOL], maxiter, r, args, kept)
     _ = len(plan)
+    _ = len(one)
     var root = f5_field("root", MEMBER_F32, shape, False)
     var dst = _U(unsafe_from_address=f5_addr(root))
     var failed = 0
@@ -584,7 +614,10 @@ def _newton(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             raise Error("RuntimeError: " + text)
         notices.append(text)
     var fields = List[ResultArray]()
-    fields.append(root^)
+    if kept.there:
+        kept.row(fields, "root", RR_X, 1, RR_LEN, count, shape)
+    else:
+        fields.append(root^)
     if q[_I_FULL_OUTPUT] != 0:
         if count == 1:
             _root_results(r, method, method == ROOT_NEWTON and q[_I_FPRIME] == 0, fields)
@@ -601,6 +634,9 @@ def _newton(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                     zero_at[t] = UInt8(1)
             fields.append(oks^)
             fields.append(zeros^)
+    kept.give(fields)
+    if count == 1:
+        opt_ran_on_cpu(fields, _ONE_NUMBER)
     _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result,
           _on_host(plan, "newton") if count == 1 else String(""))
 

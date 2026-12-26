@@ -13,16 +13,20 @@ Bounds and LinearConstraint are VALUES: the arrays minimize takes as `bounds` an
 THE REQUEST (optimize/search_request.mojo): each function states its words."""
 from std.math import ceildiv
 from checks.numerics import _nd_add, _nd_inf, _nd_mul, _nd_nan, _nd_sub
-from core.fn_f5_shared import f5_addr, f5_count, f5_field, f5_lent, f5_mint, f5_text_field
+from core.device_lent import LENT_INFINITE, LENT_NAN, device_view, lent_marks  # lane w922
+from core.fn_f5_shared import f5_addr, f5_count, f5_field, f5_lent, f5_mint, f5_singles, f5_text_field
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from core.member_abi import MEMBER_I32
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.result_store import ResultArray
-from optimize.fn_shared import opt_put, opt_put_flag, opt_put_int, opt_put_one
-from optimize.linalg_body import opt_abs, opt_sqrt
-from optimize.lsa_body import lsa_min
+from optimize.device import OPT_TPB, _gid, _grid, _opt_ctx, _up_i32
+from optimize.fn_shared import opt_put, opt_put_flag, opt_put_int, opt_put_one, opt_ran_on_cpu
+from optimize.lent_parts import LentParts
+from optimize.linalg_body import PF, PI, opt_abs, opt_sqrt
+from optimize.lsa_body import lsa_min, lsa_where_it_lies
+from optimize.row_answers import RowAnswers
 from optimize.qap_body import (
     AI_COUNT_HI, AI_COUNT_LO, AI_LEN, AI_SETTLED, AQ_FREE, AQ_LEN, AQ_MAXIMIZE, AQ_N, AQ_SEEDS, AQ_SEED_HI,
     AQ_SEED_LO, QAP_STREAM, qap_gradient, qap_p, qap_rows, qap_state,
@@ -63,16 +67,17 @@ def _vector(n: Int) -> List[Int]:
     return List[Int](length=1, fill=n)
 
 
-def _point(call: SearchCall, k: Int, name: String) raises -> List[Float32]:
-    """Array k, one point."""
+def _point(call: SearchCall, k: Int, name: String) raises -> Int:
+    """The variables of array k, one point."""
     if not call.given(k):
         raise Error("TypeError: " + call.where + ": " + name + " is required")
-    if len(call.shape(k)) > 1:
+    var shape = call.shape(k)
+    if len(shape) > 1:
         raise call.refuse(name + " must have at most 1 dimension")
-    var x = call.array(k)
-    if len(x) < 1:
+    var n = f5_count(shape)
+    if n < 1:
         raise call.refuse(name + " is empty")
-    return x^
+    return n
 
 
 # ---------------------------------------------------------------- line_search
@@ -81,10 +86,8 @@ def _point(call: SearchCall, k: Int, name: String) raises -> List[Float32]:
 def line_search_run[DEVICE: Bool](call: SearchCall) raises:
     """Arrays 0 xk, 1 pk, 2 gfk; ints 84 old_fval given, 85 old_old_fval given, 86 maxiter; floats 0 c1, 1 c2, 2 amax
     (0: None), 3 old_fval, 4 old_old_fval."""
-    var x = _point(call, 0, "xk")
-    var p = _point(call, 1, "pk")
-    var n = len(x)
-    if len(p) != n:
+    var n = _point(call, 0, "xk")
+    if _point(call, 1, "pk") != n:
         raise call.refuse("pk must have the length of xk")
     var c1 = call.f[0]
     var c2 = call.f[1]
@@ -103,13 +106,13 @@ def line_search_run[DEVICE: Bool](call: SearchCall) raises:
     a[LF_VALUE] = Float32(call.f[3])
     a[LF_OLDER] = Float32(call.f[4])
     var q = List[Int32](length=LQ_LEN, fill=Int32(0))
-    q[LQ_X] = Int32(block_put(a, x))
-    _ = block_put(a, p)
+    var parts = LentParts()  # (lane w922: the arrays that lie on the device)
+    q[LQ_X] = Int32(call.put(0, a, parts))
+    _ = call.put(1, a, parts)
     if call.given(2):
-        var g = _point(call, 2, "gfk")
-        if len(g) != n:
+        if _point(call, 2, "gfk") != n:
             raise call.refuse("gfk must have the length of xk")
-        _ = block_put(a, g)
+        _ = call.put(2, a, parts)
         q[LQ_SLOPE] = Int32(1)
     q[LQ_PLAN] = Int32(block_put(a, plan))
     q[LQ_N] = Int32(n)
@@ -118,8 +121,10 @@ def line_search_run[DEVICE: Bool](call: SearchCall) raises:
     q[LQ_OLDER] = Int32(call.q[S_OWN + 1])
     q[LQ_BRACKETS] = Int32(maxiter)
     var r = SearchRun[DEVICE](a^, q^, LI_LEN + n, line_scratch(n, plan_slots(plan)), 1, 40 * len(plan))
+    r.lend(parts)
     r.run[SU_LINE](1)
-    var words = r.words(0, LI_LEN + n)
+    var kept = RowAnswers(parts.any())
+    var words = r.words(0, LI_LEN if kept.there else LI_LEN + n)
     var notes = SearchNotes()
     var ok = words[LI_OK] != Float32(0)
     if not ok:
@@ -130,8 +135,13 @@ def line_search_run[DEVICE: Bool](call: SearchCall) raises:
     fields.append(opt_put_int("gc", Int(words[LI_CALLS])))
     fields.append(opt_put_one("new_fval", words[LI_NEW] if ok else _nd_nan()))
     fields.append(opt_put_one("old_fval", words[LI_OLD]))
-    fields.append(opt_put("new_slope", words, LI_LEN, _vector(n)) if ok else opt_put(
-        "new_slope", List[Float32](length=n, fill=_nd_nan()), 0, _vector(n)))
+    if ok and kept.there:
+        kept.hold(r)
+        kept.row(fields, "new_slope", LI_LEN, n, n, 1, _vector(n))
+        kept.give(fields)
+    else:
+        fields.append(opt_put("new_slope", words, LI_LEN, _vector(n)) if ok else opt_put(
+            "new_slope", List[Float32](length=n, fill=_nd_nan()), 0, _vector(n)))
     notes.mint(fields^, call.result)
 
 
@@ -153,11 +163,14 @@ def _steps(call: SearchCall, k: Int, n: Int) raises -> List[Float32]:
     return l^
 
 
-def _differences[DEVICE: Bool](x: List[Float32], steps: List[Float32], along: List[Float32],
-                               plan: List[Float32]) raises -> List[Float32]:
-    """The forward-difference Jacobian by rows, as scipy's, or the one difference along `along` (when not empty)."""
-    var n = len(x)
-    var a = x.copy()
+def _differences[DEVICE: Bool](call: SearchCall, n: Int, steps: List[Float32], along: List[Float32],
+                               plan: List[Float32]) raises -> SearchRun[DEVICE]:
+    """The run of the forward-difference Jacobian at array 0's n variables, its launches queued: the value's
+    plan_values(plan) words, then the differences by rows as scipy's, or the one difference along `along` (when not
+    empty)."""
+    var a = List[Float32]()
+    var parts = LentParts()
+    _ = call.put(0, a, parts)
     _ = block_put(a, steps)
     var q = List[Int32](length=EQ_LEN, fill=Int32(0))
     var units = n
@@ -171,32 +184,36 @@ def _differences[DEVICE: Bool](x: List[Float32], steps: List[Float32], along: Li
     q[EQ_COUNT] = Int32(count)
     var r = SearchRun[DEVICE](a^, q^, count + units * count, difference_scratch(n, plan_slots(plan), count), units,
                               len(plan))
+    r.lend(parts)
     r.run[SU_DIFFERENCE_BASE](1)
     r.run[SU_DIFFERENCE](units)
-    return r.words(count, units * count)
+    return r^
 
 
 def approx_fprime_run[DEVICE: Bool](call: SearchCall) raises:
     """Arrays 0 xk, 1 epsilon."""
-    var x = _point(call, 0, "xk")
-    var n = len(x)
+    var n = _point(call, 0, "xk")
     var plan = call.program(S_FUN, "f")
     call.variables(plan, "f", n)
     var m = plan_values(plan)
-    var J = _differences[DEVICE](x, _steps(call, 1, n), List[Float32](), plan)
+    var r = _differences[DEVICE](call, n, _steps(call, 1, n), List[Float32](), plan)
     var fields = List[ResultArray]()
-    if m == 1:
-        fields.append(opt_put("jac", J, 0, _vector(n)))
+    var shape = _vector(n)
+    if m != 1:
+        shape = [m, n]
+    var kept = RowAnswers(call.lent(0))
+    if kept.there:
+        kept.hold(r)
+        kept.row(fields, "jac", m, m * n, m * n, 1, shape)
+        kept.give(fields)
     else:
-        var shape: List[Int] = [m, n]
-        fields.append(opt_put("jac", J, 0, shape))
+        fields.append(opt_put("jac", r.words(m, n * m), 0, shape))
     f5_mint(fields^, call.result)
 
 
 def check_grad_run[DEVICE: Bool](call: SearchCall) raises:
     """Arrays 0 x0, 1 epsilon; ints 73 grad (0: func's own derivative), 84 direction (0 'all', 1 'random')."""
-    var x = _point(call, 0, "x0")
-    var n = len(x)
+    var n = _point(call, 0, "x0")
     var plan = call.objective(S_FUN, "func", n)
     var slope = plan.copy()
     if call.q[S_FUN2] != 0:
@@ -207,7 +224,9 @@ def check_grad_run[DEVICE: Bool](call: SearchCall) raises:
                               + String(plan_values(slope)))
         if n == 1:
             slope = call.objective(S_FUN2, "grad", 1)
-    var a = x.copy()
+    var a = List[Float32]()
+    var parts = LentParts()
+    _ = call.put(0, a, parts)
     var q = List[Int32](length=EQ_LEN, fill=Int32(0))
     q[EQ_N] = Int32(n)
     q[EQ_PLAN] = Int32(block_put(a, slope))
@@ -215,12 +234,13 @@ def check_grad_run[DEVICE: Bool](call: SearchCall) raises:
     # slope_unit reads 1 as "differentiate it": a program of the gradient says how many values it answers, 0 for one
     q[EQ_COUNT] = Int32(1 if call.q[S_FUN2] == 0 else (n if n > 1 else 0))
     var r = SearchRun[DEVICE](a^, q^, n, 2 * plan_slots(slope), 1, 2 * len(slope))
+    r.lend(parts)
     r.run[SU_SLOPE](1)
     var g = r.words(0, n)
     var steps = _steps(call, 1, n)
     var total = Float32(0)
     if call.q[S_OWN] == 0:
-        var d = _differences[DEVICE](x, steps, List[Float32](), plan)
+        var d = _differences[DEVICE](call, n, steps, List[Float32](), plan).words(1, n)
         for j in range(n):  # PACK: the norm of the difference, ascending
             var e = _nd_sub(g[j], d[j])
             total = _nd_add(total, _nd_mul(e, e))
@@ -232,7 +252,7 @@ def check_grad_run[DEVICE: Bool](call: SearchCall) raises:
         for j in range(n):  # PACK: the direction's words, and the gradient along it
             v.append(rs_normal_at(stream, UInt64(j), Float32(0), Float32(1)))
             along = _nd_add(along, _nd_mul(g[j], v[j]))
-        total = opt_abs(_nd_sub(along, _differences[DEVICE](x, steps, v, plan)[0]))
+        total = opt_abs(_nd_sub(along, _differences[DEVICE](call, n, steps, v, plan).words(1, 1)[0]))
     var fields = List[ResultArray]()
     fields.append(opt_put_one("err", total))
     f5_mint(fields^, call.result)
@@ -253,12 +273,13 @@ def rosen_run[DEVICE: Bool](call: SearchCall, kind: Int) raises:
     if kind >= ROSEN_HESSIAN and len(shape) != 1:
         raise call.refuse("x must have 1 dimension")
     var points = total // n
-    var a = call.array(0)
+    var a = List[Float32]()
+    var parts = LentParts()  # (lane w922: x and p that lie on the device)
+    _ = call.put(0, a, parts, kind != ROSEN_PRODUCT)
     if kind == ROSEN_PRODUCT:
-        var p = _point(call, 1, "p")
-        if len(p) != n:
+        if _point(call, 1, "p") != n:
             raise call.refuse("p must have the length of x")
-        _ = block_put(a, p)
+        _ = call.put(1, a, parts, True)
     var q = List[Int32](length=VQ_LEN, fill=Int32(0))
     q[VQ_N] = Int32(n)
     q[VQ_POINTS] = Int32(points)
@@ -276,7 +297,8 @@ def rosen_run[DEVICE: Bool](call: SearchCall, kind: Int) raises:
         out_shape = [n, n]
     else:
         out_shape = shape.copy()
-    var r = SearchRun[DEVICE](a^, q^, words, 2 * n, units, 20 * n)
+    var r = SearchRun[DEVICE](a^, q^, words, 2 * n, units, 20 * n, parts.room)
+    r.lend(parts)
     r.run[SU_ROSEN](units)
     var fields = List[ResultArray]()
     var name = String("der")
@@ -286,7 +308,14 @@ def rosen_run[DEVICE: Bool](call: SearchCall, kind: Int) raises:
         name = String("hess")
     elif kind == ROSEN_PRODUCT:
         name = String("v")
-    fields.append(opt_put(name, r.words(0, words), 0, out_shape))
+    # (rosen of one point is one number: a host value, as every number a function answers)
+    var kept = RowAnswers(parts.any() and len(out_shape) > 0)
+    if kept.there:
+        kept.hold(r)
+        kept.row(fields, name^, 0, words, words, 1, out_shape)
+        kept.give(fields)
+    else:
+        fields.append(opt_put(name, r.words(0, words), 0, out_shape))
     f5_mint(fields^, call.result)
 
 
@@ -336,6 +365,70 @@ def _by_columns(A: List[Float32], m: Int, n: Int, mut dst: List[Float32], at: In
     _ = len(dst)
 
 
+def _finite_array[DEVICE: Bool](call: SearchCall, k: Int, count: Int) raises -> Bool:
+    """Whether array k's `count` words are finite: the host's scan, or one launch over words that lie on the device."""
+    comptime if DEVICE:
+        if call.lent(k):
+            return (lent_marks(_opt_ctx(), call.a[k], count) & (LENT_NAN | LENT_INFINITE)) == 0
+    return host_all_finite_f32(f5_singles(call.a[k]), count)
+
+
+def by_columns_kernel(src: PF, dst: PF, m: Int64, n: Int64, words: Int64):
+    """Thread t: word t of the row-major m x n matrix written by columns (`_by_columns`)."""
+    var t = _gid()
+    if t < Int(words):
+        var k = t // Int(m)
+        dst[t] = src[(t - k * Int(m)) * Int(n) + k]
+
+
+def _linear_lend[DEVICE: Bool](mut r: SearchRun[DEVICE], call: SearchCall, first: Int, m: Int, n: Int,
+                               limits: List[Float32], parts: LentParts) raises:
+    """lsq_linear's arrays that lie on the device, into the run's block, whose word `first` A's columns start at: A by one
+    launch, then b and the bounds behind it; or, of a host A, b alone (`parts`). Queued; nothing for a host call."""
+    comptime if DEVICE:
+        if call.lent(0):
+            var words = m * n
+            var source = device_view[DType.float32](r.ctx[0], call.a[0], words)
+            r.ctx[0].enqueue_function[by_columns_kernel](source.unsafe_ptr(), r.a.at() + first, Int64(m), Int64(n),
+                                                         Int64(words), grid_dim=(_grid(words), 1, 1),
+                                                         block_dim=(OPT_TPB, 1, 1))
+            _ = source^  # a view: the caller's words outlive the call
+            if call.lent(1):
+                r.a.lend(first + words, call.a[1], m)
+            else:
+                r.a.put(first + words, call.array(1))
+            r.a.put(first + words + m, limits)
+    r.lend(parts)
+
+
+def _linear_words[DEVICE: Bool](r: SearchRun[DEVICE], mut kept: RowAnswers, info: Int, count: Int) raises -> List[Float32]:
+    """The answer's words; of a call that was lent an array its `count` info words alone, the vectors held in `kept`."""
+    if kept.there:
+        kept.hold(r)
+        return r.words(info, count)
+    return r.words(0, info + count)
+
+
+def _linear_there(call: SearchCall, mut kept: RowAnswers, info: List[Float32], m: Int, n: Int) raises:
+    """The RESULT of a call that was lent an array: the fields of `lsq_linear_run`, its vectors on the device."""
+    var status = Int(info[SI_STATUS])
+    var texts = List[String]()
+    texts.append(_linear_message(status))
+    var fields = List[ResultArray]()
+    kept.row(fields, "x", 0, n, n, 1, _vector(n))
+    kept.row(fields, "fun", 2 * n, m, m, 1, _vector(m))
+    fields.append(opt_put_one("cost", info[SI_COST]))
+    fields.append(opt_put_one("optimality", info[SI_OPTIMALITY]))
+    kept.wholes(fields, "active_mask", 2 * n + m, n)
+    kept.row(fields, "unbounded_sol", n, n, n, 1, _vector(n))
+    fields.append(opt_put_int("nit", Int(info[SI_NIT])))
+    fields.append(opt_put_int("status", status))
+    fields.append(f5_text_field("message", texts, 0))
+    fields.append(opt_put_flag("success", status > 0))
+    kept.give(fields)
+    f5_mint(fields^, call.result)
+
+
 def lsq_linear_run[DEVICE: Bool](call: SearchCall) raises:
     """Arrays 0 A, 1 b, 2 lb, 3 ub; ints 77 the method (0 'trf', 1 'bvls'), 84 max_iter (-1: None), 85 lsq_solver
     (0 'exact', 1 'lsmr'), 86 lsmr_tol (0 None, 1 'auto', 2 a number), 87 lsmr_maxiter (-1: None); floats 0 tol,
@@ -352,15 +445,11 @@ def lsq_linear_run[DEVICE: Bool](call: SearchCall) raises:
         raise Error("ValueError: `max_iter` must be None or positive integer.")
     if len(call.shape(1)) > 1:
         raise Error("ValueError: `b` must have at most 1 dimension.")
-    var b = call.array(1)
-    if len(b) != m:
+    if f5_count(call.shape(1)) != m:
         raise Error("ValueError: Inconsistent shapes between `A` and `b`.")
     if m < 1 or n < 1:
         raise call.refuse("A is empty")
-    var A = call.array(0)
-    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(A.unsafe_ptr())), m * n
-                               ) or not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](
-                                   unsafe_from_address=Int(b.unsafe_ptr())), m):
+    if not _finite_array[DEVICE](call, 0, m * n) or not _finite_array[DEVICE](call, 1, m):
         raise Error("ValueError: array must not contain infs or NaNs")
     var limits = List[Float32](capacity=2 * n)
     _linear_sides(call, 2, n, -_nd_inf(), limits)
@@ -386,10 +475,19 @@ def lsq_linear_run[DEVICE: Bool](call: SearchCall) raises:
     var a = List[Float32](length=1, fill=Float32(tol))
     if trf:
         a.append(Float32(call.f[1] if lsmr_kind == 2 else 0.01 * tol))
-    a.resize(len(a) + m * n, Float32(0))
-    _by_columns(A, m, n, a, len(a) - m * n)
-    _ = block_put(a, b)
-    _ = block_put(a, limits)
+    # lane w922: an A on the device is written by columns there (`_linear_lend`), and what follows it goes up behind it; a b
+    # there is copied there
+    var first = len(a)
+    var parts = LentParts()
+    var room = 0
+    if call.lent(0):
+        room = m * n + m + 2 * n
+    else:
+        a.resize(first + m * n, Float32(0))
+        _by_columns(call.array(0), m, n, a, first)
+        _ = call.put(1, a, parts)
+        _ = block_put(a, limits)
+    var kept = RowAnswers(call.lent(0) or call.lent(1))
     var info = 3 * n + m
     var s = List[Float32]()
     if trf:
@@ -399,20 +497,25 @@ def lsq_linear_run[DEVICE: Bool](call: SearchCall) raises:
         q[ZQ_MAXITER] = Int32(maxiter if maxiter > 0 else 100)
         q[ZQ_LSMR_MAXITER] = Int32(lsmr_maxiter if lsmr_maxiter > 0 else min(m, n))
         q[ZQ_LSMR_AUTO] = Int32(1 if lsmr_kind == 1 else 0)
-        var r = SearchRun[DEVICE](a^, q^, info + ZI_LEN, trf_linear_scratch(m, n, lsmr), 1, 20 * m * n * n)
+        var r = SearchRun[DEVICE](a^, q^, info + ZI_LEN, trf_linear_scratch(m, n, lsmr), 1, 20 * m * n * n, room)
+        _linear_lend(r, call, first, m, n, limits, parts)
         if lsmr:
             r.run[SU_TRF_LSMR](1)
         else:
             r.run[SU_TRF](1)
-        s = r.words(0, info + ZI_LEN)
+        s = _linear_words(r, kept, info, ZI_LEN)
     else:
         var q = List[Int32](length=SQ_LEN, fill=Int32(0))
         q[SQ_M] = Int32(m)
         q[SQ_N] = Int32(n)
         q[SQ_MAXITER] = Int32(maxiter)
-        var r = SearchRun[DEVICE](a^, q^, info + SI_LEN, bounded_scratch(m, n), 1, m * n * n)
+        var r = SearchRun[DEVICE](a^, q^, info + SI_LEN, bounded_scratch(m, n), 1, m * n * n, room)
+        _linear_lend(r, call, first, m, n, limits, parts)
         r.run[SU_BOUNDED](1)
-        s = r.words(0, info + SI_LEN)
+        s = _linear_words(r, kept, info, SI_LEN)
+    if kept.there:
+        _linear_there(call, kept, s, m, n)
+        return
     var x = List[Float32](capacity=n)
     var free = List[Float32](capacity=n)
     var active = f5_field("active_mask", MEMBER_I32, _vector(n), True)
@@ -522,6 +625,63 @@ def _in_order(M: List[Float32], order: List[Int], n: Int, mut dst: List[Float32]
     _ = len(dst)
 
 
+def in_order_kernel(src: PF, order: PI, dst: PF, n_in: Int64, words: Int64):
+    """Thread t: word t of the n x n matrix with its rows and columns in `order` (`_in_order`)."""
+    var t = _gid()
+    if t < Int(words):
+        var n = Int(n_in)
+        var i = t // n
+        dst[t] = src[Int(order[i]) * n + Int(order[t - i * n])]
+
+
+def _graph_there[DEVICE: Bool](mut r: SearchRun[DEVICE], call: SearchCall, k: Int, order: List[Int], n: Int) raises:
+    """Graph k (0 A, 1 B) of a call that was lent one of them, into its place in the run's block, its nodes in `order` (none:
+    as they are): one that lies on the device by one launch or copy there, a host one by an upload."""
+    comptime if DEVICE:
+        var at = 1 + k * n * n
+        if not call.lent(k):
+            if len(order) == 0:
+                r.a.put(at, call.array(k))
+                return
+            var ordered = List[Float32](length=n * n, fill=Float32(0))
+            _in_order(call.array(k), order, n, ordered, 0)
+            r.a.put(at, ordered)
+            return
+        if len(order) == 0:
+            r.a.lend(at, call.a[k], n * n)
+            return
+        var nodes = List[Int32](capacity=n)
+        for i in range(n):  # admission: the nodes
+            nodes.append(Int32(order[i]))
+        var held = _up_i32(r.ctx[0], nodes)
+        var source = device_view[DType.float32](r.ctx[0], call.a[k], n * n)
+        r.ctx[0].enqueue_function[in_order_kernel](source.unsafe_ptr(), held.unsafe_ptr(), r.a.at() + at, Int64(n),
+                                                   Int64(n * n), grid_dim=(_grid(n * n), 1, 1),
+                                                   block_dim=(OPT_TPB, 1, 1))
+        r.ctx[0].synchronize()
+        _ = held^
+        _ = source^
+    else:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+
+
+def _assign[DEVICE: Bool](r: SearchRun[DEVICE], at: Int, u: Int, maximize: Bool, mut cost: List[Float64]) raises:
+    """The linear assignment of the u x u matrix the run holds from s[at] on, its columns as numbers into s[AI_LEN ..]: on
+    the device the matrix and the columns stay there (optimize/lsa_body.mojo `lsa_where_it_lies`; lane w922: both crossed
+    to the host at every step of the method), on the host through `cost`, the same body on the same numbers."""
+    comptime if DEVICE:
+        var matrix = Int(r.s.at() + at)
+        var columns = Int(r.s.at() + AI_LEN)
+        lsa_where_it_lies[False, False](r.ctx[0], matrix, u, u, maximize, columns, columns)
+    else:
+        var rows = List[Int]()
+        var cols = List[Int]()
+        _widen(r.words(at, u * u), cost)
+        lsa_min(r.ctx.copy(), Int(cost.unsafe_ptr()), u, u, maximize, rows, cols)
+        _ = len(cost)
+        r.write(AI_LEN, _float_words(cols))
+
+
 def _score[DEVICE: Bool](r: SearchRun[DEVICE], n: Int, u: Int) raises -> Float32:
     """The objective of the assignment held: the rows' sums, in order."""
     r.run[SU_FQ_SCORE](n)
@@ -573,8 +733,7 @@ def assignment_run[DEVICE: Bool](call: SearchCall) raises:
     elif call.given(4) or call.q[S_OWN] != 0:
         raise call.refuse("P0 and init are options of method='faq'")
     o.finish(notes)
-    var A = call.array(0)
-    var B = call.array(1)
+    var there = call.lent(0) or call.lent(1)  # lane w922: a graph on the device is put in order there (`_graph_there`)
     var perm = List[Int](length=n, fill=0)
     var seeds = len(left)
     for k in range(seeds):  # admission: the matched nodes
@@ -594,33 +753,33 @@ def assignment_run[DEVICE: Bool](call: SearchCall) raises:
             order_a.append(rest_a[k])
             order_b.append(rest_b[k])
         var u = n - seeds
-        var a = List[Float32](length=1 + 2 * n * n, fill=Float32(tol))
-        _in_order(A, order_a, n, a, 1)
-        _in_order(B, order_b, n, a, 1 + n * n)
-        var r = SearchRun[DEVICE](a^, _qap_words(n, seeds, maximize, seed, List[Int]()), qap_state(n, u), 2 * u, n * n, n)
+        var a = List[Float32](length=1 if there else 1 + 2 * n * n, fill=Float32(tol))
+        if not there:
+            _in_order(call.array(0), order_a, n, a, 1)
+            _in_order(call.array(1), order_b, n, a, 1 + n * n)
+        var r = SearchRun[DEVICE](a^, _qap_words(n, seeds, maximize, seed, List[Int]()), qap_state(n, u), 2 * u, n * n, n,
+                                  2 * n * n if there else 0)
+        if there:
+            _graph_there(r, call, 0, order_a, n)
+            _graph_there(r, call, 1, order_b, n)
         _start_matrix(r, call, n, u)
-        var cost = List[Float64](length=u * u, fill=0.0)
-        var rows = List[Int]()
-        var cols = List[Int]()
+        var cost = List[Float64](length=0 if DEVICE else u * u, fill=0.0)  # (the host's: `_assign`)
         for _ in range(maxiter):  # driver-loop: over Frank and Wolfe's steps (each reads the last)
             nit += 1
             r.run[SU_FQ_SPREAD](n * n)
             r.run[SU_FQ_GRADIENT](u * u)
-            _widen(r.words(qap_gradient(n, u), u * u), cost)
-            lsa_min(r.ctx.copy(), Int(cost.unsafe_ptr()), u, u, maximize, rows, cols)
-            r.write(AI_LEN, _float_words(cols))
+            _assign(r, qap_gradient(n, u), u, maximize, cost)
             r.run[SU_FQ_STEP_SPREAD](u * u)
             r.run[SU_FQ_STEP_ROW](u)
             r.run[SU_FQ_STEP](1)
             r.run[SU_FQ_MOVE](u * u)
             if r.words(AI_SETTLED, 1)[0] != Float32(0):
                 break
-        _widen(r.words(qap_p(n), u * u), cost)
-        lsa_min(r.ctx.copy(), Int(cost.unsafe_ptr()), u, u, True, rows, cols)
-        _ = len(cost)
+        _assign(r, qap_p(n), u, True, cost)
+        var cols = r.words(AI_LEN, u)
         var held = List[Float32](capacity=n)
         for k in range(n):  # PACK: the assignment in the new order
-            held.append(Float32(k if k < seeds else seeds + cols[k - seeds]))
+            held.append(Float32(k if k < seeds else seeds + Int(cols[k - seeds])))
             perm[order_a[k]] = order_b[Int(held[k])]
         r.write(AI_LEN, held)
         fun = _score(r, n, u)
@@ -635,9 +794,14 @@ def assignment_run[DEVICE: Bool](call: SearchCall) raises:
         else:
             free = List[Int]()
         var a = List[Float32](length=1, fill=Float32(tol))
-        _ = block_put(a, A)
-        _ = block_put(a, B)
-        var r = SearchRun[DEVICE](a^, _qap_words(n, 0, maximize, seed, free), qap_state(n, n), 1, n, n)
+        if not there:
+            _ = block_put(a, call.array(0))
+            _ = block_put(a, call.array(1))
+        var r = SearchRun[DEVICE](a^, _qap_words(n, 0, maximize, seed, free), qap_state(n, n), 1, n, n,
+                                  2 * n * n if there else 0)
+        if there:
+            _graph_there(r, call, 0, List[Int](), n)
+            _graph_there(r, call, 1, List[Int](), n)
         r.write(AI_LEN, _float_words(perm))
         if len(free) > 0:
             r.run[SU_TWO_OPT](1)
@@ -772,6 +936,7 @@ def bounds_run(call: SearchCall) raises:
     var shape: List[Int] = [n, cols]
     var fields = List[ResultArray]()
     fields.append(opt_put("bounds", l, 0, shape))
+    opt_ran_on_cpu(fields, "the pairs are written out for minimize's bounds argument, which reads them on the host")
     f5_mint(fields^, call.result)
 
 
@@ -824,4 +989,6 @@ def linear_constraint_run(call: SearchCall) raises:
     var shape: List[Int] = [rows, n + 2]
     var fields = List[ResultArray]()
     fields.append(opt_put("constraints", l, 0, shape))
+    opt_ran_on_cpu(fields, "each row is kept, split or left out by its two sides, for minimize's constraints argument, "
+                   + "which reads them on the host")
     f5_mint(fields^, call.result)

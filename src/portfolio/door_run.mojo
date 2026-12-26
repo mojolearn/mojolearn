@@ -101,7 +101,7 @@ def pf_check_words(B: Int, n: Int, scov: Int, where: String) raises:
 
 
 def pf_qp_ints(n: Int, B: Int, method: Int, has_mu: Bool, has_t: Bool, smu: Int, scov: Int, slo: Int, shi: Int,
-               stgt: Int, max_iter: Int) -> List[Int]:
+               stgt: Int, max_iter: Int, lent: Int = 0) -> List[Int]:
     """The integer plan words of PF_OP_QP (portfolio/words.mojo reads them in this order)."""
     var ints = List[Int]()
     ints.append(n)
@@ -115,6 +115,7 @@ def pf_qp_ints(n: Int, B: Int, method: Int, has_mu: Bool, has_t: Bool, smu: Int,
     ints.append(shi)
     ints.append(stgt)
     ints.append(max_iter)
+    ints.append(lent)
     return ints^
 
 
@@ -128,7 +129,7 @@ def pf_qp_floats(budget: Float64, aversion: Float64, rf: Float64, eps_abs: Float
     return floats^
 
 
-def pf_rp_ints(n: Int, B: Int, has_mu: Bool, scov: Int, smu: Int, sbud: Int, max_iter: Int) -> List[Int]:
+def pf_rp_ints(n: Int, B: Int, has_mu: Bool, scov: Int, smu: Int, sbud: Int, max_iter: Int, lent: Int = 0) -> List[Int]:
     """The integer plan words of PF_OP_RISK_PARITY."""
     var ints = List[Int]()
     ints.append(n)
@@ -138,6 +139,7 @@ def pf_rp_ints(n: Int, B: Int, has_mu: Bool, scov: Int, smu: Int, sbud: Int, max
     ints.append(smu)
     ints.append(sbud)
     ints.append(max_iter)
+    ints.append(lent)
     return ints^
 
 

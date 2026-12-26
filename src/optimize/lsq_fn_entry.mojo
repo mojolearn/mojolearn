@@ -49,12 +49,16 @@ from core.result_store import ResultArray
 from optimize.fn_shared import (
     I_ARGS, opt_args, opt_int, opt_objective_plan, opt_options, opt_shape, opt_where, opt_with_args,
 )
-from optimize.linalg_body import opt_dot, opt_sqrt
 from optimize.lsq_whole import lsq_lower_factor  # lane w842
 from optimize.lsq_body import (
     LsqProblem, LsqAnswer, LsqSettings, lsq_lm, lsq_covariance, lsq_pseudo_covariance, lsq_active,
-    lsq_make_feasible, nnls_reduce, nnls_solve, nnls_wide, LSQ_BAD_START, LSQ_QR_MOST_COLUMNS,
+    lsq_make_feasible, nnls_reduce, nnls_size, nnls_solve, nnls_wide, LSQ_BAD_START, LSQ_QR_MOST_COLUMNS,
 )
+from core.device_lent import lent_home  # lane w922: xdata, ydata, A and b that lie on the device
+from core.device_write import on_device
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from optimize.lent_parts import I_DTYPE
+from optimize.lsq_device import lsq_device_finite
 from optimize.lsq_lsmr_body import LsmrSettings, lsmr_defaults, lsq_dogbox_by, lsq_trf_by
 from optimize.lsq_cells import lsq_at, LSQ_EPS, LOSS_LINEAR, WEIGHT_NONE, WEIGHT_ROWS, WEIGHT_LOWER
 from usermodel.lower import um_plan_header, um_bind_first_input
@@ -433,6 +437,25 @@ def _inverses(address: Int, m: Int) -> List[Float32]:
     return w^
 
 
+def _finite32(address: Int, count: Int, there: Bool) raises -> Bool:
+    """Whether `count` float32 words are finite: the host's scan, or the device's over words that lie there."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if there:
+            return lsq_device_finite(address, count)
+    return host_all_finite_f32(_U(unsafe_from_address=address), count)
+
+
+def _data(address: Int, count: Int, there: Bool, looks: Bool) raises -> List[Float32]:
+    """curve_fit's xdata or ydata as a list the solve owns: `_taken`; of words on the device the same brought home where
+    the host looks into them (`looks`), else a stand-in of the length the program's binding asks for (xdata), which is
+    never uploaded: the device's own words stand in the plan there (optimize/lsq_device.mojo `lsq_device_open`)."""
+    if not there:
+        return _taken(address, count)
+    if looks:
+        return lent_home(address, count)
+    return List[Float32](length=count, fill=Float32(0))
+
+
 def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """scipy/optimize/_minpack_py.py `curve_fit`, in its order."""
     var where = opt_where("curve_fit")
@@ -448,15 +471,23 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if m == 0:
         raise Error("ValueError: `ydata` must not be empty!")
     var check = q[_I_CHECK_FINITE] != 0 if q[_I_CHECK_FINITE] >= 0 else q[_I_NAN_POLICY] == 0
-    var finite = (host_all_finite_f32(_U(unsafe_from_address=a[1]), m)
-                  and host_all_finite_f32(_U(unsafe_from_address=a[0]), x_count))
+    # lane w922: xdata and ydata that lie on the device are tested there and read there (`x_there`, `y_there`). Only data
+    # that nan_policy looks into (a value of it is not finite) comes home: the points left out are the host's lists
+    var x_there = on_device(q[I_DTYPE])
+    var y_there = on_device(q[I_DTYPE + 1])
+    var finite = _finite32(a[1], m, y_there) and _finite32(a[0], x_count, x_there)
     if check and not finite:
         raise Error("ValueError: array must not contain infs or NaNs")
     var holes = List[Bool]()  # nan_policy='omit': the points left out (empty: none)
     var used = m              # the points that count
-    var data = _taken(a[0], x_count)
-    var ydata = _taken(a[1], m)
-    if not check and not finite and q[_I_NAN_POLICY] != 0 and (_has_nan(data) or _has_nan(ydata)):
+    var looks = not check and not finite and q[_I_NAN_POLICY] != 0
+    var data = _data(a[0], x_count, x_there, looks)
+    var ydata = List[Float32]()
+    if looks or not y_there:
+        ydata = _data(a[1], m, y_there, looks)
+    x_there = x_there and not looks
+    y_there = y_there and not looks
+    if looks and (_has_nan(data) or _has_nan(ydata)):
         if q[_I_NAN_POLICY] == _RAISE:
             raise Error("ValueError: The input contains nan values")
         holes = _holes(data, ydata, used, where)
@@ -543,6 +574,8 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         lsq_make_feasible(lsq_at(Int(p.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
                           lsq_at(Int(bounds.unsafe_ptr())) + n, n, False)
     var problem = LsqProblem(plan^, ydata^, w^, weight)
+    if x_there or y_there:
+        problem.lend(a[0] if x_there else 0, x_count, a[1] if y_there else 0)
     var ans = LsqAnswer(p^, problem.m)
     # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`);
     # the covariance below reads the solve's last model (the n x n triangle of a reduced problem), never the data
@@ -671,8 +704,10 @@ def _nnls(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     """scipy/optimize/_nnls.py `nnls`, in its order."""
     var sa = opt_shape(q, 0)
     var sb = opt_shape(q, 1)
-    if (f5_count(sa) > 0 and not host_all_finite_f32(_U(unsafe_from_address=a[0]), f5_count(sa))) or (
-            f5_count(sb) > 0 and not host_all_finite_f32(_U(unsafe_from_address=a[1]), f5_count(sb))):
+    var a_there = on_device(q[I_DTYPE])  # lane w922: A, b on the device are read there; x is the active set's, on the host
+    var b_there = on_device(q[I_DTYPE + 1])
+    if (f5_count(sa) > 0 and not _finite32(a[0], f5_count(sa), a_there)) or (
+            f5_count(sb) > 0 and not _finite32(a[1], f5_count(sb), b_there)):
         raise Error("ValueError: array must not contain infs or NaNs")
     if len(sa) != 2:
         raise Error("ValueError: Expected a 2D array, but the shape of A is " + f5_shape_text(sa))
@@ -689,14 +724,14 @@ def _nnls(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var rnorm = Float32(0)
     if n == 0 or m == 0:
         if m > 0:
-            rnorm = opt_sqrt(opt_dot(lsq_at(a[1]), lsq_at(a[1]), m))
+            rnorm = nnls_size(a[1], m, b_there)
     else:
         var most = q[_I_LIMIT] if q[_I_LIMIT] > 0 else 3 * n  # scipy: None or 0
         var enough = True
         if _nnls_tall(m, n):
             # audit w749a: the pass over A's rows is one QR on the column's device (`_nnls_tall`'s note); the active set
             # then works on the n x n triangle (n words a row, the parameters' count), on every column the same
-            var r = nnls_reduce(a[0], a[1], m, n)
+            var r = nnls_reduce(a[0], a[1], m, n, a_there, b_there)
             var wide = n + 1
             var small = List[Float32](length=n * n + n, fill=Float32(0))  # the triangle, then d
             for i in range(n):  # small-loop(over the parameters: the triangle's rows; below the diagonal stays 0)
@@ -710,7 +745,7 @@ def _nnls(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
             # lane w749b: no more rows than columns (or more columns than the reducing QR takes): A stays on the
             # column's device, which answers the dual and each passive set's factorization (optimize/lsq_body.mojo
             # `nnls_wide`); nothing runs over A on the CPU in a GPU library, so the notice this branch raised is gone
-            enough = nnls_wide(a[0], a[1], m, n, most, lsq_at(f5_addr(x)), rnorm)
+            enough = nnls_wide(a[0], a[1], m, n, most, lsq_at(f5_addr(x)), rnorm, a_there, b_there)
         if not enough:
             raise Error("RuntimeError: Maximum number of iterations reached.")
     var fields = List[ResultArray]()

@@ -23,12 +23,15 @@ from optimize.lsq_cells import lsq_at  # lane w749b: its one definition moved be
 from optimize.lsq_fn_entry import LSQ_F_FACTOR, leastsq_code, leastsq_message
 from optimize.opt_run import opt_min_message, opt_min_status
 from optimize.root_fn_entry import leastsq_diag
-from optimize.rules_fn_run import RuledProblem, ruled_solve
+from optimize.row_answers import RowAnswers  # lane w922
+from optimize.rules_body import rules_row
+from optimize.rules_fn_run import RuledAnswer, RuledProblem, ruled_run
 from optimize.scalar_body import (
     SF_BRACKET, SF_BRACKET_LIMIT, SR_FA, SR_FB, SR_FC, SR_LEN, SR_NFEV, SR_XA, SR_XB, SR_XC, opt_bracket,
 )
 from optimize.open_root_body import OptProgramFn
-from optimize.scalar_fn_entry import _BOUNDED, _BRENT, _GOLDEN, _plan_of, _words
+from optimize.fn_shared import opt_ran_on_cpu
+from optimize.scalar_fn_entry import _BOUNDED, _BRENT, _GOLDEN, _ONE_NUMBER, _plan_of, _words
 from optimize.search_request import (
     S_FULL, S_FUN, S_FUN2, S_FUN3, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, plan_slots, plan_values,
 )
@@ -297,9 +300,19 @@ def fmin_slsqp_run[DEVICE: Bool](call: SearchCall) raises:
     if call.given(1):
         rule_bounds(call, 1, n, p)
     p.slots_of(plan, eq, iq)
-    var s = ruled_solve[DEVICE](p, call.array(0), 1, plan, eq, iq)
+    # lane w922: a start on the device is read there, and the answer's point stays there
+    var there = call.lent(0)
+    var start = List[Float32](length=n, fill=Float32(0)) if there else call.array(0)
+    var r = ruled_run[DEVICE](p, start, call.a[0] if there else 0, 1, plan, eq, iq)
+    var kept = RowAnswers(there)
+    if there:
+        kept.hold(r)
+    var s = RuledAnswer(n, r.words(0, rules_row(n)))
     var fields = List[ResultArray]()
-    fields.append(opt_put("out", s.x(0), 0, List[Int](length=1, fill=n)))
+    if there:
+        kept.row(fields, "out", 0, n, rules_row(n), 1, List[Int](length=1, fill=n))
+    else:
+        fields.append(opt_put("out", s.x(0), 0, List[Int](length=1, fill=n)))
     if call.q[S_FULL] != 0:
         var texts = List[String]()
         texts.append(opt_min_message(s.code(0), False, True))
@@ -307,6 +320,7 @@ def fmin_slsqp_run[DEVICE: Bool](call: SearchCall) raises:
         fields.append(opt_put_int("its", s.nit(0)))
         fields.append(opt_put_int("imode", opt_min_status(s.code(0), False, True)))
         fields.append(f5_text_field("smode", texts, 0))
+    kept.give(fields)
     f5_mint(fields^, call.result)
 
 
@@ -334,6 +348,7 @@ def _scalar_mint(call: SearchCall, mut solve: InnerCall, names: List[String], re
             fields.append(solve.field(names[k], renamed[k]))
     var notes = SearchNotes()
     solve.done(notes)
+    opt_ran_on_cpu(fields, _ONE_NUMBER)
     notes.mint(fields^, call.result)
 
 
@@ -403,6 +418,7 @@ def bracket_run[DEVICE: Bool](call: SearchCall) raises:
     fields.append(opt_put_int("funcalls", Int(r[SR_NFEV])))
     var notes = SearchNotes()
     notes.scalar_on_host[DEVICE](call, "func")
+    opt_ran_on_cpu(fields, _ONE_NUMBER)
     notes.mint(fields^, call.result)
 
 
