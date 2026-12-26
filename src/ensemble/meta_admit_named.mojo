@@ -323,6 +323,9 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
         # the adopted estimator's classes
         var adopted = MetaAdmitFit()
         if meta_state_prefit_fit(entry[].state, rows, adopted):
+            if adopted.encoded() and len(record.labels) > 0:
+                # the record holds them since the adoption, or since its load (whose member state knows codes alone)
+                adopted.labels = record.labels.copy()
             return adopted^
     if handle == 0:
         raise Error("RuntimeError: mojolearn core C API: the RFE holds no search estimator to admit at its fit")
