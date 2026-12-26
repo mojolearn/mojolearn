@@ -1,13 +1,13 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -11498,7 +11498,8 @@
-     var counts = _stack_counts(slot, k, every)
-     var keep = List[List[Float32]]()
-     var members = _stack_members(slot, slot[].states, 0, rows, every, keep)
--    if len(slot[].fitted_labels) > 0:
+@@ -3987,7 +3987,8 @@
+             if c >= 0 and c < len(held):
+                 c = Int(held[c])
+             words[i] = Float32(c)
+-    elif len(slot[].fitted_labels) > 0 and len(slot[].fitted_labels[u]) > 0:
 +    # SABOTAGE w931-stack-labels-as-codes: a prefit base's class codes stacked for its labels (host code of both columns)
-+    if len(slot[].fitted_labels) < 0:
-         _prefit_label_values(slot, keep, n)  # lane w931: prefit bases stack the labels they were fitted on
-     var order = List[Int32](length=max(n, 1), fill=Int32(0))
-     for i in range(n):  # small-loop(the row numbers 0 .. n-1 the scatter places, once per call)
++    elif len(slot[].fitted_labels) < 0:
+         var values = _prefit_label_values(slot[].fitted_labels[u][0])
+         for i in range(n):  # small-loop(one pass over one prefit base's codes)
+             var c = Int(codes[i])

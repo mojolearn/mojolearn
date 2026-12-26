@@ -95,7 +95,7 @@ from core.meta_fitted_copy import meta_walk_copy_v1
 from core.meta_fitted_copy_late import META_WALK_COPY_LATE_KEY, meta_holds_states
 # lane w550-a7: FrozenEstimator's and (audit w550-a7a) TunedThresholdClassifierCV(cv='prefit')'s adoption of their
 # fitted estimator, THE ADOPTION's one body (core/member_host_params.mojo `member_host_adopt_fitted`, through the member ABI)
-from core.meta_words import META_FROZEN, META_CALIBRATED
+from core.meta_words import META_FROZEN
 from core.member_host_params import member_host_adopt_fitted, member_host_adopts
 from core.member_families import MEMBER_FAMILY_NN_SCVI
 # lane split-build round 2: SCVI's bodies through core/seam_neural.mojo (inlined direct calls in the single library;
@@ -313,6 +313,37 @@ def _prefit_form(entry: MemberStatePtr) -> Bool:
         return False
 
 
+def _frozen_form(handle: Int) -> Int:
+    """Whether the estimator of C state `handle` is a FrozenEstimator (1), a meta-estimator with one somewhere below it
+    (2), or neither (0). scikit-learn's clone of a FrozenEstimator is that object (frozen/_frozen.py `__sklearn_clone__`),
+    so a state over one holds it and a clone of that state keeps its fit (lane w931a). One read for a leaf estimator;
+    never raises."""
+    var top = True
+    var below: List[Int] = [handle]
+    while len(below) > 0:  # small-loop(the nested estimators, by depth)
+        var h = below.pop()
+        try:
+            var at = member_state_find_held(h)
+            if at[].plan.family == MEMBER_FAMILY_ENSEMBLE and len(at[].plan.params) > 0:
+                if Int(at[].plan.params[0]) == META_FROZEN:
+                    return 1 if top else 2
+                below.extend(member_host_caller_handles(at[].record))
+        except:
+            pass  # (no live state: nothing of it can be kept)
+        top = False
+    return 0
+
+
+def _frozen_below(entry: MemberStatePtr) -> Bool:
+    """The state at `entry` nests a FrozenEstimator (`_frozen_form`). Once per construction, set_params or clone of a
+    meta-estimator."""
+    var given = member_host_caller_handles(entry[].record)
+    for j in range(len(given)):  # small-loop(the nested estimators)
+        if _frozen_form(given[j]) != 0:
+            return True
+    return False
+
+
 def member_state_hold_callers(entry: MemberStatePtr):
     """Lane wire6 (audit-move-a item 11; FOLLOWUPS "conformal / explainer states keep clones"): a conformal class or a
     cloning explainer HOLDS the caller's nested estimators its record names (core/member_host_params.mojo
@@ -336,8 +367,8 @@ def member_state_hold_callers(entry: MemberStatePtr):
         # imputation step from the caller's state: core/meta_words.mojo `meta_iterimp_renews`)
         # (lane w60-live-state: the test, `_renews_callers`, is shared with the clone of such a state, `_clone_of`)
         # (lane w931: and a prefit form, which adopts its estimators again from the caller's states at each set_params:
-        # `_prefit_form`)
-        var renews = _renews_callers(entry) or _prefit_form(entry)
+        # `_prefit_form`; lane w931a: and any meta-estimator over a FrozenEstimator, whose fit its settings do not hold)
+        var renews = _renews_callers(entry) or _prefit_form(entry) or _frozen_below(entry)
         # w51-native (job 0105 iterimp_meta_check units 1, 2, 4, 5, 7, 8): EVERY meta-estimator whose nested estimator
         # is itself a meta-estimator (IterativeImputer(Pipeline), IterativeImputer(GridSearchCV(LinearRegression())),
         # Pipeline(Pipeline(...))) owns copies of that nested meta-estimator's own nested estimators, as w50-core made a
@@ -1111,9 +1142,9 @@ def _clone_of(entry: MemberStatePtr, mut family: Int) raises -> Int:
         return cloned
     if fam == MEMBER_FAMILY_ENSEMBLE and len(entry[].plan.params) > 0:
         # lane w931: scikit-learn's clone of a FrozenEstimator is the FrozenEstimator (frozen/_frozen.py
-        # `__sklearn_clone__`), its fit with it: a fitted copy here, and a CalibratedClassifierCV over one is made again
-        # over the same one. The settings hand-over below lost the fit, and the clone's fit was then refused. A few
-        # compares per clone of a meta-estimator
+        # `__sklearn_clone__`), its fit with it: a fitted copy here, and (lane w931a) a meta-estimator over one is made
+        # again over a fitted copy of it (`_renewing_clone`). The settings hand-over below lost the fit, and the clone's
+        # fit was then refused. A few compares and one walk of the nested estimators per clone of a meta-estimator
         var meta_kind = Int(entry[].plan.params[0])
         if meta_kind == META_FROZEN and entry[].record.fitted:
             try:
@@ -1124,10 +1155,8 @@ def _clone_of(entry: MemberStatePtr, mut family: Int) raises -> Int:
                 return frozen
             except:
                 pass  # (its estimator's state is gone, a file's that names none: the settings hand-over, as before)
-        if meta_kind == META_CALIBRATED and _prefit_form(entry):
-            var again = member_state_new_named(entry[].record.index, entry[].record.keys, entry[].record.values)
-            family = fam
-            return again
+        if meta_kind != META_FROZEN and _frozen_below(entry):
+            return _renewing_clone(entry, family)
     if fam == MEMBER_FAMILY_ENSEMBLE and (_renews_callers(entry) or (entry[].record.seeds & SEED_NESTED) != 0):
         return _renewing_clone(entry, family)  # (a nested estimator or splitter given a stream: the clone shares it)
     var made = meta_clone(entry[].plan, entry[].record, entry[].state)
@@ -1168,7 +1197,10 @@ def _renewing_clone(entry: MemberStatePtr, mut family: Int) raises -> Int:
             if h <= 0:
                 continue  # None, 'drop', 'passthrough'
             var copy = 0
-            if entry[].record.seeds != 0:
+            var frozen = _frozen_form(h)  # lane w931a: a FrozenEstimator is copied with its fit, wherever it stands
+            if frozen == 1:
+                copy = _base_copy(h)
+            elif entry[].record.seeds != 0:
                 # a stream somewhere below: an estimator used fitted is copied with its fit, a meta-estimator over one
                 # by this function again (each level's copies share the streams), one its maker freed from the copy of
                 # its values this state's construction kept
@@ -1176,7 +1208,7 @@ def _renewing_clone(entry: MemberStatePtr, mut family: Int) raises -> Int:
                 try:
                     var src = member_state_find_held(h)
                     if (src[].plan.family == MEMBER_FAMILY_ENSEMBLE and src[].library == MEMBER_STATE_LIBRARY
-                            and src[].record.pending == 0 and (src[].record.seeds & SEED_NESTED) != 0):
+                            and src[].record.pending == 0 and (frozen == 2 or (src[].record.seeds & SEED_NESTED) != 0)):
                         deeper = Int(src)
                 except:
                     deeper = 0
@@ -1189,6 +1221,13 @@ def _renewing_clone(entry: MemberStatePtr, mut family: Int) raises -> Int:
                     copy = _base_copy(h, True)
                 if copy == 0:
                     copy = _own_kept_copy(entry, k, j)
+            elif frozen == 2:
+                var below = member_state_find_held(h)
+                if below[].record.pending != 0:
+                    below = member_state_find(below[].record.pending)
+                if below[].library == MEMBER_STATE_LIBRARY and below[].record.named():
+                    var below_family = 0
+                    copy = _renewing_clone(below, below_family)
             else:
                 copy = _base_copy(h, True)  # lane w60a-live-state: unfitted, as scikit-learn's clone (and meta_clone)
             if copy == 0:

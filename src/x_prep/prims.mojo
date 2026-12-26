@@ -15,8 +15,8 @@ from std.memory import bitcast
 from std.sys.info import is_gpu
 from checks.numerics import ftz, identical_mul, identical_div, identical_sqrt, identical_exp, identical_log
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canon, canonical_nan, key, heap_sort, X_PREP_HOST_SABOTAGE, RUN, run_block
-from core.median_pair import median_of_two
 from core.lse_line import lse_finish_rest, lse_line_best, lse_line_expsum, lse_load, lse_rest_at
+from core.median_pair import median_of_two
 
 #: float32 machine epsilon; `_handle_zeros_in_scale` maps scale < 10 * eps to 1.
 comptime F32_EPS = Float32(1.1920929e-07)

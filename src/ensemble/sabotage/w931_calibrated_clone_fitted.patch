@@ -1,15 +1,16 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -4525,7 +4525,10 @@
-     var k = call[].classes
-     if k < 2:
-         raise Error("y has fewer than 2 classes")
--    var frozen = _cal_frozen(slot)  # lane w931: a FrozenEstimator is not fitted, its adopted copy is (`_cal_frozen_run`)
-+    # SABOTAGE w931-calibrated-clone-fitted: the frozen estimator's own class is cloned and fitted (host driver of both columns)
-+    if _cal_frozen(slot):
-+        slot[].base_plans[0] = _plan_first(Int(slot[].base_plans[0].params[1]))
-+    var frozen = False
-     if frozen and len(slot[].more_prefit) == 0:
-         raise Error("NotFittedError: This FrozenEstimator's estimator is not fitted yet. Fit the estimator before "
-                     + "freezing it.")
+@@ -11258,7 +11258,11 @@
+             _fit_frozen(slot, call)  # lane w550-a7: FrozenEstimator.fit changes nothing (no state is released or fitted)
+         elif slot[].adopts == META_ADOPTS_TUNED:
+             _fit_begun[False](slot, call)  # (`_fit_tuned` reads its cv word, as for every cv)
+-        else:
++        # SABOTAGE w931-calibrated-clone-fitted: the frozen estimator's own class is cloned and fitted (host driver of both columns)
++        elif slot[].adopts != META_ADOPTS_CALIBRATED:
+             _fit_begun[True](slot, call)
++        else:
++            slot[].base_plans[0] = _plan_first(Int(slot[].base_plans[0].params[1]))
++            _fit_begun[False](slot, call)
+         return
+     _fit_begun[False](slot, call)
