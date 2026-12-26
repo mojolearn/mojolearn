@@ -117,6 +117,8 @@ from core.member_label_one import member_label_one_word, member_labels_one
 from cluster.xneighbors_kinds import XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING, LP_MARKER_WORD  # untangle-series-stats: the words' leaf
 from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_I64
 from core.member_labels import MemberLabels, MEMBER_CLASSES_LABELS
+from core.host_parallel import host_parallelize  # lane w937a (`meta_classes_as`)
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_state_entry import MemberStatePtr, member_state_find
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE
 # the SPLIT family's contract (lane N-SPLIT, core/split_member.mojo): a cv given as a SPLIT state handle, as the Python
@@ -710,6 +712,53 @@ def meta_same_classes(a: MemberLabels, b: MemberLabels) -> Bool:
     for c in range(0 if a.is_text() else a.count()):  # small-loop(the numeric classes)
         if _class_value(a, c) != _class_value(b, c):
             return False
+    return True
+
+
+def _same_text(a: List[UInt8], b: List[UInt8]) -> Bool:
+    """Two text classes are the same bytes."""
+    if len(a) != len(b):
+        return False
+    for i in range(len(a)):  # small-loop(one class's bytes)
+        if a[i] != b[i]:
+            return False
+    return True
+
+
+def meta_classes_as(known: MemberLabels, mut fit: MetaAdmitFit) -> Bool:
+    """`fit`'s one encoded output written over the classes `known` in place of its own: the codes and the class list a
+    search over a FrozenEstimator scores with (lane w937a: that classifier answers ITS classes whatever the fit's y
+    holds). False, nothing changed, when y holds a class `known` has not. Once per such fit: one scan of the classes and
+    one pass of the rows, over the host's cores."""
+    ref own = fit.labels[0]
+    if own.is_text() != known.is_text():
+        return False
+    var place = List[Int32](length=own.count(), fill=Int32(-1))
+    for c in range(own.count()):  # small-loop(this y's classes, once per fit)
+        for k in range(known.count()):  # small-loop(the known classes)
+            var same = False
+            if own.is_text():
+                same = _same_text(own.text_item(c), known.text_item(k))
+            else:
+                same = _class_value(known, k) == _class_value(own, c)
+            if same:
+                place[c] = Int32(k)
+                break
+        if place[c] < Int32(0):
+            return False
+    var n = len(fit.codes)
+    var tasks = max(host_predict_task_count_work(n, n), 1)
+    var chunk = host_predict_chunk(n, tasks)
+    var codes = Int(fit.codes.unsafe_ptr())
+
+    def recode(t: Int) {imm place, imm codes, imm chunk, imm n}:
+        var at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
+        for i in range(t * chunk, min((t + 1) * chunk, n)):
+            at[i] = place[Int(at[i])]
+
+    host_parallelize(recode, tasks)
+    _ = len(fit.codes)  # written through its address above (AGENTS.md part 6)
+    fit.labels[0] = known.copy()
     return True
 
 

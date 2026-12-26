@@ -184,17 +184,23 @@ def _pipe_frozen_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
                        mut fit: MetaAdmitFit) raises -> Bool:
     """A classifier Pipeline whose last step is a FrozenEstimator (lane w931a): `fit` leaves that classifier as it is, so
     the pipeline answers ITS classes (scikit-learn's `Pipeline.classes_` is its last step's). y with the same classes,
-    or class codes: the usual fit (False). Another y, or none, when no other step reads it (`others` False): the
+    or as many class codes: the usual fit (False). Another y, or none, when no other step reads it (`others` False): the
     classifier's classes are handed out as the fit's, with one code a row in y's place (True). Another y that another
     step reads: refused in words, as one fit here has one set of classes. Once per such fit."""
     var known = meta_plan_given_labels(meta_admit_handle(entry[].plan))
-    if len(known) == 0 or (y.given() and classes != MEMBER_CLASSES_LABELS):
+    if len(known) == 0:
         return False
     if y.given():
-        var own = MetaAdmitFit()
-        meta_admit_encode(y, entry[].record.name, own)
-        if meta_same_classes(known[0], own.labels[0]):
-            return False
+        if classes != MEMBER_CLASSES_LABELS:
+            # (class codes: as many classes as the classifier's are its codes; lane w937a: another number was handed to
+            # the classifier's fit, which refused it)
+            if classes <= 0 or classes == known[0].count():
+                return False
+        else:
+            var own = MetaAdmitFit()
+            meta_admit_encode(y, entry[].record.name, own)
+            if meta_same_classes(known[0], own.labels[0]):
+                return False
         if others:
             raise Error("NotImplementedError: mojolearn: a Pipeline whose last step is a FrozenEstimator and one of whose "
                 + "other steps reads y takes the classes the frozen classifier was fitted on")

@@ -1218,7 +1218,7 @@ def member_class_refusal(who: String, made_by: String) -> String:
 def member_state_refusal(who: String, moved: Bool) -> String:
     """The refusal of a "@state" that names no state."""
     if moved:
-        return ("ValueError: Session.function: " + who + ": this state was changed by a later fit or partial_fit, which "
-            + "answered the state to use from there on")
+        return ("ValueError: Session.function: " + who + ": this state was changed by a later fit or partial_fit, or by "
+            + "another method that changes it, which answered, last, the state to use from there on")
     return ("ValueError: Session.function: " + who + ": \"@state\" names a tensor that is not the state an estimator node "
         + "of the current graph answered (a state ends with its graph: Session.function_value(state) saves it)")

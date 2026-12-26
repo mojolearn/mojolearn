@@ -114,6 +114,9 @@ from core.member_state_drop import member_state_free_made, member_state_mint_or_
 # core/meta_admit_named.mojo's dispatch (which imports this file: a call back into it would be mutual recursion across
 # admission helpers, AGENTS.md part 6). None of these three imports this file.
 from ensemble.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote
+from ensemble.meta_admit_vote import meta_same_classes, meta_classes_as  # lane w937a: a search over a FrozenEstimator
+from ensemble.ensemble_member import meta_plan_given_labels
+from core.meta_words import META_FROZEN
 from ensemble.meta_admit_boost import meta_admit_boost_serves, meta_admit_boost
 from model_selection.meta_admit_select import meta_admit_select_serves, meta_admit_select
 # lane w696a: the construction plan and its named-value readers, a leaf both this file and meta_admit_select import
@@ -1028,6 +1031,27 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitF
     meta_admit_encode(y, name, fit)  # the one encode of the fit-time admission (core/meta_admit.mojo)
     _label_set(out, fit.labels[0], True)
     return out^
+
+
+def _frozen_labels(entry: MemberStatePtr, name: String, mut fit: MetaAdmitFit, mut labels: _Labels) raises:
+    """A search over a FrozenEstimator classifier (lane w937a): scikit-learn's fit of each candidate changes nothing, so
+    the scores compare THAT classifier's labels with y's, and `classes_` are its own (`best_estimator_.classes_`), when y
+    holds fewer classes too. So y is coded over the classifier's classes. (The fit was refused for another number of
+    classes, and with as many other ones class k of y was scored as class k of the classifier.) A y with a class the
+    classifier never saw is refused in words. Class codes given, or several outputs: nothing. Once per such fit."""
+    if len(fit.labels) != 1:
+        return
+    var known = List[MemberLabels]()
+    try:
+        known = meta_plan_given_labels(meta_admit_handle(entry[].plan))
+    except:
+        return  # (no nested plan here: the other library made the base)
+    if len(known) != 1 or meta_same_classes(known[0], fit.labels[0]):
+        return
+    if not meta_classes_as(known[0], fit):
+        raise Error("ValueError: mojolearn: " + name + ": y must hold classes the frozen estimator was fitted on")
+    labels = _Labels()
+    _label_set(labels, fit.labels[0], True)
 
 
 def _label_set(mut out: _Labels, labels: MemberLabels, one_output: Bool) raises:
@@ -2354,6 +2378,10 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     var labels = _Labels()
     if classifier:
         labels = _fit_labels(y, classes, e.name, fit)
+        if len(record.nested_index) == 1:
+            ref only = schema_estimator_ref(record.nested_index[0])[]
+            if only.kind == META_FROZEN and only.family == MEMBER_FAMILY_ENSEMBLE:
+                _frozen_labels(entry, e.name, fit, labels)  # lane w937a: two compares for every other classifier search
     var stage_at = SchemaAt()
     stage_at.input_y = y.given()
     schema_check_at(e, record.keys, record.values, SCHEMA_STAGE_FIT, True, stage_at)

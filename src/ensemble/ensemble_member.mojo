@@ -10839,7 +10839,11 @@ def _fit_frozen(slot: _SlotPtr, call: _CallPtr) raises:
     copy the construction adopted: core/member_state_ops.mojo `member_state_new_named`; a nested one's, its plan store
     entry's: `_given_new`). A frozen classifier fitted inside another meta-estimator answers its own classes in the
     places of that fit's (lane w931a), so another number of them is refused. A caller's own fit of a fitted one never
-    comes here (lane w937: core/member_state_ops.mojo `_state_fit`, which reads neither X nor y)."""
+    comes here (lane w937: core/member_state_ops.mojo `_state_fit`, which reads neither X nor y). A Pipeline and a search
+    hand this classifier's own classes down (lanes w931a, w937a: ensemble/meta_admit_pipeline.mojo `_pipe_frozen_renew`,
+    model_selection/meta_admit_search.mojo `_frozen_labels`). The refusal is what is left: a cross-validated Stacking and
+    a Voting, where scikit-learn 1.9.1 fails too, later and in NumPy's words (cross_val_predict writes the columns of the
+    frozen classes into as many as y has: an index out of bounds; a soft vote stacks probabilities of different widths)."""
     if _refused_first(slot):
         raise Error(slot[].refusal.copy())
     if not slot[].fitted or len(slot[].states) != 1 or slot[].states[0] == 0:
