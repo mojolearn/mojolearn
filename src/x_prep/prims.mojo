@@ -15,6 +15,7 @@ from std.memory import bitcast
 from std.sys.info import is_gpu
 from checks.numerics import ftz, identical_mul, identical_div, identical_sqrt, identical_exp, identical_log
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canon, canonical_nan, key, heap_sort, X_PREP_HOST_SABOTAGE, RUN, run_block
+from core.median_pair import median_of_two
 from core.lse_line import lse_finish_rest, lse_line_best, lse_line_expsum, lse_load, lse_rest_at
 
 #: float32 machine epsilon; `_handle_zeros_in_scale` maps scale < 10 * eps to 1.
@@ -265,7 +266,7 @@ def order_median(f: FP, S: Int, m: Int) -> Float32:
     var k = m // 2
     if m % 2 == 1:
         return ld(f, S + k)
-    return mul(add(ld(f, S + k - 1), ld(f, S + k)), Float32(0.5))
+    return median_of_two(ld(f, S + k - 1), ld(f, S + k))
 
 
 @always_inline

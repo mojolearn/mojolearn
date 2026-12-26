@@ -1,7 +1,7 @@
-diff --git a/x_prep/select_rule.mojo b/x_prep/select_rule.mojo
---- a/x_prep/select_rule.mojo
-+++ b/x_prep/select_rule.mojo
-@@ -243,5 +243,5 @@ def select_model_support(importances: List[Float32], m: Int, threshold: Float64, max_features: Int) -> List[Float32]:
+diff --git a/core/select_model_rule.mojo b/core/select_model_rule.mojo
+--- a/core/select_model_rule.mojo
++++ b/core/select_model_rule.mojo
+@@ -129,5 +129,5 @@ def select_model_support(importances: List[Float32], m: Int, threshold: Float64, max_features: Int) -> List[Float32]:
              support[order[i]] = Float32(1)
      for c in range(m):  # driver-loop: over the features (feature metadata, once per fit)
 -        if Float64(importances[c]) < threshold:

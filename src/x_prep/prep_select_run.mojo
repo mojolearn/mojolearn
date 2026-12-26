@@ -78,13 +78,15 @@ from core.member_set_run import member_fit_extras_options_clear
 # lane seams (2026-12-10): the RFE words, counts, source rule and final plan (core) and the fit's request / result
 # types (a prep leaf), moved there unchanged so the meta admission and the META member name them without this RUN
 # (only the names this module itself reads: every other importer names core/rfe_source.mojo directly)
-from core.rfe_source import RFE_COMPUTED_BAYES_SIGMA, RFE_COMPUTED_ONES, rfe_block_of, rfe_row_of, rfe_final_plan
+from core.rfe_source import RFE_COMPUTED_BAYES_SIGMA, rfe_final_plan
 from x_prep.rfe_fit_words import RfeFitPlan, RfeFitResult
 # lane w550-a2: SelectFromModel on RFE's body (RFE_MODE_FROM_MODEL) and its one selection rule
 from x_prep.rfe_fit_words import RFE_MODE_FROM_MODEL
 from x_prep.rfe_fit_words import RfeStepScore  # lane w550-a2a: RFECV's step score, called by each round
-from x_prep.rfe_fit_words import SELECT_THRESHOLD_NUMBER, SELECT_THRESHOLD_MEAN, SELECT_THRESHOLD_FITTED_L1
-from x_prep.select_rule import select_importance_norm, select_threshold, select_model_support
+# lane w931a: the read of a fitted importance block and SelectFromModel's rule, one body with a prefit selector's
+from core.select_model_rule import (
+    SELECT_THRESHOLD_FITTED_L1, fitted_importances, fitted_l1_ratio, select_support,
+)
 
 comptime SEL_F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime SEL_I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -512,62 +514,9 @@ def rfe_member_importances(plan: MemberPlan, mut call: MemberCall, x: Int, n: In
     nothing was staged."""
     rfe_member_fit(plan, call, x, n, m, y, y_dtype, extras, columns)
     member_notices_take(plan, call.state, notices)
-    if block == RFE_COMPUTED_ONES:
-        # X_scale_: m ones (squared, m ones), as PACK writes it.
-        rows = 1
-        return List[Float32](length=m, fill=1.0)
     if block == RFE_COMPUTED_BAYES_SIGMA:
         return _rfe_bayes_sigma(plan, call, m, rows)
-    # A block code (lane mf-rfe7b, `rfe_block_code`): the block, and the row a named attribute is of it.
-    var row = rfe_row_of(block)
-    call.block = rfe_block_of(block)
-    call.flags = 0
-    if len(hops) > 0:
-        call.params = Int(hops.unsafe_ptr())
-        call.param_count = len(hops)
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    _ = len(hops)  # read through the export above
-    call.params = 0
-    call.param_count = 0
-    var view = call.dst
-    var first = 0
-    rows = view.rows
-    if row >= 0:
-        # One row of the block (a StandardScaler's var_ of its stats block, ...).
-        if row >= view.rows:
-            raise Error("ValueError: mojolearn: RFE importances have 0 columns, expected " + String(m))
-        first = row
-        rows = 1
-    if view.cols != m:
-        # The deleted door's words for a named attribute of another width (`_keys_of`).
-        raise Error("ValueError: mojolearn: RFE importances have " + String(view.cols) + " columns, expected " + String(m))
-    if rows == 0 and squared and row < 0:
-        # Lane mf-member8: an empty (0 x m) attribute (an AffinityPropagation fit with no exemplar): scikit-learn
-        # squares it and sums it over its rows (sklearn/feature_selection/_base.py `_get_feature_importances`),
-        # m zeros.
-        rows = 1
-        return List[Float32](length=m, fill=0)
-    if rows < 1 or (rows > 1 and not squared):
-        raise Error("ValueError: mojolearn: RFE importances are " + String(view.rows) + " x " + String(view.cols)
-                    + " words, expected " + String(m) + " columns")
-    var count = rows * m
-    var words = List[Float32](length=count, fill=0)
-    if view.dense_host(MEMBER_F32):
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=SEL_F32P(unsafe_from_address=view.data + 4 * first * m),
-                      count=count)
-    elif view.dense_host(MEMBER_F64):
-        # A float64 block (a mixture's means_): rounded to float32, as the door's float32 admission of the
-        # attribute rounded it. Serial: one block per round, features x rows words.
-        var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data + 8 * first * m)
-        for i in range(count):  # small-loop(one exported block per round)
-            words[i] = Float32(src[i])
-    elif view.dense_host(MEMBER_I32):
-        var src = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=view.data + 4 * first * m)
-        for i in range(count):  # small-loop(one exported block per round)
-            words[i] = Float32(src[i])
-    else:
-        raise Error("TypeError: mojolearn: RFE importances must be a numeric host block")
-    return words^
+    return fitted_importances(plan, call, m, block, squared, hops, rows)  # (core/select_model_rule.mojo, the one read)
 
 
 def _rfe_bayes_sigma(plan: MemberPlan, mut call: MemberCall, m: Int, mut rows: Int) raises -> List[Float32]:
@@ -693,9 +642,9 @@ def _from_model_run(plan: RfeFitPlan) raises -> RfeFitResult:
     """SelectFromModel.fit on RFE's body (RFE_MODE_FROM_MODEL, lane w550-a2; scikit-learn's `fit` and
     `_get_support_mask`): no elimination round; ONE fit of a new member state of the estimator (its seeded copy when it
     draws from a stream) on every column, its importances read by the round's own export (`rfe_member_importances`:
-    the same source, block and getter as RFE's rounds), then x_prep/select_rule.mojo: the importances' norm over the
-    rows of a coefficient block (`norm_order`), the threshold (`threshold_*`) and the max_features cut. The fitted state
-    is the final estimator (estimator_, fitted on every column, as scikit-learn's), made to own its rows. Once per fit;
+    the same source, block and getter as RFE's rounds), then core/select_model_rule.mojo `select_support`: the
+    importances' norm over the rows of a coefficient block (`norm_order`), the threshold (`threshold_*`) and the
+    max_features cut. The fitted state is the final estimator (estimator_, fitted on every column, as scikit-learn's), made to own its rows. Once per fit;
     the rule's work is over the d features."""
     var n = plan.n
     var d = plan.d
@@ -721,24 +670,13 @@ def _from_model_run(plan: RfeFitPlan) raises -> RfeFitResult:
         _ = len(ids)  # read by the fit through its address
         if len(notices) > 0:
             result.notices.append(notices^)
-        var importances = select_importance_norm(words, rows, d, plan.norm_order)
-        var kind = plan.threshold_kind
-        var number = plan.threshold_number
-        if kind == SELECT_THRESHOLD_FITTED_L1:
-            # threshold None over an ElasticNetCV: the FITTED l1_ratio_ (its SCALARS word 2), read once per fit
-            var out = MemberCall(member.route, call.state)
-            out.block = MEMBER_BLOCK_SCALARS
-            _ = member_call(member.member, MEMBER_OP_EXPORT, out)
-            if out.dst.dtype != MEMBER_F64 or out.dst.rows * out.dst.cols < 3:
-                raise Error("RuntimeError: mojolearn core: the ElasticNetCV's fitted l1_ratio_ is not readable")
-            var ratio = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=out.dst.data)[2]
-            if abs(ratio - 1.0) <= 1e-8 + 1e-5:  # numpy's isclose(l1_ratio_, 1.0)
-                kind = SELECT_THRESHOLD_NUMBER
-                number = 1e-5
-            else:
-                kind = SELECT_THRESHOLD_MEAN
-        result.threshold = select_threshold(kind, plan.threshold_scale, number, importances, d)
-        result.support = select_model_support(importances, d, result.threshold, plan.max_features)
+        var l1_ratio = 0.0
+        if plan.threshold_kind == SELECT_THRESHOLD_FITTED_L1:
+            l1_ratio = fitted_l1_ratio(member, call.state)
+        var threshold = 0.0
+        result.support = select_support(words, rows, d, l1_ratio, plan.threshold_kind, plan.threshold_scale,
+                                        plan.threshold_number, plan.norm_order, plan.max_features, threshold)
+        result.threshold = threshold
         member_own(member, call.state)
     except error:
         member_free(member, call)
