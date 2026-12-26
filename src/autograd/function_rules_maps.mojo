@@ -28,9 +28,9 @@ are rotations and quaternion products. Elsewhere the derivative is an expression
 autograd/function_rules_expr.mojo (`_formula`).
 
 WHERE IT RUNS. Every number a rule computes is computed on the session's device; a function node that reads an argument on
-the host (knots, breakpoints, `_mesh`'s triangles) does so for its own call, as the forward's does. Places inside a line are whole numbers kept as
-float values (`_index`, `_add_at`), exact up to 2^24 (`_MOST_PLACES`; a longer line has no rule). No family's body is
-compiled here: the library is reached through function nodes alone.
+the host (knots, breakpoints, `_mesh`'s triangles) does so for its own call, as the forward's does. Places inside a line are
+whole numbers kept as float values (`_index`, `_add_at`), exact up to 2^24 (`_MOST_PLACES`; a longer line has no rule). No
+family's body is compiled here: the library is reached through function nodes alone.
 
 WHERE NO DERIVATIVE EXISTS. A place at a breakpoint has the slope of the piece the function takes it in (the one to its
 right; at the last, to its left): a one-sided derivative. The guard refuses in words, before a gradient is written: an
