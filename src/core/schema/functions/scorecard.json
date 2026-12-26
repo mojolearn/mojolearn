@@ -8,7 +8,7 @@
       "doc": "Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).",
       "signature": ["X", "y", "*", "dtype", "prebinning_method", "max_n_prebins", "min_prebin_size", "min_n_bins", "max_n_bins", "min_bin_size", "max_bin_size", "min_bin_n_nonevent", "max_bin_n_nonevent", "min_bin_n_event", "max_bin_n_event", "monotonic_trend", "min_event_rate_diff", "special_codes", "cat_cutoff", "divergence", "solver", "max_pvalue", "gamma", "user_splits", "cat_unknown", "class_weight", "outlier_detector", "split_digits", "outlier_params", "user_splits_fixed", "max_pvalue_policy", "mip_solver", "time_limit", "verbose", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 0, "host": "survival/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
+      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 0, "host": "survival/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 29, "floats": 8},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "ny": {"int": 2}, "s": {"int": 3}},
       "result_object": true,
       "entry_result": true,
