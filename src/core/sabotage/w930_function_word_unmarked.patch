@@ -1,0 +1,10 @@
+diff --git a/core/host_ran.mojo b/core/host_ran.mojo
+--- a/core/host_ran.mojo
++++ b/core/host_ran.mojo
+@@ -67,5 +67,5 @@
+     comptime if HOST_RAN_REPORTS:
+         if word >= 0:
+-            return word + FUNCTION_RAN_ON_CPU
++            return word  # SABOTAGE w930-function-word-unmarked (lane w930): an entry that mints no RESULT says nothing of where it ran
+     return word
+
