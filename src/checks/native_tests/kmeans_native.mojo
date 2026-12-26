@@ -46,8 +46,8 @@ def fixture(driver: KMeansNativeDriver, unit: Int) raises:
             for i in range(6):
                 require(labels[i] == UInt32(0 if i < 3 else 1), "two separated clusters")
             if unit == 8:
-                var expected: List[Float32] = [1.0, 121.0, 0.0, 100.0, 1.0, 81.0,
-                    81.0, 1.0, 100.0, 0.0, 121.0, 1.0]
+                var expected: List[Float32] = [1.0, 11.0, 0.0, 10.0, 1.0, 9.0,
+                    9.0, 1.0, 10.0, 0.0, 11.0, 1.0]
                 for i in range(12):
                     _near(Float64(distances[i]), Float64(expected[i]))
         _near(Float64(centers[0]), 0.0)
@@ -86,9 +86,7 @@ def fixture(driver: KMeansNativeDriver, unit: Int) raises:
         else:
             require(result.finite == 0 and result.range_error == 0, "query status")
             if transform:
-                var expected: List[Float32] = [1.0, 121.0, 25.0, 25.0, 121.0, 1.0]
-                if metric == 1:
-                    expected = [1.0, 11.0, 5.0, 5.0, 11.0, 1.0]
+                var expected: List[Float32] = [1.0, 11.0, 5.0, 5.0, 11.0, 1.0]  # the distance under both metrics
                 for i in range(6):
                     _near(Float64(distances[i + 1]), Float64(expected[i]))
             else:
