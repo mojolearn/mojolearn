@@ -45,6 +45,9 @@ commit). A map name that is no test prints `SABPATCH LANENAME <map>:<line> <old 
 each arm that names or reaches one `SABPATCH LANENAME <arm> <table>:<line> ...`; each fails the check. An arm that
 reaches no test at all is the runner's NO-LANE (its reason is in its row) and is counted, not failed. This part is one
 pass over three files of the commit (no unit to split: milliseconds).
+And every arm's side must be cpu, gpu or cpu+gpu (audit w900a, 2026-12-25: a row without the TAB between its side and
+its test named no column, so the runner never ran it and nothing said so): another word prints `SABPATCH SIDE <arm>
+<table>:<line> ...` and fails the check.
 
 PARALLEL PLAN. One unit per patch (one `git apply` process reading its own copy of the patch); the units are
 independent and run on a thread pool sized to the allocated cores (`--jobs` overrides, e.g. `--jobs 2` on a loaded
@@ -228,7 +231,8 @@ def source_test_names(root, commit):
 
 def lane_name_problems(root, commit):
     """(problems, counts) of the arms' verify test names at the commit (module note, lane w598): `LANENAME ...`
-    words for every map cell name and every arm `core:` word that is no test of the commit's verify index, and
+    words for every map cell name and every arm `core:` word that is no test of the commit's verify index, `SIDE ...`
+    words for every arm whose side is not cpu, gpu or cpu+gpu, and
     {arms, real, none, unknown} (arms; those that reach at least one real test; those that reach none, the runner's
     NO-LANE; those that name or reach an unknown one). The names are read with the runner's own readers (one grammar,
     no second parser); a commit without the runner, the map, the arm table or the index is a problem in words."""
@@ -262,7 +266,9 @@ def lane_name_problems(root, commit):
                 problems.append(f"LANENAME {LANE_MAP}:{n} {old}: {name} is no verify test")
     counts = {"arms": 0, "real": 0, "none": 0, "unknown": 0}
     prefix = runner.CORE_PREFIX
-    for n, arm, _patch, _side, words in runner.arm_rows(texts[ARM_TABLE].decode(errors="replace")):
+    for n, arm, _patch, side, words in runner.arm_rows(texts[ARM_TABLE].decode(errors="replace")):
+        if side not in ("cpu", "gpu", "cpu+gpu"):
+            problems.append(f"SIDE {arm} {ARM_TABLE}:{n} side {side!r} is not cpu, gpu or cpu+gpu (a TAB missing?)")
         real, bad = 0, 0
         for word in words:
             if word.startswith(prefix):

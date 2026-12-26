@@ -1486,12 +1486,14 @@ def member_fit_lent(plan: MemberPlan, mut call: MemberCall):
     plan.cw_given.lend(call)
 
 
+@always_inline
 def member_fit_own(plan: MemberPlan, mut call: MemberCall):
     """A NESTED estimator's own construction words on a FIT `call` of it (lane nested-meta P3 a, a4): its fit option
     words (MEMBER_FIT_OPTIONS, by address: the plan outlives the fit), its fit flags (C19) and its lent words
-    (`member_fit_lent`), as its standalone fit hands them. For a caller with no option words of its own (an
-    IterativeImputer's steps); the member set's worker and RFE's rounds keep their own order (their callers' option
-    words first). One length test and two compares for every plan without."""
+    (`member_fit_lent`), as its standalone fit hands them. For a caller with no option words of its own (a chain's
+    steps, AdaBoost's rounds, an IterativeImputer's steps); the member set's worker and RFE's rounds keep their own
+    order (their callers' option words first). One length test and two compares for every plan without. Inlined: the
+    call sits in the rounds of a fit."""
     if len(plan.fit_options) > 0:
         call.flags |= MEMBER_FIT_OPTIONS
         call.params = Int(plan.fit_options.unsafe_ptr())
@@ -1626,6 +1628,17 @@ def member_kind_capabilities(plan: MemberPlan) raises -> Int:
     finally:
         member_free(plan, call)
     return mask
+
+
+@always_inline
+def member_block_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
+    """Block `block` (its name, not its index) of the fitted `state` on `plan`: a view of the member's own words, no copy,
+    valid until the state's next fit, query, import or free. ONE BODY (lane w904): the shape and name readers, the
+    several-device drivers and the graph functions each had this export. One member call."""
+    var call = MemberCall(plan.route, state)
+    call.block = block
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    return call.dst
 
 
 def member_own(plan: MemberPlan, state: Int) raises:
