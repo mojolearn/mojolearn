@@ -1749,9 +1749,8 @@ def host_kmeans_transform(
     name as the fit refuses it, `host_kmeans_predict`'s row norms, then every
     cell of `cluster/impl/detail/kmeans_transform.mojo::
     kmeans_transform_kernel` statement for statement: `host_assign`'s cell,
-    with the root taken per cell (cuVS `kmeans_transform`,
-    `detail/kmeans.cuh:1178-1219`, through `l2_exp_distance_op`). `out` is
-    row-major `n x k`."""
+    with the root taken per cell under both L2 metrics: the Euclidean
+    distance, as scikit-learn answers it. `dist_out` is row-major `n x k`."""
     if n < 1 or d < 1 or k < 1:
         raise Error(
             "kmeans_transform needs n_samples, n_features and n_clusters >= 1: got "
@@ -1764,7 +1763,6 @@ def host_kmeans_transform(
     host_validate_params(metric, k, 1e-4, DEFAULT_OVERSAMPLING)
     var x_norm = host_row_norms(x, n, d, host_norms_take_sqrt(metric))
     var c_norm = host_row_norms(centroids, k, d, host_norms_take_sqrt(metric))
-    var is_sqrt = host_metric_is_sqrt(metric)
     var ct = host_ftz_transpose(centroids, k, d)
     var xp = host_list_ptr(x)
     var ctp = host_list_ptr(ct)
@@ -1772,7 +1770,7 @@ def host_kmeans_transform(
     var cnp = host_list_ptr(c_norm)
     var op = host_list_ptr(dist_out)
 
-    def _row(row: Int) {imm xp, imm ctp, imm xnp, imm cnp, imm op, imm k, imm d, imm is_sqrt}:
+    def _row(row: Int) {imm xp, imm ctp, imm xnp, imm cnp, imm op, imm k, imm d}:
         var xn = xnp.unsafe_load(row)
         for col in range(k):
             var acc = host_cell_dot(xp, row, d, ctp, k, col)
@@ -1780,8 +1778,7 @@ def host_kmeans_transform(
             # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
             # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
             # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-            if is_sqrt:
-                dist = identical_sqrt(dist)
+            dist = identical_sqrt(dist)
             comptime if KMEANS_TRANSFORM_HOST_SABOTAGE:
                 # THE SABOTAGE ARM: one unit into every cell. Wrong on
                 # purpose; see KMEANS_TRANSFORM_HOST_SABOTAGE.

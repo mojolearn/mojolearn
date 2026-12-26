@@ -114,7 +114,6 @@ from max.gpu import block_dim, block_idx, thread_idx
 
 from cluster.impl.detail.kmeans_common import (
     centroid_norms_take_sqrt,
-    metric_is_sqrt,
 )
 from cluster.impl.detail.kmeans_transform import (
     TRANSFORM_TPB,
@@ -1209,11 +1208,11 @@ def kmeans_transform(
     """`finite_word` (lane a7d): as `kmeans_predict`'s, read back with the
     distances.
 
-    The distance from every row to every centroid under the model's
-    metric: cuML's `KMeans.transform`, cuVS `kmeans_transform`
-    (`detail/kmeans.cuh:1178-1219`). `out_ptr` is written row-major
-    `n_samples x n_clusters` float32: squared distances for
-    `METRIC_L2_EXPANDED`, their roots for `METRIC_L2_SQRT_EXPANDED`.
+    The Euclidean distance from every row to every centroid, as
+    scikit-learn's `KMeans.transform` answers it, under both L2 metrics
+    (cuVS `kmeans_transform`, `detail/kmeans.cuh:1178-1219`, leaves it
+    squared for `METRIC_L2_EXPANDED`). `out_ptr` is written row-major
+    `n_samples x n_clusters` float32.
 
     The norms are `kmeans_predict`'s (`row_norm_kernel` with the same
     `centroid_norms_take_sqrt` flag, then `compute_centroid_norms`), and the
@@ -1308,9 +1307,6 @@ def kmeans_transform_device(
     )
     ctx.synchronize()
     var cells = n_samples * n_clusters
-    var is_sqrt = Int32(0)
-    if metric_is_sqrt(metric):
-        is_sqrt = Int32(1)
     ctx.enqueue_function[kmeans_transform_kernel](
         out.unsafe_ptr(),
         x.unsafe_ptr(),
@@ -1320,7 +1316,6 @@ def kmeans_transform_device(
         Int32(n_samples),
         Int32(n_clusters),
         Int32(n_features),
-        is_sqrt,
         grid_dim=((cells + TRANSFORM_TPB - 1) // TRANSFORM_TPB, 1, 1),
         block_dim=(TRANSFORM_TPB, 1, 1),
     )
