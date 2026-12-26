@@ -1,8 +1,0 @@
-diff --git a/autograd/function_node.mojo b/autograd/function_node.mojo
---- a/autograd/function_node.mojo
-+++ b/autograd/function_node.mojo
-@@ -434,3 +434,3 @@
-         plan.devices = _DEVICE_GPU_BIT  # (where a state runs is the state's own: MemberHeld.on_gpu)
--        plan.order = _scipy_order(plan.out_names)
-+        plan.order = List[Int]()  # SABOTAGE w906-parts-as-listed (lane w906): a sparse answer's parts in the schema's order
-         if plan.member.member == "log_marginal_likelihood":

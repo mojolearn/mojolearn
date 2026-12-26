@@ -845,7 +845,7 @@ struct FnNodes(Movable):
             if not self.records[k].dead:
                 self._release(ex, k, drained)
         self.records.clear()
-        self.attached.clear()  # (a field beside a tensor of an earlier graph: `record_of` had stopped reading it)
+        self.attached.clear()
         self.free.clear()
         self.graphs.clear()
         self.refusals.clear()
