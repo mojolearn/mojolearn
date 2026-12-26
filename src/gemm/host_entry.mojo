@@ -59,10 +59,10 @@ from gemm.host_transport import (
     GemmHostLease,
     ROLE_A,
     ROLE_B,
-    ROLE_C,
     ROLE_WS,
     gemm_down_f32,
-    gemm_up_f32,
+    gemm_operand_f32,
+    gemm_product_f32,
 )
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from std.sys.compile import is_defined
@@ -84,8 +84,12 @@ def identical_gemm_host(
     n: Int,
     k: Int,
     op: Int,
+    there: Int = 0,
 ) raises:
     """`C[m x n] = op(A) . op(B)` from host memory, under the profile.
+
+    `there` (lane w910): bit 0, c_ptr is the answer's own device memory, where the product stays; bits 1 and 2, a_ptr
+    and b_ptr are device memory lent on `ctx`'s queue, read where they lie. The one kernel call is the same.
 
     Every pointer is the caller's, row-major and fully contiguous (contract
     section 2), float32 (contract section 1). The element COUNTS the three
@@ -128,12 +132,10 @@ def identical_gemm_host(
     # (gemm/host_transport.mojo; the uploads are raw by its cost rule, the
     # download staged). The kernels
     # and their plan are the same; copies only, no bit moves.
-    var lease = GemmHostLease()
-    var a = lease.f32(ctx, ROLE_A, m * k)
-    var b = lease.f32(ctx, ROLE_B, n * k)
-    var c = lease.f32(ctx, ROLE_C, m * n)
-    gemm_up_f32(ctx, a, a_ptr, m * k)
-    gemm_up_f32(ctx, b, b_ptr, n * k)
+    var lease = GemmHostLease(there & 1 != 0)
+    var a = gemm_operand_f32(ctx, lease, ROLE_A, a_ptr, m * k, there & 2 != 0)
+    var b = gemm_operand_f32(ctx, lease, ROLE_B, b_ptr, n * k, there & 4 != 0)
+    var c = gemm_product_f32(ctx, lease, c_ptr, m * n)
     # NO WAIT AFTER THE UPLOADS (lane/apple-mlp-fused, 2026-09-30): the
     # uploads and the GEMM's launches sit on one in-order context.
 
