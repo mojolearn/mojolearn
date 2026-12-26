@@ -10216,6 +10216,17 @@ def _verify_file_ok(f):
                 and isinstance(n[2], list) and (len(n) == 3 or isinstance(n[3], dict)) for n in g["nodes"]))
 
 
+def _fit_output_keys_ok(fm, arrays):
+    """Whether each key of a "fit_output" lane's arrays stands once, or, for a keyword of the fit whose value is a tuple of
+    arrays ("array_block" with "tuple_items": GradientBoosting's eval_set=(X_eval, y_eval)), once an item, at most
+    `tuple_items` times (lane w927a; core/verify_run.mojo `_named_block` hands the items on in their order under the one
+    name, as every adapter does)."""
+    most = {p["name"]: p["tuple_items"] for p in fm.get("params", [])
+            if isinstance(p, dict) and p.get("array_block") and _is_int(p.get("tuple_items"))}
+    keys = [a["key"] for a in arrays]
+    return all(keys.count(k) <= most.get(k, 1) for k in set(keys))
+
+
 def _fit_array_keywords(fm, source, where):
     """lane verify-in-core round 2 (sub-lane P): the fit keywords of `source` whose value is an ARRAY (a case array
     without its key, or a list of them: a tuple keyword such as eval_set=(X_eval, y_eval, eval_group_id)), split off as
@@ -11144,11 +11155,11 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                         p.get("name") for p in fo_m.get("params", []) if isinstance(p, dict) and p.get("array_block")
                         and not (isinstance(a, dict) and "csr" in a))),
                                    text=False, parts=isinstance(a, dict) and a.get("key") not in ("X", "y"))
-                    and "from" not in a for a in fo_arrays) or len(
-                    {a["key"] for a in fo_arrays}) != len(fo_arrays):
+                    and "from" not in a for a in fo_arrays) or not _fit_output_keys_ok(fo_m, fo_arrays):
                 problem(where, "fit_output arrays is a nonempty list of numeric case arrays {key: X | y | an array "
-                               "the method declares, or its keyword array when it declares none (once each), dtype, "
-                               "rows, cols | shape, data | csr}")
+                               "the method declares, or its keyword array when it declares none (once each; a tuple "
+                               "keyword's items, eval_set's, one behind the other under its name), dtype, rows, cols | "
+                               "shape, data | csr}")
             elif ("fit_output" in fo_m) != (fo_dst is not None) or (fo_dst is not None and fo_dst != "result" and not (
                     # lane w484a: "result" asks the fit output with NO dst, as a caller holding no buffer does (the core
                     # sizes and keeps it: capi `_fit_output_result`); core VerifyLane.fit_dst_dtype stays -1

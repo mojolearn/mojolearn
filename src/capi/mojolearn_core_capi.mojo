@@ -9931,10 +9931,10 @@ def _member_signature_inside(path: Int, buf: Int, cap: Int, length: Int, kind: I
         if dot > 0:
             var member = String(text[byte=dot + 1:])
             signature = String("")
-            var read = False
+            var attribute = False
             for k in range(len(e.attributes)):  # small-loop(the class's fitted attributes)
-                read = read or e.attributes[k].name == member
-            if not read:
+                attribute = attribute or e.attributes[k].name == member
+            if not attribute:
                 signature = e.methods[schema_method_index(e, member)].signature.copy()
         _put(length, signature.byte_length())
         if signature.byte_length() < cap:
