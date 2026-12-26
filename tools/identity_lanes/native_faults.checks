@@ -2514,7 +2514,7 @@ checks/native_tests/device_out_check.mojo	core/sabotage/w701a_init_device_copy_d
 # coverage-c-w701b-nan-words-dropped (lane w701b): core/device_nan_words.mojo launches no publishing pass; device_out_check
 # test_special_out_on_the_device, test_tails_out_on_the_device and test_clip_on_the_device FAIL on the vendor's NaN word
 checks/native_tests/device_out_check.mojo	core/sabotage/w701b_nan_words_dropped.patch	# column: gpu
-# coverage-c-w880-lent-one-word-on (lane w880): autograd/function_lend.mojo `fn_lend_record` gives a lent array's address one
+# coverage-c-w880-lent-one-word-on (lane w880): core/device_array_rule.mojo `device_lend_record` gives a lent array's address one
 # float32 further on; device_out_check test_a_lent_array_is_answered_where_it_lies FAILS (fft of the impulse is 0)
 checks/native_tests/device_out_check.mojo	autograd/sabotage/w880_lent_one_word_on.patch	# column: gpu
 # coverage-c-w889-recast-dropped, coverage-c-w889-answer-on-the-host (lane w889): core/lent_operand.mojo reads a lent operand

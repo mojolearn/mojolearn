@@ -481,7 +481,7 @@ def dlpack_lower_one(data: Int, word: Int, what: StaticString, check_text: Bool 
         if (word & DEVICE_ARRAY_OWN) != 0:
             # lane w887's hand-off, reached since lane w927 (needs B1 of lane w913c): a Session's estimator node lends
             # its own tensor by the ONE lending form, the record core/device_lent.mojo's callers made already
-            # (autograd/function_lend.mojo `fn_lend_record`), as `dlpack_lower_block` admits a function node's. It is the
+            # (core/device_array_rule.mojo `device_lend_record`), as `dlpack_lower_block` admits a function node's. It is the
             # core's own record on the session's context, so it has no DLPack word to check here; where it is read
             # (capi/mojolearn_core_capi.mojo `_strided_in`) admits it for X alone and in float32 alone. Before, this
             # line's refusal met it first and every estimator node of a session on a GPU was refused or read the host.
@@ -507,7 +507,7 @@ def own_lend_matrix(record: Int, rows: Int, cols: Int, beside: Bool) raises -> I
     the hand-off reads it (capi/mojolearn_core_capi.mojo `_strided_in`): a float32 matrix of the call's rows and columns,
     which comes alone (`beside`: the call gave y or weights too, which that branch admits nowhere). Refused in words else.
     WHAT MAKES IT THE SESSION'S OWN (lane w927a): the bit DEVICE_ARRAY_OWN of its dtype word, which one function writes
-    (autograd/function_lend.mojo `fn_lend_word`), never a comparison of addresses: a foreign tensor that stands where one
+    (core/device_array_rule.mojo `device_lend_word`), never a comparison of addresses: a foreign tensor that stands where one
     of the session's once stood is a DLPack tensor, whose word is held to MOJOLEARN_LAYOUT_DLPACK and its two marks
     (`_direct_word_check` refuses this bit beside them), and a device record without the bit is refused above. The words
     live through the call: they are a tensor of the graph that runs it. Once per call that is lent an X; no other pays."""

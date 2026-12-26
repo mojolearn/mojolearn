@@ -2,7 +2,7 @@
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A SESSION'S OWN LENT X AT THE C BOUNDARY (lane w927a, 2026-12-25): core/dlpack_in.mojo `dlpack_lower_one` passes on the
-record a session writes of its own tensor (autograd/function_lend.mojo `fn_lend_record` under `fn_lend_word`) and nothing
+record a session writes of its own tensor (core/device_array_rule.mojo `device_lend_record` under `device_lend_word`) and nothing
 else, and `own_lend_matrix` admits it for the hand-off as a float32 matrix of the call's extents that comes alone.
 
 THE EXPECTED VALUES are the arguments themselves: a record passed on keeps its address and its word, and the matrix's
@@ -12,7 +12,7 @@ stood cannot pass for it.
 
 Nothing is allocated on a device and no address given here is read as data. Serial: one record per test, a few words each."""
 from std.testing import TestSuite
-from autograd.function_lend import fn_lend_record, fn_lend_word
+from core.device_array_rule import device_lend_record, device_lend_word
 from checks.native_tests.testsuite_cases import require
 from core.device_array_rule import DEVICE_ARRAY_OWN
 from core.dlpack_in import DLPACK_LAYOUT_DEVICE, DLPACK_LAYOUT_DLPACK, dlpack_lower_one, own_lend_matrix
@@ -46,9 +46,9 @@ def _says(got: String, words: String, what: String) raises:
 
 def test_own_record_passes_as_it_is() raises:
     var dims: List[Int] = [3, 2]
-    var record = fn_lend_record(_THERE, MEMBER_F32, dims)
+    var record = device_lend_record(_THERE, MEMBER_F32, dims)
     var at = Int(record.unsafe_ptr())
-    var word = fn_lend_word(MEMBER_F32)
+    var word = device_lend_word(MEMBER_F32)
     var one = dlpack_lower_one(at, word, "X")
     require(one.data == at and one.word == word and len(one.words) == 0, "the record was not passed on as it is")
     require(own_lend_matrix(at, 3, 2, False) == _THERE, "the matrix does not lie where the record says")
@@ -57,7 +57,7 @@ def test_own_record_passes_as_it_is() raises:
 
 def test_the_mark_decides_not_the_address() raises:
     var dims: List[Int] = [3, 2]
-    var record = fn_lend_record(_THERE, MEMBER_F32, dims)
+    var record = device_lend_record(_THERE, MEMBER_F32, dims)
     var at = Int(record.unsafe_ptr())
     _says(_lowered(at, MEMBER_F32 | DLPACK_LAYOUT_DEVICE), String("the device record is the core's own"),
           String("the same record without the mark"))
@@ -70,15 +70,15 @@ def test_the_mark_decides_not_the_address() raises:
 def test_what_the_hand_off_refuses() raises:
     var matrix: List[Int] = [3, 2]
     var line: List[Int] = [6]
-    var wide = fn_lend_record(_THERE, MEMBER_F64, matrix)
+    var wide = device_lend_record(_THERE, MEMBER_F64, matrix)
     _says(_admitted(Int(wide.unsafe_ptr()), 3, 2, False), String("must be a float32 matrix; it is dtype code 1 of rank 2"),
           String("a float64 matrix"))
     _ = len(wide)
-    var flat = fn_lend_record(_THERE, MEMBER_F32, line)
+    var flat = device_lend_record(_THERE, MEMBER_F32, line)
     _says(_admitted(Int(flat.unsafe_ptr()), 6, 1, False), String("must be a float32 matrix; it is dtype code 0 of rank 1"),
           String("a line of numbers"))
     _ = len(flat)
-    var record = fn_lend_record(_THERE, MEMBER_F32, matrix)
+    var record = device_lend_record(_THERE, MEMBER_F32, matrix)
     var at = Int(record.unsafe_ptr())
     _says(_admitted(at, 2, 3, False), String("is 3 x 2, and the call says 2 x 3"), String("other extents than the call's"))
     _says(_admitted(at, 3, 2, True), String("comes without y and sample_weight"), String("a matrix beside y or weights"))

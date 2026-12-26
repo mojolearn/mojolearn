@@ -5,8 +5,8 @@ docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2): what a function node (autogra
 executor so that a chain of functions stays on the device.
 
 LENT. An array the function reads in device memory (its schema's "device_read") is given as the record
-core/dlpack_in.mojo makes of a caller's device tensor (`fn_lend_record`), under the word DEVICE_ARRAY_OWN: the call's
-own admission takes it (core/function_call.mojo `_device_views`). Nothing is copied.
+core/dlpack_in.mojo makes of a caller's device tensor (core/device_array_rule.mojo `device_lend_record`), under the word
+DEVICE_ARRAY_OWN: the call's own admission takes it (core/function_call.mojo `_device_views`). Nothing is copied.
 
 ONE QUEUE. The session's executor and the entry that reads a lent array run on one context
 (core/session_context.mojo `sequence_ctx`), so the entry's kernels are queued behind the work that writes the words and
@@ -22,37 +22,10 @@ state."""
 from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
 from sequence.ops import FP
-from core.device_array_rule import DEVICE_ARRAY_OWN
 from core.device_lent import device_view  # lane w905: the one view of device words another owner keeps
-from core.device_route import DEVICE_ARRAY_WORDS
-from core.device_write import DEVICE_ARRAY_BIT
-from core.member_dtypes import member_dtype_bytes
-from core.member_route_rule import MEMBER_ROUTE_VENDOR
 
-#: where a device record holds its extents and its byte strides (core/device_route.mojo DEVICE_ARRAY_WORDS)
-comptime FN_LEND_EXTENTS = 6
-comptime _STRIDES = 14
-
-
-def fn_lend_word(dtype: Int) -> Int:
-    """The dtype word of an array of MEMBER dtype `dtype` lent where it lies."""
-    return dtype | DEVICE_ARRAY_BIT | DEVICE_ARRAY_OWN
-
-
-def fn_lend_record(address: Int, dtype: Int, dims: List[Int]) -> List[Int64]:
-    """The device record of the C-order array of `dims` at device `address` (this library's device 0)."""
-    var words = List[Int64](length=DEVICE_ARRAY_WORDS, fill=Int64(0))
-    words[0] = Int64(address)
-    words[1] = Int64(dtype)
-    words[2] = Int64(len(dims))
-    words[3] = Int64(MEMBER_ROUTE_VENDOR)
-    var step = member_dtype_bytes(dtype)
-    for back in range(len(dims)):  # small-loop(one array's axes, last first: at most 8)
-        var axis = len(dims) - 1 - back
-        words[FN_LEND_EXTENTS + axis] = Int64(dims[axis])
-        words[_STRIDES + axis] = Int64(step)
-        step *= dims[axis]
-    return words^
+# (lane w930, w928 need 6: the record and its word are core/device_array_rule.mojo `device_lend_record` and
+# `device_lend_word`, the one body a session and an estimator form both call; this file's second copies are deleted)
 
 
 def fn_lends[E: Exec](ex: E) -> Bool:

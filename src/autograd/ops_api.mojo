@@ -176,8 +176,9 @@ from autograd.function_rules_quantiles import fn_quantile_words  # lane w915
 from autograd.function_rules_maps import fn_maps_words  # lane w919 (both import function_rules_expr: not read from there)
 from autograd.function_node import FnGuard, fn_guard_text  # lane w882
 from autograd.function_lend import (  # lane w880
-    fn_lends, fn_lend_record, fn_lend_word, fn_adopt, fn_disown, fn_fetch,
+    fn_lends, fn_adopt, fn_disown, fn_fetch,
 )
+from core.device_array_rule import device_lend_record, device_lend_word  # (the one device record: w928 need 6)
 # lane w887: an estimator as a node (autograd/member_node.mojo) and its derivative rules (autograd/member_rules.mojo)
 from autograd.function_args import FN_ARG_STATE, FN_ARG_TABLE, fn_lend_table
 from autograd.member_node import (
@@ -6321,8 +6322,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     if plan.member.kind != MEMBER_NONE:
                         self.ex.sync()  # lane w887: an estimator copies the words on its own queue (`MemberLent`)
                     # lane w880: lent where it lies on the device, by the core's own device record
-                    block.add_described(plan.array_keys[k], fn_lend_record(v.address, v.dtype, v.dims),
-                                        fn_lend_word(v.dtype), v.dims)
+                    block.add_described(plan.array_keys[k], device_lend_record(v.address, v.dtype, v.dims),
+                                        device_lend_word(v.dtype), v.dims)
                 else:
                     block.add(plan.array_keys[k], v.address, v.dtype, v.dims)
             else:
