@@ -77,11 +77,11 @@ def _spans(op: Int, na: Int, np: Int, nf: Int) -> Bool:
 
 def _host_case(unit: Int) raises:
     _ = unit
-    require(RM_OP_COUNT == 7, "the ridge multi table must carry seven operations")
+    require(RM_OP_COUNT == 6, "the ridge multi table must carry six operations")
     require(_spans(RM_FIT_SLOT, 7, 5, 1), "RM_FIT_SLOT's layout refused")
     require(_spans(RM_PREDICT_SLOT, 3, 4, 0), "RM_PREDICT_SLOT's layout refused")
     require(not _spans(RM_FIT_SLOT, 6, 5, 1), "a short RM_FIT_SLOT address span accepted")
-    require(not _spans(RM_PREDICT_SLOT, 4, 3, 0), "RM_PREDICT's layout accepted as RM_PREDICT_SLOT's")
+    require(not _spans(RM_PREDICT_SLOT, 4, 3, 0), "another layout accepted as RM_PREDICT_SLOT's")
     require(not _spans(RM_OP_COUNT, 3, 4, 0), "an operation past the table accepted")
 
 
