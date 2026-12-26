@@ -389,7 +389,7 @@ def img_own(ctx: DeviceContext, address: Int, n: Int, there: Bool, length: Int) 
     if not there:
         return transfer_upload_ptr[DType.float32](ctx, f32_ptr(address), n, length)
     var own = ctx.enqueue_create_buffer[DType.float32](length)
-    var first = device_view[DType.float32](ctx, Int(own.unsafe_ptr()), n)
+    var first = own.create_sub_buffer[DType.float32](0, n)
     var lent = device_view[DType.float32](ctx, address, n)
     ctx.enqueue_copy(dst_buf=first, src_buf=lent)
     _ = first^  # views: `own` and the caller hold the words
@@ -403,7 +403,7 @@ def img_stays[D: DType](ctx: DeviceContext, words: DeviceBuffer[D], address: Int
     `answer_words`); the publishing pass and the one wait."""
     if Int(words.unsafe_ptr()) != address:
         var to = device_view[D](ctx, address, count)
-        var first = device_view[D](ctx, Int(words.unsafe_ptr()), count)
+        var first = words.create_sub_buffer[D](0, count)
         ctx.enqueue_copy(dst_buf=to, src_buf=first)
         _ = to^  # views: the answer's owner and `words` hold them past the wait below
         _ = first^

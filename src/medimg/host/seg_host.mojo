@@ -28,7 +28,7 @@ from medimg.plan import (
     SF_PERCENTILE, MI_KIND_HAUSDORFF, MiSquares, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH,
 )
 from medimg.finish import (
-    mi_percentile_rank, mi_lerp, mi_rates_row, mi_overlap_finish_row, mi_surface_finish_row, MI_FIN_NONE,
+    mi_percentile_rank, mi_lerp, mi_rates_row, mi_overlap_finish_row, mi_surface_finish, MI_FIN_NONE,
 )
 
 #: Whether this binary was built with `-D MOJOLEARN_HOST_SABOTAGE=1` (the host binding's read-back probe; the
@@ -370,14 +370,10 @@ def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[
         host_parallelize(pct_task, qtasks)
     var y_out = _f(a[2])
     var hausdorff = kind == MI_KIND_HAUSDORFF
-    var cntp = _l(Int(cnt.unsafe_ptr()))
-    var sump = _f(Int(sums.unsafe_ptr()))
-    var valp = _f(Int(value.unsafe_ptr()))
+    var flag = directed if hausdorff else symmetric
     for g in range(groups):  # small-loop(per-volume finish)
-        mi_surface_finish_row(g, groups, hausdorff, directed if hausdorff else symmetric, cntp, sump, valp, y_out)
-    _ = len(cnt)  # read through their addresses above
-    _ = len(sums)
-    _ = len(value)
+        var g1 = groups + g
+        y_out[g] = mi_surface_finish(hausdorff, flag, cnt[g], cnt[g1], sums[g], sums[g1], value[g], value[g1])
     _ = len(edges)
     _ = len(fa)
     _ = len(fb)

@@ -13,10 +13,10 @@ every channel at once:
   surface   one thread per voxel of both sides for the edges and the distance transform's sites; one thread per line
             for each axis of the distance transform (serial along a line by nature, every line of every volume at
             once); one thread per voxel for the sampled distances; one block per (side volume, chunk) for the
-            count, the fixed-tree sum and the largest word; one thread per side volume folds its chunks in chunk
-            order; for a percentile, two stable LSD radix sorts (core/stable_radix_sort.mojo: by the distance word,
-            then by the side volume); one thread per side volume takes its largest word or its percentile, one per
-            volume finishes the distance (medimg/finish.mojo).
+            count, the fixed-tree sum and the largest word; for a percentile, two stable LSD radix sorts
+            (core/stable_radix_sort.mojo: by the distance word, then by the side volume); one launch for the end: a
+            thread per side volume folds its chunks in chunk order and takes its largest word or its percentile, and
+            the first of a volume's two threads finishes the distance (medimg/finish.mojo). One download.
 THE HOST, per call: the driver loop over the (at most three) axes of the distance transform and the one refusal word. No
 host loop over voxels or volumes.
 A mask lent on the device is read where it lies and the metric stays there (`there`, image/resample_device.mojo; lane w912).
@@ -51,7 +51,8 @@ from medimg.plan import (
     SF_PERCENTILE, MI_KIND_HAUSDORFF, MiSquares, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH,
 )
 from medimg.finish import (
-    mi_finish_words, mi_percentile_rank, mi_lerp, mi_rates_row, mi_overlap_finish_row, mi_surface_finish_row, MI_FIN_NONE,
+    mi_finish_words, mi_percentile_rank, mi_lerp, mi_rates_row, mi_overlap_finish_row, mi_surface_finish, MI_FIN_COUNTS,
+    MI_FIN_NONE,
 )
 
 #: The image family's ONE process-lifetime DeviceContext, the session's queue (core/session_queue.mojo; lane w912: medimg had
@@ -253,48 +254,43 @@ def mi_surface_part_kernel(dist: MiF32Ptr, edges: MiU8Ptr, pcnt: MiI32Ptr, psum:
         pmax[at] = s_max[0]
 
 
-def mi_surface_fold_kernel(pcnt: MiI32Ptr, psum: MiF32Ptr, pmax: MiU32Ptr, ocnt: MiI64Ptr, osum: MiF32Ptr,
-                           omax: MiU32Ptr, k_in: Int32, parts_in: Int32):
-    """One thread per side volume: its chunk words folded in chunk order (medimg/body.mojo `mi_fold_f32`)."""
-    var q = _gid()
-    if q >= Int(parts_in):
-        return
-    var kk = Int(k_in)
-    var cnt = Int64(0)
-    var mx = UInt32(0)
-    for k in range(kk):  # small-loop(the chunks of one volume)
-        cnt += Int64(pcnt[q * kk + k])
-        if pmax[q * kk + k] > mx:
-            mx = pmax[q * kk + k]
-    ocnt[q] = cnt
-    osum[q] = mi_fold_f32(psum, q * kk, kk)
-    omax[q] = mx
-
-
-def mi_side_kernel(ocnt: MiI64Ptr, omax: MiU32Ptr, keys: MiU32Ptr, dst: MiF32Ptr, parts_in: Int32, n_in: Int32,
-                   want_pct: Int32, q32: Float32):
-    """One thread per side volume q: its distance, the largest word or (`want_pct`) the percentile of its sorted words, which
-    stand from keys[q n] on (medimg/finish.mojo `mi_percentile_rank`, `mi_lerp`: the host column's)."""
-    var q = _gid()
-    if q >= Int(parts_in):
-        return
-    if Int(want_pct) == 0 or ocnt[q] <= Int64(0):
-        dst[q] = mi_word(omax[q])
-        return
-    var lo = 0
-    var hi = 0
-    var w = Float32(0)
-    mi_percentile_rank(Int(ocnt[q]), q32, lo, hi, w)
-    var at = q * Int(n_in)
-    dst[q] = mi_lerp(mi_word(keys[at + lo]), mi_word(keys[at + hi]), w)
-
-
-def mi_surface_finish_kernel(ocnt: MiI64Ptr, osum: MiF32Ptr, value: MiF32Ptr, dst: MiF32Ptr, groups_in: Int32,
-                             hausdorff: Int32, flag: Int32):
-    """One thread per volume: its surface distance (medimg/finish.mojo `mi_surface_finish_row`)."""
-    var g = _gid()
-    if g < Int(groups_in):
-        mi_surface_finish_row(g, Int(groups_in), Int(hausdorff) != 0, Int(flag) != 0, ocnt, osum, value, dst)
+def mi_surface_finish_kernel(pcnt: MiI32Ptr, psum: MiF32Ptr, pmax: MiU32Ptr, keys: MiU32Ptr, dst: MiF32Ptr, k_in: Int32,
+                             groups_in: Int32, n_in: Int32, want_pct: Int32, q32: Float32, hausdorff: Int32, flag: Int32):
+    """Threads 2 i and 2 i + 1 of a block hold the two sides of one volume g, side volumes g and G + g. Each folds its chunk
+    words in chunk order (medimg/body.mojo `mi_fold_f32`) and takes its side's distance, the largest word or (`want_pct`) the
+    percentile of its sorted words, which stand from keys[q n] on (medimg/finish.mojo `mi_percentile_rank`, `mi_lerp`: the
+    host column's); then the first of the two finishes the volume (medimg/finish.mojo `mi_surface_finish`)."""
+    comptime assert MI_TPB * 12 <= 32768 and MI_TPB % 2 == 0, "mi_surface_finish_kernel: shared pages exceed 32 KiB"
+    var s_cnt = stack_allocation[MI_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
+    var s_sum = stack_allocation[MI_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
+    var s_value = stack_allocation[MI_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
+    var t = Int(thread_idx.x)
+    var groups = Int(groups_in)
+    var g = Int(block_idx.x) * (MI_TPB // 2) + t // 2
+    if g < groups:
+        var q = g + (t % 2) * groups
+        var kk = Int(k_in)
+        var cnt = Int32(0)  # (a volume holds fewer than 2^31 elements: the entry's bound)
+        var mx = UInt32(0)
+        for k in range(kk):  # small-loop(the chunks of one volume)
+            cnt += pcnt[q * kk + k]
+            if pmax[q * kk + k] > mx:
+                mx = pmax[q * kk + k]
+        s_cnt[t] = cnt
+        s_sum[t] = mi_fold_f32(psum, q * kk, kk)
+        if Int(want_pct) == 0 or cnt <= Int32(0):
+            s_value[t] = mi_word(mx)
+        else:
+            var lo = 0
+            var hi = 0
+            var w = Float32(0)
+            mi_percentile_rank(Int(cnt), q32, lo, hi, w)
+            var at = q * Int(n_in)
+            s_value[t] = mi_lerp(mi_word(keys[at + lo]), mi_word(keys[at + hi]), w)
+    barrier()
+    if t % 2 == 0 and g < groups:
+        dst[g] = mi_surface_finish(Int(hausdorff) != 0, Int(flag) != 0, Int64(s_cnt[t]), Int64(s_cnt[t + 1]), s_sum[t],
+                                   s_sum[t + 1], s_value[t], s_value[t + 1])
 
 
 # ---------------------------------------------------------------------------------------------------- helpers
@@ -314,10 +310,11 @@ def mi_land_f32(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, ad
     _ = view^
 
 
-def _store_i64(words: List[Int64], count: Int, addr: Int):
-    var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr)
+def _store[D: DType](words: List[Int64], count: Int, addr: Int):
+    """The counts as numbers of dtype D (float32: `mi_overlap_finish_row`'s cast of MI_FIN_COUNTS)."""
+    var dst = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=addr)
     for i in range(count):  # small-loop(per-volume result words of one call)
-        dst[i] = words[i]
+        dst[i] = words[i].cast[D]()
 
 
 def mi_overlap_finish_kernel(counts: MiI64Ptr, dst: MiF32Ptr, groups_in: Int32, code_in: Int32):
@@ -351,7 +348,7 @@ def medimg_overlap_device(a: List[Int], p: List[Int], f: List[Float64], there: I
     var ctx = process_ctx[MI_CTX_SLOT]()
     var yp = img_up(ctx, a[0], total, img_there(there, 0))
     var yt = img_up(ctx, a[1], total, img_there(there, 1))
-    var part =ctx.enqueue_create_buffer[DType.int32](4 * groups * kk)
+    var part = ctx.enqueue_create_buffer[DType.int32](4 * groups * kk)
     var counts = ctx.enqueue_create_buffer[DType.int64](5 * groups)
     ctx.enqueue_function[mi_overlap_part_kernel](
         yp.unsafe_ptr(), yt.unsafe_ptr(), part.unsafe_ptr(), Int32(n), Int32(kk), Int32(cs), Int32(c), Int32(c0),
@@ -364,8 +361,10 @@ def medimg_overlap_device(a: List[Int], p: List[Int], f: List[Float64], there: I
     var code = p[OW_FINISH]
     var stays = img_there(there, 3)
     var made = groups * mi_finish_words(code)
-    var metric = answer_words[DType.float32](ctx, a[3], made, stays and code != MI_FIN_NONE)
-    if code != MI_FIN_NONE:
+    # the counts alone, asked in host memory, are the words that come home for the refusal below, cast there: no launch
+    var home = code == MI_FIN_NONE or (code == MI_FIN_COUNTS and not stays)
+    var metric = answer_words[DType.float32](ctx, a[3], 1 if home else made, stays and not home)
+    if not home:
         ctx.enqueue_function[mi_overlap_finish_kernel](
             counts.unsafe_ptr(), metric.unsafe_ptr(), Int32(groups), Int32(code),
             grid_dim=(_grid(groups), 1, 1), block_dim=(MI_TPB, 1, 1))
@@ -376,9 +375,11 @@ def medimg_overlap_device(a: List[Int], p: List[Int], f: List[Float64], there: I
     for g in range(groups):  # small-loop(per-volume refusal words)
         if words[OC_WORDS * groups + g] != 0:
             raise Error("ValueError: medimg: y_pred and y must be binarized (every value 0 or 1)")
-    _store_i64(words, OC_WORDS * groups, a[2])
-    if code != MI_FIN_NONE:
+    _store[DType.int64](words, OC_WORDS * groups, a[2])
+    if not home:
         mi_land_f32(ctx, metric, made, a[3], stays)
+    elif code == MI_FIN_COUNTS:
+        _store[DType.float32](words, OC_WORDS * groups, a[3])
     _ = metric^
 
 
@@ -472,16 +473,11 @@ def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[
     var pcnt = ctx.enqueue_create_buffer[DType.int32](parts * kk)
     var psum = ctx.enqueue_create_buffer[DType.float32](parts * kk)
     var pmax = ctx.enqueue_create_buffer[DType.uint32](parts * kk)
-    var ocnt = ctx.enqueue_create_buffer[DType.int64](parts)
-    var osum = ctx.enqueue_create_buffer[DType.float32](parts)
-    var omax = ctx.enqueue_create_buffer[DType.uint32](parts)
     ctx.enqueue_function[mi_surface_part_kernel](
         dist.unsafe_ptr(), edges.unsafe_ptr(), pcnt.unsafe_ptr(), psum.unsafe_ptr(), pmax.unsafe_ptr(), Int32(n),
         Int32(kk), grid_dim=(parts * kk, 1, 1), block_dim=(MI_TPB, 1, 1))
-    ctx.enqueue_function[mi_surface_fold_kernel](
-        pcnt.unsafe_ptr(), psum.unsafe_ptr(), pmax.unsafe_ptr(), ocnt.unsafe_ptr(), osum.unsafe_ptr(),
-        omax.unsafe_ptr(), Int32(kk), Int32(parts), grid_dim=(_grid(parts), 1, 1), block_dim=(MI_TPB, 1, 1))
-    # each side volume's distance: the largest word, or the percentile of its sorted words
+    var sorts = List[DeviceBuffer[DType.uint32]]()  # the sorts' scratch, named after the run's one wait
+    var tallies = List[DeviceBuffer[DType.int32]]()
     if want_pct:
         var tk = ctx.enqueue_create_buffer[DType.uint32](m)
         var tv = ctx.enqueue_create_buffer[DType.uint32](m)
@@ -491,28 +487,22 @@ def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[
         # n slots (q n .. q n + n), the unsampled MI_KEY_NONE last
         stable_radix_sort_pairs_u32(ctx, m, 32, keys, vals, tk, tv, rc, rb)
         stable_radix_sort_pairs_u32(ctx, m, max(key_bits_for(parts - 1), 1), vals, keys, tv, tk, rc, rb)
-        ctx.synchronize()
-        _ = tk^  # the sorts' scratch; drained
-        _ = tv^
-        _ = rc^
-        _ = rb^
-    var value = ctx.enqueue_create_buffer[DType.float32](parts)
-    ctx.enqueue_function[mi_side_kernel](
-        ocnt.unsafe_ptr(), omax.unsafe_ptr(), keys.unsafe_ptr(), value.unsafe_ptr(), Int32(parts), Int32(n),
-        Int32(1 if want_pct else 0), Float32(pct / 100.0), grid_dim=(_grid(parts), 1, 1), block_dim=(MI_TPB, 1, 1))
+        sorts.append(tk^)
+        sorts.append(tv^)
+        tallies.append(rc^)
+        tallies.append(rb^)
     var hausdorff = kind == MI_KIND_HAUSDORFF
     var stays = img_there(there, 2)
     var made = answer_words[DType.float32](ctx, a[2], groups, stays)
     ctx.enqueue_function[mi_surface_finish_kernel](
-        ocnt.unsafe_ptr(), osum.unsafe_ptr(), value.unsafe_ptr(), made.unsafe_ptr(), Int32(groups),
-        Int32(1 if hausdorff else 0), Int32(1 if (directed if hausdorff else symmetric) else 0),
-        grid_dim=(_grid(groups), 1, 1), block_dim=(MI_TPB, 1, 1))
+        pcnt.unsafe_ptr(), psum.unsafe_ptr(), pmax.unsafe_ptr(), keys.unsafe_ptr(), made.unsafe_ptr(), Int32(kk),
+        Int32(groups), Int32(n), Int32(1 if want_pct else 0), Float32(pct / 100.0), Int32(1 if hausdorff else 0),
+        Int32(1 if (directed if hausdorff else symmetric) else 0), grid_dim=(_grid(parts), 1, 1),
+        block_dim=(MI_TPB, 1, 1))
     mi_land_f32(ctx, made, groups, a[2], stays)
-    _ = made^
-    _ = value^  # read by the launches above; drained
-    _ = ocnt^
-    _ = osum^
-    _ = omax^
+    _ = made^  # written and read by the launches above; drained
+    _ = sorts^
+    _ = tallies^
     _ = keys^
     _ = vals^
     _ = dist^

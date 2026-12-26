@@ -21,7 +21,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.cast_in import f32_to_f64_bits, int_to_f32_bits
 from core.d64_words import dfrom_int
-from core.device_lent import LentAnswers, on_device_array
+from core.device_lent import LentAnswers, device_view, on_device_array
 from core.fn_entry_kit import (
     FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FnArray, FnF32, FnResult, fn_as_f32,
 )
@@ -48,14 +48,14 @@ def image_recast_kernel[S: DType, W: DType](src: MutPointer[Scalar[S], MutAnyOri
         dst[t] = bitcast[DType.float32](int_to_f32_bits(v < 0, UInt64(-v) if v < 0 else UInt64(v))).cast[W]()
 
 
-def _recast[S: DType, W: DType](ctx: DeviceContext, address: Int, dst: DeviceBuffer[W], n: Int) raises:
+def _recast[S: DType, W: DType](ctx: DeviceContext, address: Int, mut dst: DeviceBuffer[W], n: Int) raises:
+    var lent = device_view[S](ctx, address, n)
     ctx.enqueue_function[image_recast_kernel[S, W]](
-        MutPointer[Scalar[S], MutAnyOrigin](unsafe_from_address=address),
-        dst.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](), Int64(n),
-        grid_dim=(n + _TPB - 1) // _TPB, block_dim=_TPB)
+        lent.unsafe_ptr(), dst.unsafe_ptr(), Int64(n), grid_dim=(n + _TPB - 1) // _TPB, block_dim=_TPB)
+    _ = lent^  # a view: the caller holds the words
 
 
-def _recast_whole[W: DType](ctx: DeviceContext, x: FnArray, dst: DeviceBuffer[W], n: Int) raises:
+def _recast_whole[W: DType](ctx: DeviceContext, x: FnArray, mut dst: DeviceBuffer[W], n: Int) raises:
     """The launch of a lent array of whole numbers, by its dtype."""
     if x.dtype == FN_I32:
         _recast[DType.int32, W](ctx, x.address, dst, n)

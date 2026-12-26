@@ -266,14 +266,11 @@ def mi_average_finish(n0: Int64, n1: Int64, s0: Float32, s1: Float32, symmetric:
 
 
 @always_inline
-def mi_surface_finish_row(g: Int, groups: Int, hausdorff: Bool, flag: Bool, cnt: MiI64Ptr, sums: MiF32Ptr,
-                          value: MiF32Ptr, dst: MiF32Ptr):
-    """Volume g's surface distance from the words of its two sides, g and groups + g: the Hausdorff distance (`flag`:
-    directed) of their distances `value`, or the average (`flag`: symmetric) of their `sums` over their counts. The one body
-    of the device's finish kernel and the host's finish (lane w912)."""
-    var g1 = groups + g
+def mi_surface_finish(hausdorff: Bool, flag: Bool, n0: Int64, n1: Int64, s0: Float32, s1: Float32, v0: Float32,
+                      v1: Float32) -> Float32:
+    """A volume's surface distance from its two sides' counts n, sums s and distances v: the Hausdorff distance (`flag`:
+    directed) of the distances, or the average (`flag`: symmetric) of the sums over the counts. The one body of the device's
+    finish kernel and the host's finish (lane w912)."""
     if hausdorff:
-        dst[g] = mi_hausdorff_finish(mi_side_value(cnt[g], cnt[g1], value[g]), mi_side_value(cnt[g1], cnt[g], value[g1]),
-                                     flag)
-    else:
-        dst[g] = mi_average_finish(cnt[g], cnt[g1], sums[g], sums[g1], flag)
+        return mi_hausdorff_finish(mi_side_value(n0, n1, v0), mi_side_value(n1, n0, v1), flag)
+    return mi_average_finish(n0, n1, s0, s1, flag)

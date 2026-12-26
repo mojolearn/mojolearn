@@ -1,8 +1,8 @@
 diff --git a/medimg/seg_device.mojo b/medimg/seg_device.mojo
 --- a/medimg/seg_device.mojo
 +++ b/medimg/seg_device.mojo
-@@ -368,6 +368,6 @@
-     if code != MI_FIN_NONE:
+@@ -367,6 +367,6 @@
+     if not home:
          ctx.enqueue_function[mi_overlap_finish_kernel](
 -            counts.unsafe_ptr(), metric.unsafe_ptr(), Int32(groups), Int32(code),
 +            counts.unsafe_ptr(), metric.unsafe_ptr(), Int32(groups), Int32(5 if code != 5 else 1),  # SABOTAGE medimg-finish-gpu: another finish on the device
