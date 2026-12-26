@@ -34,7 +34,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 700460622524942806;
+pub const SCHEMA_HASH: i64 = 70691503282904640;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -4209,7 +4209,7 @@ impl StackingClassifierBuilder {
     crate::runtime::setters! {
         #[doc = " Named classifiers, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped. Python default: `None`; required."] estimators(impl Into<Value>) c"estimators" => |value| value.into();
         #[doc = " The classifier fitted on the meta features; None uses LogisticRegression(). Python default: `None`."] final_estimator(impl Into<Value>) c"final_estimator" => |value| value.into();
-        #[doc = " An int is the number of unshuffled stratified folds (>= 2); None means 5. 'prefit' takes the given fitted estimators as estimators_ and trains the final estimator on their outputs over the rows of fit's X (their fitted states are copied when this estimator is made; each must have been fitted on as many classes as y holds). Python default: `None`."] cv(impl Into<Value>) c"cv" => |value| value.into();
+        #[doc = " An int is the number of unshuffled stratified folds (>= 2); None means 5. 'prefit' takes the given fitted estimators as estimators_ and trains the final estimator on their outputs over the rows of fit's X (their fitted states are copied when this estimator is made). Python default: `None`."] cv(impl Into<Value>) c"cv" => |value| value.into();
         #[doc = " The member method whose output is stacked; 'auto' takes the first of predict_proba, decision_function, predict the member has. Python default: `'auto'`."] stack_method(&str) c"stack_method" => |value| Value::Text(value.to_owned());
         #[doc = " The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Also give the final estimator the original features. Python default: `False`."] passthrough(bool) c"passthrough" => |value| Value::Bool(value);

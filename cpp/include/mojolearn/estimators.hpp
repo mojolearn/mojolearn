@@ -23,7 +23,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 700460622524942806LL;
+inline constexpr std::int64_t schema_hash = 70691503282904640LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -2984,7 +2984,7 @@ public:
     struct Params {
         std::optional<Value> estimators;  ///< list of estimators, required: Named classifiers, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped.
         std::optional<Value> final_estimator;  ///< estimator or None, default None: The classifier fitted on the meta features; None uses LogisticRegression().
-        std::optional<Value> cv;  ///< int or estimator or str or None, default None: An int is the number of unshuffled stratified folds (>= 2); None means 5. 'prefit' takes the given fitted estimators as estimators_ and trains the final estimator on their outputs over the rows of fit's X (their fitted states are copied when this estimator is made; each must have been fitted on as many classes as y holds).
+        std::optional<Value> cv;  ///< int or estimator or str or None, default None: An int is the number of unshuffled stratified folds (>= 2); None means 5. 'prefit' takes the given fitted estimators as estimators_ and trains the final estimator on their outputs over the rows of fit's X (their fitted states are copied when this estimator is made).
         std::optional<Value> stack_method;  ///< str, default 'auto': The member method whose output is stacked; 'auto' takes the first of predict_proba, decision_function, predict the member has.
         std::optional<Value> n_jobs;  ///< int or None, default None: The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
         std::optional<Value> passthrough;  ///< bool, default False: Also give the final estimator the original features.

@@ -2915,7 +2915,7 @@ structure Params where
   estimators : Arg := .unset
   /-- The classifier fitted on the meta features; None uses LogisticRegression(). Default: `none`. -/
   finalEstimator : Arg := .unset
-  /-- An int is the number of unshuffled stratified folds (>= 2); None means 5. 'prefit' takes the given fitted estimators as estimators_ and trains the final estimator on their outputs over the rows of fit's X (their fitted states are copied when this estimator is made; each must have been fitted on as many classes as y holds). Default: `none`. -/
+  /-- An int is the number of unshuffled stratified folds (>= 2); None means 5. 'prefit' takes the given fitted estimators as estimators_ and trains the final estimator on their outputs over the rows of fit's X (their fitted states are copied when this estimator is made). Default: `none`. -/
   cv : Arg := .unset
   /-- The member method whose output is stacked; 'auto' takes the first of predict_proba, decision_function, predict the member has. One of: "auto", "predict_proba", "decision_function", "predict". Default: `"auto"`. -/
   stackMethod : Arg := .unset

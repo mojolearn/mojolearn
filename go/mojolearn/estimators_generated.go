@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 700460622524942806
+const schemaHash int64 = 70691503282904640
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -7992,7 +7992,7 @@ type StackingClassifier struct {
 }
 type StackingClassifierParams struct {
 	FinalEstimator Opt[Estimator] `ml:"final_estimator"` // The classifier fitted on the meta features; None uses LogisticRegression(). Default: None.
-	Cv             Opt[Value]     `ml:"cv"`              // An int is the number of unshuffled stratified folds (>= 2); None means 5. 'prefit' takes the given fitted estimators as estimators_ and trains the final estimator on their outputs over the rows of fit's X (their fitted states are copied when this estimator is made; each must have been fitted on as many classes as y holds). Default: None.
+	Cv             Opt[Value]     `ml:"cv"`              // An int is the number of unshuffled stratified folds (>= 2); None means 5. 'prefit' takes the given fitted estimators as estimators_ and trains the final estimator on their outputs over the rows of fit's X (their fitted states are copied when this estimator is made). Default: None.
 	StackMethod    Opt[string]    `ml:"stack_method"`    // The member method whose output is stacked; 'auto' takes the first of predict_proba, decision_function, predict the member has. One of 'auto', 'predict_proba', 'decision_function', 'predict'. Default: 'auto'.
 	NJobs          Opt[int]       `ml:"n_jobs"`          // The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
 	Passthrough    Opt[bool]      `ml:"passthrough"`     // Also give the final estimator the original features. Default: False.
