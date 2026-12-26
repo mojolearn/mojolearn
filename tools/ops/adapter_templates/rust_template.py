@@ -1435,7 +1435,25 @@ def admit_rs(e, m, cell, names):
         # estimator of the session (runtime.rs SessionEstimator): not public
         kinds = ", ".join(rust_str(o.get("kind")) for o in m.get("outputs") or [])
         make = names.take("make", "an estimator of this session")
-        return ["    /// The one call this session makes of a function, a class or a class's member of the library.",
+        call_at = names.take("call_at", "a call by its reference's path")
+        make_at = names.take("make_at", "an estimator of this session by its class's name")
+        closure = ("        let call = |arrays: &[Option<ArrayRef<'_>>], options: &Options<'_>| self.%s(arrays, options);"
+                   % name)
+        given = "&self, path: &str, args: impl IntoIterator<Item = A>, options: &Options<'_>"
+        # lane w907: the reference's own form, `s.fft.rfft(x, 8)`: Rust has no attribute whose name is read at run time, and
+        # a member a function would write every wrapper twice, so the path is a text and the order the reference's
+        by_path = ["    /// The function at `path` as its reference writes it, `args` by position and `options` by name:",
+                   "    /// `session.call_at(\"fft.rfft\", [SessionArg::from(SessionTensor(x)), Value::from(8).into()], &options)?`",
+                   "    /// is `s.fft.rfft(x, 8)`.",
+                   "    pub fn %s<'a, A: Into<crate::runtime::SessionArg<'a>>>(%s) -> "
+                   "Result<crate::runtime::SessionAnswer> {" % (call_at, given), closure,
+                   "        crate::runtime::session_path(&call, path, Vec::new(), args, options)", "    }", "",
+                   "    /// The class named `path` made in this session as its reference writes it:",
+                   "    /// `session.make_at(\"KMeans\", [Value::from(4)], &Options::new())?` is `s.KMeans(4)`.",
+                   "    pub fn %s<'a, A: Into<crate::runtime::SessionArg<'a>>>(%s) -> "
+                   "Result<crate::runtime::SessionEstimator<'_>> {" % (make_at, given), closure,
+                   "        crate::runtime::SessionEstimator::made_at(std::rc::Rc::new(call), path, args, options)", "    }", ""]
+        return by_path + ["    /// The one call this session makes of a function, a class or a class's member of the library.",
                 "    pub(crate) fn %s(&self, arrays: &[Option<ArrayRef<'_>>], options: &Options<'_>) -> Result<AdmitResult> {" % (
                     name),
                 "        self.inner.call_admit(%s.get()?, arrays, None, &[%s], Some(options))" % (cell, kinds),

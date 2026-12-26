@@ -15,11 +15,16 @@ struct SessionEstimator(Movable):
     var class_name: String
     var state: Int
 
-    def __init__(out self, mut session: Session, class_name: String, arguments: Optional[Value] = None) raises:
-        """An estimator of class `class_name` made in `session`, a value not given the class's own default."""
+    def __init__(out self, mut session: Session, class_name: String, arguments: Optional[Value] = None,
+                 positional: Optional[Value] = None) raises:
+        """An estimator of class `class_name` made in `session`, a value not given the class's own default. `positional`, a
+        `TreeValue` list, holds the settings its reference takes by position (`KMeans(4)`); another estimator of the session
+        is given in either by its tensor, `tree.tensor(ridge.state)`, and goes as it is, its fit with it."""
         var words = List[Int64]()
-        var answer = session.function(words, List[MemberMatrix](), function=class_name, arguments=arguments)
-        self.class_name = class_name.copy()
+        var answer = session.function(words, List[MemberMatrix](), function=class_name, positional=positional,
+                                      arguments=arguments)
+        # (a named constructor, make_pipeline, answers another class: the one "classes" names)
+        self.class_name = answer.texts("classes")[0].copy()
         self.state = answer.ints("outputs")[0]
 
     def call(mut self, mut session: Session, member: String, tensors: List[Int], arguments: Optional[Value] = None,

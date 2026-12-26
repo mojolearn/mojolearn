@@ -1410,7 +1410,7 @@ def part_header(what):
 
 
 #: the names of the runtime's SessionEstimator a method's name must not take (such a method is `call`ed by its name)
-SESSION_ESTIMATOR_OWN = {"owner", "cls", "id", "mk", "ofParts", "make", "tensor", "ask", "call", "attribute", "model", "rec",
+SESSION_ESTIMATOR_OWN = {"owner", "cls", "id", "mk", "ofParts", "make", "callIn", "makeIn", "tensor", "ask", "call", "attribute", "model", "rec",
                          "recOn", "casesOn", "noConfusion", "noConfusionType"}
 
 

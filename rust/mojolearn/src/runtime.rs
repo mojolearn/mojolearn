@@ -9226,7 +9226,8 @@ impl FunctionCall<'_> {
 pub struct SessionAnswer {
     /// The tensors' ids.
     pub tensors: Vec<i64>,
-    /// Their names.
+    /// Their names. A name that ends in ".@texts" is an answer of texts (`get_feature_names_out`, `feature_names_in_`, the
+    /// labels of a fit on texts): the session's `function_value` of its tensor answers them.
     pub names: Vec<String>,
     /// The class of each that is an estimator ("" for an array): [`SessionEstimator::model`].
     pub classes: Vec<String>,
@@ -9293,6 +9294,14 @@ impl From<&SessionEstimator<'_>> for SessionArg<'_> {
     }
 }
 
+/// An estimator of a session as a setting of another: `session.make(GridSearchCV::builder().estimator(&ridge).param_grid(..))?`.
+/// It goes there as it is, its fit with it.
+impl From<&SessionEstimator<'_>> for Value {
+    fn from(e: &SessionEstimator<'_>) -> Value {
+        Value::Tensor(e.tensor)
+    }
+}
+
 impl<'a> From<ArrayRef<'a>> for SessionArg<'a> {
     fn from(a: ArrayRef<'a>) -> Self {
         SessionArg(SessionGiven::Array(a))
@@ -9303,6 +9312,32 @@ impl From<Value> for SessionArg<'_> {
     fn from(v: Value) -> Self {
         SessionArg(SessionGiven::Value(v))
     }
+}
+
+/// The call of what `path` names, a function, a class or a class's member, as its reference writes it: `args` by position
+/// after `first`, `options` its keywords and its arrays by name.
+pub(crate) fn session_path<'a, A: Into<SessionArg<'a>>>(call: &SessionCall<'_>, path: &str, first: Vec<Value>, args: impl IntoIterator<Item = A>, options: &Options<'_>) -> Result<SessionAnswer> {
+    if let Some(e) = &options.keywords.error {
+        return Err(e.clone());
+    }
+    let args: Vec<SessionArg<'a>> = args.into_iter().map(Into::into).collect();
+    let mut block = SessionBlock::new();
+    let mut positional = first;
+    for arg in &args {
+        // small-loop(the call's arguments)
+        positional.push(match &arg.0 {
+            SessionGiven::Value(v) => session_value(v, &mut block)?,
+            SessionGiven::Array(a) => session_item(*a, &mut block),
+        });
+    }
+    let mut named = Vec::new();
+    for (key, value) in &options.keywords.entries {
+        named.push((key.to_string_lossy().into_owned(), session_value(value, &mut block)?)); // small-loop(as above)
+    }
+    for (key, a) in &options.refs {
+        named.push((key.clone(), session_item(*a, &mut block))); // small-loop(as above)
+    }
+    session_call(call, path, &block, positional, named)
 }
 
 /// An estimator of a `Session`: `let mut pca = session.make(PCA::builder().n_components(3))?; pca.fit([x])?;
@@ -9342,6 +9377,13 @@ impl<'s> SessionEstimator<'s> {
         SessionEstimator::of(call, &answer, 0)
     }
 
+    /// The class at `path` made by its settings as its reference takes them (`Session::make_at`).
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has a Session
+    pub(crate) fn made_at<'a, A: Into<SessionArg<'a>>>(call: std::rc::Rc<SessionCall<'s>>, path: &str, args: impl IntoIterator<Item = A>, options: &Options<'_>) -> Result<SessionEstimator<'s>> {
+        let answer = session_path(&*call, path, Vec::new(), args, options)?;
+        SessionEstimator::of(call, &answer, 0)
+    }
+
     /// The estimator that is tensor `k` of an answer.
     fn of(call: std::rc::Rc<SessionCall<'s>>, answer: &SessionAnswer, k: usize) -> Result<SessionEstimator<'s>> {
         match (answer.classes.get(k), answer.tensors.get(k)) {
@@ -9362,27 +9404,8 @@ impl<'s> SessionEstimator<'s> {
 
     /// The call of member `name` of the class: `args` by position, `options` its keywords and its arrays by name.
     pub fn call<'a, A: Into<SessionArg<'a>>>(&mut self, name: &str, args: impl IntoIterator<Item = A>, options: &Options<'_>) -> Result<SessionAnswer> {
-        if let Some(e) = &options.keywords.error {
-            return Err(e.clone());
-        }
-        let args: Vec<SessionArg<'a>> = args.into_iter().map(Into::into).collect();
-        let mut block = SessionBlock::new();
-        let mut positional = vec![Value::Tensor(self.tensor)];
-        for arg in &args {
-            // small-loop(the call's arguments)
-            positional.push(match &arg.0 {
-                SessionGiven::Value(v) => session_value(v, &mut block)?,
-                SessionGiven::Array(a) => session_item(*a, &mut block),
-            });
-        }
-        let mut named = Vec::new();
-        for (key, value) in &options.keywords.entries {
-            named.push((key.to_string_lossy().into_owned(), session_value(value, &mut block)?)); // small-loop(as above)
-        }
-        for (key, a) in &options.refs {
-            named.push((key.clone(), session_item(*a, &mut block))); // small-loop(as above)
-        }
-        let answer = session_call(&*self.call, &format!("{}.{name}", self.class), &block, positional, named)?;
+        let path = format!("{}.{name}", self.class);
+        let answer = session_path(&*self.call, &path, vec![Value::Tensor(self.tensor)], args, options)?;
         if let Some(state) = answer.state {
             self.tensor = state;
         }

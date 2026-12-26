@@ -1170,6 +1170,26 @@ def own_multi_device(p):
         p["name"] == "devices" or p["name"].endswith("_per_shard"))
 
 
+#: the parts of a sparse matrix in the order SciPy writes them, csr_matrix((data, indices, indptr), shape)
+SPARSE_PARTS = ("data", "indices", "indptr", "shape")
+
+
+def sparse_answers_in_order(methods):
+    """AN ESTIMATOR'S SPARSE ANSWER COMES IN THE ONE ORDER OF EVERY SPARSE ANSWER, data, indices, indptr, shape (lane w907a,
+    lane w902's needs; a function's: autograd/function_node.mojo `_parts_in_order`, core/sparse_result.mojo), whatever order
+    its row lists them in (the vectorizers' and the neighbor graphs' rows give their blocks: indptr, indices, data). Each
+    output keeps its own block and words, so only its place moves. Applied to every row as it is read, so no row can answer
+    another order. A graph without values (decision_path) is indices, indptr. A ragged list (radius_neighbors' distances
+    beside them) is no sparse matrix and keeps its row's order."""
+    for m in methods if isinstance(methods, list) else []:
+        outs = m.get("outputs") if isinstance(m, dict) else None
+        if not isinstance(outs, list) or not all(isinstance(o, dict) for o in outs):
+            continue
+        names = {o.get("name") for o in outs}
+        if {"indices", "indptr"} <= names <= set(SPARSE_PARTS):
+            m["outputs"] = sorted(outs, key=lambda o: SPARSE_PARTS.index(o["name"]))
+
+
 def own_params_last(params, where):
     """THE TABLE ORDER OF MOJOLEARN'S OWN PARAMETERS (lane w696; AGENTS.md "Parameters are what people expect" and "The
     interface hierarchy": the reference's parameters first, Mojolearn's own after them): `params` with every
@@ -4956,6 +4976,7 @@ def load_all():
             e["_family_name"] = fam
             # lane w696: MOJOLEARN'S OWN MULTI-DEVICE PARAMETERS LAST, for every row (`own_params_last`)
             e["params"] = own_params_last(e.get("params"), "%s %s" % (path.name, e.get("name")))
+            sparse_answers_in_order(e.get("methods"))
             e["_devices"] = list(e.get("devices", doc.get("devices", [])))
             e["_modes"] = list(doc.get("modes", []))
             e["_file_doc"] = {"devices": doc.get("devices", [])}
@@ -6125,10 +6146,9 @@ def estimator_lines(i, e, texts, hooks, finishes):
                                                                        e["kind"])]
     out.append("    var e = SchemaEstimator(%s, %d, %d, %d)" % (mojo_str(e["name"]), e["_family"], e["kind"],
                                                                e["words"]))
-    # lane w897: the settings by position ("signature" up to its "*"), a Session's call of the class
-    settings = e["signature"][:e["signature"].index("*")] if "*" in e["signature"] else e["signature"]
-    if settings:
-        out.append("    e.signature = %s" % mojo_str(",".join(settings)))
+    said = class_signature_text(e)  # lane w897: a Session's call of the class
+    if said:
+        out.append("    e.signature = %s" % mojo_str(said))
     out.append("    e.role = SCHEMA_ESTIMATOR_%s" % e["role"].upper())
     out.append("    e.devices = %d" % mask_of(e["_devices"], DEVICE_BITS))
     out.append("    e.modes = %d" % mask_of(e["_modes"], MODE_BITS))
@@ -8221,15 +8241,21 @@ def member_signature_text(m):
       n                  an array or a value, as it is given
       -y                 one the reference takes and does not use
       X=raw_documents=X  the core's name, then the names a caller may give it by ("input_names", "python_input_alias")
-    A variadic array list (*arrays) ends it: it is given by name."""
+    A variadic array list (*arrays) ends it: it is given by name.
+    Lane w907: a method whose boolean flags select another method (predict's return_std, "python_flags") has a second part
+    after "|", the flags in the order the reference takes them, each flag=method=output=output.. (the outputs in the
+    reference's order), and, after one more "|", the refusal of two flags set. autograd/session_member.mojo
+    `_member_signature_read` reads the parts after the first."""
     row = manifest_method(m)
     arrays = {a["name"]: a for a in m.get("arrays") or [] if isinstance(a, dict)}
     inputs = {i["name"]: i for i in row["inputs"]}
     params = {q["name"] for q in m.get("params") or []}
     alias = m.get("python_input_alias") or {}
+    flags = m.get("python_flags") or {}
+    flagged = {f["name"] for f in flags.get("flags") or []}
     out = []
     for name in row["positional"]:
-        if arrays.get(name, {}).get("variadic"):
+        if arrays.get(name, {}).get("variadic") or name in flagged:
             break
         core = alias.get(name, name)
         if core not in inputs and core not in arrays and core not in params:
@@ -8241,7 +8267,30 @@ def member_signature_text(m):
             names = [name]
         array = core in arrays or (core in inputs and not inputs[core].get("scalar"))
         out.append(("@" if array else "") + "=".join([core] + names))
-    return ",".join(out)
+    text = ",".join(out)
+    if flagged:
+        text += "|" + ",".join("=".join([f["name"], f["method"]] + list(f.get("returns") or []))
+                               for f in flags["flags"])
+        if flags.get("exclusive"):
+            text += "|" + flags["exclusive"]
+    return text
+
+
+def class_signature_text(e):
+    """THE SETTINGS CLASS `e` TAKES BY POSITION, in its reference's order (lane w897; SchemaEstimator.signature): the names
+    of "signature" up to its "*", "," between them. Lane w907: a class one of whose settings has no default, a named
+    constructor and one that takes *args have three more parts, "|" between them: how many of the settings have no default
+    (what Python counts in "takes from 1 to 2 positional arguments"), the setting every positional argument is an item of
+    (make_pipeline(*steps); empty: none), and the class a named constructor makes (empty: its own)."""
+    settings = e["signature"][:e["signature"].index("*")] if "*" in e["signature"] else e["signature"]
+    required = {q["name"] for q in e["params"] if q.get("required")}
+    count = sum(1 for name in settings if name in required)
+    star = e.get("varargs") if isinstance(e.get("varargs"), str) else ""
+    makes = e.get("constructs") if isinstance(e.get("constructs"), str) else ""
+    text = ",".join(settings)
+    if count or star or makes:
+        text += "|%d|%s|%s" % (count, star, makes)
+    return text
 
 
 def manifest_method(m):
@@ -10726,7 +10775,7 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                     problem(w, "state %r: a schema class the C path serves, made by %s's state output (a state, or a "
                                "result object's int64 handle)" % (mk.get("state"), mk["function"]))
                     continue
-                makes.append({"estimator": "", "function": f["_path"],
+                makes.append({"estimator": "", "function": f["_path"], "state": st["name"],
                               "construct": _verify_values(f["_path"], mk.get("construct", {}), w + " construct",
                                                           f.get("params", [])),
                               "refs": _verify_refs(f, mk.get("refs", {}), k, w + " refs")})

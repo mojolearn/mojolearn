@@ -124,6 +124,7 @@ RUNTIME_NAMES = {
     # there, an estimator of a session
     "tensorValue", "SparseTensor", "SessionTensor", "sessionOf", "tensorGiven", "sessionSparse", "sessionValue",
     "sessionArray", "arrayItem", "heldElements", "InSession", "SessionEstimator", "inSession", "makeOf", "makePlainOf", "makeIn",
+    "CallIn", "MakeIn",  # lane w907
     "namedArrays", "errAdmitShape",
     # lane fix-cpp-args (runtime_admit.go: a named block's declared arrays and its maps' entries)
     "appendNamedArray", "appendArrayEntries",

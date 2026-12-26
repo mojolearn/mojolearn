@@ -17,6 +17,7 @@
         "store_covariance",
         "tol",
         "covariance_estimator",
+        "*",
         "device"
       ],
       "words": 13,

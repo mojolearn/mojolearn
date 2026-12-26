@@ -1,0 +1,17 @@
+{
+ "source": "lane w907a (2026-12-25; the audit of lane w907): where the settings by position end in a Session's construction. The words are Python's own for the reference's signature.",
+ "cases": [
+  {"name": "w907a_own_settings_by_name",
+   "fixture": "This library's own settings (device, input_shape) are no part of the reference's signature and go by name only: scikit-learn's VarianceThreshold(threshold=0.0) takes one setting, TargetEncoder six and LinearDiscriminantAnalysis seven, Python counting the object beside them.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "VarianceThreshold"}, {"key": "positional", "kind": "str", "text": "[0.0, \"cpu\"]"}],
+      "refusal": {"contains": "VarianceThreshold.__init__() takes from 1 to 2 positional arguments but 3 were given"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "TargetEncoder"}, {"key": "positional", "kind": "str", "text": "[\"auto\", \"auto\", \"auto\", 5, true, null, \"cpu\"]"}],
+      "refusal": {"contains": "TargetEncoder.__init__() takes from 1 to 7 positional arguments but 8 were given"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "LinearDiscriminantAnalysis"}, {"key": "positional", "kind": "str", "text": "[\"svd\", null, null, null, false, 0.0001, null, \"cpu\"]"}],
+      "refusal": {"contains": "LinearDiscriminantAnalysis.__init__() takes from 1 to 8 positional arguments but 9 were given"}}
+   ]}
+ ]
+}

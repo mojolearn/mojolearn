@@ -800,7 +800,8 @@ print.mojolearn_session_function <- function(x, ...) {
   session <- .subset2(x, "session")
   class <- .subset2(x, "class")
   path <- paste(class, name, sep = ".")
-  if (name %in% .ml_spec(class)$attributes) return(.ml_session_call(session, path, list(), x))
+  # (feature_names_in_: every class's, the names of the columns it was fitted on; no class's own list has it)
+  if (name %in% c(.ml_spec(class)$attributes, "feature_names_in_")) return(.ml_session_call(session, path, list(), x))
   .ml_session_function(session, path, x)
 }
 
@@ -819,6 +820,7 @@ print.mojolearn_session_estimator <- function(x, ...) {
   if (is.null(nm)) nm <- rep("", length(args))
   given <- list(path)
   names(given) <- "function"
+  if (!is.null(model)) args[] <- lapply(args, .ml_session_frame)
   args[] <- lapply(args, .ml_session_given, block = block)
   positional <- c(if (!is.null(model)) list(.subset2(model, "state")), unname(args[nm == ""]))
   if (length(positional) > 0L) given$positional <- as_tree("positional", positional)
@@ -826,6 +828,22 @@ print.mojolearn_session_estimator <- function(x, ...) {
   if (length(block$items) > 0L) given$arrays <- block$items
   got <- .ml_call_rich(session, "function", given)
   .ml_session_answer(session, model, got)
+}
+
+# A data frame given to an estimator of a session, with its columns' names: one of numbers as the matrix it is, any other
+# column by column, one of texts or a factor as the list of its cells (NA: none). Layout only: the core keeps the names and
+# reads the columns. Any other value as it is; so is a frame with a column of another kind (a date), which goes as a call
+# without a session gives it.
+.ml_session_frame <- function(a) {
+  if (!is.data.frame(a) || length(a) == 0L) return(a)
+  plain <- vapply(a, function(v) is.numeric(v) || is.logical(v), logical(1))
+  texts <- vapply(a, function(v) is.character(v) || is.factor(v), logical(1))
+  if (!all(plain | texts)) return(a)
+  given <- if (all(plain)) list(as.list(names(a)), a) else list(Map(function(v, number) {
+    if (number) as.array(v) else lapply(as.character(v), function(cell) if (is.na(cell)) NULL else cell)
+  }, a, plain))
+  names(given) <- c("@table", "@array")[seq_along(given)]
+  given
 }
 
 # Whether a value is an array where a call takes one: numbers or logicals with an extent (one number alone is a number, and
@@ -870,6 +888,10 @@ print.mojolearn_session_estimator <- function(x, ...) {
     tensors <- tensors[-state]
     names <- names[-state]
     if (length(tensors) == 0L) return(model)
+  }
+  for (k in which(endsWith(names, ".@texts"))) {  # (it stands for texts, which the session's function_value of it answers)
+    tensors[[k]] <- .ml_call_rich(session, "function_value", list(h = tensors[[k]]))
+    names[[k]] <- substr(names[[k]], 1L, nchar(names[[k]]) - 7L)
   }
   whole <- sub("[.].*", "", names)
   answer <- lapply(unique(whole), function(name) {
@@ -2080,13 +2102,11 @@ is_live <- function(model) {
 }
 
 # A CSR RESULT (data, indices, indptr: the logical matrix's 0-based CSR; shape; only a "csr" container attribute) as
-# an R user received it at ff270fa293: the unnamed list of its three arrays (indptr, indices, data), the attribute's list
-# items 0, 1, 2, each as stored (an int64 one by its schema range, `.ml_int_answer`: indptr and indices exact, a
-# bit64::integer64 or their decimal texts; `.ml_whole` gives R's numbers of them). Restored by thin2-g2: adapters-thin
-# had made it a Matrix dgRMatrix, a change of what user code receives; the old form was no temporary workaround (plan.py
-# RUNTIME_CARRIED_KEYS "csr_shape": "a csr container is presented as the list of its three arrays ... no sparse class
-# of the base language takes the shape"). The shape field is not part of it.
-.ml_csr <- function(f) list(f$indptr, f$indices, f$data)
+# the unnamed list of its three arrays, in the one order of every sparse answer (lane w907a: data, indices, indptr; it was
+# indptr first here alone), each as stored (an int64 one by its schema range, `.ml_int_answer`: indptr and indices exact, a
+# bit64::integer64 or their decimal texts; `.ml_whole` gives R's numbers of them). No sparse class of the base language
+# takes the shape (plan.py RUNTIME_CARRIED_KEYS "csr_shape"). The shape field is not part of it.
+.ml_csr <- function(f) list(f$data, f$indices, f$indptr)
 
 # ROW / COLUMN / NODE POSITIONS: the core writes them in the state's index base (1 for R:
 # mojolearn_estimator_index_base on every adopted state, "__index_base__" on every function call; src/core/index_base.mojo)
