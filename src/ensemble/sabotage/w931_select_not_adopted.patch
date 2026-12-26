@@ -1,0 +1,13 @@
+diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
+--- a/core/member_state_ops.mojo
++++ b/core/member_state_ops.mojo
+@@ -1752,7 +1752,8 @@
+                 pass
+             raise error^
+     # (lane w662: a schedule's from_config record, `_schedule_from_config`, removed with from_config)
+-    if member_host_adopts(e, keys, values):
++    # SABOTAGE w931-select-not-adopted: SelectFromModel(prefit=True) never takes the fitted estimator (host code of both columns)
++    if member_host_adopts(e, keys, values) and e.name != "SelectFromModel":
+         # lane w550-a7 / audit w550-a7a: a FrozenEstimator IS its fitted estimator, a prefit form (lane w931) holds its
+         # own (`_adopt`); a refusal frees the new state
+         try:

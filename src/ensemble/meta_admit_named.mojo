@@ -70,7 +70,8 @@ from model_selection.meta_admit_select import meta_admit_rfe_over
 # lane w550-a2: THE FIT-TIME ADMISSION OF RFECV AND SEQUENTIALFEATURESELECTOR (`_selector_renew`)
 from model_selection.meta_admit_select import selector_mode, meta_admit_selector_over
 from model_selection.meta_admit_select import selector_carrier_keys  # lane w550-a2a: one body
-from x_prep.rfe_fit_words import RFE_MODE_CV, RFE_MODE_SEQUENTIAL
+from x_prep.rfe_fit_words import RFE_MODE_CV, RFE_MODE_SEQUENTIAL, RFE_MODE_FROM_MODEL
+from ensemble.ensemble_member import meta_state_prefit_fit  # lane w931: SelectFromModel(prefit=True)
 # lane w696: the selectors' fit-time carrier is a META made by name (`_carrier_named`), as meta_admit_search's
 # `_named_lent` makes one
 from core.member_host_params import member_host_named_state
@@ -317,6 +318,15 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
     var mode = selector_mode(e.name)
     if mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL:
         return _selector_renew(entry, handle, y, classes, rows, cols, fit_keys, fit_values)
+    if mode == RFE_MODE_FROM_MODEL:
+        # lane w931: SelectFromModel(prefit=True) fits nothing, whatever its estimator is (a search too): the fit takes
+        # the adopted estimator's classes
+        var adopted = MetaAdmitFit()
+        if meta_state_prefit_fit(entry[].state, rows, adopted):
+            if adopted.encoded() and len(record.labels) > 0:
+                # the record holds them since the adoption, or since its load (whose member state knows codes alone)
+                adopted.labels = record.labels.copy()
+            return adopted^
     if handle == 0:
         raise Error("RuntimeError: mojolearn core C API: the RFE holds no search estimator to admit at its fit")
     # w7-audit: the RFE HOLDS its search (core/member_state_ops.mojo `member_state_hold_callers`), so a C free of the

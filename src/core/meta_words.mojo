@@ -83,13 +83,25 @@ comptime META_PARAM_COUNT = 6
 comptime META_PARAM_SERVING = 5
 comptime META_BLOCK_NESTED = MEMBER_BLOCK_FAMILY
 #: THE ADOPTION (audit w550-a7a; core/member_host_params.mojo `member_host_adopt_fitted`, at a construction by name and at
-#: set_params(estimator=...)): IMPORT int64 1 x 1, the C state handle of a FITTED estimator, whose state the META member
-#: copies ONCE as its own (core/meta_fitted_copy.mojo `meta_fitted_copy_late`, the one walk of every fitted copy; the
-#: caller's handle stays the caller's): a FrozenEstimator's estimator (its one unit, MEMBER_BLOCK_SCALARS and
-#: MEMBER_IMPORT_DONE follow), a TunedThresholdClassifierCV(cv='prefit')'s (kept apart, the estimator_ each fit copies:
-#: ensemble/ensemble_member.mojo `_fit_tuned`). The next block after ensemble/ensemble_member.mojo
-#: META_BLOCK_CHAIN_METHOD (FAMILY + 50).
+#: set_params): IMPORT int64 1 x m, the C state handle of each FITTED estimator, whose state the META member copies ONCE
+#: as its own (core/meta_fitted_copy.mojo `meta_fitted_copy_late`, the one walk of every fitted copy; the caller's
+#: handles stay the caller's): a FrozenEstimator's estimator (m 1, its one unit; MEMBER_BLOCK_SCALARS and
+#: MEMBER_IMPORT_DONE follow); kept apart, copied by each fit into the fitted estimator it answers with: a
+#: TunedThresholdClassifierCV(cv='prefit')'s (m 1, `_fit_tuned`), and since lane w931 a SelectFromModel(prefit=True)'s
+#: (m 1; its selection is made at once, `_prefit_select`), the FrozenEstimator a CalibratedClassifierCV is given (m 1,
+#: `_fit_cal`) and a Stacking(cv='prefit')'s bases (m of them, in member order, 'drop' left out, `_fit_stack_prefit`);
+#: all of ensemble/ensemble_member.mojo. The next block after its META_BLOCK_CHAIN_METHOD (FAMILY + 50).
 comptime META_BLOCK_ADOPT = MEMBER_BLOCK_FAMILY + 51
+#: Lane w931: the classes the adopted bases of a StackingClassifier(cv='prefit') were fitted on (int64 1 x w: per base its
+#: labels' dtype, count, text length, words and text bytes), in the restore walk of such a state only: with
+#: stack_method='predict' a base stacks its LABELS, and estimators_ answers them (scikit-learn's estimators_ ARE the
+#: given estimators), so a loaded state needs them. The next block after META_BLOCK_ADOPT. NEXT FREE: FAMILY + 53.
+comptime META_BLOCK_PREFIT_LABELS = MEMBER_BLOCK_FAMILY + 52
+#: Lane w931: scikit-learn's words for SelectFromModel(prefit=True) over an estimator that is not fitted, raised by its
+#: fit and by every read of its mask (feature_selection/_from_model.py `fit`, `_get_support_mask`)
+comptime META_SELECT_UNFITTED = (
+    "NotFittedError: When `prefit=True`, `estimator` is expected to be a fitted estimator."
+)
 #: `call.flags` of MEMBER_OP_EXPORT, family-local (lane typed-core-L7, wave
 #: 4h, THE NESTED ADOPTION): RELEASE nested state `call.classes` of
 #: `META_BLOCK_NESTED` to the caller WITHOUT freeing it: its handle word

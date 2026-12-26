@@ -1,0 +1,13 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10093,7 +10093,8 @@
+     var select = _rfe_kind(slot[].kind)
+     try:
+         for u in range(count):  # small-loop(the adopted estimators: one copy of a fitted state each)
+-            var given = member_state_find_held(Int(handles[u]))
++            # SABOTAGE w931-stack-second-handle-dropped: the first estimator adopted in every place (host code of both columns)
++            var given = member_state_find_held(Int(handles[0]))
+             var shape = given[].record.fitted_shape.copy()
+             var classes = given[].plan.classes
+             if len(given[].record.labels) > 0:

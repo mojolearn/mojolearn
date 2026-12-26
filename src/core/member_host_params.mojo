@@ -97,7 +97,11 @@ from core.meta_words import (
     MetaNested, META_BLOCK_NESTED, META_EXPORT_RELEASE, META_ITERIMP, meta_admit_search_serves,
     META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR,  # lane w25-pipeline: a Pipeline record takes its last step's role
     META_FROZEN, META_BLOCK_ADOPT,  # audit w550-a7a: THE ADOPTION (`member_host_adopt_fitted`)
+    # lane w931: the kinds that adopt what they are given (`member_host_adopts`)
+    META_TUNED_THRESHOLD, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_CALIBRATED, META_RFE_CLASSIFIER,
+    META_SELECT_UNFITTED,
 )
+from core.member_schema import _truthy  # lane w931: SelectFromModel's prefit, by the reader's truth of a value
 from core.member_held_block import MEMBER_BLOCK_HELD  # audit iterimp-save: a conformal class's carried held states
 from core.member_held_block import MEMBER_HELD_CARRY  # audit r8-core: the carry form of that walk
 from core.member_host_door import (
@@ -132,37 +136,97 @@ from core.meta_make_names import meta_make_serves, meta_make_values  # lane w28-
 from core.meta_make_names import meta_columns_tree, meta_columns_value  # lane w28-compose: ColumnTransformer entries
 
 
+def member_host_adopts(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
+    """Whether a state of class `e` made from these named values adopts the fitted estimators it is given
+    (`member_host_adopt_fitted`), asked by the construction by name (core/member_state_ops.mojo) and by set_params
+    (`_set_plain`): a FrozenEstimator always (scikit-learn's frozen/_frozen.py: it IS its estimator, fitted when it is); a
+    TunedThresholdClassifierCV, a StackingClassifier or a StackingRegressor given cv='prefit' (audit w550-a7a; lane w931);
+    a SelectFromModel given prefit=True; a CalibratedClassifierCV over a FrozenEstimator (scikit-learn 1.8 removed its
+    cv='prefit': FrozenEstimator is the current spelling). Lane w931 moved it here from core/member_state_ops.mojo
+    (`_adopt_given`). One compare for a class that is no meta-estimator, a few for one that adopts nothing."""
+    if e.family != MEMBER_FAMILY_ENSEMBLE:
+        return False
+    if e.kind == META_FROZEN:
+        return True
+    var by_cv = e.kind == META_TUNED_THRESHOLD or e.kind == META_STACK_CLASSIFIER or e.kind == META_STACK_REGRESSOR
+    var by_word = e.kind == META_RFE_CLASSIFIER and e.name == "SelectFromModel"
+    if not by_cv and not by_word and e.kind != META_CALIBRATED:
+        return False
+    for k in range(len(keys)):  # small-loop(the given values)
+        if by_cv:
+            if keys[k] == "cv" and values[k].kind == SCHEMA_VALUE_TEXT and values[k].text == "prefit":
+                return True
+        elif by_word:
+            if keys[k] == "prefit":
+                return _truthy(values[k])
+        elif keys[k] == "estimator" and values[k].kind == SCHEMA_VALUE_ESTIMATOR:
+            var h = Int(values[k].handles[0]) if len(values[k].handles) > 0 else Int(values[k].integer)
+            try:
+                var given = member_state_find_held(h)
+                return (given[].plan.family == MEMBER_FAMILY_ENSEMBLE and len(given[].plan.params) > 0
+                        and Int(given[].plan.params[0]) == META_FROZEN)
+            except:
+                return False  # (no live state: the admission's to refuse)
+    return False
+
+
 def member_host_adopt_fitted(plan: MemberPlan, state: Int, mut record: MemberSchemaRecord, keys: List[String],
                       values: List[SchemaValue], frozen: Bool) raises -> Bool:
-    """THE ADOPTION of a fitted estimator by a META state (lane w550-a7; audit w550-a7a made it ONE body for the
-    construction by name, core/member_state_ops.mojo, and set_params(estimator=...), `_set_plain`): the `estimator`
-    named among `keys` / `values` is handed to the META member by its handle (IMPORT core/meta_words.mojo
-    META_BLOCK_ADOPT), which copies its fitted state once as its own (ensemble/ensemble_member.mojo `_import`; the
-    caller's handle stays the caller's). `frozen` (scikit-learn's frozen/_frozen.py: the FrozenEstimator IS its
-    estimator, fitted when it is, and `fit` changes nothing): `record` takes the estimator's role (scikit-learn's tags
-    are the estimator's), and when it is fitted the member's scalars [features, classes] and MEMBER_IMPORT_DONE follow
-    (`_import_more_done`) and `record` takes its labels, fitted shape and y dtype and is fitted. Otherwise (a
-    TunedThresholdClassifierCV(cv='prefit')) only the copy is handed over. An unfitted estimator is not copied (the
-    fit raises scikit-learn's NotFittedError). Answers whether a fitted state was adopted. Once per construction or
-    set_params."""
-    var source = 0
+    """THE ADOPTION of the fitted estimators given to a META state (lane w550-a7; audit w550-a7a made it ONE body for the
+    construction by name, core/member_state_ops.mojo, and set_params, `_set_plain`): the `estimator` (a Stacking's
+    `estimators`, 'drop' left out) named among `keys` / `values` is handed to the META member by its handle (IMPORT
+    core/meta_words.mojo META_BLOCK_ADOPT, one handle each), which copies each fitted state once as its own
+    (ensemble/ensemble_member.mojo `_import`; the caller's handles stay the caller's). `frozen` (scikit-learn's
+    frozen/_frozen.py: the FrozenEstimator IS its estimator, fitted when it is, and `fit` changes nothing): `record` takes
+    the estimator's role (scikit-learn's tags are the estimator's), and when it is fitted the member's scalars
+    [features, classes] and MEMBER_IMPORT_DONE follow (`_import_more_done`) and `record` takes its labels, fitted shape
+    and y dtype and is fitted. A SelectFromModel(prefit=True) (lane w931) answers its mask before any fit, as
+    scikit-learn's: the member made its selection from the adopted estimator, so `record` is the fitted estimator's too;
+    over an unfitted one, or one whose importances cannot be read, every call before a fit raises that refusal
+    (`call_refusal`). Every other form (`member_host_adopts`) only has its copies handed over. An unfitted estimator is
+    not copied (the fit raises scikit-learn's NotFittedError). Answers whether the fitted states were adopted. Once per
+    construction or set_params. A caller's state whose free was deferred is read too (`member_state_find_held`: the
+    adopting state holds it, core/member_state_ops.mojo `member_state_hold_callers`)."""
+    var words = List[Int64]()
     for k in range(len(keys)):  # small-loop(the given values)
         if keys[k] == "estimator" and values[k].kind == SCHEMA_VALUE_ESTIMATOR:
-            source = Int(values[k].handles[0]) if len(values[k].handles) > 0 else Int(values[k].integer)
-    if source <= 0:
+            words.append(values[k].handles[0] if len(values[k].handles) > 0 else values[k].integer)
+        elif keys[k] == "estimators" and values[k].kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+            for j in range(len(values[k].handles)):  # small-loop(a Stacking's estimators)
+                if Int(values[k].handles[j]) != SCHEMA_HANDLE_DROP:
+                    words.append(values[k].handles[j])
+    if len(words) == 0 or Int(words[0]) <= 0:
         return False
-    var src = member_state_find(source)
+    var src = member_state_find_held(Int(words[0]))
     if frozen:
         record.role = src[].record.role
-    if not src[].record.fitted:
-        return False
-    var words: List[Int64] = [Int64(source)]
+    var select = record.name == "SelectFromModel"
+    for k in range(len(words)):  # small-loop(the adopted estimators)
+        if not member_state_find_held(Int(words[k]))[].record.fitted:
+            if select:
+                record.call_refusal = String(META_SELECT_UNFITTED)
+            return False
     var adopt = MemberCall(plan.route, state)
     adopt.block = META_BLOCK_ADOPT
-    adopt.x = MemberMatrix(Int(words.unsafe_ptr()), 1, 1, MEMBER_I64)
-    _ = member_call(plan.member, MEMBER_OP_IMPORT, adopt)
+    adopt.x = MemberMatrix(Int(words.unsafe_ptr()), 1, len(words), MEMBER_I64)
+    try:
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, adopt)
+    except error:
+        if not select:
+            raise error^
+        # scikit-learn's constructor reads nothing: an estimator with no importances is refused by the mask's reads
+        record.call_refusal = String(error)
+        return False
     _ = len(words)  # read by the import through its address
-    if not frozen:
+    if not frozen and not select:
+        return True
+    if select:
+        record.labels = src[].record.labels.copy()
+        record.fitted_shape = src[].record.fitted_shape.copy()
+        record.y_dtype = src[].record.y_dtype
+        record.feature_names = src[].record.feature_names.copy()
+        record.feature_names_mode = src[].record.feature_names_mode
+        record.fitted = True
         return True
     var classes = src[].record.labels[0].count() if len(src[].record.labels) > 0 else src[].plan.classes
     var features = src[].record.fitted_shape[0] if len(src[].record.fitted_shape) == 3 else 0
@@ -1194,6 +1258,38 @@ def _schedule_place_set(plan: MemberPlan, state: Int, place: List[Float64]) rais
     _ = len(place)  # read by the IMPORT through `into.x`
 
 
+def _adopt_again(mut made: MemberNamed, keys: List[String], values: List[SchemaValue]) raises -> Bool:
+    """THE ADOPTION for the META state a set_params made (lane w931): the estimators its class adopts
+    (`member_host_adopts`), read from the states the merged values name (held, so live after the caller freed them).
+    A state no longer in the table adopts nothing (False). Once per set_params of a meta-estimator."""
+    ref e = schema_estimator_ref(made.record.index)[]
+    if e.kind == META_FROZEN or not member_host_adopts(e, keys, values):
+        return False
+    for k in range(len(values)):  # small-loop(the merged values)
+        for h in range(len(values[k].handles)):  # small-loop(one value's nested states)
+            if Int(values[k].handles[h]) > 0:
+                try:
+                    _ = member_state_find_held(Int(values[k].handles[h]))
+                except:
+                    return False
+    return member_host_adopt_fitted(made.plan, made.state, made.record, keys, values, False)
+
+
+def _other_estimators(record: MemberSchemaRecord, keys: List[String], values: List[SchemaValue]) -> Bool:
+    """Whether the merged values name another state than `record` does under `estimator` or `estimators` (lane w931).
+    Once per set_params of a meta-estimator that adopted nothing."""
+    for k in range(len(keys)):  # small-loop(the merged values)
+        if keys[k] != "estimator" and keys[k] != "estimators":
+            continue
+        var at = _at(record.keys, keys[k])
+        if at < 0 or len(record.values[at].handles) != len(values[k].handles):
+            return True
+        for h in range(len(values[k].handles)):  # small-loop(one value's nested states)
+            if record.values[at].handles[h] != values[k].handles[h]:
+                return True
+    return False
+
+
 def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRecord, keys: List[String],
                values: List[SchemaValue]) raises:
     """set_params of one state with keys that name its own parameters or its list members (no `__`): the body of
@@ -1326,6 +1422,23 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             _free_made(made)
             raise error^
         fitted = False
+    elif made.plan.family == MEMBER_FAMILY_ENSEMBLE:
+        # lane w931: a prefit form (cv='prefit', prefit=True, a calibrated FrozenEstimator) adopts its estimators again
+        # from the caller's states it holds: the new state had no copy, so its next fit was refused as given an unfitted
+        # estimator (a TunedThresholdClassifierCV's too). A SelectFromModel made its selection anew under the new values
+        # there, as scikit-learn's mask reads them, so nothing of the old one is carried. A loaded state's estimators are
+        # settings alone (nothing is adopted): its fit is carried, and its DONE keeps the carried copy; another estimator
+        # given that is not fitted is refused by the next fit, so the old fit, whose estimator would be kept in its
+        # place, is not carried to it
+        try:
+            if _adopt_again(made, merged_keys, merged_values):
+                fitted = fitted and made.record.name != "SelectFromModel"
+            elif _other_estimators(record, merged_keys, merged_values) and member_host_adopts(
+                    schema, merged_keys, merged_values):
+                fitted = False
+        except error:
+            _free_made(made)
+            raise error^
     if fitted or held_walk:
         # the fit goes with the state: the new state imports every fitted block of the old one. Where the member refuses
         # the carry (the values change what its blocks mean), the new state WAITS for the next fit and the old one keeps
@@ -1354,6 +1467,12 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
                 + " cannot carry its fit into the new parameters (" + String(error) + "); the new parameters take "
                 + "effect at the next fit, which fits again")
             var waiting = _made_with_grids(record, merged_keys, merged_values, grid_keys, grid_values)
+            if waiting.plan.family == MEMBER_FAMILY_ENSEMBLE:
+                try:
+                    _ = _adopt_again(waiting, merged_keys, merged_values)  # lane w931: the state the next fit takes
+                except refused:
+                    _free_made(waiting)
+                    raise refused^
             _wait(record, waiting^, words^, len(grid_keys) > 0, cv_given)
             return
         # what the fit kept beside the blocks: its labels and fitted shape (and its call-stage refusal). Audit

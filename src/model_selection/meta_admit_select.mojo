@@ -547,7 +547,7 @@ def meta_admit_selector_over(e: SchemaEstimator, keys: List[String], values: Lis
             if door_at == 0:
                 door = String(error)
                 door_at = META_RFE_DOOR_COUNTS
-            tail = List[Float64](length=6, fill=0.0)
+            tail = List[Float64](length=7, fill=0.0)  # the longest tail (SelectFromModel's, prefit 0)
             tail[0] = Float64(mode)
         if late.byte_length() > 0 and door_at == 0:
             # a threshold string `_calculate_threshold` refuses: scikit-learn's fit succeeds and the read of the mask
@@ -710,20 +710,11 @@ def _selector_tail(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
                    mode: Int, mut late: String) raises -> List[Float64]:
     """The selector's tail words (ensemble/ensemble_member.mojo META_RFE_P0 note) from its checked named values (the
     schema's stages refused every value of a wrong type or range in scikit-learn's words): SelectFromModel's threshold
-    (None resolved by the estimator: `_l1_default`), norm_order and max_features (prefit=True refused in words: the
-    selector fits a clone of its estimator); RFECV's min_features_to_select; SequentialFeatureSelector's
-    n_features_to_select, tol and direction. Once per admission."""
+    (None resolved by the estimator: `_l1_default`), norm_order, max_features and prefit (lane w931: the fitted
+    estimator is adopted after the construction, core/member_host_params.mojo `member_host_adopt_fitted`); RFECV's
+    min_features_to_select; SequentialFeatureSelector's n_features_to_select, tol and direction. Once per admission."""
     var tail: List[Float64] = [Float64(mode)]
     if mode == RFE_MODE_FROM_MODEL:
-        # prefit=True stays refused, in words naming the supported form (lane w550-a2a, audited): a META kind holds no
-        # fitted nested state handed in by the caller. The one copy of a fitted state into a new nested state is the
-        # saved-model save body then its load body (core/archive_member_*.mojo), which no META kind runs today:
-        # ensemble/meta_admit.mojo "PREFIT ... IS NOT HERE" (CalibratedClassifierCV's cv='prefit' and StackingClassifier's
-        # are refused the same way). The conformal wrappers' prefit (conformal/conformal_member.mojo
-        # `_conformalize_estimator`) holds a C state of its own, a different owner, not the META plan store.
-        if _truthy(_given(e, keys, values, String("prefit"))):
-            raise Error("NotImplementedError: mojolearn: SelectFromModel(prefit=True) is not supported: fit the "
-                        + "selector with prefit=False (it fits a clone of the estimator on the data given to fit)")
         var t = _given(e, keys, values, String("threshold"))
         var words: List[Float64] = [Float64(SELECT_THRESHOLD_NUMBER), 1.0, 0.0]
         if t.kind == SCHEMA_VALUE_NONE:
@@ -760,6 +751,7 @@ def _selector_tail(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
         else:
             raise Error("ValueError: The 'max_features' parameter of SelectFromModel must be an int in the range "
                         + "[0, inf), a callable or None. Got " + schema_repr(m) + " instead.")
+        tail.append(1.0 if _truthy(_given(e, keys, values, String("prefit"))) else 0.0)  # META_RFE_PREFIT
     elif mode == RFE_MODE_CV:
         tail.append(Float64(_py_int(_given(e, keys, values, String("min_features_to_select")))))
     elif mode == RFE_MODE_SEQUENTIAL:
@@ -812,6 +804,8 @@ def _admit_rfe_with(var clone: MetaNested, getter: String, var door: String, var
                                                                    or clone.plan.kind == META_SEARCH_REGRESSOR)
     if mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL:
         search = True
+    if mode == RFE_MODE_FROM_MODEL and tail[len(tail) - 1] != 0.0:
+        search = True  # lane w931: prefit=True: its fits take the adopted estimator's classes (`meta_rfe_renew`)
     var base = _RfeBase()
     base.classifier = clone.classifier()
     try:
