@@ -21,7 +21,7 @@ THE REQUEST (OMPF_ADDRESSES 4, OMPF_INTS 24, OMPF_FLOATS 2; every word borrowed 
   result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
   ints      0 1 the first array's rows and columns, 2 the second array's rank, 3 .. 10 its extents, 11 norms_squared's
             length, 12 n_nonzero_coefs, 13 its given flag, 14 tol's given flag, 15 return_path, 16 return_n_iter,
-            17 .. 23 reserved
+            17 orthogonal_mp's X's dtype word (the device bit: X is read where it lies), 18 .. 23 reserved
   floats    0 tol, 1 reserved
 
 THE ANSWER (scikit-learn's): "coef", np.squeeze of (n_features,) / (n_features, n_targets), or with return_path of
@@ -38,6 +38,8 @@ from core.member_dtypes import MEMBER_F32, MEMBER_I64
 from core.fn_words import fn_given, fn_word_int
 from checks.numerics import identical_mul64
 from core.result_store import ResultArray, result_mint
+from core.device_write import on_device
+from x_linear.linear_fn_entry import LentWords
 from x_linear.linext_host import LxHost
 from x_linear.linext_device import LxDevice
 from x_linear.linext_run import LxFitted, omp_fit_on, omp_gram_on
@@ -66,6 +68,7 @@ comptime _NNZ_GIVEN = 13
 comptime _TOL_GIVEN = 14
 comptime _PATH = 15
 comptime _N_ITER = 16
+comptime _X_DTYPE = 17
 
 
 def _words(addr: Int, count: Int) -> List[Float32]:
@@ -178,8 +181,10 @@ def _run[DEVICE: Bool](operation: Int, a: _IntP, q: _IntP, f: _F64P, mut fields:
         var steps = nnz if path else 0
         var fit: LxFitted
         comptime if DEVICE:
-            var col = LxDevice(a[0], a[1], 0, rows, cols, tn)
+            var lent = LentWords()  # (lane w925) an X lent on the device: the slot the column's upload copies
+            var col = LxDevice(lent.word(a[0], rows * cols, on_device(q[_X_DTYPE])), a[1], 0, rows, cols, tn)
             fit = omp_fit_on(col, rows, cols, tn, False, nnz, tol, steps)
+            lent.keep()
         else:
             var col = LxHost(a[0], a[1], 0, rows, tn)
             fit = omp_fit_on(col, rows, cols, tn, False, nnz, tol, steps)
