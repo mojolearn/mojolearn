@@ -1226,12 +1226,22 @@ struct TableColumns(Copyable, Movable):
             call.x_text_info = MemberMatrix(Int(self.info.unsafe_ptr()), self.keyed, TABLE_INFO_WORDS, MEMBER_I64)
 
 
-def table_select(text: MemberMatrix, info: MemberMatrix, columns: List[Int32], texts: Bool) raises -> TableColumns:
+def table_columns_numbers(info: MemberMatrix, columns: List[Int32]) raises:
+    """`table_numbers` of the columns `columns` alone: those one entry of a FeatureUnion or a ColumnTransformer that reads
+    numbers selects. Once per such entry and call of a table with texts."""
+    var ip = _I64P(unsafe_from_address=info.data)
+    for i in range(len(columns)):  # driver-loop: over the entry's columns (their info rows)
+        for k in range(info.rows):  # small-loop(the keyed columns)
+            if (Int(ip[k * TABLE_INFO_WORDS]) == Int(columns[i])
+                    and Int(ip[k * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE):
+                raise Error(table_family_refusal(Int(columns[i])))
+
+
+def table_select(text: MemberMatrix, info: MemberMatrix, columns: List[Int32]) -> TableColumns:
     """The columns `columns` of a table X (its call's `x_text`, `x_text_info`) for one entry of a FeatureUnion or a
-    ColumnTransformer: new column i is column `columns[i]`, whatever their order and however often one is named. `texts`:
-    the entry takes columns of texts (MEMBER_X_TEXTS); else one with a cell that is no number is refused
-    (`table_family_refusal`). Once per entry and call of a table with texts: each selected keyed column's keys are
-    copied once, the columns across the workers."""
+    ColumnTransformer that takes columns of texts (MEMBER_X_TEXTS): new column i is column `columns[i]`, whatever their
+    order and however often one is named; empty when none of them may hold a text. Once per entry and call of a table
+    with texts: each selected keyed column's keys are copied once, the columns across the workers."""
     var ip = _I64P(unsafe_from_address=info.data)
     var chosen = TableColumns()
     var from_row = List[Int]()  # the key row of each selected keyed column
@@ -1241,17 +1251,13 @@ def table_select(text: MemberMatrix, info: MemberMatrix, columns: List[Int32], t
             var row = k * TABLE_INFO_WORDS
             if Int(ip[row]) != Int(columns[i]):
                 continue
-            if Int(ip[row + 1]) != TABLE_WHY_NONE:
-                if not texts:
-                    raise Error(table_family_refusal(Int(columns[i])))
-                may = True
-            may = may or Int(ip[row + TABLE_INFO_FIXED]) != 0
+            may = may or Int(ip[row + 1]) != TABLE_WHY_NONE or Int(ip[row + TABLE_INFO_FIXED]) != 0
             from_row.append(k)
             chosen.info.append(Int64(i))
             for word in range(1, TABLE_INFO_WORDS):  # small-loop(the info words)
                 chosen.info.append(ip[row + word])
             break
-    if not may or not texts:
+    if not may:
         return TableColumns()
     chosen.info.append(ip[info.rows * TABLE_INFO_WORDS])  # the caller's table (`table_column_texts`)
     var n = text.cols

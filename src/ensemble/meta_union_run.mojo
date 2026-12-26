@@ -53,7 +53,7 @@ from core.sparse_result import dense_nonzeros  # a sparse block's stored entries
 from core.host_parallel import host_parallelize
 from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
-from core.admission_table import TableColumns, table_select
+from core.admission_table import TableColumns, table_select, table_columns_numbers
 from core.device_route import DeviceRoute
 from core.member_device_io import (
     MemberHandoff, member_is_handoff, member_handoff_route, member_handoff_new, member_handoff_input,
@@ -636,8 +636,10 @@ def union_transform[texts: Bool](plans: List[MemberPlan], masks: List[Int], stat
             blocks.failed[e] = _EMPTY
             continue
         comptime if texts:
-            picks[e] = table_select(call.x_text, call.x_text_info, cols,
-                                    code >= 0 and (masks[code] & MEMBER_X_TEXTS) != 0)
+            if code >= 0 and (masks[code] & MEMBER_X_TEXTS) != 0:
+                picks[e] = table_select(call.x_text, call.x_text_info, cols)
+            else:
+                table_columns_numbers(call.x_text_info, cols)
             if u.sels[e] == UNION_SEL_ALL and picks[e].keyed > 0:
                 u.sels[e] = UNION_SEL_INDICES  # (its columns listed in `cols`: a block of its own, gathered below)
         if u.sels[e] != UNION_SEL_ALL:

@@ -440,7 +440,7 @@ from ensemble.meta_union_run import (
     union_output_bounds,  # lane w520-s5: ColumnTransformer.output_indices_ (`meta_columns_output_bounds`)
     UNION_DROP, _gather_columns,  # lane w938a: an entry's block of a table with columns of texts (`_fit_entry_texts`)
 )
-from core.admission_table import TableColumns, table_select  # lane w938a
+from core.admission_table import TableColumns, table_select, table_columns_numbers  # lane w938a
 from core.member_abi import MEMBER_X_TEXTS, member_fit_own  # lane w938a
 from core.member_abi import (
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_SCORE_SAMPLES,
@@ -9005,21 +9005,21 @@ def _fit_union[texts: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     comptime if texts:
         # every selection is checked before anything is fitted (CHECK FIRST)
         for e in range(u.count()):  # driver-loop: over the entries (their columns' info rows, once each)
-            if u.codes[e] != UNION_DROP:
-                _ = table_select(call[].x_text, call[].x_text_info, union_columns(u, e, d),
-                                 u.codes[e] >= 0 and (slot[].masks[u.codes[e]] & MEMBER_X_TEXTS) != 0)
+            if u.codes[e] != UNION_DROP and (u.codes[e] < 0 or (slot[].masks[u.codes[e]] & MEMBER_X_TEXTS) == 0):
+                table_columns_numbers(call[].x_text_info, union_columns(u, e, d))
         slot[].states = List[Int](length=m, fill=0)
     for e in range(u.count()):  # driver-loop: over the entries (admission into the set, once each)
         var code = u.codes[e]
         if code < 0:
             continue
         comptime if texts:
-            var own = union_columns(u, e, d)
-            var picked = table_select(call[].x_text, call[].x_text_info, own, (slot[].masks[code] & MEMBER_X_TEXTS) != 0)
-            if picked.keyed > 0:
-                drawn[code] = True
-                _fit_entry_texts(slot, call, code, own, picked, text_blocks)
-                continue
+            if (slot[].masks[code] & MEMBER_X_TEXTS) != 0:
+                var own = union_columns(u, e, d)
+                var picked = table_select(call[].x_text, call[].x_text_info, own)
+                if picked.keyed > 0:
+                    drawn[code] = True
+                    _fit_entry_texts(slot, call, code, own, picked, text_blocks)
+                    continue
         if u.sels[e] == UNION_SEL_ALL:
             columns.append(List[Int32]())
             units.append(code)
