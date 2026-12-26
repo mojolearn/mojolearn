@@ -20,8 +20,8 @@ THE REQUEST (descriptor; borrowed until return):
   addresses (MEDIMG_FN_ADDRESSES): 0 the first array (y_pred, confusion_matrix, label_image, img, input, fixed,
     image, first) and 1 the second (y, structure, moving, matrix, displacement_field, second), each C-order float32
     (the call casts float64 / int32 / int64 / uint8 once, as the door's admission does), 2 the medimg table of the
-    column (the route row's companion), 3 reserved for the entry: its OWN copy of these words carries its FnResult
-    there (core/fn_entry_kit.mojo `fn_own_addresses`; the call lends 0), 4 list A (float64 words, count int 42:
+    column (the route row's companion), 3 not lent and not read (the entry's fields are passed to its steps by
+    reference; lane w912a), 4 list A (float64 words, count int 42:
     spacing | origin | shrink_factors | standard_deviations | offset, lent by the array form of a union or a list),
     5 list B (count int 43: smoothing_sigmas | output_shape), 6 the third array (demons'
     initial_displacement_field), 7 metric_name's UTF-8 bytes (count int 44), 8 the scipy.ndimage functions' `output`,
@@ -44,14 +44,14 @@ bytes are written straight into the field); register_*: matrix, offset, metric_v
 affine_transform / warp / compose float32.
 
 CARE: per call, as the door: the arrays cast once, a few per-axis words, the door's table operations, each output
-allocated once and moved into the RESULT (no copy). The entry copies the 8 address words once per call. State: none.
+allocated once and moved into the RESULT (no copy). State: none.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.device_write import on_device
 from core.fn_entry_kit import (
     FnArray, fn_array, fn_numbers, fn_table_call, fn_shape_text, fn_text, FnResult,
-    fn_own_addresses, FN_F32, FN_I64, FN_U8, FnIntPtr, FnF64Ptr,
+    FN_F32, FN_I64, FN_U8, FnIntPtr, FnF64Ptr,
 )
 from core.fn_words import fn_given, fn_word_int
 from core.fn_entry_kit import FN_F64  # lane w641 (T12): affine_transform's float64 answer
@@ -111,7 +111,6 @@ comptime _OP_NDI_LABEL = 21
 comptime _A_0 = 0
 comptime _A_1 = 1
 comptime _A_TABLE = 2
-comptime _A_ALLOC = 3
 comptime _A_LA = 4
 comptime _A_LB = 5
 comptime _A_2 = 6
@@ -189,18 +188,13 @@ def _name(op: Int) -> String:
     return String("register_affine")
 
 
-def _own_fields(a: FnIntPtr) -> MutPointer[ImageFields, MutUntrackedOrigin]:
-    """The call's fields, by the word the entry's own copy of the addresses carries."""
-    return MutPointer[ImageFields, MutUntrackedOrigin](unsafe_from_address=a[_A_ALLOC])
-
-
-def _run(a: FnIntPtr, op: Int, var addresses: List[Int], ints: List[Int], floats: List[Float64], lent: Int = 0,
-         answer: Int = -1) raises -> Int:
+def _run(fields: ImageFields, a: FnIntPtr, op: Int, var addresses: List[Int], ints: List[Int], floats: List[Float64],
+         lent: Int = 0, answer: Int = -1) raises -> Int:
     """One operation of the column's medimg table; its result word (a label count, the largest label). `lent`: which of its
     addresses are arrays in device memory (`ImageArg.bit`); `answer`: the address of a field of `_out`, which is where the
     call's answers live (-1: every answer is a host word)."""
     var there = lent
-    if answer >= 0 and _own_fields(a)[].there():
+    if answer >= 0 and fields.there():
         there |= 1 << answer
     return fn_table_call(a[_A_TABLE], op | (there << MI_LENT_SHIFT), addresses, ints, floats)
 
@@ -285,15 +279,15 @@ def _padded(real: List[Int]) -> List[Int]:
     return y_out^
 
 
-def _out(a: FnIntPtr, which: Int, var shape: List[Int]) raises -> Int:
+def _out(mut fields: ImageFields, which: Int, var shape: List[Int]) raises -> Int:
     """Entry field `which` of the operation (`_fields`' order = the schema's outputs) of shape `shape`, where the call's
     answers live (`_run`'s `answer`)."""
-    return _own_fields(a)[].alloc(which, shape)
+    return fields.alloc(which, shape)
 
 
-def _here(a: FnIntPtr, which: Int, var shape: List[Int]) raises -> Int:
+def _here(mut fields: ImageFields, which: Int, var shape: List[Int]) raises -> Int:
     """`_out` in host memory: a count, or the few numbers a registration's step algebra makes."""
-    return _own_fields(a)[].here(which, shape)
+    return fields.here(which, shape)
 
 
 def _fields(op: Int) -> FnResult:
@@ -317,7 +311,7 @@ def _fields(op: Int) -> FnResult:
 # ---------------------------------------------------------------------------------------------------- overlap metrics
 
 
-def _overlap(a: FnIntPtr, q: FnIntPtr, where: String, include_background: Bool, finish: Int) raises:
+def _overlap(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, where: String, include_background: Bool, finish: Int) raises:
     """`_mi_overlap`: the counts, and each volume's finish of them (medimg/finish.mojo MI_FIN_*) written by the same
     operation into output 0: (B, C') float32, or (B, C', 4) for the counts themselves."""
     var yp = FnArray(0, 0, List[Int]())
@@ -337,17 +331,17 @@ def _overlap(a: FnIntPtr, q: FnIntPtr, where: String, include_background: Bool, 
     var shape: List[Int] = [b, cs]
     if finish == MI_FIN_COUNTS:
         shape.append(OC_WORDS)
-    var y = _out(a, 0, shape^)
+    var y = _out(fields, 0, shape^)
     var pf = image_arg32(yp)
     var tf = image_arg32(yt)
-    _ = _run(a, MI_OP_OVERLAP, [pf.address, tf.address, Int(counts.unsafe_ptr()), y], ints, List[Float64](),
+    _ = _run(fields, a, MI_OP_OVERLAP, [pf.address, tf.address, Int(counts.unsafe_ptr()), y], ints, List[Float64](),
              pf.bit(0) | tf.bit(1), 3)
     pf.keep()  # read through their addresses above
     tf.keep()
     _ = len(counts)
 
 
-def _overlap_metric(a: FnIntPtr, q: FnIntPtr, op: Int) raises:
+def _overlap_metric(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, op: Int) raises:
     """`_mi_overlap_metric` (compute_dice, compute_iou, compute_volume_similarity). num_classes (dice) is refused
     by the schema in the door's words before any array is read, as the door refuses it first."""
     var where = _where(_name(op))
@@ -360,12 +354,12 @@ def _overlap_metric(a: FnIntPtr, q: FnIntPtr, op: Int) raises:
         code = MI_FIN_DICE if ignore_empty else MI_FIN_DICE_ALL
     elif op == _OP_IOU:
         code = MI_FIN_IOU if ignore_empty else MI_FIN_IOU_ALL
-    _overlap(a, q, where, include_background, code)
+    _overlap(fields, a, q, where, include_background, code)
 
 
-def _confusion(a: FnIntPtr, q: FnIntPtr) raises:
+def _confusion(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
     """`_mi_confusion`: (B, C, 4) float32 [tp, fp, tn, fn], the operation's own finish (lane w912: was a loop here)."""
-    _overlap(a, q, _where("get_confusion_matrix"), q[_Q_INCLUDE_BG] != 0, MI_FIN_COUNTS)
+    _overlap(fields, a, q, _where("get_confusion_matrix"), q[_Q_INCLUDE_BG] != 0, MI_FIN_COUNTS)
 
 
 def _metric_code(name_in: String, where: String) raises -> Int:
@@ -410,7 +404,7 @@ def _metric_code(name_in: String, where: String) raises -> Int:
     raise Error("NotImplementedError: " + where + ": the metric is not implemented.")
 
 
-def _confusion_metric(a: FnIntPtr, q: FnIntPtr) raises:
+def _confusion_metric(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
     """`_mi_confusion_metric`: the matrix's last axis [tp, fp, tn, fn]; the result has the other axes."""
     var where = _where("compute_confusion_matrix_metric")
     var code = _metric_code(fn_text(a[_A_TEXT], q[_Q_NTEXT]), where)
@@ -423,10 +417,10 @@ def _confusion_metric(a: FnIntPtr, q: FnIntPtr) raises:
     for k in range(rank - 1):  # small-loop(the matrix's rank)
         out_shape.append(cm.dims[k])
         rows *= cm.dims[k]
-    var y = _out(a, 0, out_shape^)
+    var y = _out(fields, 0, out_shape^)
     if rows > 0:  # an empty table has no rows to rate (the table refuses a null address)
         var cf = image_arg32(cm)
-        _ = _run(a, MI_OP_RATES, [cf.address, y], [rows, code], List[Float64](), cf.bit(0), 1)
+        _ = _run(fields, a, MI_OP_RATES, [cf.address, y], [rows, code], List[Float64](), cf.bit(0), 1)
         cf.keep()  # read through its address above
 
 
@@ -465,7 +459,7 @@ def _spacing(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, rank: Int, where: String) ra
     return y_out^
 
 
-def _surface(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, hausdorff: Bool) raises:
+def _surface(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, hausdorff: Bool) raises:
     """`_mi_surface` (compute_hausdorff_distance, compute_average_surface_distance)."""
     var where = _where(_name(_OP_HAUSDORFF if hausdorff else _OP_AVERAGE))
     var include_background = q[_Q_INCLUDE_BG] != 0
@@ -516,10 +510,10 @@ def _surface(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, hausdorff: Bool) raises:
     for k in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK spacings)
         floats.append(spacing[k])
     floats.append(percentile)
-    var y = _out(a, 0, [b, cs])
+    var y = _out(fields, 0, [b, cs])
     var pf = image_arg32(yp)
     var tf = image_arg32(yt)
-    _ = _run(a, MI_OP_SURFACE, [pf.address, tf.address, y], ints, floats, pf.bit(0) | tf.bit(1), 2)
+    _ = _run(fields, a, MI_OP_SURFACE, [pf.address, tf.address, y], ints, floats, pf.bit(0) | tf.bit(1), 2)
     pf.keep()  # read through their addresses above
     tf.keep()
 
@@ -606,7 +600,7 @@ def _region_words(shape: List[Int], offsets: List[Int]) -> List[Int]:
     return ints^
 
 
-def _label(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
+def _label(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_mi_label` (skimage.measure.label): int64 labels (field 0) and, with return_num, the count (field 1, rank 0
     int64: Python's (labels, num) tuple)."""
     var where = _where("label")
@@ -617,19 +611,19 @@ def _label(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var connectivity = _connectivity(q, rank, where)
     var ints = _region_words(x.dims, _connectivity_offsets(rank, connectivity))
     ints.append(1)
-    var y = _out(a, 0, x.dims.copy())
+    var y = _out(fields, 0, x.dims.copy())
     var xf = image_arg32(x)
-    var count = _run(a, MI_OP_LABEL, [xf.address, y], ints, [background], xf.bit(0), 1)
+    var count = _run(fields, a, MI_OP_LABEL, [xf.address, y], ints, [background], xf.bit(0), 1)
     xf.keep()  # read through its address above
     if q[_Q_RETURN_NUM] != 0:
-        _I64P(unsafe_from_address=_here(a, 1, List[Int]()))[] = Int64(count)
+        _I64P(unsafe_from_address=_here(fields, 1, List[Int]()))[] = Int64(count)
 
 
 #: scipy's documented condition on label's structure: without it two elements could join one way and not the other.
 comptime _NOT_CENTROSYMMETRIC = "ValueError: mojolearn.ndimage.label: structure must be centrosymmetric (the same turned about its centre)"
 
 
-def _ndi_label_any(a: FnIntPtr, q: FnIntPtr, mut x: FnArray, where: String) raises:
+def _ndi_label_any(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, mut x: FnArray, where: String) raises:
     """lane w753a: ndimage.label past the three dimensions the region kernels hold (image/ndi_label.mojo)."""
     _admit_count(x, "input", where)
     var rank = x.rank()
@@ -645,14 +639,14 @@ def _ndi_label_any(a: FnIntPtr, q: FnIntPtr, mut x: FnArray, where: String) rais
         for k in range(len(kept)):  # driver-loop: over a structure's elements (a parameter, not data)
             if kept[k] != kept[len(kept) - 1 - k]:
                 raise Error(_NOT_CENTROSYMMETRIC)
-    var y = _out(a, 0, x.dims.copy())
+    var y = _out(fields, 0, x.dims.copy())
     var xf = image_arg32(x)
-    var count = _run(a, MI_OP_LABEL_ANY, [xf.address, y], ndi_label_words(x.dims, kept), List[Float64](), xf.bit(0), 1)
+    var count = _run(fields, a, MI_OP_LABEL_ANY, [xf.address, y], ndi_label_words(x.dims, kept), List[Float64](), xf.bit(0), 1)
     xf.keep()  # read through its address above
-    _I64P(unsafe_from_address=_here(a, 1, List[Int]()))[] = Int64(count)
+    _I64P(unsafe_from_address=_here(fields, 1, List[Int]()))[] = Int64(count)
 
 
-def _ndi_label(a: FnIntPtr, q: FnIntPtr) raises:
+def _ndi_label(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
     """lane w641 (T12 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): SciPy's ndimage.label(input, structure=None,
     output=None) -> (labeled, num_features) (scipy/ndimage/_measurements.py:43) on medimg.label's body (MI_OP_LABEL).
     SciPy labels the connected NON-ZERO voxels as features (any two non-zero neighbours join, whatever their values),
@@ -663,7 +657,7 @@ def _ndi_label(a: FnIntPtr, q: FnIntPtr) raises:
     var where = String("mojolearn.ndimage.label")
     var x = fn_array(a, q, _A_0, _Q_0, _Q_DTYPE)
     if x.rank() > MI_MAX_RANK:
-        _ndi_label_any(a, q, x, where)
+        _ndi_label_any(fields, a, q, x, where)
         return
     _admit_image(x, "input", where)
     var rank = x.rank()
@@ -678,36 +672,36 @@ def _ndi_label(a: FnIntPtr, q: FnIntPtr) raises:
             around.append(offsets[k])
     var ints = _region_words(x.dims, around)
     ints.append(MI_LABEL_FEATURES)
-    var y = _out(a, 0, x.dims.copy())
+    var y = _out(fields, 0, x.dims.copy())
     var xf = image_arg32(x)
-    var count = _run(a, MI_OP_LABEL, [xf.address, y], ints, [0.0], xf.bit(0), 1)
+    var count = _run(fields, a, MI_OP_LABEL, [xf.address, y], ints, [0.0], xf.bit(0), 1)
     xf.keep()  # read through its address above
-    _I64P(unsafe_from_address=_here(a, 1, List[Int]()))[] = Int64(count)
+    _I64P(unsafe_from_address=_here(fields, 1, List[Int]()))[] = Int64(count)
 
 
-def _region_sizes(a: FnIntPtr, q: FnIntPtr) raises:
+def _region_sizes(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
     """`_mi_region_sizes`: the voxel count of every label 0 .. max, int64."""
     var where = _where("region_sizes")
     var x = fn_array(a, q, _A_0, _Q_0, _Q_DTYPE)
     _admit_image(x, "label_image", where)
     var n = x.count()
     var xf = image_arg32(x)
-    var top = _run(a, MI_OP_LABEL_MAX, [xf.address], [n], List[Float64](), xf.bit(0))
-    var y = _out(a, 0, [top + 1])
-    _ = _run(a, MI_OP_BINCOUNT, [xf.address, y], [n, top + 1], List[Float64](), xf.bit(0), 1)
+    var top = _run(fields, a, MI_OP_LABEL_MAX, [xf.address], [n], List[Float64](), xf.bit(0))
+    var y = _out(fields, 0, [top + 1])
+    _ = _run(fields, a, MI_OP_BINCOUNT, [xf.address, y], [n, top + 1], List[Float64](), xf.bit(0), 1)
     xf.keep()  # read through its address above
 
 
-def _mask_run(a: FnIntPtr, op: Int, mut x: FnArray, ints: List[Int]) raises:
+def _mask_run(mut fields: ImageFields, a: FnIntPtr, op: Int, mut x: FnArray, ints: List[Int]) raises:
     """A mask operation: the kernel writes its uint8 0 / 1 bytes straight into the uint8 field 0, the door's '<u1'
     output (audit P3-F4: the lane held the bytes and widened them to int32 in a second pass)."""
-    var y = _out(a, 0, x.dims.copy())
+    var y = _out(fields, 0, x.dims.copy())
     var xf = image_arg32(x)
-    _ = _run(a, op, [xf.address, y], ints, List[Float64](), xf.bit(0), 1)
+    _ = _run(fields, a, op, [xf.address, y], ints, List[Float64](), xf.bit(0), 1)
     xf.keep()  # read through its address above
 
 
-def _largest(a: FnIntPtr, q: FnIntPtr) raises:
+def _largest(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
     """`_mi_largest` (MONAI get_largest_connected_component_mask)."""
     var where = _where("get_largest_connected_component_mask")
     var x = fn_array(a, q, _A_0, _Q_0, _Q_DTYPE)
@@ -719,7 +713,7 @@ def _largest(a: FnIntPtr, q: FnIntPtr) raises:
         raise Error("ValueError: " + where + ": num_components must be at least 1, got " + String(picks))
     var ints = _region_words(x.dims, _connectivity_offsets(rank, connectivity))
     ints.append(picks)
-    _mask_run(a, MI_OP_LARGEST, x, ints)
+    _mask_run(fields, a, MI_OP_LARGEST, x, ints)
 
 
 def _origin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, where: String) raises:
@@ -740,7 +734,8 @@ def _whole(value: Float64) raises -> Int:
     return Int(value)
 
 
-def _fill_holes_any(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut x: FnArray, where: String) raises -> Bool:
+def _fill_holes_any(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut x: FnArray,
+                    where: String) raises -> Bool:
     """lane w753a: binary_fill_holes where the region kernels do not hold the call (more than three dimensions, a
     structure of another length than 3, an origin, some of the axes): image/ndi_binary.mojo `ndi_fill_program`. False
     when they do, decided once per call."""
@@ -778,28 +773,28 @@ def _fill_holes_any(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut x: FnArray, where
         return False
     _admit_count(x, "input", where)
     var e = ndi_structure(st, axes, origins^, rank)
-    _mask_run(a, MI_OP_FILL_ANY, x, ndi_fill_words(x.dims, e))
+    _mask_run(fields, a, MI_OP_FILL_ANY, x, ndi_fill_words(x.dims, e))
     return True
 
 
-def _fill_holes(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
+def _fill_holes(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_mi_fill_holes` (scipy.ndimage.binary_fill_holes)."""
     var where = _where("binary_fill_holes")
     var x = fn_array(a, q, _A_0, _Q_0, _Q_DTYPE)
-    if _fill_holes_any(a, q, f, x, where):
+    if _fill_holes_any(fields, a, q, f, x, where):
         return
     _admit_image(x, "input", where)
     var rank = x.rank()
     var offsets = _structure_offsets(a, q, rank, where)
     _origin(a, q, f, where)
     var ints = _region_words(x.dims, offsets)
-    _mask_run(a, MI_OP_FILL_HOLES, x, ints)
+    _mask_run(fields, a, MI_OP_FILL_HOLES, x, ints)
 
 
 # ---------------------------------------------------------------------------------------------------- registration
 
 
-def _register(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, rigid: Bool) raises:
+def _register(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, rigid: Bool) raises:
     """`_mi_register`: sized outputs 0 matrix (rank, rank), 1 offset (rank,), 2 metric_values (levels,)."""
     var where = _where(_name(_OP_RIGID if rigid else _OP_AFFINE_REG))
     var fx = fn_array(a, q, _A_0, _Q_0, _Q_DTYPE)
@@ -864,7 +859,7 @@ def _register(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, rigid: Bool) raises:
     # writes the value each step computes; not asked, the field is absent and the operation writes nothing
     var history = 0
     if q[_Q_RETURN_HISTORY] != 0:
-        history = _here(a, 3, [levels, iterations])
+        history = _here(fields, 3, [levels, iterations])
     var ff = image_arg32(fx)
     var mf = image_arg32(mv)
     var reg_addresses = List[Int](length=RA_LEN, fill=0)  # medimg/plan.mojo RA_*: the count check's own slots
@@ -874,13 +869,13 @@ def _register(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, rigid: Bool) raises:
     reg_addresses[RA_RESULT] = Int(result.unsafe_ptr())
     reg_addresses[RA_VALUES] = Int(values.unsafe_ptr())
     reg_addresses[RA_HISTORY] = history if iterations > 0 else 0
-    _ = _run(a, MI_OP_REGISTER, reg_addresses^, ints, floats, ff.bit(RA_FIXED) | mf.bit(RA_MOVING))
+    _ = _run(fields, a, MI_OP_REGISTER, reg_addresses^, ints, floats, ff.bit(RA_FIXED) | mf.bit(RA_MOVING))
     ff.keep()  # read through their addresses above
     mf.keep()
     _ = len(init)  # read through its address above
-    var matrix = _F32P(unsafe_from_address=_here(a, 0, [rank, rank]))
-    var offset = _F32P(unsafe_from_address=_here(a, 1, [rank]))
-    var metric_values = _F32P(unsafe_from_address=_here(a, 2, [levels]))
+    var matrix = _F32P(unsafe_from_address=_here(fields, 0, [rank, rank]))
+    var offset = _F32P(unsafe_from_address=_here(fields, 1, [rank]))
+    var metric_values = _F32P(unsafe_from_address=_here(fields, 2, [levels]))
     for k in range(rank * rank):  # small-loop(rank^2 words)
         matrix[k] = result[k]
     for i in range(rank):  # small-loop(rank words)
@@ -889,7 +884,7 @@ def _register(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, rigid: Bool) raises:
         metric_values[l] = values[l]
 
 
-def _demons(a: FnIntPtr, q: FnIntPtr) raises:
+def _demons(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
     """`_mi_demons`: the field (ndim, *fixed.shape), sized output 0."""
     var where = _where("demons_registration")
     var fx = fn_array(a, q, _A_0, _Q_0, _Q_DTYPE)
@@ -940,19 +935,19 @@ def _demons(a: FnIntPtr, q: FnIntPtr) raises:
         ints.append(dp[k])
     ints.append(iterations)
     ints.append(1 if has_init else 0)
-    var y = _out(a, 0, out_shape^)
+    var y = _out(fields, 0, out_shape^)
     var ff = image_arg32(fx)
     var mf = image_arg32(mv)
     var nf = image_arg32(init)
     # (no initial field: the fixed image's address stands in its slot, which the operation's has_initial 0 leaves unread)
-    _ = _run(a, MI_OP_DEMONS, [ff.address, mf.address, nf.address if has_init else ff.address, y], ints, [sigma],
+    _ = _run(fields, a, MI_OP_DEMONS, [ff.address, mf.address, nf.address if has_init else ff.address, y], ints, [sigma],
              ff.bit(0) | mf.bit(1) | nf.bit(2), 3)
     ff.keep()  # read through their addresses above
     mf.keep()
     nf.keep()
 
 
-def _affine_transform(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
+def _affine_transform(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_mi_affine_transform` (scipy.ndimage.affine_transform)."""
     var where = _where("affine_transform")
     var x = fn_array(a, q, _A_0, _Q_0, _Q_DTYPE)
@@ -1038,17 +1033,17 @@ def _affine_transform(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     ints.append(order)
     ints.append(mode)
     ints.append(1 if prefilter else 0)
-    var y = _out(a, 0, out_real^)
+    var y = _out(fields, 0, out_real^)
     var xf = image_arg32(x)
-    _ = _run(a, MI_OP_AFFINE, [xf.address, Int(words.unsafe_ptr()), y], ints, [cval], xf.bit(0), 2)
+    _ = _run(fields, a, MI_OP_AFFINE, [xf.address, Int(words.unsafe_ptr()), y], ints, [cval], xf.bit(0), 2)
     xf.keep()  # read through its address above
     _ = len(words)  # read through its address above
     if wide:
         # lane w641 (T12): SciPy answers in the input's float dtype: a float64 input's float32 result widened once
-        _own_fields(a)[].fields.widen(0)
+        fields.fields.widen(0)
 
 
-def _warp(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
+def _warp(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_mi_warp`."""
     var where = _where("warp")
     var x = fn_array(a, q, _A_0, _Q_0, _Q_DTYPE)
@@ -1079,15 +1074,15 @@ def _warp(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     ints.append(order)
     ints.append(mode)
     ints.append(1 if prefilter else 0)
-    var y = _out(a, 0, grid^)
+    var y = _out(fields, 0, grid^)
     var xf = image_arg32(x)
     var df = image_arg32(fld)
-    _ = _run(a, MI_OP_WARP, [xf.address, df.address, y], ints, [cval], xf.bit(0) | df.bit(1), 2)
+    _ = _run(fields, a, MI_OP_WARP, [xf.address, df.address, y], ints, [cval], xf.bit(0) | df.bit(1), 2)
     xf.keep()  # read through their addresses above
     df.keep()
 
 
-def _compose(a: FnIntPtr, q: FnIntPtr) raises:
+def _compose(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
     """`_mi_compose`."""
     var where = _where("compose_displacement_fields")
     var a1 = fn_array(a, q, _A_0, _Q_0, _Q_DTYPE)
@@ -1110,10 +1105,10 @@ def _compose(a: FnIntPtr, q: FnIntPtr) raises:
     var gp = _padded(grid)
     for k in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK padded lengths)
         ints.append(gp[k])
-    var y = _out(a, 0, a1.dims.copy())
+    var y = _out(fields, 0, a1.dims.copy())
     var f1 = image_arg32(a1)
     var f2 = image_arg32(a2)
-    _ = _run(a, MI_OP_COMPOSE, [f1.address, f2.address, y], ints, List[Float64](), f1.bit(0) | f2.bit(1), 2)
+    _ = _run(fields, a, MI_OP_COMPOSE, [f1.address, f2.address, y], ints, List[Float64](), f1.bit(0) | f2.bit(1), 2)
     f1.keep()  # read through their addresses above
     f2.keep()
 
@@ -1127,47 +1122,43 @@ def medimg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             raise Error("RuntimeError: medimg function entry: the request layout differs")
         var q = FnIntPtr(unsafe_from_address=pp)
         var f = FnF64Ptr(unsafe_from_address=ff)
-        # the entry's fields and its own copy of the address words carrying them (core/fn_entry_kit.mojo)
+        var a = FnIntPtr(unsafe_from_address=aa)
         # lane w912: a call given an array on the device answers there, unless the caller gave `output`
         var fields = ImageFields(_fields(operation), (on_device(q[_Q_DTYPE]) or on_device(q[_Q_DTYPE + 1])
-                                                      or on_device(q[_Q_DTYPE + 2]))
-                                 and FnIntPtr(unsafe_from_address=aa)[_A_OUTPUT] == 0)
-        var own = fn_own_addresses(aa, na, _A_ALLOC, Int(MutPointer(to=fields)))
-        var a = FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr()))
+                                                      or on_device(q[_Q_DTYPE + 2])) and a[_A_OUTPUT] == 0)
         if operation == _OP_DICE or operation == _OP_IOU or operation == _OP_VOLSIM:
-            _overlap_metric(a, q, operation)
+            _overlap_metric(fields, a, q, operation)
         elif operation == _OP_CONFUSION:
-            _confusion(a, q)
+            _confusion(fields, a, q)
         elif operation == _OP_CONFUSION_METRIC:
-            _confusion_metric(a, q)
+            _confusion_metric(fields, a, q)
         elif operation == _OP_HAUSDORFF or operation == _OP_AVERAGE:
-            _surface(a, q, f, operation == _OP_HAUSDORFF)
+            _surface(fields, a, q, f, operation == _OP_HAUSDORFF)
         elif operation == _OP_LABEL:
-            _label(a, q, f)
+            _label(fields, a, q, f)
         elif operation == _OP_REGION_SIZES:
-            _region_sizes(a, q)
+            _region_sizes(fields, a, q)
         elif operation == _OP_LARGEST:
-            _largest(a, q)
+            _largest(fields, a, q)
         elif operation == _OP_FILL_HOLES:
-            _fill_holes(a, q, f)
+            _fill_holes(fields, a, q, f)
         elif operation == _OP_RIGID or operation == _OP_AFFINE_REG:
-            _register(a, q, f, operation == _OP_RIGID)
+            _register(fields, a, q, f, operation == _OP_RIGID)
         elif operation == _OP_DEMONS:
-            _demons(a, q)
+            _demons(fields, a, q)
         elif operation == _OP_AFFINE_TRANSFORM:
-            _affine_transform(a, q, f)
+            _affine_transform(fields, a, q, f)
         elif operation == _OP_WARP:
-            _warp(a, q, f)
+            _warp(fields, a, q, f)
         elif operation == _OP_COMPOSE:
-            _compose(a, q)
+            _compose(fields, a, q)
         elif operation == _OP_NDI_LABEL:
-            _ndi_label(a, q)
+            _ndi_label(fields, a, q)
         else:
             raise Error("RuntimeError: unknown medimg function " + String(operation))
         if a[_A_OUTPUT] != 0:
             ndi_land(fields.fields.fields, "labeled" if operation == _OP_NDI_LABEL else "out",
                      fn_array(a, q, _A_OUTPUT, _Q_OUTPUT, _Q_OUTPUT + 9), "RuntimeError: output shape not correct")
-        _ = len(own)  # `a` reads the entry's own address words up to here
         # THE RESULT WORD: the RESULT of the fields this call allocated (entry_result)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0
