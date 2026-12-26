@@ -21,6 +21,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 # (the blocks of threads here share their words through the device's memory, which Metal's plain barrier does not order)
 from x_decomp.jacobi2 import dev_barrier as barrier
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.device_lent import device_view, device_words_copy
 from core.hostptr import f32_ptr
 from core.transfer import transfer_upload_ptr
 from core.step_gate import step_gate_open_word
@@ -356,9 +357,13 @@ struct CspDevice(CspColumn):
     #: loop made seven a class); it grows to the largest copy, waiting once before the old one is released
     var stage: DeviceBuffer[DType.float32]
     var stage_words: Int
+    #: lane w910: bit 0, X lies on the device (copied there once: the run centres its own copy in place); bit 1, the answer
+    #: stays there
+    var there: Int
 
-    def __init__(out self, ctx: DeviceContext, x: Int, x_words: Int, codes: Int, n_codes: Int) raises:
+    def __init__(out self, ctx: DeviceContext, x: Int, x_words: Int, codes: Int, n_codes: Int, there: Int = 0) raises:
         self.ctx = ctx
+        self.there = there
         self.df = ctx.enqueue_create_buffer[DType.float32](1)
         self.dx = ctx.enqueue_create_buffer[DType.float32](1)
         self.dc = ctx.enqueue_create_buffer[DType.int32](1)
@@ -384,7 +389,12 @@ struct CspDevice(CspColumn):
     def begin(mut self, words: Int) raises:
         self.df = self.ctx.enqueue_create_buffer[DType.float32](max(words, 1))
         self.ctx.enqueue_memset(self.df, Float32(0))
-        if self.x != 0 and self.x_words > 0:
+        if self.there & 1 != 0 and self.x_words > 0:
+            self.dx = self.ctx.enqueue_create_buffer[DType.float32](self.x_words)
+            var lent = device_view[DType.float32](self.ctx, self.x, self.x_words)
+            self.ctx.enqueue_copy(dst_buf=self.dx, src_buf=lent)
+            _ = lent^  # (a view: its owner keeps the words past this call)
+        elif self.x != 0 and self.x_words > 0:
             self.dx = transfer_upload_ptr[DType.float32](self.ctx, f32_ptr(self.x), self.x_words, self.x_words)
         if self.codes != 0 and self.n_codes > 0:
             self.dc = self.ctx.enqueue_create_buffer[DType.int32](self.n_codes)
@@ -685,8 +695,11 @@ struct CspDevice(CspColumn):
     def finish(mut self, src: Int, count: Int, dst_addr: Int) raises:
         if count > 0:
             var part = self.df.create_sub_buffer[DType.float32](src, count)
-            self.ctx.enqueue_copy(dst_ptr=f32_ptr(dst_addr), src_buf=part)
-            self.ctx.synchronize()
+            if self.there & 2 != 0:
+                device_words_copy(self.ctx, dst_addr, Int(part.unsafe_ptr()), count)
+            else:
+                self.ctx.enqueue_copy(dst_ptr=f32_ptr(dst_addr), src_buf=part)
+                self.ctx.synchronize()
             _ = part^
 
     def center(mut self, n: Int, c: Int, t: Int, pooled: Bool) raises:
@@ -753,9 +766,11 @@ def csp_corr_kernel(f: FP, stage: FP, cells: Int32, d: Int32, m: Int32):
         f[Int(m) + w] = csp_corr_entry(f, stage, w, Int(d), Int(m))
 
 
-def csp_covariances_device(ctx: DeviceContext, x: Int, n: Int, c: Int, t: Int, estimator: Int, dst: Int) raises:
-    """pyriemann's covariances on the device (signal/csp.mojo `csp_covariances_on`)."""
-    var col = CspDevice(ctx, x, n * c * t, 0, 0)
+def csp_covariances_device(ctx: DeviceContext, x: Int, n: Int, c: Int, t: Int, estimator: Int, dst: Int,
+                           there: Int = 0) raises:
+    """pyriemann's covariances on the device (signal/csp.mojo `csp_covariances_on`); `there` (lane w910): bit 0, x lies on
+    the device; bit 1, dst is the answer's own device memory."""
+    var col = CspDevice(ctx, x, n * c * t, 0, 0, there)
     csp_covariances_on(col, n, c, t, estimator, dst)
 
 

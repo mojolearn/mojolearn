@@ -9,16 +9,21 @@ signal family's process context, under the call's device-work lock (taken once p
 
 WHAT CROSSES THE BUS: the multitaper runner keeps its spectra (and the PSD, the adaptive weights) on the device
 (`mt_run_device_kept`, audit-new-csp: the lane's form brought them down and up again); the TFR's wavelets (designed
-from the parameters only, signal/mt_cross.mojo `tfr_wavelets`) go up once; each result comes down once. No state of
-its own."""
+from the parameters only, signal/mt_cross.mojo `tfr_wavelets`) go up once; each result comes down once. An X the caller
+lent on the device (lane w910) is read where it lies and each result stays there, a field of the RESULT minted here
+(signal/estimate_lent.mojo): nothing of the data crosses. No state of its own."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
+from core.device_lent import device_view, device_words_copy
+from core.device_write import on_device
+from core.fn_entry_kit import FN_C64, FN_F32
 from core.hostptr import f32_ptr
+from core.session_queue import SIGNAL_CTX_SLOT
 from core.transfer import transfer_upload_ptr
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from signal.estimate_lent import EstimateLent
 from x_prep.common import FP
 from core.tails64 import student_ppf  # lane w530-t2: the one tail body (was mcrisk/copula.mojo t_ppf's float32 bisection)
 from statespace.arith import s_atan2
@@ -32,13 +37,10 @@ from signal.cross_entry import (
     CrossWords, CrossCall, cross_layout_check, cross_csd_decode, cross_tfr_decode, cross_jackknife_decode,
     cross_covariances_decode, cross_window, cross_mt_request, cross_lambdas, cross_finish, tfr_times_out,
     tfr_time_index, tfr_result_words, tfr_result_elements, cross_size, CROSS_SIZE_OP, CROSS_OP_CSD, CROSS_OP_COHERENCE, CROSS_OP_TFR, CROSS_OP_JACKKNIFE,
+    CROSS_DTYPE,
 )
 from signal.device.csp_device import csp_covariances_device
 
-#: the signal binding's context slot (signal/device/sig_device.mojo `_SIG_DEVCTX_SLOT`, the same name)
-comptime _CROSS_DEVCTX_SLOT = (
-    "MojolearnXSignalContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSignalContextFastV1"
-)
 comptime _TPB = 256
 
 
@@ -161,15 +163,42 @@ def _up(ctx: DeviceContext, values: List[Float32]) raises -> DeviceBuffer[DType.
     return buf^
 
 
-def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, dst: Int) raises:
+def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, dst: Int, stays: Bool) raises:
+    """A result's n words into the caller's, or (`stays`) into the answer's own device memory at `dst`, published. Waits."""
+    if n > 0 and stays:
+        device_words_copy(ctx, dst, Int(buf.unsafe_ptr()), n)
+        return
     if n > 0:
         ctx.enqueue_copy(dst_ptr=f32_ptr(dst), src_buf=buf)
     ctx.synchronize()
 
 
+def window_kernel(x: FP, dst: FP, words: Int32, t: Int32, stride: Int32, first: Int32):
+    """`cross_window`'s copy of an X on the device: sample w mod t of signal w div t, one thread a word."""
+    var w = _tid()
+    if w < Int(words):
+        var s = w // Int(t)
+        dst[w] = x[s * Int(stride) + Int(first) + (w - s * Int(t))]
+
+
+def _window_there(ctx: DeviceContext, c: CrossCall, mut held: List[DeviceBuffer[DType.float32]]) raises -> Int:
+    """`cross_window` of an X on the device: its own address when the window is the whole record, else a device copy of each
+    signal's kept run, which `held` keeps through the run."""
+    if c.first == 0 and c.n_times == c.record_times:
+        return c.x
+    var words = c.epochs * c.channels * c.n_times
+    var kept = ctx.enqueue_create_buffer[DType.float32](max(words, 1))
+    ctx.enqueue_function[window_kernel](FP(unsafe_from_address=c.x), kept.unsafe_ptr(), Int32(words), Int32(c.n_times),
+                                        Int32(c.record_times), Int32(c.first), grid_dim=_grid(words), block_dim=_TPB)
+    var at = Int(kept.unsafe_ptr())
+    held.append(kept^)
+    return at
+
+
 def cross_csd_device(ctx: DeviceContext, c: CrossCall, result: Int) raises:
     var held = List[Float32]()
-    var x = cross_window(c, held)
+    var held_there = List[DeviceBuffer[DType.float32]]()
+    var x = _window_there(ctx, c, held_there) if c.there & 1 != 0 else cross_window(c, held)
     var signals = c.epochs * c.channels
     var kmax = c.plan.kmax
     var nf = c.plan.nf
@@ -207,23 +236,31 @@ def cross_csd_device(ctx: DeviceContext, c: CrossCall, result: Int) raises:
         var dim = ctx.enqueue_create_buffer[DType.float32](max(cells, 1))
         ctx.enqueue_function[split_kernel](dcsd.unsafe_ptr(), dre.unsafe_ptr(), dim.unsafe_ptr(), Int32(cells),
                                            grid_dim=_grid(cells), block_dim=_TPB)
-        _down(ctx, dre, cells, c.out)
-        _down(ctx, dim, cells, c.out_im)
+        _down(ctx, dre, cells, c.out, c.there & 2 != 0)
+        _down(ctx, dim, cells, c.out_im, c.there & 4 != 0)
         _ = dre^
         _ = dim^
     else:
         var dcoh = ctx.enqueue_create_buffer[DType.float32](max(cells, 1))
         ctx.enqueue_function[coherence_kernel](dcsd.unsafe_ptr(), dcoh.unsafe_ptr(), Int32(cells), Int32(ch),
                                                grid_dim=_grid(cells), block_dim=_TPB)
-        _down(ctx, dcoh, cells, c.out)
+        _down(ctx, dcoh, cells, c.out, c.there & 2 != 0)
         _ = dcoh^
     cross_finish(c, kk, r.warn, result)
     _ = kept^
     _ = dl^
     _ = dcsd^
     _ = len(held)
+    _ = held_there^
     _ = len(rt)
     _ = len(lam)
+
+
+def _signals(ctx: DeviceContext, c: CrossCall, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """X's n words on the device: the lent words themselves (read, never written), or the one upload."""
+    if c.there & 1 != 0:
+        return device_view[DType.float32](ctx, c.x, n)
+    return transfer_upload_ptr[DType.float32](ctx, f32_ptr(c.x), n, n)
 
 
 def cross_tfr_device(ctx: DeviceContext, c: CrossCall) raises:
@@ -237,7 +274,7 @@ def cross_tfr_device(ctx: DeviceContext, c: CrossCall) raises:
     var t = c.n_times
     var tout = tfr_times_out(t, c.decim)
     var signals = c.epochs * c.channels
-    var dx = transfer_upload_ptr[DType.float32](ctx, f32_ptr(c.x), signals * t, signals * t)
+    var dx = _signals(ctx, c, signals * t)
     var dwv = _up(ctx, wv.words)
     var dwo = _up(ctx, wv.offset)
     var dwl = _up(ctx, wv.length)
@@ -261,7 +298,7 @@ def cross_tfr_device(ctx: DeviceContext, c: CrossCall) raises:
                                               dwl.unsafe_ptr(), Int32(cells), Int32(nf), Int32(t), Int32(tout),
                                               Int32(c.decim), Int32(wv.tapers), Int32(output), grid_dim=_grid(cells),
                                               block_dim=_TPB)
-    _down(ctx, dd, words, c.out)
+    _down(ctx, dd, words, c.out, c.there & 2 != 0)
     _ = dx^
     _ = dwv^
     _ = dwo^
@@ -302,10 +339,10 @@ def cross_jackknife_device(ctx: DeviceContext, c: CrossCall, result: Int) raises
     ctx.enqueue_function[jackknife_kernel](y_p, dl.unsafe_ptr(), psd_p,
                                            djv.unsafe_ptr(), dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int32(cells),
                                            Int32(kk), Int32(nf), q, grid_dim=_grid(cells), block_dim=_TPB)
-    _down(ctx, kept[1], cells, c.out)
-    _down(ctx, djv, cells, c.out2)
-    _down(ctx, dlo, cells, c.out3)
-    _down(ctx, dhi, cells, c.out4)
+    _down(ctx, kept[1], cells, c.out, c.there & 2 != 0)
+    _down(ctx, djv, cells, c.out2, c.there & 4 != 0)
+    _down(ctx, dlo, cells, c.out3, c.there & 8 != 0)
+    _down(ctx, dhi, cells, c.out4, c.there & 16 != 0)
     cross_finish(c, kk, rp.warn, result)
     _ = kept^
     _ = dl^
@@ -314,6 +351,69 @@ def cross_jackknife_device(ctx: DeviceContext, c: CrossCall, result: Int) raises
     _ = dhi^
     _ = len(rt)
     _ = len(lam)
+
+
+def _tfr_answer(mut c: CrossCall, mut answers: EstimateLent) raises:
+    """tfr_array_multitaper's one answer, under the name its output has (core/schema/functions/signal_cross.json)."""
+    var nf = len(c.freqs)
+    var tout = tfr_times_out(c.n_times, c.decim)
+    if c.output == TFR_POWER:
+        c.out = answers.stay(c.out, "power", FN_F32, [c.epochs, c.channels, nf, tout], 2, c.there)
+        return
+    var averaged: List[Int] = [c.channels, nf, tout]
+    if c.output == TFR_AVG_POWER:
+        c.out = answers.stay(c.out, "avg_power", FN_F32, averaged, 2, c.there)
+    elif c.output == TFR_ITC:
+        c.out = answers.stay(c.out, "itc", FN_F32, averaged, 2, c.there)
+    elif c.output == TFR_AVG_POWER_ITC:
+        c.out = answers.stay(c.out, "avg_power_itc", FN_C64, averaged, 2, c.there)
+    else:
+        var tapers = Int(c.time_bandwidth - 1.0)  # (the size call's m)
+        var each: List[Int] = [c.epochs, c.channels, tapers, nf, tout]
+        if c.output == TFR_COMPLEX:
+            c.out = answers.stay(c.out, "complex", FN_C64, each, 2, c.there)
+        else:
+            c.out = answers.stay(c.out, "phase", FN_F32, each, 2, c.there)
+
+
+def _cross_lent(ctx: DeviceContext, operation: Int, w: CrossWords, result: Int) raises -> Int:
+    """One operation given X on the device: decoded as any call, its outputs without a buffer made on the device, the same
+    run. The RESULT's handle."""
+    var answers = EstimateLent()
+    if operation == CROSS_OP_TFR:
+        var c = cross_tfr_decode(w)
+        c.there = 1
+        _tfr_answer(c, answers)
+        cross_tfr_device(ctx, c)
+    elif operation == CROSS_OP_JACKKNIFE:
+        var c = cross_jackknife_decode(w)
+        c.there = 1
+        var each: List[Int] = [c.epochs, c.plan.nf]
+        c.out = answers.stay(c.out, "psd", FN_F32, each, 2, c.there)
+        c.out2 = answers.stay(c.out2, "variance", FN_F32, each, 4, c.there)
+        c.out3 = answers.stay(c.out3, "lower", FN_F32, each, 8, c.there)
+        c.out4 = answers.stay(c.out4, "upper", FN_F32, each, 16, c.there)
+        if c.freqs_out == 0:
+            answers.values(0, "freqs", c.plan.freqs)
+        cross_jackknife_device(ctx, c, result)
+    elif operation == CROSS_OP_CSD or operation == CROSS_OP_COHERENCE:
+        var c = cross_csd_decode(operation, w)
+        c.there = 1
+        var each: List[Int] = [c.plan.nf, c.channels, c.channels]
+        if operation == CROSS_OP_CSD:
+            c.out = answers.stay(c.out, "csd_real", FN_F32, each, 2, c.there)
+            c.out_im = answers.stay(c.out_im, "csd_imag", FN_F32, each, 4, c.there)
+        else:
+            c.out = answers.stay(c.out, "coherence", FN_F32, each, 2, c.there)
+        if c.freqs_out == 0:
+            answers.values(0, "freqs", c.plan.freqs)
+        cross_csd_device(ctx, c, result)
+    else:
+        var c = cross_covariances_decode(w)
+        c.there = 1
+        c.out = answers.stay(c.out, "covmats", FN_F32, [c.epochs, c.channels, c.channels], 2, c.there)
+        csp_covariances_device(ctx, c.x, c.epochs, c.channels, c.n_times, c.estimator, c.out, c.there)
+    return answers.mint()
 
 
 def signal_cross_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -326,8 +426,11 @@ def signal_cross_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         cross_layout_check(operation, aa, na, pp, np, ff, nf, result)
         var w = CrossWords(aa, pp, ff)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
-        var ctx = process_ctx[_CROSS_DEVCTX_SLOT]()
-        if operation == CROSS_OP_CSD or operation == CROSS_OP_COHERENCE:
+        var ctx = process_ctx[SIGNAL_CTX_SLOT]()
+        if on_device(w.q[CROSS_DTYPE]) and w.a[0] != 0:
+            var handle = _cross_lent(ctx, operation, w, result)
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle
+        elif operation == CROSS_OP_CSD or operation == CROSS_OP_COHERENCE:
             cross_csd_device(ctx, cross_csd_decode(operation, w), result)
         elif operation == CROSS_OP_TFR:
             cross_tfr_device(ctx, cross_tfr_decode(w))
