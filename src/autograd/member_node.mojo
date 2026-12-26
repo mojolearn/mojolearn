@@ -299,47 +299,6 @@ struct MemberHeld(Copyable, Movable):
         return -2
 
 
-def member_named(arguments: String) -> Bool:
-    """Whether a node's arguments are an estimator node's: "@new" or "@state" is one of their NAMES. A text of the caller's
-    that is or holds one of these words (a label "@new", a column named "@state") is a value or a name further inside, and
-    is not one (lane w907). Two text searches a node a session, as before; the walk of `_named_at_top` only for a text
-    one of them finds."""
-    return ((arguments.find("\"@new\"") >= 0 and _named_at_top(arguments, String(FN_NEW_MARK)))
-            or (arguments.find("\"@state\"") >= 0 and _named_at_top(arguments, String(FN_STATE_MARK))))
-
-
-def _named_at_top(arguments: String, name: String) -> Bool:
-    """Whether `name` is a name of the JSON object `arguments` itself: a string at depth 1 that a colon follows. One pass
-    over the text's bytes, which stops at the name."""
-    var text = arguments.as_bytes()
-    var wanted = name.as_bytes()
-    var n = len(text)
-    var depth = 0
-    var i = 0
-    while i < n:  # small-loop(one node's arguments as text, once per node per session)
-        var c = text[i]
-        if c == UInt8(123) or c == UInt8(91):  # { [
-            depth += 1
-        elif c == UInt8(125) or c == UInt8(93):  # } ]
-            depth -= 1
-        elif c == UInt8(34):  # a string: up to its closing quote, an escaped byte stepped over
-            var first = i + 1
-            i += 1
-            while i < n and text[i] != UInt8(34):  # small-loop(one string's bytes)
-                i += 2 if text[i] == UInt8(92) else 1
-            if depth == 1 and i - first == len(wanted):
-                var same = True
-                for k in range(len(wanted)):  # small-loop(the mark's bytes)
-                    same = same and text[first + k] == wanted[k]
-                var after = i + 1
-                while after < n and text[after] <= UInt8(32):  # small-loop(the blanks before a colon)
-                    after += 1
-                if same and after < n and text[after] == UInt8(58):
-                    return True
-        i += 1
-    return False
-
-
 def member_release(mut held: MemberHeld):
     """Free the states a record owns, each once. Never raises."""
     for k in range(len(held.answered)):  # small-loop(the states one attribute answered: none for most calls)
