@@ -23,6 +23,10 @@ from x_decomp.linalg_ops_lowbit_run import (
     LIN_OP_DEQUANTIZE_INT15, LIN_OP_DEQUANTIZE_INT8, LIN_OP_FROM_BF16, LIN_OP_FROM_F16, LIN_OP_GEMM, LIN_OP_GEMM_BF16,
     LIN_OP_GEMM_INT15, LIN_OP_GEMM_INT8, LIN_OP_QUANTIZE_INT15, LIN_OP_QUANTIZE_INT8, LIN_OP_TO_BF16,
 )
+from x_decomp.linalg_ops_lowbit_run import LIN_OP_FROM_MX, LIN_OP_TO_MX
+from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, mx_blocks, mx_code_bytes
+from gemm.mx_device import mx_pack_native as mx_pack_gpu, mx_unpack_native as mx_unpack_gpu
+from gemm.host.mx_host import mx_pack_native as mx_pack_host, mx_unpack_native as mx_unpack_host
 from x_decomp.resident import pool_alloc, pool_free
 from x_decomp.resident_lent import dev_from_lent_run, dev_permute_run, dev_qr_r_run, dev_svdvals_run, dev_to_lent_run
 from x_decomp.linalg_door_impl import svdvals_device_at_into, qr_r_device_into
@@ -46,6 +50,7 @@ from gemm.host.linalg_native import (
     dequantize_int8_native as dequantize_int8_host, gemm_bf16_native as gemm_bf16_host, gemm_int8_native as gemm_int8_host,
 )
 from gemm.contract import OP_NN, OP_NT, OP_TN
+from std.memory import bitcast
 from std.testing import TestSuite
 from std.sys import size_of
 
@@ -224,6 +229,58 @@ def test_bf16_conversions_device_arrays() raises:
     _same("matmul_bf16 device == host column", c_dev, c_host)
     for h in [hx, hbits, hw, ha, hc]:  # small-loop: the fixture's handles
         train_dev_free(ctx, h)
+
+
+def test_mx_device_arrays() raises:
+    """The block-scaled FP8 and FP4 conversions (gemm/mx_cells.mojo): lent arrays, host addresses and the host column give
+    the same bytes, over arbitrary words (NaN, infinities, subnormals) and words close in size, in rows of 77 (two blocks
+    and a short one, an odd row)."""
+    var rows = 6
+    var cols = 77
+    var x = List[Float32](capacity=rows * cols)
+    var state = UInt32(20261226)
+    for i in range(rows * cols):  # small-loop: a small fixture
+        state = state * 1664525 + 1013904223
+        var word = state ^ (state >> 13)
+        if i >= rows * cols // 2:
+            word = (word & 0x80780000) | ((100 + ((word >> 25) % 12)) << 23)  # few fraction bits: ties
+        x.append(bitcast[DType.float32](word))
+    var ctx = process_ctx[_CTX]()
+    for element in [MX_E4M3, MX_E5M2, MX_E2M1]:  # small-loop: the three formats
+        var label = "mx element " + String(element)
+        var code_count = rows * mx_code_bytes(element, cols)
+        var scale_count = rows * mx_blocks(cols)
+        var params: List[Int] = [rows, cols, element]
+        var codes_gpu = List[UInt8](length=code_count, fill=0)
+        var codes_host = List[UInt8](length=code_count, fill=0)
+        var scales_gpu = List[UInt8](length=scale_count, fill=0)
+        var scales_host = List[UInt8](length=scale_count, fill=0)
+        _ = mx_pack_gpu([Int(codes_gpu.unsafe_ptr()), Int(scales_gpu.unsafe_ptr()), Int(x.unsafe_ptr())], params)
+        _ = mx_pack_host([Int(codes_host.unsafe_ptr()), Int(scales_host.unsafe_ptr()), Int(x.unsafe_ptr())], params)
+        _same_typed[DType.uint8](label + " codes host-input == host column", codes_gpu, codes_host)
+        _same_typed[DType.uint8](label + " scales host-input == host column", scales_gpu, scales_host)
+        var hx = _put(ctx, x)
+        var hc = train_dev_alloc(ctx, train_dev_words(code_count, 1))
+        var hs = train_dev_alloc(ctx, train_dev_words(scale_count, 1))
+        _lent(LIN_OP_TO_MX, [hc, hs, hx], params)
+        _same_typed[DType.uint8](label + " codes device == host column", _get_typed[DType.uint8](ctx, hc, code_count),
+                                 codes_host)
+        _same_typed[DType.uint8](label + " scales device == host column", _get_typed[DType.uint8](ctx, hs, scale_count),
+                                 scales_host)
+        var wide_gpu = List[Float32](length=rows * cols, fill=0.0)
+        var wide_host = List[Float32](length=rows * cols, fill=0.0)
+        _ = mx_unpack_gpu([Int(wide_gpu.unsafe_ptr()), Int(codes_host.unsafe_ptr()), Int(scales_host.unsafe_ptr())], params)
+        _ = mx_unpack_host([Int(wide_host.unsafe_ptr()), Int(codes_host.unsafe_ptr()), Int(scales_host.unsafe_ptr())],
+                           params)
+        _same(label + " values host-input == host column", wide_gpu, wide_host)
+        var hw = train_dev_alloc(ctx, rows * cols)
+        _lent(LIN_OP_FROM_MX, [hw, hc, hs], params)
+        _same(label + " values device == host column", _get(ctx, hw, rows * cols), wide_host)
+        _ = len(codes_host)  # read through their addresses above
+        _ = len(scales_host)
+        for h in [hx, hc, hs, hw]:  # small-loop: the fixture's handles
+            train_dev_free(ctx, h)
+    _ = len(x)
 
 
 def test_int8_device_arrays() raises:

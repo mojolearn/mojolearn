@@ -2824,3 +2824,10 @@ tests/native/session_member_device_check.mojo	core/sabotage/w927_lent_x_refused.
 # x_decomp/lanczos_step.mojo lz_top_cap reads no max_iter, so the iteration goes on to convergence: the first round and
 # the three fits that are to be refused within max_iter=1 are served
 checks/native_tests/lle_lanczos_check.mojo	x_decomp/sabotage/w845_lanczos_max_iter.patch
+# native faults of lane w946 (2026-12-26): the block-scaled FP8 and FP4 conversions. mx_formats_check
+# test_blocks_against_a_search FAILS on the ties and the scale, test_every_code_at_every_scale on the overflow, and
+# linalg_device_arrays_gpu test_mx_device_arrays on the device kernel's scale
+checks/native_tests/mx_formats_check.mojo	gemm/sabotage/w946_ties_away.patch
+checks/native_tests/mx_formats_check.mojo	gemm/sabotage/w946_pack_scale_next.patch
+checks/native_tests/mx_formats_check.mojo	gemm/sabotage/w946_unpack_overflow_kept.patch
+checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/w946_unpack_first_scale_gpu.patch	# column: gpu
