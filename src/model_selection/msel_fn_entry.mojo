@@ -74,7 +74,8 @@ ints (MSEL_FN_INTS: Int64 words), floats (MSEL_FN_FLOATS: binary64 words), per o
   7 check_scoring      a: 0 the scoring name's UTF-8 bytes (0: not a name; several names joined by chr(31)); q: 0 the
                        scoring handle (0: not a handle), 1 the name's byte count, 2 the estimator handle (0: None),
                        3 allow_none, 4 raise_exc
-THE RESULT WORD: check_cv / get_scorer / check_scoring the state handle (0: None); split_descriptor n_folds; 0 otherwise.
+THE RESULT WORD: check_cv / get_scorer / check_scoring the state handle (0: None); split_descriptor the
+RESULT it mints; train_test_split 1 when a GPU library ran it on the CPU (shuffle=False); 0 otherwise.
 
 CARE: once per call: the door's label encode (parallel), one plan and its fill (the split route's), the gathers and
 digests over the rows split across the host's workers; nothing per element in a serial loop but the folds' flatten
@@ -412,9 +413,11 @@ def _range_rows(start: Int, stop: Int) -> List[Int64]:
     return rows^
 
 
-def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises:
+def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`train_test_split(X, y, ...)` (module note): the door's order: the sizes (default test 0.25), the shuffle=False
-    refusal of stratify, then one shuffle split (or the leading rows), then the gathers."""
+    refusal of stratify, then one shuffle split (or the leading rows), then the gathers. Answers the result word: 1 in a
+    GPU library for shuffle=False, where no step runs on the device (the schema's notice, core/host_ran.mojo; a session's
+    record then says cpu: lane w911a), else 0."""
     var n = q[0]
     var test = _size_word(f[0], f[1])
     var train = _size_word(f[2], f[3])
@@ -479,7 +482,7 @@ def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises:
             var dtype = Int(w[2])
             _gather(src, dtype, cols, train_rows, Int(w[3]), Int(w[5]), dtype)
             _gather(src, dtype, cols, test_rows, Int(w[4]), Int(w[6]), dtype)
-        return
+        return _host_split_word(q)
     _gather(a[0], q[4], q[1], train_rows, a[3], q[8], MEMBER_F64)
     _gather(a[0], q[4], q[1], test_rows, a[4], q[9], MEMBER_F64)
     if a[1] != 0:
@@ -487,6 +490,16 @@ def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises:
         _gather(a[1], q[5], q[7], test_rows, a[6], q[11], MEMBER_F64)
         counts[2] = Int64(len(train_rows))
         counts[3] = Int64(len(test_rows))
+    return _host_split_word(q)
+
+
+@always_inline
+def _host_split_word(q: _IntP) -> Int:
+    """`_train_test_split_op`'s result word (once per call; 0 in the CPU library, which compiles no test)."""
+    comptime if HOST_RAN_REPORTS:
+        return 1 if q[3] == 0 else 0
+    else:
+        return 0
 
 
 # ---------------------------------------------------------------- states made by name
@@ -874,7 +887,7 @@ def msel_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if operation == MSEL_FN_DEFAULT_FOLDS:
             _default_folds_op(a, q)
         elif operation == MSEL_FN_TRAIN_TEST_SPLIT:
-            _train_test_split_op(a, q, f)
+            word = _train_test_split_op(a, q, f)
         elif operation == MSEL_FN_CHECK_CV:
             word = _check_cv_op(a, q, f)
         elif operation == MSEL_FN_GET_SCORER:

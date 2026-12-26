@@ -112,7 +112,8 @@
       "outputs": [
         {"name": "train", "kind": "data", "dtype": "as_item", "per_item": "arrays", "bound": "n", "count": {"output": "counts", "at": 0}, "doc": "Each array's training rows, in its own dtype and rank: a list in the arrays' order."},
         {"name": "test", "kind": "data", "dtype": "as_item", "per_item": "arrays", "bound": "n", "count": {"output": "counts", "at": 1}, "doc": "Each array's test rows: a list in the arrays' order."},
-        {"name": "counts", "kind": "scalar", "dtype": "I64", "pack": {"address": 7}, "elements": 4, "hidden": true, "doc": "The training row count, the test row count (words 2 and 3 unused with the array list)."}
+        {"name": "counts", "kind": "scalar", "dtype": "I64", "pack": {"address": 7}, "elements": 4, "hidden": true, "doc": "The training row count, the test row count (words 2 and 3 unused with the array list)."},
+        {"name": "host_ran", "kind": "scalar", "dtype": "I64", "result": true, "hidden": true, "notices": [{"bit": 0, "category": "user", "text": "mojolearn model_selection.train_test_split: the split ran on the CPU for this GPU request: with shuffle=False nothing is drawn, and the pieces are copies of the leading and the following rows of host arrays"}], "doc": "1: a GPU library's call with shuffle=False, whose every step is a copy the CPU makes; else 0."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
