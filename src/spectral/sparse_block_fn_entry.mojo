@@ -44,14 +44,13 @@ eigenvalues and the histories are host fields: the stopping test has read them. 
 host (spectral/sparse_linalg_fn_entry.mojo says why).
 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing."""
-from core.device_lent import LentAnswers, device_answer_end, on_device_array
+from core.device_lent import LentAnswers, on_device_array
 from core.entry_table import EntryRef, entry_ref_call
 from core.fn_entry_kit import (
     FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_as_f32, fn_result_widen_f64,
     fn_shape_text,
 )
 from core.host_finite_scan import host_all_finite_f32
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
@@ -233,24 +232,21 @@ def _lobpcg_dense(a: FnIntPtr, q: FnIntPtr, n: Int, k: Int, largest: Bool, mut a
         var signs = kit.absmax_signs(vectors, True)
         var signed = kit.ew(OP_MUL, vectors, signs)
         _kit_words(kit, values, fields.alloc(0, [k]))
-        _vectors_out(kit, signed, answers.alloc(fields, 1, [n, k]), n * k, answers.there)
+        _vectors_out(kit, signed, answers.alloc(fields, 1, [n, k]), answers.there)
         _ = len(held_a)  # read through their addresses by the kit above
         _ = len(held_b)
     finally:
         kit.close()
 
 
-def _vectors_out(mut kit: LinKit, signed: Int, vectors: Int, count: Int, stays: Bool) raises:
+def _vectors_out(mut kit: LinKit, signed: Int, vectors: Int, stays: Bool) raises:
     """The eigenvectors, a matrix of the kit, as the answer at `vectors`: host words, or, when it stays there, device
-    words, published. Waits."""
-    if not stays:
-        _kit_words(kit, signed, vectors)
-        return
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        raise Error("RuntimeError: mojolearn core: an answer on a device in the CPU library")
+    words (`land` publishes them and waits, on the linear algebra's context, which is the session's queue as this file's
+    is)."""
+    if stays:
+        kit.land(signed, vectors)
     else:
-        kit.land(signed, vectors)  # on the linear algebra's context, which is the session's queue as this file's is
-        device_answer_end(process_ctx[TD_CTX_SLOT](), vectors, count, FN_F32)
+        _kit_words(kit, signed, vectors)
 
 
 def _positive_columns(a: FnIntPtr, vectors: Int, n: Int, k: Int, stays: Bool) raises:
@@ -262,7 +258,7 @@ def _positive_columns(a: FnIntPtr, vectors: Int, n: Int, k: Int, stays: Bool) ra
         var given = kit.lend(vectors, n, k) if stays else kit.borrow(vectors, n, k)
         var signs = kit.absmax_signs(given, True)
         var signed = kit.ew(OP_MUL, given, signs)
-        _vectors_out(kit, signed, vectors, n * k, stays)
+        _vectors_out(kit, signed, vectors, stays)
     finally:
         kit.close()
 

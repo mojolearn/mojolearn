@@ -471,7 +471,7 @@ def leaders_run[O: ClusterOps](mut ops: O, tree: LinkageTree, given: Int) raises
 def optimal_turned[O: ClusterOps](mut ops: O, mut z: List[Float64], ds: Int, n: Int) raises:
     """SciPy's `optimal_leaf_ordering(Z, y)`: the two children of some merges of `z` (m x 4) change places, so that the
     leaves left to right (`leaves_list`) have the least sum of distances between neighbours the tree allows; `ds` the
-    slot of the condensed distances, only read.The root's children keep their places (an order and its mirror image cost the same). A tie
+    slot of the condensed distances, only read. The root's children keep their places (an order and its mirror image cost the same). A tie
     takes the lowest leaf position (x_cluster/tree_bodies.mojo, `olo_*`); the sums are float32."""
     var m = n - 1
     var children = List[Int32](capacity=2 * m)
