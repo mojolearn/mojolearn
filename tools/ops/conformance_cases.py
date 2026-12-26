@@ -1319,6 +1319,11 @@ def _has_output(names, name):
     if names is None or name in names or (PAIRS in names and PAIRS_RE.match(name) is not None) \
             or NESTED_RE.match(name) is not None:
         return True
+    # a scorer's own column: cross_validate with several scorers answers test_<scorer> / train_<scorer> in the place
+    # of test_score / train_score (model_selection_cv.json's doc; scikit-learn's keys), names known at the call only
+    stem = name.split("_", 1)[0]
+    if stem in ("test", "train") and "_" in name and stem + "_score" in names:
+        return True
     if PARTS not in names:
         return False
     whole = name.split(".", 1)[0]
