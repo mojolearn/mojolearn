@@ -160,7 +160,7 @@
       "takes_estimator": true,
       "entry_result": true,
       "arrays": [
-        {"name": "x0", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The start, one number or an array of them."}
+        {"name": "x0", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 56}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The start, one number or an array of them."}
       ],
       "params": [
         {"name": "func", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"72": 0}}, {"accept": "estimator", "words": {"72": "handle"}}], "kind_texts": ["TypeError: mojolearn.optimize.newton: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called during the solve", "TypeError: mojolearn.optimize.newton: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a Python function is never called during the solve", "TypeError: mojolearn.optimize.newton: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a Python function is never called during the solve", "TypeError: mojolearn.optimize.newton: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a Python function is never called during the solve", ""], "stage": "construct", "value": "estimator|None", "doc": "The function: a UserObjective whose program takes one value and answers one."},
