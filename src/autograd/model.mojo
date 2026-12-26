@@ -4050,10 +4050,16 @@ def _model_fit_state[
     var dcurve = ex.alloc(cfg.epochs)
     var dstep = dummy_ptr()  # lane p090n-step: the stepped instance's batch loss
     var dxg = dummy_ptr()  # lane w914: the gradient of loss_and_grads' inputs
+    # (lane w927: decided once a call, so a batch of train_steps tests what it tested before: `grads_only` in the place of
+    # its compare with STEP_PART_GRADS, and `x_grad_at`, 0 when the inputs' gradient is not asked)
+    var x_grad_at = 0
+    var grads_only = False
     comptime if stepped:
         dstep = ex.alloc(n_batches)  # lane p090n-resident: one loss word a batch (train_steps runs several)
+        grads_only = part == STEP_PART_GRADS or part == STEP_PART_GRADS_X
         if part == STEP_PART_GRADS_X:
             dxg = ex.alloc(N * D)
+            x_grad_at = Int(dxg)
     var nv = 0
     var vx = dummy_ptr()
     var vy = dummy_ptr()
@@ -4463,8 +4469,7 @@ def _model_fit_state[
                     if not stepped_plan:
                         _fit_batch_backward[E, True, T](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
                                                         topology, token, ctc, ctc_dims, dloss + jb, dstep + jb, rt,
-                                                        rules_scratch,
-                                                        x_grad=Int(dxg) if part == STEP_PART_GRADS_X else 0)
+                                                        rules_scratch, x_grad=x_grad_at)
                     # (lane driver-gaps: the shard waves folded each shard's tied head already)
                     if has_blocks and not stepped_plan:
                         # p090n-blocks: a tied table's gradient += its head's, before it is returned or read
@@ -4473,9 +4478,9 @@ def _model_fit_state[
                         # lane mixed-precision: GradScaler.unscale_ (loss_and_grads returns the unscaled gradient)
                         if amp_scaled:
                             amp_unscale(ex, Gr, np_, amp_cell)
-                            if part == STEP_PART_GRADS_X:  # lane w914: the inputs' gradient too
+                            if x_grad_at != 0:  # lane w914: the inputs' gradient too
                                 amp_unscale(ex, dxg, N * D, amp_cell)
-                    if part == STEP_PART_GRADS or part == STEP_PART_GRADS_X:
+                    if grads_only:
                         break  # loss_and_grads: no optimizer step, the step counter stays
             else:
                 comptime if planned:
@@ -4869,9 +4874,9 @@ def _model_fit_state[
         # one loss word a batch of train_steps)
         if part != STEP_PART_APPLY:
             ex.download(FP(unsafe_from_address=step_loss), dstep, n_batches)
-        if part == STEP_PART_GRADS or part == STEP_PART_GRADS_X:
+        if grads_only:
             ex.download(FP(unsafe_from_address=step_grads), Gr, np_)
-        if part == STEP_PART_GRADS_X:  # lane w914: the inputs' gradient after the parameters'
+        if x_grad_at != 0:  # lane w914: the inputs' gradient after the parameters'
             ex.download(FP(unsafe_from_address=step_grads) + np_, dxg, N * D)
     else:
         if resume and start > 0:

@@ -5728,6 +5728,8 @@ def _step[S: DType, A: DType](
                 elrs[j] = _base_epoch_lr(cfg, runs[j].lr, cfg.start_epoch)
     losses.clear()
     var count = nsteps if part == WIDE_PART_STEP else 1
+    # (lane w927: once a call, so a batch of train_steps tests one word where it compared with WIDE_PART_GRADS)
+    var grads_only = part == WIDE_PART_GRADS or part == WIDE_PART_GRADS_X
     for s in range(count):  # driver-loop: over the call's batches (train_steps' steps)
         var gp = rt.at(o_g)
         if part == WIDE_PART_APPLY:
@@ -5764,7 +5766,7 @@ def _step[S: DType, A: DType](
             if part == WIDE_PART_EVAL:
                 continue
             _backward[S, A, DEV](rt, plan, lay, B, x0, o_p, o_g, cfg.seed, step, ln)
-            if part == WIDE_PART_GRADS or part == WIDE_PART_GRADS_X:
+            if grads_only:
                 continue
         if cfg.clip_norm > 0.0:
             var sq = WArgs()

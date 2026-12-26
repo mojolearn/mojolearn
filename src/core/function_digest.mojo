@@ -28,6 +28,7 @@ from core.member_schema_types import SCHEMA_DTYPE_TEXT
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 
 
+@always_inline
 def digest_reads_device(fields: List[ResultArray], names: List[String]) -> Bool:
     """Whether one of the fields `names` stays on the device (lane w922's finding, applied by lane w927): such a field's
     host bytes are a device record and not its numbers, so no digest is made over it (hashing it read past the buffer)

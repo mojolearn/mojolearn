@@ -2154,11 +2154,17 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
             seq_array_f32_into(ta, slot[].s_tlen, "target_lengths")
             tlen_at = Int(slot[].s_tlen.unsafe_ptr())
     # the gradient: loss_and_grads' output, or apply_gradients' input (one value a parameter, params_ order)
-    var asks = _asks_input_grad(slot, call, part, xa)  # lane w914: loss_and_grads(input_grad=True)
+    # lane w914: loss_and_grads(input_grad=True). Asked inside the branch loss_and_grads already takes, and the step's
+    # word set there (lane w927), so train_step, train_steps, apply_gradients and evaluate run what they ran before
+    var asks = False
+    var step_part = part
     var grads_at = 0
     # loss_and_grads writes its gradient straight into the RESULT field's bytes (no second copy)
     var grads_out = List[UInt8]()
     if part == STEP_PART_GRADS:
+        asks = _asks_input_grad(slot, call, part, xa)
+        if asks:
+            step_part = STEP_PART_GRADS_X
         grads_out = List[UInt8](length=4 * (n_params + (n * d if asks else 0)), fill=0)
         grads_at = Int(grads_out.unsafe_ptr())
     elif apply:
@@ -2218,7 +2224,7 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
         ip.append(n_params)
         ip.append(1 if continuing else 0)
         ip.append(FIT_SESSION_MARK)
-    ip.append(STEP_PART_GRADS_X if asks else part)
+    ip.append(step_part)
     ip.append(FIT_STEP_MARK)
     if keeps:
         addresses.append(third_at)
@@ -5881,9 +5887,10 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
             raise Error("TypeError: a " + wide_dtype_name(slot[].wide) + " Sequential's apply_gradients takes "
                 + wide_dtype_name(slot[].wide) + " gradients (its parameters' dtype)")
         grads_in = ga.data
-    var asks = _asks_input_grad(slot, call, part, xa)  # lane w914: loss_and_grads(input_grad=True)
+    var asks = False  # lane w914: loss_and_grads(input_grad=True), asked inside its own branch (lane w927)
     var wpart = WIDE_PART_STEP
     if part == STEP_PART_GRADS:
+        asks = _asks_input_grad(slot, call, part, xa)
         wpart = WIDE_PART_GRADS_X if asks else WIDE_PART_GRADS
     elif apply:
         wpart = WIDE_PART_APPLY
