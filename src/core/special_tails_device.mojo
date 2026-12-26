@@ -45,7 +45,8 @@ from core.special_tails_eval import (
 from core.contin_laws_integral import LineTeam
 from core.d64_words import D64
 from core.special_tails_host import SPECIAL_TAILS_RUN_ADDRESSES, SPECIAL_TAILS_RUN_INTS
-from core.tails_request import _bytes_up, _operand_bytes, request_words, TAILS_WHERE_OPERATION
+from core.tails_request import _operand_bytes, request_words, TAILS_WHERE_OPERATION
+from core.words_up import _bytes_up
 from core.ufunc_where import where_run
 from core.device_write import land_words
 

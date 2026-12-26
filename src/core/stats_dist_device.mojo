@@ -32,7 +32,8 @@ from core.seam_tails import seam_dist_method_device
 from core.special_tails_eval import (
     TailsP, dist_discrete, TAILS_PLAN_WORDS, TP_BEYOND, TP_N, ST_AFFINE, ST_RVS,
 )
-from core.tails_request import _bytes_up, _operand_bytes, request_words
+from core.tails_request import _operand_bytes, request_words
+from core.words_up import _bytes_up
 from core.stats_dist_eval import (
     dist_element, family_kind, kind_family, DF_COUNT, DF_EXPECT, DF_SUMMARY, DK_COUNT, DK_QUANTILE, DK_RVS, DK_STRIDE,
 )
