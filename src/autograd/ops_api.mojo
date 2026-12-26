@@ -196,7 +196,8 @@ from core.fn_entry_kit import fn_field_dims, fn_cast_kind
 from core.result_array import ResultArray, result_shaped
 from core.result_store import result_at
 from core.verify_c import verify_c_result_free, verify_c_state_class
-from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_I32, MEMBER_BOOL
+from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_I32, MEMBER_BOOL, MEMBER_BF16, MEMBER_F16
+from core.resident_upload_count import handoff_crossings  # lane w928: the downloads an entry makes itself
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 # lane w877 end
 from autograd.row_adjoint import OPS_ROW_ADJOINT, row_adjoint  # lane w886: softmax's and logsumexp's one derivative
@@ -6332,7 +6333,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # words that ended with that graph. One test of a word the plan holds for every other node
             raise Error("ValueError: Session.function: " + plan.name + ": the layer ran no forward in this graph; its "
                         + "backward reads what the forward kept")
+        # lane w928 (need 2): the arrays the call itself brings home (core/device_lent.mojo `lent_home`, a member's own
+        # fallback) are crossings of the one counter every build keeps; read around the call, they join this node's
+        # downloads, so a test that states zero transfers sees them. Two slot reads a function node of a device session
+        var homes = 0
+        comptime if Self.E.IS_DEVICE:
+            homes = handoff_crossings()
         var handle = fn_call(plan, block, scalars, rec.member)
+        comptime if Self.E.IS_DEVICE:
+            rec.downloads += handoff_crossings() - homes
         _ = len(block.keys)  # the block's words were read through their addresses up to here (AGENTS.md part 6)
         _ = len(lent.held)  # and the words a device session downloaded
         if handle != 0:
@@ -6841,7 +6850,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var item = member_dtype_bytes(dtype)
             var kind = CAST_KIND_FLOAT
             if integers:
-                kind = CAST_KIND_UNSIGNED if dtype == MEMBER_BOOL else fn_cast_kind(dtype)
+                # (lane w910a) a bfloat16 or float16 answer is its 16 bits, read as given: never sign-extended, never
+                # taken for a float's value
+                kind = (CAST_KIND_UNSIGNED if (dtype == MEMBER_BOOL or dtype == MEMBER_BF16 or dtype == MEMBER_F16)
+                        else fn_cast_kind(dtype))
             else:
                 item = 4 if form == FN_T_FLOAT else 8
             t = self.tape.lazy_leaf(self.ex, source, kind, item, integers, shape, resident)
