@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
---- a/autograd/function_rules_metrics.mojo
-+++ b/autograd/function_rules_metrics.mojo
-@@ -575,3 +575,3 @@
-                 others = r.backward.sub(others, moved)
--            var apart = r.backward.sub(r.backward.mul(left, others), own)
-+            var apart = r.backward.sub(others, own)  # SABOTAGE w918-score-left (lane w918): the constant's terms without the factor 1 - S
-             dy = r.backward.mul(weight, apart)

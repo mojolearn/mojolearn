@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
---- a/autograd/function_rules_metrics.mojo
-+++ b/autograd/function_rules_metrics.mojo
-@@ -1468,3 +1468,3 @@
-     distance, which is constant."""
--    var both = p.add(g, p.transpose(g))
-+    var both = p.add(g, g)  # SABOTAGE w918-self-once (lane w918): G + G for G + G'
-     if diagonal:

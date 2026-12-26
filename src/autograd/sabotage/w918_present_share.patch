@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
---- a/autograd/function_rules_metrics.mojo
-+++ b/autograd/function_rules_metrics.mojo
-@@ -1213,3 +1213,3 @@
-     var d = r.backward.dim(v[0], 1)
--    k = r.backward.div(r.backward.scale(k, Float32(d)), _safe(r.backward, number))
-+    k = r.backward.div(r.backward.scale(k, Float32(d // d)), _safe(r.backward, number))  # SABOTAGE w918-present-share (lane w918): over the coordinates present, without the number of all
-     for side in range(1 if s.same else 2):  # small-loop(the two sides)
