@@ -1,0 +1,13 @@
+diff --git a/ensemble/meta_admit_pipeline.mojo b/ensemble/meta_admit_pipeline.mojo
+--- a/ensemble/meta_admit_pipeline.mojo
++++ b/ensemble/meta_admit_pipeline.mojo
+@@ -127,7 +127,8 @@
+             continue
+         # keep (lane w931a): scikit-learn's Pipeline fits its steps, not clones of them (no `memory`), so a
+         # SelectFromModel(prefit=True) step and a cv='prefit' one use the fitted estimators they were given
+-        _clone(h, made, True)
++        # SABOTAGE w931a-pipeline-step-cloned: a clone of the step, without what it was given (host code of both columns)
++        _clone(h, made, False)
+         words.append(Float64(len(made) - 1))
+     # the final step's class decides the kind (Pipeline._estimator_type is its last step's)
+     var final_at = Int(words[count])  # the last step's word

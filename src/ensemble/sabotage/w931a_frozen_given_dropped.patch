@@ -1,0 +1,13 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -2324,7 +2324,8 @@
+         return
+     var given = MetaGiven()
+     if form == META_ADOPTS_FROZEN:
+-        if not src[].fitted or len(src[].states) != 1 or src[].states[0] == 0:
++        # SABOTAGE w931a-frozen-given-dropped: a nested FrozenEstimator is given nothing (host code of both columns)
++        if src[].fitted or len(src[].states) != 1 or src[].states[0] == 0:
+             return  # its fit raises that it is not fitted
+         if len(labels) > 0:
+             given.labels.append(labels.copy())

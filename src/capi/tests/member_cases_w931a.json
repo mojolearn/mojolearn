@@ -1,0 +1,39 @@
+{
+ "source": "lane w931a (2026-12-26), the audit of lane w931's prefit forms: the clone of a FrozenEstimator, and of an estimator over one, keeps its fit (scikit-learn 1.9.1 frozen/_frozen.py `__sklearn_clone__` answers the same object); a prefit selector read from a model file makes its mask under the threshold it has now. The answers are lines through given points, by hand.",
+ "cases": [
+  {"name": "w931a_frozen_clone_keeps_the_fit",
+   "fixture": "FrozenEstimator of the line 2 x + 1 fitted on x = 0, 1, 2; its clone predicts 1, 3, 5 with no fit",
+   "calls": [
+     {"make": {"estimator": "LinearRegression", "construct": []}, "as": "$lr"},
+     {"method": "fit", "on": "$lr", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 3.0, 5.0]}]},
+     {"make": {"estimator": "FrozenEstimator", "construct": [{"param": "estimator", "ref": "$lr"}]}, "as": "$f"},
+     {"clone": true, "on": "$f", "as": "$c"},
+     {"method": "predict", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}], "expect": [{"values": [1.0, 3.0, 5.0], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w931a_clone_of_a_voting_over_a_frozen",
+   "fixture": "VotingRegressor([('f', FrozenEstimator(the line 2 x + 1, fitted))]) cloned before any fit; the clone fitted on x = 0, 1 with y = 0, 0 leaves the frozen line alone, so it predicts 1, 3, 5",
+   "calls": [
+     {"make": {"estimator": "LinearRegression", "construct": []}, "as": "$lr"},
+     {"method": "fit", "on": "$lr", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 3.0, 5.0]}]},
+     {"make": {"estimator": "FrozenEstimator", "construct": [{"param": "estimator", "ref": "$lr"}]}, "as": "$f"},
+     {"make": {"estimator": "VotingRegressor", "construct": [{"param": "estimators", "refs": ["$f"], "names": ["f"]}]}, "as": "$v"},
+     {"clone": true, "on": "$v", "as": "$c"},
+     {"method": "fit", "on": "$c", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 0.0]}]},
+     {"method": "predict", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}], "expect": [{"values": [1.0, 3.0, 5.0], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w931a_loaded_prefit_selector_reads_its_threshold",
+   "fixture": "SelectFromModel(LinearRegression fitted on y = 3 a + b, prefit=True) saved and loaded: the importances 3 and 1 have the mean 2, so column a is kept (5, 8); threshold set to 0.5 on the loaded one keeps both columns, before a fit and after one",
+   "calls": [
+     {"make": {"estimator": "LinearRegression", "construct": []}, "as": "$lr"},
+     {"method": "fit", "on": "$lr", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 3.0, 1.0, 4.0]}]},
+     {"make": {"estimator": "SelectFromModel", "construct": [{"param": "estimator", "ref": "$lr"}, {"param": "prefit", "kind": "bool", "value": true}]}, "as": "$s"},
+     {"save": true, "on": "$s", "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+     {"load": "$blob", "estimator": "SelectFromModel", "as": "$l"},
+     {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [5.0, 7.0, 8.0, 9.0]}], "expect": [{"values": [5.0, 8.0], "tolerance": 0}]},
+     {"set_params": [{"key": "threshold", "kind": "float", "number": 0.5}], "on": "$l"},
+     {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [5.0, 7.0, 8.0, 9.0]}], "expect": [{"values": [5.0, 7.0, 8.0, 9.0], "tolerance": 0}]},
+     {"method": "fit", "on": "$l", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 3.0, 4.0]}]},
+     {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [5.0, 7.0, 8.0, 9.0]}], "expect": [{"values": [5.0, 7.0, 8.0, 9.0], "tolerance": 0}]}
+   ]}
+ ]
+}
