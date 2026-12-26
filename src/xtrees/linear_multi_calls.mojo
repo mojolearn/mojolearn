@@ -9,7 +9,6 @@ from glm.linear_entry_table import LinearEntryKey
 from glm.linear_entry_table_multi import (
     ridge_multi_table_entry, RIDGE_MULTI_ABI, RM_OP_COUNT, RM_COL_SUMS, RM_MEANS_FINISH, RM_CENTER, RM_FIT,
     RM_FIT_SLOT, RM_PREDICT_SLOT,
-    RM_PREDICT,
 )
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
 
@@ -71,13 +70,6 @@ def rm_fit(key: EntryRef, x: Int, y: Int, coef: Int, ymean: Int, n: Int, d: Int,
     _ = ridge_multi_call(key, RM_FIT, addrs, ints, floats)
 
 
-def rm_predict(key: EntryRef, x: Int, coef: Int, icpt: Int, dst: Int, n: Int, d: Int, m: Int) raises:
-    var addrs: List[Int] = [x, coef, icpt, dst]
-    var ints: List[Int] = [n, d, m]
-    var floats = List[Float64]()
-    _ = ridge_multi_call(key, RM_PREDICT, addrs, ints, floats)
-
-
 def rm_fit_slot(key: EntryRef, slot: Int, y: Int, coef: Int, ymean: Int, n: Int, d: Int, m: Int, alpha: Float64,
                 intercept: Bool, sums: Int, means64: Int, xmean: Int, icpt: Int) raises:
     """THE FOLD FROM THE STORE (lane vdf-meta5): `ridge_multi_fit_run`'s four
@@ -92,7 +84,7 @@ def rm_fit_slot(key: EntryRef, slot: Int, y: Int, coef: Int, ymean: Int, n: Int,
 
 
 def rm_predict_slot(key: EntryRef, slot: Int, coef: Int, icpt: Int, dst: Int, n: Int, d: Int, m: Int) raises:
-    """`rm_predict` over the image's resident store slot `slot` (n x d)."""
+    """dst (n x m, row-major) = X coef^T + icpt, X the image's resident store slot `slot` (n x d)."""
     var addrs: List[Int] = [coef, icpt, dst]
     var ints: List[Int] = [slot, n, d, m]
     var floats = List[Float64]()
