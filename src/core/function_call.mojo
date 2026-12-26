@@ -116,7 +116,13 @@ from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT, CAST_KIND_UNSIGNED, 
 from core.host_finite_scan import host_all_finite_f32_strided, host_all_finite_f64
 from core.text_values import text_longest_value, text_extent  # lane caps2-core: a TEXT list item, sized once
 from core.device_route import DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL
-from core.member_route_rule import member_route_device_refusal, MEMBER_ROUTE_MODE, MEMBER_ROUTE_F64_OPEN
+from core.member_route_rule import (
+    member_route_device_refusal, MEMBER_ROUTE_MODE, MEMBER_ROUTE_F64_OPEN, MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR,
+)
+# lane w906: the finite rule of an array lent on the device, asked of the device store (`_lent_finite`)
+from core.prep_entry_table import xp_transport_call
+from core.store_entry_table import xp_store_ref
+from core.transport_abi import XP_DEV_FINITE, XP_DEV_FREE, XP_DEV_LENT
 from core.device_array_rule import (  # lane w701a: `_device_views`
     device_array_check, device_array_written, device_array_layout, DEVICE_ARRAY_OWN,
 )
@@ -1946,8 +1952,11 @@ struct _Held(Movable):
     # spec's unchanged_slot, and (lane w682a; lane w682c: any in-place array, read-then-written too) the caller's rows
     # and columns when it was given column-major, else 0 0)
     var back: List[Int]
+    # lane w906: an array the entry reads lies on the device ("device_read"); set on the way only such an array takes
+    var lent: Bool
 
     def __init__(out self, n: Int):
+        self.lent = False
         self.address = List[Int](length=n, fill=0)
         self.dtype = List[Int](length=n, fill=-1)
         self.given = List[Int](length=n, fill=-1)
@@ -2036,6 +2045,36 @@ def _arrays_from_base(plan: FunctionPlan, view_of: List[Int], arrays: List[Funct
         held.buffers.append(buffer^)
 
 
+def _lent_finite(plan: FunctionPlan, name: String, v: FunctionView) raises -> Bool:
+    """Whether every element of `v`, a device array lent to the function's array `name` whose schema has a finite rule, is
+    finite: the host scan's question, asked where the words lie (lane w906, for lane w890's functions). The device store
+    answers it (core/transport_abi.mojo XP_DEV_LENT, XP_DEV_FINITE: the slot and the test a hand-off X takes,
+    core/member_device_io.mojo), so this file launches no kernel: one device copy, one status word home, on the queue
+    that wrote the words. Reached by such an array only."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var code = v.dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)
+        if code != MEMBER_F32 and code != MEMBER_C64:
+            raise Error("TypeError: mojolearn core C API: " + plan.layout.name + "(): " + name + " on a device is tested "
+                + "for a value that is not finite as float32 or complex64, not " + _dtype_name(code)
+                + "; give a host array")
+        var words = v.count() * (2 if code == MEMBER_C64 else 1)
+        var store = xp_store_ref(MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
+        var hold = DeviceWorkHold(plan.work)
+        var slot = xp_transport_call(store, XP_DEV_LENT, List[Int](), [v.data, words])
+        var finite = False
+        try:
+            finite = xp_transport_call(store, XP_DEV_FINITE, List[Int](), [slot, words]) != 0
+        except error:
+            _ = xp_transport_call(store, XP_DEV_FREE, List[Int](), [slot])
+            hold.give()  # (held up to here: AGENTS.md part 6)
+            raise error^
+        _ = xp_transport_call(store, XP_DEV_FREE, List[Int](), [slot])
+        hold.give()
+        return finite
+
+
 def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) raises -> Tuple[Int, Int]:
     """ONE array (spec `i`) as the entry reads it: (address, dtype). Borrowed when the entry takes the caller's dtype
     and layout, else cast or copied ONCE into a buffer appended to `buffers`; the finite verdict when the schema asks.
@@ -2046,6 +2085,10 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
         # lane w701a: a device tensor the entry writes in place (`_device_views` admitted it): lent untouched, its dtype
         # word's device bit telling the entry (one test for both bits: every other array pays what it paid)
         if (v.dtype & _FUNCTION_LAYOUT_DEVICE) != 0:
+            if spec.device_read != 0:
+                held.lent = True
+            if spec.finite_text.byte_length() > 0 and v.count() > 0 and not _lent_finite(plan, spec.name, v):
+                raise Error(_fill(spec.finite_text, lay.name, spec.name))
             return (v.data, v.dtype)
         # audit-p3-f2a S-CSR / audit-p3-f7 F0-1: ONE mojolearn_sparse descriptor at the view's address, lent untouched
         # with its dtype word (the bit tells the entry); refused for an array that takes no sparse form
@@ -3520,6 +3563,36 @@ def _held_write_back(lay: FunctionLayout, held: _Held, words: List[Float64], arr
                 _ = nan_canon_words(arrays[view_of[a]].data, arrays[view_of[a]].dtype, arrays[view_of[a]].count())
 
 
+@always_inline
+def _answered_there(lay: FunctionLayout, o: FunctionOutputSpec, dst: Int) -> Bool:
+    """THE DEVICE ANSWER OF A KIND "array" OUTPUT (lane w906, for lane w890's functions): given an array on the device, an
+    entry that mints its RESULT ("entry_result") is packed address 0 for such an output the caller gave no dst (`dst` -1),
+    and answers it as a device field of the output's name (core/device_lent.mojo `LentAnswers`), as an "entry" output
+    is. With host arrays, or a dst, it is given a host address and writes there. Asked by a call that was lent an array
+    only."""
+    return lay.entry_result and dst < 0 and o.kind == FUNCTION_OUTPUT_ARRAY and not o.hidden
+
+
+def _answers_given(plan: FunctionPlan, dst_of: List[Int], words: List[Float64], word: Int) raises:
+    """Every output `_answered_there` left to the entry is a field of the RESULT it minted (`word`; 0: none): an entry that
+    gave none is a defect named here, never an answer that is missing without a word. A call that was lent an array only."""
+    ref lay = plan.layout
+    for i in range(len(lay.outputs)):  # small-loop(the function's outputs)
+        ref o = lay.outputs[i]
+        if (o.from_result or o.by_entry or o.per_item >= 0 or not _answered_there(lay, o, dst_of[i])
+                or not function_output_active(plan, i, words)):
+            continue
+        var found = False
+        if word != 0:
+            var minted = result_at(word)
+            for q in range(len(minted[].arrays)):  # small-loop(the entry RESULT's fields)
+                found = found or minted[].arrays[q].name == o.name
+        if not found:
+            result_release(word)
+            raise Error("RuntimeError: mojolearn core: " + lay.path + " was given an array on the device and answered no '"
+                + o.name + "' there")
+
+
 def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int,
                present: Int, base: Int) raises -> Int:
@@ -3855,6 +3928,8 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                      or ((shape[0] <= 1 or shape[1] <= 1) and (dsts[k].rows <= 1 or dsts[k].cols <= 1))))
             if direct:
                 address = dsts[k].data  # the entry writes the caller's dst itself: no buffer, no copy
+            elif held.lent and _answered_there(lay, o, k):
+                pass  # (address 0: the entry keeps this output on the device, a field of its own RESULT)
             else:
                 buffer_of[i] = len(buffers)
                 buffers.append(List[UInt8](unsafe_uninit_length=max(capacity * result_item_bytes(odt), 8)))
@@ -3990,6 +4065,8 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     for b in range(len(item_buffers)):  # small-loop(the lists' per-item buffers, once per call)
         if item_used_table[b] >= 0:
             item_used[b] = Int(tables[item_used_table[b]][item_used_word[b]])
+    if held.lent and lay.entry_result:
+        _answers_given(plan, dst_of, packed.words, word)
     # every address above is a word, not an owner: the buffers are named again past the call
     _ = addresses
     _ = len(held.buffers)
