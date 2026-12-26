@@ -2245,6 +2245,19 @@ def generated_values(rule, shape, k, where):
             elif rule == "superdiag":
                 # lane w649: k on the first superdiagonal of the (rows, cols) matrix, 0 elsewhere
                 x = float(k) if j == i + 1 else 0.0
+            elif rule == "flat":
+                # lane w942: the hash grid whose last column is 0: every covariance of its rows has one exact null
+                # direction (its last row and column are 0), and the others stay apart
+                x = 0.0 if j == cols - 1 else h
+            elif rule == "loading":
+                # lane w942: 2 m rows of m columns: 16 + j / 4 at column j of row j over an eighth of the hash grid,
+                # then the same m rows with their signs turned (so every column's mean is 0). X^T X / 2 m is near a
+                # diagonal matrix of separated values, 4 to 16 at m = 64: each factor loads mostly on one column, and
+                # a rotation of its loadings settles in a few steps
+                r = i % cols
+                x = (16.0 + j / 4.0 if r == j else 0.0) + _hash_unit(r, j) / 8.0
+                if i >= cols:
+                    x = -x
             else:
                 raise TableError("%s: no generated-array rule %r" % (where, rule))
             out.append(x)
