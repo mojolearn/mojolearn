@@ -2820,3 +2820,7 @@ checks/native_tests/verify_commands_check.mojo	core/sabotage/w933_where_it_ran_h
 # prediction of a session's tensor downloads nothing on NVIDIA and AMD (on Metal, which is lent nothing, X once: the arm
 # changes nothing there). session_member_device_check test_lent_on_the_device FAILS (REFUSED)
 tests/native/session_member_device_check.mojo	core/sabotage/w927_lent_x_refused.patch	# column: gpu
+# coverage-native-w845-lanczos-max-iter: the arm of the same name in coverage_sabotage.tsv, on LocallyLinearEmbedding:
+# x_decomp/lanczos_step.mojo lz_top_cap reads no max_iter, so the iteration goes on to convergence: the first round and
+# the three fits that are to be refused within max_iter=1 are served
+checks/native_tests/lle_lanczos_check.mojo	x_decomp/sabotage/w845_lanczos_max_iter.patch

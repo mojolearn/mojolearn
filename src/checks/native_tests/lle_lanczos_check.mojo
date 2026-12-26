@@ -14,21 +14,29 @@ stage is a test of its own here, so one run says which one is wrong, with its nu
                                    ten) one round is served at, which is the size of the round's residual, and 1 / the
                                    sum of the kept eigenvalues, the Ritz value
     test_fit_refuses               `lle_fit_run` whole, as the member calls it, on the dense rows
+    test_member_fit_on_dense_rows_refuses, test_member_fit_on_csr_rows_refuses (lane w937a)
+                                   the estimator made by name, its settings packed, fitted through the core's fit on the
+                                   dense rows and on the CSR descriptor; a served fit says how many of the words it kept
+                                   are not the rows'
 
-All four green: the fit's body is right on dense rows, and what is wrong lies between the C call and
-decomposition/xdecomp_member.mojo `_fit_lle`.
+The first four green and the dense member's fit served: the settings (eigen_solver, max_iter, tol) do not reach
+decomposition/xdecomp_member.mojo `_fit_lle`. Only the CSR one served: the sparse X loses its values on the way (its
+line says how many). All six green: what is wrong lies in the C entry or in the verify's own reading of the test.
 
 THE ROWS: the origin and x_i = e_(i-1) + e_i / 2, i = 1 .. 60. By hand (the verify test's note): the inverse the
 iteration runs on has eigenvalues near 25 (1 - 4 t^2), t = k pi / 61, 3 percent apart at the top. The Ritz value of any
 round is at most the greatest of them, below 25.1, and the residual of 20 steps is of order 1e-3 of it or more.
 
 FAIL-PROOF: `lz_top_cap` (x_decomp/lanczos_step.mojo) answering the most basis vectors whatever max_iter fails
-test_first_round_refuses and test_fit_refuses. SERIAL: four small fits of 61 rows, milliseconds together."""
+test_first_round_refuses and the three fits. SERIAL: six small fits of 61 rows, milliseconds together."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from checks.numerics import GLOBAL_NUMERIC_MODE
+from checks.native_tests.parity_b_common import Kw, pb_new, pb_free, pb_attr, _fit_call_at
 from core.c_array_block import C_SPARSE_CSR, c_sparse_words
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
+from core.member_abi import MemberMatrix, MEMBER_OP_FIT
+from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.sparse_admit import sparse_densify, sparse_desc_read
 from x_decomp.descriptor_host import x_decomp_host_v1
@@ -38,6 +46,7 @@ from x_decomp.mani_kit_run import MImage, MRun
 
 comptime _N = 61
 comptime _REFUSED = "did not converge"
+comptime _FIT_REFUSED = "did not converge for 1 components of 61 samples within max_iter=1"
 
 
 def _dense_rows() -> List[Float32]:
@@ -63,26 +72,34 @@ def _factor(mut run: MRun, k: Int, x: List[Float32], mut weights: Int, mut neigh
     return run.graph_lle_iw(k, neighbors, weights, _N)
 
 
+struct _Csr(Movable):
+    """The rows as the verify test gives them: float32 values, int32 indices and row pointers, and their descriptor."""
+    var data: List[Float32]
+    var indices: List[Int32]
+    var starts: List[Int32]
+    var words: List[Int64]
+
+    def __init__(out self):
+        self.data = List[Float32]()
+        self.indices = List[Int32]()
+        self.starts = [Int32(0), Int32(0)]  # (the origin stores nothing)
+        for i in range(1, _N):  # small-loop(the test's rows)
+            self.data.append(Float32(1.0))
+            self.data.append(Float32(0.5))
+            self.indices.append(Int32(i - 1))
+            self.indices.append(Int32(i))
+            self.starts.append(Int32(2 * i))
+        self.words = c_sparse_words(C_SPARSE_CSR, _N, _N, len(self.data), Int(self.data.unsafe_ptr()), MEMBER_F32,
+                                    Int(self.indices.unsafe_ptr()), MEMBER_I32, Int(self.starts.unsafe_ptr()), MEMBER_I32)
+
+
 def test_csr_is_the_dense_rows() raises:
     var x = _dense_rows()
-    var data = List[Float32]()
-    var indices = List[Int32]()
-    var starts: List[Int32] = [Int32(0), Int32(0)]  # (the origin stores nothing)
-    for i in range(1, _N):  # small-loop(the test's rows)
-        data.append(Float32(1.0))
-        data.append(Float32(0.5))
-        indices.append(Int32(i - 1))
-        indices.append(Int32(i))
-        starts.append(Int32(2 * i))
-    var words = c_sparse_words(C_SPARSE_CSR, _N, _N, len(data), Int(data.unsafe_ptr()), MEMBER_F32,
-                               Int(indices.unsafe_ptr()), MEMBER_I32, Int(starts.unsafe_ptr()), MEMBER_I32)
-    var desc = sparse_desc_read(Int(words.unsafe_ptr()), _N, _N, String("LocallyLinearEmbedding"))
+    var csr = _Csr()
+    var desc = sparse_desc_read(Int(csr.words.unsafe_ptr()), _N, _N, String("LocallyLinearEmbedding"))
     var held = List[Float32]()
     var view = sparse_densify(desc, String("LocallyLinearEmbedding"), held)
-    _ = len(words)
-    _ = len(data)  # read through their addresses above (AGENTS.md part 6)
-    _ = len(indices)
-    _ = len(starts)
+    _ = len(csr.words) + len(csr.data) + len(csr.indices) + len(csr.starts)  # read by address above (AGENTS.md part 6)
     require(view.rows == _N and view.cols == _N and len(held) == _N * _N, "the dense copy has another shape")
     for t in range(_N * _N):  # small-loop(the test's words)
         require(held[t] == x[t], "the dense copy holds " + String(held[t]) + " at word " + String(t) + ", the rows "
@@ -171,8 +188,54 @@ def test_fit_refuses() raises:
         _ = len(x)
     finally:
         run.close()
-    require(words.find("did not converge for 1 components of 61 samples within max_iter=1") >= 0,
+    require(words.find(_FIT_REFUSED) >= 0,
             "tol=0, max_iter=1 on the dense rows: " + (words if words.byte_length() > 0 else String("served")))
+
+
+def _member_fit(name: String, dense: Bool) raises:
+    """The estimator made by name with the verify test's settings and fitted through core/member_state_ops.mojo
+    `member_state_fit`, on the dense rows or on their CSR descriptor (int32 indices and pointers, as the test gives them):
+    refused in the solver's words. A served fit says how many words of its kept rows (`fit_X_`) are not the caller's."""
+    var x = _dense_rows()
+    var csr = _Csr()
+    var kw = Kw()
+    kw.put_int(String("n_neighbors"), 3)
+    kw.put_int(String("n_components"), 1)
+    kw.put_text(String("eigen_solver"), String("arpack"))
+    kw.put_int(String("max_iter"), 1)
+    kw.put_float(String("tol"), 0.0)
+    var state = pb_new(String("LocallyLinearEmbedding"), kw)
+    try:
+        var at = Int(x.unsafe_ptr()) if dense else Int(csr.words.unsafe_ptr())
+        var said = String("")
+        try:
+            _fit_call_at(state, at, MEMBER_F32 if dense else MEMBER_LAYOUT_SPARSE, _N, _N, MemberMatrix(), 0,
+                         MemberMatrix(), MEMBER_OP_FIT, Kw())
+        except error:
+            said = String(error)
+        _ = len(csr.words) + len(csr.data) + len(csr.indices) + len(csr.starts)  # read by the fit (AGENTS.md part 6)
+        if said.byte_length() == 0:
+            var kept = pb_attr(state, String("fit_X_"))
+            var other = 0
+            for t in range(len(kept)):  # small-loop(the test's words)
+                if t >= len(x) or kept[t] != Float64(x[t]):
+                    other += 1
+            var error_ = pb_attr(state, String("reconstruction_error_"))
+            said = ("served: " + String(other) + " of the " + String(len(kept)) + " words the fit kept are not the rows', "
+                    + "reconstruction error " + String(error_[0]))
+        _ = len(x)
+        print("lle_lanczos_check:", name + ":", said)
+        require(said.find(_FIT_REFUSED) >= 0, name + ": " + said)
+    finally:
+        pb_free(state)
+
+
+def test_member_fit_on_dense_rows_refuses() raises:
+    _member_fit(String("the estimator's fit on the dense rows"), True)
+
+
+def test_member_fit_on_csr_rows_refuses() raises:
+    _member_fit(String("the estimator's fit on the CSR rows"), False)
 
 
 def main() raises:
