@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -2514,3 +2514,3 @@
+             if call.at("right") < 0:
+-                total = p.add(total, p.pad(p.sum(made[6], [0]), 0, n - 1, 0))
++                total = p.add(total, p.pad(p.sum(made[5], [0]), 0, n - 1, 0))  # SABOTAGE w919-outside-lost (lane w919): the last sample gets what lies before the first
+         r.give(i, p.reshape(total, call.in_shapes[i].dims()))

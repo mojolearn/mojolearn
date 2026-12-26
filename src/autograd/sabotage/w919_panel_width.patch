@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -856,3 +856,3 @@
+         var text = String("Q=where(eq(e,0),0,d/e);I=where(eq(d,0),0,e/d);P=where(eq(d*e,0),0,(d+e)/(d*e));")
+-        text += "G*(d+e)/6*(a*(2-I)+b*(d+e)*P+c*(2-Q))"
++        text += "G*(d+e)/6*(a*(2-Q)+b*(d+e)*P+c*(2-I))"  # SABOTAGE w919-panel-width (lane w919): the two quotients change places
+         _panel(p, text, [String("a"), String("b"), String("c")], [0, 1, 2], String("d"), String("e"), first, second, 0, 1,

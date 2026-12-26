@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -1129,3 +1129,3 @@
+     var size = p.sum(p.mul(q, q), [1])
+-    return p.scale(p.div(total, size), Float32(-2))
++    return p.scale(p.div(total, size), Float32(2))  # SABOTAGE w919-turn-sign (lane w919): the quaternion's gradient has the opposite sign
+

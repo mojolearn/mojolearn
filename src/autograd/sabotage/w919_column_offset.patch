@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -2699,3 +2699,3 @@
+             if both and q != j and (call.array_keys[q] == "y" or call.array_keys[q] == "dydx"):
+-                arrays[q] = p.full(shape, Float32(0))
++                arrays[q] = p.full(shape, Float32(1))  # SABOTAGE w919-column-offset (lane w919): the other linear argument is 1 while the columns are taken
+         var table: Int

@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -2274,3 +2274,3 @@
+             slope = p.div(slope, p.reshape(y, [1, groups])) if root else p.scale(slope, Float32(2))
+-        slope = p.div(slope, count)
++        slope = p.mul(slope, count)  # SABOTAGE w919-label-count (lane w919): times the elements' number, not over it
+     var total = p.sum(p.mul(slope, g), [1])

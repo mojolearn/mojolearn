@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -1511,3 +1511,3 @@
+         elif k == 1:
+-            text += "F=G/((N+Lh)*c);-F*p&F*q&0*F"
++            text += "F=G/((M+Lh)*c);-F*p&F*q&0*F"  # SABOTAGE w919-frame-radius (lane w919): the meridian's radius for the parallel's
+         else:

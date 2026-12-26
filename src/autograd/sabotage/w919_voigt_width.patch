@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -1058,3 +1058,3 @@
+     text += "G*where(Z,-x*R/(S*S),where(N,J*E,A))&G*where(Z,R*(x*x/(S*S)-1)/S,where(N,K*(-2*U-2*(a*E-b*F)),C))"
+-    text += "&G*where(N,-J*F,B)"
++    text += "&G*where(N,J*F,B)"  # SABOTAGE w919-voigt-width (lane w919): gamma's derivative has the opposite sign
+     var made = _formula(p, text, names, values, List[String]())
