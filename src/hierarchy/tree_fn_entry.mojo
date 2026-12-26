@@ -11,15 +11,21 @@ mojolearn.hierarchy.trees.v1, routed by hierarchy/function_rows_hierarchy.mojo, 
              rank and 7 .. 14 the extents of an array of any rank; 15 depth / i / throw / p; 16 criterion / warning /
              truncate_mode; 17 metric; 18 method / count_sort; 19 distance_sort; 20 the bytes of text 4; 21
              color_threshold's form (1 a number); 22 show_leaf_counts; 23 get_leaves; 24 the labels' count, 25 their bytes;
-             26 to_tree's rd
+             26 to_tree's rd; the dtype words of arrays read where they lie: 27 X's, T1's or the tested matrix's, 28 T's,
+             T2's or Y's, 29 R's
   floats     0 t / color_threshold
   result     the RESULT handle this entry mints ("entry_result")
+
+AN ARRAY LENT ON THE DEVICE (lane w924; x_cluster/lent_slots.mojo, hierarchy/row_steps.mojo `RowNumbers`): X, R, T, T1, T2
+and the matrix of the two structure tests are read where they lie, fclusterdata's T and the three subtree maxima answered
+there. Y of `correspond` is asked for its length alone. A linkage matrix (float64) is a host array: its admission reads each
+row after the rows before it.
 
 CARE: once per call: each array read once into host words, one body, its answer copied once. State: none."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.hostptr import read_f32, read_i32
+from core.device_write import on_device
 from core.result_array import result_notices_append
 from core.result_store import ResultArray, result_mint
 from core.result_words import result_words
@@ -27,14 +33,15 @@ from core.fn_entry_kit import fn_numbers, fn_text, field_text, field_i64, FN_U8
 from core.fn_words import fn_word_int
 from x_cluster.ops import ClusterOps
 from x_cluster.host.host_ops import HostOps
-from x_cluster.device_ops import DeviceOps
+from x_cluster.device_ops import DeviceOps, x_cluster_fn_ctx
+from x_cluster.lent_slots import ClusterAnswers, GivenWords
 from x_cluster.bodies import link_squared
 from x_cluster.tree_bodies import TREE_WALK_MAX
 from hierarchy.linkage_fn import (
-    linkage_run, linkage_admit, fcluster_run, inconsistency_admit, observed_distances, condensed_count, leaders_run,
+    linkage_given, linkage_run, linkage_admit, fcluster_run, inconsistency_admit, observed_distances, condensed_count, leaders_run,
     sizes_and_leaves_run, LinkageTree, LINKAGE_METRIC_EUCLIDEAN, _tree_slots,
 )
-from hierarchy.row_steps import any_twice, isomorphic, monotonic
+from hierarchy.row_steps import RowNumbers, any_twice, isomorphic, monotonic
 from hierarchy.tree_fn import (
     linkage_faults, inconsistency_faults, from_mlab, to_mlab, led_twice,
 )
@@ -60,6 +67,10 @@ comptime TREE_FN_OPERATION_COUNT = 15
 comptime TREE_FN_ADDRESSES = 5
 comptime TREE_FN_INTS = 32
 comptime TREE_FN_FLOATS = 1
+#: the dtype words of the arrays read where they lie: array 0's; T's, T2's or Y's; R's
+comptime _Q_DTYPE = 27
+comptime _Q_SECOND_DTYPE = 28
+comptime _Q_R_DTYPE = 29
 #: The operation list a later tool reads (code, public name, the body it runs).
 comptime TREE_FN_OPERATIONS = "0 fclusterdata linkage_run;1 leaders leaders_run;2 maxdists tree_walk;3 maxinconsts tree_walk;4 maxRstat tree_walk;5 is_valid_linkage linkage_faults;6 is_valid_im inconsistency_faults;7 is_monotonic monotonic;8 is_isomorphic isomorphic;9 correspond condensed_count;10 num_obs_linkage linkage_admit;11 from_mlab_linkage from_mlab;12 to_mlab_linkage to_mlab;13 to_tree sizes_and_leaves_run;14 dendrogram dendrogram_of"
 
@@ -103,7 +114,7 @@ def _texts(address: Int, count: Int, bytes: Int) raises -> List[String]:
 def _fclusterdata[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, t: Float64, mut fields: List[ResultArray]) raises:
     """SciPy's fclusterdata: linkage of X's distances, then fcluster of it."""
     var n = q[0]
-    var x = read_f32(a[0], n * q[1])
+    var x = GivenWords(a[0], n * q[1], on_device(q[_Q_DTYPE]))
     var method = q[18]
     var metric = q[17]
     var z: List[Float64]
@@ -111,21 +122,30 @@ def _fclusterdata[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, t: Float64, mut
         # SciPy hands linkage the distances themselves, so any metric goes with every method
         if n < 2:
             raise Error("ValueError: The number of observations cannot be determined on an empty distance matrix.")
-        var y = observed_distances(x, n, q[1], metric)
-        z = linkage_run(ops, y, len(y), 0, True, method, metric, False)
+        var y = observed_distances(x.host(ops), n, q[1], metric)
+        z = linkage_run(ops, y, -1, len(y), 0, True, method, metric, False)
     else:
-        z = linkage_run(ops, x, n, q[1], False, method, metric, False)
+        var held = List[Float32]()
+        var slot = linkage_given(ops, x, False, metric, False, held)
+        z = linkage_run(ops, held, slot, n, q[1], False, method, metric, False)
     var m = n - 1
-    var r = List[Float32]()
     if a[1] != 0:
         if q[3] != 4:
             raise Error("ValueError: Inconsistency matrix 'R' must have 4 columns.")
         if q[2] != m:
             raise Error("ValueError: mojolearn fclusterdata: R has " + String(q[2]) + " rows for the " + String(m)
                         + " merges of X's " + String(n) + " observations")
-        r = read_f32(a[1], 4 * m)
+    var r = GivenWords(a[1], 4 * m if a[1] != 0 else 0, on_device(q[_Q_R_DTYPE]))
+    var monocrit = GivenWords(0, 0, False)
     var tree = linkage_admit(_narrow(z), m)
-    fields.append(result_words(String("T"), fcluster_run(ops, tree, t, q[16], q[15], r, List[Float32]())))
+    var own = List[Int32]()
+    var labels = fcluster_run(ops, tree, t, q[16], q[15], r, monocrit, own)
+    if labels < 0:
+        fields.append(result_words(String("T"), own))
+        return
+    var answers = ClusterAnswers(x.there or r.there)
+    answers.ints(ops, String("T"), labels, n, fields)
+    answers.done(ops, fields)
 
 
 def _greatest[O: ClusterOps](
@@ -135,14 +155,13 @@ def _greatest[O: ClusterOps](
     var n = tree.n
     var m = n - 1
     var name = String("MD")
-    var r = List[Float32]()
+    var r = GivenWords(a[1], 4 * q[2] if operation != TREE_FN_MAXDISTS else 0, on_device(q[_Q_R_DTYPE]))
     var column = 3
     if operation != TREE_FN_MAXDISTS:
         name = String("MI") if operation == TREE_FN_MAXINCONSTS else String("MR")
         if q[3] != 4:
             raise Error("ValueError: Inconsistency matrix 'R' must have 4 columns.")
-        r = read_f32(a[1], 4 * q[2])
-        inconsistency_admit(r, q[2])
+        inconsistency_admit(r.host(ops), q[2])
         if operation == TREE_FN_MAXRSTAT:
             column = q[15]
             if column < 0 or column > 3:
@@ -154,13 +173,11 @@ def _greatest[O: ClusterOps](
     if operation == TREE_FN_MAXDISTS:
         ops.tree_walk(TREE_WALK_MAX, s.children, s.parent, s.hgt, s.hgt, 1, 0, n, n, s.sizes, most)
     else:
-        var rs = ops.put(r)
+        var rs = r.slot(ops)
         ops.tree_walk(TREE_WALK_MAX, s.children, s.parent, s.hgt, rs, 4, column, n, n, s.sizes, most)
-    var got = ops.get(most, m)
-    var wide = List[Float64](capacity=m)
-    for t in range(m):  # small-loop(one widening per merge, once per call)
-        wide.append(Float64(got[t]))
-    fields.append(result_words(name^, wide))
+    var answers = ClusterAnswers(r.there)
+    answers.wide(ops, name^, most, [m], fields)
+    answers.done(ops, fields)
 
 
 def _structure_answer(
@@ -192,7 +209,7 @@ def _valid(operation: Int, a: _IntP, q: _IntP, mut fields: List[ResultArray], mu
         faults.append(String("Linkage must be computed on at least two observations.") if linkage
                       else what + "must have at least one row.")
     else:
-        var words = fn_numbers(a[0], 4 * q[7])
+        var words = RowNumbers(a[0], q[_Q_DTYPE], 4 * q[7])
         faults = linkage_faults(words, q[7], name) if linkage else inconsistency_faults(words, q[7], name)
     _structure_answer(String("valid"), faults^, q[15] != 0, q[16] != 0, fields, notices)
 
@@ -303,9 +320,15 @@ def _run[O: ClusterOps](
         _mlab(ops, a, q, fields)
         return
     if operation == TREE_FN_ISOMORPHIC:
+        var labels = RowNumbers(a[0], q[_Q_DTYPE], q[0])
+        var others = RowNumbers(a[1], q[_Q_SECOND_DTYPE], q[2])
+        if not labels.finite():
+            raise Error("ValueError: T1 contains non-finite values.")
+        if not others.finite():
+            raise Error("ValueError: T2 contains non-finite values.")
         if q[0] != q[2]:
             raise Error("ValueError: T1 and T2 must have the same number of elements.")
-        fields.append(_bool_field(String("isomorphic"), isomorphic(fn_numbers(a[0], q[0]), fn_numbers(a[1], q[0]))))
+        fields.append(_bool_field(String("isomorphic"), isomorphic(labels, others)))
         return
     # the rest read a linkage matrix
     var m = q[0]
@@ -317,7 +340,9 @@ def _run[O: ClusterOps](
     elif operation == TREE_FN_LEADERS:
         if q[2] != m + 1:
             raise Error("ValueError: Mismatch: len(T)!=Z.shape[0] + 1.")
-        var found = leaders_run(ops, tree, read_i32(a[1], m + 1))
+        var numbers = ops.lend_i(a[1], m + 1, on_device(q[_Q_SECOND_DTYPE]))
+        # L and M are host fields: both came home for the refusal below, which reads every number of M
+        var found = leaders_run(ops, tree, numbers)
         if any_twice(found.clusters):  # a number led twice is no flat cluster of this tree
             raise Error("ValueError: T is not a valid assignment vector. Error found when examining linkage node "
                         + String(led_twice(found.nodes, found.clusters)) + " (< 2n-1).")
@@ -355,7 +380,7 @@ def hierarchy_tree_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: In
             _run(ops, operation, a, q, t, fields, notices)
             _ = ops^
         else:
-            var ops = DeviceOps()
+            var ops = DeviceOps(x_cluster_fn_ctx())
             _run(ops, operation, a, q, t, fields, notices)
             _ = ops^
         if len(notices) > 0:

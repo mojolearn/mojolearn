@@ -13,7 +13,7 @@
       "entry_result": true,
       "dims": {"m": {"int": 0}, "d": {"int": 1}},
       "arrays": [
-        {"name": "y", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m] or [m,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "ValueError: `y` must be 1 or 2 dimensional.", "doc": "The condensed distance matrix (1-D, n (n - 1) / 2 finite non-negative distances) or the observations (2-D, n x m)."}
+        {"name": "y", "role": "x", "dtypes": ["F32"], "device_read": ["F32"], "dtype_pack": {"int": 7}, "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m] or [m,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "ValueError: `y` must be 1 or 2 dimensional.", "doc": "The condensed distance matrix (1-D, n (n - 1) / 2 finite non-negative distances) or the observations (2-D, n x m)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -37,9 +37,9 @@
       "entry_result": true,
       "dims": {"m": {"int": 0}, "w": {"int": 5}, "rw": {"int": 6}},
       "arrays": [
-        {"name": "Z", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4 (linkage's answer)."},
-        {"name": "R", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,rw]", "optional": true, "pack": {"address": 1}, "finite_text": "ValueError: Inconsistency matrix 'R' contains non-finite values.", "mismatch_text": "ValueError: mojolearn fcluster: R has {got} rows for the {expected} merges of Z", "doc": "The inconsistency matrix for criterion 'inconsistent' (inconsistent's answer); None: computed with depth."},
-        {"name": "monocrit", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m]", "optional": true, "pack": {"address": 2}, "mismatch_text": "ValueError: mojolearn fcluster: monocrit has {got} values for the {expected} merges of Z", "doc": "One value per merge for criteria 'monocrit' and 'maxclust_monocrit' (it must not decrease toward the root)."}
+        {"name": "Z", "role": "data", "dtypes": ["F32"], "device_read": ["F32"], "dtype_pack": {"int": 7}, "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4 (linkage's answer)."},
+        {"name": "R", "role": "data", "dtypes": ["F32"], "device_read": ["F32"], "dtype_pack": {"int": 1}, "cast": "F32", "cast_from": ["F64"], "shape": "[m,rw]", "optional": true, "pack": {"address": 1}, "finite_text": "ValueError: Inconsistency matrix 'R' contains non-finite values.", "mismatch_text": "ValueError: mojolearn fcluster: R has {got} rows for the {expected} merges of Z", "doc": "The inconsistency matrix for criterion 'inconsistent' (inconsistent's answer); None: computed with depth."},
+        {"name": "monocrit", "role": "data", "dtypes": ["F32"], "device_read": ["F32"], "dtype_pack": {"int": 4}, "cast": "F32", "cast_from": ["F64"], "shape": "[m]", "optional": true, "pack": {"address": 2}, "mismatch_text": "ValueError: mojolearn fcluster: monocrit has {got} values for the {expected} merges of Z", "doc": "One value per merge for criteria 'monocrit' and 'maxclust_monocrit' (it must not decrease toward the root)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -63,8 +63,8 @@
       "entry_result": true,
       "dims": {"m": {"int": 0}, "w": {"int": 5}, "p": {"int": 4}},
       "arrays": [
-        {"name": "Z", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."},
-        {"name": "Y", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[p]", "optional": true, "pack": {"address": 3}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "doc": "The condensed distances Z was built from, n (n - 1) / 2 values; None: c is not computed."}
+        {"name": "Z", "role": "data", "dtypes": ["F32"], "device_read": ["F32"], "dtype_pack": {"int": 7}, "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."},
+        {"name": "Y", "role": "data", "dtypes": ["F32"], "device_read": ["F32"], "dtype_pack": {"int": 3}, "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[p]", "optional": true, "pack": {"address": 3}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "doc": "The condensed distances Z was built from, n (n - 1) / 2 values; None: c is not computed."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -86,7 +86,7 @@
       "entry_result": true,
       "dims": {"m": {"int": 0}, "w": {"int": 5}},
       "arrays": [
-        {"name": "Z", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."}
+        {"name": "Z", "role": "data", "dtypes": ["F32"], "device_read": ["F32"], "dtype_pack": {"int": 7}, "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -107,7 +107,7 @@
       "entry_result": true,
       "dims": {"m": {"int": 0}, "w": {"int": 5}},
       "arrays": [
-        {"name": "Z", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."}
+        {"name": "Z", "role": "data", "dtypes": ["F32"], "device_read": ["F32"], "dtype_pack": {"int": 7}, "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -130,7 +130,7 @@
       "dims": {"m": {"int": 0}, "w": {"int": 5}, "r": {"int": 1}, "d": {"int": 2}},
       "arrays": [
         {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."},
-        {"name": "y", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r] or [r,d]", "rank_pack": {"int": 3}, "pack": {"address": 3}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "ValueError: `y` must be 1 or 2 dimensional.", "doc": "The condensed distances Z was built from (1-D, n (n - 1) / 2 values), or the n observations (2-D)."}
+        {"name": "y", "role": "data", "dtypes": ["F32"], "device_read": ["F32"], "dtype_pack": {"int": 7}, "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r] or [r,d]", "rank_pack": {"int": 3}, "pack": {"address": 3}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "ValueError: `y` must be 1 or 2 dimensional.", "doc": "The condensed distances Z was built from (1-D, n (n - 1) / 2 values), or the n observations (2-D)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
