@@ -1,0 +1,12 @@
+diff --git a/autograd/session_member.mojo b/autograd/session_member.mojo
+--- a/autograd/session_member.mojo
++++ b/autograd/session_member.mojo
+@@ -951,7 +951,7 @@
+     if state == 0:
+         raise Error(member_state_refusal(who, moved))
+     ref plan = s[].fnn.plans[s[].fnn.records[ri].plan]
+-    lent = part >= 0 or plan.member.kind != MEMBER_NEW or plan.n_inputs > 0
++    lent = plan.n_inputs < 0  # SABOTAGE w907a-fit-left-behind (lane w907a): a fitted estimator given to another goes by its settings, its fit left behind
+     return state
+
+

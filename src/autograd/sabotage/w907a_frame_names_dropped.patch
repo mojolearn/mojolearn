@@ -1,0 +1,12 @@
+diff --git a/autograd/session_member.mojo b/autograd/session_member.mojo
+--- a/autograd/session_member.mojo
++++ b/autograd/session_member.mojo
+@@ -1028,7 +1028,7 @@
+     of X, its columns' names as they were given."""
+     var called = _member(v, j, FN_TABLE_MARK)
+     var matrix = _member(v, j, FN_ARRAY_MARK)
+-    if is_x:
++    if is_x and matrix < 0 and _listed(v, called):  # SABOTAGE w907a-frame-names-dropped (lane w907a): what a frame of numbers, and one without names, says of its columns' names is lost
+         _copied(v, called, _next(v, called), names)
+     if matrix >= 0:
+         _copied(v, matrix, _next(v, matrix), laid)

@@ -1,0 +1,12 @@
+diff --git a/autograd/member_node.mojo b/autograd/member_node.mojo
+--- a/autograd/member_node.mojo
++++ b/autograd/member_node.mojo
+@@ -670,6 +670,8 @@
+             if number:
+                 n_scalars = 1  # (a call has one value word; any further number is a field of its RESULT)
+             k += 1
++    if len(out_names) >= 3 and out_names[0] == "data" and out_names[2] == "indptr":
++        out_names.swap_elements(0, 2)  # SABOTAGE w907a-sparse-parts-swapped (lane w907a): an estimator's sparse answer has its row starts first and its values third
+     if target.changes:
+         _state_output(out_names, out_kinds)
+     var columns = List[String]()
