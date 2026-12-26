@@ -9,7 +9,7 @@
       "kind": 0,
       "role": "transformer",
       "doc": "Feature selector that removes low-variance features.",
-      "signature": ["threshold", "device"],
+      "signature": ["threshold", "*", "device"],
       "words": 4,
       "fixed": {"0": 0.0, "2": 0.0, "3": 1.0},
       "route_words": {"2": "the identical image's family switches x_prep_idn_fam (0 on fast; bindings/member_select_route_unpack.mojo:85)", "3": "R3 work region: x_prep/x_prep_native_owner_run.mojo:16 xprep_r3(\"work\")"},
