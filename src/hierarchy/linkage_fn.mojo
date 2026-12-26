@@ -30,6 +30,7 @@ from std.memory import bitcast
 
 from checks.numerics import identical_mul64
 from x_cluster.ops import ClusterOps
+from x_cluster.lent_slots import GivenWords
 from x_cluster.agglo import agglo_tree
 from x_cluster.bodies import (
     LINK_WARD, LINK_COMPLETE, LINK_AVERAGE, LINK_SINGLE, LINK_WEIGHTED, LINK_CENTROID, LINK_MEDIAN, LINK_COUNT,
@@ -129,12 +130,25 @@ def observed_distances(y: List[Float32], n: Int, d: Int, metric: Int) raises -> 
     return got^
 
 
+def linkage_given[O: ClusterOps](
+    mut ops: O, mut given: GivenWords, condensed: Bool, metric: Int, optimal: Bool, mut held: List[Float32]
+) raises -> Int:
+    """What `linkage_run` reads of the call's `y`: its slot, or -1 and its words in `held`. The device's merge loop reads
+    the slot (the words where they lie, for an array on the device); the host's loop reads a list, and so does pdist's
+    run in the other library (spatial/seam_condensed.mojo), which a metric of its own and an optimal order need."""
+    if (condensed or (metric < LINKAGE_METRIC_NAMED and not optimal)) and ops.agglo_on_device():
+        return given.slot(ops)
+    held = given.host(ops)
+    return -1
+
+
 def linkage_run[O: ClusterOps](
-    mut ops: O, y: List[Float32], rows: Int, d: Int, condensed: Bool, method: Int, metric: Int, optimal: Bool
+    mut ops: O, y: List[Float32], y_slot: Int, rows: Int, d: Int, condensed: Bool, method: Int, metric: Int, optimal: Bool
 ) raises -> List[Float64]:
     """SciPy's `linkage(y, method, metric, optimal_ordering)`: `y` is the condensed vector (`condensed`, `rows` its
     length) or the observations (rows x d, metric one of LINKAGE_METRIC_*, a `bodies.pdist_cell` code, or
-    LINKAGE_METRIC_NAMED + PD_*, whose distances pdist's own run gives). Returns Z, (n - 1) x 4 float64 words row by
+    LINKAGE_METRIC_NAMED + PD_*, whose distances pdist's own run gives); `y_slot` (`linkage_given`) its slot when it is 0
+    or more, and `y` is not read. Returns Z, (n - 1) x 4 float64 words row by
     row: the two merged ids (lower first; `optimal`: in the order of `optimal_turned`), the height, the new cluster's
     size."""
     if method < 0 or method >= LINK_COUNT:
@@ -159,17 +173,20 @@ def linkage_run[O: ClusterOps](
         agglo_tree(ops, given, n, d, method, LINKAGE_METRIC_CONDENSED, Float32(2), List[Float32](), -1, n - 1, children,
                    dist, components)
     else:
-        agglo_tree(ops, y, n, d, method, code, Float32(2), List[Float32](), -1, n - 1, children, dist, components)
+        agglo_tree(ops, y, n, d, method, code, Float32(2), List[Float32](), -1, n - 1, children, dist, components,
+                   x_slot=y_slot)
     # SciPy sorts the merges of its MST and nearest-neighbour-chain methods (every method but centroid and median)
     var sorts = method != LINK_CENTROID and method != LINK_MEDIAN
     var z = linkage_matrix(children, dist, n, sorts)
     if optimal:
-        if condensed:
-            optimal_turned(ops, z, y, n)
-        else:
+        var ds = y_slot
+        if not condensed:
             if len(given) == 0:
                 given = observed_distances(y, n, d, metric)
-            optimal_turned(ops, z, given, n)
+            ds = ops.put(given)
+        elif ds < 0:
+            ds = ops.put(y)
+        optimal_turned(ops, z, ds, n)
     return z^
 
 
@@ -304,8 +321,8 @@ def _depth_admit(depth: Int) raises:
         raise Error("ValueError: The second argument d must be a nonnegative integer value.")
 
 
-def inconsistent_run[O: ClusterOps](mut ops: O, tree: LinkageTree, depth: Int) raises -> List[Float32]:
-    """SciPy's `inconsistent(Z, d)`: R (m x 4 float32 words): per merge the mean and standard deviation of the
+def inconsistent_run[O: ClusterOps](mut ops: O, tree: LinkageTree, depth: Int) raises -> Int:
+    """SciPy's `inconsistent(Z, d)`: the slot of R (m x 4 float32 words): per merge the mean and standard deviation of the
     heights of the merges at most d levels below it (itself included), their count, and its inconsistency
     coefficient."""
     _depth_admit(depth)
@@ -313,7 +330,7 @@ def inconsistent_run[O: ClusterOps](mut ops: O, tree: LinkageTree, depth: Int) r
     var m = tree.n - 1
     var rs = ops.zeros(4 * m)
     ops.tree_walk(TREE_WALK_STATS, s.children, s.parent, s.hgt, s.hgt, 1, 0, tree.n, depth - 1, s.sizes, rs)
-    return ops.get(rs, 4 * m)
+    return rs
 
 
 def f32_at_most(t: Float64) -> Float32:
@@ -331,10 +348,12 @@ def f32_at_most(t: Float64) -> Float32:
 
 
 def fcluster_run[O: ClusterOps](
-    mut ops: O, tree: LinkageTree, t: Float64, criterion: Int, depth: Int, r: List[Float32], monocrit: List[Float32]
-) raises -> List[Int32]:
-    """SciPy's `fcluster(Z, t, criterion, depth, R, monocrit)`: the flat cluster (1 ..) of each observation, numbered
-    in SciPy's order (its depth-first walk). `r` empty: R is computed with `depth`; `monocrit` empty: none given."""
+    mut ops: O, tree: LinkageTree, t: Float64, criterion: Int, depth: Int, mut r: GivenWords, mut monocrit: GivenWords,
+    mut own: List[Int32],
+) raises -> Int:
+    """SciPy's `fcluster(Z, t, criterion, depth, R, monocrit)`: the int slot of the flat cluster (1 ..) of each
+    observation, numbered in SciPy's order (its depth-first walk); -1 when every observation is its own cluster, whose
+    numbers are then `own`. `r` of no word: R is computed with `depth`; `monocrit` of no word: none given."""
     var n = tree.n
     var m = n - 1
     if criterion == FCLUSTER_MAXCLUST or criterion == FCLUSTER_MAXCLUST_MONOCRIT:
@@ -343,20 +362,20 @@ def fcluster_run[O: ClusterOps](
                         + "'maxclust_monocrit' and must be at least 1, got " + String(t))
         if t >= Float64(n):
             # SciPy's own first answer: every observation its own cluster
-            var own = List[Int32](capacity=n)
+            own = List[Int32](capacity=n)
             for i in range(n):  # small-loop(n labels, once per call)
                 own.append(Int32(i + 1))
-            return own^
-    if (criterion == FCLUSTER_MONOCRIT or criterion == FCLUSTER_MAXCLUST_MONOCRIT) and len(monocrit) != m:
+            return -1
+    if (criterion == FCLUSTER_MONOCRIT or criterion == FCLUSTER_MAXCLUST_MONOCRIT) and monocrit.count != m:
         raise Error("ValueError: mojolearn fcluster: criterion 'monocrit' and 'maxclust_monocrit' threshold the "
                     + "array monocrit (n - 1 values, one per merge); monocrit is None")
     var s = _tree_slots(ops, tree)
     var mc: Int
     if criterion == FCLUSTER_INCONSISTENT:
         var rs: Int
-        if len(r) == 4 * m:
-            inconsistency_admit(r, m)
-            rs = ops.put(r)
+        if r.count == 4 * m:
+            inconsistency_admit(r.host(ops), m)
+            rs = r.slot(ops)
         else:
             _depth_admit(depth)
             rs = ops.zeros(4 * m)
@@ -367,7 +386,7 @@ def fcluster_run[O: ClusterOps](
         mc = ops.zeros(m)
         ops.tree_walk(TREE_WALK_MAX, s.children, s.parent, s.hgt, s.hgt, 1, 0, n, n, s.sizes, mc)
     else:
-        mc = ops.put(monocrit)
+        mc = monocrit.slot(ops)
     var cutoff: Float32
     if criterion == FCLUSTER_MAXCLUST or criterion == FCLUSTER_MAXCLUST_MONOCRIT:
         # SciPy's `cluster_maxclust_monocrit`: the lowest of its candidate thresholds mc[i] whose flat clusters number
@@ -390,21 +409,21 @@ def fcluster_run[O: ClusterOps](
         cutoff = f32_at_most(t)
     var labels = ops.zeros_i(n)
     _ = ops.tree_flat(s.children, s.parent, s.sizes, mc, cutoff, n, labels)
-    return ops.get_i(labels, n)
+    return labels
 
 
-def leaves_list_run[O: ClusterOps](mut ops: O, tree: LinkageTree) raises -> List[Int32]:
-    """SciPy's `leaves_list(Z)`: the observations as the tree orders them left to right."""
+def leaves_list_run[O: ClusterOps](mut ops: O, tree: LinkageTree) raises -> Int:
+    """SciPy's `leaves_list(Z)`: the int slot of the observations as the tree orders them left to right."""
     var s = _tree_slots(ops, tree)
     return _leaves_of(ops, s, tree.n)
 
 
-def _leaves_of[O: ClusterOps](mut ops: O, s: _TreeSlots, n: Int) raises -> List[Int32]:
+def _leaves_of[O: ClusterOps](mut ops: O, s: _TreeSlots, n: Int) raises -> Int:
     var pos = ops.zeros_i(n)
     var start = ops.zeros_i(n - 1)
     var order = ops.zeros_i(n)
     ops.tree_order(s.children, s.parent, s.sizes, n, pos, start, order)
-    return ops.get_i(order, n)
+    return order
 
 
 def merge_sizes_run[O: ClusterOps](mut ops: O, tree: LinkageTree) raises -> List[Int32]:
@@ -414,10 +433,11 @@ def merge_sizes_run[O: ClusterOps](mut ops: O, tree: LinkageTree) raises -> List
 
 
 def sizes_and_leaves_run[O: ClusterOps](mut ops: O, tree: LinkageTree, mut sizes: List[Int32]) raises -> List[Int32]:
-    """`leaves_list_run`, and `merge_sizes_run`'s answer in `sizes`, of one tree on the column."""
+    """`leaves_list_run`'s words, and `merge_sizes_run`'s answer in `sizes`, of one tree on the column."""
     var s = _tree_slots(ops, tree)
     sizes = ops.get_i(s.sizes, tree.n - 1)
-    return _leaves_of(ops, s, tree.n)
+    var order = _leaves_of(ops, s, tree.n)
+    return ops.get_i(order, tree.n)
 
 
 struct Leaders(Movable):
@@ -430,8 +450,8 @@ struct Leaders(Movable):
         self.clusters = clusters^
 
 
-def leaders_run[O: ClusterOps](mut ops: O, tree: LinkageTree, numbers: List[Int32]) raises -> Leaders:
-    """SciPy's `leaders(Z, T)`: the nodes whose leaves carry one number of T and whose parent's do not, a merge's after
+def leaders_run[O: ClusterOps](mut ops: O, tree: LinkageTree, given: Int) raises -> Leaders:
+    """SciPy's `leaders(Z, T)`, T in the int slot `given`, only read: the nodes whose leaves carry one number of T and whose parent's do not, a merge's after
     those below it, its left child first (x_cluster/tree_bodies.mojo `tree_leader_key_cell`)."""
     var n = tree.n
     var s = _tree_slots(ops, tree)
@@ -439,7 +459,6 @@ def leaders_run[O: ClusterOps](mut ops: O, tree: LinkageTree, numbers: List[Int3
     var start = ops.zeros_i(n - 1)
     var order = ops.zeros_i(n)
     ops.tree_order(s.children, s.parent, s.sizes, n, pos, start, order)
-    var given = ops.put_i(numbers)
     var nodes = ops.zeros_i(n)
     var clusters = ops.zeros_i(n)
     var count = ops.tree_leaders(s.children, s.parent, s.sizes, start, order, given, n, nodes, clusters)
@@ -449,10 +468,10 @@ def leaders_run[O: ClusterOps](mut ops: O, tree: LinkageTree, numbers: List[Int3
 # ---------------------------------------------------------------- optimal_leaf_ordering, cut_tree (lane w780)
 
 
-def optimal_turned[O: ClusterOps](mut ops: O, mut z: List[Float64], y: List[Float32], n: Int) raises:
+def optimal_turned[O: ClusterOps](mut ops: O, mut z: List[Float64], ds: Int, n: Int) raises:
     """SciPy's `optimal_leaf_ordering(Z, y)`: the two children of some merges of `z` (m x 4) change places, so that the
-    leaves left to right (`leaves_list`) have the least sum of distances between neighbours the tree allows; `y` the
-    condensed distances. The root's children keep their places (an order and its mirror image cost the same). A tie
+    leaves left to right (`leaves_list`) have the least sum of distances between neighbours the tree allows; `ds` the
+    slot of the condensed distances, only read.The root's children keep their places (an order and its mirror image cost the same). A tie
     takes the lowest leaf position (x_cluster/tree_bodies.mojo, `olo_*`); the sums are float32."""
     var m = n - 1
     var children = List[Int32](capacity=2 * m)
@@ -476,7 +495,6 @@ def optimal_turned[O: ClusterOps](mut ops: O, mut z: List[Float64], y: List[Floa
         left = 1 if l < n else Int(sizes[l - n])
         pairs.append(left * (1 if r < n else Int(sizes[r - n])))
     var turned = ops.zeros_i(m)
-    var ds = ops.put(y)
     ops.tree_optimal(s.children, s.sizes, start, order, ds, n, left, pairs, turned)
     var flags = ops.get_i(turned, m)
     for t in range(m):  # small-loop(one compare per merge, once per call)
@@ -550,27 +568,17 @@ def cut_tree_run[O: ClusterOps](
     return got^
 
 
-struct CophenetAnswer(Movable):
-    """cophenet's answer: the condensed cophenetic distances and, with Y, the correlation."""
-    var d: List[Float32]
-    var c: Float64
-    var has_c: Bool
-
-    def __init__(out self, var d: List[Float32], c: Float64, has_c: Bool):
-        self.d = d^
-        self.c = c
-        self.has_c = has_c
-
-
-def cophenet_run[O: ClusterOps](mut ops: O, tree: LinkageTree, y: List[Float32], has_y: Bool) raises -> CophenetAnswer:
-    """SciPy's `cophenet(Z, Y=None)`: the condensed cophenetic distances (the height of the merge joining each pair)
-    and, with Y (the condensed distances Z came from), the cophenetic correlation coefficient
+def cophenet_run[O: ClusterOps](
+    mut ops: O, tree: LinkageTree, mut y: GivenWords, has_y: Bool, mut c: Float64
+) raises -> Int:
+    """SciPy's `cophenet(Z, Y=None)`: the slot of the condensed cophenetic distances (the height of the merge joining each
+    pair) and, with Y (the condensed distances Z came from), the cophenetic correlation coefficient `c`
     sum((Y - mean Y)(d - mean d)) / sqrt(sum (Y - mean Y)^2 sum (d - mean d)^2), from the five float-float folds of
     the column (`ClusterOps.sum_ff`: the same words on every column), finished in float64 with pinned products."""
     var n = tree.n
     var pairs = n * (n - 1) // 2
-    if has_y and len(y) != pairs:
-        raise Error("ValueError: mojolearn cophenet: Y has " + String(len(y)) + " distances for the "
+    if has_y and y.count != pairs:
+        raise Error("ValueError: mojolearn cophenet: Y has " + String(y.count) + " distances for the "
                     + String(pairs) + " pairs of the linkage's " + String(n) + " observations")
     var s = _tree_slots(ops, tree)
     var pos = ops.zeros_i(n)
@@ -579,9 +587,8 @@ def cophenet_run[O: ClusterOps](mut ops: O, tree: LinkageTree, y: List[Float32],
     ops.tree_order(s.children, s.parent, s.sizes, n, pos, start, order)
     var ds = ops.zeros(pairs)
     ops.tree_cophenet(s.children, s.sizes, pos, start, order, s.hgt, n, ds)
-    var c = 0.0
     if has_y:
-        var ys = ops.put(y)
+        var ys = y.slot(ops)
         var sy = ops.sum_ff(ys, -1, -1, pairs, FM_VAL)
         var sz = ops.sum_ff(ds, -1, -1, pairs, FM_VAL)
         var syy = ops.sum_ff(ys, ys, -1, pairs, FM_PROD)
@@ -592,4 +599,4 @@ def cophenet_run[O: ClusterOps](mut ops: O, tree: LinkageTree, y: List[Float32],
         var vy = syy - identical_mul64(sy, sy) / count
         var vz = szz - identical_mul64(sz, sz) / count
         c = num / sqrt(identical_mul64(vy, vz))
-    return CophenetAnswer(ops.get(ds, pairs), c, has_y)
+    return ds
