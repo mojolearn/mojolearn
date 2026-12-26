@@ -40,7 +40,9 @@ an optimizer's step, a stream's draws) TAKES IT OVER, as the class's own method 
 one to name from there on, and the older tensor is refused in words. So a chain of fit and transform costs one
 construction, one fit and one transform, no copy of a state and no second construction. The states of a graph are freed
 with its records (Session.reset, the next run of a program, the session's close); a saved state is loaded once per node
-and session and freed with the session, and a method that would change it works on a state loaded for that call.
+and session and freed with the session, and a method that would change it works on a state loaded for that call. A saved
+layer whose training forward moves what it holds (BatchNorm1d, BatchNorm2d, Dropout2d, BasicBlock) is copied for each run
+of its node, so every run of a program starts from what was saved (lane w941).
 
 AN ANSWER OF TEXTS (lane w907: feature_names_in_, get_feature_names_out, the labels of a fit on texts) is no tensor's value:
 the node answers beside it the number of its texts, the output "<name>.@texts", whose tensor stands for them
@@ -162,6 +164,9 @@ struct MemberTarget(Copyable, Movable):
     #: a network layer's method: what it has to do with the values a layer's backward reads (autograd/member_rules_nets.mojo
     #: MEMBER_NET_*; 0 for every other)
     var net: Int
+    #: a saved state whose forward moves what the layer holds (member_rules_nets.mojo `member_net_moves`): each call of its
+    #: node, so each run of a program, has a copy of its own (lane w941)
+    var moves: Bool
     #: the estimators of the session among the values: the named values', or, of a construction, the settings'
     var lent: List[MemberLent]
     #: the answer may be texts (the labels of a fit on texts, get_feature_names_out): `_texts_marked` looks for them
@@ -195,6 +200,7 @@ struct MemberTarget(Copyable, Movable):
         self.fits = False
         self.in_block = False
         self.net = 0
+        self.moves = False
         self.lent = List[MemberLent]()
         self.texts = False
         self.new_keys = List[String]()
@@ -1002,6 +1008,16 @@ def _states_named(mut held: MemberHeld) raises:
         held.answered[k].on_gpu = verify_c_state_on_gpu(held.answered[k].family, held.answered[k].state)
 
 
+def _own_copy(class_name: String, mut held: MemberHeld) raises:
+    """The state of `held` replaced by a copy that this record owns: one save and one load, as a caller makes them. A
+    refusal leaves `held` as it was."""
+    var family = held.family
+    var copy = verify_c_loaded(verify_c_saved_bytes(held.family, held.state, True), class_name, True, family)
+    held.family = family
+    held.state = copy
+    held.owned = True
+
+
 def member_call(target: MemberTarget, name: String, keys: List[String], values: List[SchemaValue], block: CArrayBlock,
                 mut scalars: List[Float64], mut held: MemberHeld) raises -> Int:
     """THE CALL of an estimator node (module note): the state made, or the method or the attribute of the state `held`
@@ -1022,13 +1038,16 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         held.family = target.family
         held.state = target.state
         held.on_gpu = target.on_gpu
+        if target.moves:
+            # lane w941: a layer whose training forward moves what it holds (a batch norm's running statistics) would move
+            # the session's one copy, and the next run of the program would start from what this one left: the run has a
+            # copy, this record's, freed with its graph. One save and one load a run, for such a layer only
+            _own_copy(target.class_name, held)
         held.shared = True
         return 0
     if target.changes and held.shared:
         # a method that changes a state never changes the session's one copy of a saved one: it runs on its own copy
-        var bytes = verify_c_saved_bytes(held.family, held.state, True)
-        held.state = verify_c_loaded(bytes, target.class_name, True, held.family)
-        held.owned = True
+        _own_copy(target.class_name, held)
         held.shared = False
         held.source = -1
     if target.kind == MEMBER_ATTRIBUTE:

@@ -932,6 +932,9 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
     # labels' reprs (`meta_plan_search_labels`).
     var cluster: EntryRef
     var label_words: List[String]
+    # Lane w941a: THE SEARCH KIND's classes of a frozen classifier among those of the fit's codes
+    # (`meta_plan_search_kept`; empty: the codes are of the fit's own classes).
+    var search_kept: List[Int]
     # Lane gs-fix-3: THE SEARCH KIND's words for an X its caller found
     # non-finite (`meta_plan_search_x_refusal`; empty: X proved finite).
     var x_refusal: String
@@ -1036,6 +1039,7 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
         self.split = MselSplitSpec()
         self.cluster = entry_ref_unresolved()
         self.label_words = List[String]()
+        self.search_kept = List[Int]()
         self.x_refusal = String("")
         self.other = MselOtherTier()
         self.seeded = List[SeedFitWords]()
@@ -1080,7 +1084,7 @@ struct MetaPlanStore(Defaultable, Movable):
 # V8 (lane w22-meta): MetaPlanSlot gained `bag_params` (THE GENERAL BAGGING ROUTE's per-member seeded words) and
 # `sources` (THE NESTED SEARCH RENEW's search handles).
 # V9 (lane w32-meta): MetaPlanSlot gained `specs` (THE NESTED CV SPLITTER's owned splitter spec handles).
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV16", 16]  # V16 (lane w931a: MetaPlanSlot.adopts and given); V15 (2026-12-24: the plan grew with the parameter audit, lanes w845 and w848); V14 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V13 (2026-12-22: SchemaValue gained the text-column view, lane w663); V12: a struct the plan slots hold changed layout with the feature-selector and array-parameter merges (2026-12-21; check_hand_numbers hashes held structs); V11: MetaPlanSlot.seed_specs, seed_streams (2026-12-16, the seed of every nested fit); V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV17", 17]  # V17 (lane w941a: MetaPlanSlot.search_kept); V16 (lane w931a: MetaPlanSlot.adopts and given); V15 (2026-12-24: the plan grew with the parameter audit, lanes w845 and w848); V14 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V13 (2026-12-22: SchemaValue gained the text-column view, lane w663); V12: a struct the plan slots hold changed layout with the feature-selector and array-parameter merges (2026-12-21; check_hand_numbers hashes held structs); V11: MetaPlanSlot.seed_specs, seed_streams (2026-12-16, the seed of every nested fit); V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -1695,6 +1699,21 @@ def meta_plan_search_labels(handle: Int, cluster: EntryRef, var label_words: Lis
         var entry = _PlanSlotPtr(unsafe_from_address=address)
         entry[].cluster = cluster
         entry[].label_words = label_words^
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_search_kept(handle: Int, kept: List[Int]) raises:
+    """UNPACK (THE SEARCH KIND's fit admission, model_selection/meta_admit_search.mojo `_frozen_labels`; lane w941a): how many
+    classes the fit's codes are of and the place of each of the frozen classifier's among them, copied into every state NEW
+    makes from the plan. Written only for a y with a class that classifier never saw (a plan is one admission's, so it
+    starts empty)."""
+    var store = _PLANS.get_or_create_ptr()
+    var address = _plan_lookup(handle)
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        _PlanSlotPtr(unsafe_from_address=address)[].search_kept = kept.copy()
     finally:
         shared_slot_unlock(lock)
 
@@ -2625,6 +2644,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # Lane mf-cluster5: the search's cluster entry and labels' reprs.
     var cluster: EntryRef
     var label_words: List[String]
+    # Lane w941a: the classes of the search's frozen classifier (`MetaPlanSlot.search_kept`), kept by a save with the scorer.
+    var search_kept: List[Int]
     # Lane gs-fix-3: the search's words for a non-finite X (empty: none).
     var x_refusal: String
     # Lane mf-r9d: the search's other numeric_mode tier (`MselOtherTier`).
@@ -2836,6 +2857,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.out_classes = List[Int]()
         self.cluster = entry_ref_unresolved()
         self.label_words = List[String]()
+        self.search_kept = List[Int]()
         self.x_refusal = String("")
         self.other = MselOtherTier()
         self.seeded = List[SeedFitWords]()
@@ -2918,7 +2940,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV31", 31, "meta", _CHUNK, _INDEX_SPAN]  # V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV32", 32, "meta", _CHUNK, _INDEX_SPAN]  # V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -3379,6 +3401,7 @@ def _new(call: _CallPtr) raises:
         slot[].split = entry[].split.copy()
         slot[].cluster = entry[].cluster
         slot[].label_words = entry[].label_words.copy()
+        slot[].search_kept = entry[].search_kept.copy()
         slot[].x_refusal = entry[].x_refusal.copy()
         slot[].other = entry[].other.copy()
         slot[].seeded = entry[].seeded.copy()  # (empty lists for a search given no RandomStream)
@@ -6552,6 +6575,16 @@ def _fit_search(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error(failure)
 
 
+def _kept_into(slot: _SlotPtr, k: Int, mut plan: MselSearchPlan):
+    """The classes of a frozen classifier of `k` classes among the more that the fit's codes and scorers are of
+    (`search_kept`, lane w941a) into the RUN's `plan`; nothing for every other search: one length test, once per fit or
+    score call."""
+    if k > 0 and len(slot[].search_kept) == k + 1:
+        plan.classes = slot[].search_kept[0]
+        for c in range(k):  # small-loop(the classifier's classes)
+            plan.kept.append(Int32(slot[].search_kept[1 + c]))
+
+
 def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     """THE SEARCH KIND's fit (`_BaseSearch.fit` over native member units):
     core/msel_search_run.mojo `msel_search_run` over the entry's candidates;
@@ -6563,6 +6596,7 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     var k = call[].classes if classifier and outputs == 1 else 0
     var plan = MselSearchPlan(slot[].base_plans.copy(), slot[].base_masks.copy(), call[].x.data, call[].x.rows,
                               call[].x.cols, call[].y.data, k, slot[].folds, slot[].glue, slot[].metric)
+    _kept_into(slot, k, plan)
     plan.y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     plan.y_cols = outputs
     # THE SEQUENCES (lane w3f5-c): X's steps go on to every candidate's
@@ -6664,7 +6698,8 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     elif slot[].split.kind != MSEL_SPEC_NONE:
         # A one-output regressor hands its targets (a stratified splitter
         # stratifies on their values, as the door's split does; lane mf-del5).
-        _split_folds(slot, call[].x.rows, call[].y.data if k > 0 else 0, k, _call_groups(call),
+        # (`plan.classes`: k, or with `plan.kept` the classes the codes are of, lane w941a)
+        _split_folds(slot, call[].x.rows, call[].y.data if k > 0 else 0, plan.classes, _call_groups(call),
                      call[].y.data if not classifier and outputs == 1 else 0,
                      slot[].fit_given if not classifier and outputs == 1 else 0, slot[].fit_given_dtype)
     if len(slot[].fold_test) > 0:
@@ -6874,8 +6909,31 @@ def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("TypeError: " + _name(slot[].kind) + ".score() missing 1 required positional argument: 'y'")
     if classifier and call[].y.dtype != MEMBER_I32:
         raise Error("member ABI: a classifier search's score takes y as int32 class codes")
+    var y = call[].y.data
+    var codes = List[Int32]()
+    if k > 0 and len(slot[].search_kept) == k + 1:
+        # lane w941a: the scorer's words are of more classes than the frozen classifier's: y's codes, which are of the
+        # classifier's, become theirs (a label it never saw stays -1). One pass over the host's cores, once per score call
+        codes = List[Int32](length=max(n, 1), fill=Int32(-1))
+        var dst = Int(codes.unsafe_ptr())
+        var held = Int(slot[].search_kept.unsafe_ptr())
+        var tasks = max(host_predict_task_count_work(n, n), 1)
+        var chunk = host_predict_chunk(n, tasks)
+
+        def recode(t: Int) {imm y, imm dst, imm held, imm k, imm n, imm chunk}:
+            var src = _I32P(unsafe_from_address=y)
+            var into = _I32P(unsafe_from_address=dst)
+            var places = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=held)
+            for i in range(t * chunk, min((t + 1) * chunk, n)):
+                var c = Int(src[i])
+                if c >= 0 and c < k:
+                    into[i] = Int32(places[1 + c])
+
+        host_parallelize(recode, tasks)
+        y = dst
     call[].value = _search_state_score(slot, slot[].plans[0], slot[].masks[0], slot[].states[0], call[].x.data, n,
-                                       call[].x.cols, call[].x.steps, call[].y.data, k, outputs)
+                                       call[].x.cols, call[].x.steps, y, k, outputs)
+    _ = len(codes)  # read through its address by the score above
     call[].out_cols = 1
 
 
@@ -6888,6 +6946,7 @@ def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int,
     unit, nothing fitted. Once per scored state."""
     var classifier = slot[].kind == META_SEARCH_CLASSIFIER
     var plan = MselSearchPlan([base.copy()], [mask], x, n, cols, y, k, 0, slot[].glue, slot[].metric)
+    _kept_into(slot, k, plan)
     plan.y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     plan.y_cols = outputs
     plan.steps = steps
@@ -6934,8 +6993,8 @@ def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int,
 
 def _scorer_pack(slot: _SlotPtr) raises -> List[Float64]:
     """EXPORT `META_BLOCK_SCORER` (lane w720) of a fitted search, or of the search that carries an RFECV's scorer: [own,
-    W, the W settings words up to the end of the scorer groups, L, then per label repr its byte count and its bytes].
-    `own` 1.0: the one scorer is the class's own score (`MselOtherTier.own_score`). Once per save."""
+    W, the W settings words up to the end of the scorer groups, L, then per label repr its byte count and its bytes, then
+    `search_kept`]. `own` 1.0: the one scorer is the class's own score (`MselOtherTier.own_score`). Once per save."""
     var count = Int(slot[].words[META_SEARCH_COUNT])
     var at = META_SEARCH_WORDS
     var sels = List[Int32]()
@@ -6953,6 +7012,8 @@ def _scorer_pack(slot: _SlotPtr) raises -> List[Float64]:
         packed.append(Float64(len(text)))
         for j in range(len(text)):  # small-loop(one repr's bytes)
             packed.append(Float64(Int(text[j])))
+    for i in range(len(slot[].search_kept)):  # small-loop(a frozen classifier's classes: lane w941a; mostly none)
+        packed.append(Float64(slot[].search_kept[i]))
     return packed^
 
 
@@ -6993,7 +7054,13 @@ def _scorer_take(slot: _SlotPtr, packed: List[Float64], device: Int) raises:
             bytes.append(UInt8(Int(packed[at + j]) & 255))
         at += size
         labels.append(String(from_utf8=Span(bytes)))
+    var kept = List[Int]()  # lane w941a: what is left is [classes, a place among them per class of a frozen classifier]
+    for i in range(at, n):  # small-loop(the classifier's classes)
+        kept.append(Int(packed[i]))
+        if kept[i - at] < 0 or (i > at and kept[i - at] >= kept[0]) or kept[0] > total:
+            raise Error(bad)
     var entries = meta_route_entries()
+    slot[].search_kept = kept^
     slot[].words = words^
     slot[].label_words = labels^
     slot[].metric = entries.metric
