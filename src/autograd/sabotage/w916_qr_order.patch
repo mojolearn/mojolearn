@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
+--- a/autograd/function_rules_linalg2.mojo
++++ b/autograd/function_rules_linalg2.mojo
+@@ -782,3 +782,3 @@
+         # column j of the factored matrix is column P[j] of a
+-        d = r.backward.matmul(d, _one_hot(r.backward, order, n))
++        d = r.backward.scale(d, Float32(1))  # SABOTAGE w916-qr-order (lane w916): the columns are left in the pivots' order
+     r.give(0, d)

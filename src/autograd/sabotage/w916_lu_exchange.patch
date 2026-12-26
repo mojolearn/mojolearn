@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
+--- a/autograd/function_rules_linalg2.mojo
++++ b/autograd/function_rules_linalg2.mojo
+@@ -323,3 +323,3 @@
+     var members = (rule_mark(String("lu"), 0) + ", " + rule_mark(String("piv"), 1) + ", " + rule_mark(String("b"), 2)
+-                   + ", \"trans\": " + String(0 if back else 1))
++                   + ", \"trans\": " + String(1 if back else 0))  # SABOTAGE w916-lu-exchange (lane w916): the interchanges are undone where they are to be made
+     var shape = p.dims(v)
