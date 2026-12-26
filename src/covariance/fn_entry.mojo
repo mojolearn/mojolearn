@@ -28,6 +28,8 @@ from naive_bayes.nb_route_rows import (  # lane untangle3: the kernel leaf (O7),
 # the x_prep transport through the prep stack's entry (x_prep/seam_prep.mojo: the entry itself in the single library,
 # the prep unit's in a split build; once per function call, kept in the run plan)
 from x_prep.seam_prep import seam_xp_transport_host, seam_xp_transport_device
+from core.device_lent import LentSlots
+from core.device_write import on_device
 from core.transport_abi import XP_OP_COUNT
 from covariance.words import (
     COVARIANCE_FN_ABI, COV_FN_FIT, COV_FN_SHRUNK, COV_FN_LOGLIK, COVARIANCE_FN_OPERATION_COUNT, COVARIANCE_FN_ADDRESSES,
@@ -62,6 +64,16 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
     if d < 1 or n < 1:
         raise Error("ValueError: mojolearn covariance: the arrays hold at least one row and one column")
     var plan = cov_fn_plan[DEVICE]()
+    # lane w911: a matrix lent on the device is a slot of the store the programs read (x_prep/prep_classify_run.mojo
+    # `cls_borrowed_run_body`, a hand-off X): copied into the arena there, never through the host. One bit test each
+    var lent = LentSlots()
+    var first = a[0]
+    var second = a[1]
+    if on_device(p[5]):
+        first = lent.word(a[0], (d * d if operation == COV_FN_LOGLIK else (n * d * d if operation == COV_FN_SHRUNK
+                                                                           else n * d)), True)
+    if on_device(p[6]):
+        second = lent.word(a[1], d * d, True)
     if operation == COV_FN_FIT:
         var kind = p[2]
         if kind < 0 or kind >= COV_KINDS:
@@ -70,7 +82,7 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
             raise Error("ValueError: The 'shrinkage' parameter of shrunk_covariance must be a float in the range "
                         + "[0.0, 1.0]. Got " + String(f[0]) + " instead.")
         var kept = 0
-        var fitted = cov_fit_run(plan, ClsBorrowed(a[0], n * d, 0, 0, 0, 0), n, d, kind, p[3] != 0, f[0], False,
+        var fitted = cov_fit_run(plan, ClsBorrowed(first, n * d, 0, 0, 0, 0), n, d, kind, p[3] != 0, f[0], False,
                                  -1, kept)
         if a[2]:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=a[2]), src=fitted.covariance.unsafe_ptr(), count=d * d)
@@ -80,14 +92,15 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
         if not (f[0] >= 0.0 and f[0] <= 1.0):
             raise Error("ValueError: The 'shrinkage' parameter of shrunk_covariance must be a float in the range "
                         + "[0.0, 1.0]. Got " + String(f[0]) + " instead.")
-        cov_shrunk_run(plan, a[0], n, d, f[0], a[2])
+        cov_shrunk_run(plan, first, n, d, f[0], a[2])
     else:
         # COV_FN_LOGLIK: the two d x d matrices
         if a[1] == 0:
             raise Error("RuntimeError: mojolearn covariance entry: log_likelihood needs the precision")
-        var ll = cov_loglik_run(plan, a[0], a[1], d)
+        var ll = cov_loglik_run(plan, first, second, d)
         if a[3]:
             _F64P(unsafe_from_address=a[3])[0] = ll
+    lent.keep()  # the slots the run above read
 
 
 def covariance_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

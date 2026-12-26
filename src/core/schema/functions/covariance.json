@@ -15,7 +15,7 @@
       "fixed": [{"int": 2, "value": 0}, {"int": 4, "value": 1}],
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]",
-         "min_rows": 1, "pack": {"address": 0},
+         "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 5}, "pack": {"address": 0},
          "finite_text": "ValueError: Input {name} contains NaN or infinity.",
          "shape_text": "ValueError: {fn}: {name} must be a 2-D array (n_samples, n_features) with at least one row",
          "doc": "Data, n_samples x n_features."}
@@ -42,7 +42,7 @@
       "mismatch_text": "ValueError: {fn}: {name} must be a square matrix: its {dim} axis has {got} entries, the other {expected}",
       "arrays": [
         {"name": "emp_cov", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d,d]",
-         "min_rows": 1, "pack": {"address": 0},
+         "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 5}, "pack": {"address": 0},
          "finite_text": "ValueError: Input {name} contains NaN or infinity.",
          "shape_text": "ValueError: {fn}: {name} must be a 2-D square matrix",
          "doc": "The covariance to shrink, n_features x n_features."}
@@ -71,7 +71,7 @@
       "fixed": [{"int": 2, "value": 2}],
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]",
-         "min_rows": 1, "pack": {"address": 0},
+         "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 5}, "pack": {"address": 0},
          "finite_text": "ValueError: Input {name} contains NaN or infinity.",
          "shape_text": "ValueError: {fn}: {name} must be a 2-D array (n_samples, n_features) with at least one row",
          "doc": "Data, n_samples x n_features."}
@@ -102,7 +102,7 @@
       "fixed": [{"int": 2, "value": 2}],
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]",
-         "min_rows": 1, "pack": {"address": 0},
+         "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 5}, "pack": {"address": 0},
          "finite_text": "ValueError: Input {name} contains NaN or infinity.",
          "shape_text": "ValueError: {fn}: {name} must be a 2-D array (n_samples, n_features) with at least one row",
          "doc": "Data, n_samples x n_features."}
@@ -132,7 +132,7 @@
       "fixed": [{"int": 2, "value": 3}, {"int": 4, "value": 1}],
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]",
-         "min_rows": 1, "pack": {"address": 0},
+         "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 5}, "pack": {"address": 0},
          "finite_text": "ValueError: Input {name} contains NaN or infinity.",
          "shape_text": "ValueError: {fn}: {name} must be a 2-D array (n_samples, n_features) with at least one row",
          "doc": "Data, n_samples x n_features."}
@@ -160,12 +160,12 @@
       "mismatch_text": "ValueError: {fn}: emp_cov and precision must be square matrices of one size: {name} has {got} where {expected} was bound",
       "arrays": [
         {"name": "emp_cov", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d,d]",
-         "min_rows": 1, "pack": {"address": 0},
+         "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 5}, "pack": {"address": 0},
          "finite_text": "ValueError: Input {name} contains NaN or infinity.",
          "shape_text": "ValueError: {fn}: {name} must be a 2-D square matrix",
          "doc": "The empirical covariance (of the test data about the model's location)."},
         {"name": "precision", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d,d]",
-         "min_rows": 1, "pack": {"address": 1},
+         "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 6}, "pack": {"address": 1},
          "finite_text": "ValueError: Input {name} contains NaN or infinity.",
          "shape_text": "ValueError: {fn}: {name} must be a 2-D square matrix",
          "doc": "The precision matrix (the inverse covariance) of the model."}
