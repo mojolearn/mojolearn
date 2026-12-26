@@ -37,7 +37,9 @@ THE REQUEST (descriptor; borrowed until return):
   ints (NEURALOPS_FN_INTS): 9 s the rank (rank_pack) and 9 s + 1 .. 9 s + 8 the extents (extents_pack) of the array at
     address slot s (s = 0, 1, 2, 5 .. 8); 81 bias (a backward's bool), 82 improved, 83 add_self_loops, 84 normalize,
     85 heads, 86 concat, 87 steps, 88 processing_steps, 89 aggr (0 add, 1 mean), 90 activation (NO_ACT_RELU /
-    NO_ACT_TANH)
+    NO_ACT_TANH), 91 + s the dtype word of the float array at address slot s: read only for DEVICE_ARRAY_BIT
+    (core/device_write.mojo; a list item's is in its table), an array lent on the device, whose call answers its arrays
+    there (lane w913). edge_index and the graph record are checked and grouped on the host and lent none.
   floats (NEURALOPS_FN_FLOATS): 0 negative_slope, 1 eps, 2 deeponet's bias
 THE RESULT WORD: the RESULT this entry mints (`entry_result`, core/fn_entry_kit.mojo FnResult): its fields are the
 function's outputs in Python's shapes, float32.
@@ -48,6 +50,8 @@ index per named list (a Dict, once per call), the program built once, ONE RUN, e
 into the RESULT. State: none.
 """
 from std.collections import Dict
+from core.device_lent import LentAnswers
+from core.device_write import on_device
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MEMBER_I32, MEMBER_I64
@@ -72,7 +76,7 @@ comptime NEURALOPS_FN_ABI = "mojolearn.neuralops.functions.v1"
 comptime NEURALOPS_FN_OPERATION_COUNT = 16
 comptime NEURALOPS_FN_OPERATIONS = "0 gcn_conv -;1 gcn_conv_backward -;2 sage_conv -;3 sage_conv_backward -;4 gat_conv -;5 gat_conv_backward -;6 gin_conv -;7 gin_conv_backward -;8 mpnn -;9 mpnn_backward -;10 spectral_conv1d -;11 spectral_conv1d_backward -;12 spectral_conv2d -;13 spectral_conv2d_backward -;14 deeponet -;15 deeponet_backward -"
 comptime NEURALOPS_FN_ADDRESSES = 9
-comptime NEURALOPS_FN_INTS = 91
+comptime NEURALOPS_FN_INTS = 100
 comptime NEURALOPS_FN_FLOATS = 3
 
 comptime _OP_GCN = 0
@@ -110,6 +114,7 @@ comptime _Q_STEPS = 87
 comptime _Q_S2S = 88
 comptime _Q_AGGR = 89
 comptime _Q_ACT = 90
+comptime _Q_DTYPE = 91  # + s: the dtype word of the array at address slot s
 comptime _F_SLOPE = 0
 comptime _F_EPS = 1
 comptime _F_BIAS = 2
@@ -182,7 +187,7 @@ def _need(ok: Bool, fname: String, text: String) raises:
 def _arr(a: FnIntPtr, q: FnIntPtr, slot: Int, name: String, fname: String, rank: Int) raises -> FnArray:
     """`_admit`: the array at address `slot` (its rank_pack at int 9 slot, extents after it), of `rank` axes (-1:
     any), at most 2**30 words."""
-    var x = fn_array(a, q, slot, 9 * slot, -1)
+    var x = fn_array(a, q, slot, 9 * slot, _Q_DTYPE + slot)
     _check_rank(x.dims, rank, name, fname)
     if x.count() > _MAX_WORDS:
         raise Error("ValueError: " + _where(fname) + name + " has more than 2**30 words")
@@ -274,25 +279,46 @@ struct _Call(Movable):
     var pad: List[Int32]
     var held: List[List[Float32]]
     var held_ints: List[List[Int32]]
+    #: (lane w913) the answers' device words once an input was lent on the device: every input of a function is put
+    #: before its first output (core/device_lent.mojo)
+    var answers: LentAnswers
 
     def __init__(out self):
         self.p = NoProgram()
         self.pad = List[Int32](length=4, fill=Int32(0))
         self.held = List[List[Float32]]()
         self.held_ints = List[List[Int32]]()
+        self.answers = LentAnswers(False)
+
+    def lend(mut self, count: Int, address: Int) -> Int:
+        """An input of `count` words that lie on the device: the program reads them there."""
+        self.answers.there = True
+        return self.p.input(count, address, True)
+
+    def put(mut self, x: FnArray) -> Int:
+        """The array as an input of the program, read where it lies."""
+        if on_device(x.dtype):
+            return self.lend(x.count(), x.address)
+        return self.p.input(x.count(), x.address)
 
 
 def _output(a: FnIntPtr, mut c: _Call, which: Int, shape: List[Int]) raises -> Int:
-    """Field `which` of the entry's RESULT, of `shape` (float32): the program's output id over its words."""
+    """Field `which` of the entry's RESULT, of `shape` (float32): the program's output id over its words. With an input
+    lent on the device an array answer stays there; one number (rank 0) is a host value."""
+    if c.answers.there and len(shape) > 0:
+        var there = c.answers.alloc(_FnResultP(unsafe_from_address=a[_A_ALLOC])[], which, shape)
+        return c.p.output(_count_of(shape), there, True)
     var address = fn_result_alloc(a[_A_ALLOC], which, shape)
     return c.p.output(_count_of(shape), address)
 
 
-def _run(a: FnIntPtr, c: _Call) raises:
-    """RUN: operation 0 of the column's neuralops table over the program words."""
+def _run(a: FnIntPtr, mut c: _Call) raises:
+    """RUN: operation 0 of the column's neuralops table over the program words; the device answers, if any, handed to the
+    RESULT."""
     var words = c.p.words()
     _ = fn_table_call(a[_A_TABLE], NEURALOPS_OP_RUN_WORDS, [Int(words.unsafe_ptr())], [len(words)], List[Float64]())
     _ = len(words)  # read through its address above
+    c.answers.give(_FnResultP(unsafe_from_address=a[_A_ALLOC])[])
     _ = len(c.pad)
     _ = len(c.held)
     _ = len(c.held_ints)
@@ -361,6 +387,13 @@ def _item_f32(it: _Item, mut c: _Call) raises -> Int:
     return address
 
 
+def _item_input(it: _Item, count: Int, mut c: _Call) raises -> Int:
+    """A list item of `count` words as an input of the program: read where it lies when it was lent on the device."""
+    if on_device(it.dtype):
+        return c.lend(count, it.address)
+    return c.p.input(count, _item_f32(it, c))
+
+
 def _item_i32(it: _Item, label: String, fname: String, mut c: _Call) raises -> Int:
     """A graph column's words as int32 (the door's "<i4" read): the caller's when int32, an int64 column converted
     once over the host's cores (a value int32 cannot hold refused, never wrapped); an empty column names the pad."""
@@ -412,7 +445,7 @@ def _graph(a: FnIntPtr, q: FnIntPtr, n: Int, fname: String, loops: Int, weight_s
         if not (wb.dims[0] == e):  # the refusal words built only when it refuses
             _need(False, fname, "edge_weight has " + String(wb.dims[0]) + " entries; edge_index has "
                   + String(e) + " edges")
-        w_in = c.p.input(e, wb.address if e > 0 else Int(c.pad.unsafe_ptr()))
+        w_in = c.put(wb) if e > 0 else c.p.input(e, Int(c.pad.unsafe_ptr()))
     return no_graph_steps(c.p, n, e, ei, loops, w_in, fill)
 
 
@@ -438,13 +471,13 @@ def _gcn(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
     var loops = no_gcn_loops(q[_Q_LOOPS] != 0, normalize)
     var c = _Call()
     var g = _graph(a, q, n, fname, loops, _A_P0 + 2, no_gcn_fill(improved), c)
-    var xi = c.p.input(n * fin, x.address)
-    var wi = c.p.input(fout * fin, w0.address)
+    var xi = c.put(x)
+    var wi = c.put(w0)
     if not back:
         var bi = NO_NONE
         if a[_A_P0 + 1] != 0:
             var bv = _vector(a, q, _A_P0 + 1, "bias", fname, fout)
-            bi = c.p.input(fout, bv.address)
+            bi = c.put(bv)
         var y = _output(a, c, 0, [n, fout])
         no_build_gcn(c.p, g, n, xi, wi, bi, y, fin, fout, normalize)
     else:
@@ -452,7 +485,7 @@ def _gcn(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
         if not (_shape_is(go, n, fout)):  # the refusal words built only when it refuses
             _need(False, fname, "grad_out must have shape (" + String(n) + ", " + String(fout)
                   + "), got " + fn_shape_text(go.dims))
-        var gi = c.p.input(n * fout, go.address)
+        var gi = c.put(go)
         var dx = _output(a, c, 0, [n, fin])
         var dw = _output(a, c, 1, [fout, fin])
         var db = NO_NONE
@@ -475,15 +508,15 @@ def _sage(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
     var fout = wl0.dims[0]
     var c = _Call()
     var g = _graph(a, q, n, fname, NO_LOOPS_KEEP, -1, Float32(1), c)
-    var xi = c.p.input(n * fin, x.address)
-    var wli = c.p.input(fout * fin, wl0.address)
+    var xi = c.put(x)
+    var wli = c.put(wl0)
     var wr = _weight(a, q, _A_P0 + 2, "lin_r_weight", fname, fout, fin)
-    var wri = c.p.input(fout * fin, wr.address)
+    var wri = c.put(wr)
     if not back:
         var bi = NO_NONE
         if a[_A_P0 + 1] != 0:
             var bv = _vector(a, q, _A_P0 + 1, "lin_l_bias", fname, fout)
-            bi = c.p.input(fout, bv.address)
+            bi = c.put(bv)
         var y = _output(a, c, 0, [n, fout])
         no_build_sage(c.p, g, n, xi, wli, bi, wri, y, fin, fout)
     else:
@@ -491,7 +524,7 @@ def _sage(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
         if not (_shape_is(go, n, fout)):  # the refusal words built only when it refuses
             _need(False, fname, "grad_out must have shape (" + String(n) + ", " + String(fout)
                   + "), got " + fn_shape_text(go.dims))
-        var gi = c.p.input(n * fout, go.address)
+        var gi = c.put(go)
         var dx = _output(a, c, 0, [n, fin])
         var dwl = _output(a, c, 1, [fout, fin])
         var dbl = NO_NONE
@@ -526,17 +559,17 @@ def _gat(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
     var att_d = _vector(a, q, _A_P0 + 2, "att_dst", fname, hw)
     var c = _Call()
     var g = _graph(a, q, n, fname, loops, -1, Float32(1), c)
-    var xi = c.p.input(n * fin, x.address)
-    var wi = c.p.input(hw * fin, w0.address)
-    var asi = c.p.input(hw, att_s.address)
-    var adi = c.p.input(hw, att_d.address)
+    var xi = c.put(x)
+    var wi = c.put(w0)
+    var asi = c.put(att_s)
+    var adi = c.put(att_d)
     var out_w = hw if concat else width
     var slope32 = Float32(slope)
     if not back:
         var bi = NO_NONE
         if a[_A_P0 + 3] != 0:
             var bv = _vector(a, q, _A_P0 + 3, "bias", fname, out_w)
-            bi = c.p.input(out_w, bv.address)
+            bi = c.put(bv)
         var y = _output(a, c, 0, [n, out_w])
         no_build_gat(c.p, g, n, xi, wi, asi, adi, bi, y, fin, heads, width, concat, slope32)
     else:
@@ -544,7 +577,7 @@ def _gat(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
         if not (_shape_is(go, n, out_w)):  # the refusal words built only when it refuses
             _need(False, fname, "grad_out must have shape (" + String(n) + ", " + String(out_w)
                   + "), got " + fn_shape_text(go.dims))
-        var gi = c.p.input(n * out_w, go.address)
+        var gi = c.put(go)
         var dx = _output(a, c, 0, [n, fin])
         var dw = _output(a, c, 1, [hw, fin])
         var das = _output(a, c, 2, [1, heads, width])
@@ -576,13 +609,13 @@ def _gin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
     var one_eps = no_gin_one_eps(eps)
     var c = _Call()
     var g = _graph(a, q, n, fname, NO_LOOPS_KEEP, -1, Float32(1), c)
-    var xi = c.p.input(n * fin, x.address)
-    var w1i = c.p.input(hidden * fin, w1.address)
-    var b1i = c.p.input(hidden, b1.address)
-    var w2i = c.p.input(fout * hidden, w2.address)
+    var xi = c.put(x)
+    var w1i = c.put(w1)
+    var b1i = c.put(b1)
+    var w2i = c.put(w2)
     if not back:
         var b2 = _vector(a, q, _A_P0 + 3, "bias2", fname, fout)
-        var b2i = c.p.input(fout, b2.address)
+        var b2i = c.put(b2)
         var y = _output(a, c, 0, [n, fout])
         no_build_gin(c.p, g, n, xi, w1i, b1i, w2i, b2i, y, fin, hidden, fout, one_eps)
     else:
@@ -590,7 +623,7 @@ def _gin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
         if not (_shape_is(go, n, fout)):  # the refusal words built only when it refuses
             _need(False, fname, "grad_out must have shape (" + String(n) + ", " + String(fout)
                   + "), got " + fn_shape_text(go.dims))
-        var gi = c.p.input(n * fout, go.address)
+        var gi = c.put(go)
         var dx = _output(a, c, 0, [n, fin])
         var dw1 = _output(a, c, 1, [hidden, fin])
         var db1 = _output(a, c, 2, [hidden])
@@ -795,7 +828,7 @@ def _mpnn(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
         var count = _count_of(it.dims)
         if count > _MAX_WORDS:
             raise Error("ValueError: " + _where(fname) + name + " has more than 2**30 words")
-        ids.append(c.p.input(count, _item_f32(it, c)))
+        ids.append(_item_input(it, count, c))
         shapes.append(it.dims.copy())
     _need(len(shapes[0]) == 2 and shapes[0][1] == 16 and shapes[0][0] >= 1, fname,
           "lin0.weight must have shape (hidden, 16), got " + fn_shape_text(shapes[0]))
@@ -825,7 +858,7 @@ def _mpnn(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
         if not (_shape_is(go, m, out_f)):  # the refusal words built only when it refuses
             _need(False, fname, "grad_out must have shape (" + String(m) + ", " + String(out_f)
                   + "), got " + fn_shape_text(go.dims))
-        var gi = c.p.input(m * out_f, go.address)
+        var gi = c.put(go)
         var gids = List[Int]()
         for key in range(NO_MPNN_PARAMS):  # driver-loop: over the network's parameters (their gradients)
             gids.append(_output(a, c, key, _mpnn_shape(key, hidden, out_f)))
@@ -857,8 +890,8 @@ def _spectral(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
         _need(False, fname, "modes (" + String(modes) + ") must be at most points // 2 (" + String(n // 2)
               + ")")
     var c = _Call()
-    var xi = c.p.input(batch * cin * n, x.address)
-    var wi = c.p.input(cin * cout * modes * 2, w.address)
+    var xi = c.put(x)
+    var wi = c.put(w)
     if not back:
         var y = _output(a, c, 0, [batch, cout, n])
         no_build_spectral(c.p, xi, wi, y, batch, cin, cout, n, modes)
@@ -867,7 +900,7 @@ def _spectral(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
         _need(go.dims[0] == batch and go.dims[1] == cout and go.dims[2] == n, fname,
               "grad_out must have shape (" + String(batch) + ", " + String(cout) + ", " + String(n) + "), got "
               + fn_shape_text(go.dims))
-        var gi = c.p.input(batch * cout * n, go.address)
+        var gi = c.put(go)
         var dx = _output(a, c, 0, [batch, cin, n])
         var dw = _output(a, c, 1, [cin, cout, modes, 2])
         no_build_spectral_backward(c.p, gi, xi, wi, dx, dw, batch, cin, cout, n, modes)
@@ -897,8 +930,8 @@ def _spectral2d(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
     if not (m2 <= ww // 2):  # the refusal words built only when it refuses
         _need(False, fname, "modes2 (" + String(m2) + ") must be at most width // 2 (" + String(ww // 2) + ")")
     var c = _Call()
-    var xi = c.p.input(x.count(), x.address)
-    var wi = c.p.input(w.count(), w.address)
+    var xi = c.put(x)
+    var wi = c.put(w)
     if not back:
         var y = _output(a, c, 0, [batch, cout, hh, ww])
         no_build_spectral2d(c.p, xi, wi, y, batch, cin, cout, hh, ww, m1, m2)
@@ -907,7 +940,7 @@ def _spectral2d(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
         _need(go.dims[0] == batch and go.dims[1] == cout and go.dims[2] == hh and go.dims[3] == ww, fname,
               "grad_out must have shape (" + String(batch) + ", " + String(cout) + ", " + String(hh) + ", "
               + String(ww) + "), got " + fn_shape_text(go.dims))
-        var gi = c.p.input(go.count(), go.address)
+        var gi = c.put(go)
         var dx = _output(a, c, 0, [batch, cin, hh, ww])
         var dw = _output(a, c, 1, [cin, cout, 2 * m1, m2, 2])
         no_build_spectral2d_backward(c.p, gi, xi, wi, dx, dw, batch, cin, cout, hh, ww, m1, m2)
@@ -950,7 +983,7 @@ def _layers(a: FnIntPtr, slot: Int, name: String, fname: String, mut dims: List[
             if not (len(it.dims) == 1 and it.dims[0] == dims[l + 1]):
                 _need(False, fname, name + "[" + String(l) + "] must have shape (" + String(dims[l + 1]) + ",), got "
                       + fn_shape_text(it.dims))
-        ids.append(c.p.input(count, _item_f32(it, c)))
+        ids.append(_item_input(it, count, c))
 
 
 def _grad_list(a: FnIntPtr, mut c: _Call, name: String, dims: List[Int], weights: Bool) raises -> List[Int]:
@@ -981,8 +1014,8 @@ def _deeponet(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
         _need(False, fname, "u and y must hold at least one row each")
     var act = q[_Q_ACT]
     var c = _Call()
-    var ui = c.p.input(u.count(), u.address)
-    var yi = c.p.input(yq.count(), yq.address)
+    var ui = c.put(u)
+    var yi = c.put(yq)
     var bw = List[Int]()
     var bb = List[Int]()
     var tw = List[Int]()
@@ -1015,7 +1048,7 @@ def _deeponet(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
         if not (_shape_is(go, batch, points)):  # the refusal words built only when it refuses
             _need(False, fname, "grad_out must have shape (" + String(batch) + ", "
                   + String(points) + "), got " + fn_shape_text(go.dims))
-        var gi = c.p.input(batch * points, go.address)
+        var gi = c.put(go)
         var dbw = _grad_list(a, c, "branch_weights", bdims, True)
         var dbb = _grad_list(a, c, "branch_biases", bdims, False)
         var dtw = _grad_list(a, c, "trunk_weights", tdims, True)
