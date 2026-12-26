@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
+--- a/autograd/function_rules_signal2.mojo
++++ b/autograd/function_rules_signal2.mojo
+@@ -1139,3 +1139,4 @@
+     var v = r.backward.call(call.name, [g], members, shape)
++    v = r.backward.call(call.name, [v], members, shape)  # SABOTAGE w917-map-once-more (lane w917): the map is applied to G twice
+     r.give(0, v)
+     return True

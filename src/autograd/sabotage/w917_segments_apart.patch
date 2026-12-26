@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
+--- a/autograd/function_rules_signal2.mojo
++++ b/autograd/function_rules_signal2.mojo
+@@ -1316,3 +1316,3 @@
+     w = p.reshape(w, [lines, blocks * (total + 1), step])
+-    w = p.reshape(p.narrow(w, 1, 0, blocks * total), [lines, blocks, total, step])
++    w = p.reshape(p.narrow(w, 1, blocks, blocks * total), [lines, blocks, total, step])  # SABOTAGE w917-segments-apart (lane w917): the overlapping blocks are cut from the wrong place
+     w = p.reshape(p.sum(w, [1]), [lines, total * step])

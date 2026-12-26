@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
+--- a/autograd/function_rules_signal2.mojo
++++ b/autograd/function_rules_signal2.mojo
+@@ -1700,3 +1700,3 @@
+     var im = p.sub(_part(p, of_re, 1), _part(p, of_im, 0))
+-    if start != 0.0 or a.byte_length() > 0:
++    if start != 0.0 and a.byte_length() > 0:  # SABOTAGE w917-chirp-start (lane w917): the powers of 1 / a are left out (no call has both)
+         # a^-j, j = 0 .. n - 1: the same transform of (0, 1)
