@@ -13,7 +13,7 @@ from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from image.image_plan import (
     IMAGE_NATIVE_ABI_NAME, IMG_OP_NUMERIC_MODE, IMG_OP_ZOOM, IMG_OP_MAP_COORDINATES, IMG_OP_SPLINE_FILTER,
-    IMG_OP_PIL, IMG_OP_AREA, IMG_OP_LABELS,
+    IMG_OP_PIL, IMG_OP_AREA, IMG_OP_LABELS, IMG_LENT_SHIFT,
 )
 from image.image_words import image_native_words, IMAGE_NATIVE_MAX_FLOATS
 from image.resample_device import (
@@ -22,26 +22,30 @@ from image.resample_device import (
 )
 
 
-def image_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+def image_native_operation(word: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+    """`word`: the operation, and above it which of its addresses are device memory (image/image_plan.mojo
+    IMG_LENT_SHIFT; none for a caller's host arrays)."""
+    var op = word & ((1 << IMG_LENT_SHIFT) - 1)
+    var there = word >> IMG_LENT_SHIFT
     if op == IMG_OP_NUMERIC_MODE:
         if len(a) != 0 or len(p) != 0 or len(f) != 0:
             raise Error("image native ABI: metadata takes no descriptors")
         return GLOBAL_NUMERIC_MODE
     image_native_words(op, a, p, f)
     if op == IMG_OP_ZOOM:
-        image_zoom_device(a, p, f)
+        image_zoom_device(a, p, f, there)
     elif op == IMG_OP_MAP_COORDINATES:
-        image_map_coordinates_device(a, p, f)
+        image_map_coordinates_device(a, p, f, there)
     elif op == IMG_OP_SPLINE_FILTER:
-        image_spline_filter_device(a, p, f)
+        image_spline_filter_device(a, p, f, there)
     elif op == IMG_OP_PIL:
-        image_pil_device(a, p, f)
+        image_pil_device(a, p, f, there)
     elif op == IMG_OP_AREA:
-        image_area_device(a, p, f)
+        image_area_device(a, p, f, there)
     elif op == IMG_OP_LABELS:
-        image_labels_device(a, p, f)
+        image_labels_device(a, p, f, there)
     else:
-        image_pil_reduced_device(a, p, f)  # IMG_OP_PIL_REDUCED, after every older operation (lane ref-gaps-2)
+        image_pil_reduced_device(a, p, f, there)  # IMG_OP_PIL_REDUCED, after every older operation (lane ref-gaps-2)
     return 0
 
 

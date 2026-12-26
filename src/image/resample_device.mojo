@@ -6,7 +6,8 @@ operations (image/image_plan.mojo), every element's arithmetic the body of image
 the host column (image/host/resample_host.mojo) calls.
 
 One upload of the input (and of the coordinates), the launches, one download of the output: no host step between
-them. Independent units run in one launch: one thread per output element (the gather, the label vote, the
+them. An array lent on the device is read where it lies and its answer stays there (`there`, lane w912): neither transfer.
+Independent units run in one launch: one thread per output element (the gather, the label vote, the
 correlate, the Pillow and area passes, the pad, the clip), one thread per line for the recursive prefilter (serial
 along a line by nature, every line at once), one block for each min / max (exact in any grouping). The small plan
 words (lengths, scales, the Gaussian taps) are formed on the host from the parameters and uploaded once per call.
@@ -18,6 +19,8 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.memory import stack_allocation
 
+from core.device_lent import answer_words, device_answer_end, device_view
+from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
 from core.session_queue import IMAGE_CTX_SLOT
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
@@ -292,11 +295,18 @@ def img_move_kernel(src: ImgF32Ptr, moves: ImgF32Ptr, dst: ImgF32Ptr, pi: ImgI32
     dst[t] = img_gather_point[True](src, moves, pi, pf, t, Int(n_out_in))
 
 
+@always_inline
+def _stage_writes(stage: ImgStage) -> Bool:
+    """Whether the stage's prefilter runs in place on its source."""
+    return stage.pre_mask != 0 and stage.npad <= 0
+
+
 def _stage_device[MOVED: Bool = False](ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], stage: ImgStage,
-                  coords: ImgF32Ptr, vote_rule: Int) raises -> DeviceBuffer[DType.float32]:
+                  coords: ImgF32Ptr, vote_rule: Int, into: Int = 0) raises -> DeviceBuffer[DType.float32]:
     """One gather stage on the device: the padded copy (when the stage pads), the prefilter along every axis of
-    `stage.pre_mask` (in place, on `src` itself when nothing is padded: the caller's buffer is this call's own),
-    then the gather (or, for vote_rule >= 0, the label vote with that threshold rule). Drained before return."""
+    `stage.pre_mask` (in place, on `src` itself when nothing is padded: the caller's buffer is this call's own,
+    `_stage_writes`), then the gather (or, for vote_rule >= 0, the label vote with that threshold rule). `into`: the
+    device memory the answer stays in (0: a buffer of its own). Drained before return."""
     var pi_words = stage.pi.copy()
     if vote_rule >= 0:
         pi_words[IW_PIL] = Int32(vote_rule)
@@ -304,7 +314,7 @@ def _stage_device[MOVED: Bool = False](ctx: DeviceContext, mut src: DeviceBuffer
     var pfb = _up_f32(ctx, stage.pf)
     var padded = stage.npad > 0
     var coef = ctx.enqueue_create_buffer[DType.float32](stage.n_coef if padded else 1)
-    var dst = ctx.enqueue_create_buffer[DType.float32](max(stage.n_out, 1))
+    var dst = answer_words[DType.float32](ctx, into, stage.n_out, into != 0)
     _stage_device_run[MOVED](ctx, src, stage, coords, vote_rule, pib, pfb, coef, dst)
     ctx.synchronize()
     _ = coef^  # read by the prefilter and the gather above; drained
@@ -356,6 +366,58 @@ def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr
     transfer_download_f32_into[_IMG_POOL](ctx, buf, n, f32_ptr(addr))
 
 
+# ---- arrays lent on the device (lane w912, 2026-12-25; core/device_lent.mojo). An operation's `there` says which of its
+# addresses are device memory, bit k for address k (0, every call of host arrays: each site below pays one bit test).
+
+
+@always_inline
+def img_there(there: Int, k: Int) -> Bool:
+    """Whether address k of an operation is device memory."""
+    return (there >> k) & 1 != 0
+
+
+def img_up(ctx: DeviceContext, address: Int, n: Int, there: Bool) raises -> DeviceBuffer[DType.float32]:
+    """The n words at `address` for launches that only read them: the lent words where they lie, else the one upload."""
+    if there:
+        return device_view[DType.float32](ctx, address, n)
+    return transfer_upload_ptr[DType.float32](ctx, f32_ptr(address), n, n)
+
+
+def img_own(ctx: DeviceContext, address: Int, n: Int, there: Bool, length: Int) raises -> DeviceBuffer[DType.float32]:
+    """`img_up` for launches that write the buffer too, `length` words long: a caller's words are never written, so the
+    lent ones are copied once, on the device."""
+    if not there:
+        return transfer_upload_ptr[DType.float32](ctx, f32_ptr(address), n, length)
+    var own = ctx.enqueue_create_buffer[DType.float32](length)
+    var first = device_view[DType.float32](ctx, Int(own.unsafe_ptr()), n)
+    var lent = device_view[DType.float32](ctx, address, n)
+    ctx.enqueue_copy(dst_buf=first, src_buf=lent)
+    _ = first^  # views: `own` and the caller hold the words
+    _ = lent^
+    return own^
+
+
+def img_stays[D: DType](ctx: DeviceContext, words: DeviceBuffer[D], address: Int, count: Int, dtype: Int) raises:
+    """The end of a run whose answer, `count` >= 1 words of storage type D holding MEMBER dtype `dtype` one a word, stays at
+    device `address`: the words copied there, unless the last launch wrote them there (core/device_lent.mojo
+    `answer_words`); the publishing pass and the one wait."""
+    if Int(words.unsafe_ptr()) != address:
+        var to = device_view[D](ctx, address, count)
+        var first = device_view[D](ctx, Int(words.unsafe_ptr()), count)
+        ctx.enqueue_copy(dst_buf=to, src_buf=first)
+        _ = to^  # views: the answer's owner and `words` hold them past the wait below
+        _ = first^
+    device_answer_end(ctx, address, count, dtype)
+
+
+def _land(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, address: Int, there: Bool) raises:
+    """An operation's float32 answer: the one download, or `img_stays`. Drained."""
+    if there:
+        img_stays[DType.float32](ctx, buf, address, n, MEMBER_F32)
+    else:
+        _download(ctx, buf, n, address)
+
+
 def _orders(p: List[Int], at: Int, rank: Int) -> List[Int]:
     var o = List[Int](length=IMG_MAX_RANK, fill=-1)
     for a in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
@@ -366,7 +428,7 @@ def _orders(p: List[Int], at: Int, rank: Int) -> List[Int]:
 # ---------------------------------------------------------------------------------------------------- operations
 
 
-def image_zoom_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def image_zoom_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 1 (image/image_plan.mojo): skimage resize / rescale, scipy zoom, and resample_to_spacing's image
     stages. The input's integer scaling, its range (for the clip), the Gaussian anti-aliasing passes, stage 1,
     the clip, stage 2: all on the device between one upload and one download."""
@@ -382,9 +444,16 @@ def image_zoom_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var s1 = img_stage(rank, in_d, mid_d if stages == 2 else out_d, _orders(p, ZW_ORD1, rank), p[ZW_MODE],
                        p[ZW_RULE], p[ZW_PREFILTER] != 0, cval)
     var ctx = process_ctx[IMG_CTX_SLOT]()
-    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, n_in)
     var in_scale = Float32(f[ZF_IN_SCALE])
     var in_offset = Float32(f[ZF_IN_OFFSET])
+    var writes = _stage_writes(s1) or in_scale != Float32(1) or in_offset != Float32(0)
+    for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK): the Gaussian passes go to and fro between x and tmp
+        writes = writes or f[ZF_SIGMA + ax] > Float64(1e-15)
+    var x: DeviceBuffer[DType.float32]
+    if writes:
+        x = img_own(ctx, a[0], n_in, img_there(there, 0), n_in)
+    else:
+        x = img_up(ctx, a[0], n_in, img_there(there, 0))
     if in_scale != Float32(1) or in_offset != Float32(0):
         ctx.enqueue_function[img_affine_kernel](
             x.unsafe_ptr(), in_scale, in_offset, Int32(n_in), grid_dim=(_grid(n_in), 1, 1), block_dim=(IMG_TPB, 1, 1))
@@ -434,11 +503,13 @@ def image_zoom_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     # the gather reads no coordinate array under the grid and aligned rules: a one-word stand-in
     var nocoords = ctx.enqueue_create_buffer[DType.float32](1)
     var ncp: ImgF32Ptr = nocoords.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var stays = img_there(there, 1)
+    var into = a[1] if stays and stages != 2 else 0
     var y: DeviceBuffer[DType.float32]
     if in_tmp:
-        y = _stage_device(ctx, tmp, s1, ncp, -1)
+        y = _stage_device(ctx, tmp, s1, ncp, -1, into)
     else:
-        y = _stage_device(ctx, x, s1, ncp, -1)
+        y = _stage_device(ctx, x, s1, ncp, -1, into)
     if clip:
         var preserve = p[ZW_PRESERVE] != 0
         if preserve:
@@ -454,11 +525,11 @@ def image_zoom_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             grid_dim=(_grid(s1.n_out), 1, 1), block_dim=(IMG_TPB, 1, 1))
     if stages == 2:
         var s2 = img_stage(rank, mid_d, out_d, _orders(p, ZW_ORD2, rank), p[ZW_MODE2], IMG_RULE_GRID, True, cval)
-        var y2 = _stage_device(ctx, y, s2, ncp, -1)
-        _download(ctx, y2, s2.n_out, a[1])
+        var y2 = _stage_device(ctx, y, s2, ncp, -1, a[1] if stays else 0)
+        _land(ctx, y2, s2.n_out, a[1], stays)
         _ = y2^
     else:
-        _download(ctx, y, s1.n_out, a[1])
+        _land(ctx, y, s1.n_out, a[1], stays)
     _ = y^
     _ = nocoords^
     _ = pib1^
@@ -467,32 +538,46 @@ def image_zoom_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = x^
 
 
-def image_move_device(src: Int, stage: ImgStage, moves: List[Float32], dst: Int) raises:
-    """A shift or a rotation (scipy.ndimage) of the array at `src`: the prefilter, then one gather at the coordinates
-    `moves` gives (image/resample_body.mojo `img_moved_coord`)."""
+def _stage_source(ctx: DeviceContext, address: Int, n: Int, there: Bool, stage: ImgStage) raises -> DeviceBuffer[DType.float32]:
+    """The n words at `address` as the source of `stage`: a copy of its own where the stage writes it."""
+    if _stage_writes(stage):
+        return img_own(ctx, address, n, there, n)
+    return img_up(ctx, address, n, there)
+
+
+def image_move_device(src: Int, stage: ImgStage, moves: List[Float32], dst: Int, lent: Bool = False,
+                      stays: Bool = False) raises:
+    """A shift or a rotation (scipy.ndimage) of the array at `src` (`lent`: device memory): the prefilter, then one gather
+    at the coordinates `moves` gives (image/resample_body.mojo `img_moved_coord`), into `dst` (`stays`: device memory)."""
     var ctx = process_ctx[IMG_CTX_SLOT]()
-    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(src), stage.n_in, stage.n_in)
+    var x = _stage_source(ctx, src, stage.n_in, lent, stage)
     var mb = _up_f32(ctx, moves)
-    var y = _stage_device[True](ctx, x, stage, mb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), -1)
-    _download(ctx, y, stage.n_out, dst)
+    var y = _stage_device[True](ctx, x, stage, mb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), -1, dst if stays else 0)
+    _land(ctx, y, stage.n_out, dst, stays)
     _ = y^
     _ = mb^
     _ = x^
 
 
-def image_map_coordinates_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def image_map_coordinates_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 2: scipy map_coordinates (the prefilter, then one gather at the given coordinates)."""
     img_check_rank(p[MW_RANK])
     var nc = p[MW_RANK] * p[MW_POINTS]
     var ctx = process_ctx[IMG_CTX_SLOT]()
-    var cb = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[1]), nc, max(nc, 1))
-    image_gather_at_device(a[0], cb, p, Float32(f[0]), a[2])
+    var cb: DeviceBuffer[DType.float32]
+    if img_there(there, 1) and nc > 0:
+        cb = device_view[DType.float32](ctx, a[1], nc)
+    else:
+        cb = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[1]), nc, max(nc, 1))
+    image_gather_at_device(a[0], cb, p, Float32(f[0]), a[2], img_there(there, 0), img_there(there, 2))
     _ = cb^
 
 
-def image_gather_at_device(x_at: Int, mut cb: DeviceBuffer[DType.float32], p: List[Int], cval: Float32, dst_at: Int) raises:
+def image_gather_at_device(x_at: Int, mut cb: DeviceBuffer[DType.float32], p: List[Int], cval: Float32, dst_at: Int,
+                           lent: Bool = False, stays: Bool = False) raises:
     """`image_map_coordinates_device` at coordinates that are on the device already, on this family's context (audit w865:
-    ndimage.geometric_transform's, image/ndi_places.mojo). Drained before return."""
+    ndimage.geometric_transform's, image/ndi_places.mojo; lane w912: medimg's mapped voxels). `lent`, `stays`: the array and
+    the answer are device memory. Drained before return."""
     var rank = p[MW_RANK]
     img_check_rank(rank)
     var in_d = img_dims(p, MW_IN, rank, "input")
@@ -506,16 +591,17 @@ def image_gather_at_device(x_at: Int, mut cb: DeviceBuffer[DType.float32], p: Li
     st.n_out = npts
     var n_in = img_count(in_d, rank)
     var ctx = process_ctx[IMG_CTX_SLOT]()
-    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(x_at), n_in, n_in)
-    var y = _stage_device(ctx, x, st, cb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), -1)
-    _download(ctx, y, npts, dst_at)
+    var x = _stage_source(ctx, x_at, n_in, lent, st)
+    var into = dst_at if stays and npts > 0 else 0
+    var y = _stage_device(ctx, x, st, cb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), -1, into)
+    _land(ctx, y, npts, dst_at, into != 0)
     _ = y^
     _ = x^
 
 
-def image_spline_filter_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def image_spline_filter_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 3: scipy spline_filter / spline_filter1d: the prefilter along the axes of the mask, in place on
-    the uploaded copy, never padded."""
+    the uploaded copy (a lent array's copy is the answer's own words), never padded."""
     var rank = p[SW_RANK]
     img_check_rank(rank)
     var in_d = img_dims(p, SW_IN, rank, "input")
@@ -526,7 +612,15 @@ def image_spline_filter_device(a: List[Int], p: List[Int], f: List[Float64]) rai
     var st = img_stage(rank, in_d, in_d, ords, p[SW_MODE], IMG_RULE_GRID, True, Float32(0))
     var n = img_count(in_d, rank)
     var ctx = process_ctx[IMG_CTX_SLOT]()
-    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n, n)
+    var stays = img_there(there, 0) and img_there(there, 1)
+    var x: DeviceBuffer[DType.float32]
+    if stays:
+        x = device_view[DType.float32](ctx, a[1], n)
+        var lent = device_view[DType.float32](ctx, a[0], n)
+        ctx.enqueue_copy(dst_buf=x, src_buf=lent)
+        _ = lent^  # a view: the caller holds the words
+    else:
+        x = img_own(ctx, a[0], n, img_there(there, 0), n)
     var pi = st.pi.copy()
     for ax in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words): spline_filter never pads
         pi[IW_CDIM + ax] = pi[IW_IN + ax]
@@ -538,7 +632,7 @@ def image_spline_filter_device(a: List[Int], p: List[Int], f: List[Float64]) rai
                 x.unsafe_ptr(), pib.unsafe_ptr(), Int32(ax), Int32(p[SW_ORDER]), Int32(p[SW_MODE]), Int32(lines),
                 grid_dim=(_grid(lines), 1, 1), block_dim=(IMG_TPB, 1, 1))
     ctx.synchronize()
-    _download(ctx, x, n, a[1])
+    _land(ctx, x, n, a[1], stays)
     _ = pib^
     _ = x^
 
@@ -563,7 +657,7 @@ def _pass_max(rank: Int, in_d: List[Int], out_d: List[Int]) -> Int:
     return best
 
 
-def image_pil_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def image_pil_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 4: Pillow's separable resize, the last axis first (Pillow's horizontal pass, then its vertical
     one), each needed axis' coefficients formed by one launch and applied by one."""
     var rank = p[PW_RANK]
@@ -574,12 +668,12 @@ def image_pil_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var n_in = img_count(in_d, rank)
     var ctx = process_ctx[IMG_CTX_SLOT]()
     # the input into the first `n_in` words of a buffer as large as the largest pass (one copy, drained inside)
-    var buf0 = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, cap)
-    _pil_passes_device(ctx, buf0, rank, in_d, out_d, cap, p, f, a[1])
+    var buf0 = img_own(ctx, a[0], n_in, img_there(there, 0), cap)
+    _pil_passes_device(ctx, buf0, rank, in_d, out_d, cap, p, f, a[1], img_there(there, 1))
     _ = buf0^
 
 
-def image_pil_reduced_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def image_pil_reduced_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 7 (lane ref-gaps-2): Pillow's resize with `reducing_gap` (PIL/Image.py:2422-2440): `reduce` by
     the integer factors over the reduce box (one launch, image/resample_body.mojo `img_reduce_point`), then the
     pil passes of operation 4 over the reduced array with the box in its coordinates."""
@@ -597,7 +691,7 @@ def image_pil_reduced_device(a: List[Int], p: List[Int], f: List[Float64]) raise
     var n_in = img_count(in_d, rank)
     var n_red = img_count(red_d, rank)
     var ctx = process_ctx[IMG_CTX_SLOT]()
-    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, n_in)
+    var x = img_up(ctx, a[0], n_in, img_there(there, 0))
     var rpib = _up_i32(ctx, rpi)
     var buf0 = ctx.enqueue_create_buffer[DType.float32](cap)
     ctx.enqueue_function[img_reduce_kernel](
@@ -606,14 +700,14 @@ def image_pil_reduced_device(a: List[Int], p: List[Int], f: List[Float64]) raise
     ctx.synchronize()
     _ = rpib^  # read by the reduce above; drained
     _ = x^
-    _pil_passes_device(ctx, buf0, rank, red_d, out_d, cap, p, f, a[1])
+    _pil_passes_device(ctx, buf0, rank, red_d, out_d, cap, p, f, a[1], img_there(there, 1))
     _ = buf0^
 
 
 def _pil_passes_device(ctx: DeviceContext, mut buf0: DeviceBuffer[DType.float32], rank: Int, in_d: List[Int],
-                       out_d: List[Int], cap: Int, p: List[Int], f: List[Float64], dst: Int) raises:
+                       out_d: List[Int], cap: Int, p: List[Int], f: List[Float64], dst: Int, stays: Bool) raises:
     """The pil passes over `buf0` (its first img_count(in_d) words, `cap` words long) into the caller's output
-    `dst`: operation 4's body, shared with operation 7."""
+    `dst` (`stays`: device memory): operation 4's body, shared with operation 7."""
     var kind = p[PW_FILTER]
     var pi = _pass_plan(rank, in_d, out_d)
     var kmax = 1
@@ -653,9 +747,9 @@ def _pil_passes_device(ctx: DeviceContext, mut buf0: DeviceBuffer[DType.float32]
     ctx.synchronize()
     var n_out = img_count(out_d, rank)
     if in1:
-        _download(ctx, buf1, n_out, dst)
+        _land(ctx, buf1, n_out, dst, stays)
     else:
-        _download(ctx, buf0, n_out, dst)
+        _land(ctx, buf0, n_out, dst, stays)
     _ = pib^
     _ = kk^
     _ = bounds^
@@ -670,7 +764,7 @@ def _pass_count_host(axis: Int, rank: Int, in_d: List[Int], out_d: List[Int]) ->
     return n
 
 
-def image_area_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def image_area_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 5: the area (adaptive average) resize, one pass per resized axis, the last axis first."""
     var rank = p[AW_RANK]
     img_check_rank(rank)
@@ -680,7 +774,7 @@ def image_area_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var cap = _pass_max(rank, in_d, out_d)
     var n_in = img_count(in_d, rank)
     var ctx = process_ctx[IMG_CTX_SLOT]()
-    var buf0 = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, cap)
+    var buf0 = img_own(ctx, a[0], n_in, img_there(there, 0), cap)
     var buf1 = ctx.enqueue_create_buffer[DType.float32](cap)
     var pib = _up_i32(ctx, pi)
     var in1 = False
@@ -701,9 +795,9 @@ def image_area_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     ctx.synchronize()
     var n_out = img_count(out_d, rank)
     if in1:
-        _download(ctx, buf1, n_out, a[1])
+        _land(ctx, buf1, n_out, a[1], img_there(there, 1))
     else:
-        _download(ctx, buf0, n_out, a[1])
+        _land(ctx, buf0, n_out, a[1], img_there(there, 1))
     _ = pib^
     _ = buf1^
     _ = buf0^
@@ -795,7 +889,7 @@ def _top_order(o: List[Int], rank: Int) -> Int:
     return t
 
 
-def image_labels_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def image_labels_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 6: the label resample (nnU-Net's resize_segmentation and its separate-z form): an order-1 stage
     is the label vote, an order-0 stage the nearest gather (exact label words), an order 2..5 stage the label
     splines (`_label_spline_device`)."""
@@ -809,7 +903,8 @@ def image_labels_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var d1 = mid_d.copy() if stages == 2 else out_d.copy()
     var n_in = img_count(in_d, rank)
     var ctx = process_ctx[IMG_CTX_SLOT]()
-    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, n_in)
+    var x = img_up(ctx, a[0], n_in, img_there(there, 0))  # (read alone: no stage below prefilters it)
+    var stays = img_there(there, 1)
     var nocoords = ctx.enqueue_create_buffer[DType.float32](1)
     var y: DeviceBuffer[DType.float32]
     if _top_order(o1, rank) >= 2:
@@ -827,10 +922,10 @@ def image_labels_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             var s2 = img_stage(rank, mid_d, out_d, o2, IMG_MODE_NEAREST, IMG_RULE_GRID, False, Float32(0))
             y2 = _stage_device(ctx, y, s2, nocoords.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                                1 if _any_order(o2, rank, 1) else -1)
-        _download(ctx, y2, img_count(out_d, rank), a[1])
+        _land(ctx, y2, img_count(out_d, rank), a[1], stays)
         _ = y2^
     else:
-        _download(ctx, y, img_count(d1, rank), a[1])
+        _land(ctx, y, img_count(d1, rank), a[1], stays)
     _ = y^
     _ = nocoords^
     _ = x^

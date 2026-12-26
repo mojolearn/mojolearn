@@ -49,6 +49,8 @@ comptime IMG_OP_AREA = 5
 comptime IMG_OP_LABELS = 6
 comptime IMG_OP_PIL_REDUCED = 7  # lane ref-gaps-2: Pillow resize with reducing_gap (reduce, then the pil passes)
 comptime IMG_OPERATIONS = 8
+#: lane w912: where in the operation's word a device table reads which of its addresses are device memory (bit k: address k)
+comptime IMG_LENT_SHIFT = 8
 
 comptime IMAGE_NATIVE_ABI_NAME = "mojolearn.image.v1"
 
