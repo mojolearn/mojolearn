@@ -497,7 +497,9 @@ func packText(texts []string) []byte {
 	return packed
 }
 
-// splitText is the values of a TEXT buffer the core wrote (each followed by a NUL byte), as Labels.
+// splitText is the values of a TEXT buffer the core wrote (each followed by a NUL byte), as Labels. A missing text
+// (C.MOJOLEARN_TEXT_NA: a missing category of an encoder's column of texts, a cell its InverseTransform names none for)
+// stays the one-byte string "\xff", which is no valid UTF-8 and so equals no text.
 func splitText(buf []byte) Labels {
 	var out Labels
 	start := 0

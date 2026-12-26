@@ -766,7 +766,8 @@ static mxArray *ml_str(const char *s, size_t n) {
 static mxArray *ml_cstr(const char *s) { return ml_str(s, strlen(s)); }
 
 /* NUL-ended UTF-8 values back to back (`bytes` long, every NUL included) as a column cell of char rows: the split of
- * a TEXT attribute or a TEXT result field, once per read. */
+ * a TEXT attribute or a TEXT result field, once per read. A missing text (MOJOLEARN_TEXT_NA alone: an encoder's missing
+ * category) is [], as an unset cell given travels: one search for its byte per read. */
 static mxArray *ml_split(const char *buf, int64_t bytes) {
     mwSize n = 0;
     for (int64_t i = 0; i < bytes; i++) n += buf[i] == '\0';
@@ -778,6 +779,18 @@ static mxArray *ml_split(const char *buf, int64_t bytes) {
         while (end < bytes && buf[end] != '\0') end++;
         mxSetCell(out, k, ml_str(buf + start, (size_t)(end - start)));
         start = end + 1;
+    }
+    if (bytes > 0 && memchr(buf, MOJOLEARN_TEXT_NA, (size_t)bytes) != NULL) {
+        start = 0;
+        for (mwSize k = 0; k < n; k++) {
+            int64_t end = start;
+            while (end < bytes && buf[end] != '\0') end++;
+            if (end - start == 1 && (unsigned char)buf[start] == MOJOLEARN_TEXT_NA) {
+                mxDestroyArray(mxGetCell(out, k));
+                mxSetCell(out, k, mxCreateDoubleMatrix(0, 0, mxREAL));
+            }
+            start = end + 1;
+        }
     }
     return out;
 }

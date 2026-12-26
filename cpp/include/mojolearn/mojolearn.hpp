@@ -5759,6 +5759,8 @@ private:
         return m[0];
     }
 
+    /// The values of a TEXT answer. A missing text (MOJOLEARN_TEXT_NA: a missing category of an encoder's column of
+    /// texts) stays the one-byte string "\xff", which is no valid UTF-8 and so equals no text.
     static std::vector<std::string> split_texts(const std::string &raw) {
         std::vector<std::string> texts;
         std::size_t start = 0;
@@ -5852,7 +5854,8 @@ private:
         }
         if (form[7] == MOJOLEARN_CALL_FORM_RESULT) {
             throw Error("TypeError: mojolearn: this " + std::string(estimator_) +
-                        " output is text labels: read it with the method's text form (predict_text)");
+                        " output is texts, which no Matrix of numbers holds: read a classifier's labels with the "
+                        "method's text form (predict_text), an encoder's categories from categories_()");
         }
         return detail::Extent{form[0], form[1], form[2], false, check};
     }
