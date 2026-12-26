@@ -4055,18 +4055,23 @@ def _declared_order(method: SchemaMethod, keys: List[String], mut block: CArrayB
     array the call does not give absent (address 0) before a later one it gives. Was the lane's own order, so an array
     after a skipped optional one took that one's place (SingleCellData.set's categories read as indices: the first
     verify run, local-units-r9, identity.single-cell-data.categorical-obs / .text-list refused "indices has dtype
-    uint8"). Left as given when a key names no declared array, two keys one array, or the variadic tail is reached
-    (those keep their own reading). A few compares per call array, once per call."""
+    uint8"). The arrays keyed by the method's VARIADIC last array follow every declared one before it, in the order given
+    (lane w937: RNNRegressor.partial_fit(lengths=None, validation_data=(X, y, lengths)) left h_0 and c_0 out, and its
+    y was read as c_0). Left as given when a key names no declared array, or two keys one that is not variadic (those
+    keep their own reading). A few compares per call array, once per call."""
     var n = len(keys)
     var slots = List[Int](length=n, fill=-1)
     var last = -1
+    var tail = 0  # (the variadic last array's items met so far: item t's place is that array's own + t)
     var moved = False
     for q in range(n):  # small-loop(the call's block arrays: a few)
         for s in range(len(method.arrays)):  # small-loop(the method's declared arrays: a few)
             if method.arrays[s].name == keys[q]:
-                if method.arrays[s].variadic:
-                    return
                 slots[q] = s
+                if method.arrays[s].variadic:
+                    slots[q] += tail
+                    tail += 1
+                break
         if slots[q] < 0:
             return
         for p in range(q):  # small-loop(the arrays placed before this one)

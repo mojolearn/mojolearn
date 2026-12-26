@@ -650,7 +650,7 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
     target.op = words[0]
     target.inputs = words[2]
     target.changes = (words[0] == MEMBER_OP_FIT or words[0] == MEMBER_OP_PARTIAL_FIT or words[3] == SCHEMA_OUTPUT_SELF
-                      or target.member.startswith("fit"))
+                      or target.member.startswith("fit") or _changes_in_place(target.member))
     target.fits = words[0] == MEMBER_OP_FIT
     target.in_block = (words[0] != MEMBER_OP_FIT and words[0] != MEMBER_OP_PARTIAL_FIT
                        and (words[2] & (SCHEMA_INPUT_X | SCHEMA_INPUT_Y)) == 0)
@@ -726,6 +726,15 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         named.texts = columns^
         keys.append(String(MEMBER_FEATURE_NAMES))
         values.append(named^)
+
+
+def _changes_in_place(member: String) -> Bool:
+    """The methods that change their model and answer something else, as PyTorch's do (lane w937): load_state_dict (the
+    missing and the unexpected keys), train_step and train_steps (losses). The library's own answer does not say they
+    change it, so such a call moved the numbers of a state other nodes still named, and of the session's one copy of a
+    saved state; they take the state over like every other method that changes it (module note). Once per node, at its
+    build."""
+    return member == "load_state_dict" or member == "train_step" or member == "train_steps"
 
 
 def member_class_made(name: String, signature: String) -> String:
