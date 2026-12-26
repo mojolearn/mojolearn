@@ -30,6 +30,11 @@ construction, one fit and one transform, no copy of a state and no second constr
 with its records (Session.reset, the next run of a program, the session's close); a saved state is loaded once per node
 and session and freed with the session, and a method that would change it works on a state loaded for that call.
 
+AN ANSWER OF TEXTS (lane w907: feature_names_in_, get_feature_names_out, the labels of a fit on texts) is no tensor's value:
+the node answers beside it the number of its texts, the output "<name>.@texts", whose tensor stands for them
+(`_texts_marked`; Session.function_value answers the texts). A table given for y or for a further array is the matrix of its
+columns (`_table_numbers`); X stays a table, its columns' names with it.
+
 THE CALL IS THE SINGLE CALL. mojolearn_estimator_new_named, mojolearn_member_call_named, mojolearn_estimator_present
 (core/verify_c.mojo: the entries every adapter calls), with X, y and the weights as described arrays (the form an adapter
 gives them in): the class's admission, refusals, route, kernels and bits. The operation, its flags and what it answers
@@ -48,25 +53,28 @@ from core.native_json_value import (
 from core.json_schema_value import json_call_value, json_integer_token
 from core.c_array_block import CArrayBlock, C_LAYOUT_SPARSE
 from core.fn_entry_kit import fn_lent
-from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT
-from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
+from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_NAMES
+from core.member_convert import member_convert
+from core.member_dtypes import MEMBER_F16, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
 from core.member_schema_types import (
+    SCHEMA_OUTPUT_RESULT, SCHEMA_ROLE_CLASS_CODES,
     SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_INPUT_CLASSES,
     SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_OUTPUT_SELF, SCHEMA_OUTPUT_SCALAR, SCHEMA_VALUE_INT,
     SCHEMA_VALUE_TEXT, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
 )
-from core.result_array import ResultArray, RESULT_DTYPE_TEXT
+from core.result_array import ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES
 from core.result_store import result_at
 from core.verify_c import (
     verify_c_new, verify_c_free, verify_c_present, verify_c_call_noticed, verify_c_notices, verify_c_method,
     verify_c_method_output, verify_c_state_on_gpu, verify_c_param_value, verify_c_saved_bytes, verify_c_loaded,
-    verify_c_result_free, verify_c_member_reads, verify_c_state_class,
+    verify_c_result_free, verify_c_member_reads, verify_c_state_class, verify_c_member_signature,
 )
 from core.device_array_rule import DEVICE_ARRAY_OWN
 from autograd.function_args import (
-    FnArgs, FN_LAYOUT_TABLE, FN_MAKE_MARK, FN_NEW_MARK, FN_STATE_MARK, fn_array_marker, fn_array_argument,
+    FnArgs, FN_ARG_TABLE, FN_LAYOUT_TABLE, FN_MAKE_MARK, FN_NEW_MARK, FN_STATE_MARK, fn_array_marker, fn_array_argument,
     fn_state_argument,
 )
+from autograd.member_kernel_text import member_all_over, member_kernel_text
 from autograd.nn_cbw import _fnv
 from autograd.tape import Tensor
 
@@ -79,6 +87,8 @@ comptime MEMBER_ATTRIBUTE = 4
 
 #: the output that is the state
 comptime MEMBER_STATE_OUTPUT = "state"
+#: the part of a text output that a tensor stands for (`_texts_marked`)
+comptime MEMBER_TEXTS_OUTPUT = "@texts"
 
 #: the kinds of a visible output (autograd/function_node.mojo FN_KIND_*, restated: that module imports this one)
 comptime _KIND_SCALAR = 0
@@ -108,10 +118,15 @@ struct MemberTarget(Copyable, Movable):
     #: the method changes its state, and takes it over; and it fits it anew (a partial_fit does not)
     var changes: Bool
     var fits: Bool
+    #: the method may move a value a rule was built from without changing the state's owner (a process' kernel_; lane w899a)
+    var moves: Bool
+    #: the answer may be texts (the labels of a fit on texts, get_feature_names_out): `_texts_marked` looks for them
+    var texts: Bool
     #: the construction's named values ("@new")
     var new_keys: List[String]
     var new_values: List[SchemaValue]
-    #: the class's name as one word (a state is compared by it: no text at a call)
+    #: the class's name as one word (a state is compared by it: no text at a call); of a named constructor (make_pipeline)
+    #: the class it makes
     var class_word: Int
     #: a saved state: the state loaded from its words, the session's
     var family: Int
@@ -134,6 +149,8 @@ struct MemberTarget(Copyable, Movable):
         self.made_names = List[String]()
         self.changes = False
         self.fits = False
+        self.moves = False
+        self.texts = False
         self.new_keys = List[String]()
         self.new_values = List[SchemaValue]()
         self.class_word = 0
@@ -230,9 +247,44 @@ struct MemberHeld(Copyable, Movable):
 
 
 def member_named(arguments: String) -> Bool:
-    """Whether a node's arguments are an estimator node's: they hold "@new" or "@state" (a text argument that holds one
-    of these words holds it between escaped quotes). Once per node per session."""
-    return arguments.find("\"@new\"") >= 0 or arguments.find("\"@state\"") >= 0
+    """Whether a node's arguments are an estimator node's: "@new" or "@state" is one of their NAMES. A text of the caller's
+    that is or holds one of these words (a label "@new", a column named "@state") is a value or a name further inside, and
+    is not one (lane w907). Two text searches a node a session, as before; the walk of `_named_at_top` only for a text
+    one of them finds."""
+    return ((arguments.find("\"@new\"") >= 0 and _named_at_top(arguments, String(FN_NEW_MARK)))
+            or (arguments.find("\"@state\"") >= 0 and _named_at_top(arguments, String(FN_STATE_MARK))))
+
+
+def _named_at_top(arguments: String, name: String) -> Bool:
+    """Whether `name` is a name of the JSON object `arguments` itself: a string at depth 1 that a colon follows. One pass
+    over the text's bytes, which stops at the name."""
+    var text = arguments.as_bytes()
+    var wanted = name.as_bytes()
+    var n = len(text)
+    var depth = 0
+    var i = 0
+    while i < n:  # small-loop(one node's arguments as text, once per node per session)
+        var c = text[i]
+        if c == UInt8(123) or c == UInt8(91):  # { [
+            depth += 1
+        elif c == UInt8(125) or c == UInt8(93):  # } ]
+            depth -= 1
+        elif c == UInt8(34):  # a string: up to its closing quote, an escaped byte stepped over
+            var first = i + 1
+            i += 1
+            while i < n and text[i] != UInt8(34):  # small-loop(one string's bytes)
+                i += 2 if text[i] == UInt8(92) else 1
+            if depth == 1 and i - first == len(wanted):
+                var same = True
+                for k in range(len(wanted)):  # small-loop(the mark's bytes)
+                    same = same and text[first + k] == wanted[k]
+                var after = i + 1
+                while after < n and text[after] <= UInt8(32):  # small-loop(the blanks before a colon)
+                    after += 1
+                if same and after < n and text[after] == UInt8(58):
+                    return True
+        i += 1
+    return False
 
 
 def member_release(mut held: MemberHeld):
@@ -269,6 +321,19 @@ def _step_pairs(doc: JsonDoc, node: Int) -> Bool:
                 and not json_string_is(doc, step, "passthrough")):
             return False
     return True
+
+
+def _estimators_and_words(doc: JsonDoc, node: Int) -> Bool:
+    """Whether a list holds estimators and, among them, the words "drop" and "passthrough" (make_pipeline("passthrough",
+    Ridge())), at least one estimator."""
+    var made = False
+    for i in range(json_count(doc, node)):  # small-loop(the listed steps)
+        var item = json_item(doc, node, i)
+        if json_member(doc, item, FN_MAKE_MARK) >= 0:
+            made = True
+        elif not json_string_is(doc, item, "drop") and not json_string_is(doc, item, "passthrough"):
+            return False
+    return made
 
 
 def _objects_inside(doc: JsonDoc, node: Int, who: String, key: String) raises -> List[Int]:
@@ -322,7 +387,8 @@ def member_value(doc: JsonDoc, node: Int, who: String, key: String, mut states: 
         return SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
     if json_kind(doc, node) == JSON_ARRAY and json_count(doc, node) > 0:
         var named = steps and _step_pairs(doc, node)
-        if named or json_member(doc, json_item(doc, node, 0), FN_MAKE_MARK) >= 0:
+        var words = steps and not named and _estimators_and_words(doc, node)
+        if named or words or json_member(doc, json_item(doc, node, 0), FN_MAKE_MARK) >= 0:
             var handles = List[Int64]()
             var names = List[String]()
             for i in range(json_count(doc, node)):  # small-loop(the listed estimators)
@@ -330,7 +396,7 @@ def member_value(doc: JsonDoc, node: Int, who: String, key: String, mut states: 
                 if named:
                     names.append(json_string(doc, json_item(doc, item, 0)))
                     item = json_item(doc, item, 1)
-                if named and json_kind(doc, item) == JSON_STRING:
+                if (named or words) and json_kind(doc, item) == JSON_STRING:
                     var word = SCHEMA_HANDLE_DROP if json_string_is(doc, item, "drop") else SCHEMA_HANDLE_PASSTHROUGH
                     handles.append(Int64(word))
                     continue
@@ -411,7 +477,9 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
                 + "call its method on the state that answers")
         target.kind = MEMBER_NEW
         target.class_name = name.copy()
-        target.class_word = _class_word(name)
+        var signature = String("")
+        _ = verify_c_member_signature(name, signature)
+        target.class_word = _class_word(member_class_made(name, signature))
         for i in range(json_count(doc, made)):  # small-loop(the construction's arguments)
             var key = doc.names[made][i].copy()
             target.new_values.append(member_value(doc, doc.kids[made][i], name, key, states, families, True))
@@ -459,6 +527,9 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
     target.changes = (words[0] == MEMBER_OP_FIT or words[0] == MEMBER_OP_PARTIAL_FIT or words[3] == SCHEMA_OUTPUT_SELF
                       or target.member.startswith("fit"))
     target.fits = words[0] == MEMBER_OP_FIT
+    target.moves = target.member == "log_marginal_likelihood"
+    target.texts = (words[0] == MEMBER_OP_NAMES or words[3] == SCHEMA_OUTPUT_RESULT or words[4] == RESULT_DTYPE_TEXT
+                    or words[5] == SCHEMA_ROLE_CLASS_CODES)
     if words[0] == MEMBER_OP_FIT:
         target.flags = words[1]
     elif words[6] >= 0:
@@ -479,6 +550,7 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
             k += 1
     if target.changes:
         _state_output(out_names, out_kinds)
+    var columns = List[String]()
     for i in range(json_count(doc, root)):  # small-loop(the method's arguments)
         if doc.kids[root][i] == given:
             continue
@@ -486,14 +558,20 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         var node = doc.kids[root][i]
         if fn_array_marker(doc, node):
             fn_array_argument(name, key, doc, node, array_keys, array_inputs, args)
+            if key != "X":  # (y given as a table: its column's name is none of X's features)
+                args.column_names.clear()
+            elif len(args.column_names) > 0:
+                columns = args.column_names.copy()
+                args.column_names.clear()
             continue
         values.append(member_value(doc, node, name, key, states, families, True))
         keys.append(key^)
     # the names of X's columns, as every adapter gives them (capi "feature_names_in"): a fit keeps them, and a
     # ColumnTransformer takes its columns by them
-    var columns = args.column_names.copy()
-    if len(columns) == 0 and len(args.tables) == 1:
-        columns = args.tables[0].names.copy()
+    for k in range(len(array_keys)):  # small-loop(the call's arrays)
+        if array_keys[k] == "X" and args.forms[k] == FN_ARG_TABLE:
+            columns = args.tables[args.parts[k]].names.copy()
+    args.column_names = columns.copy()
     if len(columns) > 0:
         var named = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
         for c in range(len(columns)):  # small-loop(X's columns, once per node per session)
@@ -501,6 +579,15 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         named.texts = columns^
         keys.append(String("feature_names_in"))
         values.append(named^)
+
+
+def member_class_made(name: String, signature: String) -> String:
+    """The class a construction by `name` makes: its own, or the one a named constructor (make_pipeline: Pipeline) makes,
+    the last part of its published signature (tools/ops/gen_member_schema.py `class_signature_text`)."""
+    var bar = signature.rfind("|")
+    if bar < 0 or bar + 1 >= signature.byte_length():
+        return name.copy()
+    return String(signature[byte=bar + 1:])
 
 
 def _class_word(name: String) -> Int:
@@ -585,6 +672,35 @@ def _named_array(who: String, key: String, address: Int, dtype: Int, extents: Li
     elif rank < 2:
         value.kind = SCHEMA_VALUE_ARRAY
     return value^
+
+
+def _table_numbers(who: String, key: String, address: Int, rows: Int, cols: Int, mut dtype: Int) raises -> List[Int64]:
+    """A table given for an argument that is no X (y as a data frame), as the matrix of its columns in C order, eight bytes a
+    number, `dtype` what they are: int64 when every column holds whole numbers, else float64. The table's words are
+    autograd/function_args.mojo `fn_lend_table`'s. A column of texts is refused by name. Once per such argument per call: one
+    pass a column and one to lay them by rows, each over the cores (core/member_convert.mojo)."""
+    var words = fn_lent[DType.int64](address, 6)
+    var pieces = fn_lent[DType.int64](Int(words[3]), 12 * cols)
+    dtype = MEMBER_I64
+    for c in range(cols):  # small-loop(the table's columns)
+        if pieces[12 * c] != Int64(1):  # MOJOLEARN_COLUMN_NUMBERS
+            raise Error("TypeError: Session.function: " + who + ": argument '" + key + "' is given as a table whose column "
+                + String(c) + " is no column of numbers; give that column alone, as a list of texts")
+        var held = Int(fn_lent[DType.int64](Int(pieces[12 * c + 4]), 2)[1])
+        if held == MEMBER_F32 or held == MEMBER_F64 or held == MEMBER_F16:
+            dtype = MEMBER_F64
+    var by_column = List[Int64](length=max(rows * cols, 1), fill=Int64(0))
+    var at = Int(by_column.unsafe_ptr())
+    for c in range(cols):  # small-loop(the table's columns)
+        var column = fn_lent[DType.int64](Int(pieces[12 * c + 4]), 2)
+        member_convert(Int(column[0]), Int(column[1]), 1, at + 8 * rows * c, dtype, rows, 1, False)
+    if cols == 1:
+        return by_column^
+    # (a matrix of cols x rows in C order, written by columns, is the rows x cols one in C order)
+    var by_row = List[Int64](length=max(rows * cols, 1), fill=Int64(0))
+    member_convert(at, dtype, rows, Int(by_row.unsafe_ptr()), dtype, cols, rows, True)
+    _ = len(by_column)  # read through its address above (AGENTS.md part 6)
+    return by_row^
 
 
 def _text_items(address: Int, count: Int, mut rest: CArrayBlock) raises:
@@ -684,6 +800,28 @@ def _attribute_states(fields: List[ResultArray], member: String, mut held: Membe
     return True
 
 
+def _texts_marked(handle: Int) raises:
+    """The TEXT fields of a member's answer (feature_names_in_, get_feature_names_out, the labels of a fit on texts), which are
+    no tensor's values, given one: field "names" goes as "names.texts", and beside it stands "names.@texts", the number of
+    its texts, an int64 word, whose tensor names them from there on: Session.function_value of it answers the texts, and a
+    later node reads them in place, {"@text": "names.texts", "@input": i}. One pass over the answer's fields, only for a
+    member whose answer may hold texts (`MemberTarget.texts`) and for an attribute."""
+    if handle == 0:
+        return
+    var kept = result_at(handle)
+    for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
+        if (kept[].arrays[i].dtype != RESULT_DTYPE_TEXT or kept[].arrays[i].name.startswith("@")
+                or kept[].arrays[i].name == RESULT_NOTICES):
+            continue
+        var name = kept[].arrays[i].name.copy()
+        var count = kept[].arrays[i].count()
+        var data = List[UInt8](capacity=8)
+        for b in range(8):  # small-loop(one word's bytes)
+            data.append(UInt8((count >> (8 * b)) & 255))
+        kept[].arrays[i].name = name + ".texts"
+        kept[].arrays.append(ResultArray(name + "." + String(MEMBER_TEXTS_OUTPUT), MEMBER_I64, 1, 1, 0, data^))
+
+
 def _method_states(target: MemberTarget, handle: Int, mut held: MemberHeld) raises:
     """The new states a method answered (two int64 words, the family and the state, in the field of the output's name):
     `held`'s from here on."""
@@ -755,12 +893,14 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
             if one.startswith("@") or one == target.member or one.startswith(target.member + "."):
                 continue
             kept[].arrays[i].name = target.member + "." + kept[].arrays[i].name  # (a list's items are named "0", "1")
+        _texts_marked(shown)
         return shown
     var g = _Given()
     var descs = List[List[Int64]]()  # (a list's words do not move when the list that holds it grows)
     var rest = CArrayBlock()
     var more_keys = List[String]()
     var more_values = List[SchemaValue]()
+    var laid = List[List[Int64]]()  # (y or a further array given as a table: the matrix of its columns)
     for k in range(len(block.keys)):  # small-loop(the call's arrays: a few)
         ref key = block.keys[k]
         var address = block.datas[k]
@@ -768,6 +908,9 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         var rank = Int(block.ranks[k])
         ref extents = block.extents[k]
         var rows = Int(extents[0])  # (a number's one word is 1)
+        if dtype == FN_LAYOUT_TABLE and key != "X":
+            laid.append(_table_numbers(name, key, address, rows, Int(extents[1]), dtype))
+            address = Int(laid[len(laid) - 1].unsafe_ptr())
         if key == "X":
             if dtype == RESULT_DTYPE_TEXT:
                 _text_items(address, rows, rest)
@@ -816,6 +959,8 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
                 all_keys.append(more_keys[k].copy())
                 all_values.append(more_values[k].copy())
             handle = _method(target, all_keys, all_values, g, rest, scalars, held)
+        if target.texts:
+            _texts_marked(handle)
         if len(target.made) > 0:
             _method_states(target, handle, held)
             _states_named(held)
@@ -824,6 +969,7 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         member_release(held)  # (a copy made above; a state another record owns is not freed)
         raise error^
     _ = len(descs)  # read through their addresses during the call (AGENTS.md part 6)
+    _ = len(laid)
     _ = len(rest.extents)
     _ = len(block.datas)
     return handle
@@ -877,8 +1023,9 @@ def _attribute_length(state: Int, name: String) -> SchemaValue:
 
 
 def member_rule_values(mut held: MemberHeld, wanted: List[String]) raises -> List[SchemaValue]:
-    """The state's construction parameters `wanted` ("#name": the length of a fitted attribute), each read from the library
-    once per state."""
+    """The state's construction parameters `wanted` ("#name": the length of a fitted attribute; "#over limit name": whether
+    every value of one is above the limit), each read from the library once per state, and again after a call that may move
+    one (`MemberTarget.moves`)."""
     var found = List[SchemaValue]()
     for k in range(len(wanted)):  # small-loop(a rule's parameters: one or two)
         var at = -1
@@ -886,10 +1033,15 @@ def member_rule_values(mut held: MemberHeld, wanted: List[String]) raises -> Lis
             if held.param_keys[j] == wanted[k]:
                 at = j
         if at < 0:
-            if wanted[k].startswith("#"):
+            if wanted[k].startswith("#over "):  # lane w899a: a condition on a fitted attribute, 1 or 0
+                held.param_values.append(member_all_over(held.state, String(wanted[k][byte=6:])))
+            elif wanted[k].startswith("#"):
                 held.param_values.append(_attribute_length(held.state, String(wanted[k][byte=1:])))
             else:
-                held.param_values.append(verify_c_param_value(held.state, wanted[k]))
+                var value = verify_c_param_value(held.state, wanted[k])
+                if value.kind == SCHEMA_VALUE_ESTIMATOR:  # lane w899: a kernel object, as the text a rule is built from
+                    value.text = member_kernel_text(held.state, wanted[k])
+                held.param_values.append(value^)
             held.param_keys.append(wanted[k].copy())
             at = len(held.param_keys) - 1
         found.append(held.param_values[at].copy())
