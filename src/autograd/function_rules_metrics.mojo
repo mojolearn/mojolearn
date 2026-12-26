@@ -65,11 +65,12 @@ T rounded once and each later step once, so it holds about six digits where the 
 A session has no float64 tensor to hold more.
 MEMORY of a backward (m, n rows, d coordinates; every value of a backward lives until its end). The errors, scores and
 probabilities: a constant number of arrays of the inputs' size, and no second run of the function but for the median of
-several outputs averaged into one, which the answer does not hold. Tables of the euclidean kind, cosine, correlation and the
+several outputs averaged into one, which the answer does not hold; a matrix of probabilities without `labels` ranks y_true by
+stats.rankdata, which reads the labels on the host, where the function itself encodes them. Tables of the euclidean kind, cosine, correlation and the
 inner products: arrays of m n, m d and n d. pairwise_distances_argmin_min: m d and n d. Tables of cityblock, chebyshev,
 minkowski, canberra, braycurtis, jensenshannon and chi2 (from _FIRST_APART): arrays of m n d, three for cityblock, up to
 twelve: their sums over the rows are no product of matrices, and the session has no kernel that folds them a pair at a
-time. Every GUARD holds arrays of the inputs' or the answer's size. All of it runs on the session's device.
+time. Every GUARD holds arrays of the inputs' or the answer's size. All but the ranks runs on the session's device.
 CARE: once per node and set of shapes; the loops are over axes, outputs and arguments. State: none. Unsafe memory operations:
 none."""
 from checks.numerics import identical_log64  # the owned float64 log: a host number that enters the gradient's bits
@@ -338,67 +339,87 @@ def _log1p(mut p: RuleProgram, v: Int) raises -> Int:
     return p.call(String("special.log1p"), [v], rule_mark(String("x"), 0), dims)
 
 
-def _term(mut p: RuleProgram, kind: Int, y: Int, q: Int, option: Float64, value: Bool, truth: Bool) raises -> List[Int]:
-    """A term of the module's first table: [its value (-1: not asked), its slope in q, its slope in y (-1: not asked)].
-    `option`: pinball's alpha, the deviance's power."""
+def _term(mut p: RuleProgram, kind: Int, y: Int, q: Int, option: Float64, value: Bool, pred: Bool,
+          truth: Bool) raises -> List[Int]:
+    """A term of the module's first table: [its value, its slope in q, its slope in y], -1 for one that `value`, `pred` or
+    `truth` does not ask. `option`: pinball's alpha, the deviance's power."""
     var e = p.sub(y, q)
+    var t = -1
+    var by_q = -1
+    var by_y = -1
     if kind == _SQUARED or (kind == _DEVIANCE and option == 0.0):
-        var slope = p.scale(e, Float32(2))
-        return [p.mul(e, e) if value else -1, p.scale(e, Float32(-2)), slope]
+        if value:
+            t = p.mul(e, e)
+        if pred:
+            by_q = p.scale(e, Float32(-2))
+        if truth:
+            by_y = p.scale(e, Float32(2))
+        return [t, by_q, by_y]
     if kind == _ABSOLUTE:
-        var sign = p.sign(e)
-        return [p.abs(e) if value else -1, p.scale(sign, Float32(-1)), sign]
+        if value:
+            t = p.abs(e)
+        if pred or truth:
+            by_y = p.sign(e)
+        if pred:
+            by_q = p.scale(by_y, Float32(-1))
+        return [t, by_q, by_y]
     if kind == _SQUARED_LOG:
-        var ly = _log1p(p, y)
-        var lq = _log1p(p, q)
-        var apart = p.sub(ly, lq)
+        var apart = p.sub(_log1p(p, y), _log1p(p, q))
         var one = p.number(q, Float32(1))
-        var twice = p.scale(apart, Float32(2))
-        var by_q = p.div(twice, p.add(q, one))
-        var by_y = p.div(twice, p.add(y, one)) if truth else -1
-        return [p.mul(apart, apart) if value else -1, p.scale(by_q, Float32(-1)), by_y]
+        if value:
+            t = p.mul(apart, apart)
+        if pred:
+            by_q = p.div(p.scale(apart, Float32(-2)), p.add(q, one))
+        if truth:
+            by_y = p.div(p.scale(apart, Float32(2)), p.add(y, one))
+        return [t, by_q, by_y]
     if kind == _PERCENTAGE:
         var size = p.abs(y)
         var least = p.number(size, _LEAST_SIZE)
         var above = p.compare(RULE_GT, size, least)
         var under = p.pick(above, size, least)
-        var sign = p.sign(e)
-        var slope = p.div(sign, under)
-        var t = -1
+        var slope = p.div(p.sign(e), under)
         if value or truth:
             t = p.div(p.abs(e), under)
-        var by_y = -1
+        if pred:
+            by_q = p.scale(slope, Float32(-1))
         if truth:
             var turn = p.div(p.mul(t, p.sign(y)), under)
             by_y = p.sub(slope, p.mul(turn, above))
-        return [t, p.scale(slope, Float32(-1)), by_y]
+        return [t, by_q, by_y]
     if kind == _PINBALL:
         var half = p.scale(p.sign(e), Float32(0.5))
         var middle = p.number(half, Float32(option - 0.5))
-        var slope = p.add(half, middle)
-        return [p.mul(slope, e) if value else -1, p.scale(slope, Float32(-1)), slope]
+        by_y = p.add(half, middle)
+        if value:
+            t = p.mul(by_y, e)
+        if pred:
+            by_q = p.scale(by_y, Float32(-1))
+        return [t, by_q, by_y]
     # the unit deviance of power `option`, not 0
-    var twice = p.scale(e, Float32(-2))
     if option == 1.0:
-        var t = -1
         if value:
             var names = rule_mark(String("x"), 0) + ", " + rule_mark(String("y"), 1)
             var dims = p.dims(e)
             t = p.scale(p.call(String("special.kl_div"), [y, q], names, dims), Float32(2))
-        var by_y = p.scale(p._unary(_LOG, p.div(y, q)), Float32(2)) if truth else -1
-        return [t, p.div(twice, q), by_y]
+        if pred:
+            by_q = p.div(p.scale(e, Float32(-2)), q)
+        if truth:
+            by_y = p.scale(p._unary(_LOG, p.div(y, q)), Float32(2))
+        return [t, by_q, by_y]
     if option == 2.0:
-        var t = -1
         if value:
             var ratio = p.div(y, q)
             var one = p.number(ratio, Float32(1))
             var over = p.sub(ratio, one)
             t = p.scale(p.sub(over, p._unary(_LOG, ratio)), Float32(2))
-        var by_y = p.scale(p.sub(p.reciprocal(q), p.reciprocal(y)), Float32(2)) if truth else -1
-        return [t, p.div(twice, p.mul(q, q)), by_y]
-    var by_q = p.mul(twice, p.power(q, Float32(-option)))
-    var t = -1
-    var by_y = -1
+        if pred:
+            by_q = p.div(p.scale(e, Float32(-2)), p.mul(q, q))
+        if truth:
+            by_y = p.scale(p.sub(p.reciprocal(q), p.reciprocal(y)), Float32(2))
+        return [t, by_q, by_y]
+    if pred:
+        by_q = p.mul(p.scale(e, Float32(-2)), p.power(q, Float32(-option)))
     if value or truth:
         var zero = p.number(y, Float32(0))
         var positive = p.pick(p.compare(RULE_GT, y, zero), y, zero)  # (y below 0, at a power below 0, counts as 0)
@@ -432,8 +453,9 @@ def _shares(call: RuleCall, mut p: RuleProgram, g: Int, d: Int) raises -> Int:
     return p.mul(one, p.join(parts, 1))
 
 
-def _each(call: RuleCall, mut p: RuleProgram, name: String, y: Int, q: Int, w: Int, answer: Int, d: Int) raises -> Int:
-    """The value of mean `name` of each output, (1, d): the answer itself, or the function's own 'raw_values'."""
+def _medians(mut p: RuleProgram, y: Int, q: Int, w: Int, answer: Int, d: Int) raises -> Int:
+    """The median absolute error of each output, (1, d): the answer itself, or the function's own 'raw_values' where the
+    answer is their average."""
     if p.shapes[answer].count() == d:
         return p.reshape(answer, [1, d])
     var args: List[Int] = [y, q]
@@ -441,11 +463,8 @@ def _each(call: RuleCall, mut p: RuleProgram, name: String, y: Int, q: Int, w: I
     if w >= 0:
         args.append(w)
         members += ", " + rule_mark(String("sample_weight"), 2)
-    var alpha = call.at("alpha")
-    if alpha >= 0:
-        members += ", \"alpha\": " + rule_number_text(call.values[alpha])
     members += ", \"multioutput\": \"raw_values\""
-    var values = p.call(name, args, members, [d])
+    var values = p.call(String("metrics.median_absolute_error"), args, members, [d])
     return p.reshape(values, [1, d])
 
 
@@ -473,17 +492,38 @@ def _constant(mut p: RuleProgram, y: Int, w: Int) raises -> Int:
 
 
 def _quantile(mut p: RuleProgram, y: Int, w: Int, alpha: Float64) raises -> Int:
-    """The quantile (1, d) the pinball scores compare with: the mean of the two values about alpha where it falls between
-    them, else the one (metrics/metrics_reg_run.mojo `percentile`), by the library's own quantile."""
-    var args: List[Int] = [y]
-    var members = rule_mark(String("x"), 0) + ", \"p\": {\"@array\": " + String(alpha) + "}"
-    if w >= 0:
-        args.append(w)
-        members += ", " + rule_mark(String("weights"), 1)
-    members += ", \"method\": \"averaged_inverted_cdf\", \"axis\": 0"
-    var d = p.dim(y, 1)
-    var values = p.call(String("stats.quantile"), args, members, [d])
-    return p.reshape(values, [1, d])
+    """The quantile (1, d) the pinball scores compare with: the first value of the sorted column at which the running weight
+    reaches alpha of the whole, or its mean with the next where it reaches it exactly (x_metrics/regression.mojo
+    `wpct_select`, the same numbers and the same tolerance). By the session's own sort and running sum, on its device: the
+    library's stats.quantile answers on the host, and its `quantile` takes no weights. y (n, d); w (n, 1), or -1."""
+    var n = p.dim(y, 0)
+    var whole = p.shapes[y]
+    var none = List[Float32]()
+    var order = p.node(_TOPK_INDICES, [y], [n, 0, 0], none, whole)
+    var up = p.node(_GATHER_AXIS, [y, order], [0], none, whole)
+    var weight: Int
+    if w < 0:
+        weight = p.full([n, 1], Float32(1))
+    else:
+        var wide = p.node(_EXPAND, [w], [n, p.dim(y, 1)], none, whole)
+        weight = p.node(_GATHER_AXIS, [wide, order], [0], none, whole)
+    var shape = p.shapes[weight]
+    var run = p.node(_CUMSUM, [weight], [0, 0, 0], none, shape)
+    var total = p.narrow(run, 0, n - 1, 1)
+    var goal = p.scale(total, Float32(alpha * 100.0) / Float32(100))
+    var some = p.compare(RULE_GT, run, p.number(run, Float32(0)))
+    var reached = p.mul(p.compare(RULE_GE, run, goal), some)
+    var least = p.number(up, _LEAST)
+    var down = p.scale(up, Float32(-1))
+    var first = p.scale(p.largest(p.pick(reached, down, least), [0]), Float32(-1))
+    var at = p.scale(p.largest(p.pick(reached, p.scale(run, Float32(-1)), least), [0]), Float32(-1))
+    var beyond = p.compare(RULE_GT, run, at)
+    var next = p.scale(p.largest(p.pick(beyond, down, least), [0]), Float32(-1))
+    var over = p.sub(at, goal)
+    var exact = p.compare(RULE_LE, over, p.number(over, RULE_EPS))
+    var both = p.mul(exact, p.compare(RULE_GT, total, at))
+    var middle = p.scale(p.add(first, next), Float32(0.5))
+    return p.pick(both, middle, first)
 
 
 def _errors(call: RuleCall, mut r: RuleBuild) raises -> Bool:
@@ -705,7 +745,7 @@ def _chosen(call: RuleCall, mut p: RuleProgram, median: Bool, given_y: Int, give
     var w = -1
     if given_w >= 0:
         w = p.reshape(p.values(given_w, call.in_ids[call.array("sample_weight")]), [n, 1])
-    var each = _each(call, p, call.name, given_y, given_q, given_w, answer, d)
+    var each = _medians(p, given_y, given_q, given_w, answer, d)
     return [_middle(p, size, each, w), each, e]
 
 
