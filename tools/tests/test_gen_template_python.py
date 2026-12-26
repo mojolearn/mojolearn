@@ -457,6 +457,17 @@ def test_dict_of_method_takes_pythons_arrays_and_dict_params_by_position():
     assert "state_dict" not in text.split("def fit_conformalize", 1)[1].split("return self._admit", 1)[0]
 
 
+def test_a_named_block_of_optional_arrays_is_the_callers_dict_as_given():
+    # lane w929 (the behaviour C++ / Rust / Go test): MoEBlock.set_weights: any of its arrays; the block is the dict the
+    # caller gives, so an array not given is not in it
+    arrays = [{"name": n, "dtypes": ["F32"], "optional": True} for n in ("router", "down_proj")]
+    sw = method("set_weights", op="PREDICT", inputs=(), form="result", call="admit", arrays=arrays, arrays_named=True,
+                outputs=[{"name": "self", "kind": "self"}])
+    text = estimators_text(manifest(estimator("Moe", role="spec", methods=[sw])))
+    assert "    def set_weights(self, state_dict):" in text
+    assert "_S_M_Moe_set_weights, state_dict)" in text
+
+
 def test_admit_output_of_an_unknown_kind_is_left():
     odd = method("odd", op="PREDICT", inputs=(), form="result", call="admit", outputs=[{"name": "r", "kind": "blob"}])
     est, left = offered(manifest(estimator("S", role="spec", methods=[odd])))

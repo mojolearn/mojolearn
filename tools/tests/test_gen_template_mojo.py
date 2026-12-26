@@ -921,6 +921,39 @@ def test_dict_arrays_params_are_offered_as_the_dict_keys_and_values():
     assert "array_keys_: List[String]" not in text.split("def fit_conformalize(")[1].split("\n")[0]
 
 
+def _named_block(name, arrays):
+    return method(name, "PREDICT", "result", inputs=[], positional=[], call="admit", query=3, arrays_named=True,
+                  output={"form": "result", "dtype": None, "shape": None, "role": "values"},
+                  outputs=[{"name": "self", "kind": "self"}], arrays=arrays)
+
+
+def test_a_named_block_optional_array_is_sent_only_when_given():
+    # lane w929 (as C++ / Rust / Go): MoEBlock.set_weights(router, MemberMatrix(), MemberMatrix()) sends the router
+    # alone; the other two went as names with no data, which the core's by-name reading took for empty weights
+    arr = {"role": "input", "dtypes": ["F32"], "rank": [1, 2], "optional": True, "variadic": False}
+    text = render(manifest([estimator(methods=[method(), _named_block("set_weights", [
+        dict(arr, name="router"), dict(arr, name="down_proj"), dict(arr, name="bias", optional=False)])])]))[OUT]
+    assert ("    def set_weights(mut self, router: MemberMatrix, down_proj: MemberMatrix, bias: MemberMatrix) "
+            "raises -> NamedOutputs:") in text
+    for n in ("router", "down_proj"):
+        assert ('        if %s.data != 0:\n            arrays_.append(%s)\n            array_keys_.append(String("%s"))\n'
+                % (n, n, n)) in text
+    # a required one keeps its slot, so the core refuses it by its name
+    assert '\n        arrays_.append(bias)\n        array_keys_.append(String("bias"))\n' in text
+
+
+def test_a_named_block_of_the_callers_names_takes_the_names_and_the_arrays():
+    # one declared list, or no declared array at all (a layer's load_state_dict: it took names and no arrays, w929)
+    layers = {"name": "layers", "role": "input", "dtypes": ["F32"], "rank": [1, 2], "variadic": True}
+    text = render(manifest([estimator(methods=[method(), _named_block("load_layers", [layers]),
+                                               _named_block("load_state_dict", [])])]))[OUT]
+    for name, arg in (("load_layers", "layers"), ("load_state_dict", "arrays")):
+        assert ("    def %s(mut self, array_keys_: List[String], %s: List[MemberMatrix]) raises -> NamedOutputs:"
+                % (name, arg)) in text
+        assert ("        for k_ in range(len(%s)):  # driver-loop: over the caller's arrays\n"
+                "            arrays_.append(%s[k_])\n" % (arg, arg)) in text
+
+
 def test_a_frozen_value_that_may_be_a_float_is_a_float64():
     # audit w775: wishart(df, scale) with df "int|float": the first word typed it Int, so df = 3.5 could not be passed
     def value(words, **kw):
