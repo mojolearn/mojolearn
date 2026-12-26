@@ -107,17 +107,20 @@ def pkpd_expm_device(aa: Int, pp: Int) raises:
 
 
 def pkpd_expm_affine_device(aa: Int, pp: Int) raises:
+    """On the session's queue, as `pkpd_expm_device`: A, x0 and u are read and dst left on the device where the request's
+    fourth word says they lie there."""
     var b = pk_word(pp, 0)
     var n = pk_word(pp, 1)
     var m = pk_word(pp, 2)
+    var there = pk_word(pp, 3)
     var units = b * m
     var words = pkpd_affine_words(n)
-    var ctx = pkpd_ctx()
-    var d_a = _up_f(ctx, pk_word(aa, 0), b * n * n)
-    var d_x0 = _up_f(ctx, pk_word(aa, 1), b * n)
-    var d_u = _up_f(ctx, pk_word(aa, 2), b * n)
+    var ctx = device_slot_ctx[PKPD_EXPM_CTX_SLOT](0)
+    var d_a = lent_words[DType.float32](ctx, pk_word(aa, 0), b * n * n, there & 1 != 0)
+    var d_x0 = lent_words[DType.float32](ctx, pk_word(aa, 1), b * n, there & 2 != 0)
+    var d_u = lent_words[DType.float32](ctx, pk_word(aa, 2), b * n, there & 4 != 0)
     var d_t = _up_f(ctx, pk_word(aa, 3), m)
-    var d_dst = ctx.enqueue_create_buffer[DType.float32](units * n)
+    var d_dst = answer_words[DType.float32](ctx, pk_word(aa, 4), units * n, there & 8 != 0)
     var d_st = ctx.enqueue_create_buffer[DType.int32](units)
     var d_ws = ctx.enqueue_create_buffer[DType.float32](units * words)
     var d_piv = ctx.enqueue_create_buffer[DType.int32](units * PK_MMAX)
@@ -126,7 +129,7 @@ def pkpd_expm_affine_device(aa: Int, pp: Int) raises:
         d_st.unsafe_ptr(), d_ws.unsafe_ptr(), d_piv.unsafe_ptr(), Int32(units), Int32(n), Int32(m), Int32(words),
         grid_dim=_grid(units), block_dim=_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 4)), src_buf=d_dst)
+    answer_land[DType.float32](ctx, d_dst, pk_word(aa, 4), units * n, there & 8 != 0, MEMBER_F32)
     ctx.enqueue_copy(dst_ptr=pk_iptr(pk_word(aa, 5)), src_buf=d_st)
     ctx.synchronize()
     _ = d_a^

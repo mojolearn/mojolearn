@@ -125,11 +125,12 @@ from x_decomp.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermit
 from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, OP_MUL, OP_SELECT, OP_RECIP
 from x_decomp.linalg_ops_kit_run import OP_DIV, OP_SUB, OP_SCALE  # lane w780: spatial.procrustes
 # lane w890: a call given an array where it lies on the device
-from core.device_lent import LentAnswers, device_view, publish_words
+from core.device_lent import LentAnswers, device_view, lent_home, publish_words
 from core.device_write import on_device
 from core.session_context import sequence_ctx
 from x_decomp.descriptor_schema import XD_PART_SYM_LOWER, XD_PART_SYM_UPPER
 from core.lent_call import LentCall, lent_fill, lent_finite, lent_inputs
+from core.lent_sparse import HomeSparse
 from x_decomp.linalg_ops_kit_run import OP_LE
 from checks.numerics import identical_sqrt
 from x_decomp.pinv_cell import pinv_cutoff, pinv_rtol_default
@@ -2676,6 +2677,20 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P, action: Int) raises:
         raise Error("ValueError: expm_multiply: B must have shape (n,) or (n, k) for one matrix, or (b, n) for a stack")
     var matrix_b = nd == 2 and len(sb) == 2
     var wide = matrix_b or n > PK_NMAX or (q[LINALG_FN_DTYPE0] & _SPARSE_BIT) != 0
+    # lane w928: the one launch reads lent arrays where they lie and leaves `values` there. The series walks A's stored
+    # entries and widens every word on the host: what was lent comes home for it, counted, once
+    var there = _inputs_there(a, 0, 3)
+    var sparse_home = HomeSparse()
+    var homes = List[List[Float32]]()
+    if (q[LINALG_FN_DTYPE0] & _SPARSE_BIT) != 0:
+        a[LINALG_FN_IN0] = sparse_home.address_of(a[LINALG_FN_IN0])
+        there = there & ~1
+    if wide and there != 0:
+        for which in range(3):  # small-loop(the three arrays)
+            if ((there >> which) & 1) != 0:
+                homes.append(lent_home(a[LINALG_FN_IN0 + which], linalg_fn_count(linalg_fn_shape(a, which))))
+                a[LINALG_FN_IN0 + which] = Int(homes[len(homes) - 1].unsafe_ptr())
+        there = 0
     var u = 0
     var zeros_u = List[Float32]()
     if linalg_fn_given(a, 2):
@@ -2734,16 +2749,23 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P, action: Int) raises:
     out_shape.append(n)
     if matrix_b:
         out_shape.append(sb[1])
-    var dst = _f32_zeros(linalg_fn_count(out_shape))
+    var dst = _f32_zeros(linalg_fn_count(out_shape) if there == 0 else 0)
     if wide:
         if len(dst) > 0 and linalg_fn_count(out_shape) > 0:
             _expm_action(a, q, action, u, times, batch, n, sb[1] if matrix_b else 1, dst)
+        _ = len(homes)  # read through their addresses above, as the sparse matrix's copy is
+        _ = len(sparse_home.words)
         _f32_field(a, String("values"), dst, out_shape)
         return
     var status = List[Int32](length=max(batch * m, 1), fill=Int32(0))
     var driver = _pkpd(a)
-    var failed = driver.expm_affine(a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1], u, Int(times.unsafe_ptr()),
-                                    Int(dst.unsafe_ptr()), Int(status.unsafe_ptr()), batch, n, m)
+    var values = Int(dst.unsafe_ptr())
+    if there != 0:
+        values = _lent_call(a)[].make(_results(a)[], String("values"), out_shape)
+        there |= 8
+    var failed = driver.expm_affine(a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1], u, Int(times.unsafe_ptr()), values,
+                                    Int(status.unsafe_ptr()), batch, n, m, there)
+    _ = len(dst)  # written through its address above
     _ = len(zeros_u)  # read through its address above
     _ = len(times)
     # lane fnfix2: `status` is written by the entry and read by its first-failure scan; it was named last in the argument
@@ -2754,7 +2776,8 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P, action: Int) raises:
     if failed >= 0:
         raise Error("ValueError: expm_multiply: matrix " + String(failed // m) + " at time index " + String(failed % m)
             + " has a non-finite entry")
-    _f32_field(a, String("values"), dst, out_shape)
+    if there == 0:
+        _f32_field(a, String("values"), dst, out_shape)
 
 
 # ---- SciPy's triangular solve and Cholesky functions (lane w530-t6, 2026-12-20; ops 32-35)
@@ -4717,8 +4740,9 @@ def _procrustes_lent(
             kit.close()
 
 
-def _serve_lent(operation: Int, a: _IntP, q: _IntP, f: _F64P, there: Int) raises:
-    """One operation given an array where it lies: its context lent, its admission, its `_*_lent` body, its fields."""
+def _serve_lent(operation: Int, a: _IntP, q: _IntP, f: _F64P, there: Int, action: Int) raises:
+    """One operation given an array where it lies: its context lent, its admission, its `_*_lent` body, its fields.
+    `action`: the request's word LINALG_FN_ACTION."""
     var call = LentCall(there)
     a[LINALG_FN_CALL] = Int(MutPointer(to=call))
     if operation == LINALG_FN_MATMUL:
@@ -4769,6 +4793,8 @@ def _serve_lent(operation: Int, a: _IntP, q: _IntP, f: _F64P, there: Int) raises
         _spatial_procrustes(a)
     elif operation == LINALG_FN_EXPM:
         _expm(a, q)
+    elif operation == LINALG_FN_EXPM_MULTIPLY:
+        _expm_multiply(a, q, f, action)
     elif operation == LINALG_FN_WIDEN_BF16:
         _widen(a, String("bits"), String("values"), String("mojolearn.linalg.from_bf16"))
     elif operation == LINALG_FN_WIDEN_F16:
@@ -4845,7 +4871,7 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         there |= lent_inputs(q[LINALG_FN_DTYPE0 + 4], q[LINALG_FN_DTYPE0 + 5], a[LINALG_FN_IN0 + 4],
                              a[LINALG_FN_IN0 + 5]) << 4
         if there != 0:
-            _serve_lent(operation, a, q, f, there)
+            _serve_lent(operation, a, q, f, there, _IntP(unsafe_from_address=aa)[LINALG_FN_ACTION])
         elif operation == LINALG_FN_MATMUL:
             _matmul(a, q)
         elif operation == LINALG_FN_PROFILE_OP:

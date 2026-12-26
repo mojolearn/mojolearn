@@ -59,7 +59,7 @@ def pkpd_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
             raise Error("pkpd ABI: invalid expm sizes")
         return
     if operation == PKPD_EXPM_AFFINE:
-        if na != 6 or np != 3 or nf != 0:
+        if na != 6 or np != 4 or nf != 0:
             raise Error("pkpd ABI: invalid expm_affine request")
         var b = pk_word(pp, 0)
         var n = pk_word(pp, 1)
