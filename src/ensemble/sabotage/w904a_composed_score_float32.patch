@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
+--- a/ensemble/meta_pipeline_run.mojo
++++ b/ensemble/meta_pipeline_run.mojo
+@@ -507,7 +507,7 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
+         asked.x.cols = x.cols
+         asked.y.cols = t
+         _ = member_outputs_of(plan, asked, MEMBER_OP_PREDICT)
+-        if asked.out_dtype != MEMBER_DTYPE_UNSAID:
++        if asked.out_dtype == MEMBER_F32:  # SABOTAGE w904a-composed-score-float32: a float64 predict is handed a float32 block
+             dtype = asked.out_dtype
+     except:
+         pass

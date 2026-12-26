@@ -1,0 +1,18 @@
+diff --git a/ensemble/meta_admit_result.mojo b/ensemble/meta_admit_result.mojo
+--- a/ensemble/meta_admit_result.mojo
++++ b/ensemble/meta_admit_result.mojo
+@@ -109,6 +109,7 @@
+ from core.member_schema_types import (
+     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP,
+ )
+ from core.member_schema_types import SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL  # lane w62-nested-export: `_unit_shape`
+ from core.member_state_table import MemberStatePtr, member_state_mint
++from core.member_state_table import member_state_release
+ from core.member_state_drop import member_state_free_made, member_state_mint_or_free, member_state_unmade  # lane w904
+@@ -340,5 +341,5 @@ def _release_all(handles: List[Int]):
+     (core/member_state_drop.mojo `member_state_free_made`; lane w904: a clone of a nested meta-estimator left its plan
+     store entry behind, once a read and, through ensemble/meta_names_run.mojo, once a get_feature_names_out call)."""
+     for i in range(len(handles)):  # small-loop(the clones minted so far)
+-        member_state_free_made(handles[i])
++        member_state_release(handles[i])  # SABOTAGE faults-w904a-names-copies-kept: the copies' slots alone go
+

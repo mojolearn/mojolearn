@@ -2763,3 +2763,13 @@ checks/native_tests/seq_tensor_free_check.mojo	sequence/checks/sabotage/coverage
 # w921-promoted-float-ulp (lane w921): core/sequential_input_plan.mojo `_sequence_store` (Arrow and pandas input) writes every
 # float32 one word off; sequence_store_check test_a_float32_target FAILS (host code of both columns)
 checks/native_tests/sequence_store_check.mojo	core/sabotage/w921_promoted_float_ulp.patch
+# ---- lane w904a (2026-12-25): what lane w904's one hand-off frees, and a voter's refusal
+# faults-w904a-names-copies-kept: ensemble/meta_admit_result.mojo _release_all lets the copies a names call made go by their
+# table slots alone (both columns). test_names_of_a_union_of_pipelines_free_their_copies FAILS
+checks/native_tests/meta_rest_check.mojo	ensemble/sabotage/w904a_names_copies_kept.patch
+# faults-w904a-refused-mint-kept: core/member_state_drop.mojo member_state_mint_or_free leaves a made state the full table
+# refused (both columns). test_a_refused_mint_frees_the_made_state FAILS
+checks/native_tests/meta_rest_check.mojo	core/sabotage/w904a_refused_mint_kept.patch
+# faults-w904a-voter-refusal-unasked: xtrees/trees_meta_vote_run.mojo vote_member_raise does not ask the refused member for
+# its words (both columns). test_a_voters_refusal_is_its_own_words FAILS; member case w904a_a_voters_refusal_is_its_own_words too
+checks/native_tests/meta_rest_check.mojo	xtrees/sabotage/w904a_voter_refusal_unasked.patch

@@ -1,0 +1,11 @@
+diff --git a/core/member_state_drop.mojo b/core/member_state_drop.mojo
+--- a/core/member_state_drop.mojo
++++ b/core/member_state_drop.mojo
+@@ -109,6 +109,5 @@ def member_state_mint_or_free(plan: MemberPlan, state: Int, var record: MemberSc
+     try:
+         return member_state_mint(plan.copy(), state, record^)
+     except error:
+-        member_state_unmade(plan, state)
+-        raise error^
++        raise error^  # SABOTAGE faults-w904a-refused-mint-kept: the made state stays, and its plan store entry
+
