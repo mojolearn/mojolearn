@@ -80,7 +80,7 @@
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "'euclidean' and 'l2_expanded' are the same: squared Euclidean distance, so `inertia_` and `transform` use squared distances."
+          "doc": "What the fit, `inertia_` and `score` add up for a row: with 'euclidean' and 'l2_expanded', which are the same, the squared Euclidean distance to its center, as scikit-learn does; with 'l2_sqrt_expanded' the distance itself. `transform` returns the Euclidean distance with each."
         },
         {
           "name": "oversampling_factor",
@@ -335,7 +335,7 @@
         {
           "name": "transform",
           "op": "TRANSFORM",
-          "doc": "The distance from each row of `X` to every cluster centre: float32 of shape (n_samples, n_clusters), columns in the order of cluster_centers_. The distance is the model's metric: squared Euclidean for 'euclidean' and 'l2_expanded', Euclidean for 'l2_sqrt_expanded'. Raises an error before fit.",
+          "doc": "The Euclidean distance from each row of `X` to every cluster centre: float32 of shape (n_samples, n_clusters), columns in the order of cluster_centers_. It is the distance itself, not its square, whatever `metric` is. Raises an error before fit.",
           "inputs": [
             "X:F32[n,d]"
           ],
@@ -345,6 +345,7 @@
           "name": "fit_transform",
           "op": "FIT",
           "fit_output": "TRANSFORM",
+          "doc": "Fit to `X`, then return `transform(X)`: the Euclidean distance from each row to every cluster centre, float32 of shape (n_samples, n_clusters).",
           "inputs": [
             "X:F32[n,d]",
             "sample_weight:F32[n]?"
@@ -354,7 +355,7 @@
         {
           "name": "score",
           "op": "SCORE",
-          "doc": "Minus the inertia of `X` on the fitted centres: the sum over the rows of the distance to the nearest centre (in the model's metric), each row weighted by sample_weight when given, negated so that a higher score is better. Returns a float. Raises an error before fit.",
+          "doc": "Minus the inertia of `X` on the fitted centres: the sum over the rows of the squared Euclidean distance to the nearest centre (the distance itself with metric='l2_sqrt_expanded'), each row weighted by sample_weight when given, negated so that a higher score is better. Returns a float. Raises an error before fit.",
           "inputs": [
             "X:F32[n,d]",
             "sample_weight:F32[n]?"

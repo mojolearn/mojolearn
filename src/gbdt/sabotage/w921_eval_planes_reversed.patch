@@ -1,0 +1,8 @@
+diff --git a/gbdt/models/kernel/add_bin_values.mojo b/gbdt/models/kernel/add_bin_values.mojo
+--- a/gbdt/models/kernel/add_bin_values.mojo
++++ b/gbdt/models/kernel/add_bin_values.mojo
+@@ -173,3 +173,3 @@
+             cursor.unsafe_load(plane + i)
+-            + leaf_values.unsafe_load(leaf * dim_count + dim),
++            + leaf_values.unsafe_load(leaf * dim_count + (dim_count - 1 - dim)),  # SABOTAGE w921-eval-planes-reversed (lane w921): a leaf's values onto the scores in the reverse order
+         )

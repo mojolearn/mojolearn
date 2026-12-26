@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg.mojo b/autograd/function_rules_linalg.mojo
+--- a/autograd/function_rules_linalg.mojo
++++ b/autograd/function_rules_linalg.mojo
+@@ -434,3 +434,3 @@
+     var on = p.pattern(k, RULE_EQ)
+-    var left = p.pick(on, on, line)
++    var left = p.pick(on, line, line)  # SABOTAGE w921-own-value-kept (lane w921): each product keeps the value it leaves out
+     var width = k

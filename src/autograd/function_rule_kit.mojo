@@ -66,7 +66,7 @@ comptime RULE_NE = 5
 
 #: float32's machine epsilon
 comptime RULE_EPS = Float32(1.1920929e-07)
-#: a gradient the rule did not give (`RuleBuild.finish` answers zeros for it)
+#: a gradient the rule did not give (`RuleBuild.forgotten`)
 comptime _NOT_GIVEN = -1
 
 
@@ -611,9 +611,44 @@ struct RuleBuild(Movable):
         var flag = self.bad_answer(zero)
         self.refuse_if(flag, words)
 
+    def forgotten(self, call: RuleCall, constants: List[String], mut name: String) -> Int:
+        """The first input that requires a gradient and that the rule gave none, -1 when there is none; `name`: the array
+        argument that names it ("" when none does). `constants`: the arguments the answer does not depend on, whose
+        gradient is 0 and need not be given. Asked before `finish`, which would answer zeros for it (lane w906: a rule
+        that left an argument out answered 0 for it, and nothing said so)."""
+        name = String("")
+        for i in range(self.n):  # small-loop(the node's inputs)
+            if self.in_ids[i] or not self.needs[i] or self.given[i] != _NOT_GIVEN:
+                continue
+            var listed = False
+            for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+                if call.array_inputs[k] != i:
+                    continue
+                listed = True
+                if call.array_keys[k] not in constants:
+                    name = call.array_keys[k].copy()
+                    return i
+            if not listed and "@fit" not in constants:  # (a tensor the estimator was fitted on has no argument's name)
+                return i
+        return -1
+
+    def gives_nothing(self) -> Bool:
+        """The rule gave no gradient at all: every argument that requires one is a constant of the answer, or the rule
+        refuses these arguments whatever the numbers (its guard's words say why)."""
+        for i in range(self.n):  # small-loop(the node's inputs)
+            if self.given[i] != _NOT_GIVEN:
+                return False
+        return True
+
     def finish(mut self) raises:
-        """The backward's outputs: one per input that holds float values, zeros for one no gradient was given for, and
-        zeros for the function's output itself (it is a constant of the custom operation that carries the rule)."""
+        """The backward's outputs: one per input that holds float values, zeros for one that needs no gradient or whose
+        gradient is 0 (`forgotten` has refused every other), and zeros for the function's output itself (it is a constant
+        of the custom operation that carries the rule)."""
+        if self.backward.p.n_in == len(self.saved) and self.backward.p.n_nodes() == 0:
+            # a rule that gives nothing (a solve whose start alone requires a gradient) read no incoming gradient; the
+            # custom operation gives its backward one all the same (lane w906: the node was refused when it ran, "the
+            # backward program takes 0 inputs; it must take 1")
+            _ = self.gradient()
         for i in range(self.n):  # small-loop(the node's inputs)
             if self.in_ids[i]:
                 continue
