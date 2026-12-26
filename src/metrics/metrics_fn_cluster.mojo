@@ -32,8 +32,11 @@ from metrics.metrics_cluster_table import (
     cluster_slots_run,
 )
 from core.arena_prog_run import MetricRoute, MetricKeptInputs
-from core.device_lent import LENT_NEGATIVE, lent_slot_marks
+from core.device_lent import LENT_NEGATIVE, LentAnswers, device_answer_end, lent_slot_marks
 from core.fold_x_word import fold_x_slot
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.session_context import sequence_ctx
+from metrics.metric_lent import MetricLent
 from metrics.metrics_fn_kept import (
     fn_kept_open, fn_kept_buffer, fn_kept_codes, fn_kept_lab, fn_kept_raw, fn_kept_signed,
 )
@@ -399,7 +402,16 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
         raise Error("ValueError: mojolearn " + caller + ": chunksize must be at least 1, got " + String(chunk))
     var scores = List[Float32]()
     var sa = a[FA_OUT1]
-    if sa == 0:
+    # silhouette_samples of a call lent an array on the device and given no dst (address 0: core/function_call.mojo
+    # `_answered_there`): the coefficients stay there, a device field of the RESULT minted below (lane w911)
+    var stays = samples and sa == 0
+    var answers = LentAnswers(stays)
+    var own = MetricLent()
+    var there = 0
+    if stays:
+        there = answers.alloc(4 * rows)
+        sa = own.slots.word(there, rows, True)
+    elif sa == 0:
         scores = List[Float32](length=max(rows, 1), fill=Float32(0.0))
         sa = Int(scores.unsafe_ptr())
     var entry = _table(a)
@@ -429,6 +441,14 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
     _ = len(mapped)  # read through its address above
     _ = len(scores)
     _ = len(held)
+    _ = own^  # the answer's slot, written by the run above
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if stays:
+            device_answer_end(sequence_ctx(), there, rows, MEMBER_F32)
+            var shape: List[Int] = [rows]
+            var res = FnOut()
+            res.fields.append(answers.field(0, String("samples"), MEMBER_F32, shape))
+            return res.mint()
     if not samples:
         fn_scalar(a, FA_OUT0, mean)
     return 0

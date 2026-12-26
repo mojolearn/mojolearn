@@ -1027,6 +1027,7 @@
       "name": "silhouette_samples", "doc": "Silhouette coefficient of each sample (scikit-learn's silhouette_samples).",
       "signature": ["X", "labels", "*", "metric", "chunksize", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 19, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry_result": true,
       "dims": {"n": {"int": 0}, "c": {"int": 5}, "cp": {"int": 21}},
       "arrays": [
         {"name": "X", "role": "x", "doc": "The samples the labels belong to, one row each.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 1}, "shape": "[n,c]", "pack": {"address": 0}, "finite_text": "ValueError: mojolearn silhouette_samples: X contains NaN or infinity; remove or impute those values first (a NaN distance would otherwise count as zero instead of failing)"},
