@@ -875,6 +875,11 @@ pub const MOJOLEARN_TREE_BIGINT: i64 = 25;
 pub const MOJOLEARN_TREE_RECORD: i64 = 26;
 /// `#define MOJOLEARN_TREE_OTHER` of the header.
 pub const MOJOLEARN_TREE_OTHER: i64 = 27;
+/// Lane w885 (same ABI: a node kind no caller sent): A SESSION'S TENSOR INSIDE A NESTED VALUE. A leaf whose word 2 is the
+/// tensor's handle, its text "": how a language says that an int is a tensor and no number where either may stand (the args
+/// and kwargs of the Session method "function", the names of load_weights, which takes an INT too). Any other reader
+/// refuses it.
+pub const MOJOLEARN_TREE_TENSOR: i64 = 28;
 /// ABI 14 (lane core-admission): or-ed into kinds[i] of an INTEGERS / DATETIMES / ARRAY value: tuples[i] is a
 /// `mojolearn_strided` descriptor (the core admits and copies it once into its own form). An ARRAY or an INTEGERS value
 /// may be of rank 1 .. 8, a DATETIMES value of rank 1 or 2.

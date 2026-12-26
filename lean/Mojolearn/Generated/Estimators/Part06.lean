@@ -152,6 +152,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SGD := do
   return ⟨← Runtime.constructWith "SGD" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "SGD" (Runtime.given p.toArgs kwargs)
+
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; clipped in place with `max_norm`. Keywords: `max_norm` (default null): Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping; `closure` (default null): Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Outputs: `total_norm`: The total L2 norm of the gradients before clipping, a float, when `max_norm` is given; else None. -/
 def step (m : SGD) (grads : Array NDArray := #[]) (maxNorm : Arg := .unset) (closure : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
@@ -360,6 +364,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adam := do
   return ⟨← Runtime.constructWith "Adam" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "Adam" (Runtime.given p.toArgs kwargs)
+
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; clipped in place with `max_norm`. Keywords: `max_norm` (default null): Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping; `closure` (default null): Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Outputs: `total_norm`: The total L2 norm of the gradients before clipping, a float, when `max_norm` is given; else None. -/
 def step (m : Adam) (grads : Array NDArray := #[]) (maxNorm : Arg := .unset) (closure : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
@@ -562,6 +570,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 /-- A new `AdamW` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO AdamW := do
   return ⟨← Runtime.constructWith "AdamW" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
+
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "AdamW" (Runtime.given p.toArgs kwargs)
 
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; clipped in place with `max_norm`. Keywords: `max_norm` (default null): Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping; `closure` (default null): Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Outputs: `total_norm`: The total L2 norm of the gradients before clipping, a float, when `max_norm` is given; else None. -/
 def step (m : AdamW) (grads : Array NDArray := #[]) (maxNorm : Arg := .unset) (closure : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -770,6 +782,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RMSprop := do
   return ⟨← Runtime.constructWith "RMSprop" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "RMSprop" (Runtime.given p.toArgs kwargs)
+
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32. Keywords: `closure` (default null): Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : RMSprop) (grads : Array NDArray := #[]) (closure : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
@@ -895,6 +911,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adagrad := do
   return ⟨← Runtime.constructWith "Adagrad" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "Adagrad" (Runtime.given p.toArgs kwargs)
+
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32. Keywords: `closure` (default null): Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : Adagrad) (grads : Array NDArray := #[]) (closure : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
@@ -1008,6 +1028,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 /-- A new `Lion` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Lion := do
   return ⟨← Runtime.constructWith "Lion" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
+
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "Lion" (Runtime.given p.toArgs kwargs)
 
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32. Keywords: `closure` (default null): Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : Lion) (grads : Array NDArray := #[]) (closure : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -1131,6 +1155,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adafactor := do
   return ⟨← Runtime.constructWith "Adafactor" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "Adafactor" (Runtime.given p.toArgs kwargs)
+
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there. Arrays: `params`: The registered parameter arrays (vectors or matrices), float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes (vectors or matrices); converted to float32. Keywords: `closure` (default null): Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : Adafactor) (grads : Array NDArray := #[]) (closure : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
@@ -1253,6 +1281,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 /-- A new `LAMB` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LAMB := do
   return ⟨← Runtime.constructWith "LAMB" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
+
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "LAMB" (Runtime.given p.toArgs kwargs)
 
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32. Keywords: `closure` (default null): Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : LAMB) (grads : Array NDArray := #[]) (closure : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -1378,6 +1410,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adamax := do
   return ⟨← Runtime.constructWith "Adamax" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "Adamax" (Runtime.given p.toArgs kwargs)
+
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32. Keywords: `closure` (default null): Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : Adamax) (grads : Array NDArray := #[]) (closure : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
@@ -1498,6 +1534,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 /-- A new `NAdam` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO NAdam := do
   return ⟨← Runtime.constructWith "NAdam" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
+
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "NAdam" (Runtime.given p.toArgs kwargs)
 
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32. Keywords: `closure` (default null): Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : NAdam) (grads : Array NDArray := #[]) (closure : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do

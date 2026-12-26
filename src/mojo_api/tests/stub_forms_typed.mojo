@@ -14,6 +14,10 @@ from mojo_api.member import named_float, named_int, named_text, named_bool, Valu
 from mojo_api.values import SchemaValue
 from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CALIBRATION_CALIBRATION_CURVE, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CLUSTER_AFFINITY_PROPAGATION, FN_CLUSTER_CLUSTER_OPTICS_DBSCAN, FN_CLUSTER_CLUSTER_OPTICS_XI, FN_CLUSTER_COMPUTE_OPTICS_GRAPH, FN_CLUSTER_DBSCAN, FN_CLUSTER_ESTIMATE_BANDWIDTH, FN_CLUSTER_GET_BIN_SEEDS, FN_CLUSTER_KMEANS_PLUSPLUS, FN_CLUSTER_K_MEANS, FN_CLUSTER_LINKAGE_TREE, FN_CLUSTER_MEAN_SHIFT, FN_CLUSTER_SPECTRAL_CLUSTERING, FN_CLUSTER_VQ_WHITEN, FN_CLUSTER_WARD_TREE, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_COVARIANCE_FAST_MCD, FN_COVARIANCE_GRAPHICAL_LASSO, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_CROSS_VENDOR_STATE_HASH, FN_CUMSUM, FN_ECG_CALC_MEAN_HR, FN_ECG_CALC_RR, FN_ECG_HRV_TIME_DOMAIN, FN_MEDIAN, FN_NEIGHBORS_GRAPH, FN_QUANTILE, FN_SPARSE_CSGRAPH_BREADTH_FIRST_TREE, FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS, FN_SPARSE_CSGRAPH_CONSTRUCT_DIST_MATRIX, FN_SPARSE_CSGRAPH_CSGRAPH_FROM_DENSE, FN_SPARSE_CSGRAPH_YEN, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST, FN_SURVIVAL_SURVIVAL_ALONG_PATH
 from mojo_api.estimators_generated import BasicBlock, BatchNorm2d, BatchSource, CagraIndex, Cholesky, ConformalizedQuantileRegressor, Coordinator, CoxTimeVaryingFitter, CrossConformalRegressor, DRLearner, Embedding, GCNConv, HFConfig, Halton, IVFPQIndex, ImportedTreeModel, LeavePOut, LedoitWolf, LogisticRegressionPropensityModel, NearestNeighborMatch, PoissonDisk, QuadraticDiscriminantAnalysis, RBF, RealSHT, SAGEConv, SLearner, SafetensorsFile, Sobol, SplitConformalRegressor, StudentTCopula, TokenBatches, TokenizedCorpus, TransformedTargetRegressor
+from mojo_api.member import TreeValue
+from mojo_api.values import MEMBER_F64, MemberMatrix
+from mojo_api.session_estimator import SessionEstimator
+from mojo_api.estimators_generated import Session
 from mojo_api.member import EstimatorList
 from mojo_api.estimators_generated import KMeans, Sequential
 
@@ -1399,6 +1403,1569 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "sparse.csgraph.yen", String(e))
+    var session_ = Session()
+    var words_ = List[Int64]()
+    # neighbors_graph in a session
+    var sargs0 = TreeValue()
+    sargs0.dict(4)
+    sargs0.text_value("X")
+    sargs0.tensor(1)
+    sargs0.text_value("n_neighbors")
+    sargs0.integer(2)
+    sargs0.text_value("method")
+    sargs0.text_value("ivf")
+    sargs0.text_value("set_op_mix_ratio")
+    sargs0.real(0.5)
+    var sheads0: List[String] = ["value function", "value arguments"]
+    var sparts0: List[String] = ["kind=TEXT|text=neighbors_graph", "tX,#1|tn_neighbors,i2|tmethod,tivf|tset_op_mix_ratio,f0.5"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_NEIGHBORS_GRAPH), arguments=Value(sargs0.value()))
+        if check(last_record(), sheads0, sparts0):
+            print("PASS", "neighbors_graph in a session")
+        else:
+            failures += 1
+            print("FAIL", "neighbors_graph in a session")
+    except e:
+        failures += 1
+        print("FAIL", "neighbors_graph in a session", String(e))
+    # quantile in a session
+    var sargs1 = TreeValue()
+    sargs1.dict(4)
+    sargs1.text_value("a")
+    sargs1.tensor(1)
+    sargs1.text_value("q")
+    sargs1.tensor(1)
+    sargs1.text_value("overwrite_input")
+    sargs1.boolean(True)
+    sargs1.text_value("method")
+    sargs1.text_value("inverted_cdf")
+    var sheads1: List[String] = ["value function", "value arguments"]
+    var sparts1: List[String] = ["kind=TEXT|text=quantile", "ta,#1|tq,#1|toverwrite_input,b1|tmethod,tinverted_cdf"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_QUANTILE), arguments=Value(sargs1.value()))
+        if check(last_record(), sheads1, sparts1):
+            print("PASS", "quantile in a session")
+        else:
+            failures += 1
+            print("FAIL", "quantile in a session")
+    except e:
+        failures += 1
+        print("FAIL", "quantile in a session", String(e))
+    # median in a session
+    var sargs2 = TreeValue()
+    sargs2.dict(2)
+    sargs2.text_value("a")
+    sargs2.tensor(1)
+    sargs2.text_value("overwrite_input")
+    sargs2.boolean(True)
+    var sheads2: List[String] = ["value function", "value arguments"]
+    var sparts2: List[String] = ["kind=TEXT|text=median", "ta,#1|toverwrite_input,b1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_MEDIAN), arguments=Value(sargs2.value()))
+        if check(last_record(), sheads2, sparts2):
+            print("PASS", "median in a session")
+        else:
+            failures += 1
+            print("FAIL", "median in a session")
+    except e:
+        failures += 1
+        print("FAIL", "median in a session", String(e))
+    # cumsum in a session
+    var sargs3 = TreeValue()
+    sargs3.dict(3)
+    sargs3.text_value("a")
+    sargs3.tensor(1)
+    sargs3.text_value("axis")
+    sargs3.integer(2)
+    sargs3.text_value("dtype")
+    sargs3.text_value("float32")
+    var sheads3: List[String] = ["value function", "value arguments"]
+    var sparts3: List[String] = ["kind=TEXT|text=cumsum", "ta,#1|taxis,i2|tdtype,tfloat32"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CUMSUM), arguments=Value(sargs3.value()))
+        if check(last_record(), sheads3, sparts3):
+            print("PASS", "cumsum in a session")
+        else:
+            failures += 1
+            print("FAIL", "cumsum in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cumsum in a session", String(e))
+    # astro.quaternion_multiply in a session
+    var sargs4 = TreeValue()
+    sargs4.dict(3)
+    sargs4.text_value("p")
+    sargs4.tensor(1)
+    sargs4.text_value("q")
+    sargs4.tensor(1)
+    sargs4.text_value("scalar_first")
+    sargs4.boolean(True)
+    var sheads4: List[String] = ["value function", "value arguments"]
+    var sparts4: List[String] = ["kind=TEXT|text=astro.quaternion_multiply", "tp,#1|tq,#1|tscalar_first,b1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_ASTRO_QUATERNION_MULTIPLY), arguments=Value(sargs4.value()))
+        if check(last_record(), sheads4, sparts4):
+            print("PASS", "astro.quaternion_multiply in a session")
+        else:
+            failures += 1
+            print("FAIL", "astro.quaternion_multiply in a session")
+    except e:
+        failures += 1
+        print("FAIL", "astro.quaternion_multiply in a session", String(e))
+    # astro.quaternion_slerp in a session
+    var sargs5 = TreeValue()
+    sargs5.dict(4)
+    sargs5.text_value("q0")
+    sargs5.tensor(1)
+    sargs5.text_value("q1")
+    sargs5.tensor(1)
+    sargs5.text_value("t")
+    sargs5.tensor(1)
+    sargs5.text_value("scalar_first")
+    sargs5.boolean(True)
+    var sheads5: List[String] = ["value function", "value arguments"]
+    var sparts5: List[String] = ["kind=TEXT|text=astro.quaternion_slerp", "tq0,#1|tq1,#1|tt,#1|tscalar_first,b1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_ASTRO_QUATERNION_SLERP), arguments=Value(sargs5.value()))
+        if check(last_record(), sheads5, sparts5):
+            print("PASS", "astro.quaternion_slerp in a session")
+        else:
+            failures += 1
+            print("FAIL", "astro.quaternion_slerp in a session")
+    except e:
+        failures += 1
+        print("FAIL", "astro.quaternion_slerp in a session", String(e))
+    # astro.quaternion_to_euler in a session
+    var sargs6 = TreeValue()
+    sargs6.dict(3)
+    sargs6.text_value("q")
+    sargs6.tensor(1)
+    sargs6.text_value("seq")
+    sargs6.text_value("a")
+    sargs6.text_value("degrees")
+    sargs6.boolean(True)
+    var sheads6: List[String] = ["value function", "value arguments"]
+    var sparts6: List[String] = ["kind=TEXT|text=astro.quaternion_to_euler", "tq,#1|tseq,ta|tdegrees,b1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_ASTRO_QUATERNION_TO_EULER), arguments=Value(sargs6.value()))
+        if check(last_record(), sheads6, sparts6):
+            print("PASS", "astro.quaternion_to_euler in a session")
+        else:
+            failures += 1
+            print("FAIL", "astro.quaternion_to_euler in a session")
+    except e:
+        failures += 1
+        print("FAIL", "astro.quaternion_to_euler in a session", String(e))
+    # astro.geodetic2ecef in a session
+    var sargs7 = TreeValue()
+    sargs7.dict(4)
+    sargs7.text_value("lat")
+    sargs7.tensor(1)
+    sargs7.text_value("lon")
+    sargs7.tensor(1)
+    sargs7.text_value("alt")
+    sargs7.tensor(1)
+    sargs7.text_value("deg")
+    sargs7.boolean(False)
+    var sheads7: List[String] = ["value function", "value arguments"]
+    var sparts7: List[String] = ["kind=TEXT|text=astro.geodetic2ecef", "tlat,#1|tlon,#1|talt,#1|tdeg,b0"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_ASTRO_GEODETIC2ECEF), arguments=Value(sargs7.value()))
+        if check(last_record(), sheads7, sparts7):
+            print("PASS", "astro.geodetic2ecef in a session")
+        else:
+            failures += 1
+            print("FAIL", "astro.geodetic2ecef in a session")
+    except e:
+        failures += 1
+        print("FAIL", "astro.geodetic2ecef in a session", String(e))
+    # astro.eci_to_ecef in a session
+    var sargs8 = TreeValue()
+    sargs8.dict(4)
+    sargs8.text_value("x")
+    sargs8.tensor(1)
+    sargs8.text_value("y")
+    sargs8.tensor(1)
+    sargs8.text_value("z")
+    sargs8.tensor(1)
+    sargs8.text_value("era")
+    sargs8.tensor(1)
+    var sheads8: List[String] = ["value function", "value arguments"]
+    var sparts8: List[String] = ["kind=TEXT|text=astro.eci_to_ecef", "tx,#1|ty,#1|tz,#1|tera,#1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_ASTRO_ECI_TO_ECEF), arguments=Value(sargs8.value()))
+        if check(last_record(), sheads8, sparts8):
+            print("PASS", "astro.eci_to_ecef in a session")
+        else:
+            failures += 1
+            print("FAIL", "astro.eci_to_ecef in a session")
+    except e:
+        failures += 1
+        print("FAIL", "astro.eci_to_ecef in a session", String(e))
+    # astro.earth_rotation_angle in a session
+    var sargs9 = TreeValue()
+    sargs9.dict(2)
+    sargs9.text_value("jd_day")
+    sargs9.tensor(1)
+    sargs9.text_value("jd_fraction")
+    sargs9.tensor(1)
+    var sheads9: List[String] = ["value function", "value arguments"]
+    var sparts9: List[String] = ["kind=TEXT|text=astro.earth_rotation_angle", "tjd_day,#1|tjd_fraction,#1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_ASTRO_EARTH_ROTATION_ANGLE), arguments=Value(sargs9.value()))
+        if check(last_record(), sheads9, sparts9):
+            print("PASS", "astro.earth_rotation_angle in a session")
+        else:
+            failures += 1
+            print("FAIL", "astro.earth_rotation_angle in a session")
+    except e:
+        failures += 1
+        print("FAIL", "astro.earth_rotation_angle in a session", String(e))
+    # astro.haversine_distance in a session
+    var sargs10 = TreeValue()
+    sargs10.dict(6)
+    sargs10.text_value("lat1")
+    sargs10.tensor(1)
+    sargs10.text_value("lon1")
+    sargs10.tensor(1)
+    sargs10.text_value("lat2")
+    sargs10.tensor(1)
+    sargs10.text_value("lon2")
+    sargs10.tensor(1)
+    sargs10.text_value("radius")
+    sargs10.real(0.5)
+    sargs10.text_value("deg")
+    sargs10.boolean(False)
+    var sheads10: List[String] = ["value function", "value arguments"]
+    var sparts10: List[String] = ["kind=TEXT|text=astro.haversine_distance", "tlat1,#1|tlon1,#1|tlat2,#1|tlon2,#1|tradius,f0.5|tdeg,b0"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_ASTRO_HAVERSINE_DISTANCE), arguments=Value(sargs10.value()))
+        if check(last_record(), sheads10, sparts10):
+            print("PASS", "astro.haversine_distance in a session")
+        else:
+            failures += 1
+            print("FAIL", "astro.haversine_distance in a session")
+    except e:
+        failures += 1
+        print("FAIL", "astro.haversine_distance in a session", String(e))
+    # astro.vincenty_inverse in a session
+    var sargs11 = TreeValue()
+    sargs11.dict(7)
+    sargs11.text_value("lat1")
+    sargs11.tensor(1)
+    sargs11.text_value("lon1")
+    sargs11.tensor(1)
+    sargs11.text_value("lat2")
+    sargs11.tensor(1)
+    sargs11.text_value("lon2")
+    sargs11.tensor(1)
+    sargs11.text_value("deg")
+    sargs11.boolean(False)
+    sargs11.text_value("tol")
+    sargs11.real(0.5)
+    sargs11.text_value("max_iter")
+    sargs11.integer(2)
+    var sheads11: List[String] = ["value function", "value arguments"]
+    var sparts11: List[String] = ["kind=TEXT|text=astro.vincenty_inverse", "tlat1,#1|tlon1,#1|tlat2,#1|tlon2,#1|tdeg,b0|ttol,f0.5|tmax_iter,i2"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_ASTRO_VINCENTY_INVERSE), arguments=Value(sargs11.value()))
+        if check(last_record(), sheads11, sparts11):
+            print("PASS", "astro.vincenty_inverse in a session")
+        else:
+            failures += 1
+            print("FAIL", "astro.vincenty_inverse in a session")
+    except e:
+        failures += 1
+        print("FAIL", "astro.vincenty_inverse in a session", String(e))
+    # astro.kepler_to_state in a session
+    var sargs12 = TreeValue()
+    sargs12.dict(8)
+    sargs12.text_value("a")
+    sargs12.tensor(1)
+    sargs12.text_value("ecc")
+    sargs12.tensor(1)
+    sargs12.text_value("inc")
+    sargs12.tensor(1)
+    sargs12.text_value("raan")
+    sargs12.tensor(1)
+    sargs12.text_value("argp")
+    sargs12.tensor(1)
+    sargs12.text_value("nu")
+    sargs12.tensor(1)
+    sargs12.text_value("mu")
+    sargs12.real(0.5)
+    sargs12.text_value("deg")
+    sargs12.boolean(True)
+    var sheads12: List[String] = ["value function", "value arguments"]
+    var sparts12: List[String] = ["kind=TEXT|text=astro.kepler_to_state", "ta,#1|tecc,#1|tinc,#1|traan,#1|targp,#1|tnu,#1|tmu,f0.5|tdeg,b1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_ASTRO_KEPLER_TO_STATE), arguments=Value(sargs12.value()))
+        if check(last_record(), sheads12, sparts12):
+            print("PASS", "astro.kepler_to_state in a session")
+        else:
+            failures += 1
+            print("FAIL", "astro.kepler_to_state in a session")
+    except e:
+        failures += 1
+        print("FAIL", "astro.kepler_to_state in a session", String(e))
+    # astro.state_to_kepler in a session
+    var sargs13 = TreeValue()
+    sargs13.dict(4)
+    sargs13.text_value("r")
+    sargs13.tensor(1)
+    sargs13.text_value("v")
+    sargs13.tensor(1)
+    sargs13.text_value("mu")
+    sargs13.real(0.5)
+    sargs13.text_value("deg")
+    sargs13.boolean(True)
+    var sheads13: List[String] = ["value function", "value arguments"]
+    var sparts13: List[String] = ["kind=TEXT|text=astro.state_to_kepler", "tr,#1|tv,#1|tmu,f0.5|tdeg,b1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_ASTRO_STATE_TO_KEPLER), arguments=Value(sargs13.value()))
+        if check(last_record(), sheads13, sparts13):
+            print("PASS", "astro.state_to_kepler in a session")
+        else:
+            failures += 1
+            print("FAIL", "astro.state_to_kepler in a session")
+    except e:
+        failures += 1
+        print("FAIL", "astro.state_to_kepler in a session", String(e))
+    # astro.kepler_propagate in a session
+    var sargs14 = TreeValue()
+    sargs14.dict(5)
+    sargs14.text_value("r0")
+    sargs14.tensor(1)
+    sargs14.text_value("v0")
+    sargs14.tensor(1)
+    sargs14.text_value("t")
+    sargs14.tensor(1)
+    sargs14.text_value("mu")
+    sargs14.real(0.5)
+    sargs14.text_value("newton_iterations")
+    sargs14.integer(2)
+    var sheads14: List[String] = ["value function", "value arguments"]
+    var sparts14: List[String] = ["kind=TEXT|text=astro.kepler_propagate", "tr0,#1|tv0,#1|tt,#1|tmu,f0.5|tnewton_iterations,i2"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_ASTRO_KEPLER_PROPAGATE), arguments=Value(sargs14.value()))
+        if check(last_record(), sheads14, sparts14):
+            print("PASS", "astro.kepler_propagate in a session")
+        else:
+            failures += 1
+            print("FAIL", "astro.kepler_propagate in a session")
+    except e:
+        failures += 1
+        print("FAIL", "astro.kepler_propagate in a session", String(e))
+    # astro.propagate_orbits in a session
+    var sargs15 = TreeValue()
+    sargs15.dict(6)
+    sargs15.text_value("r0")
+    sargs15.tensor(1)
+    sargs15.text_value("v0")
+    sargs15.tensor(1)
+    sargs15.text_value("t_eval")
+    sargs15.tensor(1)
+    sargs15.text_value("method")
+    sargs15.text_value("a")
+    sargs15.text_value("t0")
+    sargs15.real(0.5)
+    sargs15.text_value("max_steps")
+    sargs15.integer(2)
+    var sheads15: List[String] = ["value function", "value arguments"]
+    var sparts15: List[String] = ["kind=TEXT|text=astro.propagate_orbits", "tr0,#1|tv0,#1|tt_eval,#1|tmethod,ta|tt0,f0.5|tmax_steps,i2"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_ASTRO_PROPAGATE_ORBITS), arguments=Value(sargs15.value()))
+        if check(last_record(), sheads15, sparts15):
+            print("PASS", "astro.propagate_orbits in a session")
+        else:
+            failures += 1
+            print("FAIL", "astro.propagate_orbits in a session")
+    except e:
+        failures += 1
+        print("FAIL", "astro.propagate_orbits in a session", String(e))
+    # bayes.rhat in a session
+    var sargs16 = TreeValue()
+    sargs16.dict(2)
+    sargs16.text_value("data")
+    sargs16.tensor(1)
+    sargs16.text_value("method")
+    sargs16.text_value("split")
+    var sheads16: List[String] = ["value function", "value arguments"]
+    var sparts16: List[String] = ["kind=TEXT|text=bayes.rhat", "tdata,#1|tmethod,tsplit"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_BAYES_RHAT), arguments=Value(sargs16.value()))
+        if check(last_record(), sheads16, sparts16):
+            print("PASS", "bayes.rhat in a session")
+        else:
+            failures += 1
+            print("FAIL", "bayes.rhat in a session")
+    except e:
+        failures += 1
+        print("FAIL", "bayes.rhat in a session", String(e))
+    # bayes.summary in a session
+    var sargs17 = TreeValue()
+    sargs17.dict(1)
+    sargs17.text_value("data")
+    sargs17.tensor(1)
+    var sheads17: List[String] = ["value function", "value arguments"]
+    var sparts17: List[String] = ["kind=TEXT|text=bayes.summary", "tdata,#1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_BAYES_SUMMARY), arguments=Value(sargs17.value()))
+        if check(last_record(), sheads17, sparts17):
+            print("PASS", "bayes.summary in a session")
+        else:
+            failures += 1
+            print("FAIL", "bayes.summary in a session")
+    except e:
+        failures += 1
+        print("FAIL", "bayes.summary in a session", String(e))
+    # ecg.calc_rr in a session
+    var sargs18 = TreeValue()
+    sargs18.dict(3)
+    sargs18.text_value("qrs_locs")
+    sargs18.tensor(1)
+    sargs18.text_value("fs")
+    sargs18.real(0.5)
+    sargs18.text_value("qrs_units")
+    sargs18.text_value("seconds")
+    var sheads18: List[String] = ["value function", "value arguments"]
+    var sparts18: List[String] = ["kind=TEXT|text=ecg.calc_rr", "tqrs_locs,#1|tfs,f0.5|tqrs_units,tseconds"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_ECG_CALC_RR), arguments=Value(sargs18.value()))
+        if check(last_record(), sheads18, sparts18):
+            print("PASS", "ecg.calc_rr in a session")
+        else:
+            failures += 1
+            print("FAIL", "ecg.calc_rr in a session")
+    except e:
+        failures += 1
+        print("FAIL", "ecg.calc_rr in a session", String(e))
+    # ecg.calc_mean_hr in a session
+    var sargs19 = TreeValue()
+    sargs19.dict(3)
+    sargs19.text_value("rr")
+    sargs19.tensor(1)
+    sargs19.text_value("fs")
+    sargs19.real(0.5)
+    sargs19.text_value("rr_units")
+    sargs19.text_value("seconds")
+    var sheads19: List[String] = ["value function", "value arguments"]
+    var sparts19: List[String] = ["kind=TEXT|text=ecg.calc_mean_hr", "trr,#1|tfs,f0.5|trr_units,tseconds"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_ECG_CALC_MEAN_HR), arguments=Value(sargs19.value()))
+        if check(last_record(), sheads19, sparts19):
+            print("PASS", "ecg.calc_mean_hr in a session")
+        else:
+            failures += 1
+            print("FAIL", "ecg.calc_mean_hr in a session")
+    except e:
+        failures += 1
+        print("FAIL", "ecg.calc_mean_hr in a session", String(e))
+    # ecg.hrv_time_domain in a session
+    var sargs20 = TreeValue()
+    sargs20.dict(2)
+    sargs20.text_value("qrs_locs")
+    sargs20.tensor(1)
+    sargs20.text_value("fs")
+    sargs20.real(0.5)
+    var sheads20: List[String] = ["value function", "value arguments"]
+    var sparts20: List[String] = ["kind=TEXT|text=ecg.hrv_time_domain", "tqrs_locs,#1|tfs,f0.5"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_ECG_HRV_TIME_DOMAIN), arguments=Value(sargs20.value()))
+        if check(last_record(), sheads20, sparts20):
+            print("PASS", "ecg.hrv_time_domain in a session")
+        else:
+            failures += 1
+            print("FAIL", "ecg.hrv_time_domain in a session")
+    except e:
+        failures += 1
+        print("FAIL", "ecg.hrv_time_domain in a session", String(e))
+    # survival.proportional_hazard_test in a session
+    var sargs21 = TreeValue()
+    sargs21.dict(11)
+    sargs21.text_value("X")
+    sargs21.tensor(1)
+    sargs21.text_value("start")
+    sargs21.tensor(1)
+    sargs21.text_value("stop")
+    sargs21.tensor(1)
+    sargs21.text_value("event")
+    sargs21.tensor(1)
+    sargs21.text_value("params")
+    sargs21.tensor(1)
+    sargs21.text_value("variance_matrix")
+    sargs21.tensor(1)
+    sargs21.text_value("norm_mean")
+    sargs21.tensor(1)
+    sargs21.text_value("norm_std")
+    sargs21.tensor(1)
+    sargs21.text_value("standard_errors")
+    sargs21.tensor(1)
+    sargs21.text_value("weights")
+    sargs21.tensor(1)
+    sargs21.text_value("ties")
+    sargs21.text_value("breslow")
+    var sheads21: List[String] = ["value function", "value arguments"]
+    var sparts21: List[String] = ["kind=TEXT|text=survival.proportional_hazard_test", "tX,#1|tstart,#1|tstop,#1|tevent,#1|tparams,#1|tvariance_matrix,#1|tnorm_mean,#1|tnorm_std,#1|tstandard_errors,#1|tweights,#1|tties,tbreslow"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST), arguments=Value(sargs21.value()))
+        if check(last_record(), sheads21, sparts21):
+            print("PASS", "survival.proportional_hazard_test in a session")
+        else:
+            failures += 1
+            print("FAIL", "survival.proportional_hazard_test in a session")
+    except e:
+        failures += 1
+        print("FAIL", "survival.proportional_hazard_test in a session", String(e))
+    # survival.survival_along_path in a session
+    var sargs22 = TreeValue()
+    sargs22.dict(10)
+    sargs22.text_value("path_id")
+    sargs22.tensor(1)
+    sargs22.text_value("start")
+    sargs22.tensor(1)
+    sargs22.text_value("stop")
+    sargs22.tensor(1)
+    sargs22.text_value("X")
+    sargs22.tensor(1)
+    sargs22.text_value("norm_mean")
+    sargs22.tensor(1)
+    sargs22.text_value("params")
+    sargs22.tensor(1)
+    sargs22.text_value("baseline_timeline")
+    sargs22.tensor(1)
+    sargs22.text_value("baseline_cumulative_hazard")
+    sargs22.tensor(1)
+    sargs22.text_value("times")
+    sargs22.tensor(1)
+    sargs22.text_value("strata")
+    sargs22.tensor(1)
+    var sheads22: List[String] = ["value function", "value arguments"]
+    var sparts22: List[String] = ["kind=TEXT|text=survival.survival_along_path", "tpath_id,#1|tstart,#1|tstop,#1|tX,#1|tnorm_mean,#1|tparams,#1|tbaseline_timeline,#1|tbaseline_cumulative_hazard,#1|ttimes,#1|tstrata,#1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_SURVIVAL_SURVIVAL_ALONG_PATH), arguments=Value(sargs22.value()))
+        if check(last_record(), sheads22, sparts22):
+            print("PASS", "survival.survival_along_path in a session")
+        else:
+            failures += 1
+            print("FAIL", "survival.survival_along_path in a session")
+    except e:
+        failures += 1
+        print("FAIL", "survival.survival_along_path in a session", String(e))
+    # survival.concordance_index_time_varying in a session
+    var sargs23 = TreeValue()
+    sargs23.dict(5)
+    sargs23.text_value("start")
+    sargs23.tensor(1)
+    sargs23.text_value("stop")
+    sargs23.tensor(1)
+    sargs23.text_value("event")
+    sargs23.tensor(1)
+    sargs23.text_value("predicted_scores")
+    sargs23.tensor(1)
+    sargs23.text_value("strata")
+    sargs23.tensor(1)
+    var sheads23: List[String] = ["value function", "value arguments"]
+    var sparts23: List[String] = ["kind=TEXT|text=survival.concordance_index_time_varying", "tstart,#1|tstop,#1|tevent,#1|tpredicted_scores,#1|tstrata,#1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING), arguments=Value(sargs23.value()))
+        if check(last_record(), sheads23, sparts23):
+            print("PASS", "survival.concordance_index_time_varying in a session")
+        else:
+            failures += 1
+            print("FAIL", "survival.concordance_index_time_varying in a session")
+    except e:
+        failures += 1
+        print("FAIL", "survival.concordance_index_time_varying in a session", String(e))
+    # survival.cox_elastic_net_path in a session
+    var sargs24 = TreeValue()
+    sargs24.dict(7)
+    sargs24.text_value("X")
+    sargs24.tensor(1)
+    sargs24.text_value("durations")
+    sargs24.tensor(1)
+    sargs24.text_value("event_observed")
+    sargs24.tensor(1)
+    sargs24.text_value("n_alphas")
+    sargs24.integer(2)
+    sargs24.text_value("alpha_min_ratio")
+    sargs24.real(0.5)
+    sargs24.text_value("normalize")
+    sargs24.boolean(True)
+    sargs24.text_value("ties")
+    sargs24.text_value("efron")
+    var sheads24: List[String] = ["value function", "value arguments"]
+    var sparts24: List[String] = ["kind=TEXT|text=survival.cox_elastic_net_path", "tX,#1|tdurations,#1|tevent_observed,#1|tn_alphas,i2|talpha_min_ratio,f0.5|tnormalize,b1|tties,tefron"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_SURVIVAL_COX_ELASTIC_NET_PATH), arguments=Value(sargs24.value()))
+        if check(last_record(), sheads24, sparts24):
+            print("PASS", "survival.cox_elastic_net_path in a session")
+        else:
+            failures += 1
+            print("FAIL", "survival.cox_elastic_net_path in a session")
+    except e:
+        failures += 1
+        print("FAIL", "survival.cox_elastic_net_path in a session", String(e))
+    # calibration.calibration_curve in a session
+    var sargs25 = TreeValue()
+    sargs25.dict(4)
+    sargs25.text_value("y_true")
+    sargs25.tensor(1)
+    sargs25.text_value("y_prob")
+    sargs25.tensor(1)
+    sargs25.text_value("n_bins")
+    sargs25.integer(2)
+    sargs25.text_value("strategy")
+    sargs25.text_value("quantile")
+    var sheads25: List[String] = ["value function", "value arguments"]
+    var sparts25: List[String] = ["kind=TEXT|text=calibration.calibration_curve", "ty_true,#1|ty_prob,#1|tn_bins,i2|tstrategy,tquantile"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CALIBRATION_CALIBRATION_CURVE), arguments=Value(sargs25.value()))
+        if check(last_record(), sheads25, sparts25):
+            print("PASS", "calibration.calibration_curve in a session")
+        else:
+            failures += 1
+            print("FAIL", "calibration.calibration_curve in a session")
+    except e:
+        failures += 1
+        print("FAIL", "calibration.calibration_curve in a session", String(e))
+    # causal.trim_propensity in a session
+    var sargs26 = TreeValue()
+    sargs26.dict(2)
+    sargs26.text_value("propensity")
+    sargs26.tensor(1)
+    sargs26.text_value("method")
+    sargs26.text_value("bounds")
+    var sheads26: List[String] = ["value function", "value arguments"]
+    var sparts26: List[String] = ["kind=TEXT|text=causal.trim_propensity", "tpropensity,#1|tmethod,tbounds"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CAUSAL_TRIM_PROPENSITY), arguments=Value(sargs26.value()))
+        if check(last_record(), sheads26, sparts26):
+            print("PASS", "causal.trim_propensity in a session")
+        else:
+            failures += 1
+            print("FAIL", "causal.trim_propensity in a session")
+    except e:
+        failures += 1
+        print("FAIL", "causal.trim_propensity in a session", String(e))
+    # causal.perfect_uplift_curve in a session
+    var sargs27 = TreeValue()
+    sargs27.dict(2)
+    sargs27.text_value("y_true")
+    sargs27.tensor(1)
+    sargs27.text_value("treatment")
+    sargs27.tensor(1)
+    var sheads27: List[String] = ["value function", "value arguments"]
+    var sparts27: List[String] = ["kind=TEXT|text=causal.perfect_uplift_curve", "ty_true,#1|ttreatment,#1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CAUSAL_PERFECT_UPLIFT_CURVE), arguments=Value(sargs27.value()))
+        if check(last_record(), sheads27, sparts27):
+            print("PASS", "causal.perfect_uplift_curve in a session")
+        else:
+            failures += 1
+            print("FAIL", "causal.perfect_uplift_curve in a session")
+    except e:
+        failures += 1
+        print("FAIL", "causal.perfect_uplift_curve in a session", String(e))
+    # causal.perfect_qini_curve in a session
+    var sargs28 = TreeValue()
+    sargs28.dict(3)
+    sargs28.text_value("y_true")
+    sargs28.tensor(1)
+    sargs28.text_value("treatment")
+    sargs28.tensor(1)
+    sargs28.text_value("negative_effect")
+    sargs28.boolean(False)
+    var sheads28: List[String] = ["value function", "value arguments"]
+    var sparts28: List[String] = ["kind=TEXT|text=causal.perfect_qini_curve", "ty_true,#1|ttreatment,#1|tnegative_effect,b0"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CAUSAL_PERFECT_QINI_CURVE), arguments=Value(sargs28.value()))
+        if check(last_record(), sheads28, sparts28):
+            print("PASS", "causal.perfect_qini_curve in a session")
+        else:
+            failures += 1
+            print("FAIL", "causal.perfect_qini_curve in a session")
+    except e:
+        failures += 1
+        print("FAIL", "causal.perfect_qini_curve in a session", String(e))
+    # causal.uplift_auc_score in a session
+    var sargs29 = TreeValue()
+    sargs29.dict(3)
+    sargs29.text_value("y_true")
+    sargs29.tensor(1)
+    sargs29.text_value("uplift")
+    sargs29.tensor(1)
+    sargs29.text_value("treatment")
+    sargs29.tensor(1)
+    var sheads29: List[String] = ["value function", "value arguments"]
+    var sparts29: List[String] = ["kind=TEXT|text=causal.uplift_auc_score", "ty_true,#1|tuplift,#1|ttreatment,#1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CAUSAL_UPLIFT_AUC_SCORE), arguments=Value(sargs29.value()))
+        if check(last_record(), sheads29, sparts29):
+            print("PASS", "causal.uplift_auc_score in a session")
+        else:
+            failures += 1
+            print("FAIL", "causal.uplift_auc_score in a session")
+    except e:
+        failures += 1
+        print("FAIL", "causal.uplift_auc_score in a session", String(e))
+    # causal.qini_auc_score in a session
+    var sargs30 = TreeValue()
+    sargs30.dict(4)
+    sargs30.text_value("y_true")
+    sargs30.tensor(1)
+    sargs30.text_value("uplift")
+    sargs30.tensor(1)
+    sargs30.text_value("treatment")
+    sargs30.tensor(1)
+    sargs30.text_value("negative_effect")
+    sargs30.boolean(False)
+    var sheads30: List[String] = ["value function", "value arguments"]
+    var sparts30: List[String] = ["kind=TEXT|text=causal.qini_auc_score", "ty_true,#1|tuplift,#1|ttreatment,#1|tnegative_effect,b0"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CAUSAL_QINI_AUC_SCORE), arguments=Value(sargs30.value()))
+        if check(last_record(), sheads30, sparts30):
+            print("PASS", "causal.qini_auc_score in a session")
+        else:
+            failures += 1
+            print("FAIL", "causal.qini_auc_score in a session")
+    except e:
+        failures += 1
+        print("FAIL", "causal.qini_auc_score in a session", String(e))
+    # chem.read_smiles in a session
+    var sargs31 = TreeValue()
+    sargs31.dict(1)
+    sargs31.text_value("smiles")
+    sargs31.tensor(1)
+    var sheads31: List[String] = ["value function", "value arguments"]
+    var sparts31: List[String] = ["kind=TEXT|text=chem.read_smiles", "tsmiles,#1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CHEM_READ_SMILES), arguments=Value(sargs31.value()))
+        if check(last_record(), sheads31, sparts31):
+            print("PASS", "chem.read_smiles in a session")
+        else:
+            failures += 1
+            print("FAIL", "chem.read_smiles in a session")
+    except e:
+        failures += 1
+        print("FAIL", "chem.read_smiles in a session", String(e))
+    # cluster.k_means in a session
+    var sargs32 = TreeValue()
+    sargs32.dict(7)
+    sargs32.text_value("X")
+    sargs32.tensor(1)
+    sargs32.text_value("sample_weight")
+    sargs32.tensor(1)
+    sargs32.text_value("n_clusters")
+    sargs32.integer(2)
+    sargs32.text_value("max_iter")
+    sargs32.integer(2)
+    sargs32.text_value("tol")
+    sargs32.real(0.5)
+    sargs32.text_value("copy_x")
+    sargs32.boolean(False)
+    sargs32.text_value("algorithm")
+    sargs32.text_value("elkan")
+    var sheads32: List[String] = ["value function", "value arguments"]
+    var sparts32: List[String] = ["kind=TEXT|text=cluster.k_means", "tX,#1|tsample_weight,#1|tn_clusters,i2|tmax_iter,i2|ttol,f0.5|tcopy_x,b0|talgorithm,telkan"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CLUSTER_K_MEANS), arguments=Value(sargs32.value()))
+        if check(last_record(), sheads32, sparts32):
+            print("PASS", "cluster.k_means in a session")
+        else:
+            failures += 1
+            print("FAIL", "cluster.k_means in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cluster.k_means in a session", String(e))
+    # cluster.dbscan in a session
+    var sargs33 = TreeValue()
+    sargs33.dict(5)
+    sargs33.text_value("X")
+    sargs33.tensor(1)
+    sargs33.text_value("sample_weight")
+    sargs33.tensor(1)
+    sargs33.text_value("eps")
+    sargs33.real(0.25)
+    sargs33.text_value("min_samples")
+    sargs33.integer(2)
+    sargs33.text_value("metric")
+    sargs33.text_value("euclidean")
+    var sheads33: List[String] = ["value function", "value arguments"]
+    var sparts33: List[String] = ["kind=TEXT|text=cluster.dbscan", "tX,#1|tsample_weight,#1|teps,f0.25|tmin_samples,i2|tmetric,teuclidean"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CLUSTER_DBSCAN), arguments=Value(sargs33.value()))
+        if check(last_record(), sheads33, sparts33):
+            print("PASS", "cluster.dbscan in a session")
+        else:
+            failures += 1
+            print("FAIL", "cluster.dbscan in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cluster.dbscan in a session", String(e))
+    # cluster.affinity_propagation in a session
+    var sargs34 = TreeValue()
+    sargs34.dict(4)
+    sargs34.text_value("S")
+    sargs34.tensor(1)
+    sargs34.text_value("convergence_iter")
+    sargs34.integer(2)
+    sargs34.text_value("damping")
+    sargs34.real(0.25)
+    sargs34.text_value("copy")
+    sargs34.boolean(False)
+    var sheads34: List[String] = ["value function", "value arguments"]
+    var sparts34: List[String] = ["kind=TEXT|text=cluster.affinity_propagation", "tS,#1|tconvergence_iter,i2|tdamping,f0.25|tcopy,b0"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CLUSTER_AFFINITY_PROPAGATION), arguments=Value(sargs34.value()))
+        if check(last_record(), sheads34, sparts34):
+            print("PASS", "cluster.affinity_propagation in a session")
+        else:
+            failures += 1
+            print("FAIL", "cluster.affinity_propagation in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cluster.affinity_propagation in a session", String(e))
+    # cluster.mean_shift in a session
+    var sargs35 = TreeValue()
+    sargs35.dict(5)
+    sargs35.text_value("X")
+    sargs35.tensor(1)
+    sargs35.text_value("seeds")
+    sargs35.tensor(1)
+    sargs35.text_value("bandwidth")
+    sargs35.real(0.5)
+    sargs35.text_value("bin_seeding")
+    sargs35.boolean(True)
+    sargs35.text_value("min_bin_freq")
+    sargs35.integer(2)
+    var sheads35: List[String] = ["value function", "value arguments"]
+    var sparts35: List[String] = ["kind=TEXT|text=cluster.mean_shift", "tX,#1|tseeds,#1|tbandwidth,f0.5|tbin_seeding,b1|tmin_bin_freq,i2"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CLUSTER_MEAN_SHIFT), arguments=Value(sargs35.value()))
+        if check(last_record(), sheads35, sparts35):
+            print("PASS", "cluster.mean_shift in a session")
+        else:
+            failures += 1
+            print("FAIL", "cluster.mean_shift in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cluster.mean_shift in a session", String(e))
+    # cluster.spectral_clustering in a session
+    var sargs36 = TreeValue()
+    sargs36.dict(4)
+    sargs36.text_value("affinity")
+    sargs36.tensor(1)
+    sargs36.text_value("n_clusters")
+    sargs36.integer(2)
+    sargs36.text_value("eigen_solver")
+    sargs36.text_value("arpack")
+    sargs36.text_value("verbose")
+    sargs36.boolean(True)
+    var sheads36: List[String] = ["value function", "value arguments"]
+    var sparts36: List[String] = ["kind=TEXT|text=cluster.spectral_clustering", "taffinity,#1|tn_clusters,i2|teigen_solver,tarpack|tverbose,b1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CLUSTER_SPECTRAL_CLUSTERING), arguments=Value(sargs36.value()))
+        if check(last_record(), sheads36, sparts36):
+            print("PASS", "cluster.spectral_clustering in a session")
+        else:
+            failures += 1
+            print("FAIL", "cluster.spectral_clustering in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cluster.spectral_clustering in a session", String(e))
+    # cluster.compute_optics_graph in a session
+    var sargs37 = TreeValue()
+    sargs37.dict(8)
+    sargs37.text_value("X")
+    sargs37.tensor(1)
+    sargs37.text_value("min_samples")
+    sargs37.real(0.5)
+    sargs37.text_value("max_eps")
+    sargs37.real(0.5)
+    sargs37.text_value("metric")
+    sargs37.text_value("minkowski")
+    sargs37.text_value("p")
+    sargs37.real(0.5)
+    sargs37.text_value("algorithm")
+    sargs37.text_value("auto")
+    sargs37.text_value("leaf_size")
+    sargs37.integer(2)
+    sargs37.text_value("n_jobs")
+    sargs37.integer(2)
+    var sheads37: List[String] = ["value function", "value arguments"]
+    var sparts37: List[String] = ["kind=TEXT|text=cluster.compute_optics_graph", "tX,#1|tmin_samples,f0.5|tmax_eps,f0.5|tmetric,tminkowski|tp,f0.5|talgorithm,tauto|tleaf_size,i2|tn_jobs,i2"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CLUSTER_COMPUTE_OPTICS_GRAPH), arguments=Value(sargs37.value()))
+        if check(last_record(), sheads37, sparts37):
+            print("PASS", "cluster.compute_optics_graph in a session")
+        else:
+            failures += 1
+            print("FAIL", "cluster.compute_optics_graph in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cluster.compute_optics_graph in a session", String(e))
+    # cluster.ward_tree in a session
+    var sargs38 = TreeValue()
+    sargs38.dict(4)
+    sargs38.text_value("X")
+    sargs38.tensor(1)
+    sargs38.text_value("connectivity")
+    sargs38.tensor(1)
+    sargs38.text_value("n_clusters")
+    sargs38.integer(2)
+    sargs38.text_value("return_distance")
+    sargs38.boolean(True)
+    var sheads38: List[String] = ["value function", "value arguments"]
+    var sparts38: List[String] = ["kind=TEXT|text=cluster.ward_tree", "tX,#1|tconnectivity,#1|tn_clusters,i2|treturn_distance,b1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CLUSTER_WARD_TREE), arguments=Value(sargs38.value()))
+        if check(last_record(), sheads38, sparts38):
+            print("PASS", "cluster.ward_tree in a session")
+        else:
+            failures += 1
+            print("FAIL", "cluster.ward_tree in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cluster.ward_tree in a session", String(e))
+    # cluster.linkage_tree in a session
+    var sargs39 = TreeValue()
+    sargs39.dict(5)
+    sargs39.text_value("X")
+    sargs39.tensor(1)
+    sargs39.text_value("connectivity")
+    sargs39.tensor(1)
+    sargs39.text_value("n_clusters")
+    sargs39.integer(2)
+    sargs39.text_value("linkage")
+    sargs39.text_value("average")
+    sargs39.text_value("return_distance")
+    sargs39.boolean(True)
+    var sheads39: List[String] = ["value function", "value arguments"]
+    var sparts39: List[String] = ["kind=TEXT|text=cluster.linkage_tree", "tX,#1|tconnectivity,#1|tn_clusters,i2|tlinkage,taverage|treturn_distance,b1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CLUSTER_LINKAGE_TREE), arguments=Value(sargs39.value()))
+        if check(last_record(), sheads39, sparts39):
+            print("PASS", "cluster.linkage_tree in a session")
+        else:
+            failures += 1
+            print("FAIL", "cluster.linkage_tree in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cluster.linkage_tree in a session", String(e))
+    # cluster.kmeans_plusplus in a session
+    var sargs40 = TreeValue()
+    sargs40.dict(4)
+    sargs40.text_value("X")
+    sargs40.tensor(1)
+    sargs40.text_value("sample_weight")
+    sargs40.tensor(1)
+    sargs40.text_value("n_clusters")
+    sargs40.integer(2)
+    sargs40.text_value("n_local_trials")
+    sargs40.integer(2)
+    var sheads40: List[String] = ["value function", "value arguments"]
+    var sparts40: List[String] = ["kind=TEXT|text=cluster.kmeans_plusplus", "tX,#1|tsample_weight,#1|tn_clusters,i2|tn_local_trials,i2"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CLUSTER_KMEANS_PLUSPLUS), arguments=Value(sargs40.value()))
+        if check(last_record(), sheads40, sparts40):
+            print("PASS", "cluster.kmeans_plusplus in a session")
+        else:
+            failures += 1
+            print("FAIL", "cluster.kmeans_plusplus in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cluster.kmeans_plusplus in a session", String(e))
+    # cluster.estimate_bandwidth in a session
+    var sargs41 = TreeValue()
+    sargs41.dict(3)
+    sargs41.text_value("X")
+    sargs41.tensor(1)
+    sargs41.text_value("quantile")
+    sargs41.real(0.5)
+    sargs41.text_value("n_samples")
+    sargs41.integer(2)
+    var sheads41: List[String] = ["value function", "value arguments"]
+    var sparts41: List[String] = ["kind=TEXT|text=cluster.estimate_bandwidth", "tX,#1|tquantile,f0.5|tn_samples,i2"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CLUSTER_ESTIMATE_BANDWIDTH), arguments=Value(sargs41.value()))
+        if check(last_record(), sheads41, sparts41):
+            print("PASS", "cluster.estimate_bandwidth in a session")
+        else:
+            failures += 1
+            print("FAIL", "cluster.estimate_bandwidth in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cluster.estimate_bandwidth in a session", String(e))
+    # cluster.get_bin_seeds in a session
+    var sargs42 = TreeValue()
+    sargs42.dict(3)
+    sargs42.text_value("X")
+    sargs42.tensor(1)
+    sargs42.text_value("bin_size")
+    sargs42.real(0.5)
+    sargs42.text_value("min_bin_freq")
+    sargs42.integer(2)
+    var sheads42: List[String] = ["value function", "value arguments"]
+    var sparts42: List[String] = ["kind=TEXT|text=cluster.get_bin_seeds", "tX,#1|tbin_size,f0.5|tmin_bin_freq,i2"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CLUSTER_GET_BIN_SEEDS), arguments=Value(sargs42.value()))
+        if check(last_record(), sheads42, sparts42):
+            print("PASS", "cluster.get_bin_seeds in a session")
+        else:
+            failures += 1
+            print("FAIL", "cluster.get_bin_seeds in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cluster.get_bin_seeds in a session", String(e))
+    # cluster.cluster_optics_dbscan in a session
+    var sargs43 = TreeValue()
+    sargs43.dict(4)
+    sargs43.text_value("reachability")
+    sargs43.tensor(1)
+    sargs43.text_value("core_distances")
+    sargs43.tensor(1)
+    sargs43.text_value("ordering")
+    sargs43.tensor(1)
+    sargs43.text_value("eps")
+    sargs43.real(0.5)
+    var sheads43: List[String] = ["value function", "value arguments"]
+    var sparts43: List[String] = ["kind=TEXT|text=cluster.cluster_optics_dbscan", "treachability,#1|tcore_distances,#1|tordering,#1|teps,f0.5"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CLUSTER_CLUSTER_OPTICS_DBSCAN), arguments=Value(sargs43.value()))
+        if check(last_record(), sheads43, sparts43):
+            print("PASS", "cluster.cluster_optics_dbscan in a session")
+        else:
+            failures += 1
+            print("FAIL", "cluster.cluster_optics_dbscan in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cluster.cluster_optics_dbscan in a session", String(e))
+    # cluster.cluster_optics_xi in a session
+    var sargs44 = TreeValue()
+    sargs44.dict(6)
+    sargs44.text_value("reachability")
+    sargs44.tensor(1)
+    sargs44.text_value("predecessor")
+    sargs44.tensor(1)
+    sargs44.text_value("ordering")
+    sargs44.tensor(1)
+    sargs44.text_value("min_samples")
+    sargs44.real(0.5)
+    sargs44.text_value("min_cluster_size")
+    sargs44.real(0.5)
+    sargs44.text_value("predecessor_correction")
+    sargs44.boolean(False)
+    var sheads44: List[String] = ["value function", "value arguments"]
+    var sparts44: List[String] = ["kind=TEXT|text=cluster.cluster_optics_xi", "treachability,#1|tpredecessor,#1|tordering,#1|tmin_samples,f0.5|tmin_cluster_size,f0.5|tpredecessor_correction,b0"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CLUSTER_CLUSTER_OPTICS_XI), arguments=Value(sargs44.value()))
+        if check(last_record(), sheads44, sparts44):
+            print("PASS", "cluster.cluster_optics_xi in a session")
+        else:
+            failures += 1
+            print("FAIL", "cluster.cluster_optics_xi in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cluster.cluster_optics_xi in a session", String(e))
+    # cluster.vq.whiten in a session
+    var sargs45 = TreeValue()
+    sargs45.dict(1)
+    sargs45.text_value("obs")
+    sargs45.tensor(1)
+    var sheads45: List[String] = ["value function", "value arguments"]
+    var sparts45: List[String] = ["kind=TEXT|text=cluster.vq.whiten", "tobs,#1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CLUSTER_VQ_WHITEN), arguments=Value(sargs45.value()))
+        if check(last_record(), sheads45, sparts45):
+            print("PASS", "cluster.vq.whiten in a session")
+        else:
+            failures += 1
+            print("FAIL", "cluster.vq.whiten in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cluster.vq.whiten in a session", String(e))
+    # conformal.split_conformal_interval in a session
+    var sargs46 = TreeValue()
+    sargs46.dict(6)
+    sargs46.text_value("y_pred")
+    sargs46.tensor(1)
+    sargs46.text_value("y_conformalize")
+    sargs46.tensor(1)
+    sargs46.text_value("y_pred_conformalize")
+    sargs46.tensor(1)
+    sargs46.text_value("sigma")
+    sargs46.tensor(1)
+    sargs46.text_value("conformity_score")
+    sargs46.text_value("residual_normalized")
+    sargs46.text_value("allow_infinite_bounds")
+    sargs46.boolean(True)
+    var sheads46: List[String] = ["value function", "value arguments"]
+    var sparts46: List[String] = ["kind=TEXT|text=conformal.split_conformal_interval", "ty_pred,#1|ty_conformalize,#1|ty_pred_conformalize,#1|tsigma,#1|tconformity_score,tresidual_normalized|tallow_infinite_bounds,b1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL), arguments=Value(sargs46.value()))
+        if check(last_record(), sheads46, sparts46):
+            print("PASS", "conformal.split_conformal_interval in a session")
+        else:
+            failures += 1
+            print("FAIL", "conformal.split_conformal_interval in a session")
+    except e:
+        failures += 1
+        print("FAIL", "conformal.split_conformal_interval in a session", String(e))
+    # conformal.split_conformal_set in a session
+    var sargs47 = TreeValue()
+    sargs47.dict(6)
+    sargs47.text_value("y_pred_proba")
+    sargs47.tensor(1)
+    sargs47.text_value("y_conformalize")
+    sargs47.tensor(1)
+    sargs47.text_value("y_pred_proba_conformalize")
+    sargs47.tensor(1)
+    sargs47.text_value("conformity_score")
+    sargs47.text_value("aps")
+    sargs47.text_value("k_reg")
+    sargs47.integer(2)
+    sargs47.text_value("lambda_reg")
+    sargs47.real(0.5)
+    var sheads47: List[String] = ["value function", "value arguments"]
+    var sparts47: List[String] = ["kind=TEXT|text=conformal.split_conformal_set", "ty_pred_proba,#1|ty_conformalize,#1|ty_pred_proba_conformalize,#1|tconformity_score,taps|tk_reg,i2|tlambda_reg,f0.5"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CONFORMAL_SPLIT_CONFORMAL_SET), arguments=Value(sargs47.value()))
+        if check(last_record(), sheads47, sparts47):
+            print("PASS", "conformal.split_conformal_set in a session")
+        else:
+            failures += 1
+            print("FAIL", "conformal.split_conformal_set in a session")
+    except e:
+        failures += 1
+        print("FAIL", "conformal.split_conformal_set in a session", String(e))
+    # conformal.conformal_folds in a session
+    var sargs48 = TreeValue()
+    sargs48.dict(2)
+    sargs48.text_value("n_samples")
+    sargs48.integer(2)
+    sargs48.text_value("n_splits")
+    sargs48.integer(2)
+    var sheads48: List[String] = ["value function", "value arguments"]
+    var sparts48: List[String] = ["kind=TEXT|text=conformal.conformal_folds", "tn_samples,i2|tn_splits,i2"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CONFORMAL_CONFORMAL_FOLDS), arguments=Value(sargs48.value()))
+        if check(last_record(), sheads48, sparts48):
+            print("PASS", "conformal.conformal_folds in a session")
+        else:
+            failures += 1
+            print("FAIL", "conformal.conformal_folds in a session")
+    except e:
+        failures += 1
+        print("FAIL", "conformal.conformal_folds in a session", String(e))
+    # conformal.adaptive_conformal_interval in a session
+    var sargs49 = TreeValue()
+    sargs49.dict(4)
+    sargs49.text_value("y_true")
+    sargs49.tensor(1)
+    sargs49.text_value("y_pred")
+    sargs49.tensor(1)
+    sargs49.text_value("gamma")
+    sargs49.real(0.5)
+    sargs49.text_value("window")
+    sargs49.integer(2)
+    var sheads49: List[String] = ["value function", "value arguments"]
+    var sparts49: List[String] = ["kind=TEXT|text=conformal.adaptive_conformal_interval", "ty_true,#1|ty_pred,#1|tgamma,f0.5|twindow,i2"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL), arguments=Value(sargs49.value()))
+        if check(last_record(), sheads49, sparts49):
+            print("PASS", "conformal.adaptive_conformal_interval in a session")
+        else:
+            failures += 1
+            print("FAIL", "conformal.adaptive_conformal_interval in a session")
+    except e:
+        failures += 1
+        print("FAIL", "conformal.adaptive_conformal_interval in a session", String(e))
+    # covariance.shrunk_covariance in a session
+    var sargs50 = TreeValue()
+    sargs50.dict(2)
+    sargs50.text_value("emp_cov")
+    sargs50.tensor(1)
+    sargs50.text_value("shrinkage")
+    sargs50.real(0.5)
+    var sheads50: List[String] = ["value function", "value arguments"]
+    var sparts50: List[String] = ["kind=TEXT|text=covariance.shrunk_covariance", "temp_cov,#1|tshrinkage,f0.5"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_SHRUNK_COVARIANCE), arguments=Value(sargs50.value()))
+        if check(last_record(), sheads50, sparts50):
+            print("PASS", "covariance.shrunk_covariance in a session")
+        else:
+            failures += 1
+            print("FAIL", "covariance.shrunk_covariance in a session")
+    except e:
+        failures += 1
+        print("FAIL", "covariance.shrunk_covariance in a session", String(e))
+    # covariance.ledoit_wolf in a session
+    var sargs51 = TreeValue()
+    sargs51.dict(3)
+    sargs51.text_value("X")
+    sargs51.tensor(1)
+    sargs51.text_value("assume_centered")
+    sargs51.boolean(True)
+    sargs51.text_value("block_size")
+    sargs51.integer(2)
+    var sheads51: List[String] = ["value function", "value arguments"]
+    var sparts51: List[String] = ["kind=TEXT|text=covariance.ledoit_wolf", "tX,#1|tassume_centered,b1|tblock_size,i2"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_LEDOIT_WOLF), arguments=Value(sargs51.value()))
+        if check(last_record(), sheads51, sparts51):
+            print("PASS", "covariance.ledoit_wolf in a session")
+        else:
+            failures += 1
+            print("FAIL", "covariance.ledoit_wolf in a session")
+    except e:
+        failures += 1
+        print("FAIL", "covariance.ledoit_wolf in a session", String(e))
+    # covariance.ledoit_wolf_shrinkage in a session
+    var sargs52 = TreeValue()
+    sargs52.dict(3)
+    sargs52.text_value("X")
+    sargs52.tensor(1)
+    sargs52.text_value("assume_centered")
+    sargs52.boolean(True)
+    sargs52.text_value("block_size")
+    sargs52.integer(2)
+    var sheads52: List[String] = ["value function", "value arguments"]
+    var sparts52: List[String] = ["kind=TEXT|text=covariance.ledoit_wolf_shrinkage", "tX,#1|tassume_centered,b1|tblock_size,i2"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE), arguments=Value(sargs52.value()))
+        if check(last_record(), sheads52, sparts52):
+            print("PASS", "covariance.ledoit_wolf_shrinkage in a session")
+        else:
+            failures += 1
+            print("FAIL", "covariance.ledoit_wolf_shrinkage in a session")
+    except e:
+        failures += 1
+        print("FAIL", "covariance.ledoit_wolf_shrinkage in a session", String(e))
+    # covariance.oas in a session
+    var sargs53 = TreeValue()
+    sargs53.dict(2)
+    sargs53.text_value("X")
+    sargs53.tensor(1)
+    sargs53.text_value("assume_centered")
+    sargs53.boolean(True)
+    var sheads53: List[String] = ["value function", "value arguments"]
+    var sparts53: List[String] = ["kind=TEXT|text=covariance.oas", "tX,#1|tassume_centered,b1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_OAS), arguments=Value(sargs53.value()))
+        if check(last_record(), sheads53, sparts53):
+            print("PASS", "covariance.oas in a session")
+        else:
+            failures += 1
+            print("FAIL", "covariance.oas in a session")
+    except e:
+        failures += 1
+        print("FAIL", "covariance.oas in a session", String(e))
+    # covariance.log_likelihood in a session
+    var sargs54 = TreeValue()
+    sargs54.dict(2)
+    sargs54.text_value("emp_cov")
+    sargs54.tensor(1)
+    sargs54.text_value("precision")
+    sargs54.tensor(1)
+    var sheads54: List[String] = ["value function", "value arguments"]
+    var sparts54: List[String] = ["kind=TEXT|text=covariance.log_likelihood", "temp_cov,#1|tprecision,#1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_LOG_LIKELIHOOD), arguments=Value(sargs54.value()))
+        if check(last_record(), sheads54, sparts54):
+            print("PASS", "covariance.log_likelihood in a session")
+        else:
+            failures += 1
+            print("FAIL", "covariance.log_likelihood in a session")
+    except e:
+        failures += 1
+        print("FAIL", "covariance.log_likelihood in a session", String(e))
+    # covariance.graphical_lasso in a session
+    var sargs55 = TreeValue()
+    sargs55.dict(5)
+    sargs55.text_value("emp_cov")
+    sargs55.tensor(1)
+    sargs55.text_value("alpha")
+    sargs55.real(0.5)
+    sargs55.text_value("tol")
+    sargs55.real(0.5)
+    sargs55.text_value("max_iter")
+    sargs55.integer(2)
+    sargs55.text_value("return_costs")
+    sargs55.boolean(True)
+    var sheads55: List[String] = ["value function", "value arguments"]
+    var sparts55: List[String] = ["kind=TEXT|text=covariance.graphical_lasso", "temp_cov,#1|talpha,f0.5|ttol,f0.5|tmax_iter,i2|treturn_costs,b1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_GRAPHICAL_LASSO), arguments=Value(sargs55.value()))
+        if check(last_record(), sheads55, sparts55):
+            print("PASS", "covariance.graphical_lasso in a session")
+        else:
+            failures += 1
+            print("FAIL", "covariance.graphical_lasso in a session")
+    except e:
+        failures += 1
+        print("FAIL", "covariance.graphical_lasso in a session", String(e))
+    # covariance.fast_mcd in a session
+    var sargs56 = TreeValue()
+    sargs56.dict(2)
+    sargs56.text_value("X")
+    sargs56.tensor(1)
+    sargs56.text_value("support_fraction")
+    sargs56.real(0.5)
+    var sheads56: List[String] = ["value function", "value arguments"]
+    var sparts56: List[String] = ["kind=TEXT|text=covariance.fast_mcd", "tX,#1|tsupport_fraction,f0.5"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_FAST_MCD), arguments=Value(sargs56.value()))
+        if check(last_record(), sheads56, sparts56):
+            print("PASS", "covariance.fast_mcd in a session")
+        else:
+            failures += 1
+            print("FAIL", "covariance.fast_mcd in a session")
+    except e:
+        failures += 1
+        print("FAIL", "covariance.fast_mcd in a session", String(e))
+    # cross_vendor.ordered_fold in a session
+    var sargs57 = TreeValue()
+    sargs57.dict(1)
+    sargs57.text_value("prefix")
+    sargs57.tensor(1)
+    var sheads57: List[String] = ["value function", "value arguments"]
+    var sparts57: List[String] = ["kind=TEXT|text=cross_vendor.ordered_fold", "tprefix,#1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CROSS_VENDOR_ORDERED_FOLD), arguments=Value(sargs57.value()))
+        if check(last_record(), sheads57, sparts57):
+            print("PASS", "cross_vendor.ordered_fold in a session")
+        else:
+            failures += 1
+            print("FAIL", "cross_vendor.ordered_fold in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cross_vendor.ordered_fold in a session", String(e))
+    # cross_vendor.state_hash in a session
+    var sargs58 = TreeValue()
+    sargs58.dict(0)
+    var sheads58: List[String] = ["value function", "value arguments"]
+    var sparts58: List[String] = ["kind=TEXT|text=cross_vendor.state_hash", ""]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CROSS_VENDOR_STATE_HASH), arguments=Value(sargs58.value()))
+        if check(last_record(), sheads58, sparts58):
+            print("PASS", "cross_vendor.state_hash in a session")
+        else:
+            failures += 1
+            print("FAIL", "cross_vendor.state_hash in a session")
+    except e:
+        failures += 1
+        print("FAIL", "cross_vendor.state_hash in a session", String(e))
+    # sparse.csgraph.connected_components in a session
+    var sargs59 = TreeValue()
+    sargs59.dict(2)
+    sargs59.text_value("csgraph")
+    sargs59.tensor(1)
+    sargs59.text_value("connection")
+    sargs59.text_value("strong")
+    var sheads59: List[String] = ["value function", "value arguments"]
+    var sparts59: List[String] = ["kind=TEXT|text=sparse.csgraph.connected_components", "tcsgraph,#1|tconnection,tstrong"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS), arguments=Value(sargs59.value()))
+        if check(last_record(), sheads59, sparts59):
+            print("PASS", "sparse.csgraph.connected_components in a session")
+        else:
+            failures += 1
+            print("FAIL", "sparse.csgraph.connected_components in a session")
+    except e:
+        failures += 1
+        print("FAIL", "sparse.csgraph.connected_components in a session", String(e))
+    # sparse.csgraph.breadth_first_tree in a session
+    var sargs60 = TreeValue()
+    sargs60.dict(3)
+    sargs60.text_value("csgraph")
+    sargs60.tensor(1)
+    sargs60.text_value("i_start")
+    sargs60.integer(2)
+    sargs60.text_value("directed")
+    sargs60.boolean(False)
+    var sheads60: List[String] = ["value function", "value arguments"]
+    var sparts60: List[String] = ["kind=TEXT|text=sparse.csgraph.breadth_first_tree", "tcsgraph,#1|ti_start,i2|tdirected,b0"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_SPARSE_CSGRAPH_BREADTH_FIRST_TREE), arguments=Value(sargs60.value()))
+        if check(last_record(), sheads60, sparts60):
+            print("PASS", "sparse.csgraph.breadth_first_tree in a session")
+        else:
+            failures += 1
+            print("FAIL", "sparse.csgraph.breadth_first_tree in a session")
+    except e:
+        failures += 1
+        print("FAIL", "sparse.csgraph.breadth_first_tree in a session", String(e))
+    # sparse.csgraph.construct_dist_matrix in a session
+    var sargs61 = TreeValue()
+    sargs61.dict(4)
+    sargs61.text_value("graph")
+    sargs61.tensor(1)
+    sargs61.text_value("predecessors")
+    sargs61.tensor(1)
+    sargs61.text_value("directed")
+    sargs61.boolean(False)
+    sargs61.text_value("null_value")
+    sargs61.real(0.5)
+    var sheads61: List[String] = ["value function", "value arguments"]
+    var sparts61: List[String] = ["kind=TEXT|text=sparse.csgraph.construct_dist_matrix", "tgraph,#1|tpredecessors,#1|tdirected,b0|tnull_value,f0.5"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_SPARSE_CSGRAPH_CONSTRUCT_DIST_MATRIX), arguments=Value(sargs61.value()))
+        if check(last_record(), sheads61, sparts61):
+            print("PASS", "sparse.csgraph.construct_dist_matrix in a session")
+        else:
+            failures += 1
+            print("FAIL", "sparse.csgraph.construct_dist_matrix in a session")
+    except e:
+        failures += 1
+        print("FAIL", "sparse.csgraph.construct_dist_matrix in a session", String(e))
+    # sparse.csgraph.csgraph_from_dense in a session
+    var sargs62 = TreeValue()
+    sargs62.dict(3)
+    sargs62.text_value("graph")
+    sargs62.tensor(1)
+    sargs62.text_value("null_value")
+    sargs62.real(0.5)
+    sargs62.text_value("nan_null")
+    sargs62.boolean(False)
+    var sheads62: List[String] = ["value function", "value arguments"]
+    var sparts62: List[String] = ["kind=TEXT|text=sparse.csgraph.csgraph_from_dense", "tgraph,#1|tnull_value,f0.5|tnan_null,b0"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_SPARSE_CSGRAPH_CSGRAPH_FROM_DENSE), arguments=Value(sargs62.value()))
+        if check(last_record(), sheads62, sparts62):
+            print("PASS", "sparse.csgraph.csgraph_from_dense in a session")
+        else:
+            failures += 1
+            print("FAIL", "sparse.csgraph.csgraph_from_dense in a session")
+    except e:
+        failures += 1
+        print("FAIL", "sparse.csgraph.csgraph_from_dense in a session", String(e))
+    # sparse.csgraph.yen in a session
+    var sargs63 = TreeValue()
+    sargs63.dict(5)
+    sargs63.text_value("csgraph")
+    sargs63.tensor(1)
+    sargs63.text_value("source")
+    sargs63.integer(2)
+    sargs63.text_value("sink")
+    sargs63.integer(2)
+    sargs63.text_value("K")
+    sargs63.integer(2)
+    sargs63.text_value("directed")
+    sargs63.boolean(False)
+    var sheads63: List[String] = ["value function", "value arguments"]
+    var sparts63: List[String] = ["kind=TEXT|text=sparse.csgraph.yen", "tcsgraph,#1|tsource,i2|tsink,i2|tK,i2|tdirected,b0"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_SPARSE_CSGRAPH_YEN), arguments=Value(sargs63.value()))
+        if check(last_record(), sheads63, sparts63):
+            print("PASS", "sparse.csgraph.yen in a session")
+        else:
+            failures += 1
+            print("FAIL", "sparse.csgraph.yen in a session")
+    except e:
+        failures += 1
+        print("FAIL", "sparse.csgraph.yen in a session", String(e))
+    # an estimator, an array and several outputs in a session
+    var settings_ = TreeValue()
+    settings_.dict(4)
+    settings_.text_value("copy")
+    settings_.boolean(False)
+    settings_.text_value("svd_solver")
+    settings_.text_value("covariance_eigh")
+    settings_.text_value("tol")
+    settings_.real(0.5)
+    settings_.text_value("n_oversamples")
+    settings_.integer(2)
+    var given_: List[Int] = [1]
+    var qheads0: List[String] = ["value function", "value arguments"]
+    var qparts0: List[String] = ["kind=TEXT|text=PCA", "tcopy,b0|tsvd_solver,tcovariance_eigh|ttol,f0.5|tn_oversamples,i2"]
+    var qheads1: List[String] = ["value function", "value positional"]
+    var qparts1: List[String] = ["kind=TEXT|text=PCA.fit", "#11,#1"]
+    var qheads2: List[String] = ["value function", "value positional"]
+    var qparts2: List[String] = ["kind=TEXT|text=PCA.transform", "#12,#1"]
+    var qheads3: List[String] = ["value function", "value positional"]
+    var qparts3: List[String] = ["kind=TEXT|text=PCA.fit_transform", "#12,#1"]
+    var qheads4: List[String] = ["value function", "value positional"]
+    var qparts4: List[String] = ["kind=TEXT|text=PCA.components_", "#15"]
+    var qheads5: List[String] = ["value function", "value arguments", "array"]
+    var qparts5: List[String] = ["text=median", "ta,A0", "rank=1|shape=3|sum=6"]
+    try:
+        var est_ = SessionEstimator(session_, "PCA", Value(settings_.value()))
+        if est_.state == 11 and check(last_record(), qheads0, qparts0) and not ("tn_components," in last_record()) and not ("twhiten," in last_record()) and not ("titerated_power," in last_record()) and not ("tpower_iteration_normalizer," in last_record()) and not ("trandom_state," in last_record()) and not ("tnumeric_mode," in last_record()) and not ("tdevice," in last_record()) and not ("tdevices," in last_record()):
+            print("PASS", "an estimator made in a session")
+        else:
+            failures += 1
+            print("FAIL", "an estimator made in a session")
+        _ = est_.call(session_, "fit", given_)
+        if est_.state == 12 and check(last_record(), qheads1, qparts1):
+            print("PASS", "fit in a session")
+        else:
+            failures += 1
+            print("FAIL", "fit in a session")
+        var transform_ = est_.call(session_, "transform", given_)
+        if transform_.ints("outputs")[0] == 13 and check(last_record(), qheads2, qparts2):
+            print("PASS", "transform in a session")
+        else:
+            failures += 1
+            print("FAIL", "transform in a session")
+        var fit_transform_ = est_.call(session_, "fit_transform", given_)
+        if fit_transform_.ints("outputs")[0] == 14 and check(last_record(), qheads3, qparts3):
+            print("PASS", "fit_transform in a session")
+        else:
+            failures += 1
+            print("FAIL", "fit_transform in a session")
+        var attribute_ = est_.attribute(session_, "components_")
+        if attribute_.ints("outputs")[0] == 16 and check(last_record(), qheads4, qparts4):
+            print("PASS", "attribute in a session")
+        else:
+            failures += 1
+            print("FAIL", "attribute in a session")
+        var said_ = String("")
+        try:
+            _ = est_.call(session_, "predict", given_)
+        except e:
+            said_ = String(e)
+        if "'PCA' object has no attribute 'predict'" in said_:
+            print("PASS", "a member the class has not, in a session")
+        else:
+            failures += 1
+            print("FAIL", "a member the class has not, in a session")
+        # PLANTED: a call that lost its keywords does not pass the check of the first line
+        _ = SessionEstimator(session_, "PCA")
+        if not check(last_record(), qheads0, qparts0):
+            print("PASS", "PLANTED: a lost keyword is caught")
+        else:
+            failures += 1
+            print("FAIL", "PLANTED: a lost keyword is caught")
+        var numbers_: List[Float64] = [1.0, 2.0, 3.0]
+        var block_ = List[MemberMatrix]()
+        block_.append(MemberMatrix(Int(numbers_.unsafe_ptr()), 3, 0, MEMBER_F64))
+        var named_ = TreeValue()
+        named_.dict(1)
+        named_.text_value("a")
+        named_.array(0)
+        _ = session_.function(words_, block_, function=String("median"), arguments=Value(named_.value()))
+        _ = len(numbers_)
+        if check(last_record(), qheads5, qparts5):
+            print("PASS", "an array of the caller's in a session")
+        else:
+            failures += 1
+            print("FAIL", "an array of the caller's in a session")
+        var pair_ = TreeValue()
+        pair_.list(2)
+        pair_.tensor(1)
+        pair_.integer(0)
+        var several_ = session_.function(words_, List[MemberMatrix](), function=String("stats.ttest_1samp"), positional=Value(pair_.value()))
+        var several_names_ = several_.texts("names")
+        var several_ids_ = several_.ints("outputs")
+        if len(several_ids_) == 3 and Int(words_[2]) == 2 and several_names_[0] == "statistic" and several_ids_[0] == 21 and several_names_[1] == "pvalue" and several_ids_[1] == 22 and several_names_[2] == "df" and several_ids_[2] == 23:
+            print("PASS", "several outputs in a session")
+        else:
+            failures += 1
+            print("FAIL", "several outputs in a session")
+    except e:
+        failures += 1
+        print("FAIL", "an estimator in a session", String(e))
     # IVFPQIndex
     var eheads0: List[String] = ["construct IVFPQIndex", "value n_lists", "value n_probes", "value pq_dim"]
     var eparts0: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2", "kind=INT|integer=2"]

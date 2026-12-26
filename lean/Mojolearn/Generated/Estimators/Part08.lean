@@ -1640,6 +1640,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (data : NDArray) (p : Params := {}) (kwargs : Kwargs := #[]) : IO WaveletPacket := do
   return ⟨← Runtime.construct "WaveletPacket" (Runtime.given p.toArgs kwargs) (Option.some data)⟩
 
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "WaveletPacket" (Runtime.given p.toArgs kwargs)
+
 /-- The nodes of the packet tree at `level` (1 to maxlevel), in 'natural' order ('aa', 'ad', 'da', 'dd') or 'freq' order (by frequency band). Returns (data, natural_index, path): the nodes' coefficients one row each, each node's natural index, and each node's path string. Keywords: `level` (required): The level, from 1 to maxlevel; `order` (default "natural"): 'natural' ('aa', 'ad', 'da', 'dd') or 'freq' (frequency order, pywt's Gray-code order); `decompose` (default true): Accepted for pywt compatibility; every node exists since the fit. Outputs: `data`: The level's nodes, one row each (each node's coefficients, C order); `natural_index`: Each row's node as its natural index: its path with a = 0 and d = 1, the first character the most significant bit; `path`: Each row's node path ('aa', 'ad', ...), in the rows' order. -/
 def getLevel (m : WaveletPacket) (level : Arg := .unset) (order : Arg := .unset) (decompose : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2095 "get_level" Option.none Option.none Option.none (Runtime.given #[("level", level), ("order", order), ("decompose", decompose)] kwargs)

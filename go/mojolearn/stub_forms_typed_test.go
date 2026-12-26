@@ -35,6 +35,14 @@ func typedArray(rank int, offset float64) Array {
 // every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)
 func typedCheck(t *testing.T, record string, expect []typedLine) {
 	t.Helper()
+	for _, fault := range typedFaults(record, expect) {
+		t.Error(fault)
+	}
+}
+
+// what the record lacks of the expected lines
+func typedFaults(record string, expect []typedLine) []string {
+	var faults []string
 	lines := strings.Split(record, "\n")
 	for _, e := range expect {
 		at := -1
@@ -45,15 +53,16 @@ func typedCheck(t *testing.T, record string, expect []typedLine) {
 			}
 		}
 		if at < 0 {
-			t.Errorf("no line %q in the record:\n%s", e.head, record)
+			faults = append(faults, "no line "+e.head+" in the record:\n"+record)
 			continue
 		}
 		for _, p := range e.parts {
 			if !strings.Contains(lines[at], p) {
-				t.Errorf("%q lacks %q", lines[at], p)
+				faults = append(faults, lines[at]+" lacks "+p)
 			}
 		}
 	}
+	return faults
 }
 
 func TestStubFormsTypedEntries(t *testing.T) {
@@ -66,258 +75,1218 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := NeighborsGraph(typedArray(2, 0), NeighborsGraphNNeighbors(2), NeighborsGraphMethod("ivf"), NeighborsGraphSetOpMixRatio(Float(0.5)))
 			return err
 		}, []typedLine{{"function neighbors_graph", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_neighbors", []string{"kind=INT", "integer=2"}}, {"value method", []string{"kind=TEXT", "text=ivf"}}, {"value set_op_mix_ratio", []string{"kind=FLOAT", "number=0.5"}}}},
+		{"neighbors_graph in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = NeighborsGraph(x_, NeighborsGraphNNeighbors(2), NeighborsGraphMethod("ivf"), NeighborsGraphSetOpMixRatio(Float(0.5)), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=neighbors_graph"}}, {"value arguments", []string{"tX,#1", "tn_neighbors,i2", "tmethod,tivf", "tset_op_mix_ratio,f0.5"}}}},
 		{"quantile", func() error {
 			_, err := Quantile(typedArray(1, 0), typedArray(1, 10), QuantileOverwriteInput(true), QuantileMethod("inverted_cdf"))
 			return err
 		}, []typedLine{{"function quantile", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array q", []string{"rank=1", "shape=3", "sum=36"}}, {"value overwrite_input", []string{"kind=BOOL", "number=1"}}, {"value method", []string{"kind=TEXT", "text=inverted_cdf"}}}},
+		{"quantile in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = Quantile(x_, x_, QuantileOverwriteInput(true), QuantileMethod("inverted_cdf"), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=quantile"}}, {"value arguments", []string{"ta,#1", "tq,#1", "toverwrite_input,b1", "tmethod,tinverted_cdf"}}}},
 		{"median", func() error {
 			_, err := Median(typedArray(1, 0), MedianOverwriteInput(true))
 			return err
 		}, []typedLine{{"function median", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"value overwrite_input", []string{"kind=BOOL", "number=1"}}}},
+		{"median in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = Median(x_, MedianOverwriteInput(true), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=median"}}, {"value arguments", []string{"ta,#1", "toverwrite_input,b1"}}}},
 		{"cumsum", func() error {
 			_, err := Cumsum(typedArray(1, 0), CumsumAxis(2), CumsumDtype("float32"))
 			return err
 		}, []typedLine{{"function cumsum", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"value axis", []string{"kind=INT", "integer=2"}}, {"value dtype", []string{"kind=TEXT", "text=float32"}}}},
+		{"cumsum in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = Cumsum(x_, CumsumAxis(2), CumsumDtype("float32"), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cumsum"}}, {"value arguments", []string{"ta,#1", "taxis,i2", "tdtype,tfloat32"}}}},
 		{"astro.quaternion_multiply", func() error {
 			_, err := AstroQuaternionMultiply(typedArray(1, 0), typedArray(1, 10), AstroQuaternionMultiplyScalarFirst(true))
 			return err
 		}, []typedLine{{"function astro.quaternion_multiply", nil}, {"array p", []string{"rank=1", "shape=3", "sum=6"}}, {"array q", []string{"rank=1", "shape=3", "sum=36"}}, {"value scalar_first", []string{"kind=BOOL", "number=1"}}}},
+		{"astro.quaternion_multiply in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = AstroQuaternionMultiply(x_, x_, AstroQuaternionMultiplyScalarFirst(true), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.quaternion_multiply"}}, {"value arguments", []string{"tp,#1", "tq,#1", "tscalar_first,b1"}}}},
 		{"astro.quaternion_slerp", func() error {
 			_, err := AstroQuaternionSlerp(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), AstroQuaternionSlerpScalarFirst(true))
 			return err
 		}, []typedLine{{"function astro.quaternion_slerp", nil}, {"array q0", []string{"rank=1", "shape=3", "sum=6"}}, {"array q1", []string{"rank=1", "shape=3", "sum=36"}}, {"array t", []string{"rank=1", "shape=3", "sum=66"}}, {"value scalar_first", []string{"kind=BOOL", "number=1"}}}},
+		{"astro.quaternion_slerp in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = AstroQuaternionSlerp(x_, x_, x_, AstroQuaternionSlerpScalarFirst(true), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.quaternion_slerp"}}, {"value arguments", []string{"tq0,#1", "tq1,#1", "tt,#1", "tscalar_first,b1"}}}},
 		{"astro.quaternion_to_euler", func() error {
 			_, err := AstroQuaternionToEuler(typedArray(1, 0), AstroQuaternionToEulerSeq("a"), AstroQuaternionToEulerDegrees(true))
 			return err
 		}, []typedLine{{"function astro.quaternion_to_euler", nil}, {"array q", []string{"rank=1", "shape=3", "sum=6"}}, {"value seq", []string{"kind=TEXT", "text=a"}}, {"value degrees", []string{"kind=BOOL", "number=1"}}}},
+		{"astro.quaternion_to_euler in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = AstroQuaternionToEuler(x_, AstroQuaternionToEulerSeq("a"), AstroQuaternionToEulerDegrees(true), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.quaternion_to_euler"}}, {"value arguments", []string{"tq,#1", "tseq,ta", "tdegrees,b1"}}}},
 		{"astro.geodetic2ecef", func() error {
 			_, err := AstroGeodetic2ecef(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), AstroGeodetic2ecefDeg(false))
 			return err
 		}, []typedLine{{"function astro.geodetic2ecef", nil}, {"array lat", []string{"rank=1", "shape=3", "sum=6"}}, {"array lon", []string{"rank=1", "shape=3", "sum=36"}}, {"array alt", []string{"rank=1", "shape=3", "sum=66"}}, {"value deg", []string{"kind=BOOL", "number=0"}}}},
+		{"astro.geodetic2ecef in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = AstroGeodetic2ecef(x_, x_, x_, AstroGeodetic2ecefDeg(false), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.geodetic2ecef"}}, {"value arguments", []string{"tlat,#1", "tlon,#1", "talt,#1", "tdeg,b0"}}}},
 		{"astro.eci_to_ecef", func() error {
 			_, err := AstroEciToEcef(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30))
 			return err
 		}, []typedLine{{"function astro.eci_to_ecef", nil}, {"array x", []string{"rank=1", "shape=3", "sum=6"}}, {"array y", []string{"rank=1", "shape=3", "sum=36"}}, {"array z", []string{"rank=1", "shape=3", "sum=66"}}, {"array era", []string{"rank=1", "shape=3", "sum=96"}}}},
+		{"astro.eci_to_ecef in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = AstroEciToEcef(x_, x_, x_, x_, InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.eci_to_ecef"}}, {"value arguments", []string{"tx,#1", "ty,#1", "tz,#1", "tera,#1"}}}},
 		{"astro.earth_rotation_angle", func() error {
 			_, err := AstroEarthRotationAngle(typedArray(1, 0), typedArray(1, 10))
 			return err
 		}, []typedLine{{"function astro.earth_rotation_angle", nil}, {"array jd_day", []string{"rank=1", "shape=3", "sum=6"}}, {"array jd_fraction", []string{"rank=1", "shape=3", "sum=36"}}}},
+		{"astro.earth_rotation_angle in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = AstroEarthRotationAngle(x_, x_, InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.earth_rotation_angle"}}, {"value arguments", []string{"tjd_day,#1", "tjd_fraction,#1"}}}},
 		{"astro.haversine_distance", func() error {
 			_, err := AstroHaversineDistance(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), AstroHaversineDistanceRadius(0.5), AstroHaversineDistanceDeg(false))
 			return err
 		}, []typedLine{{"function astro.haversine_distance", nil}, {"array lat1", []string{"rank=1", "shape=3", "sum=6"}}, {"array lon1", []string{"rank=1", "shape=3", "sum=36"}}, {"array lat2", []string{"rank=1", "shape=3", "sum=66"}}, {"array lon2", []string{"rank=1", "shape=3", "sum=96"}}, {"value radius", []string{"kind=FLOAT", "number=0.5"}}, {"value deg", []string{"kind=BOOL", "number=0"}}}},
+		{"astro.haversine_distance in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = AstroHaversineDistance(x_, x_, x_, x_, AstroHaversineDistanceRadius(0.5), AstroHaversineDistanceDeg(false), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.haversine_distance"}}, {"value arguments", []string{"tlat1,#1", "tlon1,#1", "tlat2,#1", "tlon2,#1", "tradius,f0.5", "tdeg,b0"}}}},
 		{"astro.vincenty_inverse", func() error {
 			_, err := AstroVincentyInverse(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), AstroVincentyInverseDeg(false), AstroVincentyInverseTol(0.5), AstroVincentyInverseMaxIter(2))
 			return err
 		}, []typedLine{{"function astro.vincenty_inverse", nil}, {"array lat1", []string{"rank=1", "shape=3", "sum=6"}}, {"array lon1", []string{"rank=1", "shape=3", "sum=36"}}, {"array lat2", []string{"rank=1", "shape=3", "sum=66"}}, {"array lon2", []string{"rank=1", "shape=3", "sum=96"}}, {"value deg", []string{"kind=BOOL", "number=0"}}, {"value tol", []string{"kind=FLOAT", "number=0.5"}}, {"value max_iter", []string{"kind=INT", "integer=2"}}}},
+		{"astro.vincenty_inverse in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = AstroVincentyInverse(x_, x_, x_, x_, AstroVincentyInverseDeg(false), AstroVincentyInverseTol(0.5), AstroVincentyInverseMaxIter(2), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.vincenty_inverse"}}, {"value arguments", []string{"tlat1,#1", "tlon1,#1", "tlat2,#1", "tlon2,#1", "tdeg,b0", "ttol,f0.5", "tmax_iter,i2"}}}},
 		{"astro.kepler_to_state", func() error {
 			_, err := AstroKeplerToState(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), typedArray(1, 40), typedArray(1, 50), AstroKeplerToStateMu(0.5), AstroKeplerToStateDeg(true))
 			return err
 		}, []typedLine{{"function astro.kepler_to_state", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array ecc", []string{"rank=1", "shape=3", "sum=36"}}, {"array inc", []string{"rank=1", "shape=3", "sum=66"}}, {"array raan", []string{"rank=1", "shape=3", "sum=96"}}, {"array argp", []string{"rank=1", "shape=3", "sum=126"}}, {"array nu", []string{"rank=1", "shape=3", "sum=156"}}, {"value mu", []string{"kind=FLOAT", "number=0.5"}}, {"value deg", []string{"kind=BOOL", "number=1"}}}},
+		{"astro.kepler_to_state in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = AstroKeplerToState(x_, x_, x_, x_, x_, x_, AstroKeplerToStateMu(0.5), AstroKeplerToStateDeg(true), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.kepler_to_state"}}, {"value arguments", []string{"ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tmu,f0.5", "tdeg,b1"}}}},
 		{"astro.state_to_kepler", func() error {
 			_, err := AstroStateToKepler(typedArray(1, 0), typedArray(1, 10), AstroStateToKeplerMu(0.5), AstroStateToKeplerDeg(true))
 			return err
 		}, []typedLine{{"function astro.state_to_kepler", nil}, {"array r", []string{"rank=1", "shape=3", "sum=6"}}, {"array v", []string{"rank=1", "shape=3", "sum=36"}}, {"value mu", []string{"kind=FLOAT", "number=0.5"}}, {"value deg", []string{"kind=BOOL", "number=1"}}}},
+		{"astro.state_to_kepler in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = AstroStateToKepler(x_, x_, AstroStateToKeplerMu(0.5), AstroStateToKeplerDeg(true), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.state_to_kepler"}}, {"value arguments", []string{"tr,#1", "tv,#1", "tmu,f0.5", "tdeg,b1"}}}},
 		{"astro.kepler_propagate", func() error {
 			_, err := AstroKeplerPropagate(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), AstroKeplerPropagateMu(0.5), AstroKeplerPropagateNewtonIterations(2))
 			return err
 		}, []typedLine{{"function astro.kepler_propagate", nil}, {"array r0", []string{"rank=1", "shape=3", "sum=6"}}, {"array v0", []string{"rank=1", "shape=3", "sum=36"}}, {"array t", []string{"rank=1", "shape=3", "sum=66"}}, {"value mu", []string{"kind=FLOAT", "number=0.5"}}, {"value newton_iterations", []string{"kind=INT", "integer=2"}}}},
+		{"astro.kepler_propagate in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = AstroKeplerPropagate(x_, x_, x_, AstroKeplerPropagateMu(0.5), AstroKeplerPropagateNewtonIterations(2), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.kepler_propagate"}}, {"value arguments", []string{"tr0,#1", "tv0,#1", "tt,#1", "tmu,f0.5", "tnewton_iterations,i2"}}}},
 		{"astro.propagate_orbits", func() error {
 			_, err := AstroPropagateOrbits(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), AstroPropagateOrbitsMethod("a"), AstroPropagateOrbitsT0(0.5), AstroPropagateOrbitsMaxSteps(2))
 			return err
 		}, []typedLine{{"function astro.propagate_orbits", nil}, {"array r0", []string{"rank=1", "shape=3", "sum=6"}}, {"array v0", []string{"rank=1", "shape=3", "sum=36"}}, {"array t_eval", []string{"rank=1", "shape=3", "sum=66"}}, {"value method", []string{"kind=TEXT", "text=a"}}, {"value t0", []string{"kind=FLOAT", "number=0.5"}}, {"value max_steps", []string{"kind=INT", "integer=2"}}}},
+		{"astro.propagate_orbits in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = AstroPropagateOrbits(x_, x_, x_, AstroPropagateOrbitsMethod("a"), AstroPropagateOrbitsT0(0.5), AstroPropagateOrbitsMaxSteps(2), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.propagate_orbits"}}, {"value arguments", []string{"tr0,#1", "tv0,#1", "tt_eval,#1", "tmethod,ta", "tt0,f0.5", "tmax_steps,i2"}}}},
 		{"bayes.rhat", func() error {
 			_, err := BayesRhat(typedArray(1, 0), BayesRhatMethod("split"))
 			return err
 		}, []typedLine{{"function bayes.rhat", nil}, {"array data", []string{"rank=1", "shape=3", "sum=6"}}, {"value method", []string{"kind=TEXT", "text=split"}}}},
+		{"bayes.rhat in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = BayesRhat(x_, BayesRhatMethod("split"), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=bayes.rhat"}}, {"value arguments", []string{"tdata,#1", "tmethod,tsplit"}}}},
 		{"bayes.summary", func() error {
 			_, err := BayesSummary(typedArray(1, 0))
 			return err
 		}, []typedLine{{"function bayes.summary", nil}, {"array data", []string{"rank=1", "shape=3", "sum=6"}}}},
+		{"bayes.summary in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = BayesSummary(x_, InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=bayes.summary"}}, {"value arguments", []string{"tdata,#1"}}}},
 		{"ecg.calc_rr", func() error {
 			_, err := EcgCalcRr(typedArray(2, 0), EcgCalcRrFs(Float(0.5)), EcgCalcRrQrsUnits("seconds"))
 			return err
 		}, []typedLine{{"function ecg.calc_rr", nil}, {"array qrs_locs", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value fs", []string{"kind=FLOAT", "number=0.5"}}, {"value qrs_units", []string{"kind=TEXT", "text=seconds"}}}},
+		{"ecg.calc_rr in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = EcgCalcRr(x_, EcgCalcRrFs(Float(0.5)), EcgCalcRrQrsUnits("seconds"), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=ecg.calc_rr"}}, {"value arguments", []string{"tqrs_locs,#1", "tfs,f0.5", "tqrs_units,tseconds"}}}},
 		{"ecg.calc_mean_hr", func() error {
 			_, err := EcgCalcMeanHr(typedArray(2, 0), EcgCalcMeanHrFs(Float(0.5)), EcgCalcMeanHrRrUnits("seconds"))
 			return err
 		}, []typedLine{{"function ecg.calc_mean_hr", nil}, {"array rr", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value fs", []string{"kind=FLOAT", "number=0.5"}}, {"value rr_units", []string{"kind=TEXT", "text=seconds"}}}},
+		{"ecg.calc_mean_hr in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = EcgCalcMeanHr(x_, EcgCalcMeanHrFs(Float(0.5)), EcgCalcMeanHrRrUnits("seconds"), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=ecg.calc_mean_hr"}}, {"value arguments", []string{"trr,#1", "tfs,f0.5", "trr_units,tseconds"}}}},
 		{"ecg.hrv_time_domain", func() error {
 			_, err := EcgHrvTimeDomain(typedArray(2, 0), EcgHrvTimeDomainFs(Float(0.5)))
 			return err
 		}, []typedLine{{"function ecg.hrv_time_domain", nil}, {"array qrs_locs", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value fs", []string{"kind=FLOAT", "number=0.5"}}}},
+		{"ecg.hrv_time_domain in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = EcgHrvTimeDomain(x_, EcgHrvTimeDomainFs(Float(0.5)), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=ecg.hrv_time_domain"}}, {"value arguments", []string{"tqrs_locs,#1", "tfs,f0.5"}}}},
 		{"survival.proportional_hazard_test", func() error {
 			_, err := SurvivalProportionalHazardTest(typedArray(2, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), typedArray(1, 40), typedArray(2, 50), typedArray(1, 60), typedArray(1, 70), typedArray(1, 80), typedArray(1, 90), nil, SurvivalProportionalHazardTestTies("breslow"))
 			return err
 		}, []typedLine{{"function survival.proportional_hazard_test", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array start", []string{"rank=1", "shape=3", "sum=36"}}, {"array stop", []string{"rank=1", "shape=3", "sum=66"}}, {"array event", []string{"rank=1", "shape=3", "sum=96"}}, {"array params", []string{"rank=1", "shape=3", "sum=126"}}, {"array variance_matrix", []string{"rank=2", "shape=2x2", "sum=210"}}, {"array norm_mean", []string{"rank=1", "shape=3", "sum=186"}}, {"array norm_std", []string{"rank=1", "shape=3", "sum=216"}}, {"array standard_errors", []string{"rank=1", "shape=3", "sum=246"}}, {"array weights", []string{"rank=1", "shape=3", "sum=276"}}, {"value ties", []string{"kind=TEXT", "text=breslow"}}}},
+		{"survival.proportional_hazard_test in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = SurvivalProportionalHazardTest(x_, x_, x_, x_, x_, x_, x_, x_, x_, x_, nil, SurvivalProportionalHazardTestTies("breslow"), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=survival.proportional_hazard_test"}}, {"value arguments", []string{"tX,#1", "tstart,#1", "tstop,#1", "tevent,#1", "tparams,#1", "tvariance_matrix,#1", "tnorm_mean,#1", "tnorm_std,#1", "tstandard_errors,#1", "tweights,#1", "tties,tbreslow"}}}},
 		{"survival.survival_along_path", func() error {
 			_, err := SurvivalSurvivalAlongPath(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(2, 30), typedArray(1, 40), typedArray(1, 50), typedArray(1, 60), typedArray(2, 70), typedArray(1, 80), typedArray(1, 90))
 			return err
 		}, []typedLine{{"function survival.survival_along_path", nil}, {"array path_id", []string{"rank=1", "shape=3", "sum=6"}}, {"array start", []string{"rank=1", "shape=3", "sum=36"}}, {"array stop", []string{"rank=1", "shape=3", "sum=66"}}, {"array X", []string{"rank=2", "shape=2x2", "sum=130"}}, {"array norm_mean", []string{"rank=1", "shape=3", "sum=126"}}, {"array params", []string{"rank=1", "shape=3", "sum=156"}}, {"array baseline_timeline", []string{"rank=1", "shape=3", "sum=186"}}, {"array baseline_cumulative_hazard", []string{"rank=2", "shape=2x2", "sum=290"}}, {"array times", []string{"rank=1", "shape=3", "sum=246"}}, {"array strata", []string{"rank=1", "shape=3", "sum=276"}}}},
+		{"survival.survival_along_path in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = SurvivalSurvivalAlongPath(x_, x_, x_, x_, x_, x_, x_, x_, x_, x_, InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=survival.survival_along_path"}}, {"value arguments", []string{"tpath_id,#1", "tstart,#1", "tstop,#1", "tX,#1", "tnorm_mean,#1", "tparams,#1", "tbaseline_timeline,#1", "tbaseline_cumulative_hazard,#1", "ttimes,#1", "tstrata,#1"}}}},
 		{"survival.concordance_index_time_varying", func() error {
 			_, err := SurvivalConcordanceIndexTimeVarying(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), typedArray(1, 40))
 			return err
 		}, []typedLine{{"function survival.concordance_index_time_varying", nil}, {"array start", []string{"rank=1", "shape=3", "sum=6"}}, {"array stop", []string{"rank=1", "shape=3", "sum=36"}}, {"array event", []string{"rank=1", "shape=3", "sum=66"}}, {"array predicted_scores", []string{"rank=1", "shape=3", "sum=96"}}, {"array strata", []string{"rank=1", "shape=3", "sum=126"}}}},
+		{"survival.concordance_index_time_varying in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = SurvivalConcordanceIndexTimeVarying(x_, x_, x_, x_, x_, InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=survival.concordance_index_time_varying"}}, {"value arguments", []string{"tstart,#1", "tstop,#1", "tevent,#1", "tpredicted_scores,#1", "tstrata,#1"}}}},
 		{"survival.cox_elastic_net_path", func() error {
 			_, err := SurvivalCoxElasticNetPath(typedArray(2, 0), typedArray(1, 10), typedArray(1, 20), nil, nil, nil, nil, nil, SurvivalCoxElasticNetPathNAlphas(2), SurvivalCoxElasticNetPathAlphaMinRatio(Float(0.5)), SurvivalCoxElasticNetPathNormalize(true), SurvivalCoxElasticNetPathTies("efron"))
 			return err
 		}, []typedLine{{"function survival.cox_elastic_net_path", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array durations", []string{"rank=1", "shape=3", "sum=36"}}, {"array event_observed", []string{"rank=1", "shape=3", "sum=66"}}, {"value n_alphas", []string{"kind=INT", "integer=2"}}, {"value alpha_min_ratio", []string{"kind=FLOAT", "number=0.5"}}, {"value normalize", []string{"kind=BOOL", "number=1"}}, {"value ties", []string{"kind=TEXT", "text=efron"}}}},
+		{"survival.cox_elastic_net_path in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = SurvivalCoxElasticNetPath(x_, x_, x_, nil, nil, nil, nil, nil, SurvivalCoxElasticNetPathNAlphas(2), SurvivalCoxElasticNetPathAlphaMinRatio(Float(0.5)), SurvivalCoxElasticNetPathNormalize(true), SurvivalCoxElasticNetPathTies("efron"), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=survival.cox_elastic_net_path"}}, {"value arguments", []string{"tX,#1", "tdurations,#1", "tevent_observed,#1", "tn_alphas,i2", "talpha_min_ratio,f0.5", "tnormalize,b1", "tties,tefron"}}}},
 		{"calibration.calibration_curve", func() error {
 			_, err := CalibrationCalibrationCurve(typedArray(1, 0), typedArray(1, 10), CalibrationCalibrationCurveNBins(2), CalibrationCalibrationCurveStrategy("quantile"))
 			return err
 		}, []typedLine{{"function calibration.calibration_curve", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array y_prob", []string{"rank=1", "shape=3", "sum=36"}}, {"value n_bins", []string{"kind=INT", "integer=2"}}, {"value strategy", []string{"kind=TEXT", "text=quantile"}}}},
+		{"calibration.calibration_curve in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = CalibrationCalibrationCurve(x_, x_, CalibrationCalibrationCurveNBins(2), CalibrationCalibrationCurveStrategy("quantile"), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=calibration.calibration_curve"}}, {"value arguments", []string{"ty_true,#1", "ty_prob,#1", "tn_bins,i2", "tstrategy,tquantile"}}}},
 		{"causal.trim_propensity", func() error {
 			_, err := CausalTrimPropensity(typedArray(1, 0), CausalTrimPropensityMethod("bounds"))
 			return err
 		}, []typedLine{{"function causal.trim_propensity", nil}, {"array propensity", []string{"rank=1", "shape=3", "sum=6"}}, {"value method", []string{"kind=TEXT", "text=bounds"}}}},
+		{"causal.trim_propensity in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = CausalTrimPropensity(x_, CausalTrimPropensityMethod("bounds"), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=causal.trim_propensity"}}, {"value arguments", []string{"tpropensity,#1", "tmethod,tbounds"}}}},
 		{"causal.perfect_uplift_curve", func() error {
 			_, err := CausalPerfectUpliftCurve(typedArray(1, 0), typedArray(1, 10))
 			return err
 		}, []typedLine{{"function causal.perfect_uplift_curve", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array treatment", []string{"rank=1", "shape=3", "sum=36"}}}},
+		{"causal.perfect_uplift_curve in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = CausalPerfectUpliftCurve(x_, x_, InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=causal.perfect_uplift_curve"}}, {"value arguments", []string{"ty_true,#1", "ttreatment,#1"}}}},
 		{"causal.perfect_qini_curve", func() error {
 			_, err := CausalPerfectQiniCurve(typedArray(1, 0), typedArray(1, 10), CausalPerfectQiniCurveNegativeEffect(false))
 			return err
 		}, []typedLine{{"function causal.perfect_qini_curve", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array treatment", []string{"rank=1", "shape=3", "sum=36"}}, {"value negative_effect", []string{"kind=BOOL", "number=0"}}}},
+		{"causal.perfect_qini_curve in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = CausalPerfectQiniCurve(x_, x_, CausalPerfectQiniCurveNegativeEffect(false), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=causal.perfect_qini_curve"}}, {"value arguments", []string{"ty_true,#1", "ttreatment,#1", "tnegative_effect,b0"}}}},
 		{"causal.uplift_auc_score", func() error {
 			_, err := CausalUpliftAucScore(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20))
 			return err
 		}, []typedLine{{"function causal.uplift_auc_score", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array uplift", []string{"rank=1", "shape=3", "sum=36"}}, {"array treatment", []string{"rank=1", "shape=3", "sum=66"}}}},
+		{"causal.uplift_auc_score in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = CausalUpliftAucScore(x_, x_, x_, InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=causal.uplift_auc_score"}}, {"value arguments", []string{"ty_true,#1", "tuplift,#1", "ttreatment,#1"}}}},
 		{"causal.qini_auc_score", func() error {
 			_, err := CausalQiniAucScore(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), CausalQiniAucScoreNegativeEffect(false))
 			return err
 		}, []typedLine{{"function causal.qini_auc_score", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array uplift", []string{"rank=1", "shape=3", "sum=36"}}, {"array treatment", []string{"rank=1", "shape=3", "sum=66"}}, {"value negative_effect", []string{"kind=BOOL", "number=0"}}}},
+		{"causal.qini_auc_score in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = CausalQiniAucScore(x_, x_, x_, CausalQiniAucScoreNegativeEffect(false), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=causal.qini_auc_score"}}, {"value arguments", []string{"ty_true,#1", "tuplift,#1", "ttreatment,#1", "tnegative_effect,b0"}}}},
 		{"chem.read_smiles", func() error {
 			_, err := ChemReadSmiles(typedArray(2, 0))
 			return err
 		}, []typedLine{{"function chem.read_smiles", nil}, {"array smiles", []string{"rank=2", "shape=2x2", "sum=10"}}}},
+		{"chem.read_smiles in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ChemReadSmiles(x_, InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=chem.read_smiles"}}, {"value arguments", []string{"tsmiles,#1"}}}},
 		{"cluster.k_means", func() error {
 			_, err := ClusterKMeans(typedArray(2, 0), typedArray(1, 10), ClusterKMeansNClusters(2), ClusterKMeansMaxIter(2), ClusterKMeansTol(0.5), ClusterKMeansCopyX(false), ClusterKMeansAlgorithm("elkan"))
 			return err
 		}, []typedLine{{"function cluster.k_means", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array sample_weight", []string{"rank=1", "shape=3", "sum=36"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value max_iter", []string{"kind=INT", "integer=2"}}, {"value tol", []string{"kind=FLOAT", "number=0.5"}}, {"value copy_x", []string{"kind=BOOL", "number=0"}}, {"value algorithm", []string{"kind=TEXT", "text=elkan"}}}},
+		{"cluster.k_means in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ClusterKMeans(x_, x_, ClusterKMeansNClusters(2), ClusterKMeansMaxIter(2), ClusterKMeansTol(0.5), ClusterKMeansCopyX(false), ClusterKMeansAlgorithm("elkan"), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.k_means"}}, {"value arguments", []string{"tX,#1", "tsample_weight,#1", "tn_clusters,i2", "tmax_iter,i2", "ttol,f0.5", "tcopy_x,b0", "talgorithm,telkan"}}}},
 		{"cluster.dbscan", func() error {
 			_, err := ClusterDbscan(typedArray(2, 0), typedArray(1, 10), ClusterDbscanEps(0.25), ClusterDbscanMinSamples(2), ClusterDbscanMetric("euclidean"))
 			return err
 		}, []typedLine{{"function cluster.dbscan", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array sample_weight", []string{"rank=1", "shape=3", "sum=36"}}, {"value eps", []string{"kind=FLOAT", "number=0.25"}}, {"value min_samples", []string{"kind=INT", "integer=2"}}, {"value metric", []string{"kind=TEXT", "text=euclidean"}}}},
+		{"cluster.dbscan in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ClusterDbscan(x_, x_, ClusterDbscanEps(0.25), ClusterDbscanMinSamples(2), ClusterDbscanMetric("euclidean"), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.dbscan"}}, {"value arguments", []string{"tX,#1", "tsample_weight,#1", "teps,f0.25", "tmin_samples,i2", "tmetric,teuclidean"}}}},
 		{"cluster.affinity_propagation", func() error {
 			_, err := ClusterAffinityPropagation(typedArray(2, 0), ClusterAffinityPropagationConvergenceIter(2), ClusterAffinityPropagationDamping(0.25), ClusterAffinityPropagationCopy(false))
 			return err
 		}, []typedLine{{"function cluster.affinity_propagation", nil}, {"array S", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value convergence_iter", []string{"kind=INT", "integer=2"}}, {"value damping", []string{"kind=FLOAT", "number=0.25"}}, {"value copy", []string{"kind=BOOL", "number=0"}}}},
+		{"cluster.affinity_propagation in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ClusterAffinityPropagation(x_, ClusterAffinityPropagationConvergenceIter(2), ClusterAffinityPropagationDamping(0.25), ClusterAffinityPropagationCopy(false), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.affinity_propagation"}}, {"value arguments", []string{"tS,#1", "tconvergence_iter,i2", "tdamping,f0.25", "tcopy,b0"}}}},
 		{"cluster.mean_shift", func() error {
 			_, err := ClusterMeanShift(typedArray(2, 0), typedArray(2, 10), ClusterMeanShiftBandwidth(0.5), ClusterMeanShiftBinSeeding(true), ClusterMeanShiftMinBinFreq(2))
 			return err
 		}, []typedLine{{"function cluster.mean_shift", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array seeds", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value bandwidth", []string{"kind=FLOAT", "number=0.5"}}, {"value bin_seeding", []string{"kind=BOOL", "number=1"}}, {"value min_bin_freq", []string{"kind=INT", "integer=2"}}}},
+		{"cluster.mean_shift in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ClusterMeanShift(x_, x_, ClusterMeanShiftBandwidth(0.5), ClusterMeanShiftBinSeeding(true), ClusterMeanShiftMinBinFreq(2), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.mean_shift"}}, {"value arguments", []string{"tX,#1", "tseeds,#1", "tbandwidth,f0.5", "tbin_seeding,b1", "tmin_bin_freq,i2"}}}},
 		{"cluster.spectral_clustering", func() error {
 			_, err := ClusterSpectralClustering(typedArray(2, 0), ClusterSpectralClusteringNClusters(2), ClusterSpectralClusteringEigenSolver("arpack"), ClusterSpectralClusteringVerbose(true))
 			return err
 		}, []typedLine{{"function cluster.spectral_clustering", nil}, {"array affinity", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value eigen_solver", []string{"kind=TEXT", "text=arpack"}}, {"value verbose", []string{"kind=BOOL", "number=1"}}}},
+		{"cluster.spectral_clustering in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ClusterSpectralClustering(x_, ClusterSpectralClusteringNClusters(2), ClusterSpectralClusteringEigenSolver("arpack"), ClusterSpectralClusteringVerbose(true), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.spectral_clustering"}}, {"value arguments", []string{"taffinity,#1", "tn_clusters,i2", "teigen_solver,tarpack", "tverbose,b1"}}}},
 		{"cluster.compute_optics_graph", func() error {
 			_, err := ClusterComputeOpticsGraph(typedArray(2, 0), ClusterComputeOpticsGraphMinSamples(Float(0.5)), ClusterComputeOpticsGraphMaxEps(0.5), ClusterComputeOpticsGraphMetric("minkowski"), ClusterComputeOpticsGraphP(0.5), ClusterComputeOpticsGraphAlgorithm("auto"), ClusterComputeOpticsGraphLeafSize(2), ClusterComputeOpticsGraphNJobs(2))
 			return err
 		}, []typedLine{{"function cluster.compute_optics_graph", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value min_samples", []string{"kind=FLOAT", "number=0.5"}}, {"value max_eps", []string{"kind=FLOAT", "number=0.5"}}, {"value metric", []string{"kind=TEXT", "text=minkowski"}}, {"value p", []string{"kind=FLOAT", "number=0.5"}}, {"value algorithm", []string{"kind=TEXT", "text=auto"}}, {"value leaf_size", []string{"kind=INT", "integer=2"}}, {"value n_jobs", []string{"kind=INT", "integer=2"}}}},
+		{"cluster.compute_optics_graph in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ClusterComputeOpticsGraph(x_, ClusterComputeOpticsGraphMinSamples(Float(0.5)), ClusterComputeOpticsGraphMaxEps(0.5), ClusterComputeOpticsGraphMetric("minkowski"), ClusterComputeOpticsGraphP(0.5), ClusterComputeOpticsGraphAlgorithm("auto"), ClusterComputeOpticsGraphLeafSize(2), ClusterComputeOpticsGraphNJobs(2), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.compute_optics_graph"}}, {"value arguments", []string{"tX,#1", "tmin_samples,f0.5", "tmax_eps,f0.5", "tmetric,tminkowski", "tp,f0.5", "talgorithm,tauto", "tleaf_size,i2", "tn_jobs,i2"}}}},
 		{"cluster.ward_tree", func() error {
 			_, err := ClusterWardTree(typedArray(2, 0), typedArray(2, 10), ClusterWardTreeNClusters(2), ClusterWardTreeReturnDistance(true))
 			return err
 		}, []typedLine{{"function cluster.ward_tree", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array connectivity", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value return_distance", []string{"kind=BOOL", "number=1"}}}},
+		{"cluster.ward_tree in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ClusterWardTree(x_, x_, ClusterWardTreeNClusters(2), ClusterWardTreeReturnDistance(true), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.ward_tree"}}, {"value arguments", []string{"tX,#1", "tconnectivity,#1", "tn_clusters,i2", "treturn_distance,b1"}}}},
 		{"cluster.linkage_tree", func() error {
 			_, err := ClusterLinkageTree(typedArray(2, 0), typedArray(2, 10), ClusterLinkageTreeNClusters(2), ClusterLinkageTreeLinkage("average"), ClusterLinkageTreeReturnDistance(true))
 			return err
 		}, []typedLine{{"function cluster.linkage_tree", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array connectivity", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value linkage", []string{"kind=TEXT", "text=average"}}, {"value return_distance", []string{"kind=BOOL", "number=1"}}}},
+		{"cluster.linkage_tree in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ClusterLinkageTree(x_, x_, ClusterLinkageTreeNClusters(2), ClusterLinkageTreeLinkage("average"), ClusterLinkageTreeReturnDistance(true), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.linkage_tree"}}, {"value arguments", []string{"tX,#1", "tconnectivity,#1", "tn_clusters,i2", "tlinkage,taverage", "treturn_distance,b1"}}}},
 		{"cluster.kmeans_plusplus", func() error {
 			_, err := ClusterKmeansPlusplus(typedArray(2, 0), typedArray(1, 10), ClusterKmeansPlusplusNClusters(2), ClusterKmeansPlusplusNLocalTrials(2))
 			return err
 		}, []typedLine{{"function cluster.kmeans_plusplus", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array sample_weight", []string{"rank=1", "shape=3", "sum=36"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value n_local_trials", []string{"kind=INT", "integer=2"}}}},
+		{"cluster.kmeans_plusplus in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ClusterKmeansPlusplus(x_, x_, ClusterKmeansPlusplusNClusters(2), ClusterKmeansPlusplusNLocalTrials(2), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.kmeans_plusplus"}}, {"value arguments", []string{"tX,#1", "tsample_weight,#1", "tn_clusters,i2", "tn_local_trials,i2"}}}},
 		{"cluster.estimate_bandwidth", func() error {
 			_, err := ClusterEstimateBandwidth(typedArray(2, 0), ClusterEstimateBandwidthQuantile(0.5), ClusterEstimateBandwidthNSamples(2))
 			return err
 		}, []typedLine{{"function cluster.estimate_bandwidth", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value quantile", []string{"kind=FLOAT", "number=0.5"}}, {"value n_samples", []string{"kind=INT", "integer=2"}}}},
+		{"cluster.estimate_bandwidth in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ClusterEstimateBandwidth(x_, ClusterEstimateBandwidthQuantile(0.5), ClusterEstimateBandwidthNSamples(2), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.estimate_bandwidth"}}, {"value arguments", []string{"tX,#1", "tquantile,f0.5", "tn_samples,i2"}}}},
 		{"cluster.get_bin_seeds", func() error {
 			_, err := ClusterGetBinSeeds(typedArray(2, 0), ClusterGetBinSeedsBinSize(0.5), ClusterGetBinSeedsMinBinFreq(2))
 			return err
 		}, []typedLine{{"function cluster.get_bin_seeds", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value bin_size", []string{"kind=FLOAT", "number=0.5"}}, {"value min_bin_freq", []string{"kind=INT", "integer=2"}}}},
+		{"cluster.get_bin_seeds in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ClusterGetBinSeeds(x_, ClusterGetBinSeedsBinSize(0.5), ClusterGetBinSeedsMinBinFreq(2), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.get_bin_seeds"}}, {"value arguments", []string{"tX,#1", "tbin_size,f0.5", "tmin_bin_freq,i2"}}}},
 		{"cluster.cluster_optics_dbscan", func() error {
 			_, err := ClusterClusterOpticsDbscan(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), ClusterClusterOpticsDbscanEps(0.5))
 			return err
 		}, []typedLine{{"function cluster.cluster_optics_dbscan", nil}, {"array reachability", []string{"rank=1", "shape=3", "sum=6"}}, {"array core_distances", []string{"rank=1", "shape=3", "sum=36"}}, {"array ordering", []string{"rank=1", "shape=3", "sum=66"}}, {"value eps", []string{"kind=FLOAT", "number=0.5"}}}},
+		{"cluster.cluster_optics_dbscan in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ClusterClusterOpticsDbscan(x_, x_, x_, ClusterClusterOpticsDbscanEps(0.5), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.cluster_optics_dbscan"}}, {"value arguments", []string{"treachability,#1", "tcore_distances,#1", "tordering,#1", "teps,f0.5"}}}},
 		{"cluster.cluster_optics_xi", func() error {
 			_, err := ClusterClusterOpticsXi(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), ClusterClusterOpticsXiMinSamples(Float(0.5)), ClusterClusterOpticsXiMinClusterSize(Float(0.5)), ClusterClusterOpticsXiPredecessorCorrection(false))
 			return err
 		}, []typedLine{{"function cluster.cluster_optics_xi", nil}, {"array reachability", []string{"rank=1", "shape=3", "sum=6"}}, {"array predecessor", []string{"rank=1", "shape=3", "sum=36"}}, {"array ordering", []string{"rank=1", "shape=3", "sum=66"}}, {"value min_samples", []string{"kind=FLOAT", "number=0.5"}}, {"value min_cluster_size", []string{"kind=FLOAT", "number=0.5"}}, {"value predecessor_correction", []string{"kind=BOOL", "number=0"}}}},
+		{"cluster.cluster_optics_xi in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ClusterClusterOpticsXi(x_, x_, x_, ClusterClusterOpticsXiMinSamples(Float(0.5)), ClusterClusterOpticsXiMinClusterSize(Float(0.5)), ClusterClusterOpticsXiPredecessorCorrection(false), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.cluster_optics_xi"}}, {"value arguments", []string{"treachability,#1", "tpredecessor,#1", "tordering,#1", "tmin_samples,f0.5", "tmin_cluster_size,f0.5", "tpredecessor_correction,b0"}}}},
 		{"cluster.vq.whiten", func() error {
 			_, err := ClusterVqWhiten(typedArray(1, 0))
 			return err
 		}, []typedLine{{"function cluster.vq.whiten", nil}, {"array obs", []string{"rank=1", "shape=3", "sum=6"}}}},
+		{"cluster.vq.whiten in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ClusterVqWhiten(x_, InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.vq.whiten"}}, {"value arguments", []string{"tobs,#1"}}}},
 		{"conformal.split_conformal_interval", func() error {
 			_, err := ConformalSplitConformalInterval(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), nil, ConformalSplitConformalIntervalConformityScore("residual_normalized"), ConformalSplitConformalIntervalAllowInfiniteBounds(true))
 			return err
 		}, []typedLine{{"function conformal.split_conformal_interval", nil}, {"array y_pred", []string{"rank=1", "shape=3", "sum=6"}}, {"array y_conformalize", []string{"rank=1", "shape=3", "sum=36"}}, {"array y_pred_conformalize", []string{"rank=1", "shape=3", "sum=66"}}, {"array sigma", []string{"rank=1", "shape=3", "sum=96"}}, {"value conformity_score", []string{"kind=TEXT", "text=residual_normalized"}}, {"value allow_infinite_bounds", []string{"kind=BOOL", "number=1"}}}},
+		{"conformal.split_conformal_interval in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ConformalSplitConformalInterval(x_, x_, x_, x_, nil, ConformalSplitConformalIntervalConformityScore("residual_normalized"), ConformalSplitConformalIntervalAllowInfiniteBounds(true), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=conformal.split_conformal_interval"}}, {"value arguments", []string{"ty_pred,#1", "ty_conformalize,#1", "ty_pred_conformalize,#1", "tsigma,#1", "tconformity_score,tresidual_normalized", "tallow_infinite_bounds,b1"}}}},
 		{"conformal.split_conformal_set", func() error {
 			_, err := ConformalSplitConformalSet(typedArray(2, 0), typedArray(1, 10), typedArray(2, 20), ConformalSplitConformalSetConformityScore("aps"), ConformalSplitConformalSetKReg(2), ConformalSplitConformalSetLambdaReg(Float(0.5)))
 			return err
 		}, []typedLine{{"function conformal.split_conformal_set", nil}, {"array y_pred_proba", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array y_conformalize", []string{"rank=1", "shape=3", "sum=36"}}, {"array y_pred_proba_conformalize", []string{"rank=2", "shape=2x2", "sum=90"}}, {"value conformity_score", []string{"kind=TEXT", "text=aps"}}, {"value k_reg", []string{"kind=INT", "integer=2"}}, {"value lambda_reg", []string{"kind=FLOAT", "number=0.5"}}}},
+		{"conformal.split_conformal_set in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ConformalSplitConformalSet(x_, x_, x_, ConformalSplitConformalSetConformityScore("aps"), ConformalSplitConformalSetKReg(2), ConformalSplitConformalSetLambdaReg(Float(0.5)), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=conformal.split_conformal_set"}}, {"value arguments", []string{"ty_pred_proba,#1", "ty_conformalize,#1", "ty_pred_proba_conformalize,#1", "tconformity_score,taps", "tk_reg,i2", "tlambda_reg,f0.5"}}}},
 		{"conformal.conformal_folds", func() error {
 			_, err := ConformalConformalFolds(ConformalConformalFoldsNSamples(2), ConformalConformalFoldsNSplits(2))
 			return err
 		}, []typedLine{{"function conformal.conformal_folds", nil}, {"value n_samples", []string{"kind=INT", "integer=2"}}, {"value n_splits", []string{"kind=INT", "integer=2"}}}},
+		{"conformal.conformal_folds in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ConformalConformalFolds(ConformalConformalFoldsNSamples(2), ConformalConformalFoldsNSplits(2), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=conformal.conformal_folds"}}, {"value arguments", []string{"tn_samples,i2", "tn_splits,i2"}}}},
 		{"conformal.adaptive_conformal_interval", func() error {
 			_, err := ConformalAdaptiveConformalInterval(typedArray(1, 0), typedArray(1, 10), ConformalAdaptiveConformalIntervalGamma(Float(0.5)), ConformalAdaptiveConformalIntervalWindow(2))
 			return err
 		}, []typedLine{{"function conformal.adaptive_conformal_interval", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array y_pred", []string{"rank=1", "shape=3", "sum=36"}}, {"value gamma", []string{"kind=FLOAT", "number=0.5"}}, {"value window", []string{"kind=INT", "integer=2"}}}},
+		{"conformal.adaptive_conformal_interval in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ConformalAdaptiveConformalInterval(x_, x_, ConformalAdaptiveConformalIntervalGamma(Float(0.5)), ConformalAdaptiveConformalIntervalWindow(2), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=conformal.adaptive_conformal_interval"}}, {"value arguments", []string{"ty_true,#1", "ty_pred,#1", "tgamma,f0.5", "twindow,i2"}}}},
 		{"covariance.shrunk_covariance", func() error {
 			_, err := CovarianceShrunkCovariance(typedArray(2, 0), CovarianceShrunkCovarianceShrinkage(0.5))
 			return err
 		}, []typedLine{{"function covariance.shrunk_covariance", nil}, {"array emp_cov", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value shrinkage", []string{"kind=FLOAT", "number=0.5"}}}},
+		{"covariance.shrunk_covariance in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = CovarianceShrunkCovariance(x_, CovarianceShrunkCovarianceShrinkage(0.5), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=covariance.shrunk_covariance"}}, {"value arguments", []string{"temp_cov,#1", "tshrinkage,f0.5"}}}},
 		{"covariance.ledoit_wolf", func() error {
 			_, err := CovarianceLedoitWolf(typedArray(2, 0), CovarianceLedoitWolfAssumeCentered(true), CovarianceLedoitWolfBlockSize(2))
 			return err
 		}, []typedLine{{"function covariance.ledoit_wolf", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value assume_centered", []string{"kind=BOOL", "number=1"}}, {"value block_size", []string{"kind=INT", "integer=2"}}}},
+		{"covariance.ledoit_wolf in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = CovarianceLedoitWolf(x_, CovarianceLedoitWolfAssumeCentered(true), CovarianceLedoitWolfBlockSize(2), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=covariance.ledoit_wolf"}}, {"value arguments", []string{"tX,#1", "tassume_centered,b1", "tblock_size,i2"}}}},
 		{"covariance.ledoit_wolf_shrinkage", func() error {
 			_, err := CovarianceLedoitWolfShrinkage(typedArray(2, 0), CovarianceLedoitWolfShrinkageAssumeCentered(true), CovarianceLedoitWolfShrinkageBlockSize(2))
 			return err
 		}, []typedLine{{"function covariance.ledoit_wolf_shrinkage", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value assume_centered", []string{"kind=BOOL", "number=1"}}, {"value block_size", []string{"kind=INT", "integer=2"}}}},
+		{"covariance.ledoit_wolf_shrinkage in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = CovarianceLedoitWolfShrinkage(x_, CovarianceLedoitWolfShrinkageAssumeCentered(true), CovarianceLedoitWolfShrinkageBlockSize(2), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=covariance.ledoit_wolf_shrinkage"}}, {"value arguments", []string{"tX,#1", "tassume_centered,b1", "tblock_size,i2"}}}},
 		{"covariance.oas", func() error {
 			_, err := CovarianceOas(typedArray(2, 0), CovarianceOasAssumeCentered(true))
 			return err
 		}, []typedLine{{"function covariance.oas", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value assume_centered", []string{"kind=BOOL", "number=1"}}}},
+		{"covariance.oas in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = CovarianceOas(x_, CovarianceOasAssumeCentered(true), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=covariance.oas"}}, {"value arguments", []string{"tX,#1", "tassume_centered,b1"}}}},
 		{"covariance.log_likelihood", func() error {
 			_, err := CovarianceLogLikelihood(typedArray(2, 0), typedArray(2, 10))
 			return err
 		}, []typedLine{{"function covariance.log_likelihood", nil}, {"array emp_cov", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array precision", []string{"rank=2", "shape=2x2", "sum=50"}}}},
+		{"covariance.log_likelihood in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = CovarianceLogLikelihood(x_, x_, InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=covariance.log_likelihood"}}, {"value arguments", []string{"temp_cov,#1", "tprecision,#1"}}}},
 		{"covariance.graphical_lasso", func() error {
 			_, err := CovarianceGraphicalLasso(typedArray(2, 0), CovarianceGraphicalLassoAlpha(0.5), CovarianceGraphicalLassoTol(0.5), CovarianceGraphicalLassoMaxIter(2), CovarianceGraphicalLassoReturnCosts(true))
 			return err
 		}, []typedLine{{"function covariance.graphical_lasso", nil}, {"array emp_cov", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value tol", []string{"kind=FLOAT", "number=0.5"}}, {"value max_iter", []string{"kind=INT", "integer=2"}}, {"value return_costs", []string{"kind=BOOL", "number=1"}}}},
+		{"covariance.graphical_lasso in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = CovarianceGraphicalLasso(x_, CovarianceGraphicalLassoAlpha(0.5), CovarianceGraphicalLassoTol(0.5), CovarianceGraphicalLassoMaxIter(2), CovarianceGraphicalLassoReturnCosts(true), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=covariance.graphical_lasso"}}, {"value arguments", []string{"temp_cov,#1", "talpha,f0.5", "ttol,f0.5", "tmax_iter,i2", "treturn_costs,b1"}}}},
 		{"covariance.fast_mcd", func() error {
 			_, err := CovarianceFastMcd(typedArray(2, 0), CovarianceFastMcdSupportFraction(0.5))
 			return err
 		}, []typedLine{{"function covariance.fast_mcd", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value support_fraction", []string{"kind=FLOAT", "number=0.5"}}}},
+		{"covariance.fast_mcd in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = CovarianceFastMcd(x_, CovarianceFastMcdSupportFraction(0.5), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=covariance.fast_mcd"}}, {"value arguments", []string{"tX,#1", "tsupport_fraction,f0.5"}}}},
 		{"cross_vendor.ordered_fold", func() error {
 			_, err := CrossVendorOrderedFold(nil, typedArray(1, 0))
 			return err
 		}, []typedLine{{"function cross_vendor.ordered_fold", nil}, {"array prefix", []string{"rank=1", "shape=3", "sum=6"}}}},
+		{"cross_vendor.ordered_fold in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = CrossVendorOrderedFold(nil, x_, InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cross_vendor.ordered_fold"}}, {"value arguments", []string{"tprefix,#1"}}}},
 		{"cross_vendor.state_hash", func() error {
 			_, err := CrossVendorStateHash(nil)
 			return err
 		}, []typedLine{{"function cross_vendor.state_hash", nil}}},
+		{"cross_vendor.state_hash in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = CrossVendorStateHash(nil, InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cross_vendor.state_hash"}}, {"value arguments", nil}}},
 		{"sparse.csgraph.connected_components", func() error {
 			_, err := SparseCsgraphConnectedComponents(typedArray(2, 0), SparseCsgraphConnectedComponentsConnection("strong"))
 			return err
 		}, []typedLine{{"function sparse.csgraph.connected_components", nil}, {"array csgraph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value connection", []string{"kind=TEXT", "text=strong"}}}},
+		{"sparse.csgraph.connected_components in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = SparseCsgraphConnectedComponents(x_, SparseCsgraphConnectedComponentsConnection("strong"), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=sparse.csgraph.connected_components"}}, {"value arguments", []string{"tcsgraph,#1", "tconnection,tstrong"}}}},
 		{"sparse.csgraph.breadth_first_tree", func() error {
 			_, err := SparseCsgraphBreadthFirstTree(typedArray(2, 0), SparseCsgraphBreadthFirstTreeIStart(2), SparseCsgraphBreadthFirstTreeDirected(false))
 			return err
 		}, []typedLine{{"function sparse.csgraph.breadth_first_tree", nil}, {"array csgraph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value i_start", []string{"kind=INT", "integer=2"}}, {"value directed", []string{"kind=BOOL", "number=0"}}}},
+		{"sparse.csgraph.breadth_first_tree in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = SparseCsgraphBreadthFirstTree(x_, SparseCsgraphBreadthFirstTreeIStart(2), SparseCsgraphBreadthFirstTreeDirected(false), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=sparse.csgraph.breadth_first_tree"}}, {"value arguments", []string{"tcsgraph,#1", "ti_start,i2", "tdirected,b0"}}}},
 		{"sparse.csgraph.construct_dist_matrix", func() error {
 			_, err := SparseCsgraphConstructDistMatrix(typedArray(2, 0), typedArray(2, 10), SparseCsgraphConstructDistMatrixDirected(false), SparseCsgraphConstructDistMatrixNullValue(0.5))
 			return err
 		}, []typedLine{{"function sparse.csgraph.construct_dist_matrix", nil}, {"array graph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array predecessors", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value directed", []string{"kind=BOOL", "number=0"}}, {"value null_value", []string{"kind=FLOAT", "number=0.5"}}}},
+		{"sparse.csgraph.construct_dist_matrix in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = SparseCsgraphConstructDistMatrix(x_, x_, SparseCsgraphConstructDistMatrixDirected(false), SparseCsgraphConstructDistMatrixNullValue(0.5), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=sparse.csgraph.construct_dist_matrix"}}, {"value arguments", []string{"tgraph,#1", "tpredecessors,#1", "tdirected,b0", "tnull_value,f0.5"}}}},
 		{"sparse.csgraph.csgraph_from_dense", func() error {
 			_, err := SparseCsgraphCsgraphFromDense(typedArray(2, 0), SparseCsgraphCsgraphFromDenseNullValue(0.5), SparseCsgraphCsgraphFromDenseNanNull(false))
 			return err
 		}, []typedLine{{"function sparse.csgraph.csgraph_from_dense", nil}, {"array graph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value null_value", []string{"kind=FLOAT", "number=0.5"}}, {"value nan_null", []string{"kind=BOOL", "number=0"}}}},
+		{"sparse.csgraph.csgraph_from_dense in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = SparseCsgraphCsgraphFromDense(x_, SparseCsgraphCsgraphFromDenseNullValue(0.5), SparseCsgraphCsgraphFromDenseNanNull(false), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=sparse.csgraph.csgraph_from_dense"}}, {"value arguments", []string{"tgraph,#1", "tnull_value,f0.5", "tnan_null,b0"}}}},
 		{"sparse.csgraph.yen", func() error {
 			_, err := SparseCsgraphYen(typedArray(2, 0), SparseCsgraphYenSource(2), SparseCsgraphYenSink(2), SparseCsgraphYenK(2), SparseCsgraphYenDirected(false))
 			return err
 		}, []typedLine{{"function sparse.csgraph.yen", nil}, {"array csgraph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value source", []string{"kind=INT", "integer=2"}}, {"value sink", []string{"kind=INT", "integer=2"}}, {"value K", []string{"kind=INT", "integer=2"}}, {"value directed", []string{"kind=BOOL", "number=0"}}}},
+		{"sparse.csgraph.yen in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = SparseCsgraphYen(x_, SparseCsgraphYenSource(2), SparseCsgraphYenSink(2), SparseCsgraphYenK(2), SparseCsgraphYenDirected(false), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=sparse.csgraph.yen"}}, {"value arguments", []string{"tcsgraph,#1", "tsource,i2", "tsink,i2", "tK,i2", "tdirected,b0"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {

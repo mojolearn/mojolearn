@@ -171,6 +171,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (batches : Array NDArray) (p : Params := {}) (kwargs : Kwargs := #[]) : IO BatchFeed := do
   return ⟨← Runtime.constructWith "BatchFeed" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockMany "batches" batches) .none "" 0⟩
 
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "BatchFeed" (Runtime.given p.toArgs kwargs)
+
 /-- The batch of one absolute training step and logical shard: feed(step, shard) reads row step - start_step of the kept batches. Returns an owned int32 array of shape (batch, length + 1). Raises ValueError when the step or shard falls outside the kept data. Keywords: `step` (required): The absolute training step; `shard` (required): The logical shard. Outputs: `batch`: The (batch, length + 1) int32 batch, an owned copy. -/
 def call (m : BatchFeed) (step : Arg := .unset) (shard : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 125 "call" Option.none Option.none Option.none (Runtime.given #[("step", step), ("shard", shard)] kwargs)

@@ -127,6 +127,77 @@ ESTIMATOR_CASES = [
     ('PoissonDisk', (('d', 'int', 2), ('radius', 'float', 0.5), ('hypersphere', 'str', 'surface'), ('ncandidates', 'int', 2)), (('construct PoissonDisk', ()), ('value d', ('kind=INT', 'integer=2')), ('value radius', ('kind=FLOAT', 'number=0.5')), ('value hypersphere', ('kind=TEXT', 'text=surface')), ('value ncandidates', ('kind=INT', 'integer=2')))),
 ]
 
+#: (lane w885) the function cases called in a session: (path, the arrays' names, values, expected lines)
+SESSION_CASES = [
+    ('neighbors_graph', ('X',), (('n_neighbors', 2), ('method', 'ivf'), ('set_op_mix_ratio', 0.5)), (('value function', ('kind=TEXT', 'text=neighbors_graph')), ('value arguments', ('tX,#1', 'tn_neighbors,i2', 'tmethod,tivf', 'tset_op_mix_ratio,f0.5')))),
+    ('quantile', ('a', 'q'), (('overwrite_input', True), ('method', 'inverted_cdf')), (('value function', ('kind=TEXT', 'text=quantile')), ('value arguments', ('ta,#1', 'tq,#1', 'toverwrite_input,b1', 'tmethod,tinverted_cdf')))),
+    ('median', ('a',), (('overwrite_input', True),), (('value function', ('kind=TEXT', 'text=median')), ('value arguments', ('ta,#1', 'toverwrite_input,b1')))),
+    ('cumsum', ('a',), (('axis', 2), ('dtype', 'float32')), (('value function', ('kind=TEXT', 'text=cumsum')), ('value arguments', ('ta,#1', 'taxis,i2', 'tdtype,tfloat32')))),
+    ('astro.quaternion_multiply', ('p', 'q'), (('scalar_first', True),), (('value function', ('kind=TEXT', 'text=astro.quaternion_multiply')), ('value arguments', ('tp,#1', 'tq,#1', 'tscalar_first,b1')))),
+    ('astro.quaternion_slerp', ('q0', 'q1', 't'), (('scalar_first', True),), (('value function', ('kind=TEXT', 'text=astro.quaternion_slerp')), ('value arguments', ('tq0,#1', 'tq1,#1', 'tt,#1', 'tscalar_first,b1')))),
+    ('astro.quaternion_to_euler', ('q',), (('seq', 'a'), ('degrees', True)), (('value function', ('kind=TEXT', 'text=astro.quaternion_to_euler')), ('value arguments', ('tq,#1', 'tseq,ta', 'tdegrees,b1')))),
+    ('astro.geodetic2ecef', ('lat', 'lon', 'alt'), (('deg', False),), (('value function', ('kind=TEXT', 'text=astro.geodetic2ecef')), ('value arguments', ('tlat,#1', 'tlon,#1', 'talt,#1', 'tdeg,b0')))),
+    ('astro.eci_to_ecef', ('x', 'y', 'z', 'era'), (), (('value function', ('kind=TEXT', 'text=astro.eci_to_ecef')), ('value arguments', ('tx,#1', 'ty,#1', 'tz,#1', 'tera,#1')))),
+    ('astro.earth_rotation_angle', ('jd_day', 'jd_fraction'), (), (('value function', ('kind=TEXT', 'text=astro.earth_rotation_angle')), ('value arguments', ('tjd_day,#1', 'tjd_fraction,#1')))),
+    ('astro.haversine_distance', ('lat1', 'lon1', 'lat2', 'lon2'), (('radius', 0.5), ('deg', False)), (('value function', ('kind=TEXT', 'text=astro.haversine_distance')), ('value arguments', ('tlat1,#1', 'tlon1,#1', 'tlat2,#1', 'tlon2,#1', 'tradius,f0.5', 'tdeg,b0')))),
+    ('astro.vincenty_inverse', ('lat1', 'lon1', 'lat2', 'lon2'), (('deg', False), ('tol', 0.5), ('max_iter', 2)), (('value function', ('kind=TEXT', 'text=astro.vincenty_inverse')), ('value arguments', ('tlat1,#1', 'tlon1,#1', 'tlat2,#1', 'tlon2,#1', 'tdeg,b0', 'ttol,f0.5', 'tmax_iter,i2')))),
+    ('astro.kepler_to_state', ('a', 'ecc', 'inc', 'raan', 'argp', 'nu'), (('mu', 0.5), ('deg', True)), (('value function', ('kind=TEXT', 'text=astro.kepler_to_state')), ('value arguments', ('ta,#1', 'tecc,#1', 'tinc,#1', 'traan,#1', 'targp,#1', 'tnu,#1', 'tmu,f0.5', 'tdeg,b1')))),
+    ('astro.state_to_kepler', ('r', 'v'), (('mu', 0.5), ('deg', True)), (('value function', ('kind=TEXT', 'text=astro.state_to_kepler')), ('value arguments', ('tr,#1', 'tv,#1', 'tmu,f0.5', 'tdeg,b1')))),
+    ('astro.kepler_propagate', ('r0', 'v0', 't'), (('mu', 0.5), ('newton_iterations', 2)), (('value function', ('kind=TEXT', 'text=astro.kepler_propagate')), ('value arguments', ('tr0,#1', 'tv0,#1', 'tt,#1', 'tmu,f0.5', 'tnewton_iterations,i2')))),
+    ('astro.propagate_orbits', ('r0', 'v0', 't_eval'), (('method', 'a'), ('t0', 0.5), ('max_steps', 2)), (('value function', ('kind=TEXT', 'text=astro.propagate_orbits')), ('value arguments', ('tr0,#1', 'tv0,#1', 'tt_eval,#1', 'tmethod,ta', 'tt0,f0.5', 'tmax_steps,i2')))),
+    ('bayes.rhat', ('data',), (('method', 'split'),), (('value function', ('kind=TEXT', 'text=bayes.rhat')), ('value arguments', ('tdata,#1', 'tmethod,tsplit')))),
+    ('bayes.summary', ('data',), (), (('value function', ('kind=TEXT', 'text=bayes.summary')), ('value arguments', ('tdata,#1',)))),
+    ('ecg.calc_rr', ('qrs_locs',), (('fs', 0.5), ('qrs_units', 'seconds')), (('value function', ('kind=TEXT', 'text=ecg.calc_rr')), ('value arguments', ('tqrs_locs,#1', 'tfs,f0.5', 'tqrs_units,tseconds')))),
+    ('ecg.calc_mean_hr', ('rr',), (('fs', 0.5), ('rr_units', 'seconds')), (('value function', ('kind=TEXT', 'text=ecg.calc_mean_hr')), ('value arguments', ('trr,#1', 'tfs,f0.5', 'trr_units,tseconds')))),
+    ('ecg.hrv_time_domain', ('qrs_locs',), (('fs', 0.5),), (('value function', ('kind=TEXT', 'text=ecg.hrv_time_domain')), ('value arguments', ('tqrs_locs,#1', 'tfs,f0.5')))),
+    ('survival.proportional_hazard_test', ('X', 'start', 'stop', 'event', 'params', 'variance_matrix', 'norm_mean', 'norm_std', 'standard_errors', 'weights'), (('ties', 'breslow'),), (('value function', ('kind=TEXT', 'text=survival.proportional_hazard_test')), ('value arguments', ('tX,#1', 'tstart,#1', 'tstop,#1', 'tevent,#1', 'tparams,#1', 'tvariance_matrix,#1', 'tnorm_mean,#1', 'tnorm_std,#1', 'tstandard_errors,#1', 'tweights,#1', 'tties,tbreslow')))),
+    ('survival.survival_along_path', ('path_id', 'start', 'stop', 'X', 'norm_mean', 'params', 'baseline_timeline', 'baseline_cumulative_hazard', 'times', 'strata'), (), (('value function', ('kind=TEXT', 'text=survival.survival_along_path')), ('value arguments', ('tpath_id,#1', 'tstart,#1', 'tstop,#1', 'tX,#1', 'tnorm_mean,#1', 'tparams,#1', 'tbaseline_timeline,#1', 'tbaseline_cumulative_hazard,#1', 'ttimes,#1', 'tstrata,#1')))),
+    ('survival.concordance_index_time_varying', ('start', 'stop', 'event', 'predicted_scores', 'strata'), (), (('value function', ('kind=TEXT', 'text=survival.concordance_index_time_varying')), ('value arguments', ('tstart,#1', 'tstop,#1', 'tevent,#1', 'tpredicted_scores,#1', 'tstrata,#1')))),
+    ('survival.cox_elastic_net_path', ('X', 'durations', 'event_observed'), (('n_alphas', 2), ('alpha_min_ratio', 0.5), ('normalize', True), ('ties', 'efron')), (('value function', ('kind=TEXT', 'text=survival.cox_elastic_net_path')), ('value arguments', ('tX,#1', 'tdurations,#1', 'tevent_observed,#1', 'tn_alphas,i2', 'talpha_min_ratio,f0.5', 'tnormalize,b1', 'tties,tefron')))),
+    ('calibration.calibration_curve', ('y_true', 'y_prob'), (('n_bins', 2), ('strategy', 'quantile')), (('value function', ('kind=TEXT', 'text=calibration.calibration_curve')), ('value arguments', ('ty_true,#1', 'ty_prob,#1', 'tn_bins,i2', 'tstrategy,tquantile')))),
+    ('causal.trim_propensity', ('propensity',), (('method', 'bounds'),), (('value function', ('kind=TEXT', 'text=causal.trim_propensity')), ('value arguments', ('tpropensity,#1', 'tmethod,tbounds')))),
+    ('causal.perfect_uplift_curve', ('y_true', 'treatment'), (), (('value function', ('kind=TEXT', 'text=causal.perfect_uplift_curve')), ('value arguments', ('ty_true,#1', 'ttreatment,#1')))),
+    ('causal.perfect_qini_curve', ('y_true', 'treatment'), (('negative_effect', False),), (('value function', ('kind=TEXT', 'text=causal.perfect_qini_curve')), ('value arguments', ('ty_true,#1', 'ttreatment,#1', 'tnegative_effect,b0')))),
+    ('causal.uplift_auc_score', ('y_true', 'uplift', 'treatment'), (), (('value function', ('kind=TEXT', 'text=causal.uplift_auc_score')), ('value arguments', ('ty_true,#1', 'tuplift,#1', 'ttreatment,#1')))),
+    ('causal.qini_auc_score', ('y_true', 'uplift', 'treatment'), (('negative_effect', False),), (('value function', ('kind=TEXT', 'text=causal.qini_auc_score')), ('value arguments', ('ty_true,#1', 'tuplift,#1', 'ttreatment,#1', 'tnegative_effect,b0')))),
+    ('chem.read_smiles', ('smiles',), (), (('value function', ('kind=TEXT', 'text=chem.read_smiles')), ('value arguments', ('tsmiles,#1',)))),
+    ('cluster.k_means', ('X', 'sample_weight'), (('n_clusters', 2), ('max_iter', 2), ('tol', 0.5), ('copy_x', False), ('algorithm', 'elkan')), (('value function', ('kind=TEXT', 'text=cluster.k_means')), ('value arguments', ('tX,#1', 'tsample_weight,#1', 'tn_clusters,i2', 'tmax_iter,i2', 'ttol,f0.5', 'tcopy_x,b0', 'talgorithm,telkan')))),
+    ('cluster.dbscan', ('X', 'sample_weight'), (('eps', 0.25), ('min_samples', 2), ('metric', 'euclidean')), (('value function', ('kind=TEXT', 'text=cluster.dbscan')), ('value arguments', ('tX,#1', 'tsample_weight,#1', 'teps,f0.25', 'tmin_samples,i2', 'tmetric,teuclidean')))),
+    ('cluster.affinity_propagation', ('S',), (('convergence_iter', 2), ('damping', 0.25), ('copy', False)), (('value function', ('kind=TEXT', 'text=cluster.affinity_propagation')), ('value arguments', ('tS,#1', 'tconvergence_iter,i2', 'tdamping,f0.25', 'tcopy,b0')))),
+    ('cluster.mean_shift', ('X', 'seeds'), (('bandwidth', 0.5), ('bin_seeding', True), ('min_bin_freq', 2)), (('value function', ('kind=TEXT', 'text=cluster.mean_shift')), ('value arguments', ('tX,#1', 'tseeds,#1', 'tbandwidth,f0.5', 'tbin_seeding,b1', 'tmin_bin_freq,i2')))),
+    ('cluster.spectral_clustering', ('affinity',), (('n_clusters', 2), ('eigen_solver', 'arpack'), ('verbose', True)), (('value function', ('kind=TEXT', 'text=cluster.spectral_clustering')), ('value arguments', ('taffinity,#1', 'tn_clusters,i2', 'teigen_solver,tarpack', 'tverbose,b1')))),
+    ('cluster.compute_optics_graph', ('X',), (('min_samples', 0.5), ('max_eps', 0.5), ('metric', 'minkowski'), ('p', 0.5), ('algorithm', 'auto'), ('leaf_size', 2), ('n_jobs', 2)), (('value function', ('kind=TEXT', 'text=cluster.compute_optics_graph')), ('value arguments', ('tX,#1', 'tmin_samples,f0.5', 'tmax_eps,f0.5', 'tmetric,tminkowski', 'tp,f0.5', 'talgorithm,tauto', 'tleaf_size,i2', 'tn_jobs,i2')))),
+    ('cluster.ward_tree', ('X', 'connectivity'), (('n_clusters', 2), ('return_distance', True)), (('value function', ('kind=TEXT', 'text=cluster.ward_tree')), ('value arguments', ('tX,#1', 'tconnectivity,#1', 'tn_clusters,i2', 'treturn_distance,b1')))),
+    ('cluster.linkage_tree', ('X', 'connectivity'), (('n_clusters', 2), ('linkage', 'average'), ('return_distance', True)), (('value function', ('kind=TEXT', 'text=cluster.linkage_tree')), ('value arguments', ('tX,#1', 'tconnectivity,#1', 'tn_clusters,i2', 'tlinkage,taverage', 'treturn_distance,b1')))),
+    ('cluster.kmeans_plusplus', ('X', 'sample_weight'), (('n_clusters', 2), ('n_local_trials', 2)), (('value function', ('kind=TEXT', 'text=cluster.kmeans_plusplus')), ('value arguments', ('tX,#1', 'tsample_weight,#1', 'tn_clusters,i2', 'tn_local_trials,i2')))),
+    ('cluster.estimate_bandwidth', ('X',), (('quantile', 0.5), ('n_samples', 2)), (('value function', ('kind=TEXT', 'text=cluster.estimate_bandwidth')), ('value arguments', ('tX,#1', 'tquantile,f0.5', 'tn_samples,i2')))),
+    ('cluster.get_bin_seeds', ('X',), (('bin_size', 0.5), ('min_bin_freq', 2)), (('value function', ('kind=TEXT', 'text=cluster.get_bin_seeds')), ('value arguments', ('tX,#1', 'tbin_size,f0.5', 'tmin_bin_freq,i2')))),
+    ('cluster.cluster_optics_dbscan', ('reachability', 'core_distances', 'ordering'), (('eps', 0.5),), (('value function', ('kind=TEXT', 'text=cluster.cluster_optics_dbscan')), ('value arguments', ('treachability,#1', 'tcore_distances,#1', 'tordering,#1', 'teps,f0.5')))),
+    ('cluster.cluster_optics_xi', ('reachability', 'predecessor', 'ordering'), (('min_samples', 0.5), ('min_cluster_size', 0.5), ('predecessor_correction', False)), (('value function', ('kind=TEXT', 'text=cluster.cluster_optics_xi')), ('value arguments', ('treachability,#1', 'tpredecessor,#1', 'tordering,#1', 'tmin_samples,f0.5', 'tmin_cluster_size,f0.5', 'tpredecessor_correction,b0')))),
+    ('cluster.vq.whiten', ('obs',), (), (('value function', ('kind=TEXT', 'text=cluster.vq.whiten')), ('value arguments', ('tobs,#1',)))),
+    ('conformal.split_conformal_interval', ('y_pred', 'y_conformalize', 'y_pred_conformalize', 'sigma'), (('conformity_score', 'residual_normalized'), ('allow_infinite_bounds', True)), (('value function', ('kind=TEXT', 'text=conformal.split_conformal_interval')), ('value arguments', ('ty_pred,#1', 'ty_conformalize,#1', 'ty_pred_conformalize,#1', 'tsigma,#1', 'tconformity_score,tresidual_normalized', 'tallow_infinite_bounds,b1')))),
+    ('conformal.split_conformal_set', ('y_pred_proba', 'y_conformalize', 'y_pred_proba_conformalize'), (('conformity_score', 'aps'), ('k_reg', 2), ('lambda_reg', 0.5)), (('value function', ('kind=TEXT', 'text=conformal.split_conformal_set')), ('value arguments', ('ty_pred_proba,#1', 'ty_conformalize,#1', 'ty_pred_proba_conformalize,#1', 'tconformity_score,taps', 'tk_reg,i2', 'tlambda_reg,f0.5')))),
+    ('conformal.conformal_folds', (), (('n_samples', 2), ('n_splits', 2)), (('value function', ('kind=TEXT', 'text=conformal.conformal_folds')), ('value arguments', ('tn_samples,i2', 'tn_splits,i2')))),
+    ('conformal.adaptive_conformal_interval', ('y_true', 'y_pred'), (('gamma', 0.5), ('window', 2)), (('value function', ('kind=TEXT', 'text=conformal.adaptive_conformal_interval')), ('value arguments', ('ty_true,#1', 'ty_pred,#1', 'tgamma,f0.5', 'twindow,i2')))),
+    ('covariance.shrunk_covariance', ('emp_cov',), (('shrinkage', 0.5),), (('value function', ('kind=TEXT', 'text=covariance.shrunk_covariance')), ('value arguments', ('temp_cov,#1', 'tshrinkage,f0.5')))),
+    ('covariance.ledoit_wolf', ('X',), (('assume_centered', True), ('block_size', 2)), (('value function', ('kind=TEXT', 'text=covariance.ledoit_wolf')), ('value arguments', ('tX,#1', 'tassume_centered,b1', 'tblock_size,i2')))),
+    ('covariance.ledoit_wolf_shrinkage', ('X',), (('assume_centered', True), ('block_size', 2)), (('value function', ('kind=TEXT', 'text=covariance.ledoit_wolf_shrinkage')), ('value arguments', ('tX,#1', 'tassume_centered,b1', 'tblock_size,i2')))),
+    ('covariance.oas', ('X',), (('assume_centered', True),), (('value function', ('kind=TEXT', 'text=covariance.oas')), ('value arguments', ('tX,#1', 'tassume_centered,b1')))),
+    ('covariance.log_likelihood', ('emp_cov', 'precision'), (), (('value function', ('kind=TEXT', 'text=covariance.log_likelihood')), ('value arguments', ('temp_cov,#1', 'tprecision,#1')))),
+    ('covariance.graphical_lasso', ('emp_cov',), (('alpha', 0.5), ('tol', 0.5), ('max_iter', 2), ('return_costs', True)), (('value function', ('kind=TEXT', 'text=covariance.graphical_lasso')), ('value arguments', ('temp_cov,#1', 'talpha,f0.5', 'ttol,f0.5', 'tmax_iter,i2', 'treturn_costs,b1')))),
+    ('covariance.fast_mcd', ('X',), (('support_fraction', 0.5),), (('value function', ('kind=TEXT', 'text=covariance.fast_mcd')), ('value arguments', ('tX,#1', 'tsupport_fraction,f0.5')))),
+    ('cross_vendor.ordered_fold', ('prefix',), (), (('value function', ('kind=TEXT', 'text=cross_vendor.ordered_fold')), ('value arguments', ('tprefix,#1',)))),
+    ('cross_vendor.state_hash', (), (), (('value function', ('kind=TEXT', 'text=cross_vendor.state_hash')), ('value arguments', ()))),
+    ('sparse.csgraph.connected_components', ('csgraph',), (('connection', 'strong'),), (('value function', ('kind=TEXT', 'text=sparse.csgraph.connected_components')), ('value arguments', ('tcsgraph,#1', 'tconnection,tstrong')))),
+    ('sparse.csgraph.breadth_first_tree', ('csgraph',), (('i_start', 2), ('directed', False)), (('value function', ('kind=TEXT', 'text=sparse.csgraph.breadth_first_tree')), ('value arguments', ('tcsgraph,#1', 'ti_start,i2', 'tdirected,b0')))),
+    ('sparse.csgraph.construct_dist_matrix', ('graph', 'predecessors'), (('directed', False), ('null_value', 0.5)), (('value function', ('kind=TEXT', 'text=sparse.csgraph.construct_dist_matrix')), ('value arguments', ('tgraph,#1', 'tpredecessors,#1', 'tdirected,b0', 'tnull_value,f0.5')))),
+    ('sparse.csgraph.csgraph_from_dense', ('graph',), (('null_value', 0.5), ('nan_null', False)), (('value function', ('kind=TEXT', 'text=sparse.csgraph.csgraph_from_dense')), ('value arguments', ('tgraph,#1', 'tnull_value,f0.5', 'tnan_null,b0')))),
+    ('sparse.csgraph.yen', ('csgraph',), (('source', 2), ('sink', 2), ('K', 2), ('directed', False)), (('value function', ('kind=TEXT', 'text=sparse.csgraph.yen')), ('value arguments', ('tcsgraph,#1', 'tsource,i2', 'tsink,i2', 'tK,i2', 'tdirected,b0')))),
+]
+
+#: (lane w897) the script of a session (expected_calls.json "session_calls")
+SESSION = {'class': 'PCA', 'values': [{'name': 'copy', 'kind': 'bool', 'value': False}, {'name': 'svd_solver', 'kind': 'str', 'value': 'covariance_eigh'}, {'name': 'tol', 'kind': 'float', 'value': 0.5}, {'name': 'n_oversamples', 'kind': 'int', 'value': 2}], 'absent': ['n_components', 'whiten', 'iterated_power', 'power_iteration_normalizer', 'random_state', 'numeric_mode', 'device', 'devices'], 'x': 1, 'ids': {'made': 11, 'fitted': 12, 'transform': 13, 'fit_transform': 14, 'refitted': 15, 'attribute': 16, 'statistic': 21, 'pvalue': 22, 'df': 23}, 'made': [['value function', ['kind=TEXT', 'text=PCA']], ['value arguments', ['tcopy,b0', 'tsvd_solver,tcovariance_eigh', 'ttol,f0.5', 'tn_oversamples,i2']]], 'fit': [['value function', ['kind=TEXT', 'text=PCA.fit']], ['value positional', ['#11,#1']]], 'transform': [['value function', ['kind=TEXT', 'text=PCA.transform']], ['value positional', ['#12,#1']]], 'fit_transform': [['value function', ['kind=TEXT', 'text=PCA.fit_transform']], ['value positional', ['#12,#1']]], 'attribute': 'components_', 'read': [['value function', ['kind=TEXT', 'text=PCA.components_']], ['value positional', ['#15']]], 'refused': {'member': 'predict', 'words': "'PCA' object has no attribute 'predict'"}, 'array': {'path': 'median', 'name': 'a', 'data': [1.0, 2.0, 3.0], 'expect': [['value function', ['text=median']], ['value arguments', ['ta,A0']], ['array', ['rank=1', 'shape=3', 'sum=6']]]}, 'several': {'path': 'stats.ttest_1samp', 'array': 'a', 'leading': ['statistic', 'pvalue'], 'more': ['df']}}
+
 
 def _last_call():
     fn = getattr(rt._LIB, "stub_last_call")
@@ -174,6 +245,68 @@ def test_a_typed_function_entry_sends_its_forms(module, name, path, arrays, keyw
     _check(_last_call(), expect)
     for m in made:
         rt._Estimator.close(m)
+
+
+@pytest.mark.parametrize("path, arrays, values, expect", SESSION_CASES, ids=[c[0] for c in SESSION_CASES])
+def test_a_typed_function_entry_in_a_session(path, arrays, values, expect):
+    with ml.ops.Session() as s:
+        x = s.tensor(np.ones(2, np.float32))
+        fn = s
+        for name in path.split("."):
+            fn = getattr(fn, name)
+        fn(**dict({k: x for k in arrays}, **dict(values)))
+        _check(_last_call(), expect)
+
+
+def _function(s, path):
+    for name in path.split("."):
+        s = getattr(s, name)
+    return s
+
+
+def test_an_estimator_in_a_session():
+    # lane w897: made with its settings by keyword (what is left out is not sent: the core's default), fitted,
+    # asked and read, each call naming the state the last one answered
+    ids = SESSION["ids"]
+    with ml.ops.Session() as s:
+        x = s.tensor(np.ones(2, np.float32))
+        assert int(x) == SESSION["x"]
+        est = getattr(s, SESSION["class"])(**{v["name"]: v["value"] for v in SESSION["values"]})
+        made = _last_call()
+        _check(made, SESSION["made"])
+        assert not any("t%s," % n in made for n in SESSION["absent"])
+        assert est.fit(x) is est
+        _check(_last_call(), SESSION["fit"])
+        assert int(est.transform(x)) == ids["transform"]
+        _check(_last_call(), SESSION["transform"])
+        assert int(est.fit_transform(x)) == ids["fit_transform"]
+        _check(_last_call(), SESSION["fit_transform"])
+        assert int(getattr(est, SESSION["attribute"])) == ids["attribute"]
+        _check(_last_call(), SESSION["read"])
+        with pytest.raises(AttributeError, match=SESSION["refused"]["words"]):
+            getattr(est, SESSION["refused"]["member"])(x)
+        # PLANTED: a call that lost its keywords does not pass the check above
+        getattr(s, SESSION["class"])()
+        with pytest.raises(AssertionError):
+            _check(_last_call(), SESSION["made"])
+
+
+def test_an_array_of_the_callers_in_a_session_is_the_cores_to_read():
+    # lane w897: an array that is no tensor goes in the call's array block as it is, its place named in the arguments
+    one = SESSION["array"]
+    with ml.ops.Session() as s:
+        _function(s, one["path"])(**{one["name"]: np.array(one["data"])})
+        _check(_last_call(), one["expect"])
+
+
+def test_several_outputs_in_a_session():
+    several = SESSION["several"]
+    with ml.ops.Session() as s:
+        x = s.tensor(np.ones(2, np.float32))
+        answer = _function(s, several["path"])(x, 0.0)
+        assert [int(t) for t in answer] == [SESSION["ids"][n] for n in several["leading"]]
+        for name in several["leading"] + several["more"]:
+            assert int(getattr(answer, name)) == SESSION["ids"][name]
 
 
 @pytest.mark.parametrize("name, values, expect", ESTIMATOR_CASES, ids=[c[0] for c in ESTIMATOR_CASES])

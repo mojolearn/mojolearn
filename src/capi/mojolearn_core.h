@@ -1436,6 +1436,11 @@ typedef struct mojolearn_table {
 #define MOJOLEARN_TREE_BIGINT 25
 #define MOJOLEARN_TREE_RECORD 26
 #define MOJOLEARN_TREE_OTHER 27
+/* Lane w885 (same ABI: a node kind no caller sent): A SESSION'S TENSOR INSIDE A NESTED VALUE. A leaf whose word 2 is the
+ * tensor's handle, its text "": how a language says that an int is a tensor and no number where either may stand (the args
+ * and kwargs of the Session method "function", the names of load_weights, which takes an INT too). Any other reader
+ * refuses it. */
+#define MOJOLEARN_TREE_TENSOR 28
 /* ABI 15 (lane adapters-thin, rows 7, 8): EXPLICIT FOLDS AS A TREE. A TREE value whose root is a non-empty LIST or
  * TUPLE of pairs, each a LIST or TUPLE whose items are LISTS or TUPLES of INT nodes (scikit-learn's cv given as
  * [(train, test), ...]), is read by the core as explicit folds: the core makes an internal splitter of them

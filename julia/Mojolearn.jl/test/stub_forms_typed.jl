@@ -38,6 +38,11 @@ function check(record, expect)
     end
 end
 
+# whether a record holds every expected line (a planted fault's does not)
+holds(record, expect) = all(expect) do (head, parts)
+    any(l -> (l == head || startswith(l, head * " ")) && all(p -> occursin(p, l), parts), split(record, '\n'))
+end
+
 @testset "Mojolearn.jl typed entries (stub library)" begin
     state = ML.KMeans()
     @testset "neighbors_graph" begin
@@ -291,6 +296,491 @@ end
     @testset "sparse.csgraph.yen" begin
         ML.SparseCsgraph.yen(typed_array(2, 0); source = 2, sink = 2, K = 2, directed = false)
         check(last_call(), [("function sparse.csgraph.yen", String[]), ("array csgraph", String["rank=2", "shape=2x2", "sum=10"]), ("value source", String["kind=INT", "integer=2"]), ("value sink", String["kind=INT", "integer=2"]), ("value K", String["kind=INT", "integer=2"]), ("value directed", String["kind=BOOL", "number=0"])])
+    end
+    @testset "neighbors_graph in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.neighbors_graph(; X = x_, n_neighbors = 2, method = "ivf", set_op_mix_ratio = 0.5)
+        check(last_call(), [("value function", String["kind=TEXT", "text=neighbors_graph"]), ("value arguments", String["tX,#1", "tn_neighbors,i2", "tmethod,tivf", "tset_op_mix_ratio,f0.5"])])
+        close(s_)
+    end
+    @testset "quantile in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.quantile(; a = x_, q = x_, overwrite_input = true, method = "inverted_cdf")
+        check(last_call(), [("value function", String["kind=TEXT", "text=quantile"]), ("value arguments", String["ta,#1", "tq,#1", "toverwrite_input,b1", "tmethod,tinverted_cdf"])])
+        close(s_)
+    end
+    @testset "median in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.median(; a = x_, overwrite_input = true)
+        check(last_call(), [("value function", String["kind=TEXT", "text=median"]), ("value arguments", String["ta,#1", "toverwrite_input,b1"])])
+        close(s_)
+    end
+    @testset "astro.quaternion_multiply in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.astro.quaternion_multiply(; p = x_, q = x_, scalar_first = true)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.quaternion_multiply"]), ("value arguments", String["tp,#1", "tq,#1", "tscalar_first,b1"])])
+        close(s_)
+    end
+    @testset "astro.quaternion_slerp in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.astro.quaternion_slerp(; q0 = x_, q1 = x_, t = x_, scalar_first = true)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.quaternion_slerp"]), ("value arguments", String["tq0,#1", "tq1,#1", "tt,#1", "tscalar_first,b1"])])
+        close(s_)
+    end
+    @testset "astro.quaternion_to_euler in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.astro.quaternion_to_euler(; q = x_, seq = "a", degrees = true)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.quaternion_to_euler"]), ("value arguments", String["tq,#1", "tseq,ta", "tdegrees,b1"])])
+        close(s_)
+    end
+    @testset "astro.geodetic2ecef in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.astro.geodetic2ecef(; lat = x_, lon = x_, alt = x_, deg = false)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.geodetic2ecef"]), ("value arguments", String["tlat,#1", "tlon,#1", "talt,#1", "tdeg,b0"])])
+        close(s_)
+    end
+    @testset "astro.eci_to_ecef in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.astro.eci_to_ecef(; x = x_, y = x_, z = x_, era = x_)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.eci_to_ecef"]), ("value arguments", String["tx,#1", "ty,#1", "tz,#1", "tera,#1"])])
+        close(s_)
+    end
+    @testset "astro.earth_rotation_angle in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.astro.earth_rotation_angle(; jd_day = x_, jd_fraction = x_)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.earth_rotation_angle"]), ("value arguments", String["tjd_day,#1", "tjd_fraction,#1"])])
+        close(s_)
+    end
+    @testset "astro.haversine_distance in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.astro.haversine_distance(; lat1 = x_, lon1 = x_, lat2 = x_, lon2 = x_, radius = 0.5, deg = false)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.haversine_distance"]), ("value arguments", String["tlat1,#1", "tlon1,#1", "tlat2,#1", "tlon2,#1", "tradius,f0.5", "tdeg,b0"])])
+        close(s_)
+    end
+    @testset "astro.vincenty_inverse in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.astro.vincenty_inverse(; lat1 = x_, lon1 = x_, lat2 = x_, lon2 = x_, deg = false, tol = 0.5, max_iter = 2)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.vincenty_inverse"]), ("value arguments", String["tlat1,#1", "tlon1,#1", "tlat2,#1", "tlon2,#1", "tdeg,b0", "ttol,f0.5", "tmax_iter,i2"])])
+        close(s_)
+    end
+    @testset "astro.kepler_to_state in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.astro.kepler_to_state(; a = x_, ecc = x_, inc = x_, raan = x_, argp = x_, nu = x_, mu = 0.5, deg = true)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.kepler_to_state"]), ("value arguments", String["ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tmu,f0.5", "tdeg,b1"])])
+        close(s_)
+    end
+    @testset "astro.state_to_kepler in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.astro.state_to_kepler(; r = x_, v = x_, mu = 0.5, deg = true)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.state_to_kepler"]), ("value arguments", String["tr,#1", "tv,#1", "tmu,f0.5", "tdeg,b1"])])
+        close(s_)
+    end
+    @testset "astro.kepler_propagate in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.astro.kepler_propagate(; r0 = x_, v0 = x_, t = x_, mu = 0.5, newton_iterations = 2)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.kepler_propagate"]), ("value arguments", String["tr0,#1", "tv0,#1", "tt,#1", "tmu,f0.5", "tnewton_iterations,i2"])])
+        close(s_)
+    end
+    @testset "astro.propagate_orbits in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.astro.propagate_orbits(; r0 = x_, v0 = x_, t_eval = x_, method = "a", t0 = 0.5, max_steps = 2)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.propagate_orbits"]), ("value arguments", String["tr0,#1", "tv0,#1", "tt_eval,#1", "tmethod,ta", "tt0,f0.5", "tmax_steps,i2"])])
+        close(s_)
+    end
+    @testset "bayes.rhat in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.bayes.rhat(; data = x_, method = "split")
+        check(last_call(), [("value function", String["kind=TEXT", "text=bayes.rhat"]), ("value arguments", String["tdata,#1", "tmethod,tsplit"])])
+        close(s_)
+    end
+    @testset "bayes.summary in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.bayes.summary(; data = x_)
+        check(last_call(), [("value function", String["kind=TEXT", "text=bayes.summary"]), ("value arguments", String["tdata,#1"])])
+        close(s_)
+    end
+    @testset "ecg.calc_rr in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.ecg.calc_rr(; qrs_locs = x_, fs = 0.5, qrs_units = "seconds")
+        check(last_call(), [("value function", String["kind=TEXT", "text=ecg.calc_rr"]), ("value arguments", String["tqrs_locs,#1", "tfs,f0.5", "tqrs_units,tseconds"])])
+        close(s_)
+    end
+    @testset "ecg.calc_mean_hr in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.ecg.calc_mean_hr(; rr = x_, fs = 0.5, rr_units = "seconds")
+        check(last_call(), [("value function", String["kind=TEXT", "text=ecg.calc_mean_hr"]), ("value arguments", String["trr,#1", "tfs,f0.5", "trr_units,tseconds"])])
+        close(s_)
+    end
+    @testset "ecg.hrv_time_domain in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.ecg.hrv_time_domain(; qrs_locs = x_, fs = 0.5)
+        check(last_call(), [("value function", String["kind=TEXT", "text=ecg.hrv_time_domain"]), ("value arguments", String["tqrs_locs,#1", "tfs,f0.5"])])
+        close(s_)
+    end
+    @testset "survival.proportional_hazard_test in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.survival.proportional_hazard_test(; X = x_, start = x_, stop = x_, event = x_, params = x_, variance_matrix = x_, norm_mean = x_, norm_std = x_, standard_errors = x_, weights = x_, ties = "breslow")
+        check(last_call(), [("value function", String["kind=TEXT", "text=survival.proportional_hazard_test"]), ("value arguments", String["tX,#1", "tstart,#1", "tstop,#1", "tevent,#1", "tparams,#1", "tvariance_matrix,#1", "tnorm_mean,#1", "tnorm_std,#1", "tstandard_errors,#1", "tweights,#1", "tties,tbreslow"])])
+        close(s_)
+    end
+    @testset "survival.survival_along_path in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.survival.survival_along_path(; path_id = x_, start = x_, stop = x_, X = x_, norm_mean = x_, params = x_, baseline_timeline = x_, baseline_cumulative_hazard = x_, times = x_, strata = x_)
+        check(last_call(), [("value function", String["kind=TEXT", "text=survival.survival_along_path"]), ("value arguments", String["tpath_id,#1", "tstart,#1", "tstop,#1", "tX,#1", "tnorm_mean,#1", "tparams,#1", "tbaseline_timeline,#1", "tbaseline_cumulative_hazard,#1", "ttimes,#1", "tstrata,#1"])])
+        close(s_)
+    end
+    @testset "survival.concordance_index_time_varying in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.survival.concordance_index_time_varying(; start = x_, stop = x_, event = x_, predicted_scores = x_, strata = x_)
+        check(last_call(), [("value function", String["kind=TEXT", "text=survival.concordance_index_time_varying"]), ("value arguments", String["tstart,#1", "tstop,#1", "tevent,#1", "tpredicted_scores,#1", "tstrata,#1"])])
+        close(s_)
+    end
+    @testset "survival.cox_elastic_net_path in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.survival.cox_elastic_net_path(; X = x_, durations = x_, event_observed = x_, n_alphas = 2, alpha_min_ratio = 0.5, normalize = true, ties = "efron")
+        check(last_call(), [("value function", String["kind=TEXT", "text=survival.cox_elastic_net_path"]), ("value arguments", String["tX,#1", "tdurations,#1", "tevent_observed,#1", "tn_alphas,i2", "talpha_min_ratio,f0.5", "tnormalize,b1", "tties,tefron"])])
+        close(s_)
+    end
+    @testset "calibration.calibration_curve in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.calibration.calibration_curve(; y_true = x_, y_prob = x_, n_bins = 2, strategy = "quantile")
+        check(last_call(), [("value function", String["kind=TEXT", "text=calibration.calibration_curve"]), ("value arguments", String["ty_true,#1", "ty_prob,#1", "tn_bins,i2", "tstrategy,tquantile"])])
+        close(s_)
+    end
+    @testset "causal.trim_propensity in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.causal.trim_propensity(; propensity = x_, method = "bounds")
+        check(last_call(), [("value function", String["kind=TEXT", "text=causal.trim_propensity"]), ("value arguments", String["tpropensity,#1", "tmethod,tbounds"])])
+        close(s_)
+    end
+    @testset "causal.perfect_uplift_curve in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.causal.perfect_uplift_curve(; y_true = x_, treatment = x_)
+        check(last_call(), [("value function", String["kind=TEXT", "text=causal.perfect_uplift_curve"]), ("value arguments", String["ty_true,#1", "ttreatment,#1"])])
+        close(s_)
+    end
+    @testset "causal.perfect_qini_curve in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.causal.perfect_qini_curve(; y_true = x_, treatment = x_, negative_effect = false)
+        check(last_call(), [("value function", String["kind=TEXT", "text=causal.perfect_qini_curve"]), ("value arguments", String["ty_true,#1", "ttreatment,#1", "tnegative_effect,b0"])])
+        close(s_)
+    end
+    @testset "causal.uplift_auc_score in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.causal.uplift_auc_score(; y_true = x_, uplift = x_, treatment = x_)
+        check(last_call(), [("value function", String["kind=TEXT", "text=causal.uplift_auc_score"]), ("value arguments", String["ty_true,#1", "tuplift,#1", "ttreatment,#1"])])
+        close(s_)
+    end
+    @testset "causal.qini_auc_score in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.causal.qini_auc_score(; y_true = x_, uplift = x_, treatment = x_, negative_effect = false)
+        check(last_call(), [("value function", String["kind=TEXT", "text=causal.qini_auc_score"]), ("value arguments", String["ty_true,#1", "tuplift,#1", "ttreatment,#1", "tnegative_effect,b0"])])
+        close(s_)
+    end
+    @testset "chem.read_smiles in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.chem.read_smiles(; smiles = x_)
+        check(last_call(), [("value function", String["kind=TEXT", "text=chem.read_smiles"]), ("value arguments", String["tsmiles,#1"])])
+        close(s_)
+    end
+    @testset "cluster.k_means in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cluster.k_means(; X = x_, sample_weight = x_, n_clusters = 2, max_iter = 2, tol = 0.5, copy_x = false, algorithm = "elkan")
+        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.k_means"]), ("value arguments", String["tX,#1", "tsample_weight,#1", "tn_clusters,i2", "tmax_iter,i2", "ttol,f0.5", "tcopy_x,b0", "talgorithm,telkan"])])
+        close(s_)
+    end
+    @testset "cluster.dbscan in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cluster.dbscan(; X = x_, sample_weight = x_, eps = 0.25, min_samples = 2, metric = "euclidean")
+        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.dbscan"]), ("value arguments", String["tX,#1", "tsample_weight,#1", "teps,f0.25", "tmin_samples,i2", "tmetric,teuclidean"])])
+        close(s_)
+    end
+    @testset "cluster.affinity_propagation in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cluster.affinity_propagation(; S = x_, convergence_iter = 2, damping = 0.25, copy = false)
+        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.affinity_propagation"]), ("value arguments", String["tS,#1", "tconvergence_iter,i2", "tdamping,f0.25", "tcopy,b0"])])
+        close(s_)
+    end
+    @testset "cluster.mean_shift in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cluster.mean_shift(; X = x_, seeds = x_, bandwidth = 0.5, bin_seeding = true, min_bin_freq = 2)
+        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.mean_shift"]), ("value arguments", String["tX,#1", "tseeds,#1", "tbandwidth,f0.5", "tbin_seeding,b1", "tmin_bin_freq,i2"])])
+        close(s_)
+    end
+    @testset "cluster.spectral_clustering in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cluster.spectral_clustering(; affinity = x_, n_clusters = 2, eigen_solver = "arpack", verbose = true)
+        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.spectral_clustering"]), ("value arguments", String["taffinity,#1", "tn_clusters,i2", "teigen_solver,tarpack", "tverbose,b1"])])
+        close(s_)
+    end
+    @testset "cluster.compute_optics_graph in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cluster.compute_optics_graph(; X = x_, min_samples = 0.5, max_eps = 0.5, metric = "minkowski", p = 0.5, algorithm = "auto", leaf_size = 2, n_jobs = 2)
+        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.compute_optics_graph"]), ("value arguments", String["tX,#1", "tmin_samples,f0.5", "tmax_eps,f0.5", "tmetric,tminkowski", "tp,f0.5", "talgorithm,tauto", "tleaf_size,i2", "tn_jobs,i2"])])
+        close(s_)
+    end
+    @testset "cluster.ward_tree in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cluster.ward_tree(; X = x_, connectivity = x_, n_clusters = 2, return_distance = true)
+        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.ward_tree"]), ("value arguments", String["tX,#1", "tconnectivity,#1", "tn_clusters,i2", "treturn_distance,b1"])])
+        close(s_)
+    end
+    @testset "cluster.linkage_tree in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cluster.linkage_tree(; X = x_, connectivity = x_, n_clusters = 2, linkage = "average", return_distance = true)
+        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.linkage_tree"]), ("value arguments", String["tX,#1", "tconnectivity,#1", "tn_clusters,i2", "tlinkage,taverage", "treturn_distance,b1"])])
+        close(s_)
+    end
+    @testset "cluster.kmeans_plusplus in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cluster.kmeans_plusplus(; X = x_, sample_weight = x_, n_clusters = 2, n_local_trials = 2)
+        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.kmeans_plusplus"]), ("value arguments", String["tX,#1", "tsample_weight,#1", "tn_clusters,i2", "tn_local_trials,i2"])])
+        close(s_)
+    end
+    @testset "cluster.estimate_bandwidth in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cluster.estimate_bandwidth(; X = x_, quantile = 0.5, n_samples = 2)
+        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.estimate_bandwidth"]), ("value arguments", String["tX,#1", "tquantile,f0.5", "tn_samples,i2"])])
+        close(s_)
+    end
+    @testset "cluster.get_bin_seeds in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cluster.get_bin_seeds(; X = x_, bin_size = 0.5, min_bin_freq = 2)
+        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.get_bin_seeds"]), ("value arguments", String["tX,#1", "tbin_size,f0.5", "tmin_bin_freq,i2"])])
+        close(s_)
+    end
+    @testset "cluster.cluster_optics_dbscan in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cluster.cluster_optics_dbscan(; reachability = x_, core_distances = x_, ordering = x_, eps = 0.5)
+        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.cluster_optics_dbscan"]), ("value arguments", String["treachability,#1", "tcore_distances,#1", "tordering,#1", "teps,f0.5"])])
+        close(s_)
+    end
+    @testset "cluster.cluster_optics_xi in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cluster.cluster_optics_xi(; reachability = x_, predecessor = x_, ordering = x_, min_samples = 0.5, min_cluster_size = 0.5, predecessor_correction = false)
+        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.cluster_optics_xi"]), ("value arguments", String["treachability,#1", "tpredecessor,#1", "tordering,#1", "tmin_samples,f0.5", "tmin_cluster_size,f0.5", "tpredecessor_correction,b0"])])
+        close(s_)
+    end
+    @testset "cluster.vq.whiten in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cluster.vq.whiten(; obs = x_)
+        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.vq.whiten"]), ("value arguments", String["tobs,#1"])])
+        close(s_)
+    end
+    @testset "conformal.split_conformal_interval in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.conformal.split_conformal_interval(; y_pred = x_, y_conformalize = x_, y_pred_conformalize = x_, sigma = x_, conformity_score = "residual_normalized", allow_infinite_bounds = true)
+        check(last_call(), [("value function", String["kind=TEXT", "text=conformal.split_conformal_interval"]), ("value arguments", String["ty_pred,#1", "ty_conformalize,#1", "ty_pred_conformalize,#1", "tsigma,#1", "tconformity_score,tresidual_normalized", "tallow_infinite_bounds,b1"])])
+        close(s_)
+    end
+    @testset "conformal.split_conformal_set in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.conformal.split_conformal_set(; y_pred_proba = x_, y_conformalize = x_, y_pred_proba_conformalize = x_, conformity_score = "aps", k_reg = 2, lambda_reg = 0.5)
+        check(last_call(), [("value function", String["kind=TEXT", "text=conformal.split_conformal_set"]), ("value arguments", String["ty_pred_proba,#1", "ty_conformalize,#1", "ty_pred_proba_conformalize,#1", "tconformity_score,taps", "tk_reg,i2", "tlambda_reg,f0.5"])])
+        close(s_)
+    end
+    @testset "conformal.conformal_folds in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.conformal.conformal_folds(; n_samples = 2, n_splits = 2)
+        check(last_call(), [("value function", String["kind=TEXT", "text=conformal.conformal_folds"]), ("value arguments", String["tn_samples,i2", "tn_splits,i2"])])
+        close(s_)
+    end
+    @testset "conformal.adaptive_conformal_interval in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.conformal.adaptive_conformal_interval(; y_true = x_, y_pred = x_, gamma = 0.5, window = 2)
+        check(last_call(), [("value function", String["kind=TEXT", "text=conformal.adaptive_conformal_interval"]), ("value arguments", String["ty_true,#1", "ty_pred,#1", "tgamma,f0.5", "twindow,i2"])])
+        close(s_)
+    end
+    @testset "covariance.shrunk_covariance in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.covariance.shrunk_covariance(; emp_cov = x_, shrinkage = 0.5)
+        check(last_call(), [("value function", String["kind=TEXT", "text=covariance.shrunk_covariance"]), ("value arguments", String["temp_cov,#1", "tshrinkage,f0.5"])])
+        close(s_)
+    end
+    @testset "covariance.ledoit_wolf in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.covariance.ledoit_wolf(; X = x_, assume_centered = true, block_size = 2)
+        check(last_call(), [("value function", String["kind=TEXT", "text=covariance.ledoit_wolf"]), ("value arguments", String["tX,#1", "tassume_centered,b1", "tblock_size,i2"])])
+        close(s_)
+    end
+    @testset "covariance.ledoit_wolf_shrinkage in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.covariance.ledoit_wolf_shrinkage(; X = x_, assume_centered = true, block_size = 2)
+        check(last_call(), [("value function", String["kind=TEXT", "text=covariance.ledoit_wolf_shrinkage"]), ("value arguments", String["tX,#1", "tassume_centered,b1", "tblock_size,i2"])])
+        close(s_)
+    end
+    @testset "covariance.oas in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.covariance.oas(; X = x_, assume_centered = true)
+        check(last_call(), [("value function", String["kind=TEXT", "text=covariance.oas"]), ("value arguments", String["tX,#1", "tassume_centered,b1"])])
+        close(s_)
+    end
+    @testset "covariance.log_likelihood in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.covariance.log_likelihood(; emp_cov = x_, precision = x_)
+        check(last_call(), [("value function", String["kind=TEXT", "text=covariance.log_likelihood"]), ("value arguments", String["temp_cov,#1", "tprecision,#1"])])
+        close(s_)
+    end
+    @testset "covariance.graphical_lasso in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.covariance.graphical_lasso(; emp_cov = x_, alpha = 0.5, tol = 0.5, max_iter = 2, return_costs = true)
+        check(last_call(), [("value function", String["kind=TEXT", "text=covariance.graphical_lasso"]), ("value arguments", String["temp_cov,#1", "talpha,f0.5", "ttol,f0.5", "tmax_iter,i2", "treturn_costs,b1"])])
+        close(s_)
+    end
+    @testset "covariance.fast_mcd in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.covariance.fast_mcd(; X = x_, support_fraction = 0.5)
+        check(last_call(), [("value function", String["kind=TEXT", "text=covariance.fast_mcd"]), ("value arguments", String["tX,#1", "tsupport_fraction,f0.5"])])
+        close(s_)
+    end
+    @testset "cross_vendor.ordered_fold in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cross_vendor.ordered_fold(; prefix = x_)
+        check(last_call(), [("value function", String["kind=TEXT", "text=cross_vendor.ordered_fold"]), ("value arguments", String["tprefix,#1"])])
+        close(s_)
+    end
+    @testset "cross_vendor.state_hash in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cross_vendor.state_hash(; )
+        check(last_call(), [("value function", String["kind=TEXT", "text=cross_vendor.state_hash"]), ("value arguments", String[])])
+        close(s_)
+    end
+    @testset "sparse.csgraph.connected_components in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.sparse.csgraph.connected_components(; csgraph = x_, connection = "strong")
+        check(last_call(), [("value function", String["kind=TEXT", "text=sparse.csgraph.connected_components"]), ("value arguments", String["tcsgraph,#1", "tconnection,tstrong"])])
+        close(s_)
+    end
+    @testset "sparse.csgraph.breadth_first_tree in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.sparse.csgraph.breadth_first_tree(; csgraph = x_, i_start = 2, directed = false)
+        check(last_call(), [("value function", String["kind=TEXT", "text=sparse.csgraph.breadth_first_tree"]), ("value arguments", String["tcsgraph,#1", "ti_start,i2", "tdirected,b0"])])
+        close(s_)
+    end
+    @testset "sparse.csgraph.construct_dist_matrix in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.sparse.csgraph.construct_dist_matrix(; graph = x_, predecessors = x_, directed = false, null_value = 0.5)
+        check(last_call(), [("value function", String["kind=TEXT", "text=sparse.csgraph.construct_dist_matrix"]), ("value arguments", String["tgraph,#1", "tpredecessors,#1", "tdirected,b0", "tnull_value,f0.5"])])
+        close(s_)
+    end
+    @testset "sparse.csgraph.csgraph_from_dense in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.sparse.csgraph.csgraph_from_dense(; graph = x_, null_value = 0.5, nan_null = false)
+        check(last_call(), [("value function", String["kind=TEXT", "text=sparse.csgraph.csgraph_from_dense"]), ("value arguments", String["tgraph,#1", "tnull_value,f0.5", "tnan_null,b0"])])
+        close(s_)
+    end
+    @testset "sparse.csgraph.yen in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.sparse.csgraph.yen(; csgraph = x_, source = 2, sink = 2, K = 2, directed = false)
+        check(last_call(), [("value function", String["kind=TEXT", "text=sparse.csgraph.yen"]), ("value arguments", String["tcsgraph,#1", "tsource,i2", "tsink,i2", "tK,i2", "tdirected,b0"])])
+        close(s_)
+    end
+    @testset "an estimator in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        est = s_.PCA(; copy = false, svd_solver = "covariance_eigh", tol = 0.5, n_oversamples = 2)
+        check(last_call(), [("value function", String["kind=TEXT", "text=PCA"]), ("value arguments", String["tcopy,b0", "tsvd_solver,tcovariance_eigh", "ttol,f0.5", "tn_oversamples,i2"])])
+        @test !occursin("tn_components,", last_call())
+        @test !occursin("twhiten,", last_call())
+        @test !occursin("titerated_power,", last_call())
+        @test !occursin("tpower_iteration_normalizer,", last_call())
+        @test !occursin("trandom_state,", last_call())
+        @test !occursin("tnumeric_mode,", last_call())
+        @test !occursin("tdevice,", last_call())
+        @test !occursin("tdevices,", last_call())
+        @test est.fit(x_) === est
+        check(last_call(), [("value function", String["kind=TEXT", "text=PCA.fit"]), ("value positional", String["#11,#1"])])
+        @test est.transform(x_).id == 13
+        check(last_call(), [("value function", String["kind=TEXT", "text=PCA.transform"]), ("value positional", String["#12,#1"])])
+        @test est.fit_transform(x_).id == 14
+        check(last_call(), [("value function", String["kind=TEXT", "text=PCA.fit_transform"]), ("value positional", String["#12,#1"])])
+        @test est.components_.id == 16
+        check(last_call(), [("value function", String["kind=TEXT", "text=PCA.components_"]), ("value positional", String["#15"])])
+        refused = try est.predict(x_); "" catch e; sprint(showerror, e) end
+        @test occursin("'PCA' object has no attribute 'predict'", refused)
+        # PLANTED: a call that lost its keywords does not pass the check above
+        s_.PCA()
+        @test !holds(last_call(), [("value function", String["kind=TEXT", "text=PCA"]), ("value arguments", String["tcopy,b0", "tsvd_solver,tcovariance_eigh", "ttol,f0.5", "tn_oversamples,i2"])])
+        close(s_)
+    end
+    @testset "an array of the caller's in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.median(; a = [1.0, 2.0, 3.0])
+        check(last_call(), [("value function", String["text=median"]), ("value arguments", String["ta,A0"]), ("array", String["rank=1", "shape=3", "sum=6"])])
+        close(s_)
+    end
+    @testset "several outputs in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        answer = s_.stats.ttest_1samp(x_, 0.0)
+        @test answer.statistic.id == 21
+        @test answer.pvalue.id == 22
+        @test answer.df.id == 23
+        close(s_)
     end
     @testset "IVFPQIndex" begin
         m = ML.IVFPQIndex(; n_lists = 2, n_probes = 2, pq_dim = 2)

@@ -3004,6 +3004,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RAdam := do
   return ⟨← Runtime.constructWith "RAdam" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "RAdam" (Runtime.given p.toArgs kwargs)
+
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32. Keywords: `closure` (default null): Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : RAdam) (grads : Array NDArray := #[]) (closure : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
@@ -3120,6 +3124,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 /-- A new `Adadelta` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adadelta := do
   return ⟨← Runtime.constructWith "Adadelta" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
+
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "Adadelta" (Runtime.given p.toArgs kwargs)
 
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32. Keywords: `closure` (default null): Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : Adadelta) (grads : Array NDArray := #[]) (closure : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do

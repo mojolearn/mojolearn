@@ -28,6 +28,15 @@ check <- function(record, expect) {
   }
 }
 
+# whether a record holds every expected line (a planted fault's does not)
+holds <- function(record, expect) {
+  lines <- strsplit(record, "\n", fixed = TRUE)[[1L]]
+  all(vapply(expect, function(e) {
+    at <- lines[lines == e[[1L]] | startsWith(lines, paste0(e[[1L]], " "))]
+    length(at) > 0L && all(vapply(e[[2L]], function(p) grepl(p, at[[1L]], fixed = TRUE), logical(1)))
+  }, logical(1)))
+}
+
 state <- mojolearn:::k_means()
 
 test_that("neighbors_graph", {
@@ -348,6 +357,497 @@ test_that("sparse.csgraph.csgraph_from_dense", {
 test_that("sparse.csgraph.yen", {
   mojolearn:::sparse_csgraph$yen(csgraph = typed_array(2, 0), source = 2L, sink = 2L, K = 2L, directed = FALSE)
   check(last_record(), list(list("function sparse.csgraph.yen", character(0)), list("array csgraph", c("rank=2", "shape=2x2", "sum=10")), list("value source", c("kind=INT", "integer=2")), list("value sink", c("kind=INT", "integer=2")), list("value K", c("kind=INT", "integer=2")), list("value directed", c("kind=BOOL", "number=0"))))
+})
+
+test_that("neighbors_graph in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$neighbors_graph(X = x, n_neighbors = 2L, method = "ivf", set_op_mix_ratio = 0.5)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=neighbors_graph")), list("value arguments", c("tX,#1", "tn_neighbors,i2", "tmethod,tivf", "tset_op_mix_ratio,f0.5"))))
+})
+
+test_that("quantile in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$quantile(a = x, q = x, overwrite_input = TRUE, method = "inverted_cdf")
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=quantile")), list("value arguments", c("ta,#1", "tq,#1", "toverwrite_input,b1", "tmethod,tinverted_cdf"))))
+})
+
+test_that("median in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$median(a = x, overwrite_input = TRUE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=median")), list("value arguments", c("ta,#1", "toverwrite_input,b1"))))
+})
+
+test_that("cumsum in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cumsum(a = x, axis = 2L, dtype = "float32")
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cumsum")), list("value arguments", c("ta,#1", "taxis,i2", "tdtype,tfloat32"))))
+})
+
+test_that("astro.quaternion_multiply in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$astro$quaternion_multiply(p = x, q = x, scalar_first = TRUE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.quaternion_multiply")), list("value arguments", c("tp,#1", "tq,#1", "tscalar_first,b1"))))
+})
+
+test_that("astro.quaternion_slerp in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$astro$quaternion_slerp(q0 = x, q1 = x, t = x, scalar_first = TRUE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.quaternion_slerp")), list("value arguments", c("tq0,#1", "tq1,#1", "tt,#1", "tscalar_first,b1"))))
+})
+
+test_that("astro.quaternion_to_euler in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$astro$quaternion_to_euler(q = x, seq = "a", degrees = TRUE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.quaternion_to_euler")), list("value arguments", c("tq,#1", "tseq,ta", "tdegrees,b1"))))
+})
+
+test_that("astro.geodetic2ecef in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$astro$geodetic2ecef(lat = x, lon = x, alt = x, deg = FALSE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.geodetic2ecef")), list("value arguments", c("tlat,#1", "tlon,#1", "talt,#1", "tdeg,b0"))))
+})
+
+test_that("astro.eci_to_ecef in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$astro$eci_to_ecef(x = x, y = x, z = x, era = x)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.eci_to_ecef")), list("value arguments", c("tx,#1", "ty,#1", "tz,#1", "tera,#1"))))
+})
+
+test_that("astro.earth_rotation_angle in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$astro$earth_rotation_angle(jd_day = x, jd_fraction = x)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.earth_rotation_angle")), list("value arguments", c("tjd_day,#1", "tjd_fraction,#1"))))
+})
+
+test_that("astro.haversine_distance in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$astro$haversine_distance(lat1 = x, lon1 = x, lat2 = x, lon2 = x, radius = 0.5, deg = FALSE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.haversine_distance")), list("value arguments", c("tlat1,#1", "tlon1,#1", "tlat2,#1", "tlon2,#1", "tradius,f0.5", "tdeg,b0"))))
+})
+
+test_that("astro.vincenty_inverse in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$astro$vincenty_inverse(lat1 = x, lon1 = x, lat2 = x, lon2 = x, deg = FALSE, tol = 0.5, max_iter = 2L)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.vincenty_inverse")), list("value arguments", c("tlat1,#1", "tlon1,#1", "tlat2,#1", "tlon2,#1", "tdeg,b0", "ttol,f0.5", "tmax_iter,i2"))))
+})
+
+test_that("astro.kepler_to_state in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$astro$kepler_to_state(a = x, ecc = x, inc = x, raan = x, argp = x, nu = x, mu = 0.5, deg = TRUE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.kepler_to_state")), list("value arguments", c("ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tmu,f0.5", "tdeg,b1"))))
+})
+
+test_that("astro.state_to_kepler in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$astro$state_to_kepler(r = x, v = x, mu = 0.5, deg = TRUE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.state_to_kepler")), list("value arguments", c("tr,#1", "tv,#1", "tmu,f0.5", "tdeg,b1"))))
+})
+
+test_that("astro.kepler_propagate in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$astro$kepler_propagate(r0 = x, v0 = x, t = x, mu = 0.5, newton_iterations = 2L)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.kepler_propagate")), list("value arguments", c("tr0,#1", "tv0,#1", "tt,#1", "tmu,f0.5", "tnewton_iterations,i2"))))
+})
+
+test_that("astro.propagate_orbits in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$astro$propagate_orbits(r0 = x, v0 = x, t_eval = x, method = "a", t0 = 0.5, max_steps = 2L)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.propagate_orbits")), list("value arguments", c("tr0,#1", "tv0,#1", "tt_eval,#1", "tmethod,ta", "tt0,f0.5", "tmax_steps,i2"))))
+})
+
+test_that("bayes.rhat in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$bayes$rhat(data = x, method = "split")
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=bayes.rhat")), list("value arguments", c("tdata,#1", "tmethod,tsplit"))))
+})
+
+test_that("bayes.summary in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$bayes$summary(data = x)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=bayes.summary")), list("value arguments", c("tdata,#1"))))
+})
+
+test_that("ecg.calc_rr in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$ecg$calc_rr(qrs_locs = x, fs = 0.5, qrs_units = "seconds")
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=ecg.calc_rr")), list("value arguments", c("tqrs_locs,#1", "tfs,f0.5", "tqrs_units,tseconds"))))
+})
+
+test_that("ecg.calc_mean_hr in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$ecg$calc_mean_hr(rr = x, fs = 0.5, rr_units = "seconds")
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=ecg.calc_mean_hr")), list("value arguments", c("trr,#1", "tfs,f0.5", "trr_units,tseconds"))))
+})
+
+test_that("ecg.hrv_time_domain in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$ecg$hrv_time_domain(qrs_locs = x, fs = 0.5)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=ecg.hrv_time_domain")), list("value arguments", c("tqrs_locs,#1", "tfs,f0.5"))))
+})
+
+test_that("survival.proportional_hazard_test in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$survival$proportional_hazard_test(X = x, start = x, stop = x, event = x, params = x, variance_matrix = x, norm_mean = x, norm_std = x, standard_errors = x, weights = x, ties = "breslow")
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=survival.proportional_hazard_test")), list("value arguments", c("tX,#1", "tstart,#1", "tstop,#1", "tevent,#1", "tparams,#1", "tvariance_matrix,#1", "tnorm_mean,#1", "tnorm_std,#1", "tstandard_errors,#1", "tweights,#1", "tties,tbreslow"))))
+})
+
+test_that("survival.survival_along_path in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$survival$survival_along_path(path_id = x, start = x, stop = x, X = x, norm_mean = x, params = x, baseline_timeline = x, baseline_cumulative_hazard = x, times = x, strata = x)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=survival.survival_along_path")), list("value arguments", c("tpath_id,#1", "tstart,#1", "tstop,#1", "tX,#1", "tnorm_mean,#1", "tparams,#1", "tbaseline_timeline,#1", "tbaseline_cumulative_hazard,#1", "ttimes,#1", "tstrata,#1"))))
+})
+
+test_that("survival.concordance_index_time_varying in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$survival$concordance_index_time_varying(start = x, stop = x, event = x, predicted_scores = x, strata = x)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=survival.concordance_index_time_varying")), list("value arguments", c("tstart,#1", "tstop,#1", "tevent,#1", "tpredicted_scores,#1", "tstrata,#1"))))
+})
+
+test_that("survival.cox_elastic_net_path in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$survival$cox_elastic_net_path(X = x, durations = x, event_observed = x, n_alphas = 2L, alpha_min_ratio = 0.5, normalize = TRUE, ties = "efron")
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=survival.cox_elastic_net_path")), list("value arguments", c("tX,#1", "tdurations,#1", "tevent_observed,#1", "tn_alphas,i2", "talpha_min_ratio,f0.5", "tnormalize,b1", "tties,tefron"))))
+})
+
+test_that("calibration.calibration_curve in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$calibration$calibration_curve(y_true = x, y_prob = x, n_bins = 2L, strategy = "quantile")
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=calibration.calibration_curve")), list("value arguments", c("ty_true,#1", "ty_prob,#1", "tn_bins,i2", "tstrategy,tquantile"))))
+})
+
+test_that("causal.trim_propensity in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$causal$trim_propensity(propensity = x, method = "bounds")
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=causal.trim_propensity")), list("value arguments", c("tpropensity,#1", "tmethod,tbounds"))))
+})
+
+test_that("causal.perfect_uplift_curve in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$causal$perfect_uplift_curve(y_true = x, treatment = x)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=causal.perfect_uplift_curve")), list("value arguments", c("ty_true,#1", "ttreatment,#1"))))
+})
+
+test_that("causal.perfect_qini_curve in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$causal$perfect_qini_curve(y_true = x, treatment = x, negative_effect = FALSE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=causal.perfect_qini_curve")), list("value arguments", c("ty_true,#1", "ttreatment,#1", "tnegative_effect,b0"))))
+})
+
+test_that("causal.uplift_auc_score in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$causal$uplift_auc_score(y_true = x, uplift = x, treatment = x)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=causal.uplift_auc_score")), list("value arguments", c("ty_true,#1", "tuplift,#1", "ttreatment,#1"))))
+})
+
+test_that("causal.qini_auc_score in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$causal$qini_auc_score(y_true = x, uplift = x, treatment = x, negative_effect = FALSE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=causal.qini_auc_score")), list("value arguments", c("ty_true,#1", "tuplift,#1", "ttreatment,#1", "tnegative_effect,b0"))))
+})
+
+test_that("chem.read_smiles in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$chem$read_smiles(smiles = x)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=chem.read_smiles")), list("value arguments", c("tsmiles,#1"))))
+})
+
+test_that("cluster.k_means in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cluster$k_means(X = x, sample_weight = x, n_clusters = 2L, max_iter = 2L, tol = 0.5, copy_x = FALSE, algorithm = "elkan")
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.k_means")), list("value arguments", c("tX,#1", "tsample_weight,#1", "tn_clusters,i2", "tmax_iter,i2", "ttol,f0.5", "tcopy_x,b0", "talgorithm,telkan"))))
+})
+
+test_that("cluster.dbscan in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cluster$dbscan(X = x, sample_weight = x, eps = 0.25, min_samples = 2L, metric = "euclidean")
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.dbscan")), list("value arguments", c("tX,#1", "tsample_weight,#1", "teps,f0.25", "tmin_samples,i2", "tmetric,teuclidean"))))
+})
+
+test_that("cluster.affinity_propagation in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cluster$affinity_propagation(S = x, convergence_iter = 2L, damping = 0.25, copy = FALSE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.affinity_propagation")), list("value arguments", c("tS,#1", "tconvergence_iter,i2", "tdamping,f0.25", "tcopy,b0"))))
+})
+
+test_that("cluster.mean_shift in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cluster$mean_shift(X = x, seeds = x, bandwidth = 0.5, bin_seeding = TRUE, min_bin_freq = 2L)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.mean_shift")), list("value arguments", c("tX,#1", "tseeds,#1", "tbandwidth,f0.5", "tbin_seeding,b1", "tmin_bin_freq,i2"))))
+})
+
+test_that("cluster.spectral_clustering in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cluster$spectral_clustering(affinity = x, n_clusters = 2L, eigen_solver = "arpack", verbose = TRUE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.spectral_clustering")), list("value arguments", c("taffinity,#1", "tn_clusters,i2", "teigen_solver,tarpack", "tverbose,b1"))))
+})
+
+test_that("cluster.compute_optics_graph in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cluster$compute_optics_graph(X = x, min_samples = 0.5, max_eps = 0.5, metric = "minkowski", p = 0.5, algorithm = "auto", leaf_size = 2L, n_jobs = 2L)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.compute_optics_graph")), list("value arguments", c("tX,#1", "tmin_samples,f0.5", "tmax_eps,f0.5", "tmetric,tminkowski", "tp,f0.5", "talgorithm,tauto", "tleaf_size,i2", "tn_jobs,i2"))))
+})
+
+test_that("cluster.ward_tree in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cluster$ward_tree(X = x, connectivity = x, n_clusters = 2L, return_distance = TRUE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.ward_tree")), list("value arguments", c("tX,#1", "tconnectivity,#1", "tn_clusters,i2", "treturn_distance,b1"))))
+})
+
+test_that("cluster.linkage_tree in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cluster$linkage_tree(X = x, connectivity = x, n_clusters = 2L, linkage = "average", return_distance = TRUE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.linkage_tree")), list("value arguments", c("tX,#1", "tconnectivity,#1", "tn_clusters,i2", "tlinkage,taverage", "treturn_distance,b1"))))
+})
+
+test_that("cluster.kmeans_plusplus in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cluster$kmeans_plusplus(X = x, sample_weight = x, n_clusters = 2L, n_local_trials = 2L)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.kmeans_plusplus")), list("value arguments", c("tX,#1", "tsample_weight,#1", "tn_clusters,i2", "tn_local_trials,i2"))))
+})
+
+test_that("cluster.estimate_bandwidth in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cluster$estimate_bandwidth(X = x, quantile = 0.5, n_samples = 2L)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.estimate_bandwidth")), list("value arguments", c("tX,#1", "tquantile,f0.5", "tn_samples,i2"))))
+})
+
+test_that("cluster.get_bin_seeds in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cluster$get_bin_seeds(X = x, bin_size = 0.5, min_bin_freq = 2L)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.get_bin_seeds")), list("value arguments", c("tX,#1", "tbin_size,f0.5", "tmin_bin_freq,i2"))))
+})
+
+test_that("cluster.cluster_optics_dbscan in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cluster$cluster_optics_dbscan(reachability = x, core_distances = x, ordering = x, eps = 0.5)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.cluster_optics_dbscan")), list("value arguments", c("treachability,#1", "tcore_distances,#1", "tordering,#1", "teps,f0.5"))))
+})
+
+test_that("cluster.cluster_optics_xi in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cluster$cluster_optics_xi(reachability = x, predecessor = x, ordering = x, min_samples = 0.5, min_cluster_size = 0.5, predecessor_correction = FALSE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.cluster_optics_xi")), list("value arguments", c("treachability,#1", "tpredecessor,#1", "tordering,#1", "tmin_samples,f0.5", "tmin_cluster_size,f0.5", "tpredecessor_correction,b0"))))
+})
+
+test_that("cluster.vq.whiten in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cluster$vq$whiten(obs = x)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.vq.whiten")), list("value arguments", c("tobs,#1"))))
+})
+
+test_that("conformal.split_conformal_interval in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$conformal$split_conformal_interval(y_pred = x, y_conformalize = x, y_pred_conformalize = x, sigma = x, conformity_score = "residual_normalized", allow_infinite_bounds = TRUE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=conformal.split_conformal_interval")), list("value arguments", c("ty_pred,#1", "ty_conformalize,#1", "ty_pred_conformalize,#1", "tsigma,#1", "tconformity_score,tresidual_normalized", "tallow_infinite_bounds,b1"))))
+})
+
+test_that("conformal.split_conformal_set in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$conformal$split_conformal_set(y_pred_proba = x, y_conformalize = x, y_pred_proba_conformalize = x, conformity_score = "aps", k_reg = 2L, lambda_reg = 0.5)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=conformal.split_conformal_set")), list("value arguments", c("ty_pred_proba,#1", "ty_conformalize,#1", "ty_pred_proba_conformalize,#1", "tconformity_score,taps", "tk_reg,i2", "tlambda_reg,f0.5"))))
+})
+
+test_that("conformal.conformal_folds in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$conformal$conformal_folds(n_samples = 2L, n_splits = 2L)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=conformal.conformal_folds")), list("value arguments", c("tn_samples,i2", "tn_splits,i2"))))
+})
+
+test_that("conformal.adaptive_conformal_interval in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$conformal$adaptive_conformal_interval(y_true = x, y_pred = x, gamma = 0.5, window = 2L)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=conformal.adaptive_conformal_interval")), list("value arguments", c("ty_true,#1", "ty_pred,#1", "tgamma,f0.5", "twindow,i2"))))
+})
+
+test_that("covariance.shrunk_covariance in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$covariance$shrunk_covariance(emp_cov = x, shrinkage = 0.5)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=covariance.shrunk_covariance")), list("value arguments", c("temp_cov,#1", "tshrinkage,f0.5"))))
+})
+
+test_that("covariance.ledoit_wolf in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$covariance$ledoit_wolf(X = x, assume_centered = TRUE, block_size = 2L)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=covariance.ledoit_wolf")), list("value arguments", c("tX,#1", "tassume_centered,b1", "tblock_size,i2"))))
+})
+
+test_that("covariance.ledoit_wolf_shrinkage in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$covariance$ledoit_wolf_shrinkage(X = x, assume_centered = TRUE, block_size = 2L)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=covariance.ledoit_wolf_shrinkage")), list("value arguments", c("tX,#1", "tassume_centered,b1", "tblock_size,i2"))))
+})
+
+test_that("covariance.oas in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$covariance$oas(X = x, assume_centered = TRUE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=covariance.oas")), list("value arguments", c("tX,#1", "tassume_centered,b1"))))
+})
+
+test_that("covariance.log_likelihood in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$covariance$log_likelihood(emp_cov = x, precision = x)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=covariance.log_likelihood")), list("value arguments", c("temp_cov,#1", "tprecision,#1"))))
+})
+
+test_that("covariance.graphical_lasso in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$covariance$graphical_lasso(emp_cov = x, alpha = 0.5, tol = 0.5, max_iter = 2L, return_costs = TRUE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=covariance.graphical_lasso")), list("value arguments", c("temp_cov,#1", "talpha,f0.5", "ttol,f0.5", "tmax_iter,i2", "treturn_costs,b1"))))
+})
+
+test_that("covariance.fast_mcd in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$covariance$fast_mcd(X = x, support_fraction = 0.5)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=covariance.fast_mcd")), list("value arguments", c("tX,#1", "tsupport_fraction,f0.5"))))
+})
+
+test_that("cross_vendor.ordered_fold in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cross_vendor$ordered_fold(prefix = x)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cross_vendor.ordered_fold")), list("value arguments", c("tprefix,#1"))))
+})
+
+test_that("cross_vendor.state_hash in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$cross_vendor$state_hash()
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=cross_vendor.state_hash")), list("value arguments", character(0))))
+})
+
+test_that("sparse.csgraph.connected_components in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$sparse$csgraph$connected_components(csgraph = x, connection = "strong")
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=sparse.csgraph.connected_components")), list("value arguments", c("tcsgraph,#1", "tconnection,tstrong"))))
+})
+
+test_that("sparse.csgraph.breadth_first_tree in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$sparse$csgraph$breadth_first_tree(csgraph = x, i_start = 2L, directed = FALSE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=sparse.csgraph.breadth_first_tree")), list("value arguments", c("tcsgraph,#1", "ti_start,i2", "tdirected,b0"))))
+})
+
+test_that("sparse.csgraph.construct_dist_matrix in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$sparse$csgraph$construct_dist_matrix(graph = x, predecessors = x, directed = FALSE, null_value = 0.5)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=sparse.csgraph.construct_dist_matrix")), list("value arguments", c("tgraph,#1", "tpredecessors,#1", "tdirected,b0", "tnull_value,f0.5"))))
+})
+
+test_that("sparse.csgraph.csgraph_from_dense in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$sparse$csgraph$csgraph_from_dense(graph = x, null_value = 0.5, nan_null = FALSE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=sparse.csgraph.csgraph_from_dense")), list("value arguments", c("tgraph,#1", "tnull_value,f0.5", "tnan_null,b0"))))
+})
+
+test_that("sparse.csgraph.yen in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$sparse$csgraph$yen(csgraph = x, source = 2L, sink = 2L, K = 2L, directed = FALSE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=sparse.csgraph.yen")), list("value arguments", c("tcsgraph,#1", "tsource,i2", "tsink,i2", "tK,i2", "tdirected,b0"))))
+})
+
+test_that("an estimator in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  est <- s$PCA(copy = FALSE, svd_solver = "covariance_eigh", tol = 0.5, n_oversamples = 2L)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=PCA")), list("value arguments", c("tcopy,b0", "tsvd_solver,tcovariance_eigh", "ttol,f0.5", "tn_oversamples,i2"))))
+  expect_false(grepl("tn_components,", last_record(), fixed = TRUE))
+  expect_false(grepl("twhiten,", last_record(), fixed = TRUE))
+  expect_false(grepl("titerated_power,", last_record(), fixed = TRUE))
+  expect_false(grepl("tpower_iteration_normalizer,", last_record(), fixed = TRUE))
+  expect_false(grepl("trandom_state,", last_record(), fixed = TRUE))
+  expect_false(grepl("tnumeric_mode,", last_record(), fixed = TRUE))
+  expect_false(grepl("tdevice,", last_record(), fixed = TRUE))
+  expect_false(grepl("tdevices,", last_record(), fixed = TRUE))
+  expect_identical(est$fit(x), est)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=PCA.fit")), list("value positional", c("#11,#1"))))
+  expect_equal(est$transform(x)$id, 13)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=PCA.transform")), list("value positional", c("#12,#1"))))
+  expect_equal(est$fit_transform(x)$id, 14)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=PCA.fit_transform")), list("value positional", c("#12,#1"))))
+  expect_equal(est$components_$id, 16)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=PCA.components_")), list("value positional", c("#15"))))
+  expect_error(est$predict(x), "'PCA' object has no attribute 'predict'", fixed = TRUE)
+  # PLANTED: a call that lost its keywords does not pass the check above
+  s$PCA()
+  expect_false(holds(last_record(), list(list("value function", c("kind=TEXT", "text=PCA")), list("value arguments", c("tcopy,b0", "tsvd_solver,tcovariance_eigh", "ttol,f0.5", "tn_oversamples,i2")))))
+})
+
+test_that("an array of the caller's in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$median(a = c(1.0, 2.0, 3.0))
+  check(last_record(), list(list("value function", c("text=median")), list("value arguments", c("ta,A0")), list("array", c("rank=1", "shape=3", "sum=6"))))
+})
+
+test_that("several outputs in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  answer <- s$stats$ttest_1samp(x, 0)
+  expect_equal(answer$statistic$id, 21)
+  expect_equal(answer$pvalue$id, 22)
+  expect_equal(answer$df$id, 23)
 })
 
 test_that("IVFPQIndex", {

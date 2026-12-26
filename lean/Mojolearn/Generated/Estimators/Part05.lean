@@ -900,6 +900,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Mamba1Block := do
   return ⟨← Runtime.constructWith "Mamba1Block" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0⟩
 
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "Mamba1Block" (Runtime.given p.toArgs kwargs)
+
 /-- Run the block over a batch of sequences `x`, float32 of shape (B, L, d_model), and return the block's output of the same shape. With `state` None the batch is a self-contained prefill from an empty state; with a state allocated for this block it continues from that state and updates it in place. `lengths` (B values in [1, L], not with a state) marks a right-padded ragged batch: each sequence stops at its length and the padding positions are not mixed into it. Keywords: `state` (default null): None runs a self-contained prefill from a zero state; a Mamba1State is read and updated in place; `lengths` (default null): B lengths in [1, L] for a ragged, right-padded batch; padding outputs are exactly +0.0. Not with state. -/
 def forward (m : Mamba1Block) (X : NDArray) (state : Arg := .unset) (lengths : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 883 "forward" (Option.some X) Option.none Option.none (Runtime.given #[("state", state), ("lengths", lengths)] kwargs)
@@ -985,6 +989,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Mamba2Block := do
   return ⟨← Runtime.constructWith "Mamba2Block" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0⟩
 
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "Mamba2Block" (Runtime.given p.toArgs kwargs)
+
 /-- Run the block over a batch of sequences `x`, float32 of shape (B, L, d_model), and return the block's output of the same shape. With `state` None the batch is a self-contained prefill from an empty state; with a state allocated for this block it continues from that state and updates it in place. `lengths` (B values in [1, L], not with a state) marks a right-padded ragged batch: each sequence stops at its length and the padding positions are not mixed into it. Keywords: `state` (default null): None: a self-contained prefill; a Mamba2State is read and updated in place; `lengths` (default null): B lengths in [1, L] for a ragged batch. Not with state. -/
 def forward (m : Mamba2Block) (X : NDArray) (state : Arg := .unset) (lengths : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 893 "forward" (Option.some X) Option.none Option.none (Runtime.given #[("state", state), ("lengths", lengths)] kwargs)
@@ -1064,6 +1072,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 /-- A new `Mamba3Block` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Mamba3Block := do
   return ⟨← Runtime.constructWith "Mamba3Block" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0⟩
+
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "Mamba3Block" (Runtime.given p.toArgs kwargs)
 
 /-- Run the block over a batch of sequences `x`, float32 of shape (B, L, d_model), and return the block's output of the same shape. With `state` None the batch is a self-contained prefill from an empty state; with a state allocated for this block it continues from that state and updates it in place. `lengths` (B values in [1, L], not with a state) marks a right-padded ragged batch: each sequence stops at its length and the padding positions are not mixed into it. Keywords: `state` (default null): None: a self-contained prefill; a Mamba3State is read and updated in place; `lengths` (default null): B lengths in [1, L] for a ragged batch. Not with state. -/
 def forward (m : Mamba3Block) (X : NDArray) (state : Arg := .unset) (lengths : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -1193,6 +1205,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 /-- A new `TransformerBlock` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO TransformerBlock := do
   return ⟨← Runtime.constructWith "TransformerBlock" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0⟩
+
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "TransformerBlock" (Runtime.given p.toArgs kwargs)
 
 /-- Run the block over a batch of sequences `x`, float32 of shape (B, L, d_model), and return the block's output of the same shape. With `state` None the batch is a self-contained prefill from an empty state; with a state allocated for this block it continues from that state and updates it in place. `lengths` (B values in [1, L], not with a state) marks a right-padded ragged batch: each sequence stops at its length and the padding positions are not mixed into it. Keywords: `state` (default null): None: a fresh prefill; a TransformerState's cache is read and updated; `lengths` (default null): B lengths in [1, L] for a ragged batch. Not with state. -/
 def forward (m : TransformerBlock) (X : NDArray) (state : Arg := .unset) (lengths : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

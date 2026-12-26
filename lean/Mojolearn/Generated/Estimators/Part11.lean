@@ -2136,6 +2136,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (data : NDArray) (p : Params := {}) (kwargs : Kwargs := #[]) : IO KDTree := do
   return ⟨← Runtime.construct "KDTree" (Runtime.given p.toArgs kwargs) (Option.some data)⟩
 
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "KDTree" (Runtime.given p.toArgs kwargs)
+
 /-- The k nearest rows of the tree to each row of X. Returns `(distances, indices)`, each of shape (n_queries, k) with the nearest first and ties by the lower row index; with `return_distance=False` only `indices`. Raises ValueError when k is larger than the number of rows in the tree or X has another number of features. Keywords: `k` (default 1): Neighbors per query, at most the number of rows in the tree; `return_distance` (default true): Return the distances as well as the indices; `dualtree` (default false): Accepted for scikit-learn compatibility: another order of the same search, whose answer is the same; `breadth_first` (default false): Accepted for scikit-learn compatibility: it names the order in which the tree is walked, which does not change the answer; `sort_results` (default true): Accepted for scikit-learn compatibility: each row is always sorted by distance. Outputs: `distances`: Distance to each neighbor, nearest first; not returned when return_distance is False; `indices`: Row indices of the neighbors in the tree's data, nearest first. -/
 def query (m : KDTree) (X : NDArray) (k : Arg := .unset) (returnDistance : Arg := .unset) (dualtree : Arg := .unset) (breadthFirst : Arg := .unset) (sortResults : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2658 "query" (Option.some X) Option.none Option.none (Runtime.given #[("k", k), ("return_distance", returnDistance), ("dualtree", dualtree), ("breadth_first", breadthFirst), ("sort_results", sortResults)] kwargs)
@@ -2199,6 +2203,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 /-- A `BallTree` made from `data` (fitted at construction, as Python's `BallTree(data, ...)`), with its parameters (and `kwargs`, by Python name). -/
 def new (data : NDArray) (p : Params := {}) (kwargs : Kwargs := #[]) : IO BallTree := do
   return ⟨← Runtime.construct "BallTree" (Runtime.given p.toArgs kwargs) (Option.some data)⟩
+
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "BallTree" (Runtime.given p.toArgs kwargs)
 
 /-- The k nearest rows of the tree to each row of X. Returns `(distances, indices)`, each of shape (n_queries, k) with the nearest first and ties by the lower row index; with `return_distance=False` only `indices`. Raises ValueError when k is larger than the number of rows in the tree or X has another number of features. Keywords: `k` (default 1): Neighbors per query, at most the number of rows in the tree; `return_distance` (default true): Return the distances as well as the indices; `dualtree` (default false): Accepted for scikit-learn compatibility: another order of the same search, whose answer is the same; `breadth_first` (default false): Accepted for scikit-learn compatibility: it names the order in which the tree is walked, which does not change the answer; `sort_results` (default true): Accepted for scikit-learn compatibility: each row is always sorted by distance. Outputs: `distances`: Distance to each neighbor, nearest first; not returned when return_distance is False; `indices`: Row indices of the neighbors in the tree's data, nearest first. -/
 def query (m : BallTree) (X : NDArray) (k : Arg := .unset) (returnDistance : Arg := .unset) (dualtree : Arg := .unset) (breadthFirst : Arg := .unset) (sortResults : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

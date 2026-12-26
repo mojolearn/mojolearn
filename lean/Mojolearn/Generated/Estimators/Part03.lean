@@ -2709,6 +2709,10 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer :=
   let (d0_, b0_) := Runtime.delivered "parameters" p.parameters
   return ⟨← Runtime.constructWith "LanguageModelTrainer" (Runtime.given (p.toArgs ++ #[("parameters", d0_)]) kwargs) Option.none (b0_) .none "" 0⟩
 
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "LanguageModelTrainer" (Runtime.given p.toArgs kwargs)
+
 /-- The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. When every target is -100 the loss is NaN. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated. Outputs: `bits`: The float32 loss's IEEE-754 bits. -/
 def lossBits (m : LanguageModelTrainer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 619 "loss_bits" (Option.some X) Option.none Option.none kwargs
@@ -2874,6 +2878,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CausalLM := do
   return ⟨← Runtime.constructWith "CausalLM" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0⟩
 
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "CausalLM" (Runtime.given p.toArgs kwargs)
+
 /-- Run the model over `ids`, an integer array of shape (B, L) of token ids, and return the float32 logits of shape (B, L, vocab_size): row b, position t holds the scores of the token after ids[b, t]. Without state the sequences start from fresh caches; with a CausalLMState the ids continue the sequences it holds and the state is updated in place (its capacity must hold the new positions). Raises an error for ids of another rank or outside the vocabulary. Arrays: `ids`: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream); each id below the vocabulary size. Keywords: `state` (default null): A state updated in place; None: the sequence starts from fresh caches. Outputs: `logits`: (B, L, vocabulary) logits. -/
 def forward (m : CausalLM) (ids : NDArray) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 646 "forward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
@@ -3005,6 +3013,10 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 /-- A new `CausalLMState` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CausalLMState := do
   return ⟨← Runtime.constructWith "CausalLMState" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.layers) .none "" 0⟩
+
+/-- The same class made in a `Session`, from the same parameters (what else it is made from by name in `kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`). -/
+def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=
+  SessionEstimator.make session "CausalLMState" (Runtime.given p.toArgs kwargs)
 
 /-- Give a state made from layer arrays its layers, once, at construction: the named arrays '<layer>.<attribute>' of every layer, each float32 in its layer's shape (a counter left out takes the fresh state's value). Raises an error when an array is missing or of another shape, or when the layers were already given. Returns None. Arrays: `layers`: The state's cached layers by name (layers.<i>.<attribute>), as a state's export gives them. Outputs: `none`: The constructor's layers (construct_with); once, at construction. -/
 def loadLayers (m : CausalLMState) (layers : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
