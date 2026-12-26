@@ -3071,7 +3071,8 @@ def _handoff_op(slot: _Slot, call: _Call, operation: Int) raises:
     if operation == MEMBER_OP_FIT and kind == _KIND_MINIBATCH and call[].weights.rows > 0:
         if call[].row_index.rows > 0 or call[].column_index.rows > 0:
             raise Error("TypeError: a " + _name(kind) + " member reads a hand-off X whole (no row or column index)")
-        if (call[].flags & MEMBER_X_UNTESTED) != 0 and (call[].route.flags & VARIANTS_CAP_DEVSCAN) == 0:
+        var entry_scans = (call[].route.flags & VARIANTS_CAP_DEVSCAN) != 0  # the ROUTE's capability word, not a call flag
+        if (call[].flags & MEMBER_X_UNTESTED) != 0 and not entry_scans:
             # lane w931a: the deferred finite test, on the device, in a build whose fit entry tests nothing itself; with
             # VARIANTS_CAP_DEVSCAN the entry's own scan (x_cluster/device_execution.mojo `scan_dev`) is the one test
             if not member_handoff_finite(call[].route, x):

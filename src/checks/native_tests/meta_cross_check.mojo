@@ -80,7 +80,8 @@ def test_plan_store_skips_a_marked_foreign_entry() raises:
     var outer = meta_plan_mint(plans^, List[Float64](), List[Int](), masks^)
     var pairs: List[Int] = [1, _NOT_LIVE]
     meta_plan_adopt_foreign(outer, pairs)
-    var walked = _plan_nested_meta(outer)
+    var gives = List[Int]()  # the given-estimator pairs of a copy (lane w931a): none here
+    var walked = _plan_nested_meta(outer, gives)
     require(len(walked) == 2, "one nested META walked (pairs: 2 words), got " + String(len(walked)))
     require(walked[0] == 0 and walked[1] == first, "the walked one is the first, naming its own entry")
     var kept = meta_plan_foreign(outer)
@@ -155,7 +156,8 @@ def test_admission_hands_a_marked_clone_to_the_entry() raises:
     var kept = meta_plan_foreign(handle)
     require(len(kept) == 2 and kept[0] == 0 and kept[1] == _NOT_LIVE, "the entry owns the pair (0, H)")
     require(len(nested[0].owned) == 0, "the nested list's words are the entry's now")
-    require(len(_plan_nested_meta(handle)) == 0, "no nested META of this library to walk")
+    var none_given = List[Int]()
+    require(len(_plan_nested_meta(handle, none_given)) == 0, "no nested META of this library to walk")
     meta_admit_release(plan)  # the foreign state is asked of the other library (none live here: skipped)
 
 
