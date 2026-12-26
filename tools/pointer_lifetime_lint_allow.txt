@@ -111,6 +111,7 @@ checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_
 checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.w  # as x: later calls read the state, not call.weights
 checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.flp  # the finally's member_free(plan, copy) frees the state; it reads no copy.x
 checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.cc  # as flp
+checks/native_tests/linalg_device_arrays_gpu.mojo:ptr-outlives-owner:_there.words  # at is the device address as a number, compared and never read through; words is a VIEW (train_dev_view), the device array's owner keeps the storage
 checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.clp  # as flp
 checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.cnt  # as flp
 checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.ncat  # as flp
