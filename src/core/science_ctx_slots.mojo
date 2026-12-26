@@ -18,7 +18,13 @@ comptime PORTFOLIO_CTX_SLOT: StaticString = ("MojolearnPortfolioContextIdentical
 comptime NEURALOPS_CTX_SLOT: StaticString = ("MojolearnXNeuralopsContextIdenticalV1"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXNeuralopsContextFastV1")
 
+#: the FUNCTIONS of cluster, cluster.vq and cluster.hierarchy (x_cluster/device_ops.mojo `x_cluster_fn_ctx`; lane w913b): a
+#: name of theirs, beside the context of the cluster estimators, which read no lent array
+comptime CLUSTER_FN_CTX_SLOT: StaticString = ("MojolearnClusterFnContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnClusterFnContextFastV1")
+
 
 def on_science_queue(name: StaticString) -> Bool:
     """Whether the process context `name` is one of this file's (module note). Evaluated at compile time."""
-    return name == MCRISK_CTX_SLOT or name == PORTFOLIO_CTX_SLOT or name == NEURALOPS_CTX_SLOT
+    return (name == MCRISK_CTX_SLOT or name == PORTFOLIO_CTX_SLOT or name == NEURALOPS_CTX_SLOT
+            or name == CLUSTER_FN_CTX_SLOT)

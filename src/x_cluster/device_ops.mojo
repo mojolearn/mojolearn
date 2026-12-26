@@ -211,6 +211,11 @@ from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
 from core.fold_x_device import fold_x_fill
+from core.device_lent import device_view
+from core.hostptr import read_f32, read_i32
+from core.neural_context import process_ctx
+from core.science_ctx_slots import CLUSTER_FN_CTX_SLOT
+from core.session_queue import on_session_queue
 
 comptime TPB = 128
 
@@ -1535,6 +1540,13 @@ def x_cluster_ctx() raises -> DeviceContext:
         shared_slot_unlock(word)
 
 
+def x_cluster_fn_ctx() raises -> DeviceContext:
+    """The context of the cluster FUNCTIONS (lane w913b): the session's (core/session_queue.mojo), because they read a
+    session's tensor where it lies and leave their answers there. The estimators keep `x_cluster_ctx`."""
+    comptime assert on_session_queue(CLUSTER_FN_CTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
+    return process_ctx[CLUSTER_FN_CTX_SLOT]()
+
+
 # An upload of at least this many values synchronizes instead of keeping a
 # host copy alive (the one-off upload of X at a fit's start); smaller uploads
 # and every `zeros` (a device memset) enqueue without a synchronize.
@@ -1581,7 +1593,11 @@ struct DeviceOps(ClusterOps):
     """lane w520-s3a: the k-means++ seeding's loop buffers, made once per seeding (`kpp_prepare`)."""
 
     def __init__(out self) raises:
-        self.ctx = x_cluster_ctx()
+        self = Self(x_cluster_ctx())
+
+    def __init__(out self, var ctx: DeviceContext) raises:
+        """The primitives on `ctx` (`x_cluster_ctx`, or a function's `x_cluster_fn_ctx`)."""
+        self.ctx = ctx^
         self.f = List[DeviceBuffer[DType.float32]]()
         self.i = List[DeviceBuffer[DType.int32]]()
         self.pend_f = List[List[Float32]]()
@@ -2026,6 +2042,49 @@ struct DeviceOps(ClusterOps):
     def empty(mut self, n: Int) raises -> Int:
         self.f.append(self.ctx.enqueue_create_buffer[DType.float32](n if n > 0 else 1))
         return len(self.f) - 1
+
+    def lend(mut self, address: Int, n: Int, there: Bool) raises -> Int:
+        self._ph0()
+        if there and n > 0:
+            self.f.append(device_view[DType.float32](self.ctx, address, n))
+        else:
+            var buf = self.ctx.enqueue_create_buffer[DType.float32](n if n > 0 else 1)
+            if n > 0:
+                # `put`'s waits, from the caller's own words: one host copy for a small array where there were two
+                if n >= _PUT_SYNC_MIN:
+                    self.ctx.enqueue_copy(
+                        dst_buf=buf, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=address))
+                    self._sync()
+                else:
+                    self.pend_f.append(read_f32(address, n))
+                    self.ctx.enqueue_copy(dst_buf=buf, src_ptr=self.pend_f[len(self.pend_f) - 1].unsafe_ptr())
+            self.f.append(buf^)
+        self._ph1("lend")
+        return len(self.f) - 1
+
+    def lend_i(mut self, address: Int, n: Int, there: Bool) raises -> Int:
+        self._ph0()
+        if there and n > 0:
+            self.i.append(device_view[DType.int32](self.ctx, address, n))
+        else:
+            var buf = self.ctx.enqueue_create_buffer[DType.int32](n if n > 0 else 1)
+            if n > 0:
+                if n >= _PUT_SYNC_MIN:
+                    self.ctx.enqueue_copy(
+                        dst_buf=buf, src_ptr=MutPointer[Int32, MutAnyOrigin](unsafe_from_address=address))
+                    self._sync()
+                else:
+                    self.pend_i.append(read_i32(address, n))
+                    self.ctx.enqueue_copy(dst_buf=buf, src_ptr=self.pend_i[len(self.pend_i) - 1].unsafe_ptr())
+            self.i.append(buf^)
+        self._ph1("lend_i")
+        return len(self.i) - 1
+
+    def at(mut self, slot: Int) -> Int:
+        return Int(self.f[slot].unsafe_ptr())
+
+    def at_i(mut self, slot: Int) -> Int:
+        return Int(self.i[slot].unsafe_ptr())
 
     def gauss_q(mut self, x: Int, n: Int, d: Int, means: Int, pchol: Int, kc: Int, dst: Int) raises:
         self._ph0()
