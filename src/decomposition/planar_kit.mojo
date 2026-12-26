@@ -449,6 +449,30 @@ def mx_take(mut kit: LinKit, x: KitPair) raises -> Planar:
     return p^
 
 
+def mx_on(mut kit: LinKit, address: Int, rows: Int, cols: Int, there: Bool) raises -> Int:
+    """The rows x cols float32 matrix at `address` on the kit: host words read in place, or (`there`: the array was lent on
+    the device; lane w924) one device copy of them."""
+    return kit.lend(address, rows, cols) if there else kit.borrow(address, rows, cols)
+
+
+struct MxOut(Movable):
+    """Where one real answer of a stack goes (lane w924): its device words at `at`, when the call's answers stay there, else
+    a matrix on the host, `part`."""
+    var at: Int
+    var part: Planar
+
+    def __init__(out self, rows: Int, cols: Int, at: Int = 0):
+        self.at = at
+        self.part = Planar(0, 0, False) if at != 0 else Planar(rows, cols, False)
+
+    def take(mut self, mut kit: LinKit, m: Int) raises:
+        """The kit matrix m is the answer: one copy."""
+        if self.at != 0:
+            kit.land(m, self.at)
+        else:
+            self.part = mx_take(kit, KitPair(m, -1))
+
+
 def mx_back(mut kit: LinKit, z: Planar, u: Planar, want_im: Bool) raises -> Planar:
     """Z U Z^H; want_im False: its real part alone."""
     var zk = mx_lend(kit, z)

@@ -24,10 +24,10 @@ CARE: once per matrix. Host loops are over the k angles or the reversal's k indi
 from std.memory import unsafe_memcpy
 from astro.math import as_acos, as_asin, as_atan2
 from decomposition.eig_general_cells import ge_hypot
-from decomposition.planar_kit import KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_take
+from decomposition.planar_kit import KitPair, MxF32Ptr, MxIntPtr, MxOut, mx_at, mx_on, mx_take
 from decomposition.tri_wave_run import Planar
 from gemm.linalg_fn_entry import (
-    _kit, _lin_call, _qr_diag_signs, _signs_to, _svd_kit, linalg_fn_entry_ref, linalg_order_row, linalg_pivot_order,
+    _kit, _lin_call, _qr_diag_signs, _signs_to, _svd_kit, _svd_there, linalg_fn_entry_ref, linalg_order_row, linalg_pivot_order,
     LINALG_FN_LIN,
 )
 from x_decomp.eigh_tridiag_cells import tf_div, tf_mul
@@ -73,35 +73,36 @@ def _rows_of(mut kit: LinKit, x: Int, start: Int, stop: Int) raises -> Int:
     return kit.take_rows(x, index)
 
 
-def fx_qr_multiply(a: MxIntPtr, x: Int, rows: Int, cols: Int, c: Int, c_rows: Int, c_cols: Int, left: Bool,
-                   pivoting: Bool, mut order: List[Int32], mut product: Planar, mut r_out: Planar) raises:
+def fx_qr_multiply(a: MxIntPtr, x: Int, x_there: Bool, rows: Int, cols: Int, c: Int, c_there: Bool, c_rows: Int,
+                   c_cols: Int, left: Bool, pivoting: Bool, mut order: List[Int32], mut product: MxOut,
+                   mut r_out: MxOut) raises:
     """Q @ c (left; Q as wide as c is high) or c @ Q (Q (M, K)), and R (K, N); pivoting: the factors of a[:, order], `order`
-    linalg.qr's (lane w844)."""
+    linalg.qr's (lane w844). x_there, c_there: that matrix lies on the device."""
     var kk = min(rows, cols)
     var kit = _kit(a)
     try:
-        var xk = kit.borrow(x, rows, cols)
+        var xk = mx_on(kit, x, rows, cols, x_there)
         if pivoting:
-            order = linalg_pivot_order(kit, x, rows, cols, False)
+            order = kit.pivot_order(xk) if x_there else linalg_pivot_order(kit, x, rows, cols, False)
             var index = linalg_order_row(kit, order, cols)
             xk = kit.take_cols_m(xk, index, cols)
-        var ck = kit.borrow(c, c_rows, c_cols)
+        var ck = mx_on(kit, c, c_rows, c_cols, c_there)
         var r = 0
         var q = fx_qr(kit, xk, c_rows if left else kk, kk, r)
         var made = kit.mm(q, ck) if left else kit.mm(ck, q)
-        product = mx_take(kit, KitPair(made, -1))
-        r_out = mx_take(kit, KitPair(r, -1))
+        product.take(kit, made)
+        r_out.take(kit, r)
     finally:
         kit.close()
 
 
-def fx_rq(a: MxIntPtr, x: Int, rows: Int, cols: Int, economic: Bool, want_q: Bool, mut r_out: Planar,
-          mut q_out: Planar) raises:
-    """A = R Q (module note)."""
+def fx_rq(a: MxIntPtr, x: Int, x_there: Bool, rows: Int, cols: Int, economic: Bool, want_q: Bool, mut r_out: MxOut,
+          mut q_out: MxOut) raises:
+    """A = R Q (module note); x_there: A lies on the device."""
     var k = min(rows, cols) if economic else cols
     var kit = _kit(a)
     try:
-        var xk = kit.borrow(x, rows, cols)
+        var xk = mx_on(kit, x, rows, cols, x_there)
         var turned = _reversed(kit, xk, True)
         var flat = kit.transpose(turned)  # (N, M)
         var r1 = 0
@@ -109,20 +110,22 @@ def fx_rq(a: MxIntPtr, x: Int, rows: Int, cols: Int, economic: Bool, want_q: Boo
         var rt = kit.transpose(r1)  # (M, K)
         var up = _reversed(kit, rt, True)
         var r = _reversed(kit, up, False)
-        r_out = mx_take(kit, KitPair(r, -1))
+        r_out.take(kit, r)
         if want_q:
             var qt = kit.transpose(q1)
             var q = _reversed(kit, qt, True)
-            q_out = mx_take(kit, KitPair(q, -1))
+            q_out.take(kit, q)
     finally:
         kit.close()
 
 
-def fx_pinvh(a: MxIntPtr, x: Int, n: Int, lower: Bool, atol: Float64, rtol: Float64, mut rank: Int) raises -> Planar:
-    """The pseudo-inverse of the symmetric matrix of one triangle; rtol below 0: SciPy's default."""
+def fx_pinvh(a: MxIntPtr, x: Int, x_there: Bool, n: Int, lower: Bool, atol: Float64, rtol: Float64, mut rank: Int,
+             mut answer: MxOut) raises:
+    """The pseudo-inverse of the symmetric matrix of one triangle; rtol below 0: SciPy's default; x_there: the matrix lies on
+    the device. The eigenvalues come to the host on every column: the cutoff and the rank are decided by them."""
     var kit = _kit(a)
     try:
-        var xk = kit.borrow(x, n, n)
+        var xk = mx_on(kit, x, n, n, x_there)
         var v = 0
         var w = kit.eigh(xk, 1 if lower else 2, v)
         var size = kit.ew(OP_ABS, w)
@@ -140,7 +143,7 @@ def fx_pinvh(a: MxIntPtr, x: Int, n: Int, lower: Bool, atol: Float64, rtol: Floa
         var weight = kit.ew(OP_RECIP, kept)
         var scaled = kit.ew(OP_MUL, v, weight)
         var b = kit.mm(scaled, v, tb=True)
-        return mx_take(kit, KitPair(b, -1))
+        answer.take(kit, b)
     finally:
         kit.close()
 
@@ -161,26 +164,32 @@ def _values_of(a: MxIntPtr, p: Planar) raises -> List[Float32]:
     return values^
 
 
-def _range_basis(mut kit: LinKit, x: Int, rows: Int, cols: Int) raises -> Int:
+def _range_basis(mut kit: LinKit, x: Int, x_there: Bool, rows: Int, cols: Int) raises -> Int:
     """linalg.orth's basis of the rows x cols matrix at address x (its signs do not enter an angle); -1 for a zero one."""
     var u = 0
     var s = 0
     var vt = 0
-    _svd_kit(kit, x, rows, cols, False, False, u, s, vt)
+    if x_there:
+        var given = kit.lend(x, rows, cols)
+        _svd_there(kit, given, rows, cols, False, False, u, s, vt)
+    else:
+        _svd_kit(kit, x, rows, cols, False, False, u, s, vt)
     var num = kit.rank_above(s, min(rows, cols), Float64(pinv_rtol_default(rows, cols)))
     if num == 0:
         return -1
     return kit.take_cols(u, 0, num) if num < kit.c(u) else u
 
 
-def fx_subspace_angles(a: MxIntPtr, x: Int, x_cols: Int, y: Int, y_cols: Int, rows: Int) raises -> List[Float32]:
-    """The angles between the ranges, descending (none when one of the matrices is zero)."""
+def fx_subspace_angles(a: MxIntPtr, x: Int, x_there: Bool, x_cols: Int, y: Int, y_there: Bool, y_cols: Int,
+                       rows: Int) raises -> List[Float32]:
+    """The angles between the ranges, descending (none when one of the matrices is zero): host words, each the arccosine or
+    the arcsine that its own cosine chooses. x_there, y_there: that matrix lies on the device."""
     var cosines = Planar(0, 0, False)
     var rest = Planar(0, 0, False)
     var kit = _kit(a)
     try:
-        var qa = _range_basis(kit, x, rows, x_cols)
-        var qb = _range_basis(kit, y, rows, y_cols)
+        var qa = _range_basis(kit, x, x_there, rows, x_cols)
+        var qb = _range_basis(kit, y, y_there, rows, y_cols)
         if qa < 0 or qb < 0:
             return List[Float32]()
         var c = kit.mm(qa, qb, ta=True)
