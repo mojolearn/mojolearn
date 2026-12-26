@@ -6319,10 +6319,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if extra != 0:
                 rec.held.append(extra)
             var categories = List[Int]()
-            rec.notices = fn_result_notices(handle, categories)
-            if plan.member.kind != MEMBER_NONE:  # lane w887: a fit's warnings; and the state this call changed is its own
+            rec.notices = fn_result_notices(plan, handle, categories)
+            if plan.member.kind != MEMBER_NONE:  # lane w887: a fit's warnings
                 member_notices_into(rec.member, rec.notices, categories)
-                self._member_take(plan, rec)
             rec.notice_categories = categories^
             var why = String("")
             rec.ran_gpu = fn_ran_gpu(plan, rec.member, rec.notices, why)
@@ -6348,6 +6347,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                             + "call (every output is absent, text or an object); a function node answers a tensor")
             made_at = rec.entry_of(plan.primary)
             h = self._function_tensor(rec, made_at)
+            if plan.member.kind != MEMBER_NONE:
+                # lane w887: the state this call changed is its own from here on. After the last refusal (lane w906): a call
+                # whose answer is refused leaves the state with the tensor the caller holds, and frees nothing of it
+                self._member_take(plan, rec)
         except error:
             if len(rec.adopted) > 0:
                 self.ex.sync()
@@ -6481,7 +6484,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 if t.inputs[c] < 0:  # (lane w897: an array of the call's own)
                     columns.append(fn_held_view(plan.args, t.inputs[c]))
                     continue
-                columns.append(self._function_lend(t.inputs[c], hs, x, plan.array_keys[k] + "." + t.names[c], 0, rec, lent))
+                columns.append(self._function_lend(t.inputs[c], hs, x, t.lent_as[c], 0, rec, lent))
             fn_lend_table(plan.name, plan.array_keys[k], t, columns, block)
             return
         ref s = plan.args.sparse[part]
@@ -6492,9 +6495,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if s.inputs[p] < 0:  # (lane w897: an array of the call's own)
                 views.append(fn_held_view(plan.args, s.inputs[p]))
                 continue
-            views.append(self._function_lend(s.inputs[p], hs, x, plan.array_keys[k] + "." + s.names[p], reads, rec, lent))
+            views.append(self._function_lend(s.inputs[p], hs, x, s.lent_as[p], reads, rec, lent))
         if s.shape_input >= 0:  # (two numbers the descriptor holds, read here: never lent on the device)
-            views.append(self._function_lend(s.shape_input, hs, x, plan.array_keys[k] + ".shape", 0, rec, lent))
+            views.append(self._function_lend(s.shape_input, hs, x, s.lent_as[3], 0, rec, lent))
         fn_lend_sparse(plan.name, plan.array_keys[k], s, views, block)
 
     # lane w887 begin: AN ESTIMATOR AS A NODE (autograd/member_node.mojo, module note): the state a call is given, the
@@ -6557,6 +6560,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     def _member_take(mut self, plan: FnPlan, mut rec: FnRecord) raises:
         """After a call that changed its state: this record owns the state from here on, the older one no longer names it,
         and the state remembers the tensors it was fitted on that require a gradient; so do the states a call answered."""
+        if plan.moves_kernel and rec.member.source >= 0:  # (lane w906: a rule reads the moved numbers, not the kept ones)
+            self.fnn.records[rec.member.source].member.param_keys.clear()
+            self.fnn.records[rec.member.source].member.param_values.clear()
         if not plan.member.changes and len(rec.member.answered) == 0:
             return
         var from_record = rec.member.source

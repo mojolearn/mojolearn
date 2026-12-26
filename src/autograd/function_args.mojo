@@ -105,8 +105,11 @@ struct FnTable(Copyable, Movable):
     `fn_held_view`)."""
     var names: List[String]
     var inputs: List[Int]
+    #: what a call's record calls each column, "X.age" (lane w906: written once, not at every call)
+    var lent_as: List[String]
 
     def __init__(out self):
+        self.lent_as = List[String]()
         self.names = List[String]()
         self.inputs = List[Int]()
 
@@ -121,8 +124,11 @@ struct FnSparse(Copyable, Movable):
     var rows: Int
     var cols: Int
     var shape_input: Int
+    #: what a call's record calls each part, "A.data" .. "A.shape" (lane w906: written once, not at every call)
+    var lent_as: List[String]
 
     def __init__(out self):
+        self.lent_as = List[String]()
         self.layout = 0
         self.inputs = List[Int]()
         self.names = List[String]()
@@ -350,6 +356,7 @@ def _table_argument(who: String, key: String, doc: JsonDoc, node: Int, table: In
             if not _part(who, key, doc, doc.kids[table][c], one, args):
                 raise Error(words)
             t.names.append(doc.names[table][c].copy())
+            t.lent_as.append(key + "." + doc.names[table][c])
             t.inputs.append(one)
         args.tables.append(t^)
         _entry(key, -1, FN_ARG_TABLE, len(args.tables) - 1, keys, inputs, args)
@@ -473,6 +480,8 @@ def _sparse_argument(who: String, key: String, doc: JsonDoc, node: Int, mut args
         if not _part(who, key, doc, json_member(doc, node, s.names[p]), one, args):
             raise Error("TypeError: " + words)
         s.inputs.append(one)
+        s.lent_as.append(key + "." + s.names[p])
+    s.lent_as.append(key + ".shape")
     var shape = json_member(doc, node, "shape")
     var mark = _lone_input(doc, shape)
     if mark >= 0:

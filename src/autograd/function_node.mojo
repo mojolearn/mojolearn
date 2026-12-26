@@ -295,6 +295,11 @@ struct FnPlan(Copyable, Movable):
     var arguments: String
     #: lane w887: the estimator's member the node calls (kind MEMBER_NONE: the node calls a function)
     var member: MemberTarget
+    #: lane w906 (lane w899's needs): the method leaves a fitted Gaussian process' kernel_ at other numbers than its fit's
+    #: (log_marginal_likelihood(theta, clone_kernel=False)), so what a rule has read of the state is read again
+    var moves_kernel: Bool
+    #: lane w906: the order the visible outputs are answered in, by number (empty: their own): `_scipy_order`
+    var order: List[Int]
     #: lane w906: by field of the call's RESULT, the visible output it was at the last call (-1: none of its own), where
     #: `fn_outputs` looks first: a replay's fields stand where the last run's did
     var field_outputs: List[Int]
@@ -304,6 +309,8 @@ struct FnPlan(Copyable, Movable):
     var n_numbers: Int
 
     def __init__(out self):
+        self.moves_kernel = False
+        self.order = List[Int]()
         self.field_outputs = List[Int]()
         self.numbers = 0
         self.n_numbers = -1
@@ -425,6 +432,11 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
             fn_plan_release(plan)
             raise error^
         plan.devices = _DEVICE_GPU_BIT  # (where a state runs is the state's own: MemberHeld.on_gpu)
+        plan.order = _scipy_order(plan.out_names)
+        if plan.member.member == "log_marginal_likelihood":
+            for j in range(len(plan.keys)):  # small-loop(the method's named values)
+                if plan.keys[j] == "clone_kernel" and plan.values[j].number == 0.0:
+                    plan.moves_kernel = True
         _plan_inputs(plan)
         return plan^
     plan.function = verify_c_function_find(plan.name)
@@ -482,6 +494,30 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
     _plan_inputs(plan)
     plan.arguments = arguments^
     return plan^
+
+
+def _scipy_order(names: List[String]) -> List[Int]:
+    """The order an estimator's method answers its outputs in when four of them are a sparse matrix, each an output of its
+    own (CountVectorizer.fit_transform: indptr, indices, data, shape): data, indices, indptr, shape in the places the
+    four have, as every sparse answer of a session is unpacked (`_parts_in_order`; lane w902's needs, lane w906). Empty:
+    the outputs' own order. The outputs' numbers do not move. Once per node per session."""
+    var order = List[Int]()
+    var parts: List[String] = [String("data"), String("indices"), String("indptr"), String("shape")]
+    var at = List[Int]()
+    for p in range(len(parts)):  # small-loop(a sparse matrix's four parts)
+        for k in range(len(names)):  # small-loop(the method's outputs: a handful)
+            if names[k] == parts[p]:
+                at.append(k)
+    if len(at) != len(parts):
+        return order^
+    var next = 0
+    for k in range(len(names)):  # small-loop(as above)
+        if k in at:
+            order.append(at[next])
+            next += 1
+        else:
+            order.append(k)
+    return order^
 
 
 def _plan_inputs(mut plan: FnPlan) raises:
@@ -864,16 +900,19 @@ def fn_ran_gpu(plan: FnPlan, held: MemberHeld, notices: List[String], mut why: S
         return True
 
 
-def fn_result_notices(handle: Int, mut categories: List[Int]) raises -> List[String]:
+def fn_result_notices(plan: FnPlan, handle: Int, mut categories: List[Int]) raises -> List[String]:
     """The warnings RESULT `handle` holds (its reserved fields: "notices", NUL-ended texts, and "notice_categories",
-    one int64 word each, read byte by byte), the categories into `categories`. A call without a warning has neither
-    field: two name compares per field."""
+    one int64 word each, read byte by byte), the categories into `categories`. Asked after `fn_outputs`, which has said
+    which fields are the function's outputs (`FnPlan.field_outputs`): two name compares for each of the others, so none
+    for a call that answered its outputs alone."""
     var texts = List[String]()
     categories.clear()
     if handle == 0:
         return texts^
     var kept = result_at(handle)
     for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
+        if plan.field_outputs[i] >= 0:
+            continue
         if kept[].arrays[i].name == RESULT_NOTICE_CATEGORIES:
             var words = len(kept[].arrays[i].data) // 8
             for w in range(words):  # small-loop(one call's notices: none or one)
@@ -967,6 +1006,7 @@ def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: F
             if before >= 0 and kept[].arrays[i].name == plan.out_names[before]:
                 at_of[before] = i
                 continue
+            plan.field_outputs[i] = -1
             if kept[].arrays[i].name == _PRESENT_FIELD:
                 present = kept[].arrays[i].data.copy()
                 continue
@@ -984,7 +1024,8 @@ def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: F
     var loose = List[ResultArray]()
     var loose_at = List[Int]()
     var s = 0
-    for k in range(n_out):  # small-loop(the function's visible outputs)
+    for q in range(n_out):  # small-loop(the function's visible outputs)
+        var k = plan.order[q] if len(plan.order) > 0 else q
         var exists = k >= len(present) or present[k] != UInt8(0)
         var at = at_of[k]
         if plan.member.kind != MEMBER_NONE:
