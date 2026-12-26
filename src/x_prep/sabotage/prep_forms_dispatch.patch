@@ -51,6 +51,6 @@
          # hcat_unit q = [A, pa, B, pb, OUT]
 -        prep_program_stage(prog.program, _OP_HCAT, n * (d + 1), column, 1, xo, d, out)
 +        prep_program_stage(prog.program, _OP_HCAT, n * (d + 1), xo, d, column, 1, out)  # SABOTAGE prep-forms-dispatch (lane w654): add_dummy_feature's concat operands swapped ([X | column])
-     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-     var data = List[UInt8](unsafe_uninit_length=max(n * (d + 1) * 4, 8))  # every word is copied below
-     _copy_f32(ran.address() + 4 * out, Int(data.unsafe_ptr()), n * (d + 1))
+     var fields = FnResult([String("X")], [FN_F32])
+     var lent = FnProgLent()
+     if on_device(q[_X_DTYPE]) and n * d > 0:
