@@ -362,8 +362,11 @@ def tf_circulant[DEVICE: Bool](a: MxIntPtr, c: Int, c_there: Bool, c_lines: Int,
     var x = Planar(0, 0, False)
     if pairs:
         var spectrum = mx_joined(a, made)
-        x = ft_pairs[DEVICE](Int(spectrum.unsafe_ptr()), len(c_of), n, 1, n, True)
+        var solved = ft_pairs[DEVICE](Int(spectrum.unsafe_ptr()), len(c_of), n, 1, n, True)
         _ = len(spectrum)  # read through its address above
+        x.rows = len(c_of)
+        x.cols = words
+        swap(x.re, solved)
     else:
         x = ft_inverse[DEVICE](a, made, 1, n)
     if by == 0 and x.on_device() == (a[LINALG_FN_CALL] != 0):

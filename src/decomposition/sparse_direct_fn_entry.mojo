@@ -89,7 +89,9 @@ from decomposition.sparse_work_run import (
 )
 from decomposition.structured_fn_entry import SfArray, _array, _finite, _wide
 from decomposition.structured_run import StWords
-from gemm.linalg_fn_entry import LINALG_FN_ADDRESSES, LINALG_FN_LIN, LINALG_FN_PKPD, LINALG_FN_XD, linalg_fn_expm_into
+from gemm.linalg_fn_entry import (
+    LINALG_FN_LIN, LINALG_FN_OWN_WORDS, LINALG_FN_PKPD, LINALG_FN_XD, linalg_fn_expm_into, linalg_fn_expm_there,
+)
 
 comptime SD_ABI = "mojolearn.sparse.direct.v1"
 comptime SD_OPERATION_COUNT = 18
@@ -692,9 +694,15 @@ def _inv[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
 
 def _expm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
     """A sparse A by sparse products (decomposition/sparse_algebra_run.mojo `sp_expm`); a dense one by linalg.expm's body
-    (gemm/linalg_fn_entry.mojo `linalg_fn_expm_into`) on the column's own tables, as SciPy's keeps a dense array dense."""
+    (gemm/linalg_fn_entry.mojo `linalg_fn_expm_into`) on the column's own tables, as SciPy's keeps a dense array dense. A dense
+    float32 A on the device is read there and its exponential left there; the values of a sparse one come home once, for the
+    admission that sorts and sums its entries."""
     var who = String("sparse.linalg.expm")
     var x = _array(a, q, 0)
+    var there = sides_there(x)
+    var home = HomeSides()
+    comptime if DEVICE:
+        home.take(x)
     var n = _square(x, String("ValueError: expected a square matrix"))
     if sp_given(x):
         var single = _single(x, who)
@@ -702,6 +710,7 @@ def _expm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
         if n > 0:
             var ran = 0
             made = sp_expm[DEVICE](sp_admit(x, who), ran)
+            home.keep()
             _served[DEVICE](ran)
             if n > 1:  # (a matrix of one number is factored by nothing)
                 _ordered_here(fields, who)
@@ -711,13 +720,21 @@ def _expm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
         raise Error("ValueError: mojolearn.sparse.linalg.expm: a dense array has at most 2^31 - 1 elements; give a larger "
             + "matrix as a sparse one")
     var extents: List[Int] = [n, n]
+    var own = List[Int](length=LINALG_FN_OWN_WORDS, fill=0)
+    own[LINALG_FN_LIN] = a[SD_LIN]
+    own[LINALG_FN_XD] = a[SD_XD]
+    own[LINALG_FN_PKPD] = a[SD_PKPD]
+    comptime if DEVICE:
+        if there:  # (an array on the device has an element)
+            var answers = LentAnswers(True)
+            var to = _answer_field(answers, fields, "expm", FN_F32, extents)
+            linalg_fn_expm_there(FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr())), x.address, to, 1, n)
+            _ = len(own)  # read through its address above
+            answers.give(fields)  # (the exponential has published its words and waited)
+            return
     var answer = List[Float32](length=max(n * n, 1), fill=Float32(0.0))
     if n > 0:
         var words = fn_as_f32(FnArray(x.address, x.dtype, extents.copy()))
-        var own = List[Int](length=LINALG_FN_ADDRESSES, fill=0)
-        own[LINALG_FN_LIN] = a[SD_LIN]
-        own[LINALG_FN_XD] = a[SD_XD]
-        own[LINALG_FN_PKPD] = a[SD_PKPD]
         linalg_fn_expm_into(FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr())), words.address, answer, 1, n)
         _ = len(own)  # read through their addresses above
         _ = len(words.held)

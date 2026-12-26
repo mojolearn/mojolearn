@@ -145,7 +145,7 @@
       "doc": "The matrix exponential of a sparse square matrix (scipy.sparse.linalg.expm), by scaling and squaring with a Pade approximant (Al-Mohy and Higham 2009). A sparse A gives a CSR matrix of the exponential's nonzeros by sparse products and a sparse LU throughout, in float64 arithmetic on every device; it is float32 when A is, else float64. The 1-norms that choose the degree and the scaling are exact below order 200 and estimated from there on, as in SciPy. The exponential of a connected matrix is full: for its product with a vector or a matrix, expm_multiply never forms it. A dense A gives a dense float32 array, by linalg.expm. The same bits come out on the CPU and on every GPU. Raises ValueError for an A that is not square, holds an infinity or NaN, or whose powers overflow. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].",
       "signature": ["A", "*", "device"],
       "entry": {"operation": 7},
-      "arrays": ["A"],
+      "arrays": [{"like": "A", "device_read": ["F32"]}],
       "params": ["device"],
       "outputs": [{"name": "expm", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "exp(A): a CSR matrix for a sparse A, else a dense array."}]
     },
