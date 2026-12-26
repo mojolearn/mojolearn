@@ -61,9 +61,7 @@ CARE: once per node and set of shapes; the loops are over axes, sections, levels
 that needs no gradient runs none of this. State: none. Unsafe memory operations: none."""
 from core.json_schema_value import json_number_value
 from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_F64
-from core.member_schema_types import (
-    SCHEMA_VALUE_BOOL, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_TEXT,
-)
+from core.member_schema_types import SCHEMA_VALUE_NUMBERS
 from core.native_json_value import (
     JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, json_count, json_item, json_kind, json_member, json_number_int, json_parse,
 )
@@ -234,15 +232,20 @@ def fn_signal2_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: Stri
         return _wavedec(call, r)
     if rule == _DWT:
         return _dwt(call, r)
-    if rule == _STFT:
-        return _constant_output(r) if call.output != 2 else _stft(call, r)
-    if rule == _ISTFT:
-        return _constant_output(r) if call.output != 1 else _istft(call, r)
-    if rule == _POWER:
-        var values = 2 if call.name == "signal.spectrogram" else 1
-        return _constant_output(r) if call.output != values else _power(call, r)
-    if call.output != 0:  # cwt's frequencies, resample's times
+    # the output the signal's values make; the others are the frequencies and times beside it
+    var values = 0
+    if rule == _STFT or call.name == "signal.spectrogram":
+        values = 2
+    elif rule == _ISTFT or rule == _POWER:
+        values = 1
+    if call.output != values:
         return _constant_output(r)
+    if rule == _STFT:
+        return _stft(call, r)
+    if rule == _ISTFT:
+        return _istft(call, r)
+    if rule == _POWER:
+        return _power(call, r)
     if rule == _DECIMATE:
         return _decimate(call, r)
     if rule == _RESAMPLE_POLY:
@@ -543,7 +546,9 @@ def _unextend(mut p: RuleProgram, v: Int, n: Int, left: Int, kind: Int) raises -
         var w = _fold(p, v, 2 * n, left)
         var head = p.narrow(w, 1, 0, n)
         var tail = p.flip(p.narrow(w, 1, n, n), line)
-        return p.add(head, tail) if kind == _SYMMETRIC else p.sub(head, tail)
+        if kind == _SYMMETRIC:
+            return p.add(head, tail)
+        return p.sub(head, tail)
     if kind == _MIRROR:
         var w = _fold(p, v, 2 * n - 2, left)
         return _mirrored(p, w, n, Float32(1))
@@ -758,11 +763,15 @@ def _zero_phase(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var b = r.keep_input(ib)
     var a = -1 if second else r.keep_input(ia)
     var x = r.keep_input(ix) if coefficients else -1
-    var g = _rows(r.backward, r.gradient(), axis)
+    var g = r.gradient()
+    g = _rows(r.backward, g, axis)
     var parts = List[Int]()
+    b = r.backward.values(b, call.in_ids[ib])  # (coefficients the call wrote as whole numbers are integers)
     if second:
         parts.append(r.backward.reshape(b, [sections, 6]))
     else:
+        b = r.backward.reshape(b, [lb])
+        a = r.backward.reshape(r.backward.values(a, call.in_ids[ia]), [la])
         parts.append(b)
         parts.append(a)
     var held = _Held()
@@ -877,14 +886,17 @@ def _decimate(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     var n = shape[axis]
     var zero_phase = call.truth("zero_phase", True)
-    var g = _rows(r.backward, r.gradient(), axis)
+    var g = r.gradient()
+    g = _rows(r.backward, g, axis)
     var dx: Int
     if call.text("ftype", String("iir")) == "fir":
         var count = call.whole("n", 20 * q) + 1
         var taps = _lowpass(r.backward, count, q, String("\"hamming\""))
-        if zero_phase:
+        if zero_phase and q == 1:
+            dx = g  # the answer is a copy
+        elif zero_phase:
             var plan = sig_resample_plan(1, q, n, List[Float64](length=count, fill=0.0), String("decimate"))
-            dx = _polyphase_back(r.backward, taps, count, g, 1, plan.down, plan.pre, plan.r, n) if q > 1 else g
+            dx = _polyphase_back(r.backward, taps, count, g, 1, plan.down, plan.pre, plan.r, n)
         else:
             dx = _polyphase_back(r.backward, taps, count, g, 1, q, 0, 0, n)
     else:
@@ -953,9 +965,10 @@ def _upfirdn(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var count = call.in_shapes[ih].count()
     var h = r.keep_input(ih) if r.wants(ix) else -1
     var x = r.keep_input(ix) if r.wants(ih) else -1
-    var g = _rows(r.backward, r.gradient(), axis)
+    var g = r.gradient()
+    g = _rows(r.backward, g, axis)
     if r.wants(ix):
-        h = r.backward.values(h, call.in_ids[ih])
+        h = r.backward.reshape(r.backward.values(h, call.in_ids[ih]), [count])
         var dx = _polyphase_back(r.backward, h, count, g, up, down, 0, 0, n)
         dx = _unrows(r.backward, dx, shape, axis)
         r.give(ix, dx)
@@ -994,8 +1007,11 @@ def _resample_poly(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         rate = max(reduced.up, reduced.down)
         fir = List[Float64](length=20 * rate + 1, fill=0.0)
     var plan = sig_resample_plan(up, down, n, fir, String("resample_poly"))
-    var taps = _constant(r.backward, fir) if values else _lowpass(
-        r.backward, len(fir), rate, _window_text(call, String("[\"kaiser\", \"5.0\"]")))
+    var taps: Int
+    if values:
+        taps = _constant(r.backward, fir)
+    else:
+        taps = _lowpass(r.backward, len(fir), rate, _window_text(call, String("[\"kaiser\", \"5.0\"]")))
     var lines = _rows(r.backward, g, axis)
     var dx = _polyphase_back(r.backward, taps, len(fir), lines, plan.up, plan.down, plan.pre, plan.r, n)
     dx = r.backward.scale(dx, Float32(plan.up))
@@ -1130,7 +1146,8 @@ def _hilbert(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var axis = _axis_of(call, String("axis"), -1, len(shape))
     if axis < 0:
         return False
-    var g = _pair_rows(r.backward, r.gradient(), axis)
+    var g = r.gradient()
+    g = _pair_rows(r.backward, g, axis)
     var length = r.backward.dim(g, 1)
     var im = _part(r.backward, g, 1)
     var turned = r.backward.call(String("signal.hilbert"), [im], rule_mark(String("x"), 0) + ", \"axis\": -1",
@@ -1665,13 +1682,18 @@ def _chirp(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
         if given == 2 or begun == 2:
             return _refused(r, String("w and a are read where the rule is made, and one of them is a tensor; the rule ")
                             + "serves x, with w and a given as numbers")
-    var g = _pair_rows(r.backward, r.gradient(), axis)
+    var g = r.gradient()
+    g = _pair_rows(r.backward, g, axis)
     ref p = r.backward
     var lines = p.dim(g, 0)
     # the transform of conj G = Gr - i Gi, both parts in one call
     var both = p.permute(g, [2, 0, 1])
     var dims: List[Int] = [2, lines, n, 2]
-    var made = _turning(p, both, n, turns, dims) if w.byte_length() == 0 else _spiralling(p, both, n, w, dims)
+    var made: Int
+    if w.byte_length() == 0:
+        made = _turning(p, both, n, turns, dims)
+    else:
+        made = _spiralling(p, both, n, w, dims)
     var of_re = p.reshape(p.narrow(made, 0, 0, 1), [lines, n, 2])
     var of_im = p.reshape(p.narrow(made, 0, 1, 1), [lines, n, 2])
     var re = p.add(_part(p, of_re, 0), _part(p, of_im, 1))
@@ -1679,7 +1701,11 @@ def _chirp(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
     if start != 0.0 or a.byte_length() > 0:
         # a^-j, j = 0 .. n - 1: the same transform of (0, 1)
         var second = p.pad(p.full([1], Float32(1)), 0, 1, 0)
-        var spun = _turning(p, second, n, start, [n, 2]) if a.byte_length() == 0 else _spiralling(p, second, n, a, [n, 2])
+        var spun: Int
+        if a.byte_length() == 0:
+            spun = _turning(p, second, n, start, [n, 2])
+        else:
+            spun = _spiralling(p, second, n, a, [n, 2])
         var cr = _part(p, spun, 0)
         var ci = _part(p, spun, 1)
         var turned = p.sub(p.mul(cr, re), p.mul(ci, im))
@@ -1708,7 +1734,8 @@ def _savgol(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var mode = call.text("mode", String("interp"))
     var half = size // 2
     var short = 1 if size % 2 == 0 else 0
-    var g = _rows(r.backward, r.gradient(), axis)
+    var g = r.gradient()
+    g = _rows(r.backward, g, axis)
     ref p = r.backward
     var fitted = (_member(call, String("window_length"), String("0")) + _member(call, String("polyorder"), String("0"))
                   + _member(call, String("deriv"), String("0")) + _member(call, String("delta"), String("1.0")))
@@ -1806,7 +1833,8 @@ def _dwt(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var wave = _Wavelet(call)
     if axis < 0 or wave.taps < 2 or call.output > 1:
         return False
-    var g = _rows(r.backward, r.gradient(), axis)
+    var g = r.gradient()
+    g = _rows(r.backward, g, axis)
     var v = _dwt_back(r.backward, g, call.output == 1, shape[axis], wave)
     v = _unrows(r.backward, v, shape, axis)
     r.give(0, v)
@@ -1827,7 +1855,8 @@ def _wavedec(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var lengths: List[Int] = [shape[axis]]
     for k in range(level):  # small-loop(the levels)
         lengths.append(wave.length(lengths[k]))
-    var v = _rows(r.backward, r.gradient(), axis)
+    var v = r.gradient()
+    v = _rows(r.backward, v, axis)
     var k = level if item == 0 else level + 1 - item
     var detail = item > 0
     while k > 0:  # small-loop(the levels, from the item's own up)
@@ -1846,21 +1875,22 @@ def _idwt_back(mut p: RuleProgram, g: Int, m: Int, wave: _Wavelet) raises -> Int
 
 def _idwt(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var ia = call.array("cA")
-    var id = call.array("cD")
-    if call.output != 0 or (ia < 0 and id < 0) or len(call.array_keys) != (1 if ia < 0 or id < 0 else 2):
+    var ide = call.array("cD")
+    if call.output != 0 or (ia < 0 and ide < 0) or len(call.array_keys) != (1 if ia < 0 or ide < 0 else 2):
         return False
-    var shape = call.in_shapes[ia if ia >= 0 else id].dims()
+    var shape = call.in_shapes[ia if ia >= 0 else ide].dims()
     var axis = _axis_of(call, String("axis"), -1, len(shape))
     var wave = _Wavelet(call)
     if axis < 0 or wave.taps < 2:
         return False
-    var g = _rows(r.backward, r.gradient(), axis)
+    var g = r.gradient()
+    g = _rows(r.backward, g, axis)
     var lines = r.backward.dim(g, 0)
     var approximation = _idwt_back(r.backward, g, shape[axis], wave)
-    if r.wants(id):
+    if r.wants(ide):
         var details = r.backward.output(approximation, 1, [lines, shape[axis]])
         details = _unrows(r.backward, details, shape, axis)
-        r.give(id, details)
+        r.give(ide, details)
     if r.wants(ia):
         approximation = _unrows(r.backward, approximation, shape, axis)
         r.give(ia, approximation)
@@ -1877,7 +1907,8 @@ def _waverec(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var wave = _Wavelet(call)
     if axis < 0 or wave.taps < 2:
         return False
-    var v = _rows(r.backward, r.gradient(), axis)
+    var v = r.gradient()
+    v = _rows(r.backward, v, axis)
     var lines = r.backward.dim(v, 0)
     for back in range(count - 1):  # small-loop(the levels, the finest first)
         var i = call.array_inputs[count - 1 - back]
