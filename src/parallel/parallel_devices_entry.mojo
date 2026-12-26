@@ -75,6 +75,8 @@ from core.member_host_door import member_host_call
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.member_schema_cache import schema_estimator_ref
 from core.result_store import ResultArray
+from core.host_ran import HOST_RAN_REPORTS
+from core.result_array import result_ran_on_cpu
 from core.fn_entry_kit import fields_mint, field_bytes, field_i64, field_vector
 from core.member_devices import (
     MemberDevicesRequest, MEMBER_DEVICES_FIT, MEMBER_DEVICES_CALL, MEMBER_DEVICES_FIT_RESULT, MEMBER_DEVICES_ADDRESSES,
@@ -618,6 +620,8 @@ def _device_plan_log() raises -> Int:
     fields.append(field_vector(String("plan_sizes"), MEMBER_I64, n_plans, sizes^))
     fields.append(field_vector(String("plan_devices"), MEMBER_I64, total, ids^))
     fields.append(field_i64(String("ranks"), ranks))
+    comptime if HOST_RAN_REPORTS:  # (lane w930: the record is read from the host's own words; core/host_ran.mojo THE WORD)
+        result_ran_on_cpu(fields, String("the placement record is read from the host's own words"))
     return fields_mint(fields^)
 
 

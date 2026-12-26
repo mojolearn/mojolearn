@@ -27,6 +27,7 @@ serial by nature (one control stream).
 from std.collections.string import chr
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.host_ran import function_ran_on_cpu
 from core.member_schema_text import schema_float_repr
 from core.text_utf8 import text_admitted  # the text rule: a control stream file is made valid text where it enters
 from nlme.nmtran import NmModel, nmtran_parse, nmtran_dirname, nm_dose_names
@@ -512,7 +513,8 @@ def nmtran_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
             raise Error("RuntimeError: read_nmtran entry: unknown operation " + String(operation))
         var n = _read(aa, na, pp, np, nf)
         if result:
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = n
+            # (lane w930: a control stream's text read on the host says so: core/host_ran.mojo)
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = function_ran_on_cpu(n)
         return 0
     except error:
         native_descriptor_report(error, context, sink)

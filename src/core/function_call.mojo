@@ -180,6 +180,9 @@ from core.member_result import member_result_text_value, member_result_state_row
 # rule the attribute containers use (no cycle: neither module imports this one)
 from core.result_store import RESULT_FORM_TUPLE
 from core.result_store import RESULT_FORM_MAPPING  # audit core-forms: an empty mapping's listed path kept when re-nested
+# lane w930: the where-it-ran word of an entry that mints no RESULT (core/host_ran.mojo)
+from core.host_ran import HOST_RAN_REPORTS, FUNCTION_RAN_ON_CPU
+from core.result_array import result_ran_on_cpu
 from core.member_container_result import container_row_width
 
 #: the dtypes a strided function array keeps as they are (every standard code, float16 and bfloat16): the admission
@@ -4055,7 +4058,8 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             var text_out = List[Bool](capacity=len(outs))
             for q in range(len(outs)):  # small-loop(the list's per-item outputs: one or two)
                 ref o = lay.outputs[outs[q]]
-                var dtype = o.dtype if o.dtype >= 0 else held.item_dtype[i][j]
+                # (lane w923a, w928 need 8: an "as_item" output takes a lent item's dtype, not its device bit)
+                var dtype = o.dtype if o.dtype >= 0 else (held.item_dtype[i][j] & ~_FUNCTION_LAYOUT_DEVICE)
                 var capacity = function_output_bound(plan, outs[q], dims) * (cols if cols > 0 else 1)
                 if text_item and o.dtype < 0:
                     capacity = function_output_bound(plan, outs[q], dims) * max(longest, 1)
@@ -4095,6 +4099,14 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                               Int(request.unsafe_ptr()) + 8, 1, 0, 0)
         _ = request
     hold.give()
+    # lane w930 (lane w923a's need 4; core/host_ran.mojo AN ENTRY THAT MINTS NO RESULT): the mark that the entry's body
+    # ran on the CPU of a GPU library comes off the result word before anything reads it, and the RESULT this call
+    # makes itself says so below. One compare a call on a GPU library; a CPU library compiles neither
+    var ran_on_cpu = False
+    comptime if HOST_RAN_REPORTS:
+        if word >= FUNCTION_RAN_ON_CPU:
+            ran_on_cpu = True
+            word -= FUNCTION_RAN_ON_CPU
     # (audit w682d: the write-back of the in-place arrays cast at admission, and the publishing pass over the in-place
     # arrays, moved to `_held_write_back`, called at the three returns below, after the last statement that can refuse
     # the call: an error while the outputs are assembled now leaves the caller's array as it was)
@@ -4376,6 +4388,9 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         _digest_outputs(lay, kept)  # lane core11: the digest outputs (one Bool test for every other function)
     if lay.has_given:
         _given_marks(lay, keys, values, kept)  # lane core-forms (R17): one Bool test for every other function
+    comptime if HOST_RAN_REPORTS:
+        if ran_on_cpu:  # (the where-it-ran word of an entry that mints no RESULT: core/host_ran.mojo; after the digests)
+            result_ran_on_cpu(kept, String("the answer is read or decided from the host's own words"))
     result_notices_append(kept, notice_texts, notice_categories)
     if len(kept) == 0:
         _held_write_back(lay, held, packed.words, arrays, view_of)  # audit w682d: after the last refusal
@@ -4688,7 +4703,7 @@ def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], arra
     var rows = count if count >= 0 else bound
     for j in range(len(item_views)):  # small-loop(the list's items, once per call)
         var v = arrays[item_views[j]]
-        var dtype = o.dtype if o.dtype >= 0 else held.item_dtype[o.per_item][j]
+        var dtype = o.dtype if o.dtype >= 0 else (held.item_dtype[o.per_item][j] & ~_FUNCTION_LAYOUT_DEVICE)
         # lane adapters-thin (row 20): "<output>.<i>", the RESULT's nesting grammar (`_nest_outputs` lists "<output>" as a
         # LIST); was "<list>_<output>_<i>", which every adapter parsed
         var name = o.name + "." + String(j)
