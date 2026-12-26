@@ -72,3 +72,11 @@ Not named by CLAUDE.md, AGENTS.md, current tools or the current briefs, or super
 - `archive_box.sh`: hard-coded addresses of released boxes; superseded by `tools/box_archive.sh`.
 - `box-watch.sh`, `m2compile.sh`: named only in Oct 3-4 state notes.
 - One-off release chains, watchers, wave and build helpers: `algos-trees-push.sh`, `anc2-build.sh`, `anc2-record.sh`, `build-trees-io-all.sh`, `cloudmac-newmac-bootstrap.sh`, `cloudmac-release-2116.sh`, `err1.sh`, `errs.sh`, `gfs_syms.sh`, `hosts_readonly_check.sh`, `hotaisle_stock_watch.sh`, `lanes.sh`, `lean_worktree-identical-experiments.sh`, `lease_steward.sh`, `mac_release.sh`, `ni_at.sh`, `night_chain.sh`, `nmu-compile.sh`, `nomatrix_filter.sh`, `ols-admit-run.sh`, `pull.sh`, `r2ls.sh`, `ref-all-host.sh`, `release-0837-chain.sh`, `release-0837-chain10.sh`, `release-0837-chain2.sh`, `release-0837-chain3.sh`, `release-0837-chain4.sh`, `release-0837-chain5.sh`, `release-0837-chain6.sh`, `release-0837-chain7.sh`, `release-0837-chain8.sh`, `release-0837-chain9.sh`, `release-three-2116.sh`, `release-ultra-0900.sh`, `release-ultra-when-idle.sh`, `release_0839.sh`, `release_nv_when_idle.sh`, `repo_audit.sh`, `rerun_failed_20261010.sh`, `sm_fix_test.sh`, `sm_pin_experiment.sh`, `stage_softmax_mcd.sh`, `stop_compiles.sh`, `symhist_builds.sh`, `symiter_builds.sh`, `thin-neural-count.sh`, `watch_release_0839.sh`, `wave-v2-identity-summary.sh`, `wave-v2-stage-harness.sh`, `wave-v2-timing.sh`, `wave-v2-wait-all.sh`, `wave-v2-wait-identity.sh`, `wave-v2-xv.sh`, `wip_snapshot_loop.sh`, `wt-reclaim.sh`, `wt_idle_pixi_scan.sh`.
+
+## Finding the kernel on which Apple's Metal tools fail
+
+`python3 tools/ops/metal_isolate.py --unit <unit> --out-dir <directory outside the checkout>` compiles one library unit
+for Metal with the product's own command, for diagnosis only: it records every command Apple's `metal` runs, keeps the
+intermediate files and names the crash reports. `--list` prints the unit's parts; `--parts a,b` and `--without a,b`
+compile some of them; `--sdk-minimum` compiles the kernels for the installed SDK's macOS. One compile, through
+`tools/compile_slot.sh`; no library key holds the tool, and nothing it writes ships.
