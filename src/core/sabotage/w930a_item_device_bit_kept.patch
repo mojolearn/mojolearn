@@ -1,0 +1,10 @@
+diff --git a/core/function_call.mojo b/core/function_call.mojo
+--- a/core/function_call.mojo
++++ b/core/function_call.mojo
+@@ -4127,5 +4127,5 @@
+             for i in range(len(held.item_dtype)):  # small-loop(the function's arrays, a lent call only)
+                 for j in range(len(held.item_dtype[i])):  # small-loop(one list's items)
+-                    held.item_dtype[i][j] = held.item_dtype[i][j] & ~_FUNCTION_LAYOUT_DEVICE
++                    held.item_dtype[i][j] = held.item_dtype[i][j] | 0  # SABOTAGE w930a-item-device-bit-kept (lane w930a): a per-item answer's dtype keeps the lent item's device bit
+             if lay.entry_result:
+                 _answers_given(plan, dst_of, packed.words, word)

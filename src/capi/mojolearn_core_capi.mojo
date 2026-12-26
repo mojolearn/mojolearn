@@ -1176,17 +1176,20 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         # answered that the state reads it) becomes a hand-off slot, which `held` frees after the member call
         if call.x.data != 0 and (call.x.dtype & DEVICE_ARRAY_OWN) != 0:
             # lane w927 (reached since core/dlpack_in.mojo `dlpack_lower_one` passes the session's record on): what the
-            # hand-off reads is checked where it is read, on this path alone (`own_lend_matrix`): this branch returns before
-            # y and the weights are admitted. The session lends X only where the state said it reads it alone
-            # (`_member_reads_inside`)
-            var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols, call.y.data != 0 or call.weights.data != 0)
+            # hand-off reads is checked where it is read, on this path alone (`own_lend_matrix`). Lane w930a: y and the
+            # weights beside it are host arrays, admitted below as beside a host X (this branch returned before them, so a
+            # weighted fit was refused a lent X): the members take them so from a Pipeline's hand-off already
+            var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols,
+                                     (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0)
+                                     or (call.weights.data != 0 and (call.weights.dtype & MEMBER_LAYOUT_DEVICE) != 0))
             held.lent.append(MemberLent(call.route, at, call.x.rows, call.x.cols))
             call.x = held.lent[0].slot.view()
-            return
-        var which = String("X") if (call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0) else (
-            String("y") if (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0) else String("sample_weight"))
-        raise Error("TypeError: " + which + " is a device array (MOJOLEARN_LAYOUT_DEVICE): an estimator reads host "
-            + "arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
+        else:
+            var which = String("X") if (call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0) else (
+                String("y") if (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0)
+                else String("sample_weight"))
+            raise Error("TypeError: " + which + " is a device array (MOJOLEARN_LAYOUT_DEVICE): an estimator reads host "
+                + "arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
     var x_rank3 = False  # w5-python: X admitted as n x t x f (its y may then be of that rank too)
     if (call.x.dtype & MEMBER_LAYOUT_SPARSE) != 0 and sparse_parts_described(call.x.data):
         # lane core12 (last-py N2): a sparse X whose parts are strided descriptors, admitted once into the plain
