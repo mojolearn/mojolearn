@@ -4,7 +4,7 @@
 """The segmentation metrics on the device (lane nf-medimg, 2026-12-01): the launches of the table's operations 1
 (overlap counts) and 2 (surface distances) (medimg/plan.mojo); every element's, line's and lane's arithmetic is a
 body of medimg/body.mojo, the same body the host column (medimg/host/seg_host.mojo) calls; the per-volume finish is
-medimg/finish.mojo on the host, for both columns.
+medimg/finish.mojo's, for both columns.
 
 ONE UPLOAD of the two masks per call, then every voxel-sized step on the device, every volume of the batch and
 every channel at once:
@@ -15,12 +15,13 @@ every channel at once:
             once); one thread per voxel for the sampled distances; one block per (side volume, chunk) for the
             count, the fixed-tree sum and the largest word; one thread per side volume folds its chunks in chunk
             order; for a percentile, two stable LSD radix sorts (core/stable_radix_sort.mojo: by the distance word,
-            then by the side volume) and one gather of two words per side volume.
-THE HOST, per call: the driver loop over the (at most three) axes of the distance transform; the per-volume finish
-(medimg/finish.mojo) on the downloaded per-volume words; for a percentile, the two ranks per volume. No host loop
-over voxels.
+            then by the side volume); one thread per side volume takes its largest word or its percentile, one per
+            volume finishes the distance (medimg/finish.mojo).
+THE HOST, per call: the driver loop over the (at most three) axes of the distance transform and the one refusal word. No
+host loop over voxels or volumes.
+A mask lent on the device is read where it lies and the metric stays there (`there`, image/resample_device.mojo; lane w912).
 
-Module state: the binding's DeviceContext slot (`MI_CTX_SLOT`, one per tier).
+Module state: none of its own (`MI_CTX_SLOT` is the image family's slot).
 """
 from std.math import ceildiv
 from max.gpu import block_dim, block_idx, thread_idx
@@ -29,15 +30,17 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.memory import stack_allocation
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.device_lent import answer_words
+from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
-from core.transfer import transfer_upload_ptr, transfer_download_list, transfer_download_f32_list
-from core.hostptr import f32_ptr
+from core.session_queue import IMAGE_CTX_SLOT
+from core.transfer import transfer_download_list
 from core.stable_radix_sort import (
     stable_radix_sort_pairs_u32, stable_radix_counts_len, stable_radix_bsum_len, key_bits_for,
 )
 from core.transfer import TRANSFER_TIER_IDENTICAL
 from image.ndi_distance import ndi_envelope_line
+from image.resample_device import img_stays, img_there, img_up
 from medimg.body import (
     MiF32Ptr, MiI32Ptr, MiU8Ptr, MiU32Ptr, MiI64Ptr, MI_TPB, MI_CHUNK, MI_KEY_NONE, mi_bits, mi_word,
     mi_distance, mi_binary, mi_volume, mi_chunks, mi_overlap_lane, mi_edge, mi_line_base,
@@ -48,13 +51,12 @@ from medimg.plan import (
     SF_PERCENTILE, MI_KIND_HAUSDORFF, MiSquares, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH,
 )
 from medimg.finish import (
-    mi_percentile_rank, mi_lerp, mi_side_value, mi_hausdorff_finish, mi_average_finish, mi_rates_row,
-    mi_overlap_finish_row, MI_FIN_NONE,
+    mi_finish_words, mi_percentile_rank, mi_lerp, mi_rates_row, mi_overlap_finish_row, mi_surface_finish_row, MI_FIN_NONE,
 )
 
-#: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo).
-comptime MI_CTX_SLOT = ("MojolearnMedimgContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                        else "MojolearnMedimgContextFastV1")
+#: The image family's ONE process-lifetime DeviceContext, the session's queue (core/session_queue.mojo; lane w912: medimg had
+#: a slot of its own, so its pyramids, its mapped voxels and every lent mask crossed host memory between two contexts).
+comptime MI_CTX_SLOT = IMAGE_CTX_SLOT
 comptime _MI_POOL = "MojolearnMedimgTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnMedimgTransferStagesFastV1"
 
 
@@ -269,20 +271,47 @@ def mi_surface_fold_kernel(pcnt: MiI32Ptr, psum: MiF32Ptr, pmax: MiU32Ptr, ocnt:
     omax[q] = mx
 
 
-def mi_take_kernel(keys: MiU32Ptr, idx: MiI32Ptr, dst: MiU32Ptr, m_in: Int32):
-    var j = _gid()
-    if j >= Int(m_in):
+def mi_side_kernel(ocnt: MiI64Ptr, omax: MiU32Ptr, keys: MiU32Ptr, dst: MiF32Ptr, parts_in: Int32, n_in: Int32,
+                   want_pct: Int32, q32: Float32):
+    """One thread per side volume q: its distance, the largest word or (`want_pct`) the percentile of its sorted words, which
+    stand from keys[q n] on (medimg/finish.mojo `mi_percentile_rank`, `mi_lerp`: the host column's)."""
+    var q = _gid()
+    if q >= Int(parts_in):
         return
-    dst[j] = keys[Int(idx[j])]
+    if Int(want_pct) == 0 or ocnt[q] <= Int64(0):
+        dst[q] = mi_word(omax[q])
+        return
+    var lo = 0
+    var hi = 0
+    var w = Float32(0)
+    mi_percentile_rank(Int(ocnt[q]), q32, lo, hi, w)
+    var at = q * Int(n_in)
+    dst[q] = mi_lerp(mi_word(keys[at + lo]), mi_word(keys[at + hi]), w)
+
+
+def mi_surface_finish_kernel(ocnt: MiI64Ptr, osum: MiF32Ptr, value: MiF32Ptr, dst: MiF32Ptr, groups_in: Int32,
+                             hausdorff: Int32, flag: Int32):
+    """One thread per volume: its surface distance (medimg/finish.mojo `mi_surface_finish_row`)."""
+    var g = _gid()
+    if g < Int(groups_in):
+        mi_surface_finish_row(g, Int(groups_in), Int(hausdorff) != 0, Int(flag) != 0, ocnt, osum, value, dst)
 
 
 # ---------------------------------------------------------------------------------------------------- helpers
 
 
-def _up_i32(ctx: DeviceContext, words: List[Int32]) raises -> DeviceBuffer[DType.int32]:
-    var n = len(words)
-    return transfer_upload_ptr[DType.int32](
-        ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), n, max(n, 1))
+def mi_land_f32(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, address: Int, stays: Bool) raises:
+    """The first n words of `buf` into the caller's array at `address` (one copy, one wait), or, `stays`, the device memory
+    the answer lives in (image/resample_device.mojo `img_stays`; lane w912)."""
+    if n <= 0:
+        return
+    if stays:
+        img_stays[DType.float32](ctx, buf, address, n, MEMBER_F32)
+        return
+    var view = buf.create_sub_buffer[DType.float32](0, n)
+    ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address), src_buf=view)
+    ctx.synchronize()
+    _ = view^
 
 
 def _store_i64(words: List[Int64], count: Int, addr: Int):
@@ -310,7 +339,7 @@ def mi_rates_kernel(src: MiF32Ptr, dst: MiF32Ptr, rows_in: Int32, code_in: Int32
 # ---------------------------------------------------------------------------------------------------- operations
 
 
-def medimg_overlap_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def medimg_overlap_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 1: the confusion counts of every volume (medimg/plan.mojo)."""
     var c = p[OW_C]
     var c0 = p[OW_C0]
@@ -320,9 +349,9 @@ def medimg_overlap_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var total = p[OW_B] * c * n
     var kk = mi_chunks(n)
     var ctx = process_ctx[MI_CTX_SLOT]()
-    var yp = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), total, total)
-    var yt = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[1]), total, total)
-    var part = ctx.enqueue_create_buffer[DType.int32](4 * groups * kk)
+    var yp = img_up(ctx, a[0], total, img_there(there, 0))
+    var yt = img_up(ctx, a[1], total, img_there(there, 1))
+    var part =ctx.enqueue_create_buffer[DType.int32](4 * groups * kk)
     var counts = ctx.enqueue_create_buffer[DType.int64](5 * groups)
     ctx.enqueue_function[mi_overlap_part_kernel](
         yp.unsafe_ptr(), yt.unsafe_ptr(), part.unsafe_ptr(), Int32(n), Int32(kk), Int32(cs), Int32(c), Int32(c0),
@@ -333,17 +362,15 @@ def medimg_overlap_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     # the per-volume finish (Dice / IoU / volume similarity) on the device, from the counts it already holds
     # (lane cov-nf-d, 2026-12-01: was a door loop after the download)
     var code = p[OW_FINISH]
-    var metric = ctx.enqueue_create_buffer[DType.float32](max(groups, 1))
+    var stays = img_there(there, 3)
+    var made = groups * mi_finish_words(code)
+    var metric = answer_words[DType.float32](ctx, a[3], made, stays and code != MI_FIN_NONE)
     if code != MI_FIN_NONE:
         ctx.enqueue_function[mi_overlap_finish_kernel](
             counts.unsafe_ptr(), metric.unsafe_ptr(), Int32(groups), Int32(code),
             grid_dim=(_grid(groups), 1, 1), block_dim=(MI_TPB, 1, 1))
     var words = transfer_download_list[DType.int64](ctx, counts, 5 * groups)
-    var values = List[Float32]()
-    if code != MI_FIN_NONE:
-        values = transfer_download_f32_list[_MI_POOL](ctx, metric, groups)
     _ = part^  # read by the fold above; drained by the download
-    _ = metric^
     _ = yp^
     _ = yt^
     for g in range(groups):  # small-loop(per-volume refusal words)
@@ -351,24 +378,24 @@ def medimg_overlap_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             raise Error("ValueError: medimg: y_pred and y must be binarized (every value 0 or 1)")
     _store_i64(words, OC_WORDS * groups, a[2])
     if code != MI_FIN_NONE:
-        var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[3])
-        for g in range(groups):  # small-loop(per-volume result words of one call)
-            dst[g] = values[g]
+        mi_land_f32(ctx, metric, made, a[3], stays)
+    _ = metric^
 
 
-def medimg_surface_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def medimg_surface_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 2: the Hausdorff or average surface distance of every volume (medimg/plan.mojo), the squared distances
     in the words that hold them."""
     mi_check_dims(p[SW_RANK], p[SW_DIMS], p[SW_DIMS + 1], p[SW_DIMS + 2])
     var dims: List[Int] = [p[SW_DIMS], p[SW_DIMS + 1], p[SW_DIMS + 2]]
     var squares = MiSquares(f, dims)
     if squares.wide:
-        _surface[DType.int64](a, p, f, dims, squares)
+        _surface[DType.int64](a, p, f, dims, squares, there)
     else:
-        _surface[DType.int32](a, p, f, dims, squares)
+        _surface[DType.int32](a, p, f, dims, squares, there)
 
 
-def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[Int], squares: MiSquares) raises:
+def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[Int], squares: MiSquares,
+                       there: Int) raises:
     var c = p[SW_C]
     var c0 = p[SW_C0]
     var rank = p[SW_RANK]
@@ -388,8 +415,8 @@ def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[
     var pct = f[SF_PERCENTILE]
     var want_pct = kind == MI_KIND_HAUSDORFF and pct >= 0.0
     var ctx = process_ctx[MI_CTX_SLOT]()
-    var yp = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), total, total)
-    var yt = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[1]), total, total)
+    var yp = img_up(ctx, a[0], total, img_there(there, 0))
+    var yt = img_up(ctx, a[1], total, img_there(there, 1))
     var edges = ctx.enqueue_create_buffer[DType.uint8](m)
     var bad = ctx.enqueue_create_buffer[DType.int32](1)
     ctx.enqueue_memset(bad, Int32(0))
@@ -454,22 +481,8 @@ def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[
     ctx.enqueue_function[mi_surface_fold_kernel](
         pcnt.unsafe_ptr(), psum.unsafe_ptr(), pmax.unsafe_ptr(), ocnt.unsafe_ptr(), osum.unsafe_ptr(),
         omax.unsafe_ptr(), Int32(kk), Int32(parts), grid_dim=(_grid(parts), 1, 1), block_dim=(MI_TPB, 1, 1))
-    var cnt = transfer_download_list[DType.int64](ctx, ocnt, parts)
-    var sums = transfer_download_f32_list[_MI_POOL](ctx, osum, parts)
-    var maxes = transfer_download_list[DType.uint32](ctx, omax, parts)
-    _ = fa^  # read by the transform and the sample above; drained by the downloads
-    _ = fb^
-    _ = v^
-    _ = z^
-    _ = edges^
-    _ = pcnt^
-    _ = psum^
-    _ = pmax^
     # each side volume's distance: the largest word, or the percentile of its sorted words
-    var value = List[Float32](length=parts, fill=Float32(0))
-    for q in range(parts):  # small-loop(side volumes)
-        value[q] = mi_word(maxes[q])
-    if want_pct and m > 0:
+    if want_pct:
         var tk = ctx.enqueue_create_buffer[DType.uint32](m)
         var tv = ctx.enqueue_create_buffer[DType.uint32](m)
         var rc = ctx.enqueue_create_buffer[DType.int32](max(stable_radix_counts_len(m), 1))
@@ -478,60 +491,54 @@ def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[
         # n slots (q n .. q n + n), the unsampled MI_KEY_NONE last
         stable_radix_sort_pairs_u32(ctx, m, 32, keys, vals, tk, tv, rc, rb)
         stable_radix_sort_pairs_u32(ctx, m, max(key_bits_for(parts - 1), 1), vals, keys, tv, tk, rc, rb)
-        var q32 = Float32(pct / 100.0)
-        var idx = List[Int32](length=2 * parts, fill=Int32(0))
-        var wts = List[Float32](length=parts, fill=Float32(0))
-        for q in range(parts):  # small-loop(side volumes)
-            var lo = 0
-            var hi = 0
-            var wq = Float32(0)
-            if cnt[q] > 0:
-                mi_percentile_rank(Int(cnt[q]), q32, lo, hi, wq)
-            idx[2 * q] = Int32(q * n + lo)
-            idx[2 * q + 1] = Int32(q * n + hi)
-            wts[q] = wq
-        var ib = _up_i32(ctx, idx)
-        var got = ctx.enqueue_create_buffer[DType.uint32](2 * parts)
-        ctx.enqueue_function[mi_take_kernel](
-            keys.unsafe_ptr(), ib.unsafe_ptr(), got.unsafe_ptr(), Int32(2 * parts),
-            grid_dim=(_grid(2 * parts), 1, 1), block_dim=(MI_TPB, 1, 1))
-        var words = transfer_download_list[DType.uint32](ctx, got, 2 * parts)
-        _ = tk^  # the sorts' scratch; drained by the download
+        ctx.synchronize()
+        _ = tk^  # the sorts' scratch; drained
         _ = tv^
         _ = rc^
         _ = rb^
-        _ = ib^
-        for q in range(parts):  # small-loop(side volumes)
-            value[q] = mi_lerp(mi_word(words[2 * q]), mi_word(words[2 * q + 1]), wts[q])
+    var value = ctx.enqueue_create_buffer[DType.float32](parts)
+    ctx.enqueue_function[mi_side_kernel](
+        ocnt.unsafe_ptr(), omax.unsafe_ptr(), keys.unsafe_ptr(), value.unsafe_ptr(), Int32(parts), Int32(n),
+        Int32(1 if want_pct else 0), Float32(pct / 100.0), grid_dim=(_grid(parts), 1, 1), block_dim=(MI_TPB, 1, 1))
+    var hausdorff = kind == MI_KIND_HAUSDORFF
+    var stays = img_there(there, 2)
+    var made = answer_words[DType.float32](ctx, a[2], groups, stays)
+    ctx.enqueue_function[mi_surface_finish_kernel](
+        ocnt.unsafe_ptr(), osum.unsafe_ptr(), value.unsafe_ptr(), made.unsafe_ptr(), Int32(groups),
+        Int32(1 if hausdorff else 0), Int32(1 if (directed if hausdorff else symmetric) else 0),
+        grid_dim=(_grid(groups), 1, 1), block_dim=(MI_TPB, 1, 1))
+    mi_land_f32(ctx, made, groups, a[2], stays)
+    _ = made^
+    _ = value^  # read by the launches above; drained
+    _ = ocnt^
+    _ = osum^
+    _ = omax^
     _ = keys^
     _ = vals^
     _ = dist^
-    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[2])
-    for g in range(groups):  # small-loop(per-volume finish)
-        var g1 = groups + g
-        if kind == MI_KIND_HAUSDORFF:
-            var v0 = mi_side_value(cnt[g], cnt[g1], value[g])
-            var v1 = mi_side_value(cnt[g1], cnt[g], value[g1])
-            dst[g] = mi_hausdorff_finish(v0, v1, directed)
-        else:
-            dst[g] = mi_average_finish(cnt[g], cnt[g1], sums[g], sums[g1], symmetric)
+    _ = fa^
+    _ = fb^
+    _ = v^
+    _ = z^
+    _ = edges^
+    _ = pcnt^
+    _ = psum^
+    _ = pmax^
 
 
-def medimg_rates_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def medimg_rates_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 14: compute_confusion_matrix_metric, one row of [tp, fp, tn, fn] per thread (lane cov-nf-d,
     2026-12-01). The many-rows form of the batch's (volume, channel) table; one row is one thread."""
     var rows = p[KW_ROWS]
     if rows <= 0:
         return
     var ctx = process_ctx[MI_CTX_SLOT]()
-    var src = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), 4 * rows, 4 * rows)
-    var y_out = ctx.enqueue_create_buffer[DType.float32](rows)
+    var src = img_up(ctx, a[0], 4 * rows, img_there(there, 0))
+    var stays = img_there(there, 1)
+    var y_out = answer_words[DType.float32](ctx, a[1], rows, stays)
     ctx.enqueue_function[mi_rates_kernel](
         src.unsafe_ptr(), y_out.unsafe_ptr(), Int32(rows), Int32(p[KW_CODE]),
         grid_dim=(_grid(rows), 1, 1), block_dim=(MI_TPB, 1, 1))
-    var view = y_out.create_sub_buffer[DType.float32](0, rows)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[1]), src_buf=view)
-    ctx.synchronize()
-    _ = view^
+    mi_land_f32(ctx, y_out, rows, a[1], stays)
     _ = y_out^
     _ = src^  # read by the kernel above; drained by the copy
