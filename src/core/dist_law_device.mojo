@@ -13,7 +13,7 @@ and the law are compile-time parameters chosen once per step.
 
 A kernel takes places of the one buffer as pointers, each formed at its launch from the buffer's own; the buffer is held to the
 wait. AN ARRAY THAT LIES ON THE DEVICE (core/lent_operand.mojo) goes into the room device to device, and the answers of such a
-call are left there. The core's process device context, or the session's for such a call, under the device-work lock; no state."""
+call are left there. These functions' process context, the session's queue, under the device-work lock; no state."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceContext
 from core.device_work_lock import DeviceWorkHold, device_work_entry
@@ -25,7 +25,7 @@ from core.dist_law_words import (
     DLS_WORDS,
 )
 from core.dist_method_loop import launch_dist_family
-from core.core_devctx_slot import CORE_DEVCTX_SLOT
+from core.session_queue import SPECIAL_TABLES_CTX_SLOT
 from core.lent_operand import words_up
 from core.neural_context import process_ctx
 from core.native_call_output import NativeCallOutput
@@ -127,7 +127,7 @@ def _steps(ctx: DeviceContext, steps: HostInts, begin: Int, end: Int, w: TailsP,
 
 
 def _run(a: HostInts, q: HostInts) raises:
-    var ctx = process_ctx[CORE_DEVCTX_SLOT]()  # (the session's queue: core/session_queue.mojo)
+    var ctx = process_ctx[SPECIAL_TABLES_CTX_SLOT]()  # (the session's queue: core/session_queue.mojo)
     var room = ctx.enqueue_create_buffer[DType.uint64](q[1])
     var head = room.create_sub_buffer[DType.uint64](q[1] - q[0], q[0])
     ctx.enqueue_copy(dst_buf=head, src_ptr=HostWords(unsafe_from_address=a[0]))
