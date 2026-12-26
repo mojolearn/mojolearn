@@ -652,6 +652,9 @@ def _from_model_run(plan: RfeFitPlan) raises -> RfeFitResult:
         raise Error("member ABI: SelectFromModel reads X as one host block (no row index)")
     if plan.refusal.byte_length() > 0:
         raise Error(plan.refusal.copy())  # a kind with no importance block: refused before the fit
+    if plan.max_features > d:
+        # lane w931a: scikit-learn's `_check_max_features`, before the fit
+        raise Error("ValueError: max_features == " + String(plan.max_features) + ", must be <= " + String(d) + ".")
     var member = plan.seeded[0].copy() if len(plan.seeded) > 0 else plan.member.copy()
     var ids = List[Int32]()
     if plan.extras.eval_rows > 0:
