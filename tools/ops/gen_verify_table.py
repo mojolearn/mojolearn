@@ -102,7 +102,11 @@ the index and the tables are DATA read at run time, AGENTS.md part 5 "Compilatio
 --check compares every one of them, and refuses a table file of a unit the map no longer has and a retired .mojo
 table still in the tree.
 
-Serial by nature: three JSON files and the unit map read once and a few dozen text files written, about a second in
+THE TESTS' OWN WORDS FIRST (lane w939, 2026-12-26): before anything is written, every verify test file is read for what the
+product would refuse or nobody derived (tools/ops/check_verify_test_words.py: its CHECKS; a pool of one process a core, a
+file a unit), and a refused test stops the generation with its name and what is wrong.
+
+The rest is serial by nature: three JSON files and the unit map read once and a few dozen text files written, about a second in
 all; a worker process would pay more in start-up and in reading the same JSON than the one table it writes.
 """
 import argparse
@@ -138,6 +142,7 @@ REFERENCES_DIR = SRC / "core" / "verify_references"  # one file per unit: the re
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import function_schema_file  # noqa: E402  (tools/ops: a function schema file's "shared" words)
 import verify_data as VD  # noqa: E402  (tools/ops: the one reader and writer of the format)
+import check_verify_test_words as TW  # noqa: E402  (tools/ops, lane w939: what a test's own words show to be wrong)
 INDEX_DATA = VD.MODELS / VD.INDEX_NAME
 UNITS = REPO / "tools" / "ops" / "capi_units.json"
 #: the generated .mojo forms the data files replaced (lane w591): removed by the plain run when found, refused by --check
@@ -1580,10 +1585,16 @@ _SCHEMA_KINDS = (("fit only", "fit only"), ("a refusal", "refusal"), ("multi-cal
                  ("every output", "outputs undecided"))
 
 
+_SCHEMA_FUNCTIONS = {}  # {directory: `schema_functions`' answer}
+
+
 def schema_functions():
     """{public path: schema function} of core/schema/functions/*.json as written (the form gen_function_schema.py
-    `call_presence` reads: params with their packs, outputs with their `when`). Read once per table."""
-    out = {}
+    `call_presence` reads: params with their packs, outputs with their `when`). Read once per run (the tests' words are
+    checked against it before the table reads it: `main`); no reader changes it."""
+    if FUNCTION_SCHEMA_DIR in _SCHEMA_FUNCTIONS:
+        return _SCHEMA_FUNCTIONS[FUNCTION_SCHEMA_DIR]
+    out = _SCHEMA_FUNCTIONS[FUNCTION_SCHEMA_DIR] = {}
     for path in sorted(FUNCTION_SCHEMA_DIR.glob("*.json")):
         # (lane w705b: a file's "shared" words written out)
         doc = function_schema_file.expand(json.loads(path.read_text(encoding="utf-8")))
@@ -1841,6 +1852,18 @@ def _fit_output_expects(lane, src, e):
         ", ".join(sorted(set(undecided))) or "its answer is the state itself")
 
 
+def _less_stated_nonfinite(expects, src):
+    """The schema's expectations of the call an estimator test's own "expect" judges, less "finite" on the output that list
+    states a NaN or an infinity of (`without_stated_nonfinite`, as a function test's; lane w939, w935's C2:
+    identity.w893.gradient-edges and identity.w903a.place-poles read WRONG "is not finite" beside the "inf" they state). An
+    oracle with no name is of the call's first numeric output (core/verify_run.mojo `_leading_check`)."""
+    stated = src.get("expect") or []
+    first = next((x.get("of") for x in expects if not x.get("absent") and str(x.get("dtype")).upper() != "TEXT"), None)
+    return _tool("conformance_cases").without_stated_nonfinite(
+        expects, [dict(o, name=o.get("name", first)) for o in (stated if isinstance(stated, list) else [stated])
+                  if isinstance(o, dict)])
+
+
 def _calls_expects(lane, src, e, by_class, fixtures):
     """A MULTI-CALL lane (`_calls_digest`): each method call on the lane's state or a make (not a function, make or
     load call, not a call on a state an earlier call made, not one that makes a state) gets what the schema implies
@@ -1851,8 +1874,11 @@ def _calls_expects(lane, src, e, by_class, fixtures):
     fx = _plain_fixture(src, fixtures)
     makes = src.get("makes") or []
     out, undecided, skipped = [], [], 0
+    judged = -1  # the call the test's own "expect" judges: the first digested one that makes no state
     for k, call in enumerate(src.get("calls") or []):
         on = call.get("on", -1)
+        if call.get("digest") and judged < 0 and (call.get("function") or isinstance(on, str)):
+            judged = k  # (its own outputs are not read here)
         if (call.get("function") or call.get("make") or call.get("load") or not call.get("method")
                 or call.get("refusal")  # (lane w703e: a refused call answers nothing)
                 or isinstance(on, str)
@@ -1928,6 +1954,9 @@ def _calls_expects(lane, src, e, by_class, fixtures):
             # schema's shapes, which are the fitted model's: the shape is left to the lane's own expectation
             expects = [x for x in ({key: v for key, v in x.items() if key != "shape"} for x in expects) if len(x) > 1]
         undecided += und
+        if call.get("digest") and judged < 0:
+            judged = k
+            expects = _less_stated_nonfinite(expects, src)
         for x in expects:
             out.append(dict(x, _call=k))
     return out, undecided, "" if out else "multi-call: no call answers an output the schema states (%d calls not " \
@@ -2033,6 +2062,7 @@ def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
     case, labels = _estimator_call_case(lane, e, m, fixtures)
     expects, undecided, _numeric = cc.method_call_expects(e, m, case, labels, states_csr_answer(src),
                                                           src.get("construct"))
+    expects = _less_stated_nonfinite(expects, src)
     return expects, undecided, "" if expects else "every output undecided (%s)" % (
         ", ".join(sorted(set(undecided))) or "its answer is the state itself")
 
@@ -3796,10 +3826,7 @@ EXPECTATIONS_TSV = SRC / "core" / "verify_expectations.tsv"
 _RECORDED_WORDS = ("recorded", "our output", "our own output", "mojolearn's output", "this library's output",
                    "the core answers", "as the core answers", "the core verify lane", "golden", "snapshot",
                    "from the core's", "the library's answer")
-_INDEPENDENT_WORDS = ("scikit-learn", "sklearn", "scipy", "numpy", "statsmodels", "lifelines", "pandas", "pytorch",
-                      "torch.", "xgboost", "lightgbm", "docstring", "by hand", "hand calculation", "hand-computed",
-                      "computed by hand", "definition", "formula", "closed form", "closed-form", "analytic",
-                      "textbook", "reference implementation", "worked example", "the paper", "oracle fixture")
+_INDEPENDENT_WORDS = TW.OUTSIDE_WORDS  # (one list: the generation refuses a new stated number without a derivation by it)
 # (2026-12-15: "exact" is no longer an outside source's word: "an exact match", "the exact bits", "exact text" name a
 # comparison, not where the expected value came from)
 #: an entry's forms that state a value (numbers or a text) and those that state a property of the method's definition
@@ -4631,6 +4658,16 @@ def main():
               "capi/mojolearn_api.json (with capi/tests/internal_estimators.json) are of different schemas (%s): "
               "run the two schema generators" % sorted(
                   str(h) for h in hashes))
+        return 1
+    # lane w939: a test the product would refuse, or whose stated number nobody derived, stops here and not on a rented
+    # machine (every test file on its own core; tools/ops/check_verify_test_words.py THE CHECKS)
+    refused = TW.tree_problems(dict(manifest, estimators=list(manifest.get("estimators") or [])
+                                    + list(internal.get("estimators") or ())), schema_functions())
+    if refused:
+        for name, check, why in refused:
+            print("gen_verify_table: verify test %s: [%s] %s" % (name, check, why))
+        print("gen_verify_table: %d refused by the verify tests' own words (tools/ops/check_verify_test_words.py --list FILE "
+              "writes them); no table was written" % len(refused))
         return 1
     stamp, latest = {}, {}
     try:
