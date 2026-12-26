@@ -163,6 +163,16 @@ comptime SP_R_K = 56           # the structural parameter that is R1, -1 for non
 comptime SP_D_K = 57           # the structural parameter that is D1, -1 for none
 comptime SPEC_WORDS = 58
 
+# WHAT A HOST SPLIT'S UNIT COSTS, in the scalar operations of the one grain rule (core/host_predict_threads.mojo
+# HOST_MIN_TASK_WORK): estimates from the bodies, never a data set's size. A record's part of one evaluation with
+# derivatives: up to three modes advanced (an exponential each), the residual model and their eight derivative words.
+# Its value alone is about a quarter. A subject's search takes some eight evaluations (Newton from a warm start, a
+# halving or two, the polish); a subject's stage without records is products of 5 x 5 matrices with every parameter.
+comptime NLME_RECORD_WORK = 1024
+comptime NLME_VALUE_WORK = 256
+comptime NLME_SEARCH_EVALS = 8
+comptime NLME_SUBJECT_WORK = 1024
+
 # ---- float spec words
 comptime FS_COV_REF = 0        # MC words
 comptime FS_INNER_TOL = 8

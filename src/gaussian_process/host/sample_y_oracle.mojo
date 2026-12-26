@@ -50,7 +50,7 @@ from gaussian_process.host.gpr_oracle import (
 from gaussian_process.host.gpr_targets_host import gpr_host_targets_draws
 from checks.numerics import ftz, identical_sqrt
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from gemm.host.identical_gemm import OP_NN, OP_TN, gemm_oracle
 from gemm.host_gemm_simd import host_gemm_identical
 
@@ -146,7 +146,7 @@ def gpr_host_prior_cov(
     var width = n_star * targets
     var wide = List[Float32](unsafe_uninit_length=n_star * width)  # every word written below
     var dst = wide.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
-    var tasks = host_predict_task_count(n_star)
+    var tasks = host_predict_task_count_work(n_star, n_star * width)
     var chunk = host_predict_chunk(n_star, tasks)
 
     def _rows(task: Int) {imm kss, imm n_star, imm targets, imm width, imm chunk, imm dst}:

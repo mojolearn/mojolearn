@@ -135,7 +135,7 @@ from kernel_methods.kernel_cells import PK_ADDITIVE_CHI2, PK_CHI2, PK_RBF
 from checks.numerics import identical_exp64
 from core.family_cast_impl import family_min_f32
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
 from core.member_abi import MEMBER_STEPS_RANK4_BASE, MEMBER_STEPS_RANK4_SPAN
 from gaussian_process.gp_kernel_public_native_run import _kernel_log
 from gaussian_process.gp_native_normalization import (
@@ -2984,7 +2984,7 @@ def _side_by_side(parts: List[Float32], cells: Int, count: Int) -> List[Float32]
     var wide = List[Float32](unsafe_uninit_length=max(cells * count, 1))
     var src = host_list_ptr(parts)
     var dst = host_list_ptr(wide)
-    var tasks = host_predict_task_count(cells)
+    var tasks = host_predict_task_count_work(cells, cells * count)
     var chunk = host_predict_chunk(cells, tasks)
 
     def rows(task: Int) {imm src, imm dst, imm cells, imm count, imm chunk}:

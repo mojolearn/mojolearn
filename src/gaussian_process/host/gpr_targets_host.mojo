@@ -5,7 +5,7 @@
 blocks of them per host task; each word is one item's, so the split sets no bit. `scales`: the address of 2 T float32
 words, the targets' standard deviations, then their means."""
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from gaussian_process.gp_grad_items import gp_grad_blocks
 from gaussian_process.gpc_items import gpc_fold_blocks
 from gaussian_process.gpr_target_items import (
@@ -36,7 +36,7 @@ def gpr_host_targets_ydots(y: List[Float32], dual: List[Float32], n: Int, target
     var ap = _at(dual)
     var pp = _at(parts)
     var count = nb * targets
-    var tasks = host_predict_task_count(count)
+    var tasks = host_predict_task_count_work(count, 2 * n * targets)  # one product a row and target
     var chunk = host_predict_chunk(count, tasks)
 
     def _parts(task: Int) {imm yp, imm ap, imm pp, imm n, imm nb, imm targets, imm count, imm chunk}:
@@ -59,7 +59,7 @@ def gpr_host_targets_grad_parts(dual: _P, kinv: _P, dk: _P, n: Int, free: Int, t
     """The gradient's row partials over every target, free x gp_grad_blocks(n) words of `part`."""
     var nb = gp_grad_blocks(n)
     var count = nb * free
-    var tasks = host_predict_task_count(count)
+    var tasks = host_predict_task_count_work(count, free * n * n * (2 * targets + 4))  # a cell: T products and two
     var chunk = host_predict_chunk(count, tasks)
 
     def _parts(task: Int) {imm dual, imm kinv, imm dk, imm n, imm nb, imm targets, imm part, imm count, imm chunk}:
@@ -77,7 +77,7 @@ def gpr_host_targets_shift(values: List[Float32], dst: Int, scales: Int, rows: I
     var sp = gpr_host_targets_scales(scales)
     var vp = _at(values)
     var out_p = _P(unsafe_from_address=dst)
-    var tasks = host_predict_task_count(rows)
+    var tasks = host_predict_task_count_work(rows, 4 * rows * targets)
     var chunk = host_predict_chunk(rows, tasks)
 
     def _rows(task: Int) {imm sp, imm vp, imm out_p, imm rows, imm targets, imm chunk}:
@@ -97,7 +97,7 @@ def gpr_host_targets_spread(values: List[Float32], dst: Int, scales: Int, cells:
     var sp = gpr_host_targets_scales(scales)
     var vp = _at(values)
     var out_p = _P(unsafe_from_address=dst)
-    var tasks = host_predict_task_count(cells)
+    var tasks = host_predict_task_count_work(cells, 4 * cells * targets)
     var chunk = host_predict_chunk(cells, tasks)
 
     def _cells(task: Int) {imm sp, imm vp, imm out_p, imm cells, imm targets, imm mode, imm chunk}:
@@ -121,7 +121,7 @@ def gpr_host_targets_draws(
     var mp = _at(mean)
     var zp = _at(lz)
     var out_p = _at(draws)
-    var tasks = host_predict_task_count(rows)
+    var tasks = host_predict_task_count_work(rows, 8 * rows * width)
     var chunk = host_predict_chunk(rows, tasks)
 
     def _rows(task: Int) {imm sp, imm mp, imm zp, imm out_p, imm rows, imm targets, imm samples, imm width, imm chunk}:

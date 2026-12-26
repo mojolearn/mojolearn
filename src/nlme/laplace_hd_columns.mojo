@@ -24,7 +24,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.host_parallel import host_parallelize
-from nlme.layout import MQ, OUT_STRIDE
+from nlme.layout import MQ, OUT_STRIDE, NLME_RECORD_WORK, NLME_SEARCH_EVALS, NLME_SUBJECT_WORK
 from nlme.passes import TASK_OBJ, pas_stage_subject
 from nlme.passes_columns import pas_device_subject
 from nlme.spec import NF, NI
@@ -150,9 +150,10 @@ def lap_host_evaluate[X: Bool](sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI
     def final(t: Int) {imm sp, imm fsp, imm php, imm cov, imm ncov, imm eout, imm carry, imm r3, imm outp}:
         lap_stage_final[X](sp, fsp, php, cov, ncov, eout, carry, r3, outp, t)
 
-    host_parallelize(search, n_sub)
-    host_parallelize(pair, n_sub * np2)
-    host_parallelize(mid, n_sub)
+    var once = Int(off[n_sub]) * NLME_RECORD_WORK  # one evaluation of every record
+    host_parallelize(search, n_sub, once * NLME_SEARCH_EVALS)
+    host_parallelize(pair, n_sub * np2, once * np2)
+    host_parallelize(mid, n_sub, n_sub * NLME_SUBJECT_WORK)
     if want_grad:
-        host_parallelize(trace, n_sub * np3)
-        host_parallelize(final, n_sub)
+        host_parallelize(trace, n_sub * np3, once * np3)
+        host_parallelize(final, n_sub, n_sub * NLME_SUBJECT_WORK)

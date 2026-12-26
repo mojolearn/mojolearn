@@ -95,7 +95,7 @@ from checks.numerics import (
 )
 from core.host_predict_threads import (
     host_predict_chunk,
-    host_predict_task_count,
+    host_predict_task_count_work,
 )
 from gaussian_process.gpc_proba64 import gpc_ovr_combine_row, gpc_ovo_class_count, gpc_ovo_code_row
 from core.d64_words import dw, dv
@@ -345,11 +345,8 @@ def gpc_proba(mean: List[Float32], variance: List[Float32]) raises -> List[Float
         )
     var n = len(mean)
     var out = List[Float64](length=n, fill=Float64(0.0))
-    var tasks = host_predict_task_count(n)
-    # The probability expansion is expensive, but a pool join still dominates
-    # very small prediction batches.
-    if n < 128:
-        tasks = 1
+    # a row: five terms, each an error function, three roots and four divisions: about 128 operations a term
+    var tasks = host_predict_task_count_work(n, 640 * n)
     var chunk = host_predict_chunk(n, tasks)
     var op = out.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
@@ -389,7 +386,7 @@ def gpc_ovr_combine_rows(col_addrs: List[Int], out_addr: Int, codes_addr: Int, n
     var cols = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(staged.unsafe_ptr()))
     var out = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=out_addr)
     var codes = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=codes_addr)
-    var tasks = host_predict_task_count(n)
+    var tasks = host_predict_task_count_work(n, 128 * n * k)  # three software float64 operations a class
     var chunk = host_predict_chunk(n, tasks)
 
     def _rows(task: Int) {imm cols, imm out, imm codes, imm n, imm k, imm chunk}:
@@ -411,7 +408,7 @@ def gpc_ovo_code_rows(pairs_addr: Int, codes_addr: Int, n: Int, members: Int):
     var pairs = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=pairs_addr)
     var codes = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=codes_addr)
     var k = gpc_ovo_class_count(members)
-    var tasks = host_predict_task_count(n)
+    var tasks = host_predict_task_count_work(n, 128 * n * k * k)  # two or three software float64 operations a pair
     var chunk = host_predict_chunk(n, tasks)
 
     def _rows(task: Int) {imm pairs, imm codes, imm n, imm k, imm chunk}:
