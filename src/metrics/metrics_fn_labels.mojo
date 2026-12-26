@@ -9,8 +9,8 @@ words (file:line at each function):
 
   fn_lab        `mx_encode` / `mc_labels` (bindings/metrics_exp_common_unpack.mojo:324-358,
                 bindings/mcls_common_unpack.mojo:518-559): the sorted distinct classes (integers by value, TEXT in
-                code-point order, as `sorted(set(...))`) and one int32 code per row; a float label dtype refused as
-                `mx_list_labels` refuses floats.
+                code-point order, as `sorted(set(...))`) and one int32 code per row; whole numbers in a float array are those
+                integers (lane w935a), another float refused as `mx_list_labels` refuses floats.
   fn_pair_of    `mx_pair` / `mc_pair` (metrics_exp_common_unpack.mojo:436-461, mcls_classify_door.mojo:110-141): both
                 vectors, the kind check, the INT32 row bound, the weights' refusals, the sorted UNION of the classes
                 (`mx_union_sorted`) and each side's class -> union table.
@@ -242,11 +242,24 @@ struct FnLab(Movable):
 
 def fn_lab(address: Int, dtype: Int, n: Int, name: String) raises -> FnLab:
     """`mx_encode(values, name)` / `mc_labels` (module note) of `n` labels at `address` of MEMBER dtype `dtype`
-    (int32, int64 or TEXT; float refused in `mx_list_labels`' words), in its order: no label, then the dtype."""
+    (int32, int64 or TEXT; lane w935a: a float vector of whole numbers of int32 is those labels, as scikit-learn's
+    `type_of_target` reads it; a fraction, a NaN or an infinity is refused in `mx_list_labels`' words), in its order: no
+    label, then the dtype."""
     if n < 1:
         raise Error("ValueError: " + name + " must contain at least one label")
     if dtype == MEMBER_F32 or dtype == MEMBER_F64:
-        raise Error("TypeError: " + name + FN_FLOAT_LABELS)
+        var words = List[Int32](unsafe_uninit_length=n)  # every word is written by the pass, or the call is refused
+        var whole: Bool
+        if dtype == MEMBER_F32:
+            whole = _whole_i32[DType.float32](address, n, Int(words.unsafe_ptr()))
+        else:
+            whole = _whole_i32[DType.float64](address, n, Int(words.unsafe_ptr()))
+        if not whole:
+            raise Error("TypeError: " + name + FN_FLOAT_LABELS)
+        var codes = List[Int32]()
+        var labels = member_labels_encode(MemberMatrix(Int(words.unsafe_ptr()), n, 1, MEMBER_I32), name, codes)
+        _ = len(words)  # read through its address above
+        return FnLab(fn_classes_of(labels), codes^, n)
     if dtype != MEMBER_I32 and dtype != MEMBER_I64 and dtype != MEMBER_LABELS_TEXT:
         raise Error("TypeError: " + name + " of dtype code " + String(dtype) + " is not accepted (int32, int64 and "
             + "TEXT labels are)")
@@ -668,9 +681,11 @@ def fn_i32_shape(n: Int, cols: Int, name: String) raises:
 def fn_i32_labels(address: Int, dtype: Int, n: Int, cols: Int, name: String, mut held: List[Int32]) raises -> Int:
     """`mc_i32_1d(x, name)` (bindings/mcls_common_unpack.mojo:643-687): a vector or an (n, 1) column (`cols` the
     array's second extent), not empty, integer labels that fit int32, read in place (int32) or narrowed once in
-    parallel (int64, core/admitted_ids.mojo `admitted_narrow_i32`); a float or TEXT array refused in the door's words
-    (`mc_dtype_name`: a buffer's format, a list's type). Answers the int32 words' address (`held` keeps a narrowed
-    copy alive)."""
+    parallel (int64, core/admitted_ids.mojo `admitted_narrow_i32`). Lane w935a: whole numbers in a float array are those
+    labels (`_whole_i32`) and TEXT labels their codes in sorted order (`fn_lab`), as scikit-learn's cluster metrics
+    encode both (LabelEncoder, numpy.unique); each caller reads a vector's partition alone, never one vector's values
+    against another's (accuracy_score's float and TEXT sides take their own routes before this). A float that is no
+    whole number of int32 is refused. Answers the int32 words' address (`held` keeps a copy made here alive)."""
     fn_i32_shape(n, cols, name)
     if dtype == MEMBER_I32:
         return address
@@ -680,33 +695,54 @@ def fn_i32_labels(address: Int, dtype: Int, n: Int, cols: Int, name: String, mut
                                    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))):
             raise Error(fn_i32_range_text(name))
         return Int(held.unsafe_ptr())
-    # audit-p3-f1b: an array's words are the exact-vector loader's (bindings/metrics_vector_input_pyapi_unpack.mojo
-    # `metric_i32_vector`:42-43: the ndarray's dtype str), not the list loader's `mc_dtype_name` ("buffer format 'f'",
-    # "type list"): a C array is an array. A TEXT array is NumPy's str array '<U' + its longest value's code points.
-    var got: String
+    if dtype == MEMBER_LABELS_TEXT:
+        var lab = fn_lab(address, dtype, n, name)
+        swap(held, lab.codes)
+        return Int(held.unsafe_ptr())
+    if dtype != MEMBER_F32 and dtype != MEMBER_F64:
+        raise Error("ValueError: mojolearn metrics: " + name + " must be an integer label array, got dtype code "
+                    + String(dtype) + "; the ported kernels take int32 labels")
+    held = List[Int32](unsafe_uninit_length=max(n, 1))  # every word is written by the pass, or the call is refused
+    var whole: Bool
     if dtype == MEMBER_F32:
-        got = String("<f4")
-    elif dtype == MEMBER_F64:
-        got = String("<f8")
-    elif dtype == MEMBER_LABELS_TEXT:
-        got = "<U" + String(_text_widest(address, n))
+        whole = _whole_i32[DType.float32](address, n, Int(held.unsafe_ptr()))
     else:
-        got = "dtype code " + String(dtype)
-    raise Error("ValueError: mojolearn metrics: " + name + " must be an integer label array, got " + got
-                + "; the ported kernels take int32 labels")
+        whole = _whole_i32[DType.float64](address, n, Int(held.unsafe_ptr()))
+    if not whole:
+        raise Error("ValueError: mojolearn metrics: " + name + " must be an integer label array, got "
+                    + ("<f4" if dtype == MEMBER_F32 else "<f8") + " with a value that is no whole number of int32; "
+                    + "the ported kernels take int32 labels")
+    return Int(held.unsafe_ptr())
 
 
-def _text_widest(address: Int, n: Int) -> Int:
-    """The most code points of `n` NUL-ended UTF-8 values at `address` (NumPy's '<U' width). Refusal only."""
-    var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
-    var at = 0
-    var widest = 0
-    for _ in range(n):  # refusal only: the values' bytes, once
-        var points = 0
-        while p[at] != 0:  # small-loop(the bytes of one value)
-            if (p[at] & UInt8(0xC0)) != UInt8(0x80):
-                points += 1
-            at += 1
-        at += 1
-        widest = max(widest, points)
-    return max(widest, 1)
+def _whole_i32[T: DType](address: Int, n: Int, dst: Int) -> Bool:
+    """The `n` float labels at `address` as int32 words at `dst`; False when one is no whole number of int32 (a NaN or an
+    infinity is none). Once per float label vector per call, split over the host's workers."""
+    var tasks = host_predict_task_count_work(n, n * 4)
+    var chunk = host_predict_chunk(n, tasks)
+    var refused = List[UInt8](length=max(tasks, 1), fill=UInt8(0))
+    var flags = Int(refused.unsafe_ptr())
+
+    def _rows(t: Int) {imm address, imm n, imm dst, imm chunk, imm flags}:
+        var src = MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=address)
+        var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        var fits = True
+        for r in range(lo, hi):  # native input marshaling: this task's rows
+            var v = Float64(src[r])
+            if v >= -2147483648.0 and v <= 2147483647.0 and Float64(Int(v)) == v:
+                words[r] = Int32(Int(v))
+            else:
+                fits = False
+        if not fits:
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=flags)[t] = UInt8(1)
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+    for t in range(len(refused)):  # small-loop(the workers' tasks)
+        if refused[t] != UInt8(0):
+            return False
+    return True
