@@ -199,6 +199,7 @@ from core.verify_scratch import VERIFY_MODELS_MARK
 from core.verify_decode import _texts_value  # lane w837: a list of paths, made again from its items
 from core.package_models import package_model_path  # (lane w620c: was verify_scratch's verify_models_path)
 from core.sha256 import sha256_hex_addr
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock  # lane w944: `_PackageSeen`
 # lane w6-core: the save's settings refusals, one list shared with the hand-over (was verify_run `_no_model_file`)
 from core.member_meta_archive import archive_save_settings_refused, _tagged
 from core.result_store import ResultArray, result_at, RESULT_DTYPE_TEXT
@@ -5555,14 +5556,55 @@ def _after_digest(lane: VerifyLane, state: Int, held: List[Int], judge: Bool,
     return digest^
 
 
+struct _PackageSeen(Defaultable, Movable):
+    """The packaged model files of this process whose bytes were read and hashed to their pin, each as its path and the
+    pin (lane w944: a lane runs twice, untampered and tampered, and each run read and hashed up to 18 MB again). Only a
+    match is kept, so a file that is not the shipped one is refused every time it is asked for."""
+    var word: List[Int64]  # the lock word, at one address for the process
+    var passed: List[String]
+
+    def __init__(out self):
+        self.word = List[Int64](length=1, fill=Int64(0))
+        self.passed = List[String]()
+
+    def lock(self) -> MutPointer[Int64, MutUntrackedOrigin]:
+        return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(self.word.unsafe_ptr()))
+
+
+comptime _PACKAGE_SEEN = SharedSlot[_PackageSeen, "MojolearnVerifyPackageSeenV1"]
+
+
+def _package_passed(key: String) raises -> Bool:
+    """`key` is among the files that passed."""
+    var slot = _PACKAGE_SEEN.get_or_create_ptr()
+    var found = False
+    shared_slot_lock(slot[].lock())
+    for k in range(len(slot[].passed)):  # small-loop(the packaged models: three)
+        if slot[].passed[k] == key:
+            found = True
+    shared_slot_unlock(slot[].lock())
+    return found
+
+
+def _package_keep(key: String) raises:
+    """`key` passed."""
+    var slot = _PACKAGE_SEEN.get_or_create_ptr()
+    shared_slot_lock(slot[].lock())
+    slot[].passed.append(key.copy())
+    shared_slot_unlock(slot[].lock())
+
+
 def _package_check(name: String, pinned: String) raises:
     """THE PACKAGED MODEL'S CATALOG DIGEST (lane w526, 2026-12-21; VerifyLane.package_files): the model file `name` of
     the package's models directory (core/package_models.mojo `package_model_path`) is read whole and its SHA-256 must be
     `pinned`, the one its catalog entry holds (transformer/model_catalog.json "package"); else the lane is refused in
     words naming both digests, before anything imports the file. Nothing is written or copied: the lane's values name
     the packaged file itself ("{models_dir}/<file>"). Once per packaged file per lane run (a model of 26 KB to about
-    18 MB: one read and one hash), never in a loop of the product."""
+    18 MB: one read and one hash a process, `_PackageSeen`), never in a loop of the product."""
     var path = package_model_path(name)
+    var key = path + " " + pinned
+    if _package_passed(key):
+        return
     var body = List[UInt8]()
     with open(path, "r") as fh:
         body = fh.read_bytes()
@@ -5572,6 +5614,7 @@ def _package_check(name: String, pinned: String) raises:
         raise Error("ValueError: " + _WORDS + "the packaged model " + name + " (" + path + ", " + String(count)
             + " bytes) has SHA-256 " + found + ", not the " + pinned + " its catalog entry pins: a model file that "
             + "is not the shipped one is never run")
+    _package_keep(key)
 
 
 def _lane_files(lane: VerifyLane, tamper: Bool) raises -> List[String]:
