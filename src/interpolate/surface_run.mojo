@@ -31,13 +31,14 @@ along the other: two of the one-dimensional fits, each over all the lines of the
 SERIAL BY NATURE: where a knot goes is known only once the fit before it is made. No state."""
 from core.d64_words import ddiv, dmul, dv, dw
 from core.special_elem_d64 import sx_sincos
+from interpolate.admit import Held, InterpArray
 from interpolate.curve_run import close_ring, curves_through, knots_to_add, middle_site, with_knot
 from interpolate.run import InterpRun
 from interpolate.spline_run import LeastSquares, WeightSearch, _runs, close_to, not_a_knot
 from interpolate.surface_cells import POLE_SMOOTH, POLE_VALUE
 from interpolate.words import (
     IC_BALL_ADD, IC_BALL_BAND, IC_BALL_HALF, IC_BALL_SIDE, IC_FOLD, IC_GRID_MISS, IC_JUMP, IC_LINES, IC_PATCH_ADD,
-    IC_PATCH_BAND, IC_PATCH_MISS, IC_PATCH_REST, IC_PATCH_RUN, IC_PATCH_SIDE, IC_PATCH_SPREAD, IC_PATCH_TABLE, IP_RUN,
+    IC_PATCH_BAND, IC_PATCH_MISS, IC_PATCH_REST, IC_PATCH_RUN, IC_PATCH_SIDE, IC_PATCH_SPREAD, IC_PATCH_TABLE, IC_TAKE, IP_RUN,
     InterpArgs, PATCH_HEAD,
 )
 
@@ -75,13 +76,28 @@ struct Points(Copyable, Movable):
     var x: List[Float64]
     var y: List[Float64]
     var z: List[Float64]
+    #: the data where a session lends them on the device (lane w912): `z` is then empty
+    var there: InterpArray
     var w: List[Float64]
 
     def __init__(out self, var x: List[Float64], var y: List[Float64], var z: List[Float64], var w: List[Float64]):
         self.x = x^
         self.y = y^
         self.z = z^
+        self.there = InterpArray()
         self.w = w^
+
+    def __init__(out self, var x: List[Float64], var y: List[Float64], z: InterpArray, var w: List[Float64]) raises:
+        """The data an array of the call, on the side it is on."""
+        self.x = x^
+        self.y = y^
+        self.z = List[Float64]()
+        self.there = InterpArray()
+        self.w = w^
+        if z.lent:
+            self.there = z.copy()
+        else:
+            self.z = z.numbers()
 
 
 struct Spread(Movable):
@@ -228,7 +244,10 @@ struct SurfaceFit[DEVICE: Bool](Movable):
         self.run = InterpRun[Self.DEVICE](end)
         self.run.put(0, self.points.x.copy())
         self.run.put(m, self.points.y.copy())
-        self.run.put(2 * m, self.points.z.copy())
+        if self.points.there.lent:
+            self.run.load(2 * m, self.points.there.address, m, True)
+        else:
+            self.run.put(2 * m, self.points.z.copy())
         self.run.put(3 * m, self.points.w.copy())
 
     def lay(mut self, tx: List[Float64], ty: List[Float64], jumps: Bool) raises:
@@ -299,13 +318,17 @@ struct SurfaceFit[DEVICE: Bool](Movable):
             var wave = cosine_and_sine(self.ty[self.ky] if j == ring else place)
             values.append(wave[0])
             values.append(wave[1])
-        var made = curves_through[Self.DEVICE](sites, values, self.ky, True, sites[0], sites[ring])
+        var wave_shape: List[Int] = [ring + 1, 2]
+        var made = curves_through[Self.DEVICE](sites, InterpArray(Int(values.unsafe_ptr()), wave_shape^, False), self.ky, True,
+                                               sites[0], sites[ring])
+        _ = len(values)  # read through its address above
         if not made.made:
             raise Error("LinAlgError: the longitude's knots do not determine a periodic spline")
+        var solved = made.c.numbers()
         var waves = List[Float64](capacity=2 * self.ny)
         for which in range(2):  # small-loop(the cosine, the sine)
             for j in range(self.ny):
-                waves.append(made.c[(j % ring) * 2 + which])
+                waves.append(solved[(j % ring) * 2 + which])
         self.run.put(self.waves_at, waves^)
 
     def solve(mut self, weight: Float64) raises -> Bool:
@@ -383,16 +406,24 @@ struct SurfaceFit[DEVICE: Bool](Movable):
             made.across_place[j] += found[3 * u + 2]
         return made^
 
-    def coefficients(mut self) raises -> List[Float64]:
-        """The coefficients that the knots call for, (nx, len(ty) - ky - 1). Waits."""
-        var held = self.run.values(self.c_at, self.nx * self.ny)
-        if not self.ball.on:
-            return held^
-        var made = List[Float64](capacity=self.nx * (self.ny - 1))
-        for i in range(self.nx):  # PACK: a ring's rows without the one coefficient more
-            for j in range(self.ny - 1):
-                made.append(held[i * self.ny + j])
-        return made^
+    def coefficients(mut self) raises -> Held[Self.DEVICE]:
+        """The coefficients that the knots call for, (nx, len(ty) - ky - 1), with the run that made them: the end of the fits,
+        whose words go along. Waits."""
+        var at = self.c_at
+        var count = self.nx * self.ny
+        if self.ball.on:  # a ring's rows without the one coefficient more, where the last step's words were
+            var kept = self.ny - 1
+            var places = List[Int32](capacity=kept)
+            for j in range(kept):  # admission: the coefficients' numbers
+                places.append(Int32(j))
+            self.run.lay_places(places^)
+            count = self.nx * kept
+            at = self.rest_at
+            self.run.run[IC_TAKE](count, 1, InterpArgs(self.c_at, at, 0, 0, self.ny, kept, 0, 0, 0, 1))
+        self.run.finish()
+        var run = InterpRun[Self.DEVICE](1)
+        swap(run, self.run)
+        return Held[Self.DEVICE](run^, at, count)
 
 
 def cosine_and_sine(angle: Float64) -> SIMD[DType.float64, 2]:
@@ -401,19 +432,19 @@ def cosine_and_sine(angle: Float64) -> SIMD[DType.float64, 2]:
     return SIMD[DType.float64, 2](dv(wave[1]), dv(wave[0]))
 
 
-struct Surface(Movable):
-    """The knots, the coefficients (nx, ny) row by row, the residual, and FITPACK's flag: 0 s was reached, 1 at the most
+struct Surface[DEVICE: Bool](Movable):
+    """The knots, the coefficients (nx, ny) row by row where they were made, the residual, and FITPACK's flag: 0 s was reached, 1 at the most
     knots, 3 after the most weights, 4 with more coefficients than points, 5 where no interval is left for a knot, -1 not solved."""
     var tx: List[Float64]
     var ty: List[Float64]
-    var c: List[Float64]
+    var c: Held[Self.DEVICE]
     var fp: Float64
     var flag: Int
 
     def __init__(out self, var tx: List[Float64], var ty: List[Float64]):
         self.tx = tx^
         self.ty = ty^
-        self.c = List[Float64]()
+        self.c = Held[Self.DEVICE]()
         self.fp = 0.0
         self.flag = 0
 
@@ -450,27 +481,28 @@ def _next_knot(mut found: Spread, tx: List[Float64], ty: List[Float64], kx: Int,
     return 0
 
 
-def _without_jumps[DEVICE: Bool](mut fit: SurfaceFit[DEVICE], var tx: List[Float64], var ty: List[Float64]) raises -> Surface:
+def _without_jumps[DEVICE: Bool](mut fit: SurfaceFit[DEVICE], var tx: List[Float64],
+                                 var ty: List[Float64]) raises -> Surface[DEVICE]:
     """The least-squares surface among those without a jump, what every weight of the jumps leaves at last: in the plane one
     polynomial, on the ends' knots alone; on a sphere, on the knots its search begins with (one longitude inside), a cubic
-    of the angle from the pole, found with the jumps weighed _STIFF times the data."""
-    var made = Surface(tx^, ty^)
+    of the angle from the pole, found with the jumps weighed _STIFF times the data. Its coefficients stay the fit's: a caller
+    that takes it asks for them."""
+    var made = Surface[DEVICE](tx^, ty^)
     fit.lay(made.tx, made.ty, fit.ball.on)
     if not fit.solve(dv(dmul(dw(_STIFF), dw(fit.mass))) if fit.ball.on else 0.0):
         made.flag = -1
         return made^
     made.fp = fit.spread().fp
-    made.c = fit.coefficients()
     return made^
 
 
 def smooth_surface[DEVICE: Bool](mut fit: SurfaceFit[DEVICE], var tx: List[Float64], var ty: List[Float64], s: Float64,
-                                 most_tx: Int, most_ty: Int) raises -> Surface:
+                                 most_tx: Int, most_ty: Int) raises -> Surface[DEVICE]:
     """The smoothing surface of the module note, the search for knots begun with these. most_tx and most_ty: the most knots of
     each axis, the ends' among them. A surface without a jump that leaves s or less is the smoothest of all: the answer."""
     var kx = fit.kx
     var ky = fit.ky
-    var made = Surface(tx^, ty^)
+    var made = Surface[DEVICE](tx^, ty^)
     var acc = close_to(s)
     var begun_x = made.tx.copy()
     var begun_y = made.ty.copy()
@@ -481,6 +513,7 @@ def smooth_surface[DEVICE: Bool](mut fit: SurfaceFit[DEVICE], var tx: List[Float
         plain_y.extend(List[Float64](length=ky + 1, fill=begun_y[len(begun_y) - 1]))
         var plain = _without_jumps(fit, plain_x^, plain_y^)
         if plain.flag == 0 and plain.fp - s < acc:
+            plain.c = fit.coefficients()
             return plain^
     for _ in range(most_tx + most_ty + 1):  # the rounds: each but the last adds a knot
         fit.lay(made.tx, made.ty, False)
@@ -518,6 +551,7 @@ def smooth_surface[DEVICE: Bool](mut fit: SurfaceFit[DEVICE], var tx: List[Float
     if fit.ball.on:
         var plain = _without_jumps(fit, begun_x^, begun_y^)
         if plain.flag == 0 and plain.fp - s < acc:
+            plain.c = fit.coefficients()
             return plain^
     fit.lay(made.tx, made.ty, True)
     var search = WeightSearch()
@@ -535,25 +569,22 @@ def smooth_surface[DEVICE: Bool](mut fit: SurfaceFit[DEVICE], var tx: List[Float
 
 
 def least_surface[DEVICE: Bool](var points: Points, var ball: Ball, var tx: List[Float64], var ty: List[Float64], kx: Int,
-                                ky: Int, eps: Float64) raises -> Surface:
+                                ky: Int, eps: Float64) raises -> Surface[DEVICE]:
     """The least-squares surface on given knots. The equations are a band of the outer degree times the inner coefficients:
     the axis with fewer of them is the inner one."""
     var nx = len(tx) - kx - 1
     var ny = len(ty) - ky - 1
-    var made = Surface(tx^, ty^)
+    var made = Surface[DEVICE](tx^, ty^)
     if ny > nx and not ball.on:
-        var turned = Points(points.y.copy(), points.x.copy(), points.z.copy(), points.w.copy())
-        var other = SurfaceFit[DEVICE](turned^, ball^, ky, kx, eps)
+        swap(points.x, points.y)
+        var other = SurfaceFit[DEVICE](points^, ball^, ky, kx, eps)
         other.lay(made.ty, made.tx, False)
         if not other.solve(0.0):
             made.flag = -1
             return made^
         made.fp = other.spread().fp
-        var c = other.coefficients()
-        made.c = List[Float64](length=nx * ny, fill=0.0)
-        for i in range(nx):  # PACK: the axes as they were given
-            for j in range(ny):
-                made.c[i * ny + j] = c[j * nx + i]
+        made.c = other.coefficients()
+        made.c.turn(ny, nx)  # the axes as they were given
         return made^
     var fit = SurfaceFit[DEVICE](points^, ball^, kx, ky, eps)
     fit.lay(made.tx, made.ty, False)
@@ -583,7 +614,7 @@ struct GridFit[DEVICE: Bool](Movable):
     var scale_x: Float64
     var scale_y: Float64
 
-    def __init__(out self, x: List[Float64], y: List[Float64], z: List[Float64], kx: Int, ky: Int) raises:
+    def __init__(out self, x: List[Float64], y: List[Float64], z: InterpArray, kx: Int, ky: Int) raises:
         var mx = len(x)
         var my = len(y)
         self.over = LeastSquares(mx, kx, 1, my, mx)
@@ -600,7 +631,7 @@ struct GridFit[DEVICE: Bool](Movable):
         self.scale_y = 0.0
         self.run = InterpRun[Self.DEVICE](self.fold_at + 2 * (mx + my) + 2 * mx * my // IP_RUN + 2)
         self.run.put(self.over.x_at, x.copy())
-        self.run.put(self.z_at, z.copy())
+        self.run.load(self.z_at, z.address, mx * my, z.lent)
         self.run.put(self.over.w_at, List[Float64](length=mx, fill=1.0))
         self.run.put(self.across.x_at, y.copy())
         self.run.put(self.across.w_at, List[Float64](length=my, fill=1.0))
@@ -689,12 +720,12 @@ def _axis_grown(t: List[Float64], x: List[Float64], k: Int, misses: List[Float64
     return made^
 
 
-def smooth_grid[DEVICE: Bool](x: List[Float64], y: List[Float64], z: List[Float64], kx: Int, ky: Int, s: Float64,
-                              var tx: List[Float64], var ty: List[Float64], most: Int) raises -> Surface:
+def smooth_grid[DEVICE: Bool](x: List[Float64], y: List[Float64], z: InterpArray, kx: Int, ky: Int, s: Float64,
+                              var tx: List[Float64], var ty: List[Float64], most: Int) raises -> Surface[DEVICE]:
     """The smoothing surface of a grid's data for s > 0, begun with the knots of one polynomial; `most` the halvings of the weight's
     interval."""
     var fit = GridFit[DEVICE](x, y, z, kx, ky)
-    var made = Surface(tx^, ty^)
+    var made = Surface[DEVICE](tx^, ty^)
     var acc = close_to(s)
     var most_tx = len(x) + kx + 1
     var most_ty = len(y) + ky + 1
@@ -761,5 +792,8 @@ def smooth_grid[DEVICE: Bool](x: List[Float64], y: List[Float64], z: List[Float6
         made.flag = -1
         return made^
     made.fp = _all(fit.sums(True))
-    made.c = fit.run.values(fit.c_at, fit.nx * fit.ny)
+    fit.run.finish()
+    var run = InterpRun[DEVICE](1)  # (the fit is done: its words go along with the answer)
+    swap(run, fit.run)
+    made.c = Held[DEVICE](run^, fit.c_at, fit.nx * fit.ny)
     return made^

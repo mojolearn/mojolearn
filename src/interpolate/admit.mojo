@@ -351,6 +351,17 @@ struct Held[DEVICE: Bool](Movable):
         self.run[0] = turned^
         self.at = self.count
 
+    def lay(self, mut run: InterpRun[Self.DEVICE], at: Int) raises:
+        """The numbers to the words of another run from `at` on; this value is named (`keep`) after that run's wait."""
+        if len(self.run) == 0:
+            run.put(at, self.words.copy())
+        else:
+            run.load(at, self.run[0].address(self.at), self.count, Self.DEVICE)
+
+    def keep(self):
+        """Named after the wait of the last run that reads the numbers."""
+        pass
+
     def numbers(mut self) raises -> List[Float64]:
         """The numbers on the host, for a next step that is made there. Waits."""
         if len(self.run) == 0:

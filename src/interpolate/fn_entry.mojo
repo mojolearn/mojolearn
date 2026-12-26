@@ -197,7 +197,7 @@ def _curves_and_surfaces[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr,
     if operation == 75:
         return fn_surface_knots(a, q)
     if operation == 76:
-        return fn_surface_coeffs(a, q)
+        return fn_surface_coeffs[DEVICE](a, q)
     if operation == 77:
         return fn_smooth_sphere[DEVICE](a, q, f)
     if operation == 78:
