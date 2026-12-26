@@ -201,11 +201,15 @@ def member_host_adopt_fitted(plan: MemberPlan, state: Int, mut record: MemberSch
     if frozen:
         record.role = src[].record.role
     var select = record.name == "SelectFromModel"
+    var fitted = True
     for k in range(len(words)):  # small-loop(the adopted estimators)
-        if not member_state_find_held(Int(words[k]))[].record.fitted:
-            if select:
-                record.call_refusal = String(META_SELECT_UNFITTED)
-            return False
+        fitted = fitted and member_state_find_held(Int(words[k]))[].record.fitted
+    if not fitted and (frozen or select):
+        if select:
+            record.call_refusal = String(META_SELECT_UNFITTED)
+        return False
+    # (lane w931a: a form that is only handed the estimators is handed an unfitted one too: it adopts nothing and keeps
+    # scikit-learn's words, with that estimator's class, for its fit)
     var adopt = MemberCall(plan.route, state)
     adopt.block = META_BLOCK_ADOPT
     adopt.x = MemberMatrix(Int(words.unsafe_ptr()), 1, len(words), MEMBER_I64)
@@ -219,7 +223,7 @@ def member_host_adopt_fitted(plan: MemberPlan, state: Int, mut record: MemberSch
         return False
     _ = len(words)  # read by the import through its address
     if not frozen and not select:
-        return True
+        return fitted
     if select:
         record.labels = src[].record.labels.copy()
         record.fitted_shape = src[].record.fitted_shape.copy()

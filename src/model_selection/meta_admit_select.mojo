@@ -102,8 +102,9 @@ from ensemble.ensemble_member import meta_plan_release  # lane w35-core: THE IMP
 # lane w550-a2: SelectFromModel, RFECV and SequentialFeatureSelector on the RFE kind (their tail words, the rule words)
 from ensemble.ensemble_member import META_SFS_AUTO, META_SFS_COUNT, META_SFS_FRACTION
 from x_prep.rfe_fit_words import RFE_MODE_RFE, RFE_MODE_FROM_MODEL, RFE_MODE_CV, RFE_MODE_SEQUENTIAL
-from x_prep.rfe_fit_words import SELECT_THRESHOLD_NUMBER, SELECT_THRESHOLD_MEAN, SELECT_THRESHOLD_MEDIAN
-from x_prep.rfe_fit_words import SELECT_THRESHOLD_FITTED_L1  # lane w550-a2a: ElasticNetCV's fitted l1_ratio_
+from core.select_model_rule import SELECT_THRESHOLD_NUMBER, SELECT_THRESHOLD_MEAN, SELECT_THRESHOLD_MEDIAN
+from core.select_model_rule import SELECT_THRESHOLD_FITTED_L1  # lane w550-a2a: ElasticNetCV's fitted l1_ratio_
+from core.meta_words import META_FROZEN, META_RFE_RENEW_SEARCH, META_RFE_RENEW_CARRIER, META_RFE_PREFIT_FIT  # lane w931a
 from core.member_schema_text import schema_parse_float
 # lane w550-a2a: RFECV's construction carrier (lane w696: the search kind's construction admission,
 # `_construction_carrier`; lane w696a: from its leaf, model_selection/meta_admit_search_make.mojo, never from
@@ -288,6 +289,9 @@ def _hop(kind: Int, name: String, mut field: String) -> Int:
     if (kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR) and name == "final_estimator_":
         field = String("final_estimator")
         return -1
+    if kind == META_FROZEN and name == "estimator":  # lane w931a: a FrozenEstimator has its estimator's attributes
+        field = String("estimator")
+        return 0
     return -2
 
 
@@ -326,7 +330,8 @@ def _dotted(clone: MetaNested, getter: String) raises -> _Path:
         raise Error(leaf_why)
     var path = _Path()
     var mask = leaf.mask
-    if (leaf.family == MEMBER_FAMILY_TREE or leaf.family == MEMBER_FAMILY_FOREST) and leaf_name == "feature_importances_":
+    if (leaf.family == MEMBER_FAMILY_TREE or leaf.family == MEMBER_FAMILY_FOREST) and (
+            leaf_name == "feature_importances_" or leaf_name == "auto"):
         # the leaf computes its importances when its importance word asks (core/forest_member_run.mojo
         # `_capabilities`: MEMBER_CAN_IMPORTANCES with the word); the Python door asks the mask with the word set
         mask |= MEMBER_CAN_IMPORTANCES
@@ -391,6 +396,10 @@ def _rfe_meta(clone: MetaNested, getter: String) raises -> _RfeBase:
     var path = _Path()
     if dotted:
         path = _dotted(clone, getter)
+    elif clone.plan.family == MEMBER_FAMILY_ENSEMBLE and clone.plan.kind == META_FROZEN:
+        # lane w931a: a FrozenEstimator's attributes are its estimator's (scikit-learn's `__getattr__`), 'auto' too
+        path = _dotted(clone, "estimator." + getter)
+        dotted = True
     var words = ("TypeError: mojolearn: RFE requires an estimator whose native member fits and exports its fitted "
                  + "state; " + clone.name + " has none")
     var mask = clone.mask
@@ -800,12 +809,16 @@ def _admit_rfe_with(var clone: MetaNested, getter: String, var door: String, var
     ensemble/meta_admit_named.mojo `meta_rfe_renew`); SequentialFeatureSelector reads no importances (its estimator is
     not admitted for them)."""
     var mode = Int(tail[0]) if len(tail) > 0 else RFE_MODE_RFE
-    var search = clone.plan.family == MEMBER_FAMILY_ENSEMBLE and (clone.plan.kind == META_SEARCH_CLASSIFIER
-                                                                   or clone.plan.kind == META_SEARCH_REGRESSOR)
+    # what each fit admits again (core/meta_words.mojo META_RFE_RENEW_SEARCH ..): once here, read by `meta_rfe_renew`
+    var renews = 0.0
+    if clone.plan.family == MEMBER_FAMILY_ENSEMBLE and (clone.plan.kind == META_SEARCH_CLASSIFIER
+                                                        or clone.plan.kind == META_SEARCH_REGRESSOR):
+        renews = META_RFE_RENEW_SEARCH
     if mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL:
-        search = True
-    if mode == RFE_MODE_FROM_MODEL and tail[len(tail) - 1] != 0.0:
-        search = True  # lane w931: prefit=True: its fits take the adopted estimator's classes (`meta_rfe_renew`)
+        renews = META_RFE_RENEW_CARRIER
+    var prefit = mode == RFE_MODE_FROM_MODEL and tail[len(tail) - 1] != 0.0
+    if prefit:
+        renews = META_RFE_PREFIT_FIT  # lane w931: its fits take the adopted estimator's classes (`meta_rfe_renew`)
     var base = _RfeBase()
     base.classifier = clone.classifier()
     try:
@@ -821,6 +834,11 @@ def _admit_rfe_with(var clone: MetaNested, getter: String, var door: String, var
         if door_at == 0:
             door = String(error)
             door_at = META_RFE_DOOR_STEP
+    if prefit and base.refusal == String(RFE_NO_IMPORTANCES):
+        # lane w931a: scikit-learn's words of the mask's read (feature_selection/_base.py `_get_feature_importances`)
+        base.refusal = ("ValueError: when `importance_getter=='auto'`, the underlying estimator " + clone.name
+                        + " should have `coef_` or `feature_importances_` attribute. Either pass a fitted estimator to "
+                        + "feature selector or call fit before calling transform.")
     var weights = _rfe_weights_words(clone, clone.mask)
     var entries = meta_route_entries()
     var run = entries.prep
@@ -836,7 +854,7 @@ def _admit_rfe_with(var clone: MetaNested, getter: String, var door: String, var
     for i in range(len(carriers)):  # small-loop(the selector's cross-validation carrier: base plan 1)
         nested.append(carriers[i].copy())
     # the plan store entry adopts the clone's own clones (a nested META's); on a raise everything is released
-    var plan = meta_admit_plan(kind, 1.0 if search else 0.0, 0, 0, False, nested, List[Float64](), List[Int](), words^,
+    var plan = meta_admit_plan(kind, renews, 0, 0, False, nested, List[Float64](), List[Int](), words^,
                                List[List[Int32]](), List[List[Int32]]())
     try:
         meta_plan_rfe(meta_admit_handle(plan), run, base.refusal.copy(), base.hops.copy())

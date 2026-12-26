@@ -2687,6 +2687,14 @@ checks/native_tests/core_state_check.mojo	core/sabotage/w784_clone_shares_above.
 # the written one twice (both columns): Sum's k2 keeps the old length scale in the words a fit reads.
 # test_a_clone_leaves_the_shared_kernel_whole FAILS; member case w784_a_clone_leaves_the_shared_kernel_whole too (0.7418659)
 checks/native_tests/core_state_check.mojo	core/sabotage/w784_second_operand_stale.patch
+# faults-w931a-frozen-clone-unfitted: core/member_state_ops.mojo _clone_of makes the clone of a FrozenEstimator from its
+# settings (both columns), without its fit. test_a_clone_keeps_a_frozen_fit FAILS; member case
+# w931a_frozen_clone_keeps_the_fit too (refused as not fitted)
+checks/native_tests/core_state_check.mojo	core/sabotage/w931a_frozen_clone_unfitted.patch
+# faults-w931a-held-frozen-unfitted: core/member_state_ops.mojo _renewing_clone copies the FrozenEstimator below a clone
+# without its fit (both columns). test_a_clone_keeps_a_frozen_fit FAILS; member case
+# w931a_clone_of_a_voting_over_a_frozen too (its fit is refused)
+checks/native_tests/core_state_check.mojo	core/sabotage/w931a_held_frozen_unfitted.patch
 # faults-w784-fitted-copy-names-source: core/member_state_ops.mojo _written_copy leaves a fitted copy its source's nested states
 # (both columns). test_a_fitted_copy_owns_its_kernel FAILS
 checks/native_tests/core_state_check.mojo	core/sabotage/w784_fitted_copy_names_source.patch

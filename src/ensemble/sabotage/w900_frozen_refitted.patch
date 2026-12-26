@@ -1,17 +1,17 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -10397,5 +10397,13 @@
-     nothing either)."""
-     if slot[].kind == META_FROZEN:
-         _fit_frozen(slot)  # lane w550-a7: FrozenEstimator.fit changes nothing (no state is released or fitted)
-+        # SABOTAGE w900-frozen-refitted: the frozen estimator is fitted again on the rows given (host driver of both columns): the line -x for 2 x + 1
-+        var plan = slot[].plans[0].copy()
-+        var inner = member_call_of(plan, slot[].states[0])
-+        inner.x = _handed_x(call)
-+        inner.y = call[].y
-+        inner.weights = call[].weights
-+        member_call_options(plan, inner)
-+        _ = member_call(plan.member, MEMBER_OP_FIT, inner)
-         return
-     if call[].value != 0.0:
+@@ -11256,5 +11256,13 @@
+     if slot[].adopts != META_ADOPTS_NONE:  # (lane w931a: in the place of the FrozenEstimator compare)
+         if slot[].adopts == META_ADOPTS_FROZEN:
+             _fit_frozen(slot, call)  # lane w550-a7: FrozenEstimator.fit changes nothing (no state is released or fitted)
++            # SABOTAGE w900-frozen-refitted: the frozen estimator is fitted again on the rows given (host driver of both columns): the line -x for 2 x + 1
++            var plan = slot[].plans[0].copy()
++            var inner = member_call_of(plan, slot[].states[0])
++            inner.x = _handed_x(call)
++            inner.y = call[].y
++            inner.weights = call[].weights
++            member_call_options(plan, inner)
++            _ = member_call(plan.member, MEMBER_OP_FIT, inner)
+         elif slot[].adopts == META_ADOPTS_TUNED:
+             _fit_begun[False](slot, call)  # (`_fit_tuned` reads its cv word, as for every cv)

@@ -49,6 +49,7 @@ from core.member_state_ops import (
     member_state_new_named, member_state_free, member_state_nested_of, member_state_fit, member_state_clone,
 )
 from core.member_state_table import member_state_find, member_state_mint
+from core.member_state_entry import member_state_find_held
 from core.member_host_door import MemberNamed
 from core.member_host_params import member_host_class
 from core.member_schema_state import MemberSchemaRecord
@@ -1954,6 +1955,49 @@ def test_saved_batch_source_keeps_its_batch() raises:
     finally:
         _drop(back)
         _drop(source)
+
+
+def test_a_clone_keeps_a_frozen_fit() raises:
+    """scikit-learn's clone of a FrozenEstimator is that object, so the clone of a fitted one is fitted, and so is the
+    FrozenEstimator below the clone of a BaggingRegressor over it (the member cases w931a_frozen_clone_keeps_the_fit and
+    w931a_clone_of_a_voting_over_a_frozen predict with them)."""
+    var line = 0
+    var frozen = 0
+    var bag = 0
+    var twin = 0
+    var above = 0
+    var x: List[Float32] = [0.0, 1.0, 2.0]
+    var y: List[Float32] = [1.0, 3.0, 5.0]
+    try:
+        line = member_state_new_named(schema_find(String("LinearRegression")), List[String](), List[SchemaValue]())
+        var entry = member_state_find(line)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 3, 1, MEMBER_F32)
+        fit.y = MemberMatrix(Int(y.unsafe_ptr()), 3, 1, MEMBER_F32)
+        member_state_fit(entry, fit, 0, 3, 1, List[String](), List[SchemaValue]())
+        _ = len(x)
+        _ = len(y)
+        var keys: List[String] = ["estimator"]
+        var given = List[SchemaValue]()
+        given.append(_estimator_of(line))
+        frozen = member_state_new_named(schema_find(String("FrozenEstimator")), keys, given)
+        require(member_state_find(frozen)[].record.fitted, "the FrozenEstimator of a fitted estimator is not fitted")
+        var family = 0
+        twin = member_state_clone(member_state_find(frozen), family)
+        require(member_state_find(twin)[].record.fitted, "the clone of a FrozenEstimator lost its fit")
+        var over = List[SchemaValue]()
+        over.append(_estimator_of(frozen))
+        bag = member_state_new_named(schema_find(String("BaggingRegressor")), keys, over)
+        above = member_state_clone(member_state_find(bag), family)
+        var below = Int(_value_of(above, String("estimator")).handles[0])
+        require(below != frozen, "the clone names the cloned state's FrozenEstimator")
+        require(member_state_find_held(below)[].record.fitted, "the FrozenEstimator below a clone lost its fit")
+    finally:
+        _drop(above)
+        _drop(twin)
+        _drop(bag)
+        _drop(frozen)
+        _drop(line)
 
 
 def test_a_waiting_state_keeps_one_stream() raises:

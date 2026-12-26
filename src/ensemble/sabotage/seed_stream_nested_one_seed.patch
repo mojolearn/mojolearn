@@ -9,4 +9,4 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 +    _ = words^  # SABOTAGE seed-stream-nested-one-seed (every column): the seeds are drawn, and every nested fit keeps the one seed its plan was packed with
 
 
- def _fit_gathered(slot: _SlotPtr, call: _CallPtr) raises:
+ def _fit_gathered[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:

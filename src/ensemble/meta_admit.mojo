@@ -86,7 +86,10 @@ PREFIT (spec 3.3 `fitted: prefit`; lane w931, was CONTRACT DEVIATION p3-e0 "not 
 estimator by its SETTINGS, always; the fit of an estimator handed in fitted (cv='prefit', SelectFromModel(prefit=True),
 FrozenEstimator) is not a plan's. The state made on the plan ADOPTS it: core/member_host_params.mojo
 `member_host_adopts` / `member_host_adopt_fitted` hand each fitted state's handle to the member (IMPORT
-core/meta_words.mojo META_BLOCK_ADOPT), which copies it once (ensemble/ensemble_member.mojo THE ADOPTED ESTIMATORS).
+core/meta_words.mojo META_BLOCK_ADOPT), which copies it once (ensemble/ensemble_member.mojo THE ADOPTED ESTIMATORS). Such
+a state NESTED in another meta-estimator (lane w931a) hands its fitted estimators to the nested clone's plan store entry
+where scikit-learn's carrier keeps them (`meta_nested_of_state` keep; `meta_plan_give`), and every state made from that
+entry adopts them there.
 
 SECOND BINARY: this file is compiled only into the C library (it reads the C state table); it holds no state of its
 own (the plan store is core/ensemble_member.mojo's, shared by name with a Python image: one lock).
@@ -133,6 +136,11 @@ from core.native_resolve import native_resolve_word
 from core.native_unit_os_threads_run import native_unit_cores
 from ensemble.ensemble_member import meta_plan_mint_with, meta_plan_clone, meta_plan_adopt, meta_plan_release
 from ensemble.ensemble_member import meta_plan_lend  # lane nested-meta P3 a3: the nested lent array words
+# lane w931a: THE GIVEN ESTIMATORS (a FrozenEstimator's, a prefit form's) of a plan store entry
+from ensemble.ensemble_member import (
+    META_ADOPTS_NONE, meta_plan_form, meta_plan_adopts, meta_form_given, meta_plan_give,
+)
+from core.meta_words import META_FROZEN, META_RFE_PREFIT_FIT
 from ensemble.ensemble_member import meta_plan_sources  # lane w22-meta: THE NESTED SEARCH RENEW's search handles
 # lane meta-cross (wave 6): THE NESTED META OF THE OTHER LIBRARY
 from ensemble.ensemble_member import meta_plan_adopt_foreign
@@ -185,8 +193,8 @@ def _family_union(mut plan: MemberPlan) raises:
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
 
 
-def _own_meta_clone(mut nested: MetaNested) raises:
-    """THE OWNED CLONES: a nested META's plan store entry (and every entry it names) deep-copied for this META
+def _own_meta_clone(mut nested: MetaNested, keep: Bool = False) raises:
+    """THE OWNED CLONES (`keep`: `meta_nested_of_state`): a nested META's plan store entry (and every entry it names) deep-copied for this META
     (core/ensemble_member.mojo `meta_plan_clone`); the nested plan names the copy, which `nested.owned` holds until
     the META's entry adopts it. An IterativeImputer plan (24+ words) is tested BEFORE the six-word check (was after it:
     every IterativeImputer plan, e.g. each candidate of a GridSearchCV over an IterativeImputer base, was refused "a meta
@@ -206,7 +214,7 @@ def _own_meta_clone(mut nested: MetaNested) raises:
     if len(nested.plan.params) != META_PARAM_COUNT:
         raise Error("member ABI: a meta member takes six parameters (kind, plan, soft or passthrough, folds, "
             + "worker bound, reserved)")
-    var copy = meta_plan_clone(Int(nested.plan.params[1]))
+    var copy = meta_plan_clone(Int(nested.plan.params[1]), keep)
     nested.plan.params[1] = Float64(copy)
     nested.owned.append(copy)
 
@@ -224,8 +232,8 @@ def meta_nested_of_plan(var plan: MemberPlan) raises -> MetaNested:
 
 
 def meta_nested_of_handle(handle: Int, served_fit_words: Int = 0, search_ok: Bool = False,
-                          carrier_ok: Bool = False) raises -> MetaNested:
-    """The clone of the nested C state `handle` (module note). 0 is refused (None is the schema's NONE, read by the
+                          carrier_ok: Bool = False, keep: Bool = False) raises -> MetaNested:
+    """The clone of the nested C state `handle` (module note; `keep`: `meta_nested_of_state`). 0 is refused (None is the schema's NONE, read by the
     caller); a stale or made-up handle in the state table's words. `served_fit_words`: the fit option words the
     calling kind turns into its own words (bit k: option word k; `_options_refused`). `search_ok`: the calling kind
     admits a nested search again at each of its fits (RFE: `meta_rfe_renew`; lane w22-meta: every ensemble carrier,
@@ -242,7 +250,8 @@ def meta_nested_of_handle(handle: Int, served_fit_words: Int = 0, search_ok: Boo
     # the renew itself reads it (`member_state_find_held`). A freed handle no state holds is refused as before. A live
     # handle pays nothing more (the held lookup runs only after the live one refused); once per nested estimator per
     # construction
-    var nested = meta_nested_of_state(member_state_find_held(handle), served_fit_words, handle, search_ok, carrier_ok)
+    var nested = meta_nested_of_state(member_state_find_held(handle), served_fit_words, handle, search_ok, carrier_ok,
+                                      keep)
     nested.source = handle  # lane w22-meta: a nested search is admitted again from this state at the carrier's fit
     return nested^
 
@@ -478,8 +487,11 @@ def _nested_log_proba(mut nested: MetaNested) raises:
 
 
 def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handle: Int = 0,
-                         search_ok: Bool = False, carrier_ok: Bool = False) raises -> MetaNested:
-    """The clone of the nested C state `entry` holds (module note): this library's route of its family and kind, its
+                         search_ok: Bool = False, carrier_ok: Bool = False, keep: Bool = False) raises -> MetaNested:
+    """`keep` (lane w931a): the calling kind fits the nested estimator itself, not a clone of it, in scikit-learn (a
+    Pipeline's steps, a FeatureUnion's entries), so a prefit form (SelectFromModel(prefit=True), cv='prefit') keeps the
+    fitted estimators it was given; any other carrier clones it, and a clone is unfitted there too, but a
+    FrozenEstimator's. The clone of the nested C state `entry` holds (module note): this library's route of its family and kind, its
     construction words, its record's kind-exact mask, class name and named values; a nested META's plan store entry
     deep-copied (`owned`); a leaf's fit option words and flags carried on its plan (`meta_nested_carry`). Refusals
     in words: another library's state, a state not made by name, a nested META's option words, call-stage option
@@ -527,16 +539,10 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     # it); and any carrier under a kind that renews nothing per fit (a search, whose candidates are re-made from its
     # base's settings each fit; an RFE; the causal learners): each would fit the nested search's last candidates
     var carrier = family == MEMBER_FAMILY_ENSEMBLE and meta_carrier_renews(entry[].plan)
-    if family == MEMBER_FAMILY_ENSEMBLE and (meta_rfe_renews(entry[].plan) or (carrier and (
-            not carrier_ok or Int(entry[].plan.params[0]) == META_MULTI_CLASSIFIER))):
-        for k in range(len(entry[].record.keys)):  # small-loop(on this refusal only: the state's named values)
-            if entry[].record.name == "SelectFromModel" and entry[].record.keys[k] == "prefit" and _truthy(
-                    entry[].record.values[k]):
-                # lane w931: a nested estimator is cloned by its settings, which hold no fit (scikit-learn's clone of
-                # such a selector is refused at its fit for the same reason)
-                raise Error("NotImplementedError: mojolearn core C API: a SelectFromModel with prefit=True is not taken "
-                    + "as a nested estimator: a nested estimator is made from its settings, without the fitted "
-                    + "estimator it was given; transform X with it first, or use prefit=False")
+    # (lane w931a: a SelectFromModel(prefit=True) renews nothing, its fit fits nothing: it nests like any selector)
+    var renews = (family == MEMBER_FAMILY_ENSEMBLE and meta_rfe_renews(entry[].plan)
+                  and entry[].plan.params[2] != META_RFE_PREFIT_FIT)
+    if renews or (carrier and (not carrier_ok or Int(entry[].plan.params[0]) == META_MULTI_CLASSIFIER)):
         raise Error("NotImplementedError: mojolearn core C API: a meta-estimator over a search is not taken as a "
             + "nested estimator here (its search is admitted again only at its own fit, or by a Voting, Stacking, "
             + "OneVsRest, CalibratedClassifierCV, MultiOutput, Bagging or AdaBoost carrier over it; an RFE or a "
@@ -621,7 +627,18 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
         # an EMPTY array given is lent too, as 0 rows: the test is the parts)
         meta_nested_lend(nested, entry[].record.aux.copy(), entry[].record.aux_parts, entry[].record.role,
                          entry[].record.aux_eval_x)
-    _own_meta_clone(nested)
+    _own_meta_clone(nested, keep)
+    if family == MEMBER_FAMILY_ENSEMBLE:
+        # lane w931a (THE GIVEN ESTIMATORS): a FrozenEstimator's fitted estimator goes with every clone of it; a prefit
+        # form's with `keep` only. One word read for any other nested meta-estimator
+        try:
+            meta_plan_give(Int(nested.plan.params[1]), entry[].state, entry[].record.labels, keep)
+        except error:
+            meta_nested_release(nested)
+            raise error^
+        if keep and (Int(nested.plan.params[0]) == META_FROZEN or (
+                meta_rfe_renews(nested.plan) and nested.plan.params[2] == META_RFE_PREFIT_FIT)):
+            nested.mask |= MEMBER_IGNORES_Y  # its fit changes nothing and reads no y (scikit-learn's `fit(X, y=None)`)
     return nested^
 
 
@@ -879,11 +896,15 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
             specs.append(u)
             specs.append(nested[u].cv_word)
             specs.append(nested[u].cv_spec)
+    # lane w931a (THE GIVEN ESTIMATORS): which of them this plan's states use as they were fitted, decided once here
+    var form = meta_plan_form(kind, words, plans)
     var handle = 0
     var foreign_adopted = False
     var specs_adopted = False
     try:
         handle = meta_plan_mint_with(plans^, weights^, stack_kinds^, masks^, words^, fold_train^, fold_test^)
+        if form != META_ADOPTS_NONE:
+            meta_plan_adopts(handle, form)
         if len(specs) > 0:
             # adopted first, as the foreign clones: a raise below releases the entry, which releases them
             meta_plan_specs(handle, specs)
@@ -906,8 +927,9 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
                     and len(nested[u].plan.params) >= 1
                     and (Int(nested[u].plan.params[0]) == META_SEARCH_CLASSIFIER
                          or Int(nested[u].plan.params[0]) == META_SEARCH_REGRESSOR)):
-                src = nested[u].source
-                any_search = True
+                if not meta_form_given(form, u, len(nested)):  # (one used as it was fitted is admitted at no fit)
+                    src = nested[u].source
+                    any_search = True
             sources.append(src)
         if any_search:
             meta_plan_sources(handle, sources^)

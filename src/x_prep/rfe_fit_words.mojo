@@ -14,7 +14,7 @@ from x_prep.prep_classify_prog_run import ClsRunPlan
 #:   RFE_MODE_RFE         RFE: the elimination rounds, then the final fit (`rfe_fit_run`)
 #:   RFE_MODE_FROM_MODEL  SelectFromModel: no elimination round; the estimator's one fit on every column is the final
 #:                        estimator (estimator_), its importances (the round's export, `rfe_member_importances`) normed
-#:                        and cut by x_prep/select_rule.mojo (`RfeFitPlan.threshold_*`, `norm_order`, `max_features`)
+#:                        and cut by core/select_model_rule.mojo (`RfeFitPlan.threshold_*`, `norm_order`, `max_features`)
 #:   RFE_MODE_CV          RFECV: per fold, the elimination rounds on the fold's training rows, each round's fitted state
 #:                        scored on the fold's test rows by the search kind's scorer the moment it is fitted
 #:                        (`RfeFitPlan.step_score_at`, scikit-learn's `step_score`) and freed as RFE frees it; then the
@@ -25,15 +25,7 @@ comptime RFE_MODE_RFE = 0
 comptime RFE_MODE_FROM_MODEL = 1
 comptime RFE_MODE_CV = 2
 comptime RFE_MODE_SEQUENTIAL = 3
-#: SelectFromModel's threshold kinds (`RfeFitPlan.threshold_kind`; words, here so the admission names them without the
-#: rule's module, x_prep/select_rule.mojo, which imports them back): a number, or scale times the mean / the median
-comptime SELECT_THRESHOLD_NUMBER = 0
-comptime SELECT_THRESHOLD_MEAN = 1
-comptime SELECT_THRESHOLD_MEDIAN = 2
-#: threshold None over an ElasticNetCV (lane w550-a2a; scikit-learn's `_calculate_threshold`, read on the FITTED
-#: estimator in `_get_support_mask`): 1e-5 when the fitted l1_ratio_ isclose 1 (numpy's rtol 1e-5, atol 1e-8), else
-#: the mean; decided after the fit from the estimator's SCALARS block word 2 (core/schema/xlinear.json l1_ratio_)
-comptime SELECT_THRESHOLD_FITTED_L1 = 3
+# (SelectFromModel's threshold kinds, SELECT_THRESHOLD_*, are the rule's: core/select_model_rule.mojo)
 #: RFECV's step score (lane w550-a2a; scikit-learn's `RFE._fit(..., step_score)`): called by each elimination round
 #: right after its fit, with (the caller's context word, the address of the MemberPlan the round fitted, the round's
 #: fitted state, the address of its column ids as int32 words, their count); answers the round's score. A FILE-SCOPE

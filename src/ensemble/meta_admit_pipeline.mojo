@@ -52,6 +52,11 @@ from core.meta_words import META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_
 from core.meta_words import META_PARAM_RENEW_NESTED_NAMES, meta_columns_renews
 from ensemble.meta_admit import meta_admit_encode
 from ensemble.ensemble_member import meta_state_label_values
+# lane w931a: a FrozenEstimator as the last step
+from core.meta_words import META_FROZEN, META_PARAM_RENEW_FROZEN, META_PARAM_RENEW_FROZEN_Y, meta_admit_handle
+from ensemble.ensemble_member import meta_plan_given_labels
+from ensemble.meta_admit_vote import meta_same_classes
+
 
 def meta_admit_pipeline_serves(e: SchemaEstimator) -> Bool:
     """Whether this admission serves schema estimator `e`: Pipeline (family ENSEMBLE, kinds 17 / 18). Two compares."""
@@ -120,7 +125,9 @@ def meta_admit_pipeline(e: SchemaEstimator, keys: List[String], values: List[Sch
         if h == SCHEMA_HANDLE_DROP or h == SCHEMA_HANDLE_PASSTHROUGH:
             words.append(Float64(PIPE_PASSTHROUGH))  # None and 'passthrough' alike (scikit-learn's `_iter`)
             continue
-        _clone(h, made)
+        # keep (lane w931a): scikit-learn's Pipeline fits its steps, not clones of them (no `memory`), so a
+        # SelectFromModel(prefit=True) step and a cv='prefit' one use the fitted estimators they were given
+        _clone(h, made, True)
         words.append(Float64(len(made) - 1))
     # the final step's class decides the kind (Pipeline._estimator_type is its last step's)
     var final_at = Int(words[count])  # the last step's word
@@ -147,6 +154,14 @@ def meta_admit_pipeline(e: SchemaEstimator, keys: List[String], values: List[Sch
         for u in range(len(made)):  # small-loop(the fitted steps)
             if (made[u].mask & MEMBER_IGNORES_Y) == 0 and (made[u].mask & MEMBER_CAN_CLASSIFIER) == 0:
                 marks |= META_PARAM_RENEW_LABELS
+        if (final_at >= 0 and made[final_at].plan.family == MEMBER_FAMILY_ENSEMBLE
+                and len(made[final_at].plan.params) == META_PARAM_COUNT
+                and Int(made[final_at].plan.params[0]) == META_FROZEN):
+            # lane w931a: the last step is a FrozenEstimator: its classes are its estimator's (`meta_pipe_renew`)
+            marks |= META_PARAM_RENEW_FROZEN
+            for u in range(len(made)):  # small-loop(the fitted steps)
+                if u != final_at and (made[u].mask & MEMBER_IGNORES_Y) == 0:
+                    marks |= META_PARAM_RENEW_FROZEN_Y
     # a ColumnTransformer by name as the FIRST fitted step reads the pipeline's own X: its columns are resolved from the
     # pipeline fit's feature names (ensemble/meta_admit_union.mojo `meta_nested_columns_renew`)
     for s in range(count):  # small-loop(the steps: the first fitted one)
@@ -165,7 +180,32 @@ def meta_admit_pipeline(e: SchemaEstimator, keys: List[String], values: List[Sch
     return plan^
 
 
-def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int) raises -> MetaAdmitFit:
+def _pipe_frozen_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, others: Bool,
+                       mut fit: MetaAdmitFit) raises -> Bool:
+    """A classifier Pipeline whose last step is a FrozenEstimator (lane w931a): `fit` leaves that classifier as it is, so
+    the pipeline answers ITS classes (scikit-learn's `Pipeline.classes_` is its last step's). y with the same classes,
+    or class codes: the usual fit (False). Another y, or none, when no other step reads it (`others` False): the
+    classifier's classes are handed out as the fit's, with one code a row in y's place (True). Another y that another
+    step reads: refused in words, as one fit here has one set of classes. Once per such fit."""
+    var known = meta_plan_given_labels(meta_admit_handle(entry[].plan))
+    if len(known) == 0 or (y.given() and classes != MEMBER_CLASSES_LABELS):
+        return False
+    if y.given():
+        var own = MetaAdmitFit()
+        meta_admit_encode(y, entry[].record.name, own)
+        if meta_same_classes(known[0], own.labels[0]):
+            return False
+        if others:
+            raise Error("NotImplementedError: mojolearn: a Pipeline whose last step is a FrozenEstimator and one of whose "
+                + "other steps reads y takes the classes the frozen classifier was fitted on")
+    fit.labels.append(known[0].copy())
+    fit.codes = List[Int32](length=max(rows, 1), fill=Int32(0))
+    fit.rows = rows
+    fit.outputs = 1
+    return True
+
+
+def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int) raises -> MetaAdmitFit:
     """THE FIT-TIME ADMISSION OF A CLASSIFIER PIPELINE WITH A STEP THAT READS y AS NUMBERS (lane w28-compose;
     core/meta_words.mojo `meta_pipe_renews`): scikit-learn hands every step the pipeline's y as given, so such a step
     (a transformer reading the target) sees the labels' values. The fit's labels are ENCODED ONCE here (the C owner's
@@ -174,6 +214,12 @@ def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int) raises
     TEXT labels have no numeric value: refused in Python's float() words. Once per fit: one encode, one value per
     class."""
     var fit = MetaAdmitFit()
+    var marks = Int(entry[].plan.params[META_PARAM_KIND_RENEW])
+    if (marks & META_PARAM_RENEW_FROZEN) != 0 and _pipe_frozen_renew(
+            entry, y, classes, rows, (marks & META_PARAM_RENEW_FROZEN_Y) != 0, fit):
+        return fit^
+    if (marks & META_PARAM_RENEW_LABELS) == 0:
+        return fit^  # (no step reads y as numbers: the C owner's fit encodes the labels)
     var values = List[Float32]()
     if classes == MEMBER_CLASSES_LABELS and y.given():
         meta_admit_encode(y, entry[].record.name, fit)

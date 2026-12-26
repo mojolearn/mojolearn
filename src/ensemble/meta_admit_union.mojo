@@ -139,7 +139,7 @@ def meta_admit_union(e: SchemaEstimator, keys: List[String], values: List[Schema
                 # lane w28-compose: columns by name, resolved at each fit from its feature names (`meta_columns_renew`)
                 by_name = True
         if code == -100:
-            _clone(h, made)
+            _clone(h, made, not columns_kind)  # (scikit-learn's FeatureUnion fits its entries, not clones: lane w931a)
             code = len(made) - 1
             if not made[code].has(MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM):
                 var t = made[code].name.copy()

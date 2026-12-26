@@ -70,8 +70,10 @@ from model_selection.meta_admit_select import meta_admit_rfe_over
 # lane w550-a2: THE FIT-TIME ADMISSION OF RFECV AND SEQUENTIALFEATURESELECTOR (`_selector_renew`)
 from model_selection.meta_admit_select import selector_mode, meta_admit_selector_over
 from model_selection.meta_admit_select import selector_carrier_keys  # lane w550-a2a: one body
-from x_prep.rfe_fit_words import RFE_MODE_CV, RFE_MODE_SEQUENTIAL, RFE_MODE_FROM_MODEL
+from x_prep.rfe_fit_words import RFE_MODE_CV
+from core.meta_words import META_RFE_RENEW_SEARCH, META_RFE_RENEW_CARRIER  # lane w931a
 from ensemble.ensemble_member import meta_state_prefit_fit  # lane w931: SelectFromModel(prefit=True)
+from ensemble.ensemble_member import meta_plan_give, meta_plan_given_member  # lane w931a: THE GIVEN ESTIMATORS
 # lane w696: the selectors' fit-time carrier is a META made by name (`_carrier_named`), as meta_admit_search's
 # `_named_lent` makes one
 from core.member_host_params import member_host_named_state
@@ -93,6 +95,7 @@ from ensemble.ensemble_member import (
 )
 from ensemble.meta_admit import meta_admit_encode
 from core.member_labels import MEMBER_CLASSES_LABELS
+from core.member_labels_types import MemberLabels
 from core.member_state_table import MEMBER_STATE_LIBRARY
 
 #: The META classes the kind lanes wired here serve, for the refusal's words (W1 / W2 keep it current).
@@ -162,6 +165,8 @@ def _carrier_marked(var plan: MemberPlan, nested: List[MetaNested]) -> MemberPla
         # lane w24-audit: a nested CARRIER of a search marks this one too (its renew walks down the chain); such a
         # clone was admitted only by a carrier kind (core/meta_admit.mojo `meta_nested_of_state`'s `carrier_ok`)
         if _search_clone(nested[u]) or (not nested[u].settings_only and meta_carrier_renews(nested[u].plan)):
+            if meta_plan_given_member(meta_admit_handle(plan), u):
+                continue  # lane w931a: an estimator used as it was fitted is admitted at no fit
             plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_NESTED
             break
     return plan^
@@ -193,13 +198,13 @@ def meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows:
     if meta_carrier_renews(entry[].plan):
         return meta_carrier_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     if meta_columns_renews(entry[].plan) or meta_pipe_renews(entry[].plan) or meta_nested_names_renews(entry[].plan):
-        return _composition_renew(entry, y, classes)  # lane w28-compose
+        return _composition_renew(entry, y, classes, rows)  # lane w28-compose
     if meta_more_renews(entry[].plan):
         return meta_more_renew(entry, y, classes)  # lane w550-a7: a threshold classifier's labels
     return meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
 
 
-def _composition_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int) raises -> MetaAdmitFit:
+def _composition_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int) raises -> MetaAdmitFit:
     """THE COMPOSITIONS' FIT-TIME ADMISSION (lane w28-compose; their marks in NEW word 3, core/meta_words.mojo
     META_PARAM_KIND_RENEW, so they live beside a nested search's word 5): a ColumnTransformer's own columns by name
     (`meta_columns_renew`), a nested ColumnTransformer by name on the carrier's X (`meta_nested_columns_renew`), a
@@ -210,7 +215,7 @@ def _composition_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int) rai
     if meta_nested_names_renews(entry[].plan):
         meta_nested_columns_renew(entry)
     if meta_pipe_renews(entry[].plan):
-        return meta_pipe_renew(entry, y, classes)
+        return meta_pipe_renew(entry, y, classes, rows)
     return MetaAdmitFit()
 
 
@@ -251,6 +256,13 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
             multi_source = pairs[1]
     var copy = meta_carrier_copy_renewed(meta_admit_handle(entry[].plan), kind, multi, y, classes, rows, cols,
                                          fit_keys, fit_values, record.name, fit, True)
+    try:
+        # lane w931a: a Stacking(cv='prefit') whose final estimator is a search hands its fitted bases to the new state
+        # (they were lost at the swap, and the fit was refused as given unfitted estimators)
+        meta_plan_give(copy, entry[].state, List[MemberLabels](), True)
+    except error:
+        meta_plan_release(copy)
+        raise error^
     var plan = entry[].plan.copy()
     plan.params[1] = Float64(copy)
     meta_renew_state(entry, plan)
@@ -292,7 +304,7 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
     # lane w28-compose: a composition with its own fit-time marks (word 3) that ALSO nests a search (word 5): its own
     # renew on the new state
     if meta_columns_renews(entry[].plan) or meta_pipe_renews(entry[].plan) or meta_nested_names_renews(entry[].plan):
-        var own = _composition_renew(entry, y, classes)
+        var own = _composition_renew(entry, y, classes, rows)
         if len(own.labels) > 0:
             return own^
     return fit^
@@ -315,18 +327,18 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
     for i in range(len(record.keys)):  # small-loop(the RFE's named values)
         if record.keys[i] == "estimator" and record.values[i].kind == SCHEMA_VALUE_ESTIMATOR:
             handle = Int(record.values[i].integer)
-    var mode = selector_mode(e.name)
-    if mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL:
-        return _selector_renew(entry, handle, y, classes, rows, cols, fit_keys, fit_values)
-    if mode == RFE_MODE_FROM_MODEL:
+    var renews = entry[].plan.params[2]  # what this selector's fit admits, said once by its admission (lane w931a)
+    if renews != META_RFE_RENEW_SEARCH:
+        if renews == META_RFE_RENEW_CARRIER:
+            return _selector_renew(entry, handle, y, classes, rows, cols, fit_keys, fit_values)
         # lane w931: SelectFromModel(prefit=True) fits nothing, whatever its estimator is (a search too): the fit takes
         # the adopted estimator's classes
         var adopted = MetaAdmitFit()
-        if meta_state_prefit_fit(entry[].state, rows, adopted):
-            if adopted.encoded() and len(record.labels) > 0:
-                # the record holds them since the adoption, or since its load (whose member state knows codes alone)
-                adopted.labels = record.labels.copy()
-            return adopted^
+        meta_state_prefit_fit(entry[].state, rows, adopted)
+        if adopted.encoded() and len(record.labels) > 0:
+            # the record holds them since the adoption, or since its load (whose member state knows codes alone)
+            adopted.labels = record.labels.copy()
+        return adopted^
     if handle == 0:
         raise Error("RuntimeError: mojolearn core C API: the RFE holds no search estimator to admit at its fit")
     # w7-audit: the RFE HOLDS its search (core/member_state_ops.mojo `member_state_hold_callers`), so a C free of the

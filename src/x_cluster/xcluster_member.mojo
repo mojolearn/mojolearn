@@ -290,8 +290,9 @@ from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EX
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
 from core.member_device_io import (
     MemberHandoffSaved, member_is_handoff, member_handoff_enter, member_handoff_fit, member_handoff_read_view,
-    member_handoff_route, member_word_view,
+    member_handoff_route, member_word_view, member_handoff_finite,
 )
+from core.member_abi import MEMBER_X_UNTESTED
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -3070,6 +3071,12 @@ def _handoff_op(slot: _Slot, call: _Call, operation: Int) raises:
     if operation == MEMBER_OP_FIT and kind == _KIND_MINIBATCH and call[].weights.rows > 0:
         if call[].row_index.rows > 0 or call[].column_index.rows > 0:
             raise Error("TypeError: a " + _name(kind) + " member reads a hand-off X whole (no row or column index)")
+        if (call[].flags & MEMBER_X_UNTESTED) != 0 and (call[].route.flags & VARIANTS_CAP_DEVSCAN) == 0:
+            # lane w931a: the deferred finite test, on the device, in a build whose fit entry tests nothing itself; with
+            # VARIANTS_CAP_DEVSCAN the entry's own scan (x_cluster/device_execution.mojo `scan_dev`) is the one test
+            if not member_handoff_finite(call[].route, x):
+                raise Error(xcluster_nonfinite_text("X"))
+            call[].flags = call[].flags & ~MEMBER_X_UNTESTED
         home = List[Float32](length=max(x.rows * x.cols, 1), fill=Float32(0.0))
         member_handoff_read_view(call[].route, x, Int(home.unsafe_ptr()))
         call[].x = MemberMatrix(Int(home.unsafe_ptr()), x.rows, x.cols)
