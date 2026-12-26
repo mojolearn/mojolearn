@@ -19,13 +19,18 @@ With F, Y the training data (m rows), f its mean, Fc = F - f, and G the gradient
 
 REFUSED, by name, before a gradient is written: weights, a partial_fit, a positive or a warm fit, a penalty a target, whitened
 or randomized components, any other class (an iterative fit without a closed solution, a search, a tree). GUARDS, on the
-numbers: a constant column of a scaler, a singular A, two equal eigenvalues where a component is one of them.
+numbers: a constant column or a missing value of a scaler's data, an A that is singular to float32, two equal eigenvalues
+where a component is one of them.
 
-CARE: as autograd/member_rules.mojo. The backward solves one d x d system, or one d x d eigenproblem. State: none. Unsafe
-memory operations: none."""
+CARE: as autograd/member_rules.mojo. The backward solves one d x d system, or one d x d eigenproblem. The guards of the
+least-squares fit without a penalty (the singular values of the training rows) and of the projection (the eigenvalues of
+their scatter) are computed at each recorded call through a fit: no attribute of either state holds what they compare (a
+regression keeps no singular values, a PCA only those of the components it kept). State: none. Unsafe memory operations:
+none."""
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
-from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_LT
-from autograd.member_rule_kit import member_keep
+from core.d64_words import dsqrt64  # the owned float64 sqrt: a host number the guard compares with
+from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_LT, RULE_NE
+from autograd.member_rule_kit import member_keep, member_over, member_refuse
 
 #: what the fit was given (autograd/ops_api.mojo `_member_take`): "@fit" among a rule's values
 comptime MEMBER_FIT_OTHER = 0
@@ -44,7 +49,7 @@ def member_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises
     var d = call.in_shapes[x].d[1]
     var m = call.in_shapes[first].d[0]
     if given == MEMBER_FIT_X and call.name == "StandardScaler.transform":
-        return _scaler(call, r, x, first, n, d, m)
+        return _scaler(call, r, x, state, first, d, m)
     if given == MEMBER_FIT_X and call.name == "PCA.transform":
         return _projection(call, r, x, state, first, n, d, m)
     if given == MEMBER_FIT_XY and (call.name == "Ridge.predict" or call.name == "LinearRegression.predict"):
@@ -59,20 +64,25 @@ def _mean(mut p: RuleProgram, a: Int, m: Int) raises -> Int:
     return p.scale(total, Float32(1) / Float32(m))
 
 
-def _scaler(call: RuleCall, mut r: RuleBuild, x: Int, first: Int, n: Int, d: Int, m: Int) raises -> Bool:
+def _scaler(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, first: Int, d: Int, m: Int) raises -> Bool:
+    """The mean and the deviation are the state's own mean_ and scale_."""
     var centred = call.truth("with_mean", True)
     var divided = call.truth("with_std", True)
-    var data = r.keep_input(first)
-    var z = r.keep_answer()
+    var middle = -1
+    var s = -1
+    var data = -1
+    var z = -1
+    if divided:
+        middle = member_keep(r, call, state, String("mean_"), [1, d])
+        s = member_keep(r, call, state, String("scale_"), [1, d])
+        data = r.keep_input(first)
+        z = r.keep_answer()
     var g = r.gradient()
     ref p = r.backward
-    var mean = _mean(p, data, m)
-    var off = p.sub(data, mean)
-    var square = p.mul(off, off)
-    var spread = _mean(p, square, m)
-    var s = p.sqrt(spread)
     var over = g
+    var off = -1
     if divided:
+        off = p.sub(data, middle)
         over = p.div(g, s)
     var back = -1
     if centred:
@@ -90,14 +100,15 @@ def _scaler(call: RuleCall, mut r: RuleBuild, x: Int, first: Int, n: Int, d: Int
     r.give(x, over)
     if back >= 0:
         r.give(first, back)
-    if divided:
-        var most = r.guard.largest(first, [0])
-        var negative = r.guard.scale(first, Float32(-1))
-        var less = r.guard.largest(negative, [0])
-        var span = r.guard.add(most, less)
-        var none = r.guard.number(span, Float32(0))
-        var flag = r.guard.compare(RULE_EQ, span, none)
-        r.refuse_if(flag, String("a constant column of the fitted data is not divided by its deviation"))
+    var words = String("the fitted data has a missing value, or a constant column, which is not divided by its deviation")
+    if divided and not member_over(call):
+        # (the class divides a column whose variance is 0 by 1: its scale is no deviation)
+        member_refuse(r, words)
+        return True
+    # (a missing value is left out of its column's mean and deviation, which the counts above do not follow; the state does
+    # not say that there was one, so the fit's own data is asked: one compare over it a recorded call)
+    var gone = r.guard.compare(RULE_NE, first, first)
+    r.refuse_if(gone, words)
     return True
 
 
@@ -178,7 +189,8 @@ def _regression(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, first: Int
             guarded = q.sub(first, middle)
         var values = q.call(String("linalg.svdvals"), [guarded], rule_mark(String("a"), 0), [d])
         var most = q.largest(values, [0])
-        var bound = q.scale(most, Float32(1.1920929e-07) * Float32(m))
+        # (A holds the squares of these values, so it is singular to float32 at the root of its precision)
+        var bound = q.scale(most, Float32(dsqrt64(1.1920928955078125e-07 * Float64(m))))
         var flag = q.compare(RULE_LT, values, bound)
         r.refuse_if(flag, String("the fitted data's columns are linearly dependent, where the least-squares solution is not ")
                     + "unique")
