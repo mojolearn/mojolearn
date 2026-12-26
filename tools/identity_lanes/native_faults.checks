@@ -2800,6 +2800,10 @@ tests/native/session_fitted_object_check.mojo	autograd/sabotage/w927a_fit_left_s
 # faults-w934-fingerprint-walk-written: core/member_meta_archive.mojo _handover_bytes writes the walk of a fingerprint-kernel SVC,
 # which no load takes (both columns). session_fitted_object_check test_fitted_without_a_saved_form FAILS, a LINKED driver
 tests/native/session_fitted_object_check.mojo	core/sabotage/w934_fingerprint_walk_written.patch
+# faults-w933-where-it-ran-hashed: core/member_digest.mojo result_digest_hex hashes the where-it-ran word, which only a
+# GPU library writes (both columns: the word is appended by the test). verify_commands_check
+# test_where_it_ran_is_not_hashed FAILS
+checks/native_tests/verify_commands_check.mojo	core/sabotage/w933_where_it_ran_hashed.patch
 # coverage-native-w927-lent-x-refused: the arm of the same name in coverage_sabotage.tsv, on the count of what crosses: the
 # prediction of a session's tensor downloads nothing on NVIDIA and AMD (on Metal, which is lent nothing, X once: the arm
 # changes nothing there). session_member_device_check test_lent_on_the_device FAILS (REFUSED)

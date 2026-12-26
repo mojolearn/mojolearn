@@ -1,0 +1,12 @@
+diff --git a/core/member_digest.mojo b/core/member_digest.mojo
+--- a/core/member_digest.mojo
++++ b/core/member_digest.mojo
+@@ -1168,6 +1168,6 @@
+     for i in range(len(fields)):  # small-loop(a result's fields: a handful, once per digest)
+         # (the where-it-ran word is written by a GPU library only: hashed, a GPU digest could not equal the CPU one)
+-        if (fields[i].name == RESULT_NOTICES or fields[i].name == RESULT_NOTICE_CATEGORIES
+-                or fields[i].name == RESULT_RAN_ON_CPU):
++        # SABOTAGE w933-where-it-ran-hashed (lane w933; lane w936's finding): the where-it-ran word is hashed
++        if (fields[i].name == RESULT_NOTICES or fields[i].name == RESULT_NOTICE_CATEGORIES):
+             continue
+         var at = len(order)

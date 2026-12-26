@@ -91,6 +91,7 @@ from core.result_store import (
     ResultArray, result_item_bytes, RESULT_DTYPE_TEXT, RESULT_NOTICES, RESULT_NOTICE_CATEGORIES,
 )
 from core.fitted_digest import fitted_digest_hex
+from core.result_array import RESULT_RAN_ON_CPU  # where a call ran: never hashed (`result_digest_hex`)
 from core.member_families import MEMBER_FAMILY_LM_BYTE, MEMBER_FAMILY_NN_BLOCK  # lane wire-core (lane LM2 W4); fix-neural-2
 # rt4r2-walk: a META's nested members (`_meta_nested`, modelled on core/meta_admit_result.mojo `meta_nested_result`)
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CONFORMAL
@@ -1101,7 +1102,8 @@ def member_training_digest_hex(plan: MemberPlan, record: MemberSchemaRecord, sta
 # one) over the RESULT's fields IN NAME ORDER (byte order), each as its dtype word, its shape (rank 0 [], rank 1 [rows],
 # rank 2 [rows, cols], above that every extent) and its bytes in place (no copy: the field's own row-major bytes). Not
 # hashed: the reserved notice fields (core/result_store.mojo RESULT_NOTICES / RESULT_NOTICE_CATEGORIES: warnings
-# decide no answer, as the run records of `digest_`). A TEXT field is its NUL-ended UTF-8 values as stored ("utf-8");
+# decide no answer, as the run records of `digest_`) and the where-it-ran word (core/result_array.mojo
+# RESULT_RAN_ON_CPU, a record of the route, which only a GPU library writes). A TEXT field is its NUL-ended UTF-8 values as stored ("utf-8");
 # a handle-valued field (MEMBER_ESTIMATOR) and Python's None (MEMBER_NONE) hash their name and dtype word only (a
 # handle is a new word per call). ONE definition, two callers: the core verify's function lanes
 # (core/core_verify.mojo, which hands the call's visible scalars as rank-0 float64 fields beside the RESULT's) and the C
@@ -1164,7 +1166,9 @@ def result_digest_hex(name: String, fields: List[ResultArray]) -> String:
     members view the fields' bytes in place: `fields` stays alive and unchanged until this returns."""
     var order = List[Int]()
     for i in range(len(fields)):  # small-loop(a result's fields: a handful, once per digest)
-        if fields[i].name == RESULT_NOTICES or fields[i].name == RESULT_NOTICE_CATEGORIES:
+        # (the where-it-ran word is written by a GPU library only: hashed, a GPU digest could not equal the CPU one)
+        if (fields[i].name == RESULT_NOTICES or fields[i].name == RESULT_NOTICE_CATEGORIES
+                or fields[i].name == RESULT_RAN_ON_CPU):
             continue
         var at = len(order)
         order.append(i)
