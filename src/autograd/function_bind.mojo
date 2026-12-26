@@ -1264,7 +1264,16 @@ def _put_taken(who: String, sig: FnSignature, one: FnTaken, v: SchemaValue, j: I
     elif one.how == TAKE_SHARDS:
         _put_shards(v, j, one, b)
     elif one.how == TAKE_REST:
-        _put_arrays(v, _items(v, j), one.name, b)
+        if _kind(v, j) == _TREE_DICT and _by_mark(v, j):
+            # lane w933 (round r47): the rest of the arrays given by name as the tensors a C caller listed,
+            # {"arrs": {"@input": [0, 1]}} (linalg.block_diag, utils.shuffle's arrays): one mapping by its mark, which
+            # `_one_array` reads as every array argument reads it. It was read as a list of its items, none of them a
+            # tensor, and the call was refused "was given 2 inputs; its arguments name 0". One kind test per call of a
+            # function that takes the rest of its arrays
+            b.key(one.name)
+            _one_array(v, j, one.name, b)
+        else:
+            _put_arrays(v, _items(v, j), one.name, b)
     elif one.how == TAKE_STATE:
         b.key(one.name)
         var which = b.tensor(v, j, one.name)
