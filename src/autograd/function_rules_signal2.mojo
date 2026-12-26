@@ -57,6 +57,16 @@ tensors; a precision of a spline filter coarser than float32, whose cut-off sums
 WIDTHS. As in function_rules_linear.mojo: float32, the session's width; a design's numbers are float64 until they reach a
 filter, which rounds them once, as the forward's.
 
+ONE BODY. No module of signal is imported: its filters, transforms and tables are asked for as function nodes, and the
+lengths a program is built from come from core/signal_lengths.mojo, a leaf with no import and no state that signal's entry
+decides by too.
+
+WHAT A BACKWARD COSTS beside its forward: values of the size of the extended signal, of its segments or of the answer, a
+fixed number of them (filtfilt with b, a or sos: two a section), on the device where the forward ran. Two do more than
+that and wait for a kernel or for the node (~/mojolearn-evidence/w917a/needs.txt): the gradient of upfirdn's h lays both
+signals on the fine grid, up n places; and welch, periodogram, spectrogram and csd make the spectra of their segments again,
+which the forward makes and does not answer.
+
 CARE: once per node and set of shapes; the loops are over axes, sections, levels and arguments, never over samples. A call
 that needs no gradient runs none of this. State: none. Unsafe memory operations: none."""
 from core.json_schema_value import json_number_value
@@ -198,6 +208,10 @@ def fn_signal2_words(name: String) -> String:
         return String(". Its rule serves input, hrow and hcol")
     if rule == _CSD:
         return String(". Its rule serves x and y; a window is given by its name or its numbers, not as a tensor")
+    if name == "signal.czt":
+        return String(". Its rule serves x; w and a are given as numbers, not as tensors")
+    if name == "signal.resample":
+        return String(". Its rule serves x; a window is given by its name or its numbers and t as numbers, not as tensors")
     if rule == _IDWT:
         return String(". Its rule serves cA and cD")
     if rule == _WAVEREC:
