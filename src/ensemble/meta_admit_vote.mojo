@@ -63,8 +63,10 @@ False and its caller keeps the meta door's own path), and what the C admission d
      FM_OPTION_CLASS_WEIGHT) is now carried to the nested fits by the member set (audit doors-meta G:
      ensemble/meta_admit.mojo `meta_nested_carry`; was refused as META_NESTED_OPTIONS, fallback table row 8b); a
      dict that packs that word is refused there (META_NESTED_CW_DICT).
-PREFIT: no kind here reads a fitted nested state (CalibratedClassifierCV cv='prefit' is a str, which the door refuses
-with its TypeError: the schema's kind text), as lane E0's DEVIATION 2 records.
+PREFIT (lane w931): StackingClassifier / StackingRegressor cv='prefit' (scikit-learn 1.9.1's spelling) is the settings
+word META_STACK_PREFIT, and a CalibratedClassifierCV over a FrozenEstimator its base's own kind (scikit-learn 1.8 removed
+CalibratedClassifierCV's cv='prefit', which stays the schema's TypeError); the state adopts the fitted estimators after
+its construction (ensemble/meta_admit.mojo PREFIT).
 
 SECOND BINARY: compiled into the C library only (it reads the C state table through core/meta_admit.mojo); no state
 of its own. Cost (AGENTS.md "Care"): everything here runs ONCE PER META CONSTRUCTION: one reading of the named values
@@ -100,6 +102,10 @@ from ensemble.meta_admit import (
 from core.meta_words import meta_vote_renews  # lane split-seams-a (moved unchanged)
 from core.meta_words import META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR  # lane w22-meta: a search base
 from core.meta_words import META_PIPE_CLASSIFIER  # lane w25-pipeline: a Pipeline base of MultiOutputClassifier
+# lane w931: the prefit forms (the module note PREFIT)
+from core.meta_words import META_FROZEN
+from ensemble.ensemble_member import META_STACK_PREFIT, meta_state_adopted, meta_state_prefit_classes
+from core.member_state_entry import member_state_find_held
 from ensemble.ensemble_member import (
     META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_CALIBRATED,
     META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, META_CAL_BINARY_MARKER_WORDS, meta_plan_refuse,
@@ -278,8 +284,10 @@ def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, k
     if not meta_nested_serves(made[last], MEMBER_CAN_FIT | (MEMBER_CAN_CLASSIFIER if classifier else 0), classifier):
         var final_refusal = _unserved(e, made[last], "the final estimator must be a " + role + " with a native fit")
         return _refused(kind, cap, final_refusal^, made, nested)
-    return _admitted(kind, flag, folds, cap, made, List[Float64](), stack_kinds^, List[Float64](), String(""), nested,
-                     spec)
+    var words = List[Float64]()
+    if _is_text(cv, "prefit"):
+        words.append(META_STACK_PREFIT)  # lane w931: the fitted estimators are adopted after the construction
+    return _admitted(kind, flag, folds, cap, made, List[Float64](), stack_kinds^, words^, String(""), nested, spec)
 
 
 def _admit_ovr(e: SchemaEstimator, given: SchemaGiven, cap: Int, mut nested: List[MetaNested]) raises -> MemberPlan:
@@ -329,6 +337,14 @@ def _admit_calibrated(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPack
     var sigmoid = not _is_text(_final(e, given, "method"), "isotonic")
     var whole = _word(packed, 3) != 0.0
     var decision = _class_has(made[0], "decision_function")
+    var proba = decision or _class_has(made[0], "predict_proba")
+    if _frozen_base(made[0]):
+        # lane w931: a FrozenEstimator has the methods its estimator has (scikit-learn's `__getattr__`): its kind mask,
+        # not its class's method table; ensemble='auto' is False over one (calibration.py `fit`)
+        decision = made[0].has(MEMBER_CAN_DECISION)
+        proba = decision or made[0].has(MEMBER_CAN_PREDICT_PROBA)
+        var ensemble = _final(e, given, "ensemble")
+        whole = whole and not _is_text(ensemble, "auto")
     if not meta_nested_serves(made[0], MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER, True):
         var refusal = _unserved(e, made[0], String("the base must be a classifier with a native fit, or an estimator whose ")
             + "fit reads no target")
@@ -336,7 +352,7 @@ def _admit_calibrated(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPack
     # THE SCORES' METHOD in the deleted door's words (old bindings/trees_public_meta_door.mojo:4637-4655
     # `meta_cal_scores_refuse`, lane deleted-doors-audit; the member's fit raised its internal status token
     # META_CAL_NO_SCORES untranslated): raised by the FIT before it reads anything (`_refused`), naming the base
-    if not decision and not _class_has(made[0], "predict_proba"):
+    if not proba:
         var none_words = ("AttributeError: " + made[0].name
             + " has none of the following attributes: decision_function, predict_proba.")
         return _refused(META_CALIBRATED, cap, none_words^, made, nested)
@@ -399,6 +415,12 @@ def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
     var flag = META_MULTI_HOST_DECODE if classifier else 0.0
     return _admitted(kind, flag, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
                      MselSplitSpec())
+
+
+def _frozen_base(n: MetaNested) -> Bool:
+    """Nested clone `n` is a FrozenEstimator (lane w931)."""
+    return (n.plan.family == MEMBER_FAMILY_ENSEMBLE and len(n.plan.params) >= 1
+            and Int(n.plan.params[0]) == META_FROZEN)
 
 
 def _pipe_base(n: MetaNested) -> Bool:
@@ -655,6 +677,8 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
                 live = False  # freed after construction (spec 3.3): the construction's spec stays
             if live:
                 meta_state_split(entry[].state, _split_of(cv))
+        elif kind != META_CALIBRATED and _is_text(cv, "prefit") and meta_state_adopted(entry[].state) == 0:
+            _stack_unfitted(entry)
     if kind == META_CALIBRATED and len(record.nested_index) > 0 and record.nested_index[0] >= 0:
         ref base = schema_estimator_ref(record.nested_index[0])[]
         # audit native-fix3 C: a construction refused first now keeps its nested settings (`_refused`); its fit raises
@@ -671,9 +695,60 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
                 if marker >= 0 and not whole and fit.labels[0].count() == 2:
                     raise Error(META_CAL_BINARY_MARKER_WORDS)
             meta_state_base_word(entry[].state, LP_MARKER_WORD, Float64(marker))
+        elif base.kind == META_FROZEN and base.family == MEMBER_FAMILY_ENSEMBLE and labelled:
+            # lane w931: the frozen estimator's columns are read as y's classes, so the two must be the same classes
+            var known = meta_state_prefit_classes(entry[].state)
+            if len(known) > 0:
+                meta_admit_encode(y, record.name, fit)
+                if not _same_classes(known[0], fit.labels[0]):
+                    raise Error("ValueError: mojolearn: " + record.name + ": y must hold the classes the frozen "
+                        + "estimator was fitted on")
     if kind == META_CALIBRATED:
         _nested_cw_renew(entry, y, classes, labelled, fit, False)  # nested-meta AUDIT H: one scan without a dict
     return fit^
+
+
+def _stack_unfitted(entry: MemberStatePtr) raises:
+    """The fit of a Stacking(cv='prefit') that adopted nothing: scikit-learn's `check_is_fitted(estimator)` words for the
+    first of its `estimators` that is not fitted. On this refusal only."""
+    ref record = entry[].record
+    var name = String("")
+    for i in range(len(record.keys)):  # small-loop(the state's named values)
+        if record.keys[i] != "estimators":
+            continue
+        for j in range(len(record.values[i].handles)):  # small-loop(the stacked estimators)
+            if name.byte_length() > 0 or Int(record.values[i].handles[j]) <= 0:
+                continue
+            try:
+                var given = member_state_find_held(Int(record.values[i].handles[j]))
+                if not given[].record.fitted:
+                    name = given[].record.name.copy()
+            except:
+                pass  # (gone: the first nested class's name below)
+    if name.byte_length() == 0 and len(record.nested_index) > 0 and record.nested_index[0] >= 0:
+        name = schema_estimator_ref(record.nested_index[0])[].name.copy()
+    raise Error("NotFittedError: This " + name + " instance is not fitted yet. Call 'fit' with appropriate arguments "
+        + "before using this estimator.")
+
+
+def _same_classes(a: MemberLabels, b: MemberLabels) -> Bool:
+    """Two fits' sorted classes are the same values (text by its bytes, numbers by value whatever their dtype)."""
+    if a.count() != b.count() or a.is_text() != b.is_text():
+        return False
+    for c in range(a.count()):  # small-loop(the classes)
+        if a.is_text():
+            if a.text_item(c) != b.text_item(c):
+                return False
+        elif _class_value(a, c) != _class_value(b, c):
+            return False
+    return True
+
+
+def _class_value(labels: MemberLabels, c: Int) -> Float64:
+    """Numeric class `c` as a float64."""
+    if labels.dtype == MEMBER_I64:
+        return Float64(Int(bitcast[DType.int64](labels.words[c])))
+    return bitcast[DType.float64](labels.words[c])
 
 
 def meta_multi_label_one(state: Int, fit: MetaAdmitFit, classes: Int) raises:

@@ -12978,6 +12978,8 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if _refused_first(slot):
             return
         if not _prefit_form(slot):
+            if _rfe_kind(slot[].kind) and slot[].rfe_door.byte_length() > 0:
+                raise Error(slot[].rfe_door.copy())  # a selector's refused parameter, in its fit's words
             raise Error("member ABI: a " + _name(slot[].kind) + " member adopts no fitted estimator")
         _prefit_adopt(slot, call)
         return
