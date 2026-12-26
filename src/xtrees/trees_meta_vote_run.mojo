@@ -182,9 +182,7 @@ def vote_rows_point(mut call: MemberCall, rows: VoteRows):
 
 def vote_member_raise(m: VoteMember, rows: VoteRows) raises:
     """The words of a nested member whose call a RUN reported refused: the same call again over the same rows, raising.
-    ONE BODY (lane w904): the ensembles' runs (ensemble/ensemble_member.mojo) and the explainers' models
-    (xtrees/agnostic_values_run.mojo, whose own copy left out the member's call-stage option words, so it asked
-    another call than the one that was refused). The refusal path only."""
+    Its caller is the ensembles' runs (ensemble/ensemble_member.mojo). The refusal path only."""
     var plan = _PlanP(unsafe_from_address=m.plan)
     var call = member_call_staged(plan[], m.state)  # its call-stage option words, as the RUN's call (lane nested-meta)
     vote_rows_point(call, rows)  # THE INDEXED ROWS (lane vdf-meta2): the same rows the RUN's call read

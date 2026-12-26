@@ -119,7 +119,6 @@ checks/native_tests/safe_input_core.mojo:addr-in-call:test_damaged_streams.cp  #
 checks/native_tests/svc_accuracy_native.mojo:ptr-outlives-owner:numerical.pred_codes  # GPCAccuracyProgram copies the codes in its constructor
 checks/native_tests/svc_accuracy_native.mojo:ptr-outlives-owner:numerical.true_codes  # GPCAccuracyProgram copies the codes in its constructor
 checks/native_tests/thin4_core_check.mojo:addr-in-call:test_bool_targets_cast_to_float32.y  # the address is compared with x.data; nothing is read through it
-checks/native_tests/trees_shap.mojo:ptr-outlives-owner:_call_f32.wide  # the f64 branch returns; the later use of call is the other path, which sets call.dst afresh
 checks/native_tests/trees_shap.mojo:ptr-outlives-owner:_call_codes.wide  # the i64 branch returns; the later use of call is the other path, which sets call.dst afresh
 checks/native_tests/vdf_scope_linear_fold.mojo:ptr-outlives-owner:_host_case.outside  # call.row_index is set afresh (two) before the next fold-index read; outside named after its own read
 checks/native_tests/xtrees_tree_import_check.mojo:ptr-outlives-owner:test_catboost_integer_categories_and_invalid_rows.token  # hash is the key's value (Int32 of category_key_text's answer), not an address
