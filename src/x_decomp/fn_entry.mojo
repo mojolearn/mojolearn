@@ -2117,8 +2117,9 @@ def _lent_solve(
         if info != 0:
             return bm
         var x = kit.device_output(n, nrhs)
+        var b_there = kit.device(bm)  # before the list: kit.device may grow kit.matrices under a reference into it
         _ = kit.xd(XD_DEV_CHO_SOLVE, List[Int](),
-                   [kit.matrices[l].device, kit.device(bm), kit.matrices[x].device, n, nrhs], List[Float64]())
+                   [kit.matrices[l].device, b_there, kit.matrices[x].device, n, nrhs], List[Float64]())
         return x
     if transposed:
         var x = kit.device_output(n, nrhs)
