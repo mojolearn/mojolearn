@@ -24,6 +24,11 @@ comptime RUN_DESC = 3
 #: threshold. MaxMin: p0 pick_size, p1 the number of first picks.
 comptime RUN_BUTINA = 4
 comptime RUN_MAXMIN = 5
+#: Butina's and MaxMin's p3 (lane w923): the fingerprints are host words; the caller's words on the device, on the session's
+#: queue; or int32 counts there, which MinMax reads as float32 (chem/chem_dev.mojo `_rows_up`)
+comptime CHEM_LENT_NONE = 0
+comptime CHEM_LENT_WORDS = 1
+comptime CHEM_LENT_COUNTS = 2
 
 comptime CHEM_REQUEST_WORDS = 10
 
