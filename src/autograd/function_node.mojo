@@ -89,7 +89,8 @@ from core.verify_c import (
     verify_c_member_signature,
 )
 from autograd.function_args import (
-    FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST,
+    FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST, FN_NEW_MARK,
+    FN_STATE_MARK,
 )
 from autograd.function_bind import (
     FnBinding, FnBlock, FnSignature, PATH_FUNCTION, fn_bind, fn_signature, fn_member_call, fn_member_signature,
@@ -98,7 +99,7 @@ from autograd.function_lend import fn_disown  # lane w880: a device answer the e
 from sequence.exec_trait import Exec
 # lane w887: a member of an estimator as a node's target
 from autograd.member_node import (
-    MemberTarget, MemberHeld, MEMBER_NONE, member_named, member_value, member_plan_read, member_call, member_token,
+    MemberTarget, MemberHeld, MEMBER_NONE, member_value, member_plan_read, member_call, member_token,
     member_release,
 )
 from autograd.nn_cbw import _fnv
@@ -342,6 +343,52 @@ def fn_device_reads(plan: FnPlan) raises -> List[Int]:
     return reads^
 
 
+def fn_of_member(arguments: String) -> Bool:
+    """Whether a node's arguments are an estimator node's: the mapping itself has the NAME "@new" or "@state". A text that
+    is one of these words (a function's mode="@new", an array of texts), and a name inside a value, is the caller's data and
+    marks nothing (lane w906: the words were looked for anywhere in the text, so a function given the text "@new" was read
+    as an estimator's node and refused). One pass of the bytes up to the first mark; once per node per session."""
+    var text = arguments.as_bytes()
+    var new_word = String(FN_NEW_MARK)
+    var state_word = String(FN_STATE_MARK)
+    var made = new_word.as_bytes()
+    var state = state_word.as_bytes()
+    var n = len(text)
+    var depth = 0
+    var at = 0
+    while at < n:  # small-loop(the arguments' JSON bytes, once per node per session)
+        var c = Int(text[at])
+        at += 1
+        if c == ord("{") or c == ord("["):
+            depth += 1
+        elif c == ord("}") or c == ord("]"):
+            depth -= 1
+        elif c == ord('"'):
+            var start = at
+            while at < n and Int(text[at]) != ord('"'):  # small-loop(one text's bytes)
+                at += 2 if Int(text[at]) == ord("\\") else 1
+            var end = min(at, n)
+            at += 1
+            if depth != 1 or not (_same_bytes(text, start, end, made) or _same_bytes(text, start, end, state)):
+                continue
+            while at < n and Int(text[at]) <= ord(" "):  # small-loop(the space before a name's colon)
+                at += 1
+            if at < n and Int(text[at]) == ord(":"):
+                return True
+    return False
+
+
+@always_inline
+def _same_bytes(text: Span[UInt8, _], start: Int, end: Int, word: Span[UInt8, _]) -> Bool:
+    """Whether bytes [start, end) of `text` are `word`."""
+    if end - start != len(word):
+        return False
+    for i in range(len(word)):  # small-loop(a mark's six bytes)
+        if text[start + i] != word[i]:
+            return False
+    return True
+
+
 def fn_plan_build(ints: List[Int]) raises -> FnPlan:
     """The plan of the node these words describe: the words checked against their key, the function found by its path
     and described by the front (mojolearn_function_find, _describe, _output: once per function node per session), the
@@ -359,7 +406,7 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
     var arguments = _fn_text(ints, at, "the arguments")
     if at != len(ints):
         raise Error("ValueError: Session.function: a damaged function node record (extra words)")
-    if member_named(arguments):  # lane w887: an estimator node
+    if fn_of_member(arguments):  # lane w887: an estimator node
         try:
             member_plan_read(plan.name, arguments, plan.member, plan.keys, plan.values, plan.array_keys,
                              plan.array_inputs, plan.args, plan.out_names, plan.out_kinds, plan.n_scalars,
