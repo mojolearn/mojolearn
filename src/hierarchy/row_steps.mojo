@@ -10,29 +10,30 @@ each, and one driver issues the steps, so both columns set the same marks. The n
 (core/d64_words.mojo: Apple's GPU has no float64). A mark is a 1 that every item writes alike; the only sum is an integer
 count.
 
-AN ARRAY LENT ON THE DEVICE (lane w924): `RowNumbers` is an array of the call where its caller has it, in the dtype it was
-given; its words are widened where they lie, so no element of it crosses. Every launch is on the cluster functions'
-context, the session's queue (x_cluster/device_ops.mojo `x_cluster_fn_ctx`).
+A MATRIX ON THE DEVICE (lane w913b). `GivenNumbers` is an array of the call where the caller has it. The steps read a lent
+one in place, or write a copy of it; a lent linkage matrix becomes the slots of its tree by one launch (`tree_row_item`),
+and MATLAB's forms are packed into the answer there (`packed_kernel`, `sizes_kernel`).
 
 CARE: once per call; no call, copy or allocation inside a row. No state."""
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.d64_words import D64_ONE, D64_ZERO, dadd, deq, dfrom_int, dge, dgt, disnan, dlt, dmax, dsub, dto_int, dv, dw
+from core.d64_words import (
+    D64_ONE, D64_ZERO, dadd, deq, dfrom_int, dge, dgt, disnan, dlt, dmax, dsub, dto_f32, dto_int, dv, dw,
+)
 from core.device_lent import LENT_INFINITE, LENT_NAN, device_view, lent_marks
 from core.device_sort64 import device_sort_ids64
-from core.device_write import DEVICE_ARRAY_BIT, on_device
-from core.fn_entry_kit import fn_lent, fn_numbers
 from core.host_column import host_items
-from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
+from core.host_finite_scan import host_all_finite_f64
 from core.host_sort64 import host_sort_ids64
-from core.hostptr import f32_ptr, f64_ptr
 from core.lent_operand import _launch_recast
-from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.member_dtypes import MEMBER_F64, MEMBER_I32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.transfer import transfer_download_list, transfer_upload_list
 from x_cluster.device_ops import x_cluster_fn_ctx
+from x_cluster.lent_slots import LENT_IN_CPU
 
+comptime _F32P = MutPointer[Float32, MutAnyOrigin]
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 comptime _U32P = MutPointer[UInt32, MutAnyOrigin]
 comptime _U64P = MutPointer[UInt64, MutAnyOrigin]
@@ -123,6 +124,15 @@ def split_pair[oa: Origin, ob: Origin, //](i: Int, j: Int, a: Pointer[UInt64, oa
     return deq(a.unsafe_load(i), a.unsafe_load(j)) and not deq(b.unsafe_load(i), b.unsafe_load(j))
 
 
+@always_inline
+def turned_item[ow: MutOrigin, oi: Origin, //](t: Int, turned: Pointer[Int32, oi], words: MutPointer[UInt64, ow]):
+    """Merge t of an m x 4 linkage matrix: its two clusters change places where its flag is set (optimal_leaf_ordering)."""
+    if turned.unsafe_load(t) != 0:
+        var first = words.unsafe_load(4 * t)
+        words.unsafe_store(4 * t, words.unsafe_load(4 * t + 1))
+        words.unsafe_store(4 * t + 1, first)
+
+
 # ---------------------------------------------------------------- the kernels
 
 
@@ -156,82 +166,101 @@ def twice_kernel(pairs: Int32, ids: _U32P, a: _U64P, mark: _I32P):
         mark.unsafe_store(0, Int32(1))
 
 
-def label_kernel(count: Int32, src: _I32P, dst: _U64P):
-    """An int32 label as a float64 word, one thread each."""
+def turned_kernel(count: Int32, turned: _I32P, words: _U64P):
     var t = _gid()
     if t < Int(count):
-        dst.unsafe_store(t, dfrom_int(Int(src.unsafe_load(t))))
+        turned_item(t, turned, words)
+
+
+def tree_row_kernel(count: Int32, cols: Int32, words: _U64P, children: _I32P, hgt: _F32P):
+    """An admitted merge as the tree kernels read it: its two clusters int32, its height rounded to float32."""
+    var t = _gid()
+    if t < Int(count):
+        var at = t * Int(cols)
+        children.unsafe_store(2 * t, Int32(dto_int(words.unsafe_load(at))))
+        children.unsafe_store(2 * t + 1, Int32(dto_int(words.unsafe_load(at + 1))))
+        hgt.unsafe_store(t, dto_f32(words.unsafe_load(at + 2)))
+
+
+def packed_kernel(count: Int32, cols: Int32, words: _U64P, dst: _U64P, to: Int32):
+    """Row t of `cols` words as a row of `to`: the words both have."""
+    var t = _gid()
+    if t < Int(count):
+        for q in range(min(Int(cols), Int(to))):  # small-loop(a row's words: a handful)
+            dst.unsafe_store(t * Int(to) + q, words.unsafe_load(t * Int(cols) + q))
+
+
+def sizes_kernel(count: Int32, sizes: _I32P, dst: _U64P, to: Int32):
+    """The last word of row t: the size of its cluster."""
+    var t = _gid()
+    if t < Int(count):
+        dst.unsafe_store((t + 1) * Int(to) - 1, dfrom_int(Int(sizes.unsafe_load(t))))
+
+
+def labels_kernel(count: Int32, labels: _I32P, dst: _U64P):
+    """Int32 labels as float64 words."""
+    var t = _gid()
+    if t < Int(count):
+        dst.unsafe_store(t, dfrom_int(Int(labels.unsafe_load(t))))
 
 
 # ---------------------------------------------------------------- an array of the call
 
 
-struct RowNumbers(Copyable, Movable):
-    """`count` numbers of the call at `address`, float64, float32 or int32 as `dtype` says, on the device when `there`."""
+struct GivenNumbers(Copyable, Movable):
+    """An array of the call at `address`, float64 (or, of labels, int32: `dtype`), on the device when `there`."""
     var address: Int
     var dtype: Int
-    var count: Int
     var there: Bool
 
-    def __init__(out self, address: Int, dtype_word: Int, count: Int):
+    def __init__(out self, address: Int, there: Bool, dtype: Int = MEMBER_F64):
         self.address = address
-        self.there = on_device(dtype_word)
-        self.dtype = dtype_word & ~DEVICE_ARRAY_BIT
-        self.count = count
+        self.dtype = dtype
+        self.there = there
 
-    def host(self) raises -> List[Float64]:
-        """The numbers of a host array, as float64."""
-        if self.there:
-            raise Error("RuntimeError: cluster.hierarchy: an array on the device was read as host words")
-        if self.dtype == MEMBER_F64:
-            return fn_numbers(self.address, self.count)
-        var made = List[Float64](capacity=self.count)
-        if self.dtype == MEMBER_F32:
-            var src = fn_lent[DType.float32](self.address, self.count)
-            for k in range(len(src)):  # small-loop(one widening a number, once per call)
-                made.append(Float64(src[k]))
-        elif self.dtype == MEMBER_I32:
-            var src = fn_lent[DType.int32](self.address, self.count)
-            for k in range(len(src)):  # small-loop(one widening a number, once per call)
-                made.append(Float64(src[k]))
-        else:
-            raise Error("RuntimeError: cluster.hierarchy: an array of dtype code " + String(self.dtype))
-        return made^
-
-    def up(self, ctx: DeviceContext, written: Bool) raises -> DeviceBuffer[DType.uint64]:
-        """The numbers as float64 words on the device; `written`: the run changes them, so they are its own."""
-        if not self.there:
-            return transfer_upload_list[DType.uint64](ctx, _as_words(self.host()), self.count, self.count)
-        if self.dtype == MEMBER_F64 and not written:
-            return device_view[DType.uint64](ctx, self.address, self.count)
-        var own = ctx.enqueue_create_buffer[DType.uint64](max(self.count, 1))
-        if self.dtype == MEMBER_F64:
-            var theirs = device_view[DType.uint64](ctx, self.address, self.count)
-            ctx.enqueue_copy(dst_buf=own, src_buf=theirs)
-            _ = theirs^  # a view: the caller owns the words past the call
-        elif self.dtype == MEMBER_F32:
-            _launch_recast[True](ctx, self.address, own.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](),
-                                 self.count)
-        else:
-            ctx.enqueue_function[label_kernel](Int32(self.count), _I32P(unsafe_from_address=self.address), own.unsafe_ptr(),
-                                               grid_dim=_blocks(self.count), block_dim=_TPB)
-        return own^
-
-    def finite(self) raises -> Bool:
-        """No NaN and no infinity among them, asked where they lie."""
-        if self.dtype == MEMBER_I32 or self.count == 0:
+    def finite(self, count: Int) raises -> Bool:
+        """No NaN and no infinity among the first `count` float64 numbers."""
+        if count <= 0 or self.dtype != MEMBER_F64:
             return True
         if self.there:
             comptime if MEMBER_ROUTE_COLUMN_HOST:
-                raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+                raise Error(LENT_IN_CPU)
             else:
-                var ctx = x_cluster_fn_ctx()
-                var found = (lent_marks[DType.uint64](ctx, self.address, self.count) if self.dtype == MEMBER_F64
-                             else lent_marks(ctx, self.address, self.count))
-                return (found & (LENT_NAN | LENT_INFINITE)) == 0
+                return (lent_marks[DType.uint64](x_cluster_fn_ctx(), self.address, count)
+                        & (LENT_NAN | LENT_INFINITE)) == 0
+        return host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=self.address), count)
+
+    def host_words(self, count: Int) -> List[UInt64]:
+        """The numbers of a host array as float64 words, one copy."""
+        var made = List[UInt64](capacity=count)
         if self.dtype == MEMBER_F64:
-            return host_all_finite_f64(f64_ptr(self.address), self.count)
-        return host_all_finite_f32(f32_ptr(self.address), self.count)
+            var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=self.address)
+            for k in range(count):  # small-loop(one word each, once per call)
+                made.append(dw(src[k]))
+        else:
+            var src = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=self.address)
+            for k in range(count):  # small-loop(one word each, once per call)
+                made.append(dfrom_int(Int(src[k])))
+        return made^
+
+    def device_words(self, ctx: DeviceContext, count: Int, own: Bool) raises -> DeviceBuffer[DType.uint64]:
+        """The numbers as float64 words on `ctx`'s device: the lent words themselves, or, when the run writes them (`own`)
+        or they are int32, words of its own."""
+        if not self.there:
+            return transfer_upload_list[DType.uint64](ctx, self.host_words(count), count, count)
+        if self.dtype != MEMBER_F64:
+            var wide = ctx.enqueue_create_buffer[DType.uint64](count)
+            ctx.enqueue_function[labels_kernel](
+                Int32(count), _I32P(unsafe_from_address=self.address), wide.unsafe_ptr(), grid_dim=_blocks(count),
+                block_dim=_TPB)
+            return wide^
+        var theirs = device_view[DType.uint64](ctx, self.address, count)
+        if not own:
+            return theirs^
+        var words = ctx.enqueue_create_buffer[DType.uint64](count)
+        ctx.enqueue_copy(dst_buf=words, src_buf=theirs)
+        _ = theirs^  # a view: the caller's words outlive the call
+        return words^
 
 
 # ---------------------------------------------------------------- where the steps run
@@ -251,23 +280,16 @@ trait RowExec:
         ...
 
 
-def _as_words(z: List[Float64]) -> List[UInt64]:
-    var made = List[UInt64](capacity=len(z))
-    for k in range(len(z)):  # small-loop(one word each, once per call)
-        made.append(dw(z[k]))
-    return made^
-
-
 struct _RowsHost(Movable, RowExec):
     var m: Int
     var cols: Int
     var z: List[UInt64]
     var found: List[Int32]
 
-    def __init__(out self, z: List[Float64], m: Int, cols: Int):
+    def __init__(out self, z: GivenNumbers, m: Int, cols: Int):
         self.m = m
         self.cols = cols
-        self.z = _as_words(z)
+        self.z = z.host_words(m * cols)
         self.found = List[Int32](length=MARKS + 2 * m + 1, fill=Int32(0))
 
     def run[STEP: Int](mut self, count: Int) raises:
@@ -298,22 +320,15 @@ struct _RowsDevice(Movable, RowExec):
     var z: DeviceBuffer[DType.uint64]
     var found: DeviceBuffer[DType.int32]
 
-    def __init__(out self, z: List[Float64], m: Int, cols: Int) raises:
+    def __init__(out self, z: GivenNumbers, m: Int, cols: Int, own: Bool = False) raises:
+        """`own`: a step writes the matrix, so a lent one is copied first."""
         var ctx = x_cluster_fn_ctx()
-        self = Self(ctx, transfer_upload_list[DType.uint64](ctx, _as_words(z), len(z), len(z)), m, cols)
-
-    def __init__(out self, z: RowNumbers, m: Int, cols: Int) raises:
-        """Over an array of the call, which the steps run on it only read (the marks of ROW_LINKAGE, ROW_INCONSISTENCY)."""
-        var ctx = x_cluster_fn_ctx()
-        self = Self(ctx, z.up(ctx, False), m, cols)
-
-    def __init__(out self, ctx: DeviceContext, var z: DeviceBuffer[DType.uint64], m: Int, cols: Int) raises:
-        self.z = z^
+        self.z = z.device_words(ctx, m * cols, own)
         self.found = ctx.enqueue_create_buffer[DType.int32](MARKS + 2 * m + 1)
         ctx.enqueue_memset(self.found, Int32(0))
         self.m = m
         self.cols = cols
-        self.ctx = ctx.copy()
+        self.ctx = ctx^
 
     def run[STEP: Int](mut self, count: Int) raises:
         self.ctx.enqueue_function[row_kernel[STEP]](
@@ -348,12 +363,11 @@ def _numbers(words: List[UInt64]) -> List[Float64]:
     return made^
 
 
-def _less_steps[E: RowExec](mut e: E, m: Int, mut marks: List[Int32]) raises -> List[Float64]:
+def _less_steps[E: RowExec](mut e: E, m: Int) raises -> List[Int32]:
     e.run[ROW_LESS](m)
     e.run[ROW_IDS](m)
     e.run[ROW_ONCE](2 * m + 1)
-    marks = e.marks()
-    return _numbers(e.words())
+    return e.marks()
 
 
 def _more_steps[E: RowExec](mut e: E, m: Int) raises -> List[Float64]:
@@ -361,27 +375,57 @@ def _more_steps[E: RowExec](mut e: E, m: Int) raises -> List[Float64]:
     return _numbers(e.words())
 
 
-def linkage_marks(z: RowNumbers, m: Int) raises -> List[Int32]:
+def linkage_marks(z: GivenNumbers, m: Int) raises -> List[Int32]:
     """The marks of a linkage matrix of m >= 1 rows."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var e = _RowsHost(z.host(), m, 4)
+        var e = _RowsHost(z, m, 4)
         return _linkage_steps(e, m)
     else:
         var e = _RowsDevice(z, m, 4)
         return _linkage_steps(e, m)
 
 
-def inconsistency_marks(r: RowNumbers, m: Int) raises -> List[Int32]:
+def linkage_fault_texts(marks: List[Int32], name: String) -> List[String]:
+    """The conditions the marks of a linkage matrix name, in SciPy's words and order (`name` its "'Z' " or "")."""
+    var found = List[String]()
+    if marks[MARK_NAN] != 0:
+        found.append("Linkage " + name + "contains non-finite values.")
+    if marks[MARK_NEGATIVE] != 0:
+        found.append("Linkage " + name + "contains negative indices.")
+    if marks[MARK_DISTANCE] != 0:
+        found.append("Linkage " + name + "contains negative distances.")
+    if marks[MARK_COUNT] != 0:
+        found.append("Linkage " + name + "contains negative counts.")
+    if marks[MARK_CROWDED] != 0:
+        found.append("Linkage " + name + "contains excessive observations in a cluster")
+    if marks[MARK_EARLY] != 0:
+        found.append("Linkage " + name + "uses non-singleton cluster before it is formed.")
+    if marks[MARK_AGAIN] != 0:
+        found.append("Linkage " + name + "uses the same cluster more than once.")
+    return found^
+
+
+def linkage_refuse(z: GivenNumbers, m: Int) raises:
+    """SciPy's `is_valid_linkage(Z, throw=True, name='Z')` on the library's own column: the first condition a finite m x 4
+    matrix breaks is raised."""
+    if m < 1:
+        raise Error("ValueError: Linkage must be computed on at least two observations.")
+    var faults = linkage_fault_texts(linkage_marks(z, m), String("'Z' "))
+    if len(faults) > 0:
+        raise Error("ValueError: " + faults[0])
+
+
+def inconsistency_marks(r: GivenNumbers, m: Int) raises -> List[Int32]:
     """The marks of an inconsistency matrix of m >= 1 rows."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var e = _RowsHost(r.host(), m, 4)
+        var e = _RowsHost(r, m, 4)
         return _one_step[ROW_INCONSISTENCY](e, m)
     else:
         var e = _RowsDevice(r, m, 4)
         return _one_step[ROW_INCONSISTENCY](e, m)
 
 
-def monotonic(z: List[Float64], m: Int) raises -> Bool:
+def monotonic(z: GivenNumbers, m: Int) raises -> Bool:
     """SciPy's `is_monotonic`: no merge lower than the one before it."""
     if m < 2:
         return True
@@ -393,29 +437,117 @@ def monotonic(z: List[Float64], m: Int) raises -> Bool:
         return _one_step[ROW_RISES](e, m - 1)[MARK_FALLS] == 0
 
 
-def ids_from_zero(z: List[Float64], m: Int, cols: Int, mut marks: List[Int32]) raises -> List[Float64]:
+def ids_from_zero(z: GivenNumbers, m: Int, cols: Int, mut marks: List[Int32]) raises -> List[Float64]:
     """The m x cols words with the two cluster numbers of each row one less, and the marks of those numbers."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var e = _RowsHost(z, m, cols)
-        return _less_steps(e, m, marks)
+        marks = _less_steps(e, m)
+        return _numbers(e.words())
     else:
-        var e = _RowsDevice(z, m, cols)
-        return _less_steps(e, m, marks)
+        var e = _RowsDevice(z, m, cols, True)
+        marks = _less_steps(e, m)
+        return _numbers(e.words())
 
 
-def ids_from_one(z: List[Float64], m: Int) raises -> List[Float64]:
+def ids_from_one(z: GivenNumbers, m: Int) raises -> List[Float64]:
     """The m x 4 words with the two cluster numbers of each row one more."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var e = _RowsHost(z, m, 4)
         return _more_steps(e, m)
     else:
-        var e = _RowsDevice(z, m, 4)
+        var e = _RowsDevice(z, m, 4, True)
         return _more_steps(e, m)
 
 
-def _split_host(mut a: List[Float64], a_words: List[UInt64], b_words: List[UInt64]) -> Bool:
-    var n = len(a)
+# ---------------------------------------------------------------- a lent matrix, to the end on the device
+
+
+def lent_tree_rows(z: GivenNumbers, m: Int, children: Int, hgt: Int) raises:
+    """The m merges of an admitted linkage matrix on the device as the tree kernels read them, into the 2 m int32 words at
+    device `children` and the m float32 words at device `hgt`. Enqueued."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error(LENT_IN_CPU)
+    else:
+        x_cluster_fn_ctx().enqueue_function[tree_row_kernel](
+            Int32(m), Int32(4), _U64P(unsafe_from_address=z.address), _I32P(unsafe_from_address=children),
+            _F32P(unsafe_from_address=hgt), grid_dim=_blocks(m), block_dim=_TPB)
+
+
+def lent_narrowed(r: GivenNumbers, count: Int, dst: Int) raises:
+    """`count` float64 numbers on the device rounded to float32 at device `dst`. Enqueued."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error(LENT_IN_CPU)
+    else:
+        if count > 0:
+            _launch_recast[False](x_cluster_fn_ctx(), r.address, _U64P(unsafe_from_address=dst), count)
+
+
+def lent_turned(z: GivenNumbers, m: Int, turned: Int, dst: Int) raises:
+    """optimal_leaf_ordering's answer at device `dst`: the m x 4 matrix with the merges flagged at device `turned` turned.
+    Enqueued."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error(LENT_IN_CPU)
+    else:
+        var ctx = x_cluster_fn_ctx()
+        var to = device_view[DType.uint64](ctx, dst, 4 * m)
+        var source = device_view[DType.uint64](ctx, z.address, 4 * m)
+        ctx.enqueue_copy(dst_buf=to, src_buf=source)
+        ctx.enqueue_function[turned_kernel](Int32(m), _I32P(unsafe_from_address=turned), to.unsafe_ptr(),
+                                            grid_dim=_blocks(m), block_dim=_TPB)
+        _ = to^  # views: the answer's owner and the caller hold the words
+        _ = source^
+
+
+def lent_to_mlab(z: GivenNumbers, m: Int, dst: Int) raises:
+    """to_mlab_linkage's answer at device `dst`, m x 3. Waits."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error(LENT_IN_CPU)
+    else:
+        var e = _RowsDevice(z, m, 4, True)
+        e.run[ROW_MORE](m)
+        e.ctx.enqueue_function[packed_kernel](Int32(m), Int32(4), e.z.unsafe_ptr(), _U64P(unsafe_from_address=dst),
+                                              Int32(3), grid_dim=_blocks(m), block_dim=_TPB)
+        e.ctx.synchronize()
+        _ = e^  # its words are read by the launch the wait ended
+
+
+struct LentMlab(Movable):
+    """from_mlab_linkage of a matrix on the device: its cluster numbers from 0 (made with `marks`), its tree for the sizes,
+    then its answer."""
+    var rows: _RowsDevice
+    var marks: List[Int32]
+
+    def __init__(out self, z: GivenNumbers, m: Int, cols: Int) raises:
+        self.rows = _RowsDevice(z, m, cols, True)
+        self.marks = _less_steps(self.rows, m)
+
+    def tree(mut self, children: Int, hgt: Int) raises:
+        """`lent_tree_rows` of the numbers from 0. Enqueued."""
+        self.rows.ctx.enqueue_function[tree_row_kernel](
+            Int32(self.rows.m), Int32(self.rows.cols), self.rows.z.unsafe_ptr(), _I32P(unsafe_from_address=children),
+            _F32P(unsafe_from_address=hgt), grid_dim=_blocks(self.rows.m), block_dim=_TPB)
+
+    def answer(mut self, sizes: Int, dst: Int) raises:
+        """The rows, each with its cluster's size (int32 at device `sizes`) after it, at device `dst`. Waits."""
+        var m = self.rows.m
+        var cols = self.rows.cols
+        self.rows.ctx.enqueue_function[packed_kernel](
+            Int32(m), Int32(cols), self.rows.z.unsafe_ptr(), _U64P(unsafe_from_address=dst), Int32(cols + 1),
+            grid_dim=_blocks(m), block_dim=_TPB)
+        self.rows.ctx.enqueue_function[sizes_kernel](
+            Int32(m), _I32P(unsafe_from_address=sizes), _U64P(unsafe_from_address=dst), Int32(cols + 1),
+            grid_dim=_blocks(m), block_dim=_TPB)
+        self.rows.ctx.synchronize()
+
+
+# ---------------------------------------------------------------- labels
+
+
+def _split_host(a_words: List[UInt64], b_words: List[UInt64]) -> Bool:
+    var n = len(a_words)
+    var a = _numbers(a_words)
     var ids = host_sort_ids64(a.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), n)
+    _ = len(a)  # the sort above read it through its address
     var found = List[Int32](length=1, fill=Int32(0))
     var pf = found.unsafe_ptr()
 
@@ -427,23 +559,20 @@ def _split_host(mut a: List[Float64], a_words: List[UInt64], b_words: List[UInt6
     return found[0] != 0
 
 
-def isomorphic(labels: RowNumbers, others: RowNumbers) raises -> Bool:
+def isomorphic(t1: GivenNumbers, t2: GivenNumbers, n: Int) raises -> Bool:
     """SciPy's `is_isomorphic`: T1[i] == T1[j] exactly where T2[i] == T2[j], for every pair of the n labels. In the order
     of one labelling equal labels are neighbours, so its n - 1 neighbouring pairs answer for all of them. (SciPy compares
     the changes of both along one order only, which calls [1, 2, 3, 4] and [1, 2, 1, 2] the same.)"""
-    var n = labels.count
     if n < 2:
         return True
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var t1 = labels.host()
-        var t2 = others.host()
-        var w1 = _as_words(t1)
-        var w2 = _as_words(t2)
-        return not _split_host(t1, w1, w2) and not _split_host(t2, w2, w1)
+        var w1 = t1.host_words(n)
+        var w2 = t2.host_words(n)
+        return not _split_host(w1, w2) and not _split_host(w2, w1)
     else:
         var ctx = x_cluster_fn_ctx()
-        var a = labels.up(ctx, False)
-        var b = others.up(ctx, False)
+        var a = t1.device_words(ctx, n, False)
+        var b = t2.device_words(ctx, n, False)
         var ids = ctx.enqueue_create_buffer[DType.uint32](n)
         var mark = ctx.enqueue_create_buffer[DType.int32](1)
         ctx.enqueue_memset(mark, Int32(0))
@@ -460,15 +589,15 @@ def isomorphic(labels: RowNumbers, others: RowNumbers) raises -> Bool:
         return got[0] == 0
 
 
-def any_twice(numbers: List[Int32]) raises -> Bool:
-    """Whether a number stands in the list twice."""
-    var n = len(numbers)
+def any_twice(at: Int, n: Int) raises -> Bool:
+    """Whether a number stands twice among the n int32 numbers at `at`, words of this library's own column."""
     if n < 2:
         return False
-    var values = List[Float64](capacity=n)
-    for k in range(n):  # small-loop(one word each, once per call)
-        values.append(Float64(numbers[k]))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var numbers = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)
+        var values = List[Float64](capacity=n)
+        for k in range(n):  # small-loop(one word each, once per call)
+            values.append(Float64(numbers[k]))
         var ids = host_sort_ids64(values.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), n)
         _ = len(values)  # the sort above read it through its address
         for k in range(n - 1):  # small-loop(one compare per number: it ends at the first)
@@ -477,7 +606,7 @@ def any_twice(numbers: List[Int32]) raises -> Bool:
         return False
     else:
         var ctx = x_cluster_fn_ctx()
-        var a = transfer_upload_list[DType.uint64](ctx, _as_words(values), n, n)
+        var a = GivenNumbers(at, True, MEMBER_I32).device_words(ctx, n, False)
         var ids = ctx.enqueue_create_buffer[DType.uint32](n)
         var mark = ctx.enqueue_create_buffer[DType.int32](1)
         ctx.enqueue_memset(mark, Int32(0))

@@ -31,14 +31,14 @@ file holds nothing."""
 from core.d64_words import D64_ZERO, dabs
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from decomposition.given_sides import GivenSides
 from decomposition.sparse_column_lu_run import ColumnFactors, ColumnRules, column_lu_on
 from decomposition.sparse_lu_cells import LuArgs, SV_PLACE, SV_ZERO
 from decomposition.sparse_lu_plan import ColumnTree
 from decomposition.sparse_lu_run import LU_SIDE_WORDS, LuRules, SparseLu, lu_launch
 from decomposition.sparse_matrix64 import (
-    SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_sent, sp_sent64, sp_tasks, sp_turned, sp_words,
+    SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_send64, sp_sent, sp_sent64, sp_tasks, sp_turned, sp_words,
 )
+from decomposition.sparse_sides import sides_in, sides_out
 from decomposition.sparse_work_run import WkWords, permuted, tri_solve
 from decomposition.structured_cells import StPtr
 from decomposition.structured_run import StWords, st_wait
@@ -138,26 +138,23 @@ struct SquareSolver[DEVICE: Bool](Movable):
             sp_fetched(self.fronts.y, dst.host, count)
         st_wait[Self.DEVICE]()
 
-    def solve_words(mut self, mut b: GivenSides[Self.DEVICE], k: Int, dst: Int, single: Bool, stays: Bool = False) raises:
-        """X of A X = B, B n x k by rows, to the answer at dst, each number rounded once to float32 when `single`. stays (lane
-        w924): dst is device memory; only for right sides that one solve takes (`sides(k)` is k)."""
+    def solve_words(mut self, b: List[Float64], k: Int, dst: Int, single: Bool) raises:
+        """X of A X = B, B n x k by rows, to the answer at dst, each number rounded once to float32 when `single`."""
         var n = self.n
         var most = self.sides(k)
         self.open_sides(most)
         if most == k:
             if self.by_columns:
-                b.send(self.y)
+                sp_send64(self.y, b, n * k)
                 self.solve(k)
-                sp_words(self.y, n * k, dst, single, stays)
+                sp_words(self.y, n * k, dst, single)
             else:
-                b.send(self.fronts.y)
+                sp_send64(self.fronts.y, b, n * k)
                 self.solve(k)
-                sp_words(self.fronts.y, n * k, dst, single, stays)
-            b.keep()  # read by the upload the wait ended
+                sp_words(self.fronts.y, n * k, dst, single)
+            _ = len(b)  # read by the upload the wait ended
             return
-        if stays:
-            raise Error("RuntimeError: mojolearn.sparse.linalg: right sides taken in blocks are answered on the host")
-        var given = sp_sent64[False](b.home(), n * k)
+        var given = sp_sent64[False](b, n * k)
         var found = SpD64(n * k, 0, False)
         for first in range(0, k, most):  # driver-loop: over the blocks of right sides
             var width = min(most, k - first)
@@ -184,6 +181,18 @@ struct SquareSolver[DEVICE: Bool](Movable):
 
             host_parallelize(scatter, tasks)
         sp_words(found, n * k, dst, single)
+
+    def solve_there(mut self, b: Int, wide: Bool, k: Int, dst: Int, single: Bool) raises:
+        """`solve_words` where B lies on the device (`wide`: float64 numbers) and the answer stays there: the same blocks,
+        cut and put back by launches (decomposition/sparse_sides.mojo). A GPU run's."""
+        comptime if Self.DEVICE:
+            var most = self.sides(k)
+            self.open_sides(most)
+            for first in range(0, k, most):  # driver-loop: over the blocks of right sides
+                var width = min(most, k - first)
+                sides_in(b, wide, self.y_at(), self.n, width, k, first)
+                self.solve(width)
+                sides_out(self.y_at(), dst, single, self.n, width, k, first)  # (waits)
 
     def solve_turned(mut self, sides: SpCsr) raises -> SpCsr:
         """X^T of A X = B, B n x k given as its transpose `sides` (k rows): the nonzeros of X."""

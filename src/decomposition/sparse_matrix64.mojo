@@ -346,12 +346,10 @@ def sp_fields(mut fields: FnResult, name: String, mut a: SpCsr, single: Bool) ra
     shape.store(_field(fields, name + ".shape", FN_I64, 2), 2)
 
 
-def sp_words[DEVICE: Bool](src: StWords[DType.uint64, DEVICE], count: Int, dst: Int, single: Bool,
-                           there: Bool = False) raises:
-    """The run's first `count` float64 words to the answer at `dst` (`there`: in device memory), each rounded once to float32
-    when `single`. Waits."""
+def sp_words[DEVICE: Bool](src: StWords[DType.uint64, DEVICE], count: Int, dst: Int, single: Bool) raises:
+    """The run's first `count` float64 words to the answer at `dst`, each rounded once to float32 when `single`. Waits."""
     if single:
-        po_run[DType.uint32, DEVICE](src.at(), count, dst, there=there)
+        po_run[DType.uint32, DEVICE](src.at(), count, dst)
     else:
-        po_run[DType.uint64, DEVICE](src.at(), count, dst, there=there)
+        po_run[DType.uint64, DEVICE](src.at(), count, dst)
     src.keep()  # read by the launch the wait ended

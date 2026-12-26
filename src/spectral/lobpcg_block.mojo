@@ -51,7 +51,7 @@ WHERE THIS DIFFERS FROM SCIPY'S TEXT, each stated in the function's doc:
 
 State: none. The iterations are serial by nature (each is made from the one before); each operation is parallel."""
 from gemm.contract import OP_NN, OP_NT, OP_TN
-from spectral.krylov import KB_W, KrylovOps, OF_A, OF_AT, OF_M, krylov_fetch
+from spectral.krylov import KB_W, KrylovOps, KrylovWords, OF_A, OF_AT, OF_M, krylov_fetch
 from spectral.krylov_cells import (
     KC_AMB, KC_COPY, KC_MUL, KC_SUB, KC_ZERO_FLAG, KRY_HUGE, KRY_RITZ_AGAIN, KW_WORDS,
 )
@@ -106,8 +106,8 @@ struct LobpcgAsk(Copyable, Movable):
     var n: Int
     var k: Int
     var size_y: Int
-    var x: Int  # the address of X, n x k float32 words, where the ops read the call's arrays (KrylovOps.given)
-    var y: Int  # ... of Y, n x sizeY (unread when sizeY is 0)
+    var x: KrylovWords  # X, n x k float32 words, where the call has them
+    var y: KrylovWords  # Y, n x sizeY (unread when sizeY is 0)
     var has_b: Bool
     var has_m: Bool
     var tol: Float32
@@ -473,8 +473,8 @@ def _iterate[O: KrylovOps](mut ops: O, mut st: _Block, mut pack: List[Float32], 
 
 def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut answer: LobpcgAnswer) raises:
     """scipy.sparse.linalg.lobpcg's iteration branch (module note) on ops made with `lobpcg_block_sizes` and the
-    matrices A, B (LB_OF_B) and M: the eigenvectors, n x k float32 words, at address `vectors` (where the ops' own
-    arrays lie: KrylovOps.answer), the rest in `answer`."""
+    matrices A, B (LB_OF_B) and M: the eigenvectors, n x k float32 words, in buffer LB_IO and, unless `vectors` is 0, at that
+    host address; the rest in `answer`."""
     var n = ask.n
     var k = ask.k
     var size_y = ask.size_y
@@ -489,7 +489,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     if size_y > 0:
         # the constraints as rows, B Y, and (Y^T B Y)^-1 Y^T by the Cholesky factor of the small Gram matrix
         ops.load(LB_EYE, _identity(size_y), size_y * size_y)
-        ops.given(LB_IO, ask.y, n * size_y)
+        ops.take(LB_IO, ask.y, n * size_y)
         ops.product(LB_YR, LB_EYE, LB_IO, size_y, n, size_y, OP_NT)
         if ask.has_b:
             for j in range(size_y):  # driver-loop: over the constraints, one product each
@@ -507,7 +507,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
         ops.product(LB_ZR, LB_GY, LB_YR, size_y, n, size_y, OP_NN)
     # X as rows, the constraints applied, then B-orthonormal by the Cholesky factor of X^T B X
     ops.load(LB_EYE, _identity(k), k * k)
-    ops.given(LB_IO, ask.x, n * k)
+    ops.take(LB_IO, ask.x, n * k)
     ops.product(LB_S0, LB_EYE, LB_IO, k, n, k, OP_NT)
     if size_y > 0:
         _constrain(ops, st, LB_S0)
@@ -643,7 +643,8 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     _ = _norms(final, 0, k, norms)
     # the answer as columns: a product with the identity
     ops.product(LB_IO, s_out, LB_EYE, n, k, k, OP_TN)
-    ops.answer(LB_IO, n * k, vectors, 0)
+    if vectors != 0:
+        ops.fetch(LB_IO, n * k, vectors)
     answer.rows = best + 2
     _set_row(answer.lambda_history, best + 1, values, k)
     _set_row(answer.norm_history, best + 1, norms, k)

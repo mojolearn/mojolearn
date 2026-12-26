@@ -24,15 +24,10 @@ THE REQUEST (descriptor; every word borrowed for the call):
     code, 31 rng's seed, 32 M's dtype word, 33 its rows, 34 its columns, 35 lgmres' inner_m / gcrotmk's m, 36 lgmres'
     outer_k / gcrotmk's k, 37 prepend_outer_v, 38 store_outer_Av, 39 gcrotmk's k given, 40 truncate's code, 41 sigma
     given, 42 mode's code; eigsh's and eigs' operators (lane w844): 43 Minv's dtype word, 44 its rows, 45 its columns, 46 .. 48
-    OPinv's; 49 OPpart's code (0 None, 1 'r', 2 'i')
+    OPinv's; 49 OPpart's code (0 None, 1 'r', 2 'i'); 50 b's dtype word, 51 x0's (the starts of the eigenvalue
+    functions have none: read on the host)
   floats (SL_FN_FLOATS): 0 rtol, 1 atol, 2 btol, 3 conlim, 4 damp, 5 shift, 6 tol, 7 sigma
 THE RESULT: a RESULT this entry mints, its fields in the order SciPy returns them.
-
-b AND x0 ON THE DEVICE (lane w924; spectral/given_vector.mojo): the linear solvers' dtype words of b and x0 are ints 30 and
-31, which are the solver code and the seed of the eigenvalue solvers alone. Either lying there, the solve reads both there and
-leaves x (lsqr's var) there. The matrices are made CSR matrices on the host, once a call, on every column: the nonzeros of a
-dense array are counted and moved together, a CSC or COO is grouped, and the transpose is a third grouping; so A and M come
-to the host, and eigsh, eigs and svds, whose one large array is A, answer host fields.
 
 THE SCALE of a linear system: when A's norm or b's largest entry is beyond 2^-10 .. 2^10 the solve runs on 2^e A and 2^f b
 (sparse_mild_exponent), whose solution is 2^(f - e) x, and the answers are scaled back, all exactly; else a small b's
@@ -43,6 +38,14 @@ THE DIFFERENCES FROM SCIPY are in the docstrings: float32 results; the named pre
 vector; the refused keywords. SciPy's order of checks is kept: A square, b's shape, M's shape, x0's shape, the
 tolerances.
 
+ON THE DEVICE (lane w913b). The twelve linear solvers read A, M (qmr's M1 and M2), b and x0 where a session has them: a dense
+matrix or a sparse one's values, and the vectors (spectral/sparse_lent.mojo `SolveMatrix`, `lent_largest`); x, and lsqr's
+var, then stay there, and the counts and norms are host numbers. Nothing of a solve crosses between two iterations but the
+words of its stopping test. eigs reads A so and leaves v there; w, which the small Schur form on the host makes, is a host
+field, and sigma or M sends it to the dense route, which reads A as host words. eigsh and svds read the host: their last
+steps run on the x_decomp kit (x_decomp/linalg_ops_kit_run.mojo), whose matrices are host words. Read on the host in every
+function: v0, lgmres' outer_v and gcrotmk's CU (short lists the host reorders between two calls), Minv and OPinv.
+
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
 from core.device_lent import LentAnswers
@@ -50,15 +53,16 @@ from core.device_write import on_device
 from core.entry_table import EntryRef, entry_ref_call
 from core.fn_entry_kit import FnResult, fn_lent, fn_shape_text, FN_C64, FN_C128, FN_F32, FN_F64, FN_I64, FnF64Ptr, FnIntPtr
 from core.host_finite_scan import host_all_finite_f32
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
-from spectral.given_vector import GivenVector
 from spectral.host.krylov_host import KrylovHostOps
 from spectral.impl.sparse.solver.lanczos_types import LANCZOS_BE, LANCZOS_LA, LANCZOS_LM, LANCZOS_SA, LANCZOS_SM
 from spectral.krylov import (
-    KB_X, KrylovAsk, KrylovMatrices, KrylovOps, LS_EXTRA, PRE_JACOBI, PRE_MATRIX, PRE_NONE, gmres_sizes,
+    KB_X, KrylovAsk, KrylovMatrices, KrylovOps, KrylovWords, LS_EXTRA, PRE_JACOBI, PRE_MATRIX, PRE_NONE, gmres_sizes,
     gmres_solve, least_squares_sizes, lsmr_solve, lsqr_solve, minres_sizes, minres_solve,
 )
 from spectral.krylov_cells import (
@@ -82,9 +86,10 @@ from spectral.sparse_linalg_request import (
     SPARSE_SOLVE_CG, SPARSE_SOLVE_COLS, SPARSE_SOLVE_CONLIM, SPARSE_SOLVE_DAMP, SPARSE_SOLVE_FLOATS, SPARSE_SOLVE_INTS,
     SPARSE_SOLVE_LSQR, SPARSE_SOLVE_MAXITER, SPARSE_SOLVE_ROWS, SPARSE_SOLVE_RTOL,
 )
+from spectral.sparse_lent import HomeOperand, SolveMatrix, lent_home_operand, lent_largest, operand_there
 from spectral.sparse_operand import (
-    SparseOperand, sparse_mild_exponent, sparse_operand, sparse_row_norm, sparse_scale_in_place, sparse_scaled,
-    sparse_transposed, sparse_unit_exponent,
+    SparseOperand, sparse_largest_word, sparse_mild_exponent, sparse_operand, sparse_scaled_words, sparse_transposed,
+    sparse_unit_exponent,
 )
 from x_decomp.descriptor_schema import XD_CAPABILITIES
 from x_decomp.eigh_tridiag_cells import tf_ldexp
@@ -94,7 +99,7 @@ comptime SL_FN_ABI = "mojolearn.sparse.linalg.v1"
 comptime SL_FN_OPERATION_COUNT = 15
 comptime SL_FN_OPERATIONS = "0 cg -;1 bicgstab -;2 gmres -;3 minres -;4 lsqr -;5 lsmr -;6 eigsh -;7 eigs -;8 svds -;9 bicg -;10 cgs -;11 tfqmr -;12 qmr -;13 lgmres -;14 gcrotmk -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime SL_FN_ADDRESSES = 8
-comptime SL_FN_INTS = 50
+comptime SL_FN_INTS = 52
 comptime SL_FN_FLOATS = 8
 
 comptime SL_OP_CG = 0
@@ -135,9 +140,6 @@ comptime _Q_NCV = 28
 comptime _Q_VECTORS = 29
 comptime _Q_SOLVER = 30
 comptime _Q_SEED = 31
-#: the linear solvers' words at the same places (they have no solver code and no seed)
-comptime _Q_B_DTYPE = 30
-comptime _Q_X0_DTYPE = 31
 comptime _Q_M_DTYPE = 32
 comptime _Q_M_ROWS = 33
 comptime _Q_M_COLS = 34
@@ -155,6 +157,8 @@ comptime _A_SIGMA = 7
 comptime _Q_MINV = 43
 comptime _Q_OPINV = 46
 comptime _Q_PART = 49
+comptime _Q_B_DTYPE = 50
+comptime _Q_X0_DTYPE = 51
 comptime _F_SIGMA = 7
 comptime _F_RTOL = 0
 comptime _F_ATOL = 1
@@ -192,13 +196,27 @@ def _is_vector(dims: List[Int], n: Int) -> Bool:
     return (len(dims) == 1 and dims[0] == n) or (len(dims) == 2 and dims[0] == n and dims[1] == 1)
 
 
-def _vector[DEVICE: Bool](who: String, what: String, mut x: GivenVector[DEVICE], dims: List[Int], rows: Int, cols: Int) raises:
-    if not _is_vector(dims, x.count):
+def _vector[DEVICE: Bool](who: String, what: String, address: Int, dtype: Int, dims: List[Int], n: Int, rows: Int,
+                          cols: Int) raises -> Float32:
+    """b or x0 checked where it lies; the largest magnitude of a lent one, which its check has found (a host one's: 0, the
+    entry looks for b's when it needs it)."""
+    if not _is_vector(dims, n):
         var shape: List[Int] = [rows, cols]
         raise Error("ValueError: shapes of A " + fn_shape_text(shape) + " and " + what + " " + fn_shape_text(dims)
             + " are incompatible")
-    if not x.finite():
+    var most = Float32(0.0)
+    var finite = True
+    comptime if DEVICE:
+        if on_device(dtype):
+            most = lent_largest(address, n)
+            finite = most >= Float32(0.0)
+        else:
+            finite = host_all_finite_f32(_F32P(unsafe_from_address=address), n)
+    else:
+        finite = host_all_finite_f32(_F32P(unsafe_from_address=address), n)
+    if not finite:
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": " + what + " must not contain infs or NaNs")
+    return most
 
 
 def _not_negative(who: String, name: String, value: Float64) raises -> Float32:
@@ -226,10 +244,34 @@ def _number(mut fields: FnResult, which: Int, value: Float32) raises:
 # ---------------------------------------------------------------- the linear systems
 
 
+def _answer[O: KrylovOps](mut ops: O, buffer: Int, which: Int, n: Int, back: Int, mut held: LentAnswers,
+                          mut fields: FnResult) raises:
+    """Field `which`: the n words of a solve's buffer times 2^back; it stays on the device in a call that was lent an array
+    (complete after the entry's one wait)."""
+    var at = held.alloc(fields, which, [n])
+    if held.there:
+        ops.give(buffer, n, KrylovWords(at, True, back))
+        return
+    ops.fetch(buffer, n, at)
+    if back != 0:
+        _scale_in_place(at, n, back)
+
+
+def _scale_in_place(at: Int, count: Int, k: Int):
+    var p = _F32P(unsafe_from_address=at)
+    var tasks = max(host_predict_task_count_work(count, count), 1)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def part(t: Int) {imm p, imm count, imm chunk, imm k}:
+        for i in range(t * chunk, min(t * chunk + chunk, count)):  # this task's words
+            p.unsafe_store(i, tf_ldexp(p.unsafe_load(i), k))
+
+    host_parallelize(part, tasks)
+
+
 def _solve[O: KrylovOps](operation: Int, mut ops: O, m: Int, n: Int, ask: KrylovAsk, e: Int, f: Int,
-                         mut kept: KeptVectors, mut answers: LentAnswers, mut fields: FnResult) raises:
-    """The solver of `operation` on 2^e A and 2^f b, and its answer's fields scaled back; the arrays among them in
-    `answers`' place, the numbers in host fields."""
+                         mut kept: KeptVectors, mut held: LentAnswers, mut fields: FnResult) raises:
+    """The solver of `operation` on 2^e A and 2^f b, and its answer's fields scaled back."""
     if operation == SL_OP_LSQR or operation == SL_OP_LSMR:
         var words = List[Float32](length=KW_WORDS, fill=Float32(0.0))
         var itn = 0
@@ -237,7 +279,7 @@ def _solve[O: KrylovOps](operation: Int, mut ops: O, m: Int, n: Int, ask: Krylov
             itn = lsqr_solve(ops, m, n, ask, words)
         else:
             itn = lsmr_solve(ops, m, n, ask, words)
-        ops.answer(KB_X, n, answers.alloc(fields, 0, [n]), e - f)
+        _answer(ops, KB_X, 0, n, e - f, held, fields)
         _word(fields, 1, Int(words[BD_STATE]))
         _word(fields, 2, itn)
         if operation == SL_OP_LSQR:
@@ -248,7 +290,7 @@ def _solve[O: KrylovOps](operation: Int, mut ops: O, m: Int, n: Int, ask: Krylov
             _number(fields, 7, tf_ldexp(words[LQ_ARNORM], -e - f))
             _number(fields, 8, tf_ldexp(words[LQ_XNORM], e - f))
             # without calc_var SciPy's var is the zeros the buffer started with
-            ops.answer(LS_EXTRA, n, answers.alloc(fields, 9, [n]), 2 * e if ask.variance else 0)
+            _answer(ops, LS_EXTRA, 9, n, 2 * e if ask.variance else 0, held, fields)
         else:
             _number(fields, 3, tf_ldexp(words[LM_NORMR], -f))
             _number(fields, 4, tf_ldexp(words[LM_NORMAR], -e - f))
@@ -277,7 +319,7 @@ def _solve[O: KrylovOps](operation: Int, mut ops: O, m: Int, n: Int, ask: Krylov
         info = gcrotmk_solve(ops, n, ask, kept)
     else:
         info = minres_solve(ops, n, ask)
-    ops.answer(KB_X, n, answers.alloc(fields, 0, [n]), e - f)
+    _answer(ops, KB_X, 0, n, e - f, held, fields)
     _word(fields, 1, info)
 
 
@@ -334,10 +376,10 @@ def _kept_answer(operation: Int, kept: KeptVectors, n: Int, discard: Bool, mut f
     fn_lent[DType.float32](at, imaged * n).copy_from(Span(c)[: imaged * n])
 
 
-def _preconditioner(address: Int, dtype: Int, n: Int, who: String) raises -> SparseOperand:
+def _preconditioner[DEVICE: Bool](address: Int, dtype: Int, n: Int, who: String) raises -> SolveMatrix[DEVICE]:
     """The matrix given, or the identity for the one of qmr's M1 and M2 that was not (0)."""
     if address != 0:
-        return sparse_operand(address, dtype, n, n, who)
+        return SolveMatrix[DEVICE](address, dtype, n, n, who)
     var one = SparseOperand()
     for i in range(n):  # driver-loop: over the identity's rows (structure)
         one.offsets.append(Int32(i))
@@ -345,7 +387,7 @@ def _preconditioner(address: Int, dtype: Int, n: Int, who: String) raises -> Spa
         one.values.append(Float32(1.0))
     one.offsets.append(Int32(n))
     one.own(n, n)
-    return one^
+    return SolveMatrix[DEVICE](one^)
 
 
 def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
@@ -358,9 +400,7 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
         raise Error("ValueError: expected square matrix, but got shape=(" + fn_shape_text(shape) + ",)")
     if m == 0 or n == 0:
         raise Error("ValueError: `A` must not be empty.")
-    var b = GivenVector[DEVICE](a[_A_B], m, on_device(q[_Q_B_DTYPE]))
-    var x0 = GivenVector[DEVICE](a[_A_X0], n, on_device(q[_Q_X0_DTYPE]))
-    _vector(who, String("b"), b, _dims(q, _Q_B_RANK), m, n)
+    var b_most = _vector[DEVICE](who, String("b"), a[_A_B], q[_Q_B_DTYPE], _dims(q, _Q_B_RANK), m, m, n)
     var pre = PRE_JACOBI if q[_Q_JACOBI] != 0 else PRE_NONE
     if a[_A_M] != 0:
         if q[_Q_M_ROWS] != m or q[_Q_M_COLS] != n:
@@ -377,7 +417,7 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
             raise Error("ValueError: matrix and preconditioner have different shapes")
         pre = PRE_MATRIX
     if a[_A_X0] != 0:
-        _vector(who, String("x0"), x0, _dims(q, _Q_X0_RANK), m, n)
+        _ = _vector[DEVICE](who, String("x0"), a[_A_X0], q[_Q_X0_DTYPE], _dims(q, _Q_X0_RANK), n, m, n)
     var atol = _not_negative(who, String("atol"), f[_F_ATOL])
     var btol = _not_negative(who, String("btol"), f[_F_BTOL])
     var rtol = _finite_number(who, String("rtol"), f[_F_RTOL])
@@ -415,69 +455,63 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     if basis > _I32_MAX // n:
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": a basis of " + String(basis) + " vectors of "
             + String(n) + " elements passes 2^31 - 1 elements; ask for fewer steps a cycle")
-    var op = sparse_operand(a[_A_A], q[_Q_DTYPE], m, n, who)
+    var system = SolveMatrix[DEVICE](a[_A_A], q[_Q_DTYPE], m, n, who)
     # A and M finite; the powers of two that bring A and b near 1 (module note)
-    var norm = sparse_row_norm(op.csr, who)
+    var norm = system.norm(who)
     var e = 0 if operation == SL_OP_MINRES and pre != PRE_NONE else sparse_mild_exponent(norm)
-    var b_exp = sparse_mild_exponent(b.largest())
-    var system = op.csr.copy()
-    var held_a = List[Float32]()
-    if e != 0:
-        held_a = sparse_scaled(system, e)
-        system.values = Int(held_a.unsafe_ptr())
-    if b_exp != 0:
-        b.scale(b_exp)
-    if x0.address != 0 and b_exp != e:
-        x0.scale(b_exp - e)
-    # one of them on the device: the solve reads both there, and leaves its arrays there. With the recycled vectors
-    # wanted (outer_v, CU) the answers are host fields: that list is assembled on the host around x
-    var lent = b.there or x0.there
-    if lent:
-        b.bring()
-        x0.bring()
-    var answers = LentAnswers(lent and not kept.want)
+    var b_there = on_device(q[_Q_B_DTYPE])
+    var b_exp = sparse_mild_exponent(b_most if b_there else sparse_largest_word(a[_A_B], m))
+    system.scale(e)
+    var held_b = List[Float32]()
+    var b_at = KrylovWords(a[_A_B], b_there, b_exp if b_there else 0)
+    if b_exp != 0 and not b_there:
+        held_b = sparse_scaled_words(b_at.address, m, b_exp)
+        b_at.address = Int(held_b.unsafe_ptr())
+    var held_x = List[Float32]()
+    var x_there = a[_A_X0] != 0 and on_device(q[_Q_X0_DTYPE])
+    var x_at = KrylovWords(a[_A_X0], x_there, b_exp - e if x_there else 0)
+    if x_at.given() and b_exp != e and not x_there:
+        held_x = sparse_scaled_words(x_at.address, n, b_exp - e)
+        x_at.address = Int(held_x.unsafe_ptr())
+    # (gcrotmk's list of kept vectors, which the host assembles, takes the solution too: then x is a host field)
+    var answers = LentAnswers((system.there() or b_there or x_there) and not (operation == SL_OP_GCROTMK and kept.want))
     # lsqr's and lsmr's tolerances are relative to b and A; the others' atol is a norm of b's size
-    var ask = KrylovAsk(b=b.address, x0=x0.address, rtol=rtol, atol=atol if least_squares else tf_ldexp(atol, b_exp), btol=btol,
-                        conlim=conlim, damp=tf_ldexp(abs(damp), e), shift=tf_ldexp(shift, e), maxiter=maxiter,
+    var ask = KrylovAsk(b=b_at.copy(), x0=x_at.copy(), rtol=rtol,
+                        atol=atol if least_squares else tf_ldexp(atol, b_exp), btol=btol, conlim=conlim,
+                        damp=tf_ldexp(abs(damp), e), shift=tf_ldexp(shift, e), maxiter=maxiter,
                         restart=restart, pre=pre, check=q[_Q_CHECK] != 0, variance=q[_Q_VARIANCE] != 0, outer=outer,
                         front=q[_Q_FRONT] != 0, stored=q[_Q_STORED] != 0, smallest=q[_Q_TRUNCATE] != 0)
-    var turned = SparseOperand()
+    var turned = SolveMatrix[DEVICE]()
     if least_squares or operation == SL_OP_BICG or operation == SL_OP_QMR:
-        turned = sparse_transposed(system, who)
-    var m_op = SparseOperand()
-    var m_turned = SparseOperand()
-    var held_m = List[Float32]()
+        turned = system.turned(who)
+    var m_op = SolveMatrix[DEVICE]()
+    var m_turned = SolveMatrix[DEVICE]()
     var m_exp = 0
     if pre == PRE_MATRIX:
-        m_op = _preconditioner(a[_A_M], q[_Q_M_DTYPE], n, who)
+        m_op = _preconditioner[DEVICE](a[_A_M], q[_Q_M_DTYPE], n, who)
         # M's scale changes no iterate (but minres' tests), so its norm is brought to 1 where that keeps it in range
-        var g = sparse_mild_exponent(sparse_row_norm(m_op.csr, who))
+        var g = sparse_mild_exponent(m_op.norm(who))
         if g != 0 and operation != SL_OP_MINRES:
-            held_m = sparse_scaled(m_op.csr, g)
-            m_op.csr.values = Int(held_m.unsafe_ptr())
+            m_op.scale(g)
             m_exp = g
         if operation == SL_OP_BICG or operation == SL_OP_QMR:
-            m_turned = sparse_transposed(m_op.csr, who)
+            m_turned = m_op.turned(who)
     # the scale of an image M A dx (jacobi's M undoes A's); gcrotmk's c = A u stays a unit vector and u takes A's
     var image_exp = 0 if pre == PRE_JACOBI else e + m_exp
     if kept.count > 0:
         if operation == SL_OP_LGMRES and image_exp != 0:
-            sparse_scale_in_place(Int(kept.images.unsafe_ptr()), kept.count * n, image_exp)
+            _scale_in_place(Int(kept.images.unsafe_ptr()), kept.count * n, image_exp)
         elif operation == SL_OP_GCROTMK and e != 0:
-            sparse_scale_in_place(Int(kept.vectors.unsafe_ptr()), kept.count * n, -e)
-    var matrices = KrylovMatrices(system.copy(), turned.csr.copy(), m_op.csr.copy(), m_turned.csr.copy())
-    var right = SparseOperand()
-    var right_turned = SparseOperand()
-    var held_right = List[Float32]()
+            _scale_in_place(Int(kept.vectors.unsafe_ptr()), kept.count * n, -e)
+    var matrices = KrylovMatrices(system.csr(), turned.csr(), m_op.csr(), m_turned.csr())
+    var right = SolveMatrix[DEVICE]()
+    var right_turned = SolveMatrix[DEVICE]()
     if pre == PRE_MATRIX and operation == SL_OP_QMR:
-        right = _preconditioner(a[_A_MINV], q[_Q_MINV], n, who)
-        var g = sparse_mild_exponent(sparse_row_norm(right.csr, who))  # its scale changes no iterate either
-        if g != 0:
-            held_right = sparse_scaled(right.csr, g)
-            right.csr.values = Int(held_right.unsafe_ptr())
-        right_turned = sparse_transposed(right.csr, who)
-        matrices.m2 = right.csr.copy()
-        matrices.m2t = right_turned.csr.copy()
+        right = _preconditioner[DEVICE](a[_A_MINV], q[_Q_MINV], n, who)
+        right.scale(sparse_mild_exponent(right.norm(who)))  # its scale changes no iterate either
+        right_turned = right.turned(who)
+        matrices.m2 = right.csr()
+        matrices.m2t = right_turned.csr()
     var sizes: List[Int]
     if operation == SL_OP_GMRES:
         sizes = gmres_sizes(n, restart, pre)
@@ -494,32 +528,29 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
         var ops = KrylovDeviceOps(ctx, matrices, sizes, basis)
-        ops.lent = lent
-        ops.stays = answers.there
         _solve(operation, ops, m, n, ask, e, b_exp, kept, answers, fields)
+        if answers.there:
+            ctx.synchronize()  # the answers that stay are complete
         _ = ops^
     else:
         var ops = KrylovHostOps(matrices, sizes)
         _solve(operation, ops, m, n, ask, e, b_exp, kept, answers, fields)
         _ = ops^
-    answers.give(fields)
     if kept.want:
         if operation == SL_OP_LGMRES and image_exp != 0:
-            sparse_scale_in_place(Int(kept.images.unsafe_ptr()), kept.count * n, -image_exp)
+            _scale_in_place(Int(kept.images.unsafe_ptr()), kept.count * n, -image_exp)
         elif operation == SL_OP_GCROTMK and e != 0:
-            sparse_scale_in_place(Int(kept.vectors.unsafe_ptr()), kept.count * n, e)
+            _scale_in_place(Int(kept.vectors.unsafe_ptr()), kept.count * n, e)
         _kept_answer(operation, kept, n, q[_Q_SHIFTED] != 0, fields)
-    _ = op^  # read through their addresses above
-    _ = turned^
-    _ = m_op^
-    _ = m_turned^
-    _ = right^
-    _ = right_turned^
-    _ = len(held_right)
-    _ = len(held_a)
-    b.keep()
-    x0.keep()
-    _ = len(held_m)
+    answers.give(fields)
+    system.keep()  # read through their addresses above
+    turned.keep()
+    m_op.keep()
+    m_turned.keep()
+    right.keep()
+    right_turned.keep()
+    _ = len(held_b)
+    _ = len(held_x)
 
 
 def _short(operation: Int) -> Int:
@@ -681,23 +712,30 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
             + " vectors of " + String(n) + " elements passes 2^31 - 1 elements; pass a smaller ncv")
     ask.maxiter = q[_Q_MAXITER] if q[_Q_MAXITER] > 0 else 10 * n
     ask.v0 = _start_vector(who, a, q, n, 0, n)
-    var op = sparse_operand(ask.address, ask.dtype, n, n, who)
+    var home = List[HomeOperand]()
+    comptime if DEVICE:
+        if (ask.shifted or ask.m != 0) and operand_there(ask.address, ask.dtype):
+            # (eigs' dense route reads A as host words: one download, then the factorization's own upload)
+            home.append(lent_home_operand(ask.address, ask.dtype, n, n))
+            ask.address = home[0].address()
+            ask.dtype = home[0].dtype
+    var matrix = SolveMatrix[DEVICE](ask.address, ask.dtype, n, n, who)
     if symmetric:
         var codes: List[Int] = [LANCZOS_LM, LANCZOS_SM, LANCZOS_LA, LANCZOS_SA, LANCZOS_BE]
         ask.which = codes[ask.which]
         var kit = _kit(a)
         try:
             if ask.m != 0 or ask.opinv != 0:
-                _ = sparse_row_norm(op.csr, who)  # A finite
+                _ = matrix.norm(who)  # A finite
                 pencil_eigsh(kit, n, ask, fields)
             else:
-                eigsh_run[DEVICE](kit, op.csr, ask, fields)
+                eigsh_run[DEVICE](kit, matrix.host.csr, ask, fields)
         finally:
             kit.close()
     elif ask.sigma_im != Float32(0.0):
         var kit = _kit(a)
         try:
-            _ = sparse_row_norm(op.csr, who)  # A finite
+            _ = matrix.norm(who)  # A finite
             pencil_eigs[DEVICE](kit, n, ask, fields)
         finally:
             kit.close()
@@ -711,8 +749,9 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
                     ask.product = pencil_product(kit, n, ask.opinv, ask.opinv_dtype, ask.m, ask.m_dtype, who)
             finally:
                 kit.close()
-        eigs_run[DEVICE](op.csr, ask, fields)
-    _ = op^  # read through its addresses above
+        eigs_run[DEVICE](n, matrix, ask, fields)
+    matrix.keep()  # read through its addresses above
+    _ = len(home)
 
 
 def _singular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:

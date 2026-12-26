@@ -21,8 +21,6 @@ from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.d64_words import D64, D64_ONE, dcanon, dto_f32
-from core.device_lent import answer_land, answer_words
-from core.fn_entry_kit import FN_F32, FN_F64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.neural_context import process_ctx
@@ -693,17 +691,16 @@ def _step(stride: Int) -> Int:
 
 
 def po_run[T: DType, DEVICE: Bool](src: StPtr, total: Int, dst: Int, n: Int = 1, nrhs: Int = 1, stride: Int = 0,
-                                   offset: Int = 0, there: Bool = False) raises:
-    """`total` words of the run at dst, each rounded once to float32 (T uint32) or float64, and the run's wait. there (lane
-    w924): dst is the answer's own device memory, which the launch writes and which is published."""
+                                   offset: Int = 0) raises:
+    """`total` words of the run at dst, each rounded once to float32 (T uint32) or float64, and the run's wait."""
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
-        var db = answer_words[T](ctx, dst, total, there)
+        var db = ctx.enqueue_create_buffer[T](max(total, 1))
         var dp = db.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
         if total > 0:
             ctx.enqueue_function[pok_kernel[T]](src, dp, Int64(n), Int64(nrhs), Int64(stride), Int64(offset), Int64(total),
                                                 grid_dim=_grid(total), block_dim=GE_TPB)
-            answer_land(ctx, db, dst, total, there, FN_F32 if T == DType.uint32 else FN_F64)
+            ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=db)
         ctx.synchronize()
         _ = db^
     else:

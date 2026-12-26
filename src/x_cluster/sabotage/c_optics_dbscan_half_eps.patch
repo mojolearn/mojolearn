@@ -1,13 +1,12 @@
-diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
-index 29794e9979..3e69a6ef69 100644
---- a/x_cluster/entries.mojo
-+++ b/x_cluster/entries.mojo
-@@ -733,7 +733,7 @@ def optics_dbscan_entry[O: ClusterOps](
-     for q in range(n):  # small-loop(the ordering's n indices, once per call)
-         ordering.append(ip[1 + q])
-     var out = ClusterOut()
--    out.i.append(optics_dbscan_ops(ops, ordering, reach, core, Float32(fp[0])))
-+    out.i.append(optics_dbscan_ops(ops, ordering, reach, core, Float32(fp[0] * 0.5)))  # SABOTAGE coverage-c-optics-dbscan-half-eps (lane w520-s3a, 2026-12-20)
-     return out^
- 
- 
+diff --git a/x_cluster/cluster_fn_entry.mojo b/x_cluster/cluster_fn_entry.mojo
+--- a/x_cluster/cluster_fn_entry.mojo
++++ b/x_cluster/cluster_fn_entry.mojo
+@@ -133,7 +133,7 @@
+     var reach = ops.lend(a[0], n, _there(q, 0))
+     var core = ops.lend(a[1], n, _there(q, 1))
+     var labels = ops.zeros_i(n)
+-    ops.optics_dbscan(ordering, reach, core, n, Float32(f[2]), labels)
++    ops.optics_dbscan(ordering, reach, core, n, Float32(f[2] * 0.5), labels)  # SABOTAGE coverage-c-optics-dbscan-half-eps (lane w520-s3a, 2026-12-20)
+     var answers = ClusterAnswers(_there(q, 0) or _there(q, 1) or _there(q, 2))
+     answers.ints(ops, String("labels"), labels, n, fields)
+     answers.done(ops, fields)

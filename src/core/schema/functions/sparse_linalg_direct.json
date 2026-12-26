@@ -12,7 +12,7 @@
     },
     "arrays": {
       "A": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: A has dtype {dtype_name}; only real matrices are supported (float32, float64, int32 or int64)", "doc": "The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken). Repeated entries are summed."},
-      "b": {"role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The right side, (N,) or (N, K)."},
+      "b": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The right side, (N,) or (N, K)."},
       "x": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: x has dtype {dtype_name}; only real matrices are supported (float32, float64, int32 or int64)", "doc": "The sparse matrix: CSR, CSC or COO."}
     },
     "params": {
@@ -31,7 +31,7 @@
       "signature": ["A", "b", "permc_spec", "use_umfpack", "*", "device"],
       "entry": {"operation": 0},
       "arrays": ["A",
-        {"name": "b", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The right side, (N,) or (N, K), dense or sparse."}],
+        {"name": "b", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 28}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The right side, (N,) or (N, K), dense or sparse."}],
       "params": ["permc_spec",
         {"name": "use_umfpack", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "SciPy's switch for another library, scikit-umfpack, which it uses only where that is installed; the factorization here is Mojolearn's own, so the value has nothing to switch."},
         "device"],
@@ -111,7 +111,7 @@
         {"name": "U", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: U has dtype {dtype_name}; only real matrices are supported (float32, float64, int32 or int64)", "doc": "The upper triangular factor: a sparse matrix or a dense array."},
         {"name": "perm_r", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[nr]", "pack": {"address": 3}, "doc": "The row of L U that holds each row of A, (N,)."},
         {"name": "perm_c", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[nc]", "pack": {"address": 4}, "doc": "The column of L U that holds each column of A, (N,)."},
-        {"name": "rhs", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: rhs has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The right side, (N,) or (N, K)."}],
+        {"name": "rhs", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: rhs has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The right side, (N,) or (N, K)."}],
       "params": [
         {"name": "trans", "type": "enum", "default": "N", "pack": {"int": 30}, "spellings": {"N": 0, "T": 1, "H": 2}, "enum_text": "ValueError: trans must be N, T, or H", "kind_texts": ["TypeError: mojolearn.sparse.linalg.splu_solve: trans must be 'N', 'T' or 'H', got int", "TypeError: mojolearn.sparse.linalg.splu_solve: trans must be 'N', 'T' or 'H', got float", "TypeError: mojolearn.sparse.linalg.splu_solve: trans must be 'N', 'T' or 'H', got bool", "", "TypeError: mojolearn.sparse.linalg.splu_solve: trans must be 'N', 'T' or 'H', got None"], "stage": "construct", "value": "str", "doc": "'N': A x = rhs; 'T' and 'H' (the same for real matrices): A^T x = rhs."},
         "device"],
@@ -185,7 +185,7 @@
       "doc": "Whether a sparse matrix is lower and whether it is upper triangular (scipy.sparse.linalg.is_sptriangular), as two bools (lower, upper); a diagonal matrix is both. The structure alone is read: a stored zero counts as an entry. A is a CSR, CSC or COO matrix, or a dense array (its nonzeros), of any shape. Example: for the CSR matrix [[3, 0, 0], [1, -1, 0], [2, 0, 1]] it is (True, False).",
       "signature": ["A", "*", "device"],
       "entry": {"operation": 10},
-      "arrays": ["A"],
+      "arrays": [{"like": "A", "device_read": ["F32", "F64"]}],
       "params": ["device"],
       "outputs": [
         {"name": "lower", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[]", "doc": "No entry lies above the diagonal."},
@@ -197,7 +197,7 @@
       "doc": "The lower and upper bandwidth of a sparse matrix (scipy.sparse.linalg.spbandwidth), as two integers (below, above): how far its entries lie from the diagonal on each side, 0 when there is none. The structure alone is read: a stored zero counts as an entry (linalg.bandwidth reads the values of a dense array). A is a CSR, CSC or COO matrix, or a dense array (its nonzeros), of any shape. Example: for the CSR matrix [[3, 0, 0], [1, -1, 0], [2, 0, 1]] it is (2, 0).",
       "signature": ["A", "*", "device"],
       "entry": {"operation": 11},
-      "arrays": ["A"],
+      "arrays": [{"like": "A", "device_read": ["F32", "F64"]}],
       "params": ["device"],
       "outputs": [
         {"name": "below", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The farthest diagonal with an entry below the main one."},
