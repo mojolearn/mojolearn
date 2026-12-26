@@ -121,7 +121,7 @@
     },
     {
       "name": "SelectFromModel",
-      "note": "lane w550-a2 (scikit-learn 1.9.1 sklearn/feature_selection/_from_model.py): THE RFE KIND's body with the mode RFE_MODE_FROM_MODEL (ensemble/ensemble_member.mojo META_RFE_P0 note, x_prep/prep_select_run.mojo `_from_model_run`): no elimination round, the estimator's one fit on every column is estimator_, its importances (the RFE rounds' own source, block and getter) normed over a coefficient block's rows and cut by x_prep/select_rule.mojo (threshold, max_features). The admission (model_selection/meta_admit_select.mojo `_selector_tail`) resolves threshold None by the estimator (1e-5 for an l1-penalized one, else 'mean'; over an ElasticNetCV by its fitted l1_ratio_ after the fit), keeps prefit=True's refusal for the fit, and keeps a refused threshold string for the reads of the mask (transform, get_support, threshold_), as scikit-learn raises it there.",
+      "note": "lane w550-a2 (scikit-learn 1.9.1 sklearn/feature_selection/_from_model.py): THE RFE KIND's body with the mode RFE_MODE_FROM_MODEL (ensemble/ensemble_member.mojo META_RFE_P0 note, x_prep/prep_select_run.mojo `_from_model_run`): no elimination round, the estimator's one fit on every column is estimator_, its importances (the RFE rounds' own source, block and getter) normed over a coefficient block's rows and cut by x_prep/select_rule.mojo (threshold, max_features). The admission (model_selection/meta_admit_select.mojo `_selector_tail`) resolves threshold None by the estimator (1e-5 for an l1-penalized one, else 'mean'; over an ElasticNetCV by its fitted l1_ratio_ after the fit), marks prefit=True (lane w931), and keeps a refused threshold string for the reads of the mask (transform, get_support, threshold_), as scikit-learn raises it there.",
       "conformance_verify": {"make": [{"estimator": "LinearRegression"}], "refs": {"estimator": 0}, "call": {"method": "transform"}},
       "kind": 14,
       "role": "transformer",
@@ -149,7 +149,8 @@
           "name": "prefit", "type": "truthy", "default": false,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool",
-          "doc": "Accepted for scikit-learn compatibility; only False is supported (the selector fits a clone of the estimator), True is refused at the fit in words."
+          "note": "lane w931: META_RFE_PREFIT; the fitted estimator is adopted after the construction (core/member_host_params.mojo `member_host_adopts`), its mask made at once (ensemble/ensemble_member.mojo `_prefit_adopt`)",
+          "doc": "False: ``fit`` fits a clone of the estimator. True: the estimator given is already fitted and is used as it is (its fitted state is copied when the selector is made): ``transform`` and ``get_support`` answer without a ``fit``, and ``fit`` reads no ``y`` and fits nothing. NotFittedError when the estimator is not fitted."
         },
         {
           "name": "norm_order", "type": "ignored", "default": 1,
