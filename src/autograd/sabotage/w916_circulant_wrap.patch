@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
+--- a/autograd/function_rules_linalg2.mojo
++++ b/autograd/function_rules_linalg2.mojo
+@@ -1460,3 +1460,3 @@
+         var above = _backwards(r.backward, r.backward.narrow(sums, -1, n, n - 1))
+-        dc = r.backward.add(dc, r.backward.pad(above, -1, 1, 0))
++        dc = r.backward.add(dc, r.backward.pad(above, -1, 0, 1))  # SABOTAGE w916-circulant-wrap (lane w916): the places above the main diagonal go to the number before their own
+     r.give(0, dc)

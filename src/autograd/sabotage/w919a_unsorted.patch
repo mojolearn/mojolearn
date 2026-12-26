@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -3097,3 +3097,3 @@
+             made = _fit_back(p, x, n, t, n, made, k, 0, 0)
+-        r.give(iy, _axis_home(p, _scatter(p, made, order, n), y_dims, axis))
++        r.give(iy, _axis_home(p, made, y_dims, axis))  # SABOTAGE w919a-unsorted (lane w919a): the gradient stays in the sorted data's order
+     return True

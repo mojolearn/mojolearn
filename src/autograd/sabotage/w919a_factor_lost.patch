@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -2461,3 +2461,3 @@
+     if not call.complex:
+-        r.give(0, p.mul(g, factor))
++        r.give(0, p.mul(g, ones))  # SABOTAGE w919a-factor-lost (lane w919a): the gradient without the filter's factor
+         return True

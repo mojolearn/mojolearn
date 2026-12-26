@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -3454,3 +3454,3 @@
+                                          _spread(p, p.narrow(line, 0, knots - 1, 1), [more, 1])], 0), [knots + 2 * more])
+-            var width = p.sub(p.narrow(wide, 0, order + 1, size), p.narrow(wide, 0, 0, size))
++            var width = p.sub(p.narrow(wide, 0, order, size), p.narrow(wide, 0, 0, size))  # SABOTAGE w919a-knot-width (lane w919a): each width one knot short
+             var tail = p.narrow(g, 0, 1, size)

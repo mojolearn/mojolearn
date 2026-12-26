@@ -303,7 +303,12 @@ classdef Model < handle
                 named = containers.Map(names, values, 'UniformValues', false);
             end
             if nargin > 3
-                args = [{model.session_tensor()}, args(:).'];
+                args = cellfun(@mojolearn.Model.table_columns, args(:).', 'UniformOutput', false);
+                args = [{model.session_tensor()}, args];
+                if ~isempty(names)
+                    named = containers.Map(names, cellfun(@mojolearn.Model.table_columns, values(:).', 'UniformOutput', ...
+                        false), 'UniformValues', false);
+                end
             end
             [args, block] = mojolearn.Model.function_args(args, {});
             [named, block] = mojolearn.Model.function_args(named, block);
@@ -323,6 +328,11 @@ classdef Model < handle
             end
             for k = find(~cellfun(@isempty, classes))  % small-loop(one answer's tensors)
                 tensors{k} = mojolearn.SessionEstimator(obj, classes{k}, tensors{k});
+            end
+            for k = find(~cellfun(@isempty, regexp(names, '\.@texts$', 'once')))
+                % (it stands for texts, which the session's function_value of it answers)
+                tensors{k} = obj.apply_method('function_value', 'function_value', tensors{k});
+                names{k} = names{k}(1:end - 7);
             end
             whole = regexprep(names, '\..*$', '');
             out = {};
@@ -1556,6 +1566,39 @@ classdef Model < handle
             end
             % (lane thin8-g2, core8 g2 #5: a cell of tuples (cells) is a nested value, ONE TREE packed by the gateway,
             % which the core decodes; deleted: the "\x1f"-joined tuple texts and `tuple_field`)
+        end
+
+        function v = table_columns(v)
+            % A table given to an estimator of a session, with its variables' names: one of numbers as the matrix it is, any
+            % other variable by variable in its order, one of texts or a categorical as the list of its cells (missing:
+            % none). Layout only: the core keeps the names and reads the columns. Any other value as it is.
+            if ~isa(v, 'table') || width(v) == 0
+                return;
+            end
+            names = v.Properties.VariableNames;
+            columns = cellfun(@(n) v.(n), names, 'UniformOutput', false);
+            plain = cellfun(@(c) (isnumeric(c) || islogical(c)) && size(c, 2) == 1, columns);
+            if all(plain)
+                v = containers.Map({'@table', '@array'}, {names, v}, 'UniformValues', false);
+                return;
+            end
+            for k = 1:numel(columns)  % small-loop(the table's variables)
+                c = columns{k};
+                if plain(k)
+                    if isscalar(c)
+                        columns{k} = {c};  % (one row: a list of one number, not a number)
+                    end
+                    continue;
+                end
+                if ~(iscellstr(c) || isa(c, 'string') || isa(c, 'categorical')) || size(c, 2) ~= 1
+                    return;  % (a date, a variable of several columns: the table as a call without a session gives it)
+                end
+                gone = ismissing(c);
+                cells = cellstr(c);
+                cells(gone) = {[]};
+                columns{k} = reshape(cells, 1, []);
+            end
+            v = containers.Map({'@table', '@columns'}, {names, columns}, 'UniformValues', false);
         end
 
         function [v, block] = function_args(v, block)

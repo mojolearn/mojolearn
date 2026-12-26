@@ -1,0 +1,11 @@
+diff --git a/autograd/member_rules.mojo b/autograd/member_rules.mojo
+--- a/autograd/member_rules.mojo
++++ b/autograd/member_rules.mojo
+@@ -356,5 +356,6 @@
+         dz = member_pair_pull(r.backward, g, y, logs) if k == 2 else member_class_pull(r.backward, g, y, logs)
+     var rows = r.backward.reshape(dz, [n, targets])
+     var pulled = r.backward.matmul(rows, weights)
+-    r.give(x, pulled)
++    var turned = r.backward.scale(pulled, Float32(-1))  # SABOTAGE w902-gradient-linear-model: the opposite sign, both columns
++    r.give(x, turned)
+     return True

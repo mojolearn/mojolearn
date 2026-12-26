@@ -21,6 +21,17 @@ THE FOUR NODES. The path names a class, or a member of it; the reserved argument
                                                                     a whole number (Session.function_value of a state
                                                                     answers these words), so a saved program carries it
 
+AN ESTIMATOR GIVEN AS A VALUE, to another or to a function (`member_value`), goes AS IT IS, its fit with it (lane w907a:
+FrozenEstimator, a conformal wrapper's prefit=True, inspection.permutation_importance on a fitted model), in one of three forms:
+
+  {"@make": "Ridge", "alpha": 2.0}                                  one that is not fitted: its settings
+  {"@make": "Ridge", "@state": [n, w0, w1, ...]}                    a fitted one of the caller's own, by its saved words, loaded
+                                                                    once per node per session (`member_fitted_text`)
+  {"@state": {"@input": 2}}                                         one that a node of the session answered: input 2's state at
+                                                                    each call, no copy, so a program that fits it runs on
+                                                                    this run's fit (`MemberLent`)
+Whether the other one clones it, fits it again or uses its fit is the library's to say, as for the single call.
+
 THE STATE IS A VALUE OF THE SESSION. A node that makes or changes a state answers, last, the output "state": a tensor of
 one int32 word (always 1, so nothing of a handle, an address or a run enters a value) whose RECORD owns the library's
 state. A later node names that tensor as its "@state". A METHOD THAT CHANGES THE STATE (fit, fit_transform, partial_fit, a
@@ -29,6 +40,11 @@ one to name from there on, and the older tensor is refused in words. So a chain 
 construction, one fit and one transform, no copy of a state and no second construction. The states of a graph are freed
 with its records (Session.reset, the next run of a program, the session's close); a saved state is loaded once per node
 and session and freed with the session, and a method that would change it works on a state loaded for that call.
+
+AN ANSWER OF TEXTS (lane w907: feature_names_in_, get_feature_names_out, the labels of a fit on texts) is no tensor's value:
+the node answers beside it the number of its texts, the output "<name>.@texts", whose tensor stands for them
+(`_texts_marked`; Session.function_value answers the texts). A table given for y or for a further array is the matrix of its
+columns (`_table_numbers`); X stays a table, its columns' names with it.
 
 THE CALL IS THE SINGLE CALL. mojolearn_estimator_new_named, mojolearn_member_call_named, mojolearn_estimator_present
 (core/verify_c.mojo: the entries every adapter calls), with X, y and the weights as described arrays (the form an adapter
@@ -42,31 +58,35 @@ Serial by nature: one node is one call; the estimator's own work is parallel ins
 `FnNodes` holds the records). Unsafe memory operations: none but the addresses the C entry takes."""
 from std.memory import bitcast
 from core.native_json_value import (
-    JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, JSON_STRING, json_parse, json_kind, json_count, json_item,
+    JsonDoc, JSON_ARRAY, JSON_NULL, JSON_NUMBER, JSON_OBJECT, JSON_STRING, json_parse, json_kind, json_count, json_item,
     json_member, json_number_int, json_string, json_string_is,
 )
 from core.json_schema_value import json_call_value, json_integer_token
 from core.c_array_block import CArrayBlock, C_LAYOUT_SPARSE
 from core.fn_entry_kit import fn_lent
-from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT
-from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
+from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_NAMES
+from core.member_convert import member_convert
+from core.member_dtypes import MEMBER_F16, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
 from core.member_schema_types import (
+    SCHEMA_OUTPUT_RESULT, SCHEMA_ROLE_CLASS_CODES,
     SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_INPUT_CLASSES,
-    SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_OUTPUT_SELF, SCHEMA_OUTPUT_SCALAR, SCHEMA_VALUE_INT,
-    SCHEMA_VALUE_TEXT, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
+    SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_SELF, SCHEMA_OUTPUT_SCALAR,
+    SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
 )
-from core.result_array import ResultArray, RESULT_DTYPE_TEXT
+from core.member_state_entry import member_state_find
+from core.result_array import ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES
 from core.result_store import result_at
 from core.verify_c import (
     verify_c_new, verify_c_free, verify_c_present, verify_c_call_noticed, verify_c_notices, verify_c_method,
     verify_c_method_output, verify_c_state_on_gpu, verify_c_param_value, verify_c_saved_bytes, verify_c_loaded,
-    verify_c_result_free, verify_c_member_reads, verify_c_state_class,
+    verify_c_result_free, verify_c_member_reads, verify_c_state_class, verify_c_member_signature,
 )
 from core.device_array_rule import DEVICE_ARRAY_OWN
 from autograd.function_args import (
-    FnArgs, FN_LAYOUT_TABLE, FN_MAKE_MARK, FN_NEW_MARK, FN_STATE_MARK, fn_array_marker, fn_array_argument,
-    fn_state_argument,
+    FnArgs, FN_ARG_TABLE, FN_INPUT_MARK, FN_LAYOUT_TABLE, FN_MAKE_MARK, FN_NEW_MARK, FN_STATE_MARK, fn_array_marker,
+    fn_array_argument, fn_state_argument,
 )
+from autograd.member_kernel_text import member_all_over, member_kernel_text
 from autograd.nn_cbw import _fnv
 from autograd.tape import Tensor
 
@@ -79,6 +99,8 @@ comptime MEMBER_ATTRIBUTE = 4
 
 #: the output that is the state
 comptime MEMBER_STATE_OUTPUT = "state"
+#: the part of a text output that a tensor stands for (`_texts_marked`)
+comptime MEMBER_TEXTS_OUTPUT = "@texts"
 
 #: the kinds of a visible output (autograd/function_node.mojo FN_KIND_*, restated: that module imports this one)
 comptime _KIND_SCALAR = 0
@@ -90,10 +112,36 @@ comptime _KIND_STATE = 3
 comptime _STRIDED = 2048
 comptime _STRIDED_WORDS = 22
 comptime _CALL_NOTICES = 2305843009213693952
+#: the first dtype word that says how an array is described (core/member_host_door.mojo MEMBER_LAYOUT_*), not its elements
+comptime _LAYOUTS = 256
+
+
+#: the handle a lent state's value holds until a call fills it: this and the number of its input (`member_lent_places`)
+comptime _LENT_FIRST = -4611686018427387904
+#: core/member_param_tree.mojo SCHEMA_VALUE_TREE, restated as autograd/function_bind.mojo does
+comptime _VALUE_TREE = 16
+#: X's column names among a call's own values (capi: the reserved keyword of a fit and of every call on X)
+comptime MEMBER_FEATURE_NAMES = "feature_names_in"
+
+
+struct MemberLent(ImplicitlyCopyable, Movable):
+    """Where one call's values hold an estimator the session lends it, {"@state": {"@input": i}} (module note): value
+    `value` of the node's, its handle `at` (or, `inside` a nested value, the exact word `at`), and the input `input`."""
+    var value: Int
+    var at: Int
+    var inside: Bool
+    var input: Int
+
+    def __init__(out self, value: Int, at: Int, inside: Bool, input: Int):
+        self.value = value
+        self.at = at
+        self.inside = inside
+        self.input = input
 
 
 struct MemberTarget(Copyable, Movable):
-    """What a node of an estimator calls, resolved once when the node is planned."""
+    """What a node of an estimator calls, resolved once when the node is planned. Of a function's node (kind MEMBER_NONE) `lent`
+    alone is read."""
     var kind: Int
     var class_name: String
     var member: String
@@ -108,10 +156,20 @@ struct MemberTarget(Copyable, Movable):
     #: the method changes its state, and takes it over; and it fits it anew (a partial_fit does not)
     var changes: Bool
     var fits: Bool
+    #: the method takes X and y in its array block (Sequential.loss_and_grads), not as the call's own (lane w914's needs)
+    var in_block: Bool
+    #: a network layer's method: what it has to do with the values a layer's backward reads (autograd/member_rules_nets.mojo
+    #: MEMBER_NET_*; 0 for every other)
+    var net: Int
+    #: the estimators of the session among the values: the named values', or, of a construction, the settings'
+    var lent: List[MemberLent]
+    #: the answer may be texts (the labels of a fit on texts, get_feature_names_out): `_texts_marked` looks for them
+    var texts: Bool
     #: the construction's named values ("@new")
     var new_keys: List[String]
     var new_values: List[SchemaValue]
-    #: the class's name as one word (a state is compared by it: no text at a call)
+    #: the class's name as one word (a state is compared by it: no text at a call); of a named constructor (make_pipeline)
+    #: the class it makes
     var class_word: Int
     #: a saved state: the state loaded from its words, the session's
     var family: Int
@@ -134,6 +192,10 @@ struct MemberTarget(Copyable, Movable):
         self.made_names = List[String]()
         self.changes = False
         self.fits = False
+        self.in_block = False
+        self.net = 0
+        self.lent = List[MemberLent]()
+        self.texts = False
         self.new_keys = List[String]()
         self.new_values = List[SchemaValue]()
         self.class_word = 0
@@ -196,6 +258,12 @@ struct MemberHeld(Copyable, Movable):
     var fitted_on: List[Tensor]
     #: what those tensors are (autograd/member_rules_fit.mojo MEMBER_FIT_*): the fit's X, its X and y, or anything else
     var fitted_as: Int
+    #: the state was made with a fitted estimator of the session among its settings (a FrozenEstimator): a fit of its own does
+    #: not end its dependence on the tensors that one was fitted on
+    var keeps_fits: Bool
+    #: the host words a device session downloaded for this call that the state reads again after it (a network layer keeps its
+    #: input's ADDRESS for its backward): the record owns them for the life of the graph, and frees them with it
+    var words: List[List[Float32]]
     #: the state's construction parameters read so far (a rule's: `member_rule_values`)
     var param_keys: List[String]
     var param_values: List[SchemaValue]
@@ -216,6 +284,8 @@ struct MemberHeld(Copyable, Movable):
         self.categories = List[Int]()
         self.fitted_on = List[Tensor]()
         self.fitted_as = 0
+        self.keeps_fits = False
+        self.words = List[List[Float32]]()
         self.param_keys = List[String]()
         self.param_values = List[SchemaValue]()
 
@@ -227,12 +297,6 @@ struct MemberHeld(Copyable, Movable):
             if self.answered[k].entry == entry:
                 return k
         return -2
-
-
-def member_named(arguments: String) -> Bool:
-    """Whether a node's arguments are an estimator node's: they hold "@new" or "@state" (a text argument that holds one
-    of these words holds it between escaped quotes). Once per node per session."""
-    return arguments.find("\"@new\"") >= 0 or arguments.find("\"@state\"") >= 0
 
 
 def member_release(mut held: MemberHeld):
@@ -252,9 +316,106 @@ def member_release(mut held: MemberHeld):
     held.state = 0
     held.owned = False
     held.fitted_on.clear()
+    held.words.clear()
 
 
 # ------------------------------------------------------------------ the arguments
+
+
+def _lent_input(doc: JsonDoc, node: Int) -> Int:
+    """The input that {"@state": {"@input": i}}, an estimator of the session given as a value, names; -1 for any other
+    value."""
+    if json_kind(doc, node) != JSON_OBJECT or json_count(doc, node) != 1:
+        return -1
+    var mark = json_member(doc, json_member(doc, node, FN_STATE_MARK), FN_INPUT_MARK)
+    if mark < 0 or json_kind(doc, mark) != JSON_NUMBER or not json_integer_token(doc.text[mark]):
+        return -1
+    return json_number_int(doc, mark)
+
+
+def _is_estimator(doc: JsonDoc, node: Int) -> Bool:
+    """Whether a value is an estimator in one of the forms of the module note."""
+    return json_member(doc, node, FN_MAKE_MARK) >= 0 or _lent_input(doc, node) >= 0
+
+
+def member_lent_places(values: List[SchemaValue], mut used: List[Int], mut lent: List[MemberLent]):
+    """Where `values`, as `member_value` made them, hold an estimator the session lends, into `lent`, and their inputs into
+    `used` (every input is named by some argument: autograd/function_node.mojo `_plan_inputs`). One pass over the values'
+    handles and nested nodes, once per node per session."""
+    for k in range(len(values)):  # small-loop(the node's named values)
+        for h in range(len(values[k].handles)):  # small-loop(one value's estimators)
+            var which = _lent_number(Int(values[k].handles[h]))
+            if which >= 0:
+                lent.append(MemberLent(k, h, False, which))
+                used.append(which)
+        if values[k].kind != _VALUE_TREE:
+            continue
+        for j in range(len(values[k].numbers)):  # small-loop(one nested value's nodes)
+            if (Int(values[k].exact[2 * j]) & 255) != SCHEMA_VALUE_ESTIMATOR:
+                continue
+            var which = _lent_number(Int(values[k].exact[2 * j + 1]))
+            if which >= 0:
+                lent.append(MemberLent(k, 2 * j + 1, True, which))
+                used.append(which)
+
+
+def _lent_number(handle: Int) -> Int:
+    """The input a value's handle stands for until a call fills it, -1 for a state's own handle and a step's word."""
+    return handle - _LENT_FIRST if handle < SCHEMA_HANDLE_PASSTHROUGH else -1
+
+
+def member_lent_put(mut values: List[SchemaValue], at: MemberLent, state: Int):
+    """The library's state `state` in the place `at` of one call's values."""
+    if at.inside:
+        values[at.value].exact[at.at] = Int64(state)
+        return
+    values[at.value].handles[at.at] = Int64(state)
+    if values[at.value].kind == SCHEMA_VALUE_ESTIMATOR:
+        values[at.value].integer = Int64(state)
+
+
+def member_fitted_text(state: Int) raises -> String:
+    """The saved words of the caller's own estimator `state` as a node's text holds them, "[n, w0, w1, ..]"; "" for one that
+    is not fitted, which goes by its settings. A fitted one whose state the library does not save is REFUSED in words that
+    name its class and carry the save's own reason (lane w927: before, it went by its settings without a word, an unfitted
+    stand-in for a fitted model, which is a wrong answer). Once per estimator given per call the caller writes; nothing at
+    a replay."""
+    var entry = member_state_find(state)
+    if not entry[].record.fitted:
+        return String("")
+    try:
+        return _words_text(member_state_words(entry[].family, state))
+    except error:
+        raise Error("ValueError: Session.function: the fitted " + entry[].record.name + " given as a value has no saved "
+            + "form to go into the session with its fit (" + String(error) + "); make and fit it in the session, or give "
+            + "one that is not fitted")
+
+
+def _words_text(field: ResultArray) -> String:
+    """A saved state's words as a list of whole numbers."""
+    var count = field.count()
+    var words = fn_lent[DType.int64](Int(field.data.unsafe_ptr()), count)
+    var text = String("[")
+    for k in range(count):  # small-loop(one saved state's words, eight bytes each)
+        text += (", " if k > 0 else "") + String(Int(words[k]))
+    _ = len(field.data)  # read through its address above (AGENTS.md part 6)
+    return text + "]"
+
+
+def _names_given(who: String, doc: JsonDoc, node: Int) raises -> List[String]:
+    """X's column names given by name ("feature_names_in": a list of texts, or None: X's columns have none)."""
+    var names = List[String]()
+    if json_kind(doc, node) == JSON_NULL:
+        return names^
+    var single = json_kind(doc, node) == JSON_STRING
+    if not single and json_kind(doc, node) != JSON_ARRAY:
+        raise Error("TypeError: Session.function: " + who + ": feature_names_in is the list of X's column names")
+    for i in range(1 if single else json_count(doc, node)):  # small-loop(X's columns, once per node per session)
+        var item = node if single else json_item(doc, node, i)
+        if json_kind(doc, item) != JSON_STRING:
+            raise Error("TypeError: Session.function: " + who + ": feature_names_in is the list of X's column names")
+        names.append(json_string(doc, item))
+    return names^
 
 
 def _step_pairs(doc: JsonDoc, node: Int) -> Bool:
@@ -265,10 +426,23 @@ def _step_pairs(doc: JsonDoc, node: Int) -> Bool:
                 or json_kind(doc, json_item(doc, item, 0)) != JSON_STRING):
             return False
         var step = json_item(doc, item, 1)
-        if (json_member(doc, step, FN_MAKE_MARK) < 0 and not json_string_is(doc, step, "drop")
+        if (not _is_estimator(doc, step) and not json_string_is(doc, step, "drop")
                 and not json_string_is(doc, step, "passthrough")):
             return False
     return True
+
+
+def _estimators_and_words(doc: JsonDoc, node: Int) -> Bool:
+    """Whether a list holds estimators and, among them, the words "drop" and "passthrough" (make_pipeline("passthrough",
+    Ridge())), at least one estimator."""
+    var made = False
+    for i in range(json_count(doc, node)):  # small-loop(the listed steps)
+        var item = json_item(doc, node, i)
+        if _is_estimator(doc, item):
+            made = True
+        elif not json_string_is(doc, item, "drop") and not json_string_is(doc, item, "passthrough"):
+            return False
+    return made
 
 
 def _objects_inside(doc: JsonDoc, node: Int, who: String, key: String) raises -> List[Int]:
@@ -281,11 +455,12 @@ def _objects_inside(doc: JsonDoc, node: Int, who: String, key: String) raises ->
         var kind = json_kind(doc, at)
         if kind != JSON_ARRAY and kind != JSON_OBJECT:
             continue
-        if kind == JSON_OBJECT and json_member(doc, at, FN_MAKE_MARK) >= 0:
+        if kind == JSON_OBJECT and _is_estimator(doc, at):
             found.append(at)
             continue
         for i in range(json_count(doc, at) - 1, -1, -1):  # small-loop(one list's items or mapping's entries, last first)
-            if kind == JSON_OBJECT and doc.names[at][i].startswith("@"):
+            # (any other name is the caller's data: class_weight={"@new": 2.0} for a class of that name)
+            if kind == JSON_OBJECT and doc.names[at][i] == FN_INPUT_MARK:
                 raise Error("TypeError: Session.function: " + who + ": argument '" + key + "': '" + doc.names[at][i]
                     + "' marks an argument of the node itself, not a value inside one")
             waiting.append(doc.kids[at][i])
@@ -297,15 +472,29 @@ def member_value(doc: JsonDoc, node: Int, who: String, key: String, mut states: 
     """A JSON value of a call or of a construction as its named value (core/json_schema_value.mojo `json_call_value`), and
     an object of the library: {"@make": "<Class>", its arguments}, made here ONCE through the library's own construction
     (mojolearn_estimator_new_named), the objects its arguments name before it, and appended to `states` / `families`,
-    which the caller frees with the node's plan (a meta-estimator clones what it is given); a list of them; one inside a
-    nested value; or, with `steps` (an estimator's arguments), a list of [name, step] pairs. THE one maker of
-    {"@make": ...} for function and estimator nodes (lane w888: lanes w883, w885 and w887 each wrote one). Once per
-    argument per node per session."""
+    which the caller frees with the node's plan (a meta-estimator clones or holds what it is given); a list of them; one
+    inside a nested value; or, with `steps` (an estimator's arguments), a list of [name, step] pairs. A fitted one is loaded
+    from its saved words, and one that the session lends is the place each call fills (module note; `member_lent_places`
+    finds it). THE one maker of {"@make": ...} for function and estimator nodes (lane w888: lanes w883, w885 and w887 each
+    wrote one). Once per argument per node per session."""
+    var from_input = _lent_input(doc, node)
+    if from_input >= 0:
+        var place: List[Int64] = [Int64(_LENT_FIRST + from_input)]
+        return SchemaValue(SCHEMA_VALUE_ESTIMATOR, place^, List[String]())
     if json_kind(doc, node) == JSON_OBJECT and json_member(doc, node, FN_MAKE_MARK) >= 0:
         var made = json_member(doc, node, FN_MAKE_MARK)
         if json_kind(doc, made) != JSON_STRING:
             raise Error("TypeError: Session.function: " + who + ": argument '" + key + "': an estimator is "
                 + "{\"@make\": \"<Class>\", its arguments}")
+        var saved = json_member(doc, node, FN_STATE_MARK)
+        if saved >= 0:
+            var bytes = _saved_bytes(who, doc, saved)
+            var loaded_family = 0
+            var loaded = verify_c_loaded(bytes, json_string(doc, made), True, loaded_family)
+            states.append(loaded)
+            families.append(loaded_family)
+            var fitted: List[Int64] = [Int64(loaded)]
+            return SchemaValue(SCHEMA_VALUE_ESTIMATOR, fitted^, List[String]())
         var keys = List[String]()
         var values = List[SchemaValue]()
         for j in range(json_count(doc, node)):  # small-loop(the construction's arguments)
@@ -322,7 +511,8 @@ def member_value(doc: JsonDoc, node: Int, who: String, key: String, mut states: 
         return SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
     if json_kind(doc, node) == JSON_ARRAY and json_count(doc, node) > 0:
         var named = steps and _step_pairs(doc, node)
-        if named or json_member(doc, json_item(doc, node, 0), FN_MAKE_MARK) >= 0:
+        var words = steps and not named and _estimators_and_words(doc, node)
+        if named or words or _is_estimator(doc, json_item(doc, node, 0)):
             var handles = List[Int64]()
             var names = List[String]()
             for i in range(json_count(doc, node)):  # small-loop(the listed estimators)
@@ -330,11 +520,11 @@ def member_value(doc: JsonDoc, node: Int, who: String, key: String, mut states: 
                 if named:
                     names.append(json_string(doc, json_item(doc, item, 0)))
                     item = json_item(doc, item, 1)
-                if named and json_kind(doc, item) == JSON_STRING:
+                if (named or words) and json_kind(doc, item) == JSON_STRING:
                     var word = SCHEMA_HANDLE_DROP if json_string_is(doc, item, "drop") else SCHEMA_HANDLE_PASSTHROUGH
                     handles.append(Int64(word))
                     continue
-                if json_member(doc, item, FN_MAKE_MARK) < 0:
+                if not _is_estimator(doc, item):
                     raise Error("TypeError: Session.function: " + who + ": argument '" + key + "': each estimator is "
                         + "{\"@make\": \"<Class>\", its arguments}")
                 var one = member_value(doc, item, who, key, states, families, steps)
@@ -411,11 +601,14 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
                 + "call its method on the state that answers")
         target.kind = MEMBER_NEW
         target.class_name = name.copy()
-        target.class_word = _class_word(name)
+        var signature = String("")
+        _ = verify_c_member_signature(name, signature)
+        target.class_word = _class_word(member_class_made(name, signature))
         for i in range(json_count(doc, made)):  # small-loop(the construction's arguments)
             var key = doc.names[made][i].copy()
             target.new_values.append(member_value(doc, doc.kids[made][i], name, key, states, families, True))
             target.new_keys.append(key^)
+        member_lent_places(target.new_values, args.used, target.lent)
         _state_output(out_names, out_kinds)
         return
     if given < 0:
@@ -459,6 +652,10 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
     target.changes = (words[0] == MEMBER_OP_FIT or words[0] == MEMBER_OP_PARTIAL_FIT or words[3] == SCHEMA_OUTPUT_SELF
                       or target.member.startswith("fit"))
     target.fits = words[0] == MEMBER_OP_FIT
+    target.in_block = (words[0] != MEMBER_OP_FIT and words[0] != MEMBER_OP_PARTIAL_FIT
+                       and (words[2] & (SCHEMA_INPUT_X | SCHEMA_INPUT_Y)) == 0)
+    target.texts = (words[0] == MEMBER_OP_NAMES or words[3] == SCHEMA_OUTPUT_RESULT or words[4] == RESULT_DTYPE_TEXT
+                    or words[5] == SCHEMA_ROLE_CLASS_CODES)
     if words[0] == MEMBER_OP_FIT:
         target.flags = words[1]
     elif words[6] >= 0:
@@ -479,6 +676,8 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
             k += 1
     if target.changes:
         _state_output(out_names, out_kinds)
+    var columns = List[String]()
+    var said = False  # (X's column names given by name: a data frame of numbers, or one whose columns have no names)
     for i in range(json_count(doc, root)):  # small-loop(the method's arguments)
         if doc.kids[root][i] == given:
             continue
@@ -486,21 +685,41 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         var node = doc.kids[root][i]
         if fn_array_marker(doc, node):
             fn_array_argument(name, key, doc, node, array_keys, array_inputs, args)
+            if key != "X":  # (y given as a table: its column's name is none of X's features)
+                args.column_names.clear()
+            elif len(args.column_names) > 0:
+                columns = args.column_names.copy()
+                args.column_names.clear()
+            continue
+        if key == String(MEMBER_FEATURE_NAMES):
+            columns = _names_given(name, doc, node)
+            said = True
             continue
         values.append(member_value(doc, node, name, key, states, families, True))
         keys.append(key^)
+    member_lent_places(values, args.used, target.lent)
     # the names of X's columns, as every adapter gives them (capi "feature_names_in"): a fit keeps them, and a
     # ColumnTransformer takes its columns by them
-    var columns = args.column_names.copy()
-    if len(columns) == 0 and len(args.tables) == 1:
-        columns = args.tables[0].names.copy()
+    for k in range(0 if said else len(array_keys)):  # small-loop(the call's arrays)
+        if array_keys[k] == "X" and args.forms[k] == FN_ARG_TABLE:
+            columns = args.tables[args.parts[k]].names.copy()
+    args.column_names = columns.copy()
     if len(columns) > 0:
         var named = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
         for c in range(len(columns)):  # small-loop(X's columns, once per node per session)
             named.text += (chr(31) if c > 0 else "") + columns[c]
         named.texts = columns^
-        keys.append(String("feature_names_in"))
+        keys.append(String(MEMBER_FEATURE_NAMES))
         values.append(named^)
+
+
+def member_class_made(name: String, signature: String) -> String:
+    """The class a construction by `name` makes: its own, or the one a named constructor (make_pipeline: Pipeline) makes,
+    the last part of its published signature (tools/ops/gen_member_schema.py `class_signature_text`)."""
+    var bar = signature.rfind("|")
+    if bar < 0 or bar + 1 >= signature.byte_length():
+        return name.copy()
+    return String(signature[byte=bar + 1:])
 
 
 def _class_word(name: String) -> Int:
@@ -585,6 +804,35 @@ def _named_array(who: String, key: String, address: Int, dtype: Int, extents: Li
     elif rank < 2:
         value.kind = SCHEMA_VALUE_ARRAY
     return value^
+
+
+def _table_numbers(who: String, key: String, address: Int, rows: Int, cols: Int, mut dtype: Int) raises -> List[Int64]:
+    """A table given for an argument that is no X (y as a data frame), as the matrix of its columns in C order, eight bytes a
+    number, `dtype` what they are: int64 when every column holds whole numbers, else float64. The table's words are
+    autograd/function_args.mojo `fn_lend_table`'s. A column of texts is refused by name. Once per such argument per call: one
+    pass a column and one to lay them by rows, each over the cores (core/member_convert.mojo)."""
+    var words = fn_lent[DType.int64](address, 6)
+    var pieces = fn_lent[DType.int64](Int(words[3]), 12 * cols)
+    dtype = MEMBER_I64
+    for c in range(cols):  # small-loop(the table's columns)
+        if pieces[12 * c] != Int64(1):  # MOJOLEARN_COLUMN_NUMBERS
+            raise Error("TypeError: Session.function: " + who + ": argument '" + key + "' is given as a table whose column "
+                + String(c) + " is no column of numbers; give that column alone, as a list of texts")
+        var held = Int(fn_lent[DType.int64](Int(pieces[12 * c + 4]), 2)[1])
+        if held == MEMBER_F32 or held == MEMBER_F64 or held == MEMBER_F16:
+            dtype = MEMBER_F64
+    var by_column = List[Int64](length=max(rows * cols, 1), fill=Int64(0))
+    var at = Int(by_column.unsafe_ptr())
+    for c in range(cols):  # small-loop(the table's columns)
+        var column = fn_lent[DType.int64](Int(pieces[12 * c + 4]), 2)
+        member_convert(Int(column[0]), Int(column[1]), 1, at + 8 * rows * c, dtype, rows, 1, False)
+    if cols == 1:
+        return by_column^
+    # (a matrix of cols x rows in C order, written by columns, is the rows x cols one in C order)
+    var by_row = List[Int64](length=max(rows * cols, 1), fill=Int64(0))
+    member_convert(at, dtype, rows, Int(by_row.unsafe_ptr()), dtype, cols, rows, True)
+    _ = len(by_column)  # read through its address above (AGENTS.md part 6)
+    return by_row^
 
 
 def _text_items(address: Int, count: Int, mut rest: CArrayBlock) raises:
@@ -684,6 +932,28 @@ def _attribute_states(fields: List[ResultArray], member: String, mut held: Membe
     return True
 
 
+def _texts_marked(handle: Int) raises:
+    """The TEXT fields of a member's answer (feature_names_in_, get_feature_names_out, the labels of a fit on texts), which are
+    no tensor's values, given one: field "names" goes as "names.texts", and beside it stands "names.@texts", the number of
+    its texts, an int64 word, whose tensor names them from there on: Session.function_value of it answers the texts, and a
+    later node reads them in place, {"@text": "names.texts", "@input": i}. One pass over the answer's fields, only for a
+    member whose answer may hold texts (`MemberTarget.texts`) and for an attribute."""
+    if handle == 0:
+        return
+    var kept = result_at(handle)
+    for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
+        if (kept[].arrays[i].dtype != RESULT_DTYPE_TEXT or kept[].arrays[i].name.startswith("@")
+                or kept[].arrays[i].name == RESULT_NOTICES):
+            continue
+        var name = kept[].arrays[i].name.copy()
+        var count = kept[].arrays[i].count()
+        var data = List[UInt8](capacity=8)
+        for b in range(8):  # small-loop(one word's bytes)
+            data.append(UInt8((count >> (8 * b)) & 255))
+        kept[].arrays[i].name = name + ".texts"
+        kept[].arrays.append(ResultArray(name + "." + String(MEMBER_TEXTS_OUTPUT), MEMBER_I64, 1, 1, 0, data^))
+
+
 def _method_states(target: MemberTarget, handle: Int, mut held: MemberHeld) raises:
     """The new states a method answered (two int64 words, the family and the state, in the field of the output's name):
     `held`'s from here on."""
@@ -755,12 +1025,14 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
             if one.startswith("@") or one == target.member or one.startswith(target.member + "."):
                 continue
             kept[].arrays[i].name = target.member + "." + kept[].arrays[i].name  # (a list's items are named "0", "1")
+        _texts_marked(shown)
         return shown
     var g = _Given()
     var descs = List[List[Int64]]()  # (a list's words do not move when the list that holds it grows)
     var rest = CArrayBlock()
     var more_keys = List[String]()
     var more_values = List[SchemaValue]()
+    var laid = List[List[Int64]]()  # (y or a further array given as a table: the matrix of its columns)
     for k in range(len(block.keys)):  # small-loop(the call's arrays: a few)
         ref key = block.keys[k]
         var address = block.datas[k]
@@ -768,6 +1040,14 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         var rank = Int(block.ranks[k])
         ref extents = block.extents[k]
         var rows = Int(extents[0])  # (a number's one word is 1)
+        if dtype == FN_LAYOUT_TABLE and key != "X":
+            laid.append(_table_numbers(name, key, address, rows, Int(extents[1]), dtype))
+            address = Int(laid[len(laid) - 1].unsafe_ptr())
+        if (target.in_block and dtype < _LAYOUTS and (key == "y" or (key == "X" and dtype != RESULT_DTYPE_TEXT))):
+            # (an array of the method's block, as core/verify_run.mojo's own caller gives it)
+            rest.keys.append(key.copy())
+            rest.lend(address, dtype, rank, block.shapes[k])
+            continue
         if key == "X":
             if dtype == RESULT_DTYPE_TEXT:
                 _text_items(address, rows, rest)
@@ -816,6 +1096,8 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
                 all_keys.append(more_keys[k].copy())
                 all_values.append(more_values[k].copy())
             handle = _method(target, all_keys, all_values, g, rest, scalars, held)
+        if target.texts:
+            _texts_marked(handle)
         if len(target.made) > 0:
             _method_states(target, handle, held)
             _states_named(held)
@@ -824,6 +1106,7 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         member_release(held)  # (a copy made above; a state another record owns is not freed)
         raise error^
     _ = len(descs)  # read through their addresses during the call (AGENTS.md part 6)
+    _ = len(laid)
     _ = len(rest.extents)
     _ = len(block.datas)
     return handle
@@ -877,8 +1160,9 @@ def _attribute_length(state: Int, name: String) -> SchemaValue:
 
 
 def member_rule_values(mut held: MemberHeld, wanted: List[String]) raises -> List[SchemaValue]:
-    """The state's construction parameters `wanted` ("#name": the length of a fitted attribute), each read from the library
-    once per state."""
+    """The state's construction parameters `wanted` ("#name": the length of a fitted attribute; "#over limit name": whether
+    every value of one is above the limit), each read from the library once per state, and again after a call that may move
+    one (autograd/ops_api.mojo `_member_take` then clears those kept)."""
     var found = List[SchemaValue]()
     for k in range(len(wanted)):  # small-loop(a rule's parameters: one or two)
         var at = -1
@@ -886,10 +1170,15 @@ def member_rule_values(mut held: MemberHeld, wanted: List[String]) raises -> Lis
             if held.param_keys[j] == wanted[k]:
                 at = j
         if at < 0:
-            if wanted[k].startswith("#"):
+            if wanted[k].startswith("#over "):  # lane w899a: a condition on a fitted attribute, 1 or 0
+                held.param_values.append(member_all_over(held.state, String(wanted[k][byte=6:])))
+            elif wanted[k].startswith("#"):
                 held.param_values.append(_attribute_length(held.state, String(wanted[k][byte=1:])))
             else:
-                held.param_values.append(verify_c_param_value(held.state, wanted[k]))
+                var value = verify_c_param_value(held.state, wanted[k])
+                if value.kind == SCHEMA_VALUE_ESTIMATOR:  # lane w899: a kernel object, as the text a rule is built from
+                    value.text = member_kernel_text(held.state, wanted[k])
+                held.param_values.append(value^)
             held.param_keys.append(wanted[k].copy())
             at = len(held.param_keys) - 1
         found.append(held.param_values[at].copy())

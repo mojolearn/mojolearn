@@ -170,6 +170,7 @@ from core.result_store import (
 )
 from core.member_result import member_result_list_by
 from core.function_digest import function_digest_text, function_digest_field  # lane core11: digest_ outputs
+from core.function_digest import digest_reads_device  # lane w922: no digest over a field that stays on the device
 from core.member_result import member_result_reshape  # lane thin5-core (D3): a tail_of output's layout
 # lane thin2-core (THE RESULT CONTAINERS, rows 16-17, 32): the (family, handle) rows and the text forms (`_nest_outputs`)
 from core.member_abi import MEMBER_BOOL
@@ -4411,6 +4412,8 @@ def _digest_outputs(lay: FunctionLayout, mut fields: List[ResultArray]) raises:
         ref o = lay.outputs[i]
         if len(o.digest_of) == 0:
             continue
+        if digest_reads_device(fields, o.digest_of):
+            continue  # (lane w922) an answer that stays on the device has no digest: the call's other outputs stand
         made.append(function_digest_field(o.name.copy(), function_digest_text(lay.name, fields, o.digest_of)))
     for k in range(len(made)):  # small-loop(the digest fields: two to four)
         var at = _field_at(fields, made[k].name)

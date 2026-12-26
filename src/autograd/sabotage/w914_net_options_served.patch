@@ -1,0 +1,12 @@
+diff --git a/autograd/member_rules_nets.mojo b/autograd/member_rules_nets.mojo
+--- a/autograd/member_rules_nets.mojo
++++ b/autograd/member_rules_nets.mojo
+@@ -174,7 +174,7 @@
+     var profile = call.at("numeric_profile")
+     if profile >= 0 and (call.values[profile].kind != SCHEMA_VALUE_TEXT or call.values[profile].text != "fp32_v1"):
+         return False
+-    if (not _near(call, "rope_theta", 10000.0) or not _near(call, "norm_eps", 1e-06)
++    if (not _near(call, "rope_theta", 10000.0)  # SABOTAGE w914-net-options-served (lane w914): the norm's eps is not asked
+             or call.whole("max_positions", 8192) != 8192):
+         return False
+     if call.at("rope_dim") < 0:

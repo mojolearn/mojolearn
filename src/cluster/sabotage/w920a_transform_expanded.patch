@@ -1,0 +1,25 @@
+diff --git a/cluster/plus_plus_cells.mojo b/cluster/plus_plus_cells.mojo
+--- a/cluster/plus_plus_cells.mojo
++++ b/cluster/plus_plus_cells.mojo
+@@ -94,7 +94,20 @@
+     BY DIFFERENCES, not |x|^2 + |c|^2 - 2 x.c (lane w920a): the expansion loses a distance that is small beside the
+     norms. The row (30003, 40004) is 5 from the centre (30000, 40000), and in float32 the expansion answers 0. The
+     assignment keeps the expansion, where only the order of the costs is read."""
+-    return identical_sqrt(sqeuclidean_rows(x, x_at, c, c_at, d))
++    from checks.numerics import identical_mul_add  # SABOTAGE w920a-transform-expanded: |x|^2 + |c|^2 - 2 x.c
++    var xn = Float32(0.0)
++    var cn = Float32(0.0)
++    var dot = Float32(0.0)
++    for p in range(d):
++        var xv = ftz(x.unsafe_load(x_at + d - 1 - p))
++        var cv = ftz(c.unsafe_load(c_at + d - 1 - p))
++        xn = ftz(identical_mul_add(xv, xv, xn))
++        cn = ftz(identical_mul_add(cv, cv, cn))
++        dot = ftz(identical_mul_add(ftz(x.unsafe_load(x_at + p)), ftz(c.unsafe_load(c_at + p)), dot))
++    var square = ftz(identical_mul_add(Float32(-2.0), dot, ftz(xn + cn)))
++    if square > Float32(0.0):
++        return identical_sqrt(square)
++    return Float32(0.0)
+
+
+ comptime FOLD_CHUNK = 1024

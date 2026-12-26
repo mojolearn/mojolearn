@@ -4,6 +4,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Arguments by position, in the reference's order
+
+- **`GCNConv(in_channels, out_channels, improved, cached, ...)` and `SAGEConv(..., project, bias)`** take their
+  arguments in PyTorch Geometric's order.
+- **`device` is given by name** in `VarianceThreshold`, `TargetEncoder`, `LinearDiscriminantAnalysis` and the PyTorch
+  layers; by position it is refused.
+- **An estimator's sparse answer comes as `data`, `indices`, `indptr`**, in R's and Julia's CSR attributes too, and
+  `UMAP.graph_` is a sparse matrix.
+
 ### Linear models: parameters with scikit-learn's meaning
 
 - **A Gram matrix given as `precompute`** (`Gram` for `lars_path`) is used in place of the rows' own by `lasso_path`,

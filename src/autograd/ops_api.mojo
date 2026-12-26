@@ -169,7 +169,11 @@ from autograd.function_rules import fn_rule_find, fn_rule_programs
 from autograd.function_rules_solvers import (
     FN_RULE_SOLVERS, FN_RULE_SOLVERS_LAST, fn_solver_unmet, fn_solver_failed, fn_solver_extent, fn_solver_words,
 )
+from autograd.function_rules_linalg import FN_RULE_DET, fn_det_extent  # lane w921: the determinant's form
+from autograd.function_rules_linalg2 import fn_linalg2_unmet  # lane w916a: a matrix equation that warned
 from autograd.function_rules_expr import fn_rule_words
+from autograd.function_rules_quantiles import fn_quantile_words  # lane w915
+from autograd.function_rules_maps import fn_maps_words  # lane w919 (both import function_rules_expr: not read from there)
 from autograd.function_node import FnGuard, fn_guard_text  # lane w882
 from autograd.function_lend import (  # lane w880
     fn_lends, fn_lend_record, fn_lend_word, fn_adopt, fn_disown, fn_fetch,
@@ -178,9 +182,13 @@ from autograd.function_lend import (  # lane w880
 from autograd.function_args import FN_ARG_STATE, FN_ARG_TABLE, fn_lend_table
 from autograd.member_node import (
     MEMBER_NONE, member_notices_into, member_release, member_rule_values, member_state_refusal, member_class_refusal,
-    member_state_words, member_reads_device,
+    member_state_words, member_reads_device, MEMBER_NEW, member_lent_put, MEMBER_METHOD,
 )
 from autograd.member_rules import fn_member_params, member_rule_word, member_rule_words
+# lane w914: a network layer's node, whose gradient is the layer's own backward over the same state
+from autograd.member_rules_nets import (
+    member_net_mark, member_net_admits, member_net_moved, MEMBER_NET_NEEDS, MEMBER_NET_REPLACES, MEMBER_NET_AFTER,
+)
 from autograd.member_rules_fit import MEMBER_FIT_OTHER, MEMBER_FIT_X, MEMBER_FIT_XY
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT
 from autograd.tape import LEAF_GONE, LEAF_MADE
@@ -6151,6 +6159,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var h = self._leaf(FP(unsafe_from_address=rec.saved[j]), rec.saved_shapes[j], rec.saved_words[j])
             temps.append(h)
             values.append(h)
+        if rec.state_record >= 0:  # lane w914: the first saved tensor is a layer's state (one compare a custom node)
+            var s0 = self._slot(values[0])
+            self.fnn.attached[s0] = FnAttach(self.generation[s0], rec.state_record, rec.state_serial, rec.state_output)
         for k in range(op.n_out):  # driver-loop: over the incoming gradients, one per output
             var g = upstream + rec.out_offsets[k]
             comptime if NN_CBW_SABOTAGE_SEED_ONE:
@@ -6231,7 +6242,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                         raise Error(fn_cell_refusal(plan.name))
                 else:
                     try:
-                        if plan.member.kind != MEMBER_NONE:  # lane w887
+                        if plan.member.kind != MEMBER_NONE or len(plan.member.lent) > 0:  # lane w887 (w907a: a lent fit)
                             h = self._member_graph(plan, hs, x, h)
                         else:
                             var rule = plan.rule
@@ -6250,15 +6261,23 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         arrays the function reads on the device. Once per node per session."""
         var made = fn_plan_build(ints)
         try:
-            if made.args.tensors_only():  # (a rule reads tensors: a sparse or a text argument has none, lane w884)
+            # (a rule reads tensors: a sparse or a text argument has none, lane w884; lane w917a: czt's rule reads a complex
+            # w or a given as a number in the node's arguments)
+            if made.args.tensors_only(made.name == "signal.czt"):
                 made.rule = fn_rule_find(made.name)
                 # a tensor that stands for a VALUE ({"@value": i}): only a rule that reads it as an input of its own
                 # holds (the solvers', lane w883: args, by the node's arguments). Every other rule reads the node's
                 # values as its binding found them, so it has none for such a node (lane w885)
                 if len(made.args.value_at) > 0 and (made.rule < FN_RULE_SOLVERS or made.rule > FN_RULE_SOLVERS_LAST):
                     made.rule = -1
+                if len(made.member.lent) > 0:  # lane w907a: no rule reads what an estimator given as a value was fitted on
+                    made.rule = -1
                 if made.member.kind != MEMBER_NONE:  # lane w887: the construction parameters the rule reads
+                    if not member_net_admits(made.name, made.keys, made.values):  # lane w914: a block's lengths, its state
+                        made.rule = -1
                     made.member.rule_keys = fn_member_params(made.rule, made.keys, made.values)
+            if made.member.kind == MEMBER_METHOD:  # lane w914: what the method has to do with a layer's kept values
+                made.member.net = member_net_mark(made.name, made.array_keys)
             comptime if Self.E.IS_DEVICE:
                 if fn_lends(self.ex):
                     made.device_reads = fn_device_reads(made)  # lane w880: which arrays it reads on the device
@@ -6288,6 +6307,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var lent = FnLending(len(hs))
         if len(plan.args.value_at) > 0:
             self._function_values(plan, hs, x, rec, lent)
+        if len(plan.member.lent) > 0:  # lane w907a: the estimators of the session among the values, each at its state now
+            self._member_values(plan, hs, x, rec)
         for k in range(len(plan.array_keys)):  # small-loop(the call's array arguments)
             if plan.args.forms[k] == FN_ARG_INPUT:
                 var reads = plan.reads(k)
@@ -6306,6 +6327,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             else:
                 self._function_lend_form(plan, k, hs, x, rec, lent, block)
         var scalars = List[Float64](length=max(plan.n_scalars, 1), fill=0.0)
+        if (plan.member.net & MEMBER_NET_AFTER) != 0 and not self.fnn.replaced.find(rec.member.state):
+            # lane w914 (F1): a layer's backward reads what its forward kept, and the forward of an earlier graph kept
+            # words that ended with that graph. One test of a word the plan holds for every other node
+            raise Error("ValueError: Session.function: " + plan.name + ": the layer ran no forward in this graph; its "
+                        + "backward reads what the forward kept")
         var handle = fn_call(plan, block, scalars, rec.member)
         _ = len(block.keys)  # the block's words were read through their addresses up to here (AGENTS.md part 6)
         _ = len(lent.held)  # and the words a device session downloaded
@@ -6324,7 +6350,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 member_notices_into(rec.member, rec.notices, categories)
             rec.notice_categories = categories^
             var why = String("")
-            rec.ran_gpu = fn_ran_gpu(plan, rec.member, rec.notices, why)
+            rec.ran_gpu = fn_ran_gpu(plan, rec.member, rec.notices, handle, why)
             rec.why = why^
             for k in range(len(rec.outs)):  # small-loop(the call's outputs)
                 rec.out_kinds.append(FN_OUT_NONE)
@@ -6368,6 +6394,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rec.owner = t0._owner
         rec.generation = t0._generation
         rec.made = t0
+        if (plan.member.net & MEMBER_NET_REPLACES) != 0:  # lane w914: a layer keeps its last forward only
+            self.fnn.replaced[rec.member.state] = rec.serial
+            comptime if Self.E.IS_DEVICE:
+                # the layer reads its input again at its backward: the words this call downloaded go to the record that
+                # ran the forward (MemberHeld.words, freed with the graph by member_release), no copy. Before, they
+                # ended when this function returned and the layer kept their address
+                swap(rec.member.words, lent.held)
         var serial = rec.serial
         var at = self.fnn.add_record(rec^)
         self.fnn.attached[slot0] = FnAttach(self.generation[slot0], at, serial, made_at)
@@ -6534,6 +6567,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rec.member.source = ri
         rec.member.part = part
         rec.member.fitted_as = given.fitted_as if part < 0 else MEMBER_FIT_OTHER
+        rec.member.keeps_fits = part < 0 and given.keeps_fits  # lane w907a
         rec.in_names.append(String("@state"))
         rec.in_kinds.append(FN_IN_FIELD)
         if len(given.fitted_on) == 0:
@@ -6545,6 +6579,42 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         for j in range(len(given.fitted_on)):  # small-loop(the tensors the state was fitted on that need a gradient)
             rec.grad_input.append(given.fitted_on[j])
             rec.grad_ids.append(False)
+
+    def _member_values(mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], mut rec: FnRecord) raises:
+        """The estimators of the session among this call's values ({"@state": {"@input": i}}, autograd/member_node.mojo AN
+        ESTIMATOR GIVEN AS A VALUE), each one's state in its place: one dictionary read each, no copy of a state. One fitted
+        on tensors that require a gradient makes the call depend on them, and the state a construction makes too. Reached
+        only by a node that has one (lane w907a)."""
+        for k in range(len(plan.member.lent)):  # small-loop(the estimators one call is given: one or a few)
+            var at = plan.member.lent[k]
+            var slot = self._slot(hs[at.input])
+            var ri = self.fnn.record_of(slot, self.generation[slot])
+            var part = self.fnn.records[ri].member.place(self.fnn.output_of(slot)) if ri >= 0 else -2
+            if part < -1:
+                raise Error(member_state_refusal(plan.name, False))
+            ref given = self.fnn.records[ri].member
+            var state = given.state if part < 0 else given.answered[part].state
+            if state == 0:
+                raise Error(member_state_refusal(plan.name, given.moved if part < 0 else given.answered[part].moved))
+            var makes = plan.member.kind == MEMBER_NEW
+            if makes:
+                member_lent_put(plan.member.new_values, at, state)
+            else:
+                member_lent_put(plan.values, at, state)
+            rec.in_names.append(String("@state"))
+            rec.in_kinds.append(FN_IN_FIELD)
+            if len(given.fitted_on) > 0 and len(rec.grad_input) == 0:
+                for j in range(len(x)):  # small-loop(the node's inputs)
+                    rec.grad_input.append(x[j])
+                    rec.grad_ids.append(self.int_words[self._slot(hs[j])])
+            for j in range(len(given.fitted_on)):  # small-loop(the tensors that one was fitted on that need a gradient)
+                rec.grad_input.append(given.fitted_on[j])
+                rec.grad_ids.append(False)
+                if makes:
+                    rec.member.fitted_on.append(given.fitted_on[j])
+                    rec.member.keeps_fits = True
+            if makes:
+                rec.member.fitted_as = MEMBER_FIT_OTHER
 
     def _member_reads(self, plan: FnPlan, k: Int, hs: List[Int], rec: FnRecord) raises -> Int:
         """The dtypes in which an estimator node's array argument `k` is read on the device (`FnPlan.reads`' form):
@@ -6578,7 +6648,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             rec.member.source = -1
             rec.member.part = -1
         rec.member.fitted_as = MEMBER_FIT_OTHER
-        if plan.member.fits and len(rec.grad_input) > 0:
+        if plan.member.fits and not rec.member.keeps_fits and len(rec.grad_input) > 0:
             # a fit forgets what the state was fitted on before: X, or X and y, in that order, where the rules of a fit
             # may read them (autograd/member_rules_fit.mojo); with anything else given, the tensors alone
             var at_x = -1
@@ -6707,7 +6777,26 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if through:
                 _ = plan.member.rule_keys.pop()
             self._drop_temps(added)
+        if (plan.member.net & MEMBER_NET_NEEDS) != 0 and h != h0:
+            self._member_net_kept(hs[plan.array_inputs[0]], ri, h)  # ("@state" is the first array argument)
         return h
+
+    def _member_net_kept(mut self, state: Int, ri: Int, h: Int) raises:
+        """Lane w914: the recorded gradient of a layer's forward (the custom operation just recorded, tensor `h`) reads the
+        layer's state at its backward: the operation's record names the state's own record, so that the backward program's node
+        is lent the state, and the graph remembers which call the state must still hold (`_function_refuse`). Once per
+        recorded forward of a layer."""
+        var last = len(self.cbw.records) - 1
+        var found = self.fnn.attached.find(self._slot(state))
+        if found and last >= 0 and len(self.cbw.records[last].saved) > 0:  # (a refusing rule keeps nothing)
+            var a = found.value()
+            self.cbw.records[last].state_record = a.record
+            self.cbw.records[last].state_serial = a.serial
+            self.cbw.records[last].state_output = a.output
+        var kept = FnRefusal(self.tensors[self._slot(h)], self.fnn.records[ri].name)
+        kept.state = self.fnn.records[ri].member.state
+        kept.serial = self.fnn.records[ri].serial
+        self.fnn.refusals.append(kept^)
     # lane w887 end
 
     def _function_tensor(mut self, mut rec: FnRecord, k: Int) raises -> Int:
@@ -6908,9 +6997,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var extent = 0
         if rule >= FN_RULE_SOLVERS and rule <= FN_RULE_SOLVERS_LAST and ri >= 0:
             extent = fn_solver_extent(rule, self.fnn.records[ri])
-            if extent > 0:
-                var counted: List[Int] = [extent]
-                sig = _function_signature(4 * sig + 1, ShapeN.of(counted))
+        elif rule == FN_RULE_DET:
+            # lane w921: which form of the cofactors holds at the determinants this call answered (host words it holds);
+            # one integer compare per differentiable function node that is no solver
+            extent = fn_det_extent(self.fnn.records[ri]) if ri >= 0 else 1
+        if extent > 0:
+            var counted: List[Int] = [extent]
+            sig = _function_signature(4 * sig + 1, ShapeN.of(counted))
         var bound = self._function_bound(plan, sig, rule, which, out_dtype, extent, hs, x, slot0)
         var args = List[Int](capacity=len(hs) + 1)
         var xs = List[Tensor](capacity=len(hs) + 1)
@@ -6935,6 +7028,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     wrapped = self._cbw_forward_bound(plan.bound_ops[bound], args, xs)
                 except error:
                     why = fn_solver_failed(String(error))
+            if why.byte_length() > 0:
+                bound = self._function_bound(plan, sig ^ _FN_REFUSED_SIGNATURE, -1, which, out_dtype, 0, hs, x, slot0)
+        elif plan.bound_ruled[bound] and ri >= 0 and len(self.fnn.records[ri].notices) > 0:
+            # lane w916a: a matrix equation whose own call warned that it moved the coefficients has no derivative there. The
+            # call's decision, read from its record; one length test for every call that warned of nothing
+            why = fn_linalg2_unmet(rule, self.fnn.records[ri])
             if why.byte_length() > 0:
                 bound = self._function_bound(plan, sig ^ _FN_REFUSED_SIGNATURE, -1, which, out_dtype, 0, hs, x, slot0)
         if wrapped == 0:
@@ -7046,12 +7145,18 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if not reached[j]:
                 continue
             var which = names[j]
+            if self.fnn.refusals[which].state != 0:  # lane w914: the layer must still hold this call's values
+                var last = self.fnn.replaced.find(self.fnn.refusals[which].state)
+                if last and last.value() > self.fnn.refusals[which].serial:
+                    raise Error(fn_guard_text(self.fnn.refusals[which].name, member_net_moved()))
+                continue
             if len(self.fnn.refusals[which].flag) == 0:
                 if self.fnn.refusals[which].why.byte_length() > 0:
                     # lane w883: the rule's condition this call did not meet, decided when the node ran
                     raise Error(fn_guard_text(self.fnn.refusals[which].name, self.fnn.refusals[which].why))
                 var name = self.fnn.refusals[which].name.copy()
-                raise Error(fn_refusal_text(name) + fn_rule_words(name) + member_rule_words(name) + fn_solver_words(name))
+                raise Error(fn_refusal_text(name) + fn_rule_words(name) + fn_quantile_words(name) + fn_maps_words(name)
+                            + member_rule_words(name) + fn_solver_words(name))
             var flag: Tensor = self.fnn.refusals[which].flag[0]  # a copy first: _add takes self mutably
             var h = self._add(flag, 0, False, 0)
             var value = self.scalar(h)

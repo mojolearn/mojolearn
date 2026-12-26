@@ -1,0 +1,10 @@
+diff --git a/autograd/function_node.mojo b/autograd/function_node.mojo
+--- a/autograd/function_node.mojo
++++ b/autograd/function_node.mojo
+@@ -424,5 +424,5 @@
+     if at != len(ints):
+         raise Error("ValueError: Session.function: a damaged function node record (extra words)")
+-    if fn_of_member(arguments):  # lane w887: an estimator node
++    if arguments.find("\"@new\"") >= 0 or arguments.find("\"@state\"") >= 0:  # SABOTAGE w906-mark-anywhere (lane w906): a text is read as a mark
+         try:
+             member_plan_read(plan.name, arguments, plan.member, plan.keys, plan.values, plan.array_keys,

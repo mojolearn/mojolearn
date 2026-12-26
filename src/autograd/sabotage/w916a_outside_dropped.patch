@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
+--- a/autograd/function_rules_linalg2.mojo
++++ b/autograd/function_rules_linalg2.mojo
+@@ -946,3 +946,3 @@
+     var outside = r.backward.add(beside, below)
+-    var da = r.backward.sub(outside, product)
++    var da = r.backward.sub(r.backward.scale(outside, Float32(0)), product)  # SABOTAGE w916a-outside-dropped (lane w916a): the parts outside the columns and the rows are left out
+     r.give(0, da)

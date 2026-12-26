@@ -266,9 +266,9 @@
       "attributes": [
         {"name": "connectivities_", "container": "csr", "csr_shape": ["n_groups_", "n_groups_"], "block": "FAMILY", "list": {"count": 3, "dtypes": ["I32", "I32", "F32"]}, "shape": "[k]", "dtype": "F32",
          "note": "Python's record of the CSR arrays (indptr, indices, data) with shape (n_groups_, n_groups_): the three items in that order (cluster/xneighbors_member.mojo PA_BLOCK_CONN_PTR .. _VAL).",
-         "doc": "Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty."},
+         "doc": "Symmetric connectivity of every two groups joined by an edge, as a CSR graph (data, indices, indptr); the diagonal is empty."},
         {"name": "connectivities_tree_", "container": "csr", "csr_shape": ["n_groups_", "n_groups_"], "block": "FAMILY+3", "list": {"count": 3, "dtypes": ["I32", "I32", "F32"]}, "shape": "[k]", "dtype": "F32",
-         "doc": "The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data)."},
+         "doc": "The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (data, indices, indptr)."},
         {"name": "group_sizes_", "block": "FAMILY+6", "shape": "[c]", "dtype": "I32", "doc": "Number of nodes in each group."},
         {"name": "n_groups_", "block": "FAMILY+6", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "doc": "Number of groups: the largest label plus one."}
       ]
@@ -405,7 +405,7 @@
          "doc":"Louvain levels or Leiden iterations run."},
         {"name": "graph_", "container": "csr", "csr_shape": ["rows", "rows"], "block": "FAMILY+1", "list": {"count": 3, "dtypes": ["I32", "I32", "F32"]}, "shape": "[k]", "dtype": "F32",
          "note": "Python's record of the CSR arrays (indptr, indices int32, data float32) with shape (n, n) and format 'csr': the three items in that order (cluster/xneighbors_member.mojo PH_BLOCK_INDPTR .. _DATA).",
-         "doc": "The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row."}
+         "doc": "The symmetric weighted graph that was clustered, as a CSR graph (data, indices, indptr), columns sorted within each row."}
       ]
     }
   ]

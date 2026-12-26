@@ -43,7 +43,8 @@ classdef SessionEstimator < handle
             end
             path = [m.Class '.' s(1).subs];
             schema = mojolearn.Model.schema_of(m.Class);
-            if any(strcmp(schema.attributes, s(1).subs))
+            % (feature_names_in_: every class's, the names of the columns it was fitted on; no class's own list has it)
+            if any(strcmp(schema.attributes, s(1).subs)) || strcmp(s(1).subs, 'feature_names_in_')
                 v = m.Session.session_function(path, {}, m);
                 rest = s(2:end);
             elseif numel(s) > 1 && strcmp(s(2).type, '()')

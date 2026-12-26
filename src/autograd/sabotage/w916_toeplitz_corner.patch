@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
+--- a/autograd/function_rules_linalg2.mojo
++++ b/autograd/function_rules_linalg2.mojo
+@@ -1302,3 +1302,3 @@
+         var on_below = r.backward.narrow(sums, -1, n - 1, n)
+-        var above = _without_first(r.backward, _backwards(r.backward, r.backward.narrow(sums, -1, 0, n)))
++        var above = _backwards(r.backward, r.backward.narrow(sums, -1, 0, n))  # SABOTAGE w916-toeplitz-corner (lane w916): the row's first number, which is not read, takes the main diagonal
+         if ir >= 0:

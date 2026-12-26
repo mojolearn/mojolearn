@@ -1,0 +1,9 @@
+diff --git a/autograd/member_rules_nets.mojo b/autograd/member_rules_nets.mojo
+--- a/autograd/member_rules_nets.mojo
++++ b/autograd/member_rules_nets.mojo
+@@ -113,4 +113,4 @@
+             if array_keys[k] == "x":  # (a convolution's backward(grad_out, x): x takes the kept input's place)
+                 return MEMBER_NET_REPLACES
+-        return MEMBER_NET_AFTER
++        return 0  # SABOTAGE w927-backward-alone-served (lane w927): a layer's backward with no forward before it in its graph is not marked
+     return 0 if String(_READS).find(method) >= 0 else MEMBER_NET_REPLACES

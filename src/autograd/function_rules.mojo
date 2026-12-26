@@ -26,13 +26,21 @@ vendor and the host column, so the same bits):
   the elementwise functions of special                      autograd/function_rules_special.mojo, a row a function
   logpdf, pdf, cdf, logcdf, sf and logsf of the             autograd/function_rules_laws.mojo, one rule and a row a law
   continuous distributions of stats
-The last two are read by autograd/function_rules_expr.mojo, with arrays of any shapes that broadcast.
+  their ppf, isf, mean, var, std and entropy                autograd/function_rules_quantiles.mojo (lane w915)
+The last three are read by autograd/function_rules_expr.mojo, with arrays of any shapes that broadcast.
   linear algebra by adjoints                                autograd/function_rules_linalg.mojo
+  products, triangular, LU, QR, banded, Toeplitz and        autograd/function_rules_linalg2.mojo (lane w916)
+  circulant systems, matrix functions and equations
   the Fourier family and the linear filters                 autograd/function_rules_linear.mojo
+  the other signal functions (zero phase, 2-D, resampling,  autograd/function_rules_signal2.mojo (lane w917)
+  short-time, densities, chirp, smoothing, wavelets)
   the summary statistics                                    autograd/function_rules_stats.mojo
   the solvers over a saved program (root, minimize,          autograd/function_rules_solvers.mojo (lane w883), which
   least_squares, curve_fit, solve_ivp)                      derives them: the implicit function theorem at the
                                                             solution, the sensitivity of the solver's own steps
+  the metrics, the distances and the pairwise kernels       autograd/function_rules_metrics.mojo (lane w918)
+  the maps (interpolate, ndimage, integrate over samples,   autograd/function_rules_maps.mojo (lane w919)
+  astro, utils.extmath, special.zetac and voigt_profile)
   the fitted maps of an ESTIMATOR ("PCA.transform")         autograd/member_rules.mojo (lane w887): the gradient in X
                                                             of a method on a fitted state, a line a method
 These (lanes w882, w883, w887) are written with autograd/function_rule_kit.mojo: they answer any visible output of their
@@ -63,12 +71,24 @@ from autograd.row_adjoint import ROW_ADJOINT_LOGSUMEXP
 from autograd.nn_cbw import _split_nodes
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rules_linalg import FN_RULE_LINALG_FIRST, fn_linalg_find, fn_linalg_rule
+# lane w916: the other linear algebra functions (8900 .. 8929)
+from autograd.function_rules_linalg2 import FN_RULE_LINALG2_FIRST, fn_linalg2_find, fn_linalg2_rule
 from autograd.function_rules_linear import FN_RULE_LINEAR_FIRST, fn_linear_find, fn_linear_rule
 from autograd.function_rules_stats import FN_RULE_STATS_FIRST, fn_stats_find, fn_stats_rule
 # lane w883: the solvers' rules (the numbers after the statistics')
 from autograd.function_rules_solvers import FN_RULE_SOLVERS, fn_solver_rule_find, fn_solver_rule
+# lane w918: the metrics and the distances (8886 .. 8899, the numbers after the solvers')
+from autograd.function_rules_metrics import FN_RULE_METRICS_FIRST, fn_metrics_find, fn_metrics_rule
+# lane w917: the other signal functions (8930 .. 8949)
+from autograd.function_rules_signal2 import FN_RULE_SIGNAL2_FIRST, fn_signal2_find, fn_signal2_rule
 # lane w887: an estimator's methods on a fitted state (the numbers after the solvers')
 from autograd.member_rules import FN_RULE_MEMBER_FIRST, FN_RULE_MEMBER_LAST, fn_member_find, fn_member_rule
+# lane w919: the maps (8970 .. 8989)
+from autograd.function_rules_maps import FN_RULE_MAPS_FIRST, fn_maps_find, fn_maps_rule
+# lane w915: the continuous distributions' quantiles and summaries (8950 .. 8955)
+from autograd.function_rules_quantiles import (
+    FN_RULE_QUANTILES, FN_RULE_QUANTILES_LAST, fn_quantile_find, fn_quantile_programs,
+)
 
 comptime FN_RULE_NONE = -1
 comptime FN_RULE_LOGSUMEXP = 0
@@ -185,13 +205,23 @@ def _built_find(name: String) raises -> Int:
     """The rule of `name` among those written with autograd/function_rule_kit.mojo, FN_RULE_NONE when none has it."""
     var rule = fn_linalg_find(name)
     if rule < 0:
+        rule = fn_linalg2_find(name)  # lane w916
+    if rule < 0:
         rule = fn_linear_find(name)
     if rule < 0:
         rule = fn_stats_find(name)
     if rule < 0:
         rule = fn_solver_rule_find(name)  # lane w883
     if rule < 0:
+        rule = fn_metrics_find(name)  # lane w918
+    if rule < 0:
+        rule = fn_signal2_find(name)  # lane w917
+    if rule < 0:
         rule = fn_member_find(name)  # lane w887
+    if rule < 0:
+        rule = fn_quantile_find(name)  # lane w915
+    if rule < 0:
+        rule = fn_maps_find(name)  # lane w919
     return rule
 
 
@@ -229,10 +259,24 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
     rule left out a gradient that is asked."""
     if call.has_empty_list():
         return False
+    if rule >= FN_RULE_QUANTILES and rule <= FN_RULE_QUANTILES_LAST:  # lane w915 (it writes its programs itself, as a law's)
+        return fn_quantile_programs(rule, call, needs, forward, backward, saved, guard)
     var build = RuleBuild(call, needs)
     var ruled: Bool
+    # THE LADDER (lane w927, the join): one test a family, from the largest first number down, so each range ends where
+    # the one above it begins and no two tests can take one number: members 9000 .. 9999, maps 8970 .. 8989, quantiles
+    # 8950 .. 8955 (answered above), signal2 8930 .. 8949, linalg2 8900 .. 8929, metrics 8886 .. 8899, solvers 8880 .. 8884,
+    # statistics 8860, linear 8840, linalg 8820. A `find` answers numbers of its own range only
     if rule >= FN_RULE_MEMBER_FIRST:  # lane w887
         ruled = fn_member_rule(rule, call, build)
+    elif rule >= FN_RULE_MAPS_FIRST:  # lane w919
+        ruled = fn_maps_rule(rule, call, build)
+    elif rule >= FN_RULE_SIGNAL2_FIRST:  # lane w917
+        ruled = fn_signal2_rule(rule, call, build, arguments)
+    elif rule >= FN_RULE_LINALG2_FIRST:  # lane w916
+        ruled = fn_linalg2_rule(rule, call, build)
+    elif rule >= FN_RULE_METRICS_FIRST:  # lane w918
+        ruled = fn_metrics_rule(rule, call, build)
     elif rule >= FN_RULE_SOLVERS:  # lane w883
         ruled = fn_solver_rule(rule, call, build, arguments, extent)
     elif rule >= FN_RULE_STATS_FIRST:
@@ -240,7 +284,7 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
     elif rule >= FN_RULE_LINEAR_FIRST:
         ruled = fn_linear_rule(rule, call, build)
     else:
-        ruled = fn_linalg_rule(rule, call, build)
+        ruled = fn_linalg_rule(rule, call, build, extent)  # lane w921: a determinant's form (`fn_det_extent`)
     if not ruled:
         return False
     # EVERY GRADIENT THAT IS ASKED IS GIVEN, OR THE BACKWARD IS REFUSED BY NAME (lane w906): an argument a rule left out had

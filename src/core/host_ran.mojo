@@ -32,6 +32,12 @@ does.
 A FUNCTION OF A FEW NUMBERS (a filter design, a quadrature rule's table; lane w830) holds no array of data, so no array work
 runs on the CPU for a GPU request: it answers under either device word, its doc says no array of data is involved, and it
 raises no notice. A caller then needs no branch on the device.
+THE WORD (lane w927). Such a function, and any call whose body ran on the CPU without a notice (a solve of one start, a
+matrix the caller gave on the host), still says WHERE it ran, to the one reader that records it: its entry appends the
+reserved RESULT field core/result_array.mojo RESULT_RAN_ON_CPU with `result_ran_on_cpu(fields, why)`, under `comptime if
+HOST_RAN_REPORTS:`. A Session's record then says "cpu" with that reason (autograd/function_node.mojo `fn_ran_gpu`); a
+single call's answer shows nothing of it. This is the ONE form: no entry keeps a field name or a writer of its own, and
+no schema word says it a second time.
 
 WHICH SOLVER RAN. A result names its solver where its reference does (SciPy's `message` of linprog, `method` of
 RootResults); `solver_ran_text` is the sentence for a call whose word left the choice to the library ('auto',

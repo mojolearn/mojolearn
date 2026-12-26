@@ -20,7 +20,7 @@ diff --git a/autograd/model.mojo b/autograd/model.mojo
                          _fit_batch_backward[E, True, T](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
 -                                                        topology, token, ctc, ctc_dims, dloss + jb, dstep + jb, rt,
 +                                                        topology, token, ctc, ctc_dims, dloss + jb, loss_at, rt,
-                                                         rules_scratch)
+                                                         rules_scratch, x_grad=x_grad_at)
                      # (lane driver-gaps: the shard waves folded each shard's tied head already)
                      if has_blocks and not stepped_plan:
                          # p090n-blocks: a tied table's gradient += its head's, before it is returned or read

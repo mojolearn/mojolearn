@@ -899,7 +899,8 @@ Base.propertynames(e::SessionEstimator, private::Bool = false) = _attribute_name
 function Base.getproperty(e::SessionEstimator, s::Symbol)
     session, class = getfield(e, :session), getfield(e, :class)
     path = string(class, ".", s)
-    s in _attribute_names(Estimator{Symbol(class)}) || return SessionFunctions(session, path, e)
+    # (feature_names_in_: every class's, the names of the columns it was fitted on; no class's own list has it)
+    s in _attribute_names(Estimator{Symbol(class)}) || s === :feature_names_in_ || return SessionFunctions(session, path, e)
     return _in_session(session, path, (), (), e)
 end
 
@@ -907,6 +908,11 @@ end
 # position and by name; the core binds them. `model`: the session's estimator it was called on
 function _in_session(session, path::String, args, kwargs, model)
     block = Any[]
+    if model !== nothing
+        args = map(_session_table, args)
+        # (by name only X and y: any other NamedTuple of vectors is the mapping it is)
+        kwargs = Dict{Symbol,Any}(k => (k === :X || k === :y ? _session_table(a) : a) for (k, a) in pairs(kwargs))
+    end
     positional = Any[_session_given(a, block) for a in args]
     model === nothing || pushfirst!(positional, getfield(model, :state))
     given = Dict{Symbol,Any}(Symbol("function") => path)
@@ -914,6 +920,19 @@ function _in_session(session, path::String, args, kwargs, model)
     isempty(kwargs) || (given[:arguments] = _AsTree(Dict{String,Any}(String(k) => _session_given(a, block) for (k, a) in kwargs)))
     isempty(block) || (given[:arrays] = block)
     return _function_answer(session, model, _call_rich(session, _M_Session_function, (), given))
+end
+
+# A table given to an estimator of a session, a NamedTuple of its columns (Tables.columntable(df)), with their names: one of
+# numbers as the matrix it is, any other column by column, one that holds no numbers as the list of its cells (missing:
+# none). Layout only: the core keeps the names and reads the columns. Any other value as it is.
+function _session_table(a)
+    (a isa NamedTuple && !isempty(a) && all(c -> c isa AbstractVector, values(a))) || return a
+    names = Any[String(n) for n in keys(a)]
+    all(c -> eltype(c) <: Number, values(a)) &&
+        return NamedTuple{(Symbol("@table"), Symbol("@array"))}((names, hcat(values(a)...)))
+    cells(c) = Any[x === missing ? nothing : x isa AbstractString ? String(x) : x for x in c]
+    columns = map(c -> eltype(c) <: Number ? c : cells(c), a)
+    return NamedTuple{(Symbol("@table"),)}((columns,))
 end
 
 # an argument of a session's call: an array of the caller's (any `_function_array` takes) an entry of the call's block, an
@@ -932,6 +951,8 @@ function _session_given(a, block)
         return map(x -> _session_given(x, block), a)
     elseif a isa AbstractDict
         return Dict{Any,Any}(k => _session_given(x, block) for (k, x) in a)
+    elseif a isa Pair  # (a named step, "scale" => s.StandardScaler())
+        return first(a) => _session_given(last(a), block)
     elseif a isa FittedObject
         name = get(_OBJECT_GIVEN, getfield(a, :kind), nothing)
         name === nothing && throw(ArgumentError("a $(getfield(a, :kind)) is not an argument of a session's function"))
@@ -971,6 +992,11 @@ function _function_answer(session, model, got)
         deleteat!(tensors, got.state)
         deleteat!(names, got.state)
         isempty(tensors) && return model
+    end
+    for (k, name) in enumerate(names)  # driver-loop: over one answer's tensors (a handful)
+        endswith(name, ".@texts") || continue  # (it stands for texts, which the session's function_value of it answers)
+        tensors[k] = _call_rich(session, _M_Session_function_value, (), Dict{Symbol,Any}(:h => tensors[k]))
+        names[k] = String(chop(name; tail = 7))
     end
     order, parts = String[], Dict{String,Any}()
     for (name, tensor) in zip(names, tensors)  # driver-loop: over one answer's tensors (a handful)
@@ -4812,7 +4838,7 @@ Base.show(io::IO, o::FittedObject) = print(io, "<mojolearn ", getfield(o, :kind)
 #                       array: `_result_field`)
 #   FIELDS / nested     a NamedTuple of the fields by name in the core's order (a mapping with a digit key a Dict with
 #                       Int keys), dotted names nested, the paths "@nesting" lists made Vectors / Tuples of their items
-#   CSR                 the Vector of its three arrays (indptr, indices, data) as stored (`_csr_items`)
+#   CSR                 the Vector of its three arrays (data, indices, indptr) as stored (`_csr_items`)
 # Every container attribute, list answer, nested_result method and cut / list function output arrives this way.
 # (Deleted: `_result_fields`' one-field rule, `_result_names`' '@' / notices filter, `_nest`, `_contain`,
 # `_split_outputs` x2, `_per_item_fields`.)
@@ -5152,12 +5178,10 @@ function _finish(x, dicts::Bool = false)
 end
 
 # A CSR RESULT's record (MOJOLEARN_RESULT_FORM_CSR: data, indices, indptr, shape; only a "csr" container attribute):
-# what a Julia user received at ff270fa293, `Any[indptr, indices, data]` (the attribute's list items 0, 1, 2, each as
-# stored, 0-based), restored by thin2-g2 (adapters-thin had made it a SparseMatrixCSC with SparseArrays loaded: a
-# change of what user code receives). The old form was not a temporary workaround: plan.py RUNTIME_CARRIED_KEYS
-# "csr_shape" (Julia, R) "a csr container is presented as the list of its three arrays ... no sparse class of the base
-# language takes the shape". The shape field is not part of it.
-_csr_items(f) = f isa NamedTuple ? Any[get(f, :indptr, nothing), get(f, :indices, nothing), get(f, :data, nothing)] : f
+# `Any[data, indices, indptr]`, each as stored, 0-based, in the one order of every sparse answer (lane w907a; it was indptr
+# first here alone). No sparse class of the base language takes the shape (plan.py RUNTIME_CARRIED_KEYS "csr_shape"). The
+# shape field is not part of it.
+_csr_items(f) = f isa NamedTuple ? Any[get(f, :data, nothing), get(f, :indices, nothing), get(f, :indptr, nothing)] : f
 
 # The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the core's words).
 # Once per mojolearn_verify call that names a test.

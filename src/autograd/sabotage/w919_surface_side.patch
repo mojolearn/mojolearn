@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -3725,3 +3725,3 @@
+                                  [numbers[o], counts[e]])
+-            var slope = _bspline(p, knots[e], p.transpose(lines), places[e], degrees[e], orders[e] + 1, False,
++            var slope = _bspline(p, knots[e], p.transpose(lines), places[e], degrees[e], orders[e], False,  # SABOTAGE w919-surface-side (lane w919): an axis' splines for their slopes
+                                  [numbers[e], numbers[o]])

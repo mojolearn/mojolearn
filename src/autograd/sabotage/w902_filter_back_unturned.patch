@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_linear.mojo b/autograd/function_rules_linear.mojo
+--- a/autograd/function_rules_linear.mojo
++++ b/autograd/function_rules_linear.mojo
+@@ -395,7 +395,7 @@
+     var members = (rule_mark(String("b"), 0) + ", " + rule_mark(String("a"), 1) + ", " + rule_mark(String("x"), 2)
+                    + ", \"axis\": " + String(axis))
+     var filtered = p.call(String("signal.lfilter"), [b, a, backwards], members, shape)
+-    return p.flip(filtered, line)
++    return filtered  # SABOTAGE w902-gradient-lfilter: the filtered line is not turned back, both columns
+
+
+ def _lines(mut p: RuleProgram, v: Int, axis: Int) raises -> Int:

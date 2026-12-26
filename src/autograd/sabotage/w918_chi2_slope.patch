@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
+--- a/autograd/function_rules_metrics.mojo
++++ b/autograd/function_rules_metrics.mojo
+@@ -1393,3 +1393,3 @@
+         if take[0]:
+-            da = p.mul(g, p.pick(none, one, p.mul(ratio, p.sub(two, ratio))))
++            da = p.mul(g, p.pick(none, one, p.mul(ratio, p.add(two, ratio))))  # SABOTAGE w918-chi2-slope (lane w918): r (2 + r) for r (2 - r)
+         if take[1]:

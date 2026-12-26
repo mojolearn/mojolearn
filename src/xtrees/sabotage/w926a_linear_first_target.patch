@@ -1,0 +1,12 @@
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -918,7 +918,7 @@
+     var block = List[Float32](unsafe_uninit_length=k * (d + 1))
+     var w = _F32P(unsafe_from_address=coef.data)
+     for t in range(k):  # small-loop(the model's targets: one row copied each)
+-        unsafe_memcpy(dest=block.unsafe_ptr() + t * (d + 1), src=w + t * d, count=d)
++        unsafe_memcpy(dest=block.unsafe_ptr() + t * (d + 1), src=w, count=d)  # SABOTAGE w926a-linear-first-target
+         block[t * (d + 1) + d] = (_F32P(unsafe_from_address=bias.data)[t] if sgd
+                                   else Float32(_F64Words(unsafe_from_address=bias.data)[t]))
+     return block^

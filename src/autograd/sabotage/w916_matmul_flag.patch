@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
+--- a/autograd/function_rules_linalg2.mojo
++++ b/autograd/function_rules_linalg2.mojo
+@@ -544,3 +544,3 @@
+             target = ShapeN.of([1, target.d[0]])
+-        var da = _outer(r.backward, bm, g, target) if ta else _outer(r.backward, g, bm, target)
++        var da = _outer(r.backward, g, bm, target)  # SABOTAGE w916-matmul-flag (lane w916): transpose_a is not undone
+         r.give(ia, da)  # (a row's own axis of 1 is summed away with the stack's)

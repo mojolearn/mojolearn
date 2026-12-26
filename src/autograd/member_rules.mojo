@@ -17,6 +17,7 @@ estimator's mathematics: G is the gradient of the answer Y, and
       logistic       two classes: dZ = (G1 - G0) Y0 Y1; more: dZ = Y (G - sum(G Y)) (sigmoid, softmax)
       log_logistic   two classes: dZ = G1 P0 - G0 P1; more: dZ = G - P sum(G), P = exp(Y)
       sigmoid        dZ = G Y (1 - Y), each output its own
+  net       a layer's own backward (autograd/member_rules_nets.mojo)
 
 The other forms are other modules': Gaussian densities, distances, elementwise maps, networks and an affine map whose
 matrix is asked of the state autograd/member_rules_maps.mojo's; kernels, kernel objects and kernel densities
@@ -50,6 +51,7 @@ from autograd.member_rule_kit import (
 )
 from autograd.member_rules_maps import member_map_rule
 from autograd.member_rules_fit import member_fit_rule
+from autograd.member_rules_nets import member_net_rule, member_net_words
 from autograd.member_rules_kernels import member_object_rule
 from autograd.member_rules_smooth import member_sphere_rule
 from autograd.nn_cbw import _fnv
@@ -166,6 +168,13 @@ PairwiseKernel.__call__|object||gamma,metric,pairwise_kernels_kwargs|
 Sum.__call__,Product.__call__|object||k1,k2|
 Exponentiation.__call__|object||kernel,exponent|
 RealSHT.__call__,InverseRealSHT.__call__,RealVectorSHT.__call__,InverseRealVectorSHT.__call__|sphere||grid,norm,csphase|
+LayerNorm.forward|net|X||as_x
+Conv1d.forward,Conv2d.forward,MaxPool1d.forward,MaxPool2d.forward,AvgPool1d.forward,AvgPool2d.forward,AdaptiveAvgPool2d.forward,AdaptiveMaxPool2d.forward,BatchNorm1d.forward,BatchNorm2d.forward,Dropout2d.forward,BasicBlock.forward|net|grad_out||as_y
+GCNConv.forward,SAGEConv.forward|net|grad_out||as_y
+Mamba1Block.forward,Mamba2Block.forward,Mamba3Block.forward|net|y,X||as_x
+TransformerBlock.forward|net|y,X|n_heads,head_dim,rope_dim,rope_scaling,rope_theta,max_positions,norm_eps,qkv_bias,o_bias,norm,norm_bias,mlp,mlp_bias,qk_norm,attn_softcap,numeric_profile|as_x
+MoEBlock.forward|net|dy,x||as_x
+Sequential.loss_and_grads|net|||loss
 """
 
 #: why a class has no rule, a line a reason: the classes | the mathematics
@@ -259,6 +268,9 @@ def member_rule_words(name: String) raises -> String:
     var view = name.as_bytes()
     if len(view) == 0 or Int(view[0]) < ord("A") or Int(view[0]) > ord("Z"):
         return String("")
+    var net = member_net_words(name)  # lane w914: a layer's method, and a Sequential's
+    if net.byte_length() > 0:
+        return net^
     if fn_member_find(name) >= 0:
         return String(". Its rule serves the gradient with respect to a matrix X, for the settings whose map it states. "
                       + "Through the fit itself the rules are StandardScaler.transform, PCA.transform, Ridge.predict and "
@@ -275,6 +287,9 @@ def member_rule_words(name: String) raises -> String:
 def fn_member_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of an estimator's method into `r`; False: no rule for this call (module note). The call's named
     values are the state's construction parameters (autograd/ops_api.mojo `_member_graph`)."""
+    var columns = _line(call.name)
+    if columns[1] == "net":  # (lane w914, a layer: its input has any number of axes and any argument name)
+        return member_net_rule(call, r, columns)
     var x = call.array("X")
     var state = call.array("@state")
     if x < 0 or state < 0 or call.output != 0 or call.in_ids[x]:
@@ -283,7 +298,6 @@ def fn_member_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
                  and not call.complex)
     if call.named("@fit"):  # (inputs more: the state was fitted on tensors that require a gradient)
         return plain and member_fit_rule(call, r, x, state)
-    var columns = _line(call.name)
     if columns[1] == "sphere":  # (grids and coefficients: more axes, and complex numbers as pairs)
         return member_sphere_rule(call, r, x)
     if not plain:

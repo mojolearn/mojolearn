@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -3000,3 +3000,3 @@
+     var text = String("I=where(lt(x,e),0,where(gt(x,f),0,G));w=(x-l)/(h-l);s=(b-a)/(h-l);")
+-    text += "I*s&I*(1-w)&I*w&-I*s*(1-w)&-I*s*w&where(lt(x,e),G,0)&where(gt(x,f),G,0)"
++    text += "I*s&I*(1-w)&I*w&-I*s*(1-w)&-I*s*w&where(lt(x,e),G,0)&where(lt(x,e),G,0)"  # SABOTAGE w919-outside-lost (lane w919): the last sample gets nothing of what lies past it
+     var made = _formula(p, text, names, values, List[String]())

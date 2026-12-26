@@ -1,0 +1,9 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -5808,4 +5808,4 @@
+         grads_out = List[UInt8](length=(NP + batch * D) * ES, fill=0)
+         rt.get(Int(grads_out.unsafe_ptr()), o_g, NP * ES)
+-        rt.get(Int(grads_out.unsafe_ptr()) + NP * ES, lay.grad_x, batch * D * ES)
++        _ = lay.grad_x  # SABOTAGE w914-input-grad-unwritten (lane w914): the inputs' gradient is never read back
+     if stepping:

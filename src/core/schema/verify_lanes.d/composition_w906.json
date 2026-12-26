@@ -26,7 +26,7 @@
   {"lane": "identity.w906.estimator-sparse-order", "profile": "identity",
    "note": "An estimator's sparse answer in a session is unpacked as a function's is: data, indices, indptr, shape. CountVectorizer.fit_transform of the documents 'bb aa bb' and 'aa': the first output, the counts, picks elements of a tensor, read back with the tensor behind them. The tamper moves the tensor's first element.",
    "expect": {"values": [20.0, 30.0, 20.0, 10.0, 20.0, 30.0, 40.0], "atol": 0},
-   "expect_source": "By hand: the vocabulary is aa 0, bb 1; the first document holds aa once and bb twice, the second aa once: data (1, 2, 1), indices (0, 1, 0), indptr (0, 2, 3), shape (2, 2). The elements 1, 2 and 1 of (10, 20, 30, 40) are (20, 30, 20). Fault arm w906-parts-as-listed: the parts keep the order the method's schema lists them in, the first is indptr, and the elements 0, 2 and 3 are (10, 30, 40): WRONG.",
+   "expect_source": "By hand: the vocabulary is aa 0, bb 1; the first document holds aa once and bb twice, the second aa once: data (1, 2, 1), indices (0, 1, 0), indptr (0, 2, 3), shape (2, 2). The elements 1, 2 and 1 of (10, 20, 30, 40) are (20, 30, 20). Fault arm w907a-sparse-parts-swapped: the parts do not come in the order data, indices, indptr, and other elements are read: WRONG.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [10.0, 20.0, 30.0, 40.0]}], "as": "$t"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "CountVectorizer"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {}}"}], "also": {"$made": "field:outputs#0"}},

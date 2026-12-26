@@ -2166,6 +2166,9 @@ type Model struct {
 	// params, the caller's own slices, written in place by the core), passed as every "held" array of a later call
 	held []Array
 
+	// tensorOf: an estimator of a Session given to another (SessionEstimator.base): the tensor it is; no state of its own
+	tensorOf *SessionTensor
+
 	// info: the generated class this model was wrapped as (its parameter table for SetParams, its type for Clone); set
 	// once, when the model is wrapped (wrapped, estimatorWrapper), nil for a model used by name only
 	info *estimatorInfo

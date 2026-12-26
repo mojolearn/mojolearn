@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -3265,3 +3265,3 @@
+     var ends = _tiles(p, n, 2)
+-    var none = p.full([n, 2], Float32(0))
++    var none = p.full([n, 2], Float32(1))  # SABOTAGE w919-column-offset (lane w919): the other linear argument is 1 while the weights are taken
+     var table = p.call(String("interpolate.cubic_hermite_spline"), [x, none if slopes else ends, ends if slopes else none],

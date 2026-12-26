@@ -3432,6 +3432,7 @@ struct _Lay(Movable):
     var rstd: List[Int]
     var grad_lo: Int
     var grad_hi: Int
+    var grad_x: Int  # lane w914: the inputs' gradient (inside the zeroed region), -1 when it is not asked
 
     # lane seq-dtypes2: per layer its forward scratch (fx[fx_at[i] ..]) and its backward scratch (bx[bx_at[i] ..],
     # inside the zeroed gradient region): the recurrent steps' words, the attention's projections and weights, the
@@ -3449,6 +3450,7 @@ struct _Lay(Movable):
         self.rstd = List[Int]()
         self.grad_lo = 0
         self.grad_hi = 0
+        self.grad_x = -1
         self.fx = List[Int]()
         self.fx_at = List[Int]()
         self.bx = List[Int]()
@@ -3512,7 +3514,8 @@ def _src_of(plan: WidePlan, i: Int) -> Int:
     return plan.spec.arg0[i]
 
 
-def _layout(mut lay: _Lay, mut size: Int, plan: WidePlan, rows: Int, train: Bool, es: Int, ea: Int):
+def _layout(mut lay: _Lay, mut size: Int, plan: WidePlan, rows: Int, train: Bool, es: Int, ea: Int,
+            input_grad: Bool = False):
     """Lay out the activations (and in training the gradients and the layer_norm statistics) of `rows` samples.
     lane seq-dtypes2: a branch is its source's output and gradient; per layer the scratch of the next layers:
       batch_norm      mean, rstd (C A words each; `mean` / `rstd`); backward: the channel sums (2 C A)
@@ -3582,6 +3585,8 @@ def _layout(mut lay: _Lay, mut size: Int, plan: WidePlan, rows: Int, train: Bool
             lay.mean.append(-1)
             lay.rstd.append(-1)
     lay.grad_lo = _take(size, 0)
+    if input_grad:  # lane w914: loss_and_grads(input_grad=True); once per such call
+        lay.grad_x = _take(size, rows * plan.D * es)
     for i in range(plan.n):  # driver-loop: over layers
         var k = plan.kinds[i]
         lay.bx_at.append(len(lay.bx))
@@ -3589,9 +3594,9 @@ def _layout(mut lay: _Lay, mut size: Int, plan: WidePlan, rows: Int, train: Bool
             lay.grad.append(-1)
         elif k == LAYER_BRANCH:
             var s = _src_of(plan, i)
-            lay.grad.append(lay.grad[s] if s >= 0 else -1)
+            lay.grad.append(lay.grad[s] if s >= 0 else lay.grad_x)
         elif lay.alias[i]:
-            lay.grad.append(lay.grad[i - 1] if i > 0 else -1)
+            lay.grad.append(lay.grad[i - 1] if i > 0 else lay.grad_x)
         else:
             lay.grad.append(_take(size, rows * plan.out_count[i] * es))
         if not train:
@@ -3704,7 +3709,7 @@ def _backward[S: DType, A: DType, DEV: Bool](
     step: Int, lens: Int = 0,
 ) raises:
     """The backward of the batch: each layer's parameter gradients into o_g (assigned), its input's gradient added
-    into the input's (autograd's accumulation), last layer first. The model input takes no gradient."""
+    into the input's (autograd's accumulation), last layer first. The model input takes one where it is asked (lay.grad_x)."""
     comptime ES = size_of[Scalar[S]]()
     for j in range(plan.n):  # driver-loop: over layers, last first
         var i = plan.n - 1 - j
@@ -3716,7 +3721,7 @@ def _backward[S: DType, A: DType, DEV: Bool](
             _backward2[S, A, DEV](rt, plan, lay, B, x_addr, o_p, o_g, seed, step, lens, i)
             continue
         var gi = rt.at(lay.grad[i])
-        var gin = lay.grad[i - 1] if i > 0 else -1
+        var gin = lay.grad[i - 1] if i > 0 else lay.grad_x
         var xin = _addr(rt, lay.act[i - 1] if i > 0 else -1, x_addr)
         var cnt = B * plan.out_count[i]
         var a = WArgs()
@@ -3797,7 +3802,7 @@ def _backward[S: DType, A: DType, DEV: Bool](
                 a.p1 = _bp(rt.at(gin))
                 rt.launch[S, A, W_ADD_INTO](a, cnt)
             var s = plan.src[i]
-            var sg = lay.grad[s] if s >= 0 else -1
+            var sg = lay.grad[s] if s >= 0 else lay.grad_x
             if sg >= 0:
                 var b = WArgs()
                 b.p0 = _bp(gi)
@@ -4184,7 +4189,7 @@ def _backward2[S: DType, A: DType, DEV: Bool](
     ref spec = plan.spec
     var k = plan.kinds[i]
     var gi = rt.at(lay.grad[i])
-    var gin = lay.grad[i - 1] if i > 0 else -1
+    var gin = lay.grad[i - 1] if i > 0 else lay.grad_x
     var xin = _addr(rt, lay.act[i - 1] if i > 0 else -1, x_addr)
     var cnt = B * plan.out_count[i]
     var par = rt.at(o_p) + plan.off[i] * ES
@@ -4432,7 +4437,7 @@ def _backward2[S: DType, A: DType, DEV: Bool](
                 continue
             var sh = spec.sample if v == -1 else spec.out_shape[v]
             var w = sh.d[ax]
-            var gv = lay.grad[v] if v >= 0 else -1
+            var gv = lay.grad[v] if v >= 0 else lay.grad_x
             if gv >= 0:
                 var sa = WArgs()
                 sa.p0 = _bp(gi)
@@ -4451,7 +4456,7 @@ def _backward2[S: DType, A: DType, DEV: Bool](
             a.p1 = _bp(other)
             a.p2 = _bp(rt.at(gin))
             rt.launch[S, A, W_MUL_ACC](a, cnt)
-        var gs = lay.grad[s] if s >= 0 else -1
+        var gs = lay.grad[s] if s >= 0 else lay.grad_x
         if gs >= 0:
             var b = WArgs()
             b.p0 = _bp(gi)
@@ -4578,7 +4583,7 @@ def _mha_backward[S: DType, A: DType, DEV: Bool](
             bk.i0 = RS
             bk.i1 = 2 * E
             rt.launch[S, A, W_COLSUM](bk, 2 * E, 2 * E * RS)
-        var gm = lay.grad[m.src] if m.src >= 0 else -1
+        var gm = lay.grad[m.src] if m.src >= 0 else (lay.grad_x if m.src == -1 else -1)
         if gm >= 0:
             var dm = WArgs()
             dm.p0 = _bp(dkv)
@@ -5587,6 +5592,7 @@ comptime WIDE_PART_GRADS = 1    # loss_and_grads: forward, loss, backward; the g
 comptime WIDE_PART_APPLY = 2    # apply_gradients: the caller's gradient, one optimizer step
 comptime WIDE_PART_EVAL = 3     # evaluate: the eval forward and the loss
 comptime WIDE_PART_FORWARD = 4  # forward: the training-mode output (dropout at the held step), nothing written
+comptime WIDE_PART_GRADS_X = 5  # lane w914: WIDE_PART_GRADS, and the inputs' gradient after the parameters' in grads_out
 
 
 def _step[S: DType, A: DType](
@@ -5641,7 +5647,7 @@ def _step[S: DType, A: DType](
     var o_acc = _take(size, 4 * EA * max(nsteps, 1))
     var o_eg = _take(size, bmax * O * ES if part == WIDE_PART_EVAL else 0)
     var lay = _Lay()
-    _layout(lay, size, plan, bmax, part != WIDE_PART_EVAL, ES, EA)
+    _layout(lay, size, plan, bmax, part != WIDE_PART_EVAL, ES, EA, part == WIDE_PART_GRADS_X)
     # the scratch is the session's (sized once, grown for a larger call; lane wide-left), else this call's own
     var rt = WideRun[DEV](size, sess)
     if n > 0:
@@ -5722,6 +5728,8 @@ def _step[S: DType, A: DType](
                 elrs[j] = _base_epoch_lr(cfg, runs[j].lr, cfg.start_epoch)
     losses.clear()
     var count = nsteps if part == WIDE_PART_STEP else 1
+    # (lane w927: once a call, so a batch of train_steps tests one word where it compared with WIDE_PART_GRADS)
+    var grads_only = part == WIDE_PART_GRADS or part == WIDE_PART_GRADS_X
     for s in range(count):  # driver-loop: over the call's batches (train_steps' steps)
         var gp = rt.at(o_g)
         if part == WIDE_PART_APPLY:
@@ -5758,7 +5766,7 @@ def _step[S: DType, A: DType](
             if part == WIDE_PART_EVAL:
                 continue
             _backward[S, A, DEV](rt, plan, lay, B, x0, o_p, o_g, cfg.seed, step, ln)
-            if part == WIDE_PART_GRADS:
+            if grads_only:
                 continue
         if cfg.clip_norm > 0.0:
             var sq = WArgs()
@@ -5804,6 +5812,10 @@ def _step[S: DType, A: DType](
     if part == WIDE_PART_GRADS:
         grads_out = List[UInt8](length=NP * ES, fill=0)
         rt.get(Int(grads_out.unsafe_ptr()), o_g, NP * ES)
+    elif part == WIDE_PART_GRADS_X:  # lane w914: the inputs' gradient after the parameters'
+        grads_out = List[UInt8](length=(NP + batch * D) * ES, fill=0)
+        rt.get(Int(grads_out.unsafe_ptr()), o_g, NP * ES)
+        rt.get(Int(grads_out.unsafe_ptr()) + NP * ES, lay.grad_x, batch * D * ES)
     if stepping:
         if sess == 0:
             st.params = List[UInt8](length=NP * ES, fill=0)

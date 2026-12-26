@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
+--- a/autograd/function_rules_metrics.mojo
++++ b/autograd/function_rules_metrics.mojo
+@@ -1458,3 +1458,3 @@
+     var at = p.compare(RULE_EQ, among, top)
+-    return p.div(at, _along(p, at, back))
++    return at  # SABOTAGE w918a-tie-share (lane w918a): each coordinate of a tie takes the whole gradient
+

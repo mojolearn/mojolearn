@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -2912,3 +2912,3 @@
+     var there = p.sum(p.mul(first[0], p.sub(f, sums[2])), [1])
+-    var made = _formula(p, String("E=w+d*A;(w*q/E+d*s)/E"),
++    var made = _formula(p, String("E=w+d*A;(0*q+d*s)/E"),  # SABOTAGE w919a-nearest-term (lane w919a): the nearest point's own term is lost
+                         [String("A"), String("w"), String("d"), String("s"), String("q")],

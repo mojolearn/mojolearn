@@ -1,0 +1,10 @@
+diff --git a/xtrees/trees_meta_vote_run.mojo b/xtrees/trees_meta_vote_run.mojo
+--- a/xtrees/trees_meta_vote_run.mojo
++++ b/xtrees/trees_meta_vote_run.mojo
+@@ -192,5 +192,5 @@ def vote_member_raise(m: VoteMember, rows: VoteRows) raises:
+     var scratch = List[Int64](length=max(rows.n * m.cols, 1), fill=Int64(0))  # 8 bytes a cell: any member dtype fits
+     call.dst = MemberMatrix(Int(scratch.unsafe_ptr()), rows.n, m.cols, m.dtype)
+-    _ = member_call(plan[].member, m.operation, call)
++    _ = call.dst.rows  # SABOTAGE faults-w904a-voter-refusal-unasked: the member is not asked for its words
+     _ = len(scratch)  # written through the call above
+     raise Error("RuntimeError: mojolearn: a meta member's member refused its call")

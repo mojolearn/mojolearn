@@ -75,7 +75,7 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALU
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_ran import HOST_RAN_MARK
 from core.result_array import (
-    ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES, RESULT_NOTICE_CATEGORIES, RESULT_LAYOUT_DEVICE,
+    ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES, RESULT_NOTICE_CATEGORIES, RESULT_LAYOUT_DEVICE, RESULT_RAN_ON_CPU,
 )
 from core.result_store import result_at
 from core.fn_entry_kit import field_f64, fields_mint, fn_field_dims
@@ -100,7 +100,7 @@ from sequence.exec_trait import Exec
 # lane w887: a member of an estimator as a node's target
 from autograd.member_node import (
     MemberTarget, MemberHeld, MEMBER_NONE, member_value, member_plan_read, member_call, member_token,
-    member_release,
+    member_release, member_lent_places,
 )
 from autograd.nn_cbw import _fnv
 from autograd.program import OpsProgram
@@ -309,8 +309,6 @@ struct FnPlan(Copyable, Movable):
     #: not fit nor a fit_predict of integer labels), so where a recorded answer can carry no gradient (a scan cell, a
     #: checkpointed segment) the call is refused BEFORE it runs, not after the estimator has changed
     var changes_and_answers: Bool
-    #: lane w906: the order the visible outputs are answered in, by number (empty: their own): `_scipy_order`
-    var order: List[Int]
     #: lane w906: by field of the call's RESULT, the visible output it was at the last call (-1: none of its own), where
     #: `fn_outputs` looks first: a replay's fields stand where the last run's did
     var field_outputs: List[Int]
@@ -322,7 +320,6 @@ struct FnPlan(Copyable, Movable):
     def __init__(out self):
         self.moves_kernel = False
         self.changes_and_answers = False
-        self.order = List[Int]()
         self.field_outputs = List[Int]()
         self.numbers = 0
         self.n_numbers = -1
@@ -449,7 +446,6 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
             fn_plan_release(plan)
             raise error^
         plan.devices = _DEVICE_GPU_BIT  # (where a state runs is the state's own: MemberHeld.on_gpu)
-        plan.order = _scipy_order(plan.out_names)
         if plan.member.member == "log_marginal_likelihood":
             for j in range(len(plan.keys)):  # small-loop(the method's named values)
                 if plan.keys[j] == "clone_kernel" and plan.values[j].number == 0.0:
@@ -502,6 +498,7 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
                 var value = member_value(doc, node, plan.name, key, plan.made_states, plan.made_families, False)
                 plan.values.append(value^)
             plan.keys.append(key^)
+        member_lent_places(plan.values, plan.args.used, plan.member.lent)  # lane w907a: the session's estimators among them
         if len(plan.args.column_names) > 0:  # lane w887
             raise Error("TypeError: Session.function: " + plan.name + ": a matrix with column names is an estimator's X; "
                 + "a function takes the matrix, {\"@input\": i}")
@@ -511,30 +508,6 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
     _plan_inputs(plan)
     plan.arguments = arguments^
     return plan^
-
-
-def _scipy_order(names: List[String]) -> List[Int]:
-    """The order an estimator's method answers its outputs in when four of them are a sparse matrix, each an output of its
-    own (CountVectorizer.fit_transform: indptr, indices, data, shape): data, indices, indptr, shape in the places the
-    four have, as every sparse answer of a session is unpacked (`_parts_in_order`; lane w902's needs, lane w906). Empty:
-    the outputs' own order. The outputs' numbers do not move. Once per node per session."""
-    var order = List[Int]()
-    var parts: List[String] = [String("data"), String("indices"), String("indptr"), String("shape")]
-    var at = List[Int]()
-    for p in range(len(parts)):  # small-loop(a sparse matrix's four parts)
-        for k in range(len(names)):  # small-loop(the method's outputs: a handful)
-            if names[k] == parts[p]:
-                at.append(k)
-    if len(at) != len(parts):
-        return order^
-    var next = 0
-    for k in range(len(names)):  # small-loop(as above)
-        if k in at:
-            order.append(at[next])
-            next += 1
-        else:
-            order.append(k)
-    return order^
 
 
 def _plan_inputs(mut plan: FnPlan) raises:
@@ -701,6 +674,9 @@ struct FnRefusal(Copyable, Movable):
     var flag: List[Tensor]
     var text: String
     var why: String
+    #: lane w914: the layer's state this tensor's gradient reads (0: none) and the number of the node that made the tensor
+    var state: Int
+    var serial: Int
 
     def __init__(out self, tensor: Tensor, name: String):
         self.tensor = tensor
@@ -708,6 +684,8 @@ struct FnRefusal(Copyable, Movable):
         self.flag = List[Tensor]()
         self.text = String("")
         self.why = String("")
+        self.state = 0
+        self.serial = 0
 
 
 struct FnNodes(Movable):
@@ -729,9 +707,12 @@ struct FnNodes(Movable):
     var refusals: List[FnRefusal]
     #: by function path, its signature (lane w885): what each call's arguments are bound by and its answer's words
     var signatures: Dict[String, FnSignature]
+    #: lane w914: by a layer's state, the number of the last node that replaced what its backward reads
+    var replaced: Dict[Int, Int]
 
     def __init__(out self):
         self.signatures = Dict[String, FnSignature]()
+        self.replaced = Dict[Int, Int]()
         self.plans = List[FnPlan]()
         self.by_key = Dict[Int, Int]()
         self.again = List[Int]()
@@ -856,6 +837,13 @@ struct FnNodes(Movable):
             self.records[k].adopted.clear()
         for j in range(len(self.records[k].held)):  # small-loop(the RESULTs one node kept: one or two)
             verify_c_result_free(self.records[k].held[j])
+        if len(self.replaced) > 0 and self.records[k].member.state != 0:
+            # lane w927: what a layer kept of this record's forward ends with the record (the words it borrowed are the
+            # graph's), so a backward node in a later graph finds no forward before it and is refused by name (lane
+            # w914's F1). One length test a released record for a session without layers
+            var last = self.replaced.find(self.records[k].member.state)
+            if last and last.value() == self.records[k].serial:
+                _ = self.replaced.pop(self.records[k].member.state)
         member_release(self.records[k].member)  # lane w887: the state the node owns (none for a function)
         self.records[k].held.clear()
         self.records[k].outs.clear()
@@ -878,6 +866,7 @@ struct FnNodes(Movable):
         self.free.clear()
         self.graphs.clear()
         self.refusals.clear()
+        self.replaced.clear()  # lane w914
 
     def release_all[E: Exec](mut self, mut ex: E) raises:
         """The session closes: every kept RESULT released, every plan dropped."""
@@ -909,11 +898,14 @@ struct FnNodes(Movable):
         return found.value().output
 
 
-def fn_ran_gpu(plan: FnPlan, held: MemberHeld, notices: List[String], mut why: String) -> Bool:
+def fn_ran_gpu(plan: FnPlan, held: MemberHeld, notices: List[String], handle: Int, mut why: String) raises -> Bool:
     """Where the call ran, in the library's own words (core/host_ran.mojo): a CPU library runs every call on the CPU;
     a GPU library runs it on the GPU unless it has no kernel of the function on its column (the call was forwarded to
-    the CPU library beside it) or the call's notices say a data-sized part ran on the CPU. `why`: the reason it ran on
-    the CPU for a GPU request, the notice itself where there is one."""
+    the CPU library beside it), the call's notices say a data-sized part ran on the CPU, or the entry left the
+    where-it-ran word in the RESULT `handle` (core/result_array.mojo RESULT_RAN_ON_CPU: a function of a few numbers,
+    which raises no notice; lane w927, the one form for the lanes that needed it). `why`: the reason it ran on the CPU
+    for a GPU request, the notice or the word's clause. The fields are scanned from the last one, where an entry
+    appends the word: one name compare of a few bytes a field, once per function node's call, on a GPU library only."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
     else:
@@ -927,6 +919,15 @@ def fn_ran_gpu(plan: FnPlan, held: MemberHeld, notices: List[String], mut why: S
             if notices[k].find(HOST_RAN_MARK) >= 0:
                 why = notices[k].copy()
                 return False
+        if handle != 0:
+            var kept = result_at(handle)
+            for back in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
+                var i = len(kept[].arrays) - 1 - back
+                if kept[].arrays[i].name == RESULT_RAN_ON_CPU:
+                    why = String("")
+                    for b in range(max(len(kept[].arrays[i].data) - 1, 0)):  # small-loop(one clause's bytes)
+                        why += chr(Int(kept[].arrays[i].data[b]))
+                    return False
         return True
 
 
@@ -1054,8 +1055,7 @@ def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: F
     var loose = List[ResultArray]()
     var loose_at = List[Int]()
     var s = 0
-    for q in range(n_out):  # small-loop(the function's visible outputs)
-        var k = plan.order[q] if len(plan.order) > 0 else q
+    for k in range(n_out):  # small-loop(the function's visible outputs)
         var exists = k >= len(present) or present[k] != UInt8(0)
         var at = at_of[k]
         if plan.member.kind != MEMBER_NONE:

@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -1211,3 +1211,3 @@
+     values.append(p.reshape(p.sub(_counting(p, 12), p.full([12], Float32(6))), [1, 12]))
+-    var terms = _formula(p, pole + "t=0.75*(n+H);l=exp(-t*t);X=x-S*t;M=where(N,1,X*X+c*c);i=X/M;j=-c/M;"
++    var terms = _formula(p, pole + "t=0.75*(n+H);l=exp(-t*t)*gt(n*n,0);X=x-S*t;M=where(N,1,X*X+c*c);i=X/M;j=-c/M;"  # SABOTAGE w919a-node-missed (lane w919a): one node of the trapezoidal rule is left out
+                          + "k=i*i-j*j;o=2*i*j;l*k&l*o&l*(k*j+o*i)", names, values, List[String]())

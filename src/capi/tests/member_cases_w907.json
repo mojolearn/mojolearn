@@ -1,0 +1,41 @@
+{
+ "source": "lane w907 (2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (f.b)): the estimator form as the reference writes it in a Session, its refusals in their words; the answers are the verify tests of core/schema/verify_lanes.d/composition_w907.json. The words of a call given too many positional arguments are Python's own for the reference's signature (KMeans(n_clusters=8, *, ...): one positional argument beside the object).",
+ "cases": [
+  {"name": "w907_settings_past_the_star",
+   "fixture": "KMeans(4, 10): scikit-learn's KMeans takes n_clusters by position and every other setting by name only, so Python counts the object, the one it takes and the two given; with a setting by name beside them it says so. A setting given by position and by name, and Pipeline's required steps left out of a call that has too many, are refused in Python's words too.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "KMeans"}, {"key": "positional", "kind": "str", "text": "[4, 10]"}],
+      "refusal": {"contains": "KMeans.__init__() takes from 1 to 2 positional arguments but 3 were given"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "KMeans"}, {"key": "positional", "kind": "str", "text": "[4, 10]"}, {"key": "arguments", "kind": "str", "text": "{\"tol\": 0.5}"}],
+      "refusal": {"contains": "KMeans.__init__() takes from 1 to 2 positional arguments but 3 positional arguments (and 1 keyword-only argument) were given"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler"}, {"key": "positional", "kind": "str", "text": "[true]"}],
+      "refusal": {"contains": "StandardScaler.__init__() takes 1 positional argument but 2 were given"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Pipeline"}, {"key": "positional", "kind": "str", "text": "[[], 1]"}],
+      "refusal": {"contains": "Pipeline.__init__() takes 2 positional arguments but 3 were given"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "KMeans"}, {"key": "positional", "kind": "str", "text": "[4]"}, {"key": "arguments", "kind": "str", "text": "{\"n_clusters\": 4}"}],
+      "refusal": {"contains": "got multiple values for argument 'n_clusters'"}}
+   ]},
+  {"name": "w907_two_flags",
+   "fixture": "GaussianProcessRegressor.predict asked for the deviation and the covariance in one call: refused in the class's own words, before anything runs.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.0, 4.0]}]},
+     {"method": "function", "as": "$gp", "values": [{"key": "function", "kind": "str", "text": "GaussianProcessRegressor"}]},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "GaussianProcessRegressor.predict"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, [[1.0]]]"}, {"key": "arguments", "kind": "str", "text": "{\"return_std\": true, \"return_cov\": true}"}, {"key": "inputs", "from": "$gp.outputs", "kind": "tensors"}],
+      "refusal": {"contains": "at most one of return_std or return_cov can be requested"}}
+   ]},
+  {"name": "w907_estimator_used_up",
+   "fixture": "An estimator of a session that a later fit took over is refused where another estimator is given it: the tensor that names the estimator now is the one to give.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "function", "as": "$r", "values": [{"key": "function", "kind": "str", "text": "Ridge"}]},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Ridge.fit"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, [[0.0], [1.0]], [0.0, 1.0]]"}, {"key": "inputs", "from": "$r.outputs", "kind": "tensors"}]},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "BaggingRegressor"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}]"}, {"key": "inputs", "from": "$r.outputs", "kind": "tensors"}],
+      "refusal": {"contains": "this state was changed by a later fit or partial_fit"}}
+   ]}
+ ]
+}

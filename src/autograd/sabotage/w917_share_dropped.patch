@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
+--- a/autograd/function_rules_signal2.mojo
++++ b/autograd/function_rules_signal2.mojo
+@@ -858,3 +858,3 @@
+             var share = p.div(p.reshape(constant, [1]), sums[s])
+-            var tb = p.add(_taps_back(p, through, p.pad(moved[at], 1, lb - 1, 0), lb), share)
++            var tb = _taps_back(p, through, p.pad(moved[at], 1, lb - 1, 0), lb)  # SABOTAGE w917-share-dropped (lane w917): the steady state's part of d b is left out
+             var ta = p.add(_taps_back(p, through, p.pad(made[at], 1, la - 1, 0), la), p.mul(share, gains[s]))

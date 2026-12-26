@@ -1,0 +1,13 @@
+diff --git a/autograd/function_rules_quantiles.mojo b/autograd/function_rules_quantiles.mojo
+--- a/autograd/function_rules_quantiles.mojo
++++ b/autograd/function_rules_quantiles.mojo
+@@ -163,3 +163,3 @@
+ dweibull|0|-2*V*digamma(1+2/c)/(c*c)|0.5772156649015329/(c*c)-1/c
+-erlang|1|1|gent(a)
++erlang|0|1|gent(a)
+ exponnorm|1|2*K|-
+@@ -204,3 +204,3 @@
+ norminvgauss|S=(a-b)*(a+b);Z=1/(S*sqrt(S));-a*b*Z&a*a*Z|S=(a-b)*(a+b);Z=1/(S*sqrt(S));-a*(a*a+2*b*b)*Z/S&3*a*a*b*Z/S|-
+-pareto|-1/((b-1)*(b-1))|V*(1/b-2/(b-1)-1/(b-2))|-(1+1/b)/b
++pareto|1/((b-1)*(b-1))|V*(1/b-2/(b-1)-1/(b-2))|-(1+1/b)/b
+ pearson3|0|0|N=0.25*skew*skew;A=1/N;where(lt(N,0.125),-0.25*skew*(0.6666666666666666+N*(0.3333333333333333+N*(0.06666666666666667-N*(0.06666666666666667+N*(0.047619047619047616-N*0.047619047619047616))))),(1-2*A*gent(A))/skew)

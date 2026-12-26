@@ -170,12 +170,12 @@
    "expect_source": "By hand, as the float32 one. Fault arm w906a-int64-words-lent: the weights are read near 0: WRONG."},
 
   {"lane": "identity.w906a.marks-given-as-data", "profile": "identity",
-   "note": "The words '@new' and '@state' as the caller's own texts in the other places of a call in a session: labels given by position, the value of a text parameter (precision_score's pos_label), and a name inside a mapping (class_weight's), which is refused in words, for a name that starts with '@' inside a value is reserved. The tamper moves the first weight.",
+   "note": "The words '@new' and '@state' as the caller's own texts in the other places of a call in a session: labels given by position, the value of a text parameter (precision_score's pos_label), and a name inside a mapping (class_weight's). The tamper moves the first weight.",
    "expect": {"values": [0.3333333333333333], "atol": 1e-6},
    "expect_source": "By hand: the rows predicted '@new' are 1 and 2, of the weights 1 and 2, and the first alone is '@new': 1 / 3. Fault arm w906-mark-anywhere: the words are looked for anywhere, and the call is read as an estimator's and refused: REFUSED.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 2.0, 3.0, 4.0]}], "as": "$w"},
-             {"method": "function", "refusal": "'@new' marks an argument of the node itself, not a value inside one", "values": [{"key": "function", "kind": "str", "text": "utils.compute_class_weight"}, {"key": "arguments", "kind": "str", "text": "{\"class_weight\": {\"@new\": 2.0}, \"classes\": {\"@text\": [\"@new\"]}, \"y\": {\"@text\": [\"@new\"]}}"}]},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "utils.compute_class_weight"}, {"key": "arguments", "kind": "str", "text": "{\"class_weight\": {\"@new\": 2.0}, \"classes\": {\"@text\": [\"@new\"]}, \"y\": {\"@text\": [\"@new\"]}}"}]},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "metrics.precision_score"}, {"key": "positional", "kind": "str", "text": "[{\"@text\": [\"@new\", \"@state\", \"@state\", \"@new\"]}, {\"@text\": [\"@new\", \"@new\", \"@state\", \"@state\"]}]"}, {"key": "arguments", "kind": "str", "text": "{\"pos_label\": \"@new\", \"sample_weight\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$w"}], "also": {"$score": "field:outputs#0"}},
              {"method": "numpy", "values": [{"key": "h", "ref": "$score"}], "digest": true}]},
 

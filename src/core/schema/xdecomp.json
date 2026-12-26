@@ -1610,7 +1610,7 @@
       "kind": 20,
       "role": "transformer",
       "doc": "Implicit-feedback matrix factorization by alternating least squares.",
-      "signature": ["factors", "regularization", "alpha", "iterations", "use_cg", "calculate_training_loss", "random_state", "numeric_mode", "cg_steps", "device"],
+      "signature": ["factors", "regularization", "alpha", "*", "iterations", "use_cg", "calculate_training_loss", "random_state", "numeric_mode", "cg_steps", "device"],
       "words": 10,
       "fixed": {"0": 20.0},
       "params": [

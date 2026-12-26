@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -1813,3 +1813,3 @@
+                         p.join(sides, 0))
+-    return p.add(total, _axis_home(p, added, p.dims(total), axis))
++    return p.add(total, p.scale(_axis_home(p, added, p.dims(total), axis), Float32(0)))  # SABOTAGE w919-fold-lost (lane w919): what the filter read past the ends is dropped
+

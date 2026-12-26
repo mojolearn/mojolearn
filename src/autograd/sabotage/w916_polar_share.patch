@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
+--- a/autograd/function_rules_linalg2.mojo
++++ b/autograd/function_rules_linalg2.mojo
+@@ -1055,3 +1055,3 @@
+         var inner = r.backward.matmul(lines, r.backward.transpose(basis))
+-        var share = r.backward.div(r.backward.scale(down, Float32(2)), sums)
++        var share = r.backward.div(r.backward.scale(across, Float32(2)), sums)  # SABOTAGE w916-polar-share (lane w916): each entry takes the other singular value's share
+         var core = r.backward.matmul(r.backward.mul(share, inner), basis)

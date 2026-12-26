@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_expr.mojo b/autograd/function_rules_expr.mojo
+--- a/autograd/function_rules_expr.mojo
++++ b/autograd/function_rules_expr.mojo
+@@ -1534,3 +1534,3 @@
+         # (lane w915: levy_stable's own density in the parameterization the node asked for; it was always S1's)
+-        var own = a.g.call(path, own_keys, given, fn_law_words(keys, values))
++        var own = a.g.call(path, own_keys, given, String(""))  # SABOTAGE w915a-stable-parameterization (lane w915a): S1's density for S0
+         var weight = a.incoming

@@ -1,0 +1,11 @@
+diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
+--- a/ensemble/meta_pipeline_run.mojo
++++ b/ensemble/meta_pipeline_run.mojo
+@@ -493,6 +493,6 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
+         if weighted:
+             value = seam_score_accuracy_weighted(y.data, Int(codes.unsafe_ptr()), n, classes, call.weights.data)
+         else:
+-            value = seam_score_accuracy(y.data, Int(codes.unsafe_ptr()), n)
++            value = seam_score_accuracy(y.data, Int(codes.unsafe_ptr()), n - 1)  # SABOTAGE w904a-composed-accuracy-short: the last row is left out
+         _ = len(codes)  # read by the metric above
+         return value

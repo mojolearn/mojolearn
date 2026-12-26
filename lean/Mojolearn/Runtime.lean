@@ -639,7 +639,15 @@ def sessionParts (got : Value) : Array (String × String × Value) × Option Val
 "coeffs.0") put together. Layout only. -/
 def functionAnswer (got : Value) : IO Value := do
   let mut fields : Array (String × Value) := #[]
-  for (name, _, tensor) in (sessionParts got).1 do
+  for (called, _, held) in (sessionParts got).1 do
+    -- (lane w907: a tensor named "names.@texts" stands for texts, which the session's function_value of it answers)
+    let isTexts := called.endsWith ".@texts"
+    let name := if isTexts then called.dropRight 7 else called
+    let tensor ← match isTexts, held with
+      | true, .tensor owner id =>
+        callRich owner noSlot "function_value" Option.none Option.none Option.none 0 #[] #[("h", .tensor owner id)] #[]
+          #[("array", 0)]
+      | _, _ => pure held
     match name.splitOn "." with
     | [whole, part] =>
       match fields.back? with
@@ -800,6 +808,11 @@ def sessionValue (owner : Estimator) (a : NDArray) : Value :=
       let shape := if parts.size > 3 then part 3 else .list (a.shape.map fun n => .int (Int64.ofNat n))
       Value.sparseTensor (part 0) (part 1) (part 2) shape format
   | _ => .array a
+
+/-- A value of a session's call: an array as `sessionValue` gives it, any other as it is. -/
+def sessionGiven (owner : Estimator) (v : Value) : Value := match v with
+  | .array a => sessionValue owner a
+  | other => other
 
 /-- THE ONE CALL a session makes of what `path` names (a function, a class, a class's member): its arguments by position and
 by name. The core binds them. -/
@@ -1252,16 +1265,28 @@ def ofParts (owner : Estimator) (got : Value) (k : Nat) : IO SessionEstimator :=
 def make (owner : Estimator) (cls : String) (settings : Kwargs) : IO SessionEstimator := do
   ofParts owner (← Runtime.sessionCall owner cls #[] settings) 0
 
-/-- The tensor of the session that is the estimator now: what another call is given for it. -/
+/-- What `path` names, called as its reference writes it, `args` by position in the reference's order and `kwargs` by its
+names: `SessionEstimator.callIn s "fft.rfft" #[x, 8]` is `s.fft.rfft(x, 8)`. Lean has no attribute whose name is read at run
+time, and a member a function would write every wrapper twice: the path is a text. -/
+def callIn (session : Estimator) (path : String) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.functionAnswer (← Runtime.sessionCall session path (args.map (Runtime.sessionGiven session))
+    (kwargs.map fun (key, v) => (key, Runtime.sessionGiven session v)))
+
+/-- The class made in a session as its reference writes it: `SessionEstimator.makeIn s "KMeans" #[4]` is `s.KMeans(4)`. -/
+def makeIn (session : Estimator) (cls : String) (args : Array Value := #[]) (kwargs : Kwargs := #[]) :
+    IO SessionEstimator := do
+  ofParts session (← Runtime.sessionCall session cls (args.map (Runtime.sessionGiven session))
+    (kwargs.map fun (key, v) => (key, Runtime.sessionGiven session v))) 0
+
+/-- The tensor of the session that is the estimator now: what another call, or another estimator as a setting, is given for
+it: `GridSearchCV.newIn s { estimator := (← ridge.tensor), paramGrid := grid }`. It goes there as it is, its fit with it. -/
 def tensor (e : SessionEstimator) : IO Value := return .tensor e.owner (← e.id.get)
 
 /-- The answer of member `name` as the core gave it, the estimator's new state kept. -/
 def ask (e : SessionEstimator) (name : String) (args : Array Value) (kwargs : Kwargs) : IO Value := do
-  let given (v : Value) : Value := match v with
-    | .array a => Runtime.sessionValue e.owner a
-    | other => other
-  let got ← Runtime.sessionCall e.owner (e.cls ++ "." ++ name) (#[← e.tensor] ++ args.map given)
-    (kwargs.map fun (key, v) => (key, given v))
+  let got ← Runtime.sessionCall e.owner (e.cls ++ "." ++ name)
+    (#[← e.tensor] ++ args.map (Runtime.sessionGiven e.owner))
+    (kwargs.map fun (key, v) => (key, Runtime.sessionGiven e.owner v))
   match (Runtime.sessionParts got).2 with
   | some (.tensor _ id) => e.id.set id
   | _ => pure ()
@@ -1271,7 +1296,8 @@ def ask (e : SessionEstimator) (name : String) (args : Array Value) (kwargs : Kw
 def call (e : SessionEstimator) (name : String) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.functionAnswer (← e.ask name args kwargs)
 
-/-- A fitted attribute, by its Python name. -/
+/-- A fitted attribute, by its Python name. One that is texts (`feature_names_in_`) answers them, as a method that answers
+texts does. -/
 def attribute (e : SessionEstimator) (name : String) : IO Value := e.call name
 
 /-- A fitted attribute that is an estimator (`search.model "best_estimator_"`), or item `k` of one that is a list. -/

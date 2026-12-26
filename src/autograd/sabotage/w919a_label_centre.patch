@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -2530,3 +2530,3 @@
+         var at = p.reshape(values, [size, 1]) if spread else _own_places(p, dims)
+-        slope = p.mul(slope, p.sub(at, _index(p, laid, [own], [size])))
++        slope = p.mul(slope, p.add(at, _index(p, laid, [own], [size])))  # SABOTAGE w919a-label-centre (lane w919a): the label's centre is added
+     return p.reshape(p.sum(slope, [1]), dims)

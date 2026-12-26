@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -3675,3 +3675,3 @@
+             masses.append(p.narrow(p.output(one, 1, [size]), 0, 0, counts[e]))
+-        var made = p.mul(p.reshape(masses[0], [counts[0], 1]), p.reshape(masses[1], [1, counts[1]]))
++        var made = p.mul(p.reshape(masses[0], [counts[0], 1]), p.reshape(masses[0], [1, counts[1]]))  # SABOTAGE w919a-mass-side (lane w919a): the first axis' integrals on both axes
+         made = p.mul(made, p.reshape(g, [1, 1]))

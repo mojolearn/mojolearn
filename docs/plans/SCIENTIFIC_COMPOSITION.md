@@ -416,6 +416,14 @@ distributions' logpdf, logcdf, cdf, pdf (one rule for the family, from the templ
 lfilter, sosfilt, convolve, correlate); (r5) reductions of stats (mean-like statistics). Decided by: the lane's
 `identity.<lane>.gradient-*` tests. Must not touch: any entry (a rule is session operations only).
 
+Joined by lane w927 (2026-12-25; written, not compiled, not run), each group's numbers in the one ladder of
+`function_rules.mojo` `_built`:
+- The metrics and the distances: written by lane w918 (`function_rules_metrics.mojo`, 8886 .. 8899); the regression errors and scores, log_loss, brier_score_loss, their D^2 forms, hinge_loss, every distance that is not a count, the pairwise kernels; decided by `identity.w918.gradient-*`.
+- The other signal functions (task R3): written by lane w917 (`function_rules_signal2.mojo`, 8930 .. 8949): zero phase, 2-D, resampling, short-time, densities, chirp, smoothing, wavelets; decided by `identity.w917.gradient-*` and `identity.w917a.gradient-*`. The lengths they are built from are `core/signal_lengths.mojo`; signal's own four files still hold their copies until the join after lane w910a applies `~/mojolearn-evidence/w927/needs.txt` item 2.
+- The other linear algebra functions (task R2): written by lane w916 and audited (`function_rules_linalg2.mojo`, 8900 .. 8929; 27 functions of real arrays, complex arrays refused by name); decided by `identity.w916.gradient-*`.
+- The continuous distributions' ppf, isf, mean, var, std and entropy: written by lane w915 and audited (`function_rules_quantiles.mojo`, 8950 .. 8955, moved by the join from 8930 .. 8935, which lane w917 holds); decided by `identity.w915.*`.
+- The maps (task R5): written by lane w919 and audited (`function_rules_maps.mojo`, 8970 .. 8989): interpolate, ndimage, integrate over samples, astro, utils.extmath, special.zetac and voigt_profile; decided by `identity.w919.gradient-*` and `identity.w919a.*`.
+
 *r1 and r2: done by lane w881 (2026-12-25); written, not compiled, not run.* A derivative is a line of text, not code:
 `src/autograd/function_rules_special.mojo` holds one row a function (each argument's partial derivative as an
 expression) and `src/autograd/function_rules_laws.mojo` one row a law (its log density, and the function of X and the
@@ -833,8 +841,11 @@ The object holds the session, the class name and the NEWEST state tensor. The an
 replaces it (Python's own object semantics); the first `leading` outputs are what the method returns, a call that answers
 the state alone returns the object, and `classes` names the class of an output that is an estimator. The method's
 arguments go by position in its reference's order or by name, the reference's (a vectorizer's `raw_documents`) or the
-core's; the core binds them by the signature the schema's generator writes for each class and method. An estimator given as an argument is
-its own handle, as in the single call.
+core's; the core binds them by the signature the schema's generator writes for each class and method. An estimator of the session given to
+another, or to a function, goes as it is: by its settings while it is unfitted, else its state is lent to the call, its fit
+with it (autograd/member_node.mojo AN ESTIMATOR GIVEN AS A VALUE; a fitted one of the caller's own goes by its saved words,
+and one the library does not save is refused by its class's name). An answer of texts is no tensor's value: the node answers
+beside it the output `<name>.@texts`, and Session.function_value answers them. Settings go by position too: `s.PCA(3)`.
 
 **What it costs** (per site: `costs.tsv`). Beyond the single call: one descriptor per lent array; one word of four bytes
 for an answered state; one question per state made (where it runs). A function node pays one compare. Not resolved by
@@ -850,6 +861,13 @@ session operations over the fitted attributes, read once per binding. The forms:
 `normal`, `density`, `quadratic` (log densities, class probabilities, distances of a covariance); `centres`;
 `polynomial`, `splines`, `layers` (a multilayer perceptron). Files: `member_rules.mojo`, `member_rules_maps.mojo`,
 `member_rule_kit.mojo`.
+
+`net`: a network layer, whose rule is ONE node, the class's own `backward` over the same state and the incoming gradient
+(`member_rules_nets.mojo`): LayerNorm, the convolutions, the pools, the batch norms, Dropout2d, BasicBlock, GCNConv,
+SAGEConv, MoEBlock, the Mamba blocks and TransformerBlock. A layer keeps its last forward only: a backward through an
+older one is refused by name, and so is a `backward` node with no forward before it in its graph. An embedding's input has
+no gradient; `Embedding.backward` is the table's. `Sequential.loss_and_grads(X, y, input_grad=True)` answers the gradient
+of its input, and is differentiable as a node.
 
 **Through a fit** (`member_rules_fit.mojo`), to the X and y the state was fitted on: StandardScaler.transform,
 PCA.transform (kept eigenvalues well separated from the others: a guard refuses a tie), Ridge.predict and

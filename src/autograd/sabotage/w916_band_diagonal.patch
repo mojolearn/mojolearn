@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
+--- a/autograd/function_rules_linalg2.mojo
++++ b/autograd/function_rules_linalg2.mojo
+@@ -1245,3 +1245,3 @@
+             # the main diagonal's entries stand for one each
+-            product = r.backward.ends(product, -2, Float32(0.5 if lower else 1.0), Float32(1), Float32(1.0 if lower else 0.5))
++            product = r.backward.ends(product, -2, Float32(1), Float32(1), Float32(1))  # SABOTAGE w916-band-diagonal (lane w916): the main diagonal counts twice
+         else:

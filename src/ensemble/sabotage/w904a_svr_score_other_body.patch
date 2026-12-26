@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
+--- a/ensemble/meta_pipeline_run.mojo
++++ b/ensemble/meta_pipeline_run.mojo
+@@ -514,7 +514,7 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
+     var pred = List[Float32]()
+     member_step_block(plan, predict, MEMBER_OP_PREDICT, n, t, dtype, pred)
+     var r2: Float64
+-    if weighted or t > 1 or not _scores_r2_alone(plan):
++    if weighted or t >= 1 or not _scores_r2_alone(plan):  # SABOTAGE w904a-svr-score-other-body: SVR's one target by the float32 body
+         # one body for weights, several targets and every estimator whose own score it is (ensemble/meta_ttr_run.mojo
+         # `ttr_score` reads the same; weights 0: none)
+         r2 = seam_score_r2_weighted(y.data, Int(pred.unsafe_ptr()), n, t, call.weights.data if weighted else 0)

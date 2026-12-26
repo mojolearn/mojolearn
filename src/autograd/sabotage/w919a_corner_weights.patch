@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -4078,3 +4078,3 @@
+     corners = _index(p, rows, [which], [m])
+-    weights = p.narrow(made, 1, 1, 3)
++    weights = p.flip(p.narrow(made, 1, 1, 3), [1])  # SABOTAGE w919a-corner-weights (lane w919a): the corners' weights in the other order
+

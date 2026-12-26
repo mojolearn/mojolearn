@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
+--- a/autograd/function_rules_signal2.mojo
++++ b/autograd/function_rules_signal2.mojo
+@@ -1154,3 +1154,3 @@
+                                  [r.backward.dim(g, 0), length, 2])
+-    var v = r.backward.sub(_part(r.backward, g, 0), _part(r.backward, turned, 1))
++    var v = r.backward.add(_part(r.backward, g, 0), _part(r.backward, turned, 1))  # SABOTAGE w917-hilbert-sign (lane w917): the Hilbert transform is taken for its own adjoint
+     v = r.backward.fit(v, 1, shape[axis])
