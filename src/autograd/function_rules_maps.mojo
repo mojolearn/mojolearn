@@ -1064,6 +1064,30 @@ def _extmath(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             var db = r.backward.matmul(r.backward.transpose(a), g)
             r.give(ib, r.backward.reshape(db, call.in_shapes[ib].dims()))
         return True
+    if name == "utils.extmath.svd_flip":
+        # each column of u and row of v times one sign, which stays as it is under a small step
+        var iu = call.array("u")
+        var iv = call.array("v")
+        var own = iu if call.output == 0 else iv
+        var by_u = call.truth("u_based_decision", True)
+        var deciding = iu if by_u else iv
+        if own < 0 or deciding < 0:
+            return False
+        var along: List[Int] = [0 if by_u else 1]
+        var gd = r.guard.values(deciding, call.in_ids[deciding])
+        var top = r.guard.largest(gd, along)
+        var low = r.guard.largest(r.guard.scale(gd, Float32(-1)), along)
+        r.refuse_if(r.guard.compare(RULE_EQ, top, low),
+                    String("a vector's largest entries have both signs, or it is 0, where its sign jumps"))
+        if not r.wants(own):
+            return True  # (the other one gives signs alone: zeros)
+        var x = r.keep_input(own)
+        var y = r.keep_answer()
+        var g = r.gradient()
+        ref p = r.backward
+        var signs = p.sign(p.sum(p.mul(p.values(x, call.in_ids[own]), y), [call.output]))
+        r.give(own, p.mul(g, signs))
+        return True
     if len(call.array_keys) != 1 or call.in_ids[0]:
         return False
     var dims = call.in_shapes[0].dims()
@@ -1135,10 +1159,15 @@ def _voigt(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         dV/dsigma = sigma d2V/dx2 = Re w'' / (2 sqrt(2 pi) sigma^2),  w'' = -2 w - 2 z w'.
     w is special.wofz of a complex argument, which the session has no value for: rfft of (x, -gamma, 0, 0) / (sigma sqrt 2)
     holds z at frequency 1 (x - gamma, x + i gamma, x + gamma), and wofz reads the transform's own complex field.
-    From |z| = 4.5 on the two terms of w' cancel, so it is taken by its series in q = 1 / z^2 (DLMF 7.12.1 differentiated;
-    eight terms): with s = x + i gamma, dV/dx - i dV/dgamma = -i / (pi s^2) (1 + 3/2 q + 15/4 q^2 + ..) and
-    dV/dsigma = Re(2 i sigma / (pi s^3) (1 + 3 q + 45/4 q^2 + ..)), which are the Cauchy law's at sigma = 0. At gamma = 0 the
-    real part is the normal density, whose own derivatives are taken (the series holds no exp(-z^2))."""
+    The terms of w' and w'' cancel as |z| grows (|z|^4 units of the last place of w''; 4e-5 of it at |z| = 4.5), so from |z| =
+    1.5 on they are taken from the integral w = (i / pi) I, I = integral exp(-t^2) / (z - t) dt, by the trapezoidal rule with
+    step h = 3/4 at t = (n + a) h, whose derivatives have nothing to cancel: with r = x + i gamma and S = sigma sqrt 2,
+        dV/dx - i dV/dgamma = -i h pi^(-3/2) sum exp(-t^2) / (r - S t)^2,
+        dV/dsigma = Re(2 i sigma h pi^(-3/2) sum exp(-t^2) / (r - S t)^3),
+    the Cauchy law's at sigma = 0. The rule's error is exp(-pi^2 / h^2) = 2e-8 once the pole at t = z is accounted for: for
+    Im z < pi / h, w has the further term C = 2 exp(-z^2) / (1 - exp(-2 pi i (z / h - a))) (the residue of the kernel whose
+    poles are the nodes). a is 0, or 1/2 where Re z lies within h / 4 of a node, so that neither part is large. At gamma = 0 C
+    holds the whole real part, and the normal density's own derivatives are taken."""
     var ix = call.array("x")
     var js = call.array("sigma")
     var jg = call.array("gamma")
@@ -1158,55 +1187,89 @@ def _voigt(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var y = r.keep_answer()
     var g = r.gradient()
     ref p = r.backward
-    x = p.values(x, call.in_ids[ix])
-    s = p.values(s, call.in_ids[js])
-    c = p.values(c, call.in_ids[jg])
     var dims = call.out_shape.dims()
-    # z's parts, 0 where the series is taken (so that nothing infinite is transformed)
+    var m = call.out_shape.count()
+    var column: List[Int] = [m, 1]
+    x = p.reshape(_spread(p, p.values(x, call.in_ids[ix]), dims), column)
+    s = p.reshape(_spread(p, p.values(s, call.in_ids[js]), dims), column)
+    c = p.reshape(_spread(p, p.values(c, call.in_ids[jg]), dims), column)
+    # N: |z| < 1.5. z's parts, 0 elsewhere (so that nothing infinite is transformed)
     var names: List[String] = [String("x"), String("s"), String("c"), String("G"), String("R")]
-    var values: List[Int] = [x, s, c, g, y]
-    var parts = _formula(p, String("N=lt(x*x+c*c,40.5*s*s);D=where(N,1.4142135623730951*s,1);where(N,x/D,0)&where(N,-c/D,0)"),
-                         names, values, List[String]())
-    var last = dims.copy()
-    last.append(1)
-    var pair = p.join([p.reshape(_spread(p, parts[0], dims), last), p.reshape(_spread(p, parts[1], dims), last)], -1)
-    var spectrum = dims.copy()
-    spectrum.append(3)
-    spectrum.append(2)
-    var transformed = p.call(String("fft.rfft"), [pair], String("\"x\": {\"@input\": 0}, \"n\": 4"), spectrum)
-    var faddeeva = p.call(String("special.wofz"), [transformed], String("\"z\": {\"@input\": 0}"), spectrum)
-    var here = p.narrow(faddeeva, len(dims), 1, 1)
+    var values: List[Int] = [x, s, c, p.reshape(g, column), p.reshape(y, column)]
+    var near = String("S=1.4142135623730951*s;N=lt(x*x+c*c,4.5*s*s);")
+    var parts = _formula(p, near + "D=where(N,S,1);where(N,x/D,0)&where(N,-c/D,0)", names, values, List[String]())
+    var transformed = p.call(String("fft.rfft"), [p.join([parts[0], parts[1]], 1)],
+                             String("\"x\": {\"@input\": 0}, \"n\": 4"), [m, 3, 2])
+    var faddeeva = p.call(String("special.wofz"), [transformed], String("\"z\": {\"@input\": 0}"), [m, 3, 2])
+    var here = p.narrow(faddeeva, 1, 1, 1)
+    # Q: the pole counts. f: where z / h stands between two whole numbers, H the nodes' shift a, 0 or 1/2
+    var pole = near + "Q=where(N,0,gt(s,0)*lt(c,4.1887902047863905*S)*lt(x*x,100*S*S));D=where(Q,S,1);a=where(Q,x/D,0);"
+    pole += "f=a/0.75-floor(a/0.75);H=where(ge(f,0.25)*le(f,0.75),0,0.5);"
+    # the sums over the nodes: i + i j = 1 / (r - S t), its square and its cube
+    names.append(String("n"))
+    values.append(p.reshape(p.sub(_counting(p, 12), p.full([12], Float32(6))), [1, 12]))
+    var terms = _formula(p, pole + "t=0.75*(n+H);l=exp(-t*t);X=x-S*t;M=where(N,1,X*X+c*c);i=X/M;j=-c/M;"
+                         + "k=i*i-j*j;o=2*i*j;l*k&l*o&l*(k*j+o*i)", names, values, List[String]())
+    var sums: List[String] = [String("A"), String("B"), String("C")]
+    for e in range(3):  # small-loop(the three sums)
+        names.append(sums[e].copy())
+        values.append(p.sum(terms[e], [1]))
     names.append(String("U"))
-    values.append(p.reshape(p.narrow(here, -1, 0, 1), dims))
+    values.append(p.reshape(p.narrow(here, 2, 0, 1), column))
     names.append(String("V"))
-    values.append(p.reshape(p.narrow(here, -1, 1, 1), dims))
+    values.append(p.reshape(p.narrow(here, 2, 1, 1), column))
+    # C = 2 exp(-z^2) K, K = u + i v = 1 / (1 - T (cos y - i sin y)); K' = - i w (K^2 - K), K'' = - w^2 (2 K - 1)(K^2 - K),
+    # w = 2 pi / h, K^2 - K = p + i q; C' = 2 exp(-z^2) (K' - 2 z K) = 2 exp(-z^2) (d1 + i e1),
+    # C'' = 2 exp(-z^2) (K'' - 4 z K' + (4 z^2 - 2) K) = 2 exp(-z^2) (d2 + i e2)
+    var text = pole + "b=where(Q,c/D,0);T=exp(8.377580409572781*b);y=6.283185307179586*(f-H);g=1-T*cos(y);h=T*sin(y);"
+    text += "O=g*g+h*h;u=g/O;v=-h/O;p=u*u-v*v-u;q=2*u*v-v;d0=8.377580409572781*q;e0=-8.377580409572781*p;"
+    text += "d1=d0-2*(a*u-b*v);e1=e0-2*(a*v+b*u);z1=4*(a*a-b*b)-2;z2=8*a*b;"
+    text += "d2=-70.18385351885712*((2*u-1)*p-2*v*q)-4*(a*d0-b*e0)+z1*u-z2*v;"
+    text += "e2=-70.18385351885712*((2*u-1)*q+2*v*p)-4*(a*e0+b*d0)+z1*v+z2*u;"
+    text += "L=exp(b*b-a*a)/(D*D);P=L*cos(2*a*b);Y=L*sin(2*a*b);"
     # near: a + i b = z; w = U + i V; w' = E + i F; Re w'' = -2 U - 2 (a E - b F)
-    var text = String("W=x*x+c*c;N=lt(W,40.5*s*s);D=where(N,1.4142135623730951*s,1);a=x/D;b=c/D;")
-    text += "E=-2*(a*U-b*V);F=1.1283791670955126-2*(a*V+b*U);"
-    text += "J=0.5641895835477563/(D*D);K=0.3989422804014327/(D*D);"
-    # far: q = m + i n = 2 sigma^2 / s^2; the two series by Horner's rule; 1 / s^2 = e + i f
-    text += "M=where(N,1,W);e=(x*x-c*c)/(M*M);f=-2*x*c/(M*M);m=2*s*s*e;n=2*s*s*f;"
-    var first: List[String] = [String("2111.484375"), String("324.84375"), String("59.0625"), String("13.125"),
-                               String("3.75"), String("1.5"), String("1")]
-    var second: List[String] = [String("14780.390625"), String("1949.0625"), String("295.3125"), String("52.5"),
-                                String("11.25"), String("3"), String("1")]
-    text += "p0=15836.1328125;q0=0;r0=126689.0625;t0=0;"
-    for k in range(7):  # small-loop(the series' terms)
-        var a = String(k)
-        var b = String(k + 1)
-        text += "p" + b + "=" + first[k] + "+p" + a + "*m-q" + a + "*n;q" + b + "=p" + a + "*n+q" + a + "*m;"
-        text += "r" + b + "=" + second[k] + "+r" + a + "*m-t" + a + "*n;t" + b + "=r" + a + "*n+t" + a + "*m;"
-    # -i (e + i f)(p7 + i q7) / pi: its real part is dV/dx, minus its imaginary part dV/dgamma
-    text += "A=0.3183098861837907*(e*q7+f*p7);B=0.3183098861837907*(e*p7-f*q7);"
-    # 1 / s^3 = (e + i f)(x - i c) / W = o + i u; Re(2 i sigma / pi (o + i u)(r7 + i t7))
-    text += "o=(e*x+f*c)/M;u=(f*x-e*c)/M;C=-0.6366197723675814*s*(o*t7+u*r7);"
-    text += "Z=eq(c,0)*gt(s,0);S=where(Z,s,1);"
-    text += "G*where(Z,-x*R/(S*S),where(N,J*E,A))&G*where(Z,R*(x*x/(S*S)-1)/S,where(N,K*(-2*U-2*(a*E-b*F)),C))"
-    text += "&G*where(N,-J*F,B)"
+    text += "I=where(N,S,1);aa=x/I;bb=c/I;E=-2*(aa*U-bb*V);F=1.1283791670955126-2*(aa*V+bb*U);"
+    text += "J=0.5641895835477563/(I*I);K=0.3989422804014327/(I*I);"
+    text += "Z=eq(c,0)*gt(s,0);W=where(Z,s,1);"
+    # h / pi^(3/2) = 0.13469034159387492; 2 / sqrt(pi) and 2 / sqrt(2 pi) before C' and C''
+    text += "G*where(Z,-x*R/(W*W),where(N,J*E,0.13469034159387492*B+where(Q,1.1283791670955126*(d1*P+e1*Y),0)))&"
+    text += "G*where(Z,R*(x*x/(W*W)-1)/W,where(N,K*(-2*U-2*(aa*E-bb*F)),"
+    text += "-0.26938068318774984*s*C+where(Q,0.7978845608028654*(d2*P+e2*Y),0)))&"
+    text += "G*where(N,-J*F,0.13469034159387492*A-where(Q,1.1283791670955126*(e1*P-d1*Y),0))"
     var made = _formula(p, text, names, values, List[String]())
-    r.give(ix, made[0])
-    r.give(js, made[1])
-    r.give(jg, made[2])
+    r.give(ix, p.reshape(made[0], dims))
+    r.give(js, p.reshape(made[1], dims))
+    r.give(jg, p.reshape(made[2], dims))
+    return True
+
+
+def _zetac(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """zeta'(s). The library answers zeta and not its derivative, so it is differentiated here from the Euler-Maclaurin sum
+    of zeta (DLMF 25.2.9 with N = 8 and three Bernoulli terms, good to float32 for s >= 0); for s < 0 from the functional
+    equation zeta(s) = A sin(pi s / 2) zeta(v), v = 1 - s, A = 2 (2 pi)^-v Gamma(v), the sine of s less a multiple of 4."""
+    if len(call.array_keys) != 1 or call.array("x") < 0:
+        return False
+    r.refuse_answer(False, String("zeta has a pole at 1, or the answer is not finite"))
+    var s = r.keep_input(0)
+    var g = r.gradient()
+    ref p = r.backward
+    s = p.values(s, call.in_ids[0])
+    var v = _formula(p, String("where(lt(s,0),1-s,s)"), [String("s")], [s], List[String]())[0]
+    var text = String("T=exp(-2.0794415416798357*v);")
+    var logs: List[String] = [String("0.6931471805599453"), String("1.0986122886681098"), String("1.3862943611198906"),
+                              String("1.6094379124341003"), String("1.791759469228055"), String("1.9459101490553132")]
+    var terms = String("1")
+    for k in range(6):  # small-loop(the logarithms of 2 .. 7)
+        terms += "+exp(-" + logs[k] + "*v)"
+    text += terms + "+0.5*T+8*T/(v-1)+T*v*(0.010416666666666666+(v+1)*(v+2)*(-0.0000027126736111111"
+    text += "+(v+3)*(v+4)*0.00000000100917810346))"
+    var value = _formula(p, text, [String("v")], [v], List[String]())[0]
+    var slope = _formula(p, text, [String("v")], [v], [String("v")])[0]
+    var whole = String("r=s-4*floor(0.25*s);A=2*exp(lgamma(v)-1.8378770664093453*v);S=sin(1.5707963267948966*r);")
+    whole += "G*where(lt(s,0),A*(S*((1.8378770664093453-digamma(v))*z-q)+1.5707963267948966*cos(1.5707963267948966*r)*z),q)"
+    var made = _formula(p, whole, [String("s"), String("v"), String("z"), String("q"), String("G")], [s, v, value, slope, g],
+                        List[String]())
+    r.give(0, made[0])
     return True
 
 
@@ -2656,10 +2719,14 @@ def _slope_in_place(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, j
     var c_dims = call.in_shapes[call.array_inputs[jc]].dims()
     var out_dims = call.out_shape.dims()
     if name == "interpolate.ndbspline" or name == "interpolate.ndppoly":
+        var many = _grid_rank(call, String("t") if name == "interpolate.ndbspline" else String("x"))
         var last = call.in_shapes[ix].ndim - 1
-        if last < 0 or _entry(call, String("nu")) >= 0:
+        if last < 0:
             return False
-        var many = call.in_shapes[ix].d[last]
+        if many == 1 and (last == 0 or call.in_shapes[ix].d[last] != 1):
+            last += 1  # (as many places on a line: interpolate/admit.mojo ip_asked_shape)
+        elif call.in_shapes[ix].d[last] != many:
+            return False
         var parts = List[Int]()
         for d in range(many):  # small-loop(the coordinates)
             var orders = String(", \"nu\": {\"@array\": [")
@@ -3597,8 +3664,9 @@ def _surface(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var masses = List[Int]()
         for e in range(2):  # small-loop(the two axes)
             var size = call.in_shapes[holds[e]].count()
-            var ends = String(", \"a\": ") + String(call.real("xa" if e == 0 else "ya", 0.0)) + ", \"b\": "
-            ends += String(call.real("xb" if e == 0 else "yb", 0.0)) + ", \"full_output\": true, \"extrapolate\": false"
+            var side = String("x") if e == 0 else String("y")
+            var ends = String(", \"a\": ") + String(call.real(side + "a", 0.0)) + ", \"b\": "
+            ends += String(call.real(side + "b", 0.0)) + ", \"full_output\": true, \"extrapolate\": false"
             var one = p.call(String("interpolate.splint"), [p.values(knots[e], call.in_ids[holds[e]]),
                                                             p.full([counts[e]], Float32(0))],
                              String("\"t\": {\"@input\": 0}, \"c\": {\"@input\": 1}, \"k\": ") + String(degrees[e]) + ends,
@@ -3619,7 +3687,8 @@ def _surface(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var knots: List[Int] = [r.keep_input(itx), r.keep_input(ity)]
     var g = r.gradient()
     ref p = r.backward
-    var orders: List[Int] = [call.whole("dtheta" if sphere else "dx", 0), call.whole("dphi" if sphere else "dy", 0)]
+    var orders: List[Int] = [call.whole(String("dtheta") if sphere else String("dx"), 0),
+                             call.whole(String("dphi") if sphere else String("dy"), 0)]
     var inputs: List[Int] = [ix, iy]
     var outsides = List[Int]()
     var numbers = List[Int]()
@@ -3774,7 +3843,7 @@ def _tensor(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var kept = _keep_others(r, call, -1)
     var g = r.gradient()
     if r.wants(ix):
-        if not fixed or call.in_shapes[ix].d[call.in_shapes[ix].ndim - 1] != many:
+        if not fixed:
             return False
         if not _slope_in_place(call, r, kept, g, spots[0], jc):
             return False
@@ -3907,7 +3976,9 @@ def _grid(call: RuleCall, mut r: RuleBuild, axes: List[Int], ix: Int, jc: Int) r
             return True  # (no gradient given: zeros)
         var found = List[Int]()
         for d in range(many):  # small-loop(the axes): which place of the axis the function takes, by itself
-            var one = p.call(call.name, [points[d], _counting(p, sizes[d]), spots[d]],
+            # (the axis as it was given: between two points the function takes the lower one)
+            var axis = p.values(kept[axes[d]], call.in_ids[call.array_inputs[axes[d]]])
+            var one = p.call(call.name, [axis, _counting(p, sizes[d]), p.narrow(at, 1, d, 1)],
                              String("\"points\": [{\"@input\": 0}], \"values\": {\"@input\": 1}, \"xi\": {\"@input\": 2}, ")
                              + "\"method\": \"nearest\", \"bounds_error\": false, \"fill_value\": null", [m])
             found.append(one)
