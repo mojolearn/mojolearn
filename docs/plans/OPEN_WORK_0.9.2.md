@@ -925,6 +925,13 @@ In 0.9.2, in the integration branch before its one compile. Lane w946, then its 
 - **Not in this item:** computing on tensors held in these profiles (the "medium tier": every place that admits a
   number type) and the hardware's native FP8 / FP4 arithmetic (a `fast`, NVIDIA-only path that waits for Mojo).
   Both stay unstarted until Andrew says.
+- **State (lane w946, 2026-12-26; written, not compiled, not run):** `linalg.to_mxfp8(x, element='e4m3')`,
+  `from_mxfp8(codes, scales, element='e4m3')`, `to_mxfp4(x)` and `from_mxfp4(codes, scales, count=None)`. One body
+  (`src/gemm/mx_cells.mojo`), its host column (`gemm/host/mx_host.mojo`) and its device kernels (`gemm/mx_device.mojo`),
+  the linalg table's operations 40 and 41. Open: `LanguageModelTrainer.for_inference` and `load_parameters` do not take
+  packed tensors of these formats, because the named block they read tells a packed tensor by its dtype alone and has no
+  word for the element format; it needs dtype codes (or a layout word) for E4M3, E5M2 and E2M1 codes and a `lowbit` weight
+  object that carries them.
 - **Done when:** the functions are reachable through the C interface and every adapter, verify tests with values
   worked by hand from the specification and fault arms exist, and the round's CPU column and the release's GPU
   columns agree.

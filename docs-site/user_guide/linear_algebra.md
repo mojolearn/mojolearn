@@ -6,6 +6,7 @@
 | Use | Names |
 |---|---|
 | Products | `matmul`, `matmul_bf16`, `matmul_int8`, `matmul_int15` |
+| Compact storage of float32 values | `to_bf16`, `from_bf16`, `quantize_int8`, `dequantize_int8`, `to_mxfp8`, `from_mxfp8`, `to_mxfp4`, `from_mxfp4` |
 | Factorizations | `qr`, `eigh`, `eigvalsh`, `eigh_tridiagonal`, `eigvalsh_tridiagonal`, `svd`, `svdvals`, `cholesky`, `cho_factor`, `lu`, `lu_factor`, `polar` |
 | General eigenvalue problems | `eig`, `eigvals`, `schur`, `hessenberg` |
 | Bases of the range and the null space | `orth`, `null_space` |
@@ -271,6 +272,32 @@ eigensolvers, which hold a matrix of at most 46340 rows. `ncv` is the size of th
 `svds` use the dense factorization. `svds` returns one side of the vectors with `return_singular_vectors='u'` or
 `'vh'`, and takes `solver='arpack'`, `'lobpcg'` or `'propack'`, and `which='SM'` for the
 smallest singular values. Results are float32, and complex64 for `eigs`.
+
+## Storing values in 8 or 4 bits
+
+```python
+import numpy as np
+from mojolearn import linalg
+
+x = np.array([[1.0, 2.0, -0.5], [4.0, -6.0, 0.5]], dtype=np.float32)
+codes, scales = linalg.to_mxfp8(x)                      # codes (2, 3), scales (2, 1), both uint8
+y = linalg.from_mxfp8(codes, scales)                    # float32 again
+codes, scales = linalg.to_mxfp8(x, element='e5m2')      # a wider range, fewer digits
+linalg.from_mxfp8(codes, scales, element='e5m2')
+codes, scales = linalg.to_mxfp4(x)                      # codes (2, 2): two elements a byte
+linalg.from_mxfp4(codes, scales, count=3)               # rows of 3
+```
+
+These are the MXFP8 and MXFP4 formats of the Open Compute Project's Microscaling Formats specification: every 32
+elements of a row share one scale, a power of two held in one byte, and each element is a small floating-point number.
+A row takes about a quarter of its float32 size in 8 bits and an eighth in 4. The last block of a row may be shorter.
+
+* The scale comes from the largest magnitude of its block, and each value is rounded to the nearest element, ties to
+  even. A magnitude past the largest element becomes that element, and so does an infinity.
+* A NaN stays a NaN in 8 bits. The 4-bit format has none, so a NaN there makes its whole block NaN.
+* Unpacking is exact: a value that was packed without rounding comes back as it was.
+
+The bytes are the same on the CPU and on every GPU.
 
 ## Sign conventions
 

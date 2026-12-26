@@ -1489,6 +1489,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   problem (`b`, which may be singular) by the QZ iteration. The eigenvalues are complex64, in the order of the Schur
   form's diagonal, and the eigenvectors are float32 when every eigenvalue is real; each vector's entry of largest
   magnitude is real and positive. The same bits come out on the CPU and on every GPU.
+- **`linalg.to_mxfp8`, `from_mxfp8`, `to_mxfp4` and `from_mxfp4`** store float32 values as 8-bit or 4-bit
+  floating-point elements with one power-of-two scale for every 32 of them (the MXFP8 and MXFP4 formats of the Open
+  Compute Project's Microscaling Formats specification), and read them back.
 - **`linalg.lu`, `linalg.null_space` and `linalg.orth`.** `lu` answers SciPy's `(p, l, u)` (`permute_l`, `p_indices`),
   for square and rectangular matrices; `null_space` and `orth` answer orthonormal bases from `linalg.svd`'s factor, with
   SciPy's `rcond`.
