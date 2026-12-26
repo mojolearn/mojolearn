@@ -40582,7 +40582,8 @@ def place_poles(A, B, poles, method=_FD_F_signal_place_poles[0], rtol=_FD_F_sign
     rtol : F64
         The change reached: NaN where X is the identity, 0 where there is nothing to choose.
     nb_iter : F64
-        The iterations made, with the same two cases.
+        The iterations made: NaN where the poles need no iteration (X is the identity), 0 where there is nothing to
+        choose.
     """
     return _function_call(_F_signal_place_poles, (('A', A), ('B', B), ('poles', poles)), (('method', method, _FD_F_signal_place_poles[0]), ('rtol', rtol, _FD_F_signal_place_poles[1]), ('maxiter', maxiter, _FD_F_signal_place_poles[2]), ('device', device, _FD_F_signal_place_poles[3])))
 

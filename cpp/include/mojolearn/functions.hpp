@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(70691503282904640LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(414255084710171014LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -37617,7 +37617,7 @@ struct place_poles_params {
 /// - requested_poles: The poles asked for in the same order.
 /// - X: The matrix of eigenvectors, X diag(poles) = (A - B K) X.
 /// - rtol: The change reached: NaN where X is the identity, 0 where there is nothing to choose.
-/// - nb_iter: The iterations made, with the same two cases.
+/// - nb_iter: The iterations made: NaN where the poles need no iteration (X is the identity), 0 where there is nothing to choose.
 inline Outputs place_poles(const Input &A, const Input &B, const Input &poles, const place_poles_params &params = place_poles_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.place_poles");  // found once per process
     static const char *const names[] = {"A", "B", "poles"};

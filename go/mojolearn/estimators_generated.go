@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 70691503282904640
+const schemaHash int64 = 414255084710171014
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -45682,7 +45682,8 @@ func (e *Session) Backward(loss int64, opts ...CallOption) error {
 
 var sessionGradMethod = &methodInfo{name: "grad", op: opPredict, fitOutput: 0, query: 25, takesY: false, noX: true, result: false}
 
-// Grad: The stored gradient of tensor `h` after a backward, as a host array of h's shape.
+// Grad: The stored gradient of tensor `h` after a backward, as a host array of h's shape. Where the
+// slope of the function is infinite, the gradient is infinite.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: The input tensor, a tensor of this session (required).
@@ -45706,6 +45707,9 @@ func (e *Session) Grad(h int64, opts ...CallOption) (Array, error) {
 var sessionGradTensorMethod = &methodInfo{name: "grad_tensor", op: opPredict, fitOutput: 0, query: 34, takesY: false, noX: true, result: false}
 
 // GradTensor: The stored gradient of tensor `h` as a new tensor of the session, kept on the device.
+// After `backward(create_graph=True)` it is part of the graph and can be differentiated again.
+// After any other backward it is a constant copy: a later backward that adds to the stored
+// gradient, or `zero_grad`, does not change it (PyTorch's `x.grad` does change).
 //
 // Keyword options (Keyword(name, value)):
 //   - h: The input tensor, a tensor of this session (required).
@@ -49492,7 +49496,7 @@ type ProgramSaveTrainingArgs struct {
 	Source Opt[Estimator] `ml:"source"` // The sealed BatchSource the program trains from, whose position (the last batch trained) is saved too; None for training on arrays. Default: None.
 }
 type ProgramSaveArgs struct {
-	Verify Opt[bool] `ml:"verify"` // Also write the verification report <path>.verify.json beside it, for verification.model on another machine. Default: True.
+	Verify Opt[bool] `ml:"verify"` // Also write the verification report <path>.verify.json beside it, for verification.model on another machine. The report runs the program once on made-up inputs (seeded numbers, integers all 0); a program that refuses those, such as one whose integer inputs are a sparse matrix's indices, is saved with verify=False. Default: True.
 }
 
 func (e *Program) bind(m *Model) {
@@ -50050,7 +50054,9 @@ var programSaveMethod = &methodInfo{name: "save", op: opPredict, fitOutput: 0, q
 // Keyword options (Keyword(name, value)):
 //   - path: The file to write (required).
 //   - verify: Also write the verification report <path>.verify.json beside it, for
-//     verification.model on another machine (default True).
+//     verification.model on another machine. The report runs the program once on made-up inputs
+//     (seeded numbers, integers all 0); a program that refuses those, such as one whose integer
+//     inputs are a sparse matrix's indices, is saved with verify=False (default True).
 //
 // Save runs the Python method save (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramSaveArgs{...}), or Arg(name, v) by name.
 func (e *Program) Save(path string, opts ...CallOption) error {
@@ -50184,7 +50190,7 @@ type ImportedProgramRunTorchArgs struct {
 	Stream Opt[int] `ml:"stream"` // For tensors on a CUDA or ROCm device: the handle of the GPU stream that wrote them, as an integer (torch.cuda.current_stream().cuda_stream); the run waits on that stream before it reads them. 0 (or not given): the adapter passes the current stream of the first input's device, so nothing is synchronized by hand. Host tensors ignore it. Default: 0.
 }
 type ImportedProgramSaveArgs struct {
-	Verify Opt[bool] `ml:"verify"` // Also write the verification report <path>.verify.json beside it, for verification.model on another machine. Default: True.
+	Verify Opt[bool] `ml:"verify"` // Also write the verification report <path>.verify.json beside it, for verification.model on another machine. The report runs the program once on made-up inputs (seeded numbers, integers all 0); a program that refuses those, such as one whose integer inputs are a sparse matrix's indices, is saved with verify=False. Default: True.
 }
 type ImportedProgramInspectArgs struct {
 	Optimize Opt[bool] `ml:"optimize"` // Report the program after its optimization passes; False reports it as captured. Nothing runs. Default: False.
@@ -50354,7 +50360,9 @@ var importedProgramSaveMethod = &methodInfo{name: "save", op: opPredict, fitOutp
 // Keyword options (Keyword(name, value)):
 //   - path: The file to write (required).
 //   - verify: Also write the verification report <path>.verify.json beside it, for
-//     verification.model on another machine (default True).
+//     verification.model on another machine. The report runs the program once on made-up inputs
+//     (seeded numbers, integers all 0); a program that refuses those, such as one whose integer
+//     inputs are a sparse matrix's indices, is saved with verify=False (default True).
 //
 // Save runs the Python method save (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ImportedProgramSaveArgs{...}), or Arg(name, v) by name.
 func (e *ImportedProgram) Save(path string, opts ...CallOption) error {

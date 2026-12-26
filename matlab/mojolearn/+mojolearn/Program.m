@@ -332,7 +332,9 @@ classdef Program < mojolearn.Model
             %SAVE  The Python method save (keywords: path, verify). Save the program to `path`, with a verify file beside it when `verify=True`, for `Session.load_program`.
             %   path: The file to write (str, required).
             %   verify: Also write the verification report <path>.verify.json beside it, for verification.model on
-            %     another machine (bool, default true).
+            %     another machine. The report runs the program once on made-up inputs (seeded numbers, integers all 0);
+            %     a program that refuses those, such as one whose integer inputs are a sparse matrix's indices, is saved
+            %     with verify=False (bool, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('save', varargin{:});
         end
 

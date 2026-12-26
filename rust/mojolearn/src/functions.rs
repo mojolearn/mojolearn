@@ -91377,7 +91377,7 @@ pub mod signal {
     /// - `requested_poles`: The poles asked for in the same order.
     /// - `X`: The matrix of eigenvectors, X diag(poles) = (A - B K) X.
     /// - `rtol`: The change reached: NaN where X is the identity, 0 where there is nothing to choose.
-    /// - `nb_iter`: The iterations made, with the same two cases.
+    /// - `nb_iter`: The iterations made: NaN where the poles need no iteration (X is the identity), 0 where there is nothing to choose.
     ///
     pub fn place_poles<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, poles: impl Into<ArrayRef<'a>>) -> PlacePoles<'a> {
         let mut call = FunctionCall::new();

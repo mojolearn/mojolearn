@@ -3525,11 +3525,11 @@ def rocAuc (m : Session) (yTrue : Arg := .unset) (scores : Arg := .unset) (kwarg
 def backward (m : Session) (loss : Arg := .unset) (createGraph : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1573 "backward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("loss", loss), ("create_graph", createGraph)] kwargs) (#[]) #[("backward", 0)]
 
-/-- The stored gradient of tensor `h` after a backward, as a host array of h's shape. Keywords: `h` (required): The input tensor, a tensor of this session. Outputs: `array`: The gradient as a float32 array of h's shape. -/
+/-- The stored gradient of tensor `h` after a backward, as a host array of h's shape. Where the slope of the function is infinite, the gradient is infinite. Keywords: `h` (required): The input tensor, a tensor of this session. Outputs: `array`: The gradient as a float32 array of h's shape. -/
 def grad (m : Session) (h : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1574 "grad" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("array", 0)]
 
-/-- The stored gradient of tensor `h` as a new tensor of the session, kept on the device. Keywords: `h` (required): The input tensor, a tensor of this session. Outputs: `result`: The new tensor, held by this session. -/
+/-- The stored gradient of tensor `h` as a new tensor of the session, kept on the device. After `backward(create_graph=True)` it is part of the graph and can be differentiated again. After any other backward it is a constant copy: a later backward that adds to the stored gradient, or `zero_grad`, does not change it (PyTorch's `x.grad` does change). Keywords: `h` (required): The input tensor, a tensor of this session. Outputs: `result`: The new tensor, held by this session. -/
 def gradTensor (m : Session) (h : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1575 "grad_tensor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("result", 1)]
 
@@ -4132,7 +4132,7 @@ def saveControl (m : Program) (path : Arg := .unset) (condition : Arg := .unset)
 def saveTraining (m : Program) (path : Arg := .unset) (optimizer : Arg := .unset) (source : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1720 "save_training" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("optimizer", optimizer), ("source", source)] kwargs) (#[]) #[("bytes", 4)]
 
-/-- Save the program to `path`, with a verify file beside it when `verify=True`, for `Session.load_program`. Keywords: `path` (required): The file to write; `verify` (default true): Also write the verification report <path>.verify.json beside it, for verification.model on another machine. -/
+/-- Save the program to `path`, with a verify file beside it when `verify=True`, for `Session.load_program`. Keywords: `path` (required): The file to write; `verify` (default true): Also write the verification report <path>.verify.json beside it, for verification.model on another machine. The report runs the program once on made-up inputs (seeded numbers, integers all 0); a program that refuses those, such as one whose integer inputs are a sparse matrix's indices, is saved with verify=False. -/
 def save (m : Program) (path : Arg := .unset) (verify : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1721 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("verify", verify)] kwargs) (#[]) #[("save", 0)]
 
@@ -4208,7 +4208,7 @@ def run (m : ImportedProgram) (arrays : Array (String × NDArray) := #[]) (strea
 def runTorch (m : ImportedProgram) (tensors : Array NDArray := #[]) (stream : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1725 "run_torch" Option.none Option.none Option.none 0 #[] (Runtime.given #[("stream", stream)] kwargs) (Runtime.blockMany "tensors" tensors) #[("outputs", 0)]
 
-/-- Save the program to `path`, with a verify file beside it when `verify=True`, for `Session.load_program`. Keywords: `path` (required): The file to write; `verify` (default true): Also write the verification report <path>.verify.json beside it, for verification.model on another machine. -/
+/-- Save the program to `path`, with a verify file beside it when `verify=True`, for `Session.load_program`. Keywords: `path` (required): The file to write; `verify` (default true): Also write the verification report <path>.verify.json beside it, for verification.model on another machine. The report runs the program once on made-up inputs (seeded numbers, integers all 0); a program that refuses those, such as one whose integer inputs are a sparse matrix's indices, is saved with verify=False. -/
 def save (m : ImportedProgram) (path : Arg := .unset) (verify : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1726 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("verify", verify)] kwargs) (#[]) #[("save", 0)]
 

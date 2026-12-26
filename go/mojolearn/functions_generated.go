@@ -41425,7 +41425,8 @@ var fnSignalPlacePoles = &function{path: "signal.place_poles"}
 //   - requested_poles: The poles asked for in the same order.
 //   - X: The matrix of eigenvectors, X diag(poles) = (A - B K) X.
 //   - rtol: The change reached: NaN where X is the identity, 0 where there is nothing to choose.
-//   - nb_iter: The iterations made, with the same two cases.
+//   - nb_iter: The iterations made: NaN where the poles need no iteration (X is the identity), 0
+//     where there is nothing to choose.
 func SignalPlacePoles(a Array, b Array, poles Array, opts ...Option) (Outputs, error) {
 	return fnSignalPlacePoles.call([]fnArray{{"A", a, rankAsGiven}, {"B", b, rankAsGiven}, {"poles", poles, rankAsGiven}}, opts)
 }

@@ -27591,7 +27591,7 @@ Returns its output, or a NamedTuple of its outputs by name (gain_matrix, compute
 - returns `requested_poles`: The poles asked for in the same order.
 - returns `X`: The matrix of eigenvectors, X diag(poles) = (A - B K) X.
 - returns `rtol`: The change reached: NaN where X is the identity, 0 where there is nothing to choose.
-- returns `nb_iter`: The iterations made, with the same two cases.
+- returns `nb_iter`: The iterations made: NaN where the poles need no iteration (X is the identity), 0 where there is nothing to choose.
 """
 place_poles(A, B, poles; method = Mojolearn._UNSET, rtol = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_place_poles, (A = A, B = B, poles = poles), (method = method, rtol = rtol, maxiter = maxiter, device = device), kwargs)
 

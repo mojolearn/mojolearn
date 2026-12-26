@@ -4824,14 +4824,14 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = grad(obj, varargin)
-            %GRAD  The Python method grad (keywords: h). The stored gradient of tensor `h` after a backward, as a host array of h's shape.
+            %GRAD  The Python method grad (keywords: h). The stored gradient of tensor `h` after a backward, as a host array of h's shape. Where the slope of the function is infinite, the gradient is infinite.
             %   h: The input tensor, a tensor of this session (int, required).
             %   Returns array: The gradient as a float32 array of h's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('grad', varargin{:});
         end
 
         function varargout = grad_tensor(obj, varargin)
-            %GRAD_TENSOR  The Python method grad_tensor (keywords: h). The stored gradient of tensor `h` as a new tensor of the session, kept on the device.
+            %GRAD_TENSOR  The Python method grad_tensor (keywords: h). The stored gradient of tensor `h` as a new tensor of the session, kept on the device. After `backward(create_graph=True)` it is part of the graph and can be differentiated again. After any other backward it is a constant copy: a later backward that adds to the stored gradient, or `zero_grad`, does not change it (PyTorch's `x.grad` does change).
             %   h: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('grad_tensor', varargin{:});
