@@ -55,7 +55,10 @@ comptime PW_SLO = 7
 comptime PW_SHI = 8
 comptime PW_STARGET = 9
 comptime PW_MAX_ITER = 10
-comptime PW_LEN = 11
+#: THE LENT WORD (lane w913; the last word of every operation, 0 on the host table): bit k says address k of the operation
+#: is device memory on the session's queue, an input read or an answer written where it lies (core/device_lent.mojo).
+comptime PW_LENT = 11
+comptime PW_LEN = 12
 
 comptime PF_BUDGET = 0
 comptime PF_RISK_AVERSION = 1
@@ -77,7 +80,8 @@ comptime RW_SCOV = 3
 comptime RW_SMU = 4
 comptime RW_SB = 5
 comptime RW_MAX_ITER = 6
-comptime RW_LEN = 7
+comptime RW_LENT = 7
+comptime RW_LEN = 8
 
 comptime RF_TOL = 0
 comptime RF_RF = 1
@@ -101,7 +105,8 @@ comptime CW_STARGET = 11
 comptime CW_SA = 12
 comptime CW_SB = 13
 comptime CW_MAX_ITER = 14
-comptime CW_LEN = 15
+comptime CW_LENT = 15
+comptime CW_LEN = 16
 
 comptime CF_BETA = 0
 comptime CF_BUDGET = 1

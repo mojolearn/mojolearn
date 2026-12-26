@@ -18,8 +18,11 @@ from std.math import ceildiv
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.device_lent import answer_words, device_view, publish_words
+from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
+from core.science_ctx_slots import PORTFOLIO_CTX_SLOT
+from core.session_queue import on_session_queue
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
 from core.hostptr import f32_ptr
 from optimize.linalg_body import PF, PI
@@ -29,6 +32,7 @@ from portfolio.cvar_body import pf_cvar_problem, pf_cvar_scratch, pf_cvar_plan, 
 from portfolio.words import (
     PW_N, PW_BATCH, PW_METHOD, PW_HAS_MU, PW_HAS_TARGET, PW_SMU, PW_SCOV, PW_SLO, PW_SHI, PW_STARGET, PW_MAX_ITER,
     PF_EPS_ABS, PF_EPS_REL, RW_N, RW_BATCH, RW_HAS_MU, RW_SCOV, RW_SMU, RW_SB, PI_LEN, pf_words32, pf_floats32,
+    PW_LENT, RW_LENT, CW_LENT,
     CW_N, CW_BATCH, CW_T, CW_K, CW_HAS_MU, CW_HAS_TARGET, CW_SR, CW_SMU, CW_SLO, CW_SHI, CW_STARGET, CW_SA, CW_SB,
     CW_MAX_ITER, CF_EPS_ABS, CF_EPS_REL, CI_LEN,
 )
@@ -38,10 +42,6 @@ comptime PF_TPB = 64
 #: The most Float32 workspace words one launch holds (256 MiB); a larger batch runs as consecutive ranges.
 comptime PF_WS_WORDS = 64 * 1024 * 1024
 
-#: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo): a context per call exhausts Metal
-#: command queues.
-comptime PF_CTX_SLOT = ("MojolearnPortfolioContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                        else "MojolearnPortfolioContextFastV1")
 comptime _PF_POOL = ("MojolearnPortfolioTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL
                      else "MojolearnPortfolioTransferStagesFastV1")
 
@@ -92,7 +92,9 @@ def pf_rp_kernel(cov: PF, mu: PF, bud: PF, wo: PF, rco: PF, info: PF, pi: PI, pf
 
 
 def _pf_ctx() raises -> DeviceContext:
-    return process_ctx[PF_CTX_SLOT]()
+    """The family's one process-lifetime context: the session's (core/session_queue.mojo)."""
+    comptime assert on_session_queue(PORTFOLIO_CTX_SLOT), "core/session_queue.mojo lists core/science_ctx_slots.mojo"
+    return process_ctx[PORTFOLIO_CTX_SLOT]()
 
 
 @always_inline
@@ -105,11 +107,19 @@ def pf_input_count(stride: Int, per: Int, batch: Int) -> Int:
     return batch * per
 
 
-def _up(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
-    """`count` float32 words at `addr` (the caller's, alive for the call), or a one-word stand-in for an input the
-    call does not have (never read)."""
+@always_inline
+def _lent(word: Int, slot: Int) -> Bool:
+    """Whether address `slot` of an operation is device memory, by its lent word (portfolio/words.mojo PW_LENT)."""
+    return (word >> slot) & 1 != 0
+
+
+def _up(ctx: DeviceContext, addr: Int, count: Int, lent: Bool = False) raises -> DeviceBuffer[DType.float32]:
+    """`count` float32 words at `addr` (the caller's, alive for the call; `lent`: device words, read where they lie), or a
+    one-word stand-in for an input the call does not have (never read)."""
     if count <= 0:
         return ctx.enqueue_create_buffer[DType.float32](1)
+    if lent:
+        return device_view[DType.float32](ctx, addr, count)
     return transfer_upload_ptr[DType.float32](ctx, f32_ptr(addr), count, count)
 
 
@@ -129,6 +139,15 @@ def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr
     transfer_download_f32_into[_PF_POOL](ctx, buf, n, f32_ptr(addr))
 
 
+def _land(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: Int, there: Bool) raises:
+    """An answer's end: its download, or (`there`) the publishing pass over the device words it was written to, which the
+    info rows' download after it waits for."""
+    if there:
+        publish_words(ctx, addr, n, MEMBER_F32)
+        return
+    _download(ctx, buf, n, addr)
+
+
 @always_inline
 def pf_range(per_portfolio: Int, batch: Int) -> Int:
     """Portfolios per launch so one launch's workspace stays within PF_WS_WORDS (at least one)."""
@@ -146,13 +165,14 @@ def portfolio_qp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var has_mu = p[PW_HAS_MU] != 0
     var has_t = p[PW_HAS_TARGET] != 0
     var ctx = _pf_ctx()
-    var dmu = _up(ctx, a[0], pf_input_count(p[PW_SMU], n if has_mu else 0, batch))
-    var dcov = _up(ctx, a[1], pf_input_count(p[PW_SCOV], n * n, batch))
+    var lent = p[PW_LENT]
+    var dmu = _up(ctx, a[0], pf_input_count(p[PW_SMU], n if has_mu else 0, batch), _lent(lent, 0))
+    var dcov = _up(ctx, a[1], pf_input_count(p[PW_SCOV], n * n, batch), _lent(lent, 1))
     var dlo = _up(ctx, a[2], pf_input_count(p[PW_SLO], n, batch))
     var dhi = _up(ctx, a[3], pf_input_count(p[PW_SHI], n, batch))
     var dt = _up(ctx, a[4], pf_input_count(p[PW_STARGET], 1 if has_t else 0, batch))
-    var dw = ctx.enqueue_create_buffer[DType.float32](batch * n)
-    var drc = ctx.enqueue_create_buffer[DType.float32](batch * n)
+    var dw = answer_words[DType.float32](ctx, a[5], batch * n, _lent(lent, 5))
+    var drc = answer_words[DType.float32](ctx, a[6], batch * n, _lent(lent, 6))
     var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * PI_LEN)
     var words = pf_words32(p)
     var floats = pf_floats32(f)
@@ -175,8 +195,8 @@ def portfolio_qp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             grid_dim=(_grid(count), 1, 1), block_dim=(PF_TPB, 1, 1))
         first += count
     ctx.synchronize()
-    _download(ctx, dw, batch * n, a[5])
-    _download(ctx, drc, batch * n, a[6])
+    _land(ctx, dw, batch * n, a[5], _lent(lent, 5))
+    _land(ctx, drc, batch * n, a[6], _lent(lent, 6))
     _download(ctx, dinfo, batch * PI_LEN, a[7])
     # the buffers the queued launches read stay alive past the last download (AGENTS.md part 6)
     _ = dmu^
@@ -205,14 +225,15 @@ def portfolio_cvar_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var has_mu = p[CW_HAS_MU] != 0
     var has_t = p[CW_HAS_TARGET] != 0
     var ctx = _pf_ctx()
-    var dr = _up(ctx, a[0], pf_input_count(p[CW_SR], T * n, batch))
-    var dmu = _up(ctx, a[1], pf_input_count(p[CW_SMU], n if has_mu else 0, batch))
+    var lent = p[CW_LENT]
+    var dr = _up(ctx, a[0], pf_input_count(p[CW_SR], T * n, batch), _lent(lent, 0))
+    var dmu = _up(ctx, a[1], pf_input_count(p[CW_SMU], n if has_mu else 0, batch), _lent(lent, 1))
     var dlo = _up(ctx, a[2], pf_input_count(p[CW_SLO], n, batch))
     var dhi = _up(ctx, a[3], pf_input_count(p[CW_SHI], n, batch))
-    var dt = _up(ctx, a[4], pf_input_count(p[CW_STARGET], 1 if has_t else 0, batch))
-    var da = _up(ctx, a[5], pf_input_count(p[CW_SA], k * n, batch))
-    var db = _up(ctx, a[6], pf_input_count(p[CW_SB], k, batch))
-    var dw = ctx.enqueue_create_buffer[DType.float32](batch * n)
+    var dt = _up(ctx, a[4], pf_input_count(p[CW_STARGET], 1 if has_t else 0, batch), _lent(lent, 4))
+    var da = _up(ctx, a[5], pf_input_count(p[CW_SA], k * n, batch), _lent(lent, 5))
+    var db = _up(ctx, a[6], pf_input_count(p[CW_SB], k, batch), _lent(lent, 6))
+    var dw = answer_words[DType.float32](ctx, a[7], batch * n, _lent(lent, 7))
     var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * CI_LEN)
     var words = pf_words32(p)
     var floats = pf_floats32(f)
@@ -235,7 +256,7 @@ def portfolio_cvar_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             grid_dim=(_grid(count), 1, 1), block_dim=(PF_TPB, 1, 1))
         first += count
     ctx.synchronize()
-    _download(ctx, dw, batch * n, a[7])
+    _land(ctx, dw, batch * n, a[7], _lent(lent, 7))
     _download(ctx, dinfo, batch * CI_LEN, a[8])
     # the buffers the queued launches read stay alive past the last download (AGENTS.md part 6)
     _ = dr^
@@ -262,11 +283,12 @@ def portfolio_rp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var batch = p[RW_BATCH]
     var has_mu = p[RW_HAS_MU] != 0
     var ctx = _pf_ctx()
-    var dcov = _up(ctx, a[0], pf_input_count(p[RW_SCOV], n * n, batch))
-    var dmu = _up(ctx, a[1], pf_input_count(p[RW_SMU], n if has_mu else 0, batch))
+    var lent = p[RW_LENT]
+    var dcov = _up(ctx, a[0], pf_input_count(p[RW_SCOV], n * n, batch), _lent(lent, 0))
+    var dmu = _up(ctx, a[1], pf_input_count(p[RW_SMU], n if has_mu else 0, batch), _lent(lent, 1))
     var db = _up(ctx, a[2], pf_input_count(p[RW_SB], n, batch))
-    var dw = ctx.enqueue_create_buffer[DType.float32](batch * n)
-    var drc = ctx.enqueue_create_buffer[DType.float32](batch * n)
+    var dw = answer_words[DType.float32](ctx, a[3], batch * n, _lent(lent, 3))
+    var drc = answer_words[DType.float32](ctx, a[4], batch * n, _lent(lent, 4))
     var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * PI_LEN)
     var words = pf_words32(p)
     var floats = pf_floats32(f)
@@ -284,8 +306,8 @@ def portfolio_rp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             grid_dim=(_grid(count), 1, 1), block_dim=(PF_TPB, 1, 1))
         first += count
     ctx.synchronize()
-    _download(ctx, dw, batch * n, a[3])
-    _download(ctx, drc, batch * n, a[4])
+    _land(ctx, dw, batch * n, a[3], _lent(lent, 3))
+    _land(ctx, drc, batch * n, a[4], _lent(lent, 4))
     _download(ctx, dinfo, batch * PI_LEN, a[5])
     _ = dcov^
     _ = dmu^

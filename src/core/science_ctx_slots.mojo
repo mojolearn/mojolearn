@@ -10,8 +10,14 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 #: the closed forms, paths and risk measures (mcrisk/device_run.mojo)
 comptime MCRISK_CTX_SLOT: StaticString = ("MojolearnMcriskContextIdenticalV3"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnMcriskContextFastV3")
+#: the portfolios (portfolio/device.mojo)
+comptime PORTFOLIO_CTX_SLOT: StaticString = ("MojolearnPortfolioContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnPortfolioContextFastV1")
+#: the batched solvers of scipy.optimize (optimize/device.mojo)
+comptime OPTIMIZE_CTX_SLOT: StaticString = ("MojolearnOptimizeContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnOptimizeContextFastV1")
 
 
 def on_science_queue(name: StaticString) -> Bool:
     """Whether the process context `name` is one of this file's (module note). Evaluated at compile time."""
-    return name == MCRISK_CTX_SLOT
+    return name == MCRISK_CTX_SLOT or name == PORTFOLIO_CTX_SLOT or name == OPTIMIZE_CTX_SLOT
