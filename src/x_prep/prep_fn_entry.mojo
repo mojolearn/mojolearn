@@ -56,7 +56,9 @@ THE REQUEST (all words borrowed until return):
     6 force_finite / rankdata nan_policy (PREP_FN_NP_*) / corr_method (0 benjamini-hochberg, 1 bonferroni),
     7 n_neighbors / rankdata axis (None: ints 8 is 0) / n_genes (None: 0, its flag ints 4),
     8 random_state (int(); None 0) / rankby_abs / rankdata axis' none flag (nonzero: given), 9 discrete_features' index count / pts, 10 tie_correct,
-    11 groups' label count, 12 X's dtype word (rank_genes_groups) / rankdata a's dtype as the caller gave it,
+    11 groups' label count, 12 X's dtype word (rank_genes_groups; the six score functions, label_binarize's y and
+    add_dummy_feature's X: core/device_write.mojo DEVICE_ARRAY_BIT where it is lent on the device and read there, lane
+    w923; a label column and the scores, a number a column, are the host's) / rankdata a's dtype as the caller gave it,
     13 reference's exact integer (when ints 14 is 1), 14 reference given as an integer, 15 16 the TEXT lengths of
     addresses 6 and 7, 17 groups' words are int64,
     18 a TEXT label array's byte count (its second symbol), 19 rank_genes_groups' LogisticRegression state handle
@@ -145,7 +147,12 @@ from x_prep.preprocessing_program import prep_program_stage
 from x_prep.common import canon, key, canonical_nan
 from checks.numerics import ftz
 from core.fn_words import fn_given, fn_word_int  # lane AUDIT-W2-CORE: rankdata axis' none flag and union word
-from core.fn_entry_kit import fn_numbers  # lane w520-s5: the function forms' (min, max) pairs
+from core.fn_entry_kit import FN_F32, FN_I32, FnResult, fn_numbers  # lane w520-s5: the function forms' (min, max) pairs
+from core.device_lent import LentSlots  # lane w923: an X lent on the device
+from core.device_write import on_device
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
+from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
+from x_prep.fn_prog_lent import FnProgLent
 from core.member_abi import MEMBER_OP_TRANSFORM  # lane w520-s5: the function forms run their class's fit_transform
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 
@@ -362,8 +369,9 @@ def _scores(operation: Int, a: _IntP, q: _IntP) raises:
     var call = member_new(plan)
     var scores_at = -1
     var pvalues_at = -1
+    var lent = LentSlots()
     try:
-        call.x = MemberMatrix(a[0], n, d)
+        call.x = MemberMatrix(lent.word(a[0], n * d, on_device(q[12])), n, d)
         call.row_index = MemberMatrix()
         call.y = y_view
         call.classes = classes
@@ -376,6 +384,7 @@ def _scores(operation: Int, a: _IntP, q: _IntP) raises:
         pvalues_at = call.out_cols
     finally:
         member_free(plan, call)
+    lent.keep()  # a lent X's slot is read by the run above
     _ = built^  # the given program lives past the run
     _ = len(labels.codes)  # the codes live past the run
     var base = Int(storage.unsafe_ptr())
@@ -465,8 +474,9 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises:
     if in_arena:
         storage = HostZeroArena(arena_words)
     var call = member_new(plan)
+    var lent = LentSlots()
     try:
-        call.x = MemberMatrix(a[0], n, d)
+        call.x = MemberMatrix(lent.word(a[0], n * d, on_device(q[12])), n, d)
         call.row_index = MemberMatrix()
         call.y = y_view
         call.classes = classes
@@ -484,6 +494,7 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises:
             _copy_f32(Int(storage.unsafe_ptr()) + 4 * Int(call.value), a[2], d)
     finally:
         member_free(plan, call)
+    lent.keep()  # a lent X's slot is read by the runs above
     _ = built^  # the given program lives past the run
     _ = len(labels.codes)  # the codes live past the run
     _ = storage^  # read above
@@ -1132,6 +1143,11 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             fields.append(ResultArray(String("pts_rest"), MEMBER_F32, 2, np_, d,
                                       _bytes_of(arena + 4 * (final_plan.pts + np_ * d), np_ * d, 4)))
     _ = ran^  # read above
+    comptime if HOST_RAN_REPORTS:
+        # lane w923: `marker_pvalues_rows` computes a tail a tested gene and group across the host's cores, in every library
+        result_notices_append(fields, [host_ran_text("rank_genes_groups", "the p-values and their adjustment",
+                                                     "the float64 tails of the scores have no device form yet")],
+                              [MEMBER_NOTICE_CATEGORY_USER])
     return result_mint(-1, fields^)
 
 
@@ -1312,6 +1328,9 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
     var width = 1 if binary else k
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[0]]
+    var lent = FnProgLent()  # lane w923: y lent on the device is read there and Y stays there
+    if on_device(q[12]):
+        lent.source(0, a[0], n)
     var yo = enc_input(prog, n, 0)
     var u = prog.put_floats(table)
     var count: List[Float64] = [Float64(k)]
@@ -1327,13 +1346,12 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
     # code is 1, scikit-learn's column of neg_label)
     prep_program_stage(prog.program, _OP_LABEL_BINARIZE, n * width, codes, n, k, 1 if binary else 0, neg, pos, width,
                        out)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var data = List[UInt8](unsafe_uninit_length=max(n * width * 4, 8))  # every word is copied below
-    _copy_f32(ran.address() + 4 * out, Int(data.unsafe_ptr()), n * width)  # int32 words, copied as their bytes
+    var fields = FnResult([String("Y")], [FN_I32])
+    var to = lent.answer(fields, 0, [n, width], out)
+    var ran = lent.run(fn_select_plan().route, prog, owners, fields)
+    lent.land(ran, out, to, n * width)  # int32 words, copied as their bytes
     _ = ran^  # read above
-    var fields = List[ResultArray]()
-    fields.append(ResultArray(String("Y"), MEMBER_I32, 2, n, width, data^))
-    return result_mint(-1, fields^)
+    return fields.mint()
 
 
 def _add_dummy_feature(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
@@ -1347,6 +1365,9 @@ def _add_dummy_feature(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var d = q[1]
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[0]]
+    var lent = FnProgLent()  # lane w923: X lent on the device is read there and the answer stays there
+    if on_device(q[12]) and n * d > 0:
+        lent.source(0, a[0], n * d)
     var xo = enc_input(prog, n * d, 0)
     var nan_word: List[Float64] = [Float64(canonical_nan())]
     var nan_at = prog.put_floats(nan_word)
@@ -1361,13 +1382,12 @@ def _add_dummy_feature(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         prep_program_stage(prog.program, _OP_FILL, n, nan_at, n, 0, stat, column, keep, 1)
         # hcat_unit q = [A, pa, B, pb, OUT]
         prep_program_stage(prog.program, _OP_HCAT, n * (d + 1), column, 1, xo, d, out)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var data = List[UInt8](unsafe_uninit_length=max(n * (d + 1) * 4, 8))  # every word is copied below
-    _copy_f32(ran.address() + 4 * out, Int(data.unsafe_ptr()), n * (d + 1))
+    var fields = FnResult([String("X")], [FN_F32])
+    var to = lent.answer(fields, 0, [n, d + 1], out)
+    var ran = lent.run(fn_select_plan().route, prog, owners, fields)
+    lent.land(ran, out, to, n * (d + 1))
     _ = ran^  # read above
-    var fields = List[ResultArray]()
-    fields.append(ResultArray(String("X"), MEMBER_F32, 2, n, d + 1, data^))
-    return result_mint(-1, fields^)
+    return fields.mint()
 
 
 # ---------------------------------------------------------------- the entry

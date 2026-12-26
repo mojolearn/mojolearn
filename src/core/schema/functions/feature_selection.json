@@ -11,7 +11,7 @@
       "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 0, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}, "t": {"int": 18}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix (n_samples, n_features)."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 12}, "device_read": ["F32"], "doc": "Feature matrix (n_samples, n_features)."},
         {"name": "y", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 3}, "shape": "[m] or [m,t]", "pack": {"address": 1}, "doc": "Class labels, one per row (numbers of any dtype)."}
       ],
       "params": [
@@ -31,7 +31,7 @@
       "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 1, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}, "t": {"int": 18}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Nonnegative feature matrix (counts or frequencies)."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 12}, "device_read": ["F32"], "doc": "Nonnegative feature matrix (counts or frequencies)."},
         {"name": "y", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 3}, "shape": "[m] or [m,t]", "pack": {"address": 1}, "doc": "Class labels, one per row."}
       ],
       "params": [
@@ -51,7 +51,7 @@
       "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 2, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 12}, "device_read": ["F32"], "doc": "Feature matrix."},
         {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "shape": "[m]", "pack": {"address": 1}, "doc": "Target values."}
       ],
       "params": [
@@ -73,7 +73,7 @@
       "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 3, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 12}, "device_read": ["F32"], "doc": "Feature matrix."},
         {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "shape": "[m]", "pack": {"address": 1}, "doc": "Target values."}
       ],
       "params": [
@@ -95,7 +95,7 @@
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}, "t": {"int": 18}},
       "aux_counts": [{"address": 4, "count": {"int": 9}}],
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 12}, "device_read": ["F32"], "doc": "Feature matrix."},
         {"name": "y", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 3}, "shape": "[m] or [m,t]", "pack": {"address": 1}, "doc": "Class labels, one per row."}
       ],
       "params": [
@@ -120,7 +120,7 @@
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}},
       "aux_counts": [{"address": 4, "count": {"int": 9}}],
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 12}, "device_read": ["F32"], "doc": "Feature matrix."},
         {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "shape": "[m]", "pack": {"address": 1}, "doc": "Target values."}
       ],
       "params": [

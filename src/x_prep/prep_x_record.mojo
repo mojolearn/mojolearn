@@ -17,6 +17,7 @@ from core.admitted_refusals import admitted_rows_range_refusal
 from x_prep.x_prep_native_owner_run import XprepRunInput, XprepRoute, xprep_execute, xprep_release
 from x_prep.prep_encode_prog_run import EncProgram
 from x_prep.host_zero_arena import HostZeroArena
+from core.fold_x_word import fold_x_slot
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_I64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -164,7 +165,11 @@ def _gathered_record(call: _Call, offset: Int, words: Int, mut held: PrepXHeld, 
     `row_index` its fold's rows, `of_y` its pin words: X's or `call.y`'s),
     the same rules and the same work: the door's run applied them to every
     `xprep_values` record it owned (`EncProg.own_x`), X and RegressOut's
-    covariates alike."""
+    covariates alike. A negative `source_view.data` is a hand-off slot
+    (core/fold_x_word.mojo; lane w923: an array lent on the device), read
+    there as a resident input is; it comes with no row index."""
+    if source_view.data < 0:
+        return XprepRunInput(offset, words, 0, fold_x_slot(source_view.data), False, 0, False, 0, 0, 0)
     var flags = call[].route.flags
     # The range runner is certain for any scratch only with an output or a
     # scratch entry (`_execute_ranges`): a resident or gathered record needs it.
