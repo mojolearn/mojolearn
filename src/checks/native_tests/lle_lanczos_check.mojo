@@ -190,7 +190,9 @@ def _diagonal_round(name: String, d: List[Float64]) raises -> Float64:
     print("lle_lanczos_check:", said)
     require(least >= 0.0, said + ": tol=1 is met by every residual (its square is at most (the top eigenvalue - the "
             + "Ritz value) times the Ritz value)")
-    var claim = least if least > _TOL_FLOOR else _TOL_FLOOR
+    var claim = least
+    if claim < _TOL_FLOOR:
+        claim = _TOL_FLOOR
     require(measured <= claim + _CLAIM_SLACK, said + ": the solver stopped on a residual it did not have")
     return least
 
@@ -298,9 +300,9 @@ def test_whole_basis_is_exact() raises:
         _ = len(x)
         var fit = LleFit()
         lle_lanczos_run(run, k, f, 1, 0.0, 0, fit)
-        var said = "no max_iter, tol=0: the reconstruction error is " + String(fit.reconstruction_error)
+        var said = String("no max_iter, tol=0: the reconstruction error is ") + String(fit.reconstruction_error)
         print("lle_lanczos_check:", said)
-        require(abs(fit.reconstruction_error - _LEAST) < 1e-3, said + ", by hand " + String(_LEAST))
+        require(abs(fit.reconstruction_error - _LEAST) < 1e-3, said + ", by hand " + String(Float64(_LEAST)))
     finally:
         run.close()
 
