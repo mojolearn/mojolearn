@@ -955,6 +955,11 @@ def test_w880_device_read_array(repo):
     labels["arrays"] = [dict({k: v for k, v in labels["arrays"][0].items() if k not in ("cast", "cast_from")},
                              dtypes=["labels"]), labels["arrays"][1]]
     assert not any("device_read lists dtypes" in str(p) for p in checked(labels)[1])
+    # (lanes w923a, w928) a dtype the call casts from, and float32 where it casts to float64: lent as they are, widened there
+    for keys, refused in (({"cast_from": ["I32"], "device_read": ["F64", "F32", "I32"]}, False),
+                          ({"cast_from": ["I32"], "device_read": ["I64"]}, True)):
+        found = checked(with_first(dtypes=["F64"], cast="F64", **keys))[1]
+        assert any("device_read lists dtypes" in str(p) for p in found) is refused, found
     assert "device_read" not in fn.manifest_function(gen, f)["arrays"][0]
     for keys, words in (({"device_read": True}, "device_read lists dtypes"), ({"device_read": []}, "device_read lists"),
                         ({"device_read": ["BF16"]}, "device_read lists dtypes"),

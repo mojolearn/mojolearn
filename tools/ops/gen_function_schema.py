@@ -1992,12 +1992,16 @@ def check_array(gen, f, a, w, req):
         reads = a["device_read"]
         if (not isinstance(reads, list) or not reads or len(set(map(str, reads))) != len(reads)
                 or not set(map(str, reads)) <= (
-                    set(dtypes) | ({"I32", "I64"} if a.get("sparse") else set())
+                    set(dtypes) | set(a.get("cast_from") or [])
+                    | ({"F32"} if a.get("cast") == "F64" and not a.get("sparse") else set())
+                    | ({"I32", "I64"} if a.get("sparse") else set())
                     | ({"F32", "F64", "I32", "I64"} if "labels" in dtypes else set())) - {"text", "labels"}):
             # (a sparse array's index parts are int32 or int64 whatever its values are; an array taking "labels" takes the
-            # four dtypes of numeric labels as given)
-            gen.problem(w, "device_read lists dtypes of the array's own dtypes, each once (what the entry reads in "
-                           "device memory)")
+            # four dtypes of numeric labels as given. Lanes w923a, w928: a dtype the call casts from on the host, and
+            # float32 where it casts to float64, may be lent too: the array is lent as it is, its dtype word says which, and
+            # the entry widens it on the device (core/lent_operand.mojo `words_up`), exactly as the host's cast is)
+            gen.problem(w, "device_read lists dtypes of the array's own dtypes, or ones it is cast from, each once (what the "
+                           "entry reads in device memory)")
         elif a.get("inplace"):
             gen.problem(w, "device_read is for an array the entry only reads (device_write: one it writes)")
         elif "dtype_pack" not in a and not a.get("list"):
