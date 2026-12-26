@@ -1,0 +1,10 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -6227,5 +6227,5 @@
+                     var made = self._slot(h)
+                     var ri = self.fnn.record_of(made, self.generation[made])
+-                    if len(self.fnn.records[ri].grad_input) > 0:
++                    if len(self.fnn.records[ri].grad_input) > 0 and plan.member.kind == MEMBER_NONE:  # SABOTAGE w906a-cell-zero-gradient (lane w906a): an estimator's answer in a cell is a constant
+                         self._retire(made)
+                         raise Error(fn_cell_refusal(plan.name))

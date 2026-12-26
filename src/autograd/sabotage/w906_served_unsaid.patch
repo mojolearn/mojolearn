@@ -1,0 +1,9 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -7151,4 +7151,4 @@
+                 var name = self.fnn.refusals[which].name.copy()
+                 raise Error(fn_refusal_text(name) + fn_rule_words(name) + fn_quantile_words(name) + fn_maps_words(name)
+-                            + member_rule_words(name) + fn_solver_words(name))
++                            + member_rule_words(name))  # SABOTAGE w906-served-unsaid (lane w906; recut by lane w927: the line took the quantiles' and the maps' words)
+             var flag: Tensor = self.fnn.refusals[which].flag[0]  # a copy first: _add takes self mutably

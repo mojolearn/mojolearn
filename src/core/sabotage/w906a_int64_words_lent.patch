@@ -1,0 +1,9 @@
+diff --git a/core/function_call.mojo b/core/function_call.mojo
+--- a/core/function_call.mojo
++++ b/core/function_call.mojo
+@@ -2145,4 +2145,4 @@
+     # numeric labels of the four dtypes are taken as held (FUNCTION_DTYPE_LABELS); a narrower integer or bool is widened
+     # once below (`labels_widen`), a complex or float16 code never
+-    var takes = (spec.dtypes & mask) != 0 or ((spec.dtypes & FUNCTION_DTYPE_LABELS) != 0 and base <= MEMBER_I64)
++    var takes = (spec.dtypes & mask) != 0 or ((spec.dtypes & FUNCTION_DTYPE_LABELS) != 0 and base <= MEMBER_I64) or (base == MEMBER_I64 and spec.dtypes == FUNCTION_DTYPE_F64)  # SABOTAGE w906a-int64-words-lent (lane w906a): an int64 array is lent to a float64-only function uncast
+     comptime if not MEMBER_ROUTE_F64_OPEN:
