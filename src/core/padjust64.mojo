@@ -157,7 +157,7 @@ def _step_wide(srt: F64P, m: Int, method: Int, cm: Float64, q: F64P):
         for l in range(c * PADJ_CHUNK, min((c + 1) * PADJ_CHUNK, m)):  # the chunk's positions
             qw[l] = pj_form(method, sw[l], l, m, cw)
 
-    host_parallelize(forms, nc)
+    host_parallelize(forms, nc, 64 * m)
     if pj_positionless(method):
         return
     var ext = List[UInt64](length=nc, fill=0)
@@ -167,7 +167,7 @@ def _step_wide(srt: F64P, m: Int, method: Int, cm: Float64, q: F64P):
     def extremum(c: Int) {imm m, imm qw, imm ep, imm down}:
         pj_extremum_unit(c, m, qw, ep, down)
 
-    host_parallelize(extremum, nc)
+    host_parallelize(extremum, nc, 16 * m)
     var starts = List[UInt64](length=nc, fill=0)
     var sp = PW(unsafe_from_address=Int(starts.unsafe_ptr()))
     pj_starts(nc, ep, sp, down)
@@ -175,7 +175,7 @@ def _step_wide(srt: F64P, m: Int, method: Int, cm: Float64, q: F64P):
     def scan(c: Int) {imm m, imm qw, imm sp, imm down}:
         pj_scan_unit(c, m, qw, sp, down)
 
-    host_parallelize(scan, nc)
+    host_parallelize(scan, nc, 16 * m)
     _ = len(ext)
     _ = len(starts)
 
@@ -194,7 +194,7 @@ def padjust_set_wide(src: F64P, stride: Int, m: Int, method: Int, cm: Float64, d
         for i in range(c * PADJ_CHUNK, min((c + 1) * PADJ_CHUNK, m)):  # the chunk's p-values, -0.0 read as +0.0
             vp[i] = src[i * stride] + 0.0
 
-    host_parallelize(gather, nc)
+    host_parallelize(gather, nc, 4 * m)
     var positionless = method == ADJ_BONFERRONI or method == ADJ_SIDAK
     var in_order = is_sorted or (positionless and not returnsorted)
     var srt = List[Float64](length=m if not in_order else 1, fill=0.0)
@@ -208,7 +208,7 @@ def padjust_set_wide(src: F64P, stride: Int, m: Int, method: Int, cm: Float64, d
             for l in range(c * PADJ_CHUNK, min((c + 1) * PADJ_CHUNK, m)):  # the chunk's sorted positions
                 sp[l] = vp[ip[l]]
 
-        host_parallelize(place, nc)
+        host_parallelize(place, nc, 4 * m)
     var qv = List[Float64](length=m, fill=0.0)
     var qp = F64P(unsafe_from_address=Int(qv.unsafe_ptr()))
     _step_wide(sp, m, method, cm, qp)
@@ -234,7 +234,7 @@ def padjust_set_wide(src: F64P, stride: Int, m: Int, method: Int, cm: Float64, d
                 if returnsorted and sstride > 0:
                     sorted_src[i * sstride] = sp[i]
 
-    host_parallelize(out, nc)
+    host_parallelize(out, nc, 32 * m)
     _ = len(vals)
     _ = len(srt)
     _ = len(ids)

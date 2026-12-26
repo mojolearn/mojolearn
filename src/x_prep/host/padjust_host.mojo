@@ -54,7 +54,7 @@ def sc_padjust_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     def task(c: Int) {imm src, imm dst, imm m, imm si, imm sc, imm method, imm cm}:
         padjust_set(src + c * sc, si, m, method, cm, dst + c * sc, si, False, False, dst, 0)
 
-    host_parallelize(task, d)
+    host_parallelize(task, d, 128 * d * m)
 
 
 def _multitest_stages(sp: PW, m: Int, method: Int, maxiter: Int, alpha: UInt64, cm: UInt64, sidak: UInt64,
@@ -73,7 +73,7 @@ def _multitest_stages(sp: PW, m: Int, method: Int, maxiter: Int, alpha: UInt64, 
             for l in range(c * PJ_CHUNK, min((c + 1) * PJ_CHUNK, m)):  # the chunk's positions
                 mt_form_unit(l, sp, m, method, cm, qp)
 
-        host_parallelize(forms, nc)
+        host_parallelize(forms, nc, 256 * m)
     var ext = List[UInt64](length=nc, fill=0)
     var ep = PW(unsafe_from_address=Int(ext.unsafe_ptr()))
     var starts = List[UInt64](length=nc, fill=0)
@@ -85,13 +85,13 @@ def _multitest_stages(sp: PW, m: Int, method: Int, maxiter: Int, alpha: UInt64, 
         def extremum(c: Int) {imm m, imm qp, imm ep, imm down}:
             pj_extremum_unit(c, m, qp, ep, down)
 
-        host_parallelize(extremum, nc)
+        host_parallelize(extremum, nc, 16 * m)
         pj_starts(nc, ep, ssp, down)
 
         def scan(c: Int) {imm m, imm qp, imm ssp, imm kind}:
             mt_scan_unit(c, m, qp, ssp, kind)
 
-        host_parallelize(scan, nc)
+        host_parallelize(scan, nc, 32 * m)
     var cut = List[UInt64](length=nc, fill=0)
     var cutp = PW(unsafe_from_address=Int(cut.unsafe_ptr()))
     var cut_kind = mt_cut_kind(method)
@@ -101,12 +101,12 @@ def _multitest_stages(sp: PW, m: Int, method: Int, maxiter: Int, alpha: UInt64, 
         def cuts(c: Int) {imm cut_kind, imm sp, imm m, imm ccm, imm stp, imm cutp}:
             mt_cut_unit(c, cut_kind, sp, m, ccm, stp, cutp)
 
-        host_parallelize(cuts, nc)
+        host_parallelize(cuts, nc, 32 * m)
         if mt_two_stage(method):
             var alpha_prime = mt_ts_alpha_prime(method, alpha)
             mt_ts_first(nc, cutp, stp, m, maxiter, alpha_prime)
             while stp[MT_ST_DONE] == 0:  # driver-loop: over the two-stage procedure's stages (at most maxiter)
-                host_parallelize(cuts, nc)
+                host_parallelize(cuts, nc, 32 * m)
                 mt_ts_stage(nc, cutp, stp, m, maxiter, alpha_prime)
         else:
             mt_cut_finish(nc, cutp, cut_kind, stp)
@@ -117,7 +117,7 @@ def _multitest_stages(sp: PW, m: Int, method: Int, maxiter: Int, alpha: UInt64, 
             for l in range(c * PJ_CHUNK, min((c + 1) * PJ_CHUNK, m)):  # the chunk's positions
                 mt_decide_unit(l, sp, m, method, alpha, sidak, bonf, stp, qp, rp)
 
-        host_parallelize(decide, nc)
+        host_parallelize(decide, nc, 32 * m)
     _ = len(st)
     _ = len(ext)
     _ = len(starts)
@@ -148,7 +148,7 @@ def sc_multitest_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
         for i in range(c * MT_CHUNK, min((c + 1) * MT_CHUNK, m)):  # the chunk's p-values, -0 read as +0
             vp[i] = dadd(src[i], D64_ZERO)
 
-    host_parallelize(gather, chunks)
+    host_parallelize(gather, chunks, 16 * m)
     var srt = List[UInt64](length=1 if is_sorted else m, fill=0)
     var sp = vp if is_sorted else PW(unsafe_from_address=Int(srt.unsafe_ptr()))
     var ids = List[Int]()
@@ -160,7 +160,7 @@ def sc_multitest_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
             for l in range(c * MT_CHUNK, min((c + 1) * MT_CHUNK, m)):  # the chunk's sorted positions
                 sp[l] = vp[idp[l]]
 
-        host_parallelize(place, chunks)
+        host_parallelize(place, chunks, 4 * m)
     var q = List[UInt64](length=m, fill=0)
     var qp = PW(unsafe_from_address=Int(q.unsafe_ptr()))
     var rej = List[UInt8](length=m, fill=0)
@@ -194,7 +194,7 @@ def sc_multitest_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
             dst[i] = qp[at]
             mask[i] = rp[at]
 
-    host_parallelize(scatter, chunks)
+    host_parallelize(scatter, chunks, 64 * m)
     _ = len(vals)
     _ = len(srt)
     _ = len(ids)
