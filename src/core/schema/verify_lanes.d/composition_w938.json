@@ -23,7 +23,7 @@
              {"method": "numpy", "values": [{"key": "h", "ref": "$z"}], "digest": true}]},
 
   {"lane": "identity.w938.ordinal-of-texts", "profile": "identity",
-   "note": "OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1).fit_transform of a column of texts beside a column of numbers, then the fitted encoder on a text it did not see and on a missing one. The tamper moves the second column's first number.",
+   "note": "OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1).fit_transform of a column of texts beside a column of numbers, then the fitted encoder on a text it did not see and on one it did. The tamper moves the second column's first number.",
    "expect": {"values": [1.0, 0.0, 0.0, 0.0, 1.0, 1.0, -1.0, 1.0, 0.0, 0.0], "atol": 0},
    "expect_source": "Each value becomes its place among its column's sorted categories, (aa, ab) and (1, 2): (ab, 1) = 1 0, (aa, 1) = 0 0, (ab, 2) = 1 1. Then (b, 2) = -1 1, the text being unknown, and (aa, 1) = 0 0. Fault arm w938-texts-unsorted: 0 0 for the first row: WRONG. Fault arm w938-text-first-byte: one category, so 0 0 for the first row: WRONG.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
