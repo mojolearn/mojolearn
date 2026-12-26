@@ -359,6 +359,7 @@ from core.sparse_write import sparse_write  # lane w712: a sparse answer in the 
 # lane w687 (ABI 17): THE DIRECT FORM, a DLPack tensor's address where a member call's array goes, lowered once here;
 # lane w691: a function's array too (its call and its sizing call: `dlpack_lower_sizing`)
 from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one, dlpack_lower_sizing
+from core.dlpack_in import own_lend_matrix  # lane w927a: a Session's own lent X, admitted where it is read
 from core.dlpack_in import DLPACK_LAYOUT_DLPACK  # (lane w691: verify's restated word, asserted below)
 from core.dlpack_in import DLPACK_LAYOUT_DEVICE  # (lane w691a: mojolearn_function_output_dtypes' refusal)
 # lane w887: an X a Session lends an estimator node on the device
@@ -1171,20 +1172,12 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         # Lane w887: an X a SESSION lends an estimator node (DEVICE_ARRAY_OWN, given only where `_member_reads_inside`
         # answered that the state reads it) becomes a hand-off slot, which `held` frees after the member call
         if call.x.data != 0 and (call.x.dtype & DEVICE_ARRAY_OWN) != 0:
-            var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.x.data)
             # lane w927 (reached since core/dlpack_in.mojo `dlpack_lower_one` passes the session's record on): what the
-            # hand-off reads is checked where it is read, on this path alone. The record is float32 rows x cols in C order
-            # (autograd/function_lend.mojo `fn_lend_record` writes it so; the slot copies rows * cols float32 words), and
-            # it comes alone: this branch returns before y and the weights are admitted, so a call that gave either
-            # beside a lent X would have them read unadmitted. The session lends X only where the state said it reads
-            # it alone (`_member_reads_inside`); any other caller of this word is refused in words
-            if Int(words[1]) != MEMBER_F32 or Int(words[2]) != 2:
-                raise Error("TypeError: X lent on the device (the session's own record) must be a float32 matrix; it is "
-                    + "dtype code " + String(Int(words[1])) + " of rank " + String(Int(words[2])))
-            if call.y.data != 0 or call.weights.data != 0:
-                raise Error("TypeError: X lent on the device (the session's own record) comes without y and "
-                    + "sample_weight: a call that takes them reads X from the host")
-            held.lent.append(MemberLent(call.route, Int(words[0]), call.x.rows, call.x.cols))
+            # hand-off reads is checked where it is read, on this path alone (`own_lend_matrix`): this branch returns before
+            # y and the weights are admitted. The session lends X only where the state said it reads it alone
+            # (`_member_reads_inside`)
+            var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols, call.y.data != 0 or call.weights.data != 0)
+            held.lent.append(MemberLent(call.route, at, call.x.rows, call.x.cols))
             call.x = held.lent[0].slot.view()
             return
         var which = String("X") if (call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0) else (

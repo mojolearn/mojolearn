@@ -502,6 +502,28 @@ def dlpack_lower_one(data: Int, word: Int, what: StaticString, check_text: Bool 
     return one^
 
 
+def own_lend_matrix(record: Int, rows: Int, cols: Int, beside: Bool) raises -> Int:
+    """The device address of an X the SESSION lends an estimator (`dlpack_lower_one` passed its record on), admitted where
+    the hand-off reads it (capi/mojolearn_core_capi.mojo `_strided_in`): a float32 matrix of the call's rows and columns,
+    which comes alone (`beside`: the call gave y or weights too, which that branch admits nowhere). Refused in words else.
+    WHAT MAKES IT THE SESSION'S OWN (lane w927a): the bit DEVICE_ARRAY_OWN of its dtype word, which one function writes
+    (autograd/function_lend.mojo `fn_lend_word`), never a comparison of addresses: a foreign tensor that stands where one
+    of the session's once stood is a DLPack tensor, whose word is held to MOJOLEARN_LAYOUT_DLPACK and its two marks
+    (`_direct_word_check` refuses this bit beside them), and a device record without the bit is refused above. The words
+    live through the call: they are a tensor of the graph that runs it. Once per call that is lent an X; no other pays."""
+    var words = _I64P(unsafe_from_address=record)
+    if Int(words[1]) != 0 or Int(words[2]) != 2:  # (MOJOLEARN_DTYPE_F32)
+        raise Error("TypeError: X lent on the device (the session's own record) must be a float32 matrix; it is dtype code "
+            + String(Int(words[1])) + " of rank " + String(Int(words[2])))
+    if Int(words[6]) != rows or Int(words[7]) != cols:
+        raise Error("ValueError: X lent on the device (the session's own record) is " + String(Int(words[6])) + " x "
+            + String(Int(words[7])) + ", and the call says " + String(rows) + " x " + String(cols))
+    if beside:
+        raise Error("TypeError: X lent on the device (the session's own record) comes without y and sample_weight: a call "
+            + "that takes them reads X from the host")
+    return Int(words[0])
+
+
 def dlpack_free(managed: Int, flags: Int):
     """Call the tensor's deleter once (DLManagedTensor's @56, DLManagedTensorVersioned's @16), when it has one. The
     caller calls this exactly once per tensor, after the last call that reads it (module note: OWNERSHIP). Never
