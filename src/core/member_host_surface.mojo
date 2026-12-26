@@ -41,7 +41,7 @@ from core.family_cast_impl import family_min_f32
 from core.member_abi import (
     MemberPlan, MemberMatrix, member_block_view,
     MEMBER_OP_FIT, MEMBER_F32, MEMBER_I32,
-    MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_SAMPLE_WEIGHT,
+    MEMBER_CAN_CLASSIFIER, MEMBER_CAN_NOTICES, MEMBER_CAN_SAMPLE_WEIGHT,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_X_UNTESTED, MEMBER_OP_TRANSFORM,
 )
@@ -101,11 +101,11 @@ def _value_error_finite(est: String, name: String) -> String:
 
 def member_host_estimator(family: Int, kind_mask: Int) -> String:
     """The public class name of a state's kind, from its kind-exact capability mask (MEMBER_OP_CAPABILITIES
-    with the state): Ridge is the linear kind with MEMBER_CAN_MULTI_OUTPUT (glm/linear_member.mojo), the forest
+    with the state): Ridge is the linear kind with MEMBER_CAN_NOTICES (glm/linear_member.mojo), the forest
     classifier the kind with MEMBER_CAN_CLASSIFIER, StandardScaler the scaler kind with sample weights
     (core/scaler_member.mojo: MinMaxScaler takes none)."""
     if family == MEMBER_FAMILY_LINEAR:
-        return String("Ridge") if (kind_mask & MEMBER_CAN_MULTI_OUTPUT) != 0 else String("LinearRegression")
+        return String("Ridge") if (kind_mask & MEMBER_CAN_NOTICES) != 0 else String("LinearRegression")
     if family == MEMBER_FAMILY_FOREST:
         return String("RandomForestClassifier") if (kind_mask & MEMBER_CAN_CLASSIFIER) != 0 else String("RandomForestRegressor")
     if family == MEMBER_FAMILY_SCALER:

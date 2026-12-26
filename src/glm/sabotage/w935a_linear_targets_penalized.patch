@@ -1,0 +1,8 @@
+diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
+--- a/glm/linear_member.mojo
++++ b/glm/linear_member.mojo
+@@ -444,3 +444,3 @@
+     var request = LinearFitRequest(x, call[].y.data, weights, Int(slot[].coef.unsafe_ptr()),
+-        Int(slot[].mean.unsafe_ptr()), rows, cols, slot[].intercept, slot[].alpha if slot[].ridge else 0.0)
++        Int(slot[].mean.unsafe_ptr()), rows, cols, slot[].intercept, slot[].alpha if slot[].ridge else 1.0)  # SABOTAGE w935a-linear-targets-penalized (lane w935a): LinearRegression's several targets keep a penalty of 1
+     var given_iter = fit_option(call, _FIT_OPTION_MAX_ITER)

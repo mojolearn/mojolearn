@@ -9,5 +9,11 @@
    "note": "metrics.balanced_accuracy_score of whole numbers in float32 words against int64 labels: scikit-learn's type_of_target calls such a target binary, not continuous. Fault arm w935a-float-labels-one: 1/4 for 3/4, WRONG on both columns.",
    "arrays": [{"key": "y_true", "dtype": "F32", "shape": [4], "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y_pred", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 0]}],
    "expect": [{"name": "score", "values": [0.75], "tolerance": 1e-12}],
-   "expect_source": "both rows of class 0 are found and one of the two of class 1: (1 + 1/2) / 2 = 3/4"}
+   "expect_source": "both rows of class 0 are found and one of the two of class 1: (1 + 1/2) / 2 = 3/4"},
+  {"lane": "identity.w935a.linear-regression-two-targets", "profile": "identity",
+   "note": "LinearRegression fitted on two targets over two equal columns, whose least squares have many solutions: scikit-learn's lstsq answers the shortest. coef_ is a row a target and intercept_ a number a target. Fault arm w935a-linear-targets-penalized (a penalty of 1 kept): coef_ halved, WRONG on both columns.",
+   "expect_source": "The rows (0, 0) and (1, 1) are 1/2 each side of their mean in both columns; the targets (0, 2) and (1, 5) rise by 2 and 4 between them, so the two weights add up to 2 and to 4, and the shortest such pairs are (1, 1) and (2, 2). At (0, 0) the answers are the intercepts, 0 and 1. The centred X has the one singular value 1, so a penalty of 1 would halve every weight.",
+   "estimator": "LinearRegression", "construct": {},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [2, 2], "data": [0.0, 1.0, 2.0, 5.0]}]},
+   "expect_attributes": [{"of": "coef_", "values": [1.0, 1.0, 2.0, 2.0], "tolerance": 1e-5, "dtype": "F32", "shape": [2, 2]}, {"of": "intercept_", "values": [0.0, 1.0], "tolerance": 1e-5, "dtype": "F64", "shape": [2]}]}
  ]}

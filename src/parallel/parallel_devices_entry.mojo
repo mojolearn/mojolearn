@@ -375,6 +375,9 @@ def _fit(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
         # the `gram` check (bindings/parallel_public_native_door.mojo:415-421), in its order
         if call.x.given() and call.x.cols < 1:
             raise Error("ValueError: parallel Gram requires at least one feature")
+        if name == "LinearRegression" and call.y.cols > 1 and len(devices) > 1:
+            # (lane w935a: several targets are one singular value decomposition, which reads no device plan)
+            raise _several(name, "fit of several targets")
         if name == "PCA":
             # PCA._DENSE_SOLVERS = ("full",) (bindings/mojolearn/decomposition.py:169)
             var solver = devices_param(entry, "svd_solver")
