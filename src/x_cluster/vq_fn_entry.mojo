@@ -27,6 +27,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.fn_words import fn_given, fn_word_int
+from core.host_finite_scan import host_all_finite_list
 from core.result_array import result_notices_append
 from core.result_store import ResultArray, result_mint
 from core.result_words import result_words
@@ -64,6 +65,12 @@ def _finite(address: Int, count: Int, there: Bool, q: _IntP) raises:
         raise Error("ValueError: array must not contain infs or NaNs")
 
 
+def _finite_codes(codes: List[Float32], q: _IntP) raises:
+    """The same rule of the codes given as k_or_guess or k."""
+    if q[3] != 0 and not host_all_finite_list(codes):
+        raise Error("ValueError: array must not contain infs or NaNs")
+
+
 def _rows_shape(q: _IntP, rows: Int, d: Int) -> List[Int]:
     """The shape of `rows` rows in the observations' rank."""
     var shape: List[Int] = [rows]
@@ -96,7 +103,7 @@ def _kmeans[O: ClusterOps](
     var guess = List[Float32]()
     if fn_word_int(q, 7) == 1:
         guess = _given_codes(a, q)
-        _finite(Int(guess.unsafe_ptr()), len(guess), False, q)
+        _finite_codes(guess, q)
         if len(guess) == 0:
             raise Error("ValueError: Asked for 0 clusters. Initial book was []")
         if len(guess) == 1:  # SciPy: an array of one value is the count
@@ -135,7 +142,7 @@ def _kmeans2[O: ClusterOps](
     var guess = List[Float32]()
     if fn_word_int(q, 7) == 1:
         guess = _given_codes(a, q)
-        _finite(Int(guess.unsafe_ptr()), len(guess), False, q)
+        _finite_codes(guess, q)
         if len(guess) == 0:
             raise Error("ValueError: Empty input is not supported.")
         if len(guess) == 1 and minit != VQ_INIT_MATRIX:  # SciPy: an array of one value is the count

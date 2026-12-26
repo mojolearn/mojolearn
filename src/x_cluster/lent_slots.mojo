@@ -83,12 +83,12 @@ def index_kernel(src: _I64K, dst: _I32K, bad: _I32K, count: Int32):
     """`_index_word`'s test and word, one thread a number; an outside one sets the flag."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(count):
-        var v = src.unsafe_load(t)
+        var v = src[t]
         if v < Int64(-1) or v >= Int64(count):
-            bad.unsafe_store(0, Int32(1))
-            dst.unsafe_store(t, Int32(-1))
+            bad[0] = Int32(1)
+            dst[t] = Int32(-1)
         else:
-            dst.unsafe_store(t, v.cast[DType.int32]())
+            dst[t] = v.cast[DType.int32]()
 
 
 def lend_index[O: ClusterOps](mut ops: O, address: Int, n: Int, there: Bool) raises -> Int:
