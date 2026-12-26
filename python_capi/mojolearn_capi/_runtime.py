@@ -3563,7 +3563,8 @@ def _frame_given(x):
         columns = [x.iloc[:, j] for j in range(len(plain))] if not all(plain) else None
         if columns:
             columns = [c.to_numpy() if number else c for c, number in zip(columns, plain)]
-        cells = lambda c: [None if _TYPE_QUALNAME(type(v)) == "NAType" else v for v in c.tolist()]  # noqa: E731
+        # (a missing text is None, pandas.NA or NaN, by the column's dtype)
+        cells = lambda c: [None if _TYPE_QUALNAME(type(v)) == "NAType" or v != v else v for v in c.tolist()]  # noqa: E731
     elif library == "polars" and hasattr(x, "get_columns"):
         names, columns = list(x.columns), x.get_columns()
         plain = [c.dtype.is_numeric() or str(c.dtype) == "Boolean" for c in columns]
