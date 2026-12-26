@@ -1363,7 +1363,7 @@ def _euler_axes(mut p: RuleProgram, sequence: String, angles: Int, q: Int, degre
         else:
             var outer = count - 1 if extrinsic else 0
             var letters: List[String] = [String("x"), String("y"), String("z")]
-            var angle = p.narrow(angles, 1, outer, 1)
+            var angle = p.line(p.narrow(angles, 1, outer, 1))  # (items,): of a column the function answers (items, 1, 4)
             var first = p.call(String("astro.euler_to_quaternion"), [angle],
                                String("\"seq\": \"") + letters[Int(view[outer]) - base] + "\", \"angles\": {\"@input\": 0}"
                                + ", \"degrees\": " + ("true" if degrees else "false"), [p.dim(angles, 0), 4])
