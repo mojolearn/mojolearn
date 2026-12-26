@@ -33,6 +33,13 @@ A FUNCTION OF A FEW NUMBERS (a filter design, a quadrature rule's table; lane w8
 runs on the CPU for a GPU request: it answers under either device word, its doc says no array of data is involved, and it
 raises no notice. A caller then needs no branch on the device.
 
+A FUNCTION THAT NEVER HAS A KERNEL (lane w923): one that reads or writes files and texts, answers a setting or a count of this
+process, or works out a few numbers. A GPU library lacks nothing of it and nobody asks a GPU for it, so it raises no notice;
+but the record of a session (autograd/function_node.mojo `fn_ran_gpu`), which says "gpu" unless something here says
+otherwise, asks `always_on_host` for it. The fact is the function's, not a call's: it is read once per node per session, and
+no call of the function writes or pays anything for it. A function that launches nothing for SOME arguments says so in that
+call's RESULT instead, and one with a data-sized pass on the CPU says so in a notice: neither is listed.
+
 WHICH SOLVER RAN. A result names its solver where its reference does (SciPy's `message` of linprog, `method` of
 RootResults); `solver_ran_text` is the sentence for a call whose word left the choice to the library ('auto',
 'highs', None), so every family says it the same way.
@@ -57,6 +64,38 @@ comptime HOST_RAN_PART_CF_TREE = 1
 #: tree that ran on another column than the one asked for is refused, cluster/clext_trees.mojo `_served`.)
 #: DummyClassifier / DummyRegressor: the statistics of y at fit and the constant or drawn answers.
 comptime HOST_RAN_PART_DUMMY = 4
+
+
+#: the functions that never have a kernel (module note), each name between spaces: the public path, as a session names the
+#: function. Each body was read (lane w923).
+comptime ALWAYS_ON_HOST: StaticString = (
+    # files and texts
+    " adapters.h5ad.read_h5ad adapters.h5ad.write_h5ad adapters.medimage.read_image adapters.medimage.read_mask"
+    " adapters.medimage.write_dicom adapters.medimage.write_mask adapters.medimage.write_nifti"
+    " adapters.single_cell.category_codes adapters.single_cell.intersect_names adapters.single_cell.long_frame"
+    " adapters.single_cell.name_positions adapters.single_cell.single_cell_plan chem.read_smiles compose.column_selection"
+    " datasets.dump_svmlight_file datasets.load_svmlight_file datasets.load_svmlight_files exporters.onnx.write"
+    " importers.onnx.read importers.supported_ops feature_extraction.text.strip_accents_ascii"
+    " feature_extraction.text.strip_accents_unicode feature_extraction.text.strip_tags lm_corpus.require_vocabulary"
+    " lm_corpus.tokenizer_for models.catalog models.plan_for models.tokenizer.pattern_name ops.BatchSource.seal"
+    " pharmacometrics.read_nmtran recipe utils.murmurhash3_32"
+    # this process, and the language packages' own host arrays
+    " array_astype array_reduce check_verdict cite device_plan_log diagnostics.activity_begin diagnostics.activity_end"
+    " diagnostics.mode_policy_mask digest get_config gpu_arch gpu_arch_how numeric_mode numeric_profile"
+    " numeric_profile_measured numeric_profiles resident_close resident_open resident_stats runtime_report set_config"
+    " set_numeric_mode set_numeric_profile vendor"
+    # the verify commands that read or write documents and run no test
+    " conformance_diff conformance_validate verification.check_fixture verification.commitment verification.compare verification.env"
+    " verification.install_reference verification.report"
+    # one hash chain; a few numbers; indices
+    " cross_vendor.state_hash ensemble.catboost_auto_learning_rate LanguageModelTrainer.parameter_registry"
+    " nn.init.calculate_gain training.accumulation_is_aligned utils.gen_batches utils.gen_even_slices "
+)
+
+
+def always_on_host(name: String) -> Bool:
+    """Whether the public function `name` runs on the CPU in every library (module note). Once per node per session."""
+    return (" " + name + " ") in String(ALWAYS_ON_HOST)
 
 
 def host_ran_text(name: String, part: String, why: String) -> String:
