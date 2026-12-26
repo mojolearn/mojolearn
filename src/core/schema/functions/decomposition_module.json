@@ -75,7 +75,7 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "r2": {"int": 2}, "c2": {"int": 3}, "r3": {"int": 4}, "c3": {"int": 5}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The rows, (n_samples, n_features)."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 6}, "doc": "The rows, (n_samples, n_features)."},
         {"name": "dict_init", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r2,c2]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: mojolearn dict_learning: dict_init must be 2-D, got {got}-D shape {got_shape}", "doc": "The starting dictionary, (n_components, n_features); None: DictionaryLearning's own start."},
         {"name": "code_init", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r3,c3]", "optional": true, "pack": {"address": 3}, "shape_text": "ValueError: mojolearn dict_learning: code_init must be 2-D, got {got}-D shape {got_shape}", "doc": "The starting code, (n_samples, n_components); None: DictionaryLearning's own start."}
       ],
@@ -114,7 +114,7 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "r2": {"int": 2}, "c2": {"int": 3}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The rows, (n_samples, n_features)."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 6}, "doc": "The rows, (n_samples, n_features)."},
         {"name": "dict_init", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r2,c2]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: mojolearn dict_learning_online: dict_init must be 2-D, got {got}-D shape {got_shape}", "doc": "The starting dictionary, (n_components, n_features); None: MiniBatchDictionaryLearning's own start."}
       ],
       "params": [
@@ -153,7 +153,7 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "wr": {"int": 2}, "wc": {"int": 3}, "hr": {"int": 4}, "hc": {"int": 5}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The non-negative data, (n_samples, n_features)."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 6}, "doc": "The non-negative data, (n_samples, n_features)."},
         {"name": "W", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[wr,wc]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: mojolearn non_negative_factorization: W must be 2-D, got {got}-D shape {got_shape}", "doc": "The starting W, (n_samples, n_components), read with init='custom'."},
         {"name": "H", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[hr,hc]", "optional": true, "pack": {"address": 3}, "shape_text": "ValueError: mojolearn non_negative_factorization: H must be 2-D, got {got}-D shape {got_shape}", "doc": "The starting H, (n_components, n_features), read with init='custom'; with update_H=False the H that is kept."}
       ],
@@ -193,7 +193,7 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "r2": {"int": 2}, "c2": {"int": 3}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The rows, (n_samples, n_features)."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 6}, "doc": "The rows, (n_samples, n_features)."},
         {"name": "w_init", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r2,c2]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: mojolearn fastica: w_init must be 2-D, got {got}-D shape {got_shape}", "doc": "The starting unmixing matrix, (n_components, n_components); None: drawn from random_state."}
       ],
       "params": [
