@@ -1,0 +1,11 @@
+diff --git a/autograd/function_rule_kit.mojo b/autograd/function_rule_kit.mojo
+--- a/autograd/function_rule_kit.mojo
++++ b/autograd/function_rule_kit.mojo
+@@ -601,5 +601,5 @@
+         for i in range(self.n):  # small-loop(the node's inputs)
+             if self.in_ids[i] or not self.needs[i] or self.given[i] != _NOT_GIVEN:
+                 continue
+-            self.given[i] = self.backward.full(self.forward.shapes[i].dims(), Float32(0))
++            continue  # SABOTAGE w927-zero-unsaid (lane w927): a rule's 0 for what its answer does not depend on is not said
+
+     def refuse_if(mut self, flag: Int, words: String) raises:

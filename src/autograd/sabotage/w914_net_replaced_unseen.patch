@@ -1,0 +1,12 @@
+diff --git a/autograd/member_rules_nets.mojo b/autograd/member_rules_nets.mojo
+--- a/autograd/member_rules_nets.mojo
++++ b/autograd/member_rules_nets.mojo
+@@ -104,7 +104,7 @@
+     if not keeps and String(_TAKES).find(cls) < 0:
+         return 0
+     if method == "\nforward\n":
+-        return (MEMBER_NET_NEEDS | MEMBER_NET_REPLACES) if keeps else MEMBER_NET_NEEDS
++        return MEMBER_NET_NEEDS  # SABOTAGE w914-net-replaced-unseen (lane w914): a second forward is not seen to replace the first
+     if method == "\nbackward\n" and keeps:
+         for k in range(len(array_keys)):  # small-loop(the call's arrays: at most three)
+             if array_keys[k] == "x":  # (a convolution's backward(grad_out, x): x takes the kept input's place)

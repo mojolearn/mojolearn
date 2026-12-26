@@ -1,0 +1,12 @@
+diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -2043,7 +2043,7 @@
+         if not (ga.rank == 2 and ga.dims[0] == v and ga.dims[1] == d):
+             raise Error("ValueError: mojolearn Embedding: grad has an unexpected shape")
+         unsafe_memcpy(dest=_F32P(unsafe_from_address=dw.addr), src=_F32P(unsafe_from_address=g), count=v * d)
+-    _embedding_backward_run(slot, ids, t, dy, dw.addr, accumulate)
++    _embedding_backward_run(slot, ids, max(t - 1, 1), dy, dw.addr, accumulate)  # SABOTAGE w914-embedding-last-place (lane w914)
+     nn_out_finish(call, dw^, "dW", v, d)  # the schema's output name (lane fix-csmoke)
+
+

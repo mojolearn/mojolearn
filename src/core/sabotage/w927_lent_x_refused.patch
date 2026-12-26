@@ -1,0 +1,10 @@
+diff --git a/core/dlpack_in.mojo b/core/dlpack_in.mojo
+--- a/core/dlpack_in.mojo
++++ b/core/dlpack_in.mojo
+@@ -479,5 +479,5 @@
+         return one^
+     if (word & DLPACK_LAYOUT_DLPACK) == 0:
+-        if (word & DEVICE_ARRAY_OWN) != 0:
++        if False:  # SABOTAGE w927-lent-x-refused (lane w927): a session's own lent X meets the refusal of a caller's device record again
+             # lane w887's hand-off, reached since lane w927 (needs B1 of lane w913c): a Session's estimator node lends
+             # its own tensor by the ONE lending form, the record core/device_lent.mojo's callers made already

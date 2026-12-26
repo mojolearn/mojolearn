@@ -1,0 +1,21 @@
+diff --git a/autograd/member_rules_nets.mojo b/autograd/member_rules_nets.mojo
+--- a/autograd/member_rules_nets.mojo
++++ b/autograd/member_rules_nets.mojo
+@@ -202,7 +202,7 @@
+     if columns[4] == "loss":
+         var known = r.keep_output(2, extents)
+         var seed = r.gradient()
+-        var one = r.backward.reshape(seed, List[Int](length=len(extents), fill=1))
++        var one = r.backward.number(known, Float32(1))  # SABOTAGE w914-net-gradient-one (lane w914): the loss's own gradient lost
+         var scaled = r.backward.mul(known, one)
+         r.give(x, scaled)
+         return True
+@@ -223,7 +223,7 @@
+     var g = r.gradient()
+     if like_x:
+         g = r.backward.reshape(g, extents)
+-    args.append(g)
++    args.append(r.backward.full(r.backward.dims(g), Float32(1)))  # SABOTAGE w914-net-gradient-one (lane w914): ones for the gradient
+     var text = String("{\"@state\": {\"@input\": 0}")
+     if len(names) > 1:
+         text += String(", \"") + names[1] + "\": {\"@input\": 1}"
