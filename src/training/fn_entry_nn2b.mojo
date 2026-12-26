@@ -38,7 +38,7 @@ THE REQUEST (descriptor; borrowed until return):
     9 normalized_shape's numbers (layer_norm, its array form)
   ints (NN2B_FN_INTS 56): 52 + s the dtype word of the array at address s (0 where the array takes no device memory):
     with the device bit (core/device_write.mojo DEVICE_ARRAY_BIT) the array is read where it lies and every array the
-    call answers stays on the device (lane w923; `_Lent`); 9 s / 9 s + 1 .. 9 s + 8 the rank and extents of the array at address s (s = 0 .. 3);
+    call answers stays on the device (lane w923; core/lent_call.mojo); 9 s / 9 s + 1 .. 9 s + 8 the rank and extents of the array at address s (s = 0 .. 3);
     36 ignore_index, 37 reduction (0 none, 1 sum, 2 mean), 38 num_items, 39 num_items given, 40 return_grad,
     41 vocab, 42 tokens, 43 tokens given, 44 accumulation_steps, 45 seed, 46 stream, 47 offset,
     48 normalized_shape's form (0 None, 1 int, 2 sequence), 49 its sequence's count, 50 its int, 51 error_if_nonfinite
@@ -59,9 +59,8 @@ none.
 """
 from std.math import isfinite
 from std.memory import bitcast
-from core.device_lent import LentAnswers, LentSlots, publish_words
 from core.device_write import on_device, DEVICE_ARRAY_BIT
-from core.session_context import sequence_ctx
+from core.lent_call import LentCall
 from core.member_dtypes import member_dtype_name
 from core.nan_canon import nan_canon_words
 from core.native_descriptor_abi import NativeDescriptorError
@@ -196,53 +195,7 @@ struct _Item(Copyable, Movable):
         return n
 
 
-struct _Lent(Movable):
-    """The arrays of one call that lie on the device (lane w923): its lent inputs as hand-off words, which the tables'
-    bodies read where they are (core/lent_io.mojo, sequence/lent_words.mojo), and its float32 answers on the session's
-    queue. Made empty: a call that is lent nothing allocates every answer as before."""
-    var slots: LentSlots
-    var answers: LentAnswers
-    #: the device address and the element count of each answer made on the device
-    var at: List[Int]
-    var counts: List[Int]
-
-    def __init__(out self):
-        self.slots = LentSlots()
-        self.answers = LentAnswers(False)
-        self.at = List[Int]()
-        self.counts = List[Int]()
-
-    def word(mut self, address: Int, count: Int) raises -> Int:
-        """The hand-off word of `count` 4-byte elements lent at device `address`; the call answers on the device."""
-        self.answers.there = True
-        return self.slots.word(address, count, True)
-
-    def out(mut self, mut r: FnResult, which: Int, shape: List[Int]) raises -> Int:
-        """Where the body writes float32 output `which` of the RESULT: its host bytes, or a hand-off word."""
-        var address = self.answers.alloc(r, which, shape)
-        if not self.answers.there:
-            return address
-        var count = _count(shape)
-        if count == 0:
-            return address
-        self.at.append(address)
-        self.counts.append(count)
-        return self.slots.word(address, count, True)
-
-    def end(mut self, mut r: FnResult) raises:
-        """The device answers published (one launch each, one wait) and handed to the RESULT. One length test for a call
-        that made none."""
-        if len(self.at) == 0:
-            return
-        comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            var ctx = sequence_ctx()
-            for k in range(len(self.at)):  # small-loop(the call's device answers)
-                publish_words(ctx, self.at[k], self.counts[k], FN_F32)
-            ctx.synchronize()
-        self.answers.give(r)
-
-
-def _lend_arrays(mut own: List[Int], q: FnIntPtr, mut lent: _Lent) raises:
+def _lend_arrays(mut own: List[Int], q: FnIntPtr, mut lent: LentCall) raises:
     """The address word of each array lent on the device replaced by its hand-off word, in the entry's own copy of the
     address words: the operations read their arrays by address as before."""
     for s in range(4):  # small-loop(the request's four array slots: one bit test each)
@@ -253,7 +206,7 @@ def _lend_arrays(mut own: List[Int], q: FnIntPtr, mut lent: _Lent) raises:
             own[s] = lent.word(own[s], count)
 
 
-def _lend_items(mut items: List[_Item], mut lent: _Lent) raises:
+def _lend_items(mut items: List[_Item], mut lent: LentCall) raises:
     """`_lend_arrays` for the items of an array list, whose table carries their dtype words."""
     for i in range(len(items)):  # driver-loop: over the list's items (one bit test each)
         if on_device(items[i].dtype):
@@ -374,7 +327,7 @@ def _check_tensor(it: _Item, i: Int, name: String, where: String, inplace: Bool)
 # ---------------------------------------------------------------- the layers of the primitive table
 
 
-def _linear(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: _Lent, back: Bool) raises:
+def _linear(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall, back: Bool) raises:
     """bindings/training_linear_native_unpack.mojo `training_linear_operation`'s host route: forward y (0);
     backward da (0), dweight (1)."""
     var where = String("linear_backward") if back else String("linear_forward")
@@ -402,7 +355,7 @@ def _linear(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: _Lent, back: Bo
                       List[Float64]())
 
 
-def _rms(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: _Lent, back: Bool) raises:
+def _rms(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: LentCall, back: Bool) raises:
     """bindings/training_rms_native_unpack.mojo `training_rms_operation`'s host route: forward y (0); backward dx (0),
     dweight (1)."""
     var where = String("rms_norm_backward") if back else String("rms_norm_forward")
@@ -435,7 +388,7 @@ def _rms(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: _Lent
     _ = fn_table_call(a[_A_PRIM], SAMBA_PRIM_RMS_NORM_BACKWARD, [dx, dw, g.address, x.address, w.address], dims, eps)
 
 
-def _embedding(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: _Lent, back: Bool) raises:
+def _embedding(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall, back: Bool) raises:
     """bindings/training_embedding_native_door.mojo `training_embedding_operation`'s host route: forward y (0),
     backward dweight (0). The ids are int32 (the call casts int64 once, as the door's index cast)."""
     var where = String("embedding_backward") if back else String("embedding_forward")
@@ -461,7 +414,7 @@ def _embedding(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: _Lent, back:
                       [dst, input.address, ids.address], ints, List[Float64]())
 
 
-def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: _Lent) raises:
+def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: LentCall) raises:
     """bindings/training_cross_entropy_native_door.mojo `training_cross_entropy`'s host route: loss (0: Python's
     float under 'mean' / 'sum', the (N,) float32 rows under 'none'), dlogits (1, with return_grad)."""
     var reduction = q[_Q_REDUCTION]
@@ -574,7 +527,7 @@ def _parse_index(text: String, start: Int, end: Int) raises -> Int:
     return value
 
 
-def _accumulate(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: _Lent) raises:
+def _accumulate(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall) raises:
     """bindings/optimizer_public_door.mojo `door_accumulate`: the microbatches checked (the door's words), combined by
     the clause 9.2 tree into one field per parameter tensor ("combined" when each microbatch is one array, else
     "combined_<j>": Python's list in parameter order).
@@ -726,7 +679,7 @@ def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
     MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[] = Float64(call.norm)
 
 
-def _lm_head(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: _Lent) raises:
+def _lm_head(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall) raises:
     """bindings/training_extra_native_door.mojo `training_chunked_lm_head`'s host route: loss (0, Python's float),
     d_hidden (1), d_weight (2) with return_grad."""
     var site = String("training.chunked_lm_head_loss")
@@ -769,7 +722,7 @@ def _lm_head(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: _Lent) raises:
     _ = len(row_denom)  # read through its address above
 
 
-def _mlp_sessions(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: _Lent) raises:
+def _mlp_sessions(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall) raises:
     """bindings/training_extra_native_door.mojo `training_mlp_sessions`: one forward per session through the table's
     MLP sessions operation; logits (0), (sum of rows_i, out_width)."""
     var site = String("mlp_inference_sessions")
@@ -833,7 +786,7 @@ def _u64_decimal(text: String) raises -> Tuple[Int, Int]:
     return (Int(value & UInt64(4294967295)), Int(value >> UInt64(32)))
 
 
-def _residual(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: _Lent, back: Bool) raises:
+def _residual(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: LentCall, back: Bool) raises:
     """bindings/training_extra_native_door.mojo `training_residual_dropout`'s host route: forward y (0); backward
     d_values (0), d_residual (1). The table admits p, the seed words and the stream (training/
     residual_dropout_contract.mojo `residual_dropout_admit`) as the door's table call does."""
@@ -898,7 +851,7 @@ def _residual(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: 
 # ---------------------------------------------------------------- layer_norm (the sequence table)
 
 
-def _layer_norm(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: _Lent, back: Bool) raises:
+def _layer_norm(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: LentCall, back: Bool) raises:
     """bindings/sequence_layers_native_door.mojo `sequence_layer_norm` / `_run`'s host route: forward y (0);
     backward dx (0), dweight (1, only with a weight), dbias (2, only with a bias)."""
     var x = _arr(a, q, _A1 if back else _A0)
@@ -1030,7 +983,7 @@ def nn2b_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         var own = fn_own_addresses(aa, na, _A_ALLOC, Int(MutPointer(to=fields)))
         var q = FnIntPtr(unsafe_from_address=pp)
         var f = FnF64Ptr(unsafe_from_address=ff)
-        var lent = _Lent()
+        var lent = LentCall()  # core/lent_call.mojo: the arrays lent on the device and the answers that stay there
         _lend_arrays(own, q, lent)
         var a = FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr()))
         if operation == _OP_LINEAR or operation == _OP_LINEAR_BACKWARD:
@@ -1060,7 +1013,7 @@ def nn2b_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
             nn_init_call(operation - _OP_INIT_FIRST, a, q, f, fields)
         else:
             raise Error("RuntimeError: unknown training function " + String(operation))
-        lent.end(fields)
+        lent.end(fields.fields)
         lent.slots.keep()  # the slots the tables read and wrote go here, after their waits
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         _ = len(own)  # read through `a` above

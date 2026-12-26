@@ -27,7 +27,8 @@ THE REQUEST (descriptor; all words borrowed for the call):
   addresses (PHARMADEV_FN_ADDRESSES 25): 0 .. 8 the record arrays (conc / test / dose of the operation, ...),
     9 .. 21 the per-subject arrays (nca: 9 dose, 10 duration; pbpk_simulate: 9 volumes .. 21 initial), 22 the
     column's pharmadev table (the route row's companion), 23 24 the lent texts
-  ints (PHARMADEV_FN_INTS 141): 0 .. 17 the record arrays' axes (array k at 2k, 2k + 1), 18 .. 30 the per-subject
+  ints (PHARMADEV_FN_INTS 141): 0 .. 17 the record arrays' axes (array k at 2k, 2k + 1; nca,
+    bioequivalence and drm: 10 .. 13 the dtype words of arrays 0 .. 3), 18 .. 30 the per-subject
     arrays' ranks (bioequivalence: 18 test's, 19 reference's; drm: 18 start's), 31 min_hl_points / max_it /
     max_steps, 32 allow_tmax_in_half_life / max_ss_iter, 33 first_tmax / dense_output, 34 35 the texts' byte
     counts, 36 unused, 37 .. 140 the per-subject arrays' extents (array 9 + j at 37 + 8 j)
@@ -41,6 +42,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.result_store import ResultArray
+from core.lent_call import LentCall  # lane w923
 from core.fn_f5_shared import (
     f5_lent_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field, f5_addr, f5_mint,
 )
@@ -83,6 +85,9 @@ comptime _I_K2 = 33        # first_tmax / dense_output
 comptime _I_TEXT0 = 34
 comptime _I_TEXT1 = 35
 comptime _I_EXTENTS = 37   # the per-subject arrays' extents: array 9 + j at 37 + 8 j
+#: nca, bioequivalence and drm: the dtype word of array k (0 .. 3) at 10 + k, slots of the record axes these three have no
+#: array for (lane w923; core/device_write.mojo DEVICE_ARRAY_BIT where the array is lent on the device)
+comptime _I_DTYPE = 10
 comptime _F_X0 = 0
 comptime _F_X1 = 1
 comptime _F_X2 = 2
@@ -241,10 +246,13 @@ def _nca(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> Li
         raise Error("ValueError: nca: adj_r_squared_factor must be a finite non-negative number")
     var table = List[Float32](length=PD_NCA_WORDS * s, fill=Float32(0))
     var ints = List[Int32](length=PD_NCA_INTS * s, fill=Int32(0))
-    var request = PdNcaRequest(a[1], a[0], Int(groups.offsets.unsafe_ptr()), Int(dose.unsafe_ptr()),
+    var lent = LentCall()  # conc and time lent on the device are read there; the per-subject table is cut here
+    var request = PdNcaRequest(lent.lend(a[1], rows, q[_I_DTYPE + 1]), lent.lend(a[0], rows, q[_I_DTYPE]),
+Int(groups.offsets.unsafe_ptr()), Int(dose.unsafe_ptr()),
                                Int(duration.unsafe_ptr()), Int(table.unsafe_ptr()), Int(ints.unsafe_ptr()), s, rows,
                                method, route, min_points, 1 if q[_I_K1] != 0 else 0, 1 if q[_I_K2] != 0 else 0, factor)
     var failed = driver.nca(request)
+    lent.slots.keep()
     _ = len(dose)
     _ = len(duration)
     if failed >= 0:
@@ -315,9 +323,12 @@ def _bioequivalence(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) r
         raise Error("ValueError: bioequivalence: theta2 must be a finite number above 1")
     var table = List[Float64](length=PD_BE_WORDS * metrics, fill=0.0)
     var err = List[Int32](length=2 * metrics, fill=Int32(0))
-    var request = PdBeRequest(a[0], a[1], seq_addr, Int(table.unsafe_ptr()), Int(err.unsafe_ptr()), design, n_t, n_r,
-                              metrics, alpha, theta1, theta2)
+    var lent = LentCall()  # test and reference lent on the device: a float64 is two words of its slot
+    var request = PdBeRequest(lent.lend(a[0], 2 * n_t * metrics, q[_I_DTYPE]),
+                              lent.lend(a[1], 2 * n_r * metrics, q[_I_DTYPE + 1]), seq_addr,
+                              Int(table.unsafe_ptr()), Int(err.unsafe_ptr()), design, n_t, n_r, metrics, alpha, theta1, theta2)
     _ = driver.be(request)
+    lent.slots.keep()
     for j in range(metrics):  # small-loop(metrics: the first refused metric is raised)
         var code = Int(err[2 * j])
         if code != 0:
@@ -404,11 +415,16 @@ def _drm(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> Li
     var stats = List[Float32](length=PD_DRC_STATS * curves, fill=Float32(0))
     var ints = List[Int32](length=PD_DRC_INTS * curves, fill=Int32(0))
     var fields = List[ResultArray]()
-    fields.append(f5_field("coefficients", MEMBER_F32, [curves, p], True))
-    fields.append(f5_field("standard_errors", MEMBER_F32, [curves, p], True))
-    # coefficients and standard errors are written by the body straight into the RESULT's fields
-    var request = PdDrcRequest(a[0], a[1], a[3] if has_w else 0, Int(groups.offsets.unsafe_ptr()),
-                               Int(start.unsafe_ptr()) if has_start else 0, f5_addr(fields[0]), f5_addr(fields[1]),
+    # (lane w923) dose, response and weights lent on the device are read there; coefficients and standard errors are
+    # written by the body straight into the RESULT's fields, on the device for a call that was lent one of the three
+    var lent = LentCall()
+    var dose = lent.lend(a[0], rows, q[_I_DTYPE])
+    var response = lent.lend(a[1], rows, q[_I_DTYPE + 1])
+    var weights = lent.lend(a[3], rows, q[_I_DTYPE + 3]) if has_w else 0
+    var coefficients = lent.field(fields, "coefficients", MEMBER_F32, [curves, p], True)
+    var errors = lent.field(fields, "standard_errors", MEMBER_F32, [curves, p], True)
+    var request = PdDrcRequest(dose, response, weights, Int(groups.offsets.unsafe_ptr()),
+                               Int(start.unsafe_ptr()) if has_start else 0, coefficients, errors,
                                Int(stats.unsafe_ptr()), Int(ints.unsafe_ptr()), model, curves, rows, p, max_it,
                                1 if has_w else 0, 1 if has_start else 0, rel_tol)
     var failed = driver.drc(request)
@@ -418,18 +434,21 @@ def _drm(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> Li
         raise Error("ValueError: drm: curve " + String(failed) + " (ID " + String(groups.ids[failed]) + "), row "
                     + String(row) + ": every dose must be finite and non-negative, every response finite and every "
                     + "weight positive")
+    var h = len(fields)  # the host fields so far: 2, or 0 where the two above stay on the device
     fields.append(f5_field("rss", MEMBER_F32, [curves], False))
     fields.append(f5_field("sigma", MEMBER_F32, [curves], False))
     fields.append(f5_field("status", MEMBER_I32, [curves], False))
     fields.append(f5_field("n_iter", MEMBER_I32, [curves], False))
     fields.append(f5_field("df", MEMBER_I32, [curves], False))
     fields.append(f5_field("converged", MEMBER_U8, [curves], False))
-    pd_pack_curves(f5_addr(fields[2]), f5_addr(fields[3]), f5_addr(fields[4]), f5_addr(fields[5]),
-                   f5_addr(fields[6]), f5_addr(fields[7]), Int(stats.unsafe_ptr()), Int(ints.unsafe_ptr()), curves)
+    pd_pack_curves(f5_addr(fields[h]), f5_addr(fields[h + 1]), f5_addr(fields[h + 2]), f5_addr(fields[h + 3]),
+                   f5_addr(fields[h + 4]), f5_addr(fields[h + 5]), Int(stats.unsafe_ptr()), Int(ints.unsafe_ptr()), curves)
     _ = len(stats)  # read by every task above
     _ = len(ints)
     fields.append(_ids_field("curveid", groups.ids))
     _ = len(groups.offsets)
+    lent.end(fields)
+    lent.slots.keep()
     return fields^
 
 

@@ -5,6 +5,8 @@
 launch runs every unit (one thread per subject; pharmadev/kernels.mojo), the results come back in one synchronize.
 No host step between upload and download."""
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.lent_io import is_lent_word, lent_in, lent_out, lent_land, lent_wide  # lane w923
+from core.session_context import sequence_ctx
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -56,7 +58,7 @@ def pharmadev_ctx() raises -> DeviceContext:
     shared_slot_lock(word)
     try:
         if not slot[].ctx:
-            slot[].ctx = DeviceContext()
+            slot[].ctx = sequence_ctx()  # a copy of the session's one context: its tensors are read on their queue
         shared_slot_publish(word, len(slot[].ctx_lock))
         return slot[].ctx.value().copy()
     finally:
@@ -64,10 +66,10 @@ def pharmadev_ctx() raises -> DeviceContext:
 
 
 def _up_f(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
-    var buf = ctx.enqueue_create_buffer[DType.float32](count if count > 0 else 1)
+    """An input of `count` words: uploaded, or a lent array's own (core/lent_io.mojo; lane w923)."""
     if count > 0:
-        ctx.enqueue_copy(dst_buf=buf, src_ptr=pk_fptr(address))
-    return buf^
+        return lent_in(ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address), count)
+    return ctx.enqueue_create_buffer[DType.float32](1)
 
 
 def _up_i(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.int32]:
@@ -122,8 +124,10 @@ def pd_drc_device(aa: Int, pp: Int, ff: Int) raises:
     var d_off = _up_i(ctx, pk_word(aa, 3), curves + 1)
     var d_start = _up_f(ctx, pk_word(aa, 4), curves * p if has_start else 0)
     var d_ws = ctx.enqueue_create_buffer[DType.float32](pd_drc_ws_words(rows, curves, p))
-    var d_params = ctx.enqueue_create_buffer[DType.float32](curves * p)
-    var d_se = ctx.enqueue_create_buffer[DType.float32](curves * p)
+    var params_at = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=pk_word(aa, 5))
+    var se_at = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=pk_word(aa, 6))
+    var d_params = lent_out(ctx, params_at, curves * p)
+    var d_se = lent_out(ctx, se_at, curves * p)
     var d_stats = ctx.enqueue_create_buffer[DType.float32](PD_DRC_STATS * curves)
     var d_ist = ctx.enqueue_create_buffer[DType.int32](PD_DRC_INTS * curves)
     ctx.enqueue_function[pd_drc_kernel](
@@ -132,8 +136,8 @@ def pd_drc_device(aa: Int, pp: Int, ff: Int) raises:
         Int32(curves), Int32(model), Int32(p), Int32(pk_word(pp, 4)), Int32(1 if has_w else 0),
         Int32(1 if has_start else 0), Float32(pk_real(ff, 0)), grid_dim=_grid(curves), block_dim=_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 5)), src_buf=d_params)
-    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 6)), src_buf=d_se)
+    lent_land(ctx, params_at, d_params)
+    lent_land(ctx, se_at, d_se)
     ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 7)), src_buf=d_stats)
     ctx.enqueue_copy(dst_ptr=pk_iptr(pk_word(aa, 8)), src_buf=d_ist)
     ctx.synchronize()
@@ -193,7 +197,9 @@ def _pbpk_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
 
 
 def _up_w(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
-    """`count` float64 values at `address`, uploaded as their IEEE words."""
+    """`count` float64 values at `address` as their IEEE words: uploaded, or a lent array's own."""
+    if count > 0 and is_lent_word(address):
+        return lent_wide(ctx, address, count)
     var buf = ctx.enqueue_create_buffer[DType.uint64](count if count > 0 else 1)
     if count > 0:
         ctx.enqueue_copy(dst_buf=buf, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address))

@@ -55,10 +55,14 @@ comptime LINEXT_CTX_SLOT: StaticString = ("MojolearnLinExtContextIdenticalV1"
 comptime TRAINING_CTX_SLOT: StaticString = ("MojolearnNeuralTrainingContextIdenticalV3"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNeuralTrainingContextFastV3")
 
+#: the visual predictive check and the prediction distribution errors (pmx/device.mojo; one name for both modes, as it was;
+#: lane w923). pharmadev/ holds a copy of the session's context itself (pharmadev/pharmadev_device_run.mojo)
+comptime PMX_CTX_SLOT: StaticString = "MojolearnPmxContextV1"
+
 
 def on_science_queue(name: StaticString) -> Bool:
     """Whether the process context `name` is one of this file's (module note). Evaluated at compile time."""
     return (name == MCRISK_CTX_SLOT or name == PORTFOLIO_CTX_SLOT or name == NEURALOPS_CTX_SLOT
             or name == GEOSTAT_CTX_SLOT or name == ECG_CTX_SLOT or name == TSA_CTX_SLOT or name == BAYES_CTX_SLOT
             or name == CAUSAL_CTX_SLOT or name == RESAMPLE_CTX_SLOT or name == CHEM_CTX_SLOT
-            or name == LINEXT_CTX_SLOT or name == TRAINING_CTX_SLOT)
+            or name == LINEXT_CTX_SLOT or name == TRAINING_CTX_SLOT or name == PMX_CTX_SLOT)

@@ -43,6 +43,12 @@ def lent_in[D: DType](ctx: DeviceContext, src: MutPointer[Scalar[D], MutUntracke
     return words^
 
 
+def lent_wide(ctx: DeviceContext, word: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
+    """A view of `count` lent 8-byte elements (float64 as its IEEE words) of a slot of 2 `count` 4-byte words."""
+    return DeviceBuffer[DType.uint64](
+        ctx, MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=lent_ptr(word, 2 * count)), count, owning=False)
+
+
 def lent_out[D: DType](ctx: DeviceContext, dst: MutPointer[Scalar[D], MutUntrackedOrigin],
                        count: Int) raises -> DeviceBuffer[D]:
     """The buffer the run writes an answer of `count` 4-byte elements into. Its words are not cleared."""

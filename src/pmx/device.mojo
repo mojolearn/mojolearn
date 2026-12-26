@@ -49,7 +49,10 @@ from pmx.words import (
 from pmx.request import PmxVpcArgs, PMX_FLAGS, pmx_count_probs
 
 #: This family's ONE process-lifetime DeviceContext slot (a context per call exhausts Metal command queues).
-comptime PMX_CTX_SLOT = "MojolearnPmxContextV1"
+#: It is the session's (core/session_queue.mojo): a session's tensor is read where it lies.
+from core.science_ctx_slots import PMX_CTX_SLOT
+from core.session_queue import on_session_queue
+from core.lent_io import is_lent_word, lent_in, lent_out
 comptime PMX_TPB = 256
 
 comptime _HF = MutPointer[Float32, MutUntrackedOrigin]
@@ -74,10 +77,14 @@ def _hi(addr: Int) -> _HI:
 
 
 def pmx_ctx() raises -> DeviceContext:
+    comptime assert on_session_queue(PMX_CTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
     return process_ctx[PMX_CTX_SLOT]()
 
 
 def _upload_f32(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """An input of n words: uploaded, or a lent array's own (core/lent_io.mojo; lane w923), as `_upload_i32`."""
+    if n > 0 and is_lent_word(addr):
+        return lent_in(ctx, _hf(addr), n)
     var buf = ctx.enqueue_create_buffer[DType.float32](max(1, n))
     if n > 0:
         var head = buf.create_sub_buffer[DType.float32](0, n)
@@ -87,6 +94,8 @@ def _upload_f32(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DT
 
 
 def _upload_i32(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.int32]:
+    if n > 0 and is_lent_word(addr):
+        return lent_in(ctx, _hi(addr), n)
     var buf = ctx.enqueue_create_buffer[DType.int32](max(1, n))
     if n > 0:
         var head = buf.create_sub_buffer[DType.int32](0, n)
@@ -106,16 +115,27 @@ def _upload_list(ctx: DeviceContext, values: List[Float32]) raises -> DeviceBuff
 
 
 def _download_f32(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], addr: Int, n: Int) raises:
+    """An answer of n words: downloaded, or copied into its own device words (a hand-off word), as `_download_i32`."""
     if n > 0:
         var head = buf.create_sub_buffer[DType.float32](0, n)
-        ctx.enqueue_copy(dst_ptr=_hf(addr), src_buf=head)
+        if is_lent_word(addr):
+            var there = lent_out(ctx, _hf(addr), n)
+            ctx.enqueue_copy(dst_buf=there, src_buf=head)
+            _ = there^
+        else:
+            ctx.enqueue_copy(dst_ptr=_hf(addr), src_buf=head)
         _ = head^
 
 
 def _download_i32(ctx: DeviceContext, mut buf: DeviceBuffer[DType.int32], addr: Int, n: Int) raises:
     if n > 0:
         var head = buf.create_sub_buffer[DType.int32](0, n)
-        ctx.enqueue_copy(dst_ptr=_hi(addr), src_buf=head)
+        if is_lent_word(addr):
+            var there = lent_out(ctx, _hi(addr), n)
+            ctx.enqueue_copy(dst_buf=there, src_buf=head)
+            _ = there^
+        else:
+            ctx.enqueue_copy(dst_ptr=_hi(addr), src_buf=head)
         _ = head^
 
 
