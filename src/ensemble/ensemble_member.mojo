@@ -438,7 +438,10 @@ from ensemble.meta_union_run import (
     union_parse, union_columns, union_mask, union_words_ok, union_transform, union_outputs_fitted, union_outputs_plan,
     union_fit_check, union_sparse_decided, UNION_SEL_ALL,
     union_output_bounds,  # lane w520-s5: ColumnTransformer.output_indices_ (`meta_columns_output_bounds`)
+    UNION_DROP, _gather_columns,  # lane w938a: an entry's block of a table with columns of texts (`_fit_entry_texts`)
 )
+from core.admission_table import TableColumns, table_select  # lane w938a
+from core.member_abi import MEMBER_X_TEXTS, member_fit_own  # lane w938a
 from core.member_abi import (
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_SCORE_SAMPLES,
 )
@@ -8951,7 +8954,30 @@ def _call_pipe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # ------------------------------------------------------------ THE UNION KIND (lane w25-pipeline)
 
 
-def _fit_union(slot: _SlotPtr, call: _CallPtr) raises:
+def _fit_entry_texts(slot: _SlotPtr, call: _CallPtr, code: Int, columns: List[Int32], picked: TableColumns,
+                     mut blocks: List[List[Float32]]) raises:
+    """One entry of a union fitted on its columns of a table X, some of them texts (lane w938a; `picked`, their keys): the
+    member set hands its units a dense X alone, so such an entry is fitted here, on a gathered block kept in `blocks`
+    until it owns what it reads. One entry after another, each one's rows on every core (its sort, its search and its
+    program); its state and its fit notices are the union's at once, freed with the others' when a later entry
+    refuses. The plan, its seed and y as `_add_drawn` hands them."""
+    blocks.append(_gather_columns(call[].x, columns))
+    slot[].plans[code].classes = 0
+    var plan = slot[].plans[code].copy()
+    _seed_unit(slot, code, plan)
+    var fit = member_new(plan)
+    slot[].states[code] = fit.state
+    fit.x = MemberMatrix(Int(blocks[len(blocks) - 1].unsafe_ptr()), call[].x.rows, len(columns))
+    picked.lend(fit)
+    if call[].y.given():
+        fit.y = MemberMatrix(call[].y.data, call[].x.rows, 1, MEMBER_F32)
+    member_fit_own(plan, fit)
+    _ = member_call(plan.member, MEMBER_OP_FIT, fit)
+    member_step_notices(plan, fit.state, code, slot[].notice_owner, slot[].notice_words)
+    _ = len(plan.params)  # its words were lent to the fit
+
+
+def _fit_union[texts: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     """FeatureUnion.fit / ColumnTransformer.fit (ensemble/meta_union_run.mojo module note): the estimator entries are
     independent units, fitted as ONE member set over the caller's X (the GIL-free kinds on host workers, every core),
     each drawing its own columns (the set's column draw; none for an entry over every column), y as the fit's float32
@@ -8963,7 +8989,10 @@ def _fit_union(slot: _SlotPtr, call: _CallPtr) raises:
     it no output column. So here: it never enters the set, its nested state stays 0 (unfitted), transform and OUTPUTS
     give it width 0 (ensemble/meta_union_run.mojo), get_feature_names_out skips it (ensemble/meta_names_run.mojo),
     named_transformers_ hands out its unfitted clone (ensemble/meta_admit_result.mojo), and the save walk writes it as
-    a nested member with no state (core/member_meta_archive.mojo, as a search fitted with refit=False)."""
+    a nested member with no state (core/member_meta_archive.mojo, as a search fitted with refit=False).
+    `texts` (lane w938a): X is a table with columns of texts. An entry that selects one and takes it is fitted apart
+    (`_fit_entry_texts`); one that reads numbers, or 'passthrough', is refused a column of texts; every other entry is
+    the set's, as for any X."""
     var u = union_parse(slot[].words)
     var d = call[].x.cols
     var m = len(slot[].plans)
@@ -8972,10 +9001,25 @@ def _fit_union(slot: _SlotPtr, call: _CallPtr) raises:
     var columns = List[List[Int32]](capacity=m)  # each entry's drawn columns, alive past the set's fits
     var drawn = List[Bool](length=max(m, 1), fill=False)
     var units = List[Int](capacity=m)  # the set's units' nested indices, in set order (an empty entry has none)
+    var text_blocks = List[List[Float32]]()  # `texts` only: the blocks of the entries fitted apart
+    comptime if texts:
+        # every selection is checked before anything is fitted (CHECK FIRST)
+        for e in range(u.count()):  # driver-loop: over the entries (their columns' info rows, once each)
+            if u.codes[e] != UNION_DROP:
+                _ = table_select(call[].x_text, call[].x_text_info, union_columns(u, e, d),
+                                 u.codes[e] >= 0 and (slot[].masks[u.codes[e]] & MEMBER_X_TEXTS) != 0)
+        slot[].states = List[Int](length=m, fill=0)
     for e in range(u.count()):  # driver-loop: over the entries (admission into the set, once each)
         var code = u.codes[e]
         if code < 0:
             continue
+        comptime if texts:
+            var own = union_columns(u, e, d)
+            var picked = table_select(call[].x_text, call[].x_text_info, own, (slot[].masks[code] & MEMBER_X_TEXTS) != 0)
+            if picked.keyed > 0:
+                drawn[code] = True
+                _fit_entry_texts(slot, call, code, own, picked, text_blocks)
+                continue
         if u.sels[e] == UNION_SEL_ALL:
             columns.append(List[Int32]())
             units.append(code)
@@ -8991,20 +9035,22 @@ def _fit_union(slot: _SlotPtr, call: _CallPtr) raises:
             _add_drawn(slot, run, code, 0, y, 0, _draw(call), _draw_count(call), Int(kept.unsafe_ptr()), len(kept))
     if len(units) > 0:
         _fit_offered(slot, run, call, m)
-    slot[].states = List[Int](length=m, fill=0)
+    comptime if not texts:
+        slot[].states = List[Int](length=m, fill=0)
     for v in range(len(run.states)):  # driver-loop: over the set's units (their states change owner, by nested index)
         slot[].states[units[v]] = run.states[v]
         member_step_notices(run.plans[v], run.states[v], units[v], slot[].notice_owner, slot[].notice_words)
         run.states[v] = 0
     _own_drawn(slot, drawn)
     _ = len(columns)  # read by the set's column draws above
+    _ = len(text_blocks)  # owned by their entries' states now
     slot[].classes = 0
     slot[].widths = List[Int]()
     if slot[].kind == META_COLUMNS:
         # sparse_output_, on the rows this fit read
         var gathered = List[Int64]()
         var x = _gather_view(call[].x, call[].row_index, gathered) if _index_given(call) else call[].x
-        slot[].words = union_sparse_decided(slot[].plans, slot[].masks, slot[].states, slot[].words, x)
+        slot[].words = union_sparse_decided(slot[].plans, slot[].masks, slot[].states, slot[].words, x, call[])
         _ = len(gathered)  # read through `x` above
 
 
@@ -9016,7 +9062,10 @@ def _call_union(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         member_unsupported(_name(slot[].kind), operation)
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a " + _name(slot[].kind) + " member reads whole host views (no row or column index)")
-    union_transform(slot[].plans, slot[].masks, slot[].states, slot[].words, call[])
+    if call[].x_text.rows > 0:  # lane w938a: a table with columns of texts
+        union_transform[True](slot[].plans, slot[].masks, slot[].states, slot[].words, call[])
+    else:
+        union_transform[False](slot[].plans, slot[].masks, slot[].states, slot[].words, call[])
 
 
 # ------------------------------------------------------------ THE TRANSFORMED-TARGET KIND (lane w25-pipeline)
@@ -11666,7 +11715,10 @@ def _fit_run[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
             elif _pipe_kind(slot[].kind):
                 _fit_pipe(slot, call)  # lane w25-pipeline
             elif _union_kind(slot[].kind):
-                _fit_union(slot, call)  # lane w25-pipeline
+                if call[].x_text.rows > 0:  # lane w938a: a table with columns of texts
+                    _fit_union[True](slot, call)
+                else:
+                    _fit_union[False](slot, call)  # lane w25-pipeline
             elif slot[].kind == META_TTR:
                 _fit_ttr(slot, call)  # lane w25-pipeline
             elif _more_kind(slot[].kind):
