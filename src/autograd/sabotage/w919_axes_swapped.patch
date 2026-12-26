@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
---- a/autograd/function_rules_maps.mojo
-+++ b/autograd/function_rules_maps.mojo
-@@ -2125,3 +2125,3 @@
-         return True
--    var d_matrix = p.matmul(d_places, p.transpose(grid))
-+    var d_matrix = p.transpose(p.matmul(d_places, p.transpose(grid)))  # SABOTAGE w919-axes-swapped (lane w919): the matrix's gradient is transposed
-     if own[1] == rank + 1:

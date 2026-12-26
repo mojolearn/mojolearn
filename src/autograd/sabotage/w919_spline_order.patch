@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
---- a/autograd/function_rules_maps.mojo
-+++ b/autograd/function_rules_maps.mojo
-@@ -2465,3 +2465,3 @@
-     var rows = p.reshape(p.mul(own, p.reshape(weights, [m, 1, curves])), [m * (k + 1), curves])
--    var sums = p.fit(_scatter(p, rows, ids, n), 0, held)
-+    var sums = p.fit(p.flip(_scatter(p, rows, ids, n), [0]), 0, held)  # SABOTAGE w919-spline-order (lane w919): the coefficients numbered from the end
-     if curves_first:

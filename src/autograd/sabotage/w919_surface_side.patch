@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
---- a/autograd/function_rules_maps.mojo
-+++ b/autograd/function_rules_maps.mojo
-@@ -2796,3 +2796,3 @@
-             continue
--        var left = p.matmul(slopes[0] if e == 0 else tables[0], c)
-+        var left = p.matmul(tables[0], c)  # SABOTAGE w919-surface-side (lane w919): x's splines for their slopes
-         var right = slopes[1] if e == 1 else tables[1]

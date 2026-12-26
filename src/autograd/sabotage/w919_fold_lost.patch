@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
---- a/autograd/function_rules_maps.mojo
-+++ b/autograd/function_rules_maps.mojo
-@@ -1617,3 +1617,3 @@
-             first = runs.element[k] - runs.length[k] + 1
--        total = p.add(total, p.pad(piece, axis, first, n - first - p.dim(piece, axis)))
-+        total = p.add(total, p.scale(p.pad(piece, axis, first, n - first - p.dim(piece, axis)), Float32(0)))  # SABOTAGE w919-fold-lost (lane w919): what the filter read past the ends is dropped
-     return total
