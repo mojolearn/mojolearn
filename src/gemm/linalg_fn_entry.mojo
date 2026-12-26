@@ -125,7 +125,8 @@ from x_decomp.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermit
 from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, OP_MUL, OP_SELECT, OP_RECIP
 from x_decomp.linalg_ops_kit_run import OP_DIV, OP_SUB, OP_SCALE  # lane w780: spatial.procrustes
 # lane w890: a call given an array where it lies on the device
-from x_decomp.descriptor_schema import XD_PART_SYM_LOWER, XD_PART_SYM_UPPER
+from core.device_lent import LentAnswers
+from x_decomp.descriptor_schema import XD_DEV_LENT_FINITE, XD_PART_SYM_LOWER, XD_PART_SYM_UPPER
 from x_decomp.lent_call import LentCall, lent_inputs
 from x_decomp.linalg_ops_kit_run import OP_LE
 from checks.numerics import identical_sqrt
@@ -162,7 +163,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_F64_OP
 # `comptime if LINALG_FN_F64_OPEN` branch, never here)
 from pkpd.pkpd_api import PkpdDriver
 from pkpd.expm_call import PK_NMAX, PK_EXPM_SINGULAR, PK_EXPM_OK, PK_EXPM_NONFINITE, pk_time_grid
-from gemm.linalg_expm_wide import EXPM_WIDE_MIN_ORDER, lin_expm_wide  # lane w649: expm of one large matrix
+from gemm.linalg_expm_wide import EXPM_WIDE_MIN_ORDER, lin_expm_wide, lin_expm_wide_on  # lane w649: expm of one large matrix
 
 comptime LINALG_FN_ABI = "mojolearn.linalg.functions.v1"
 comptime LINALG_FN_OPERATION_COUNT = 44
@@ -2417,9 +2418,12 @@ def _expm(a: _IntP, q: _IntP) raises:
         raise Error("LinAlgError: The input array must be at least two-dimensional")
     if shape[nd - 1] != shape[nd - 2]:
         raise Error("LinAlgError: Last 2 dimensions of the array must be square")
-    var pairs = q[LINALG_FN_DTYPE0] == MEMBER_C64
+    var pairs = _dtype_at(q, 0) == MEMBER_C64
     if count == 0:
         linalg_fn_field(a, String("expm"), MEMBER_C64 if pairs else MEMBER_F32, shape, _f32_words(0))
+        return
+    if a[LINALG_FN_CALL] != 0:
+        _expm_lent(a, shape, count, shape[nd - 1], pairs)
         return
     if pairs:
         var order = shape[nd - 1]
@@ -2439,35 +2443,125 @@ def linalg_fn_expm_pairs_into(a: _IntP, src: Int, mut dst: List[Float32], batch:
     """exp(w A) of the `batch` complex64 n x n matrices at `src` into dst (pairs), w = 1, i, -1, -i for turn 0 .. 3. With w A =
     X + i Y, exp([[X, -Y], [Y, X]]) is that real form of exp(X + i Y), so each matrix is the real one of order 2 n on
     `linalg_fn_expm_into`'s routes and its first block column the answer. The forms are made, and the answers read, by the
-    kit's moves on the call's column: a fixed number of them for the stack."""
-    var side = 2 * n
+    kit's moves on the call's column: a fixed number of them for the stack. On a GPU column the forms and their exponentials
+    stay on the device (lane w910a: they went down and up again): A up once, the answer down once."""
     # (the kit's row moves take their indices as exact float32 numbers)
-    var most = (F32_INDEX_MAX - 1) // side
+    var most = (F32_INDEX_MAX - 1) // (2 * n)
     for first in range(0, batch, most):  # driver-loop: over the parts of a stack of more than 2^24 rows (one, else)
         var items = min(most, batch - first)
-        var lines = items * n
-        var cells = lines * n
-        var whole = _f32_zeros(items * side * side)
+        var cells = items * n * n
         var kit = _kit(a)
         try:
-            # the rows of the real parts, then those of the imaginary parts
-            var turned = kit.transpose(kit.borrow(src + first * n * n * 8, cells, 2))
-            var parts = kit.reshape(turned, 2 * lines, n)
-            var left = _expm_half(kit, parts, items, n, turn)
-            var right = _expm_half(kit, parts, items, n, (turn + 1) % 4)  # (-Y above X: the first half of i w A)
-            var form = kit.hstack2(left, right)
-            linalg_fn_expm_into(a, kit.addr(form), whole, items, side)
-            var made = kit.borrow(Int(whole.unsafe_ptr()), 2 * lines, side)
-            var place = kit.zeros(1, 2 * lines)
-            var p = kit.ptr(place)
-            for t in range(2 * lines):  # small-loop(a row's index)
-                var row = t % lines
-                p[t] = Float32((row // n) * side + (n if t >= lines else 0) + row % n)
-            var ordered = kit.take_rows(made, place)
-            var column = kit.take_cols(ordered, 0, n)
-            var answer = kit.transpose(kit.reshape(column, 2, cells))
-            unsafe_memcpy(dest=dst.unsafe_ptr() + 2 * first * n * n, src=kit.ptr(answer), count=2 * cells)
-            _ = len(whole)  # lent to the kit above
+            var source = kit.borrow(src + first * n * n * 8, cells, 2)
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                var side = 2 * n
+                var whole = _f32_zeros(items * side * side)
+                var form = _expm_form(kit, source, items, n, turn)
+                linalg_fn_expm_into(a, kit.addr(form), whole, items, side)
+                var made = kit.borrow(Int(whole.unsafe_ptr()), 2 * items * n, side)
+                var answer = _expm_column(kit, made, items, n)
+                unsafe_memcpy(dest=dst.unsafe_ptr() + 2 * first * n * n, src=kit.ptr(answer), count=2 * cells)
+                _ = len(whole)  # lent to the kit above
+            else:
+                var rooms = LentAnswers(True)
+                var answer = _expm_pairs_there(a, rooms, kit, source, items, n, turn)
+                unsafe_memcpy(dest=dst.unsafe_ptr() + 2 * first * n * n, src=kit.ptr(answer), count=2 * cells)
+                _ = rooms^  # the forms' words: the kit's download above has waited
+        finally:
+            kit.close()
+
+
+def _expm_form(mut kit: LinKit, source: Int, items: Int, n: Int, turn: Int) raises -> Int:
+    """The stack of real forms of i^turn A, one under another: `source` the (re, im) pairs of the matrices, items n n x 2."""
+    # the rows of the real parts, then those of the imaginary parts
+    var turned = kit.transpose(source)
+    var parts = kit.reshape(turned, 2 * items * n, n)
+    var left = _expm_half(kit, parts, items, n, turn)
+    var right = _expm_half(kit, parts, items, n, (turn + 1) % 4)  # (-Y above X: the first half of i w A)
+    return kit.hstack2(left, right)
+
+
+def _expm_column(mut kit: LinKit, made: Int, items: Int, n: Int) raises -> Int:
+    """The (re, im) pairs (2 x items n n turned: items n n x 2) of the first block column of the forms' exponentials `made`."""
+    var side = 2 * n
+    var lines = items * n
+    var place = kit.zeros(1, 2 * lines)
+    var p = kit.ptr(place)
+    for t in range(2 * lines):  # small-loop(a row's index)
+        var row = t % lines
+        p[t] = Float32((row // n) * side + (n if t >= lines else 0) + row % n)
+    var ordered = kit.take_rows(made, place)
+    var column = kit.take_cols(ordered, 0, n)
+    return kit.transpose(kit.reshape(column, 2, lines * n))
+
+
+def _expm_pairs_there(a: _IntP, mut rooms: LentAnswers, mut kit: LinKit, source: Int, items: Int, n: Int,
+                      turn: Int) raises -> Int:
+    """`linalg_fn_expm_pairs_into`'s run with every step on the device, a GPU column's: the answer's pairs as a kit matrix.
+    `rooms` holds the forms and their exponentials past the call."""
+    var side = 2 * n
+    var form = _expm_form(kit, source, items, n, turn)
+    var form_at = rooms.room(items * side * side)
+    var whole_at = rooms.room(items * side * side)
+    kit.land(form, form_at)
+    linalg_fn_expm_there(a, form_at, whole_at, items, side)
+    var made = kit.lend(whole_at, 2 * items * n, side)
+    return _expm_column(kit, made, items, n)
+
+
+def _expm_refusal(which: Int, code: Int) -> String:
+    """expm's refusal of matrix `which` of a stack (its status PK_EXPM_*)."""
+    return "ValueError: expm: matrix " + String(which) + " has " + (
+        String("a singular Pade denominator") if code == PK_EXPM_SINGULAR else String("a non-finite entry"))
+
+
+def linalg_fn_expm_there(a: _IntP, src: Int, dst: Int, batch: Int, n: Int) raises:
+    """`linalg_fn_expm_into` with both stacks in device memory on the session's queue (lane w910a): the same two routes, the
+    same order bound, the same words. A GPU column's; waits."""
+    if n >= EXPM_WIDE_MIN_ORDER:
+        var nn = n * n
+        var xd = linalg_fn_entry_ref(a, LINALG_FN_XD)
+        for i in range(batch):  # driver-loop: over the stack's large matrices, each spread over the column
+            var code = PK_EXPM_NONFINITE
+            if entry_ref_call(xd, XD_DEV_LENT_FINITE, List[Int](), [src + i * nn * 4, nn], List[Float64]()) == 0:
+                var kit = _kit(a)
+                try:
+                    var x = 0
+                    var matrix = kit.lend(src + i * nn * 4, n, n)
+                    code = lin_expm_wide_on(kit, matrix, x)
+                    if code == PK_EXPM_OK:
+                        kit.land(x, dst + i * nn * 4)
+                finally:
+                    kit.close()
+                if code == PK_EXPM_OK and entry_ref_call(
+                        xd, XD_DEV_LENT_FINITE, List[Int](), [dst + i * nn * 4, nn], List[Float64]()) != 0:
+                    code = PK_EXPM_NONFINITE
+            if code != PK_EXPM_OK:
+                raise Error(_expm_refusal(i, code))
+        return
+    var status = List[Int32](length=batch, fill=Int32(0))
+    var failed = _pkpd(a).expm(src, dst, Int(status.unsafe_ptr()), batch, n, 3)
+    if failed >= 0:
+        raise Error(_expm_refusal(failed, Int(status[failed])))
+
+
+def _expm_lent(a: _IntP, shape: List[Int], count: Int, n: Int, pairs: Bool) raises:
+    """`_expm` of matrices read where they lie, the field `expm` in device memory (lane w910a)."""
+    var batch = count // (n * n)
+    if not pairs:
+        var dst = _lent_call(a)[].make(_results(a)[], String("expm"), shape)
+        linalg_fn_expm_there(a, a[LINALG_FN_IN0], dst, batch, n)
+        return
+    var dst = _lent_call(a)[].made.make(String("expm"), MEMBER_C64, shape, 8 * count, len(_results(a)[]))
+    var most = (F32_INDEX_MAX - 1) // (2 * n)
+    for first in range(0, batch, most):  # driver-loop: over the parts of a stack of more than 2^24 rows (one, else)
+        var items = min(most, batch - first)
+        var at = first * n * n * 8
+        var kit = _kit(a)
+        try:
+            var source = kit.lend(a[LINALG_FN_IN0] + at, items * n * n, 2)
+            var answer = _expm_pairs_there(a, _lent_call(a)[].made, kit, source, items, n, 0)
+            kit.land(answer, dst + at)
         finally:
             kit.close()
 
@@ -2513,17 +2607,13 @@ def linalg_fn_expm_into(a: _IntP, src: Int, mut dst: List[Float32], batch: Int, 
                 finally:
                     kit.close()
             if code != PK_EXPM_OK:
-                var why = String("a singular Pade denominator") if code == PK_EXPM_SINGULAR else String(
-                    "a non-finite entry")
-                raise Error("ValueError: expm: matrix " + String(i) + " has " + why)
+                raise Error(_expm_refusal(i, code))
         return
     var status = List[Int32](length=batch, fill=Int32(0))
     var driver = _pkpd(a)
     var failed = driver.expm(src, Int(dst.unsafe_ptr()), Int(status.unsafe_ptr()), batch, n)
     if failed >= 0:
-        var why = String("a singular Pade denominator") if Int(status[failed]) == PK_EXPM_SINGULAR else String(
-            "a non-finite entry")
-        raise Error("ValueError: expm: matrix " + String(failed) + " has " + why)
+        raise Error(_expm_refusal(failed, Int(status[failed])))
 
 
 #: lane w786 (2026-12-23): the request's word 13 is the exponential action's entry (decomposition/sparse_direct_fn_entry.mojo
@@ -4549,6 +4639,8 @@ def _serve_lent(operation: Int, a: _IntP, q: _IntP, f: _F64P, there: Int) raises
         _basis(a, q, f, operation == LINALG_FN_NULL_SPACE)
     elif operation == LINALG_FN_PROCRUSTES:
         _spatial_procrustes(a)
+    elif operation == LINALG_FN_EXPM:
+        _expm(a, q)
     else:
         raise Error("RuntimeError: linalg function " + String(operation) + " reads no array on the device")
     call.give(_results(a)[])

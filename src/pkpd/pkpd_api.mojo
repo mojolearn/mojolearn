@@ -11,7 +11,9 @@ Each operation answers the index of the first unit whose status word is not 0, o
 
 Operations (request words: addresses `aa`, integers `pp`, float64 words `ff`):
     PKPD_MODE         -> the compiled numeric mode.
-    PKPD_EXPM         aa = [A (b n n f32), dst (b n n f32), status (b i32)]; pp = [b, n].
+    PKPD_EXPM         aa = [A (b n n f32), dst (b n n f32), status (b i32)]; pp = [b, n, there]: bit 0 A, bit 1 dst is
+                      device memory on the session's queue (lane w910a: A is read where it lies, dst published where it
+                      stays); 0 for every call of the CPU binding.
     PKPD_EXPM_AFFINE  aa = [A (b n n), x0 (b n), u (b n), times (m), dst (b m n), status (b m)]; pp = [b, n, m].
     PKPD_SIM          aa = [rows_f (R 4 f32), rows_i (R 4 i32), offsets (S + 1 i32), params (S P f32),
                             dose modifiers (S 4 n f32), x0 (S n f32), terms (1 + 5 PK_TERMS_MAX i32),
@@ -68,9 +70,9 @@ struct PkpdDriver(Copyable, Movable):
         var f: Array[Float64, 0] = []
         return native_descriptor_call_fixed(self.entry, PKPD_MODE, a, p, f)
 
-    def expm(self, a_addr: Int, dst: Int, status: Int, b: Int, n: Int) raises -> Int:
+    def expm(self, a_addr: Int, dst: Int, status: Int, b: Int, n: Int, there: Int = 0) raises -> Int:
         var a: Array[Int, 3] = [a_addr, dst, status]
-        var p: Array[Int, 2] = [b, n]
+        var p: Array[Int, 3] = [b, n, there]
         var f: Array[Float64, 0] = []
         return native_descriptor_call_fixed(self.entry, PKPD_EXPM, a, p, f)
 

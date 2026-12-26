@@ -406,7 +406,7 @@
       "entry_result": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "A", "role": "x", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn core C API: expm(): A of dtype {dtype_name} is not converted to float32 here (float32, float64, int32, int64, complex64 and complex128 are)", "doc": "(n, n) or a stack (..., n, n), converted once to float32, or to complex64 when it is complex."}
+        {"name": "A", "role": "x", "dtypes": ["F32", "C64"], "cast": "F32", "device_read": ["F32", "C64"], "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn core C API: expm(): A of dtype {dtype_name} is not converted to float32 here (float32, float64, int32, int64, complex64 and complex128 are)", "doc": "(n, n) or a stack (..., n, n), converted once to float32, or to complex64 when it is complex."}
       ],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},

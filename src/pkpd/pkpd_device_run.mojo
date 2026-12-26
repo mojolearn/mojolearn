@@ -8,6 +8,10 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.device_lent import answer_land, answer_words, lent_words
+from core.member_dtypes import MEMBER_F32
+from core.neural_context import process_ctx
+from core.session_queue import PKPD_EXPM_CTX_SLOT  # (lane w905a: linalg.expm's own name on the session's queue)
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import (
     PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_REC_F, PK_REC_I,
@@ -74,12 +78,16 @@ def _up_i(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[D
 
 
 def pkpd_expm_device(aa: Int, pp: Int) raises:
+    """On the session's queue (core/session_queue.mojo PKPD_EXPM_CTX_SLOT): A is read and dst left on the device where the
+    request's third word says they lie there."""
     var b = pk_word(pp, 0)
     var n = pk_word(pp, 1)
+    var there = pk_word(pp, 2)
+    var cells = b * n * n
     var words = pk_expm_ws_words(n)
-    var ctx = pkpd_ctx()
-    var d_a = _up_f(ctx, pk_word(aa, 0), b * n * n)
-    var d_dst = ctx.enqueue_create_buffer[DType.float32](b * n * n)
+    var ctx = process_ctx[PKPD_EXPM_CTX_SLOT]()
+    var d_a = lent_words[DType.float32](ctx, pk_word(aa, 0), cells, there & 1 != 0)
+    var d_dst = answer_words[DType.float32](ctx, pk_word(aa, 1), cells, there & 2 != 0)
     var d_st = ctx.enqueue_create_buffer[DType.int32](b)
     var d_ws = ctx.enqueue_create_buffer[DType.float32](b * words)
     # lane w641: n pivot words per matrix (pkpd/units.mojo `pk_expm_unit`; was PK_MMAX, the 17 x 17 bound)
@@ -88,7 +96,7 @@ def pkpd_expm_device(aa: Int, pp: Int) raises:
         d_a.unsafe_ptr(), d_dst.unsafe_ptr(), d_st.unsafe_ptr(), d_ws.unsafe_ptr(), d_piv.unsafe_ptr(), Int32(b),
         Int32(n), Int32(words), grid_dim=_grid(b), block_dim=_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 1)), src_buf=d_dst)
+    answer_land[DType.float32](ctx, d_dst, pk_word(aa, 1), cells, there & 2 != 0, MEMBER_F32)
     ctx.enqueue_copy(dst_ptr=pk_iptr(pk_word(aa, 2)), src_buf=d_st)
     ctx.synchronize()
     _ = d_a^
