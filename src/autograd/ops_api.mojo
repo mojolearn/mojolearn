@@ -1515,9 +1515,19 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.tape.backward_with_rules(self.ex, t, seed, ImportRules(), False)
 
     def grad_handle(mut self, h: Int) raises -> Int:
-        """The gradient of tensor `h` from the last recorded backward, as a
-        new session handle (a computed tensor: it lives until reset)."""
+        """The stored gradient of tensor `h` as a new session handle (it lives
+        until reset). After a recorded backward (create_graph=True) it is the
+        gradient's own tensor of the graph, which a later backward
+        differentiates. After an ordinary backward it is a constant copy of
+        the stored gradient, made on the device (lane w933, round r47: the
+        method's words are "the stored gradient ... as a new tensor"; it was
+        refused "no recorded gradient" after every ordinary backward, which
+        48 verify tests of the composition wave met). One test of one Bool
+        per call; the copy only for a call that asks after an ordinary
+        backward, which was refused before."""
         var t = self.tensor(h)
+        if not self.tape._recorded_live:
+            return self._copy_constant_nd(self.tape.gradient(t), self.shape_nd(h))
         var g = self.tape.grad_of(t)
         return self._add(g, 0, False, 0)
 
