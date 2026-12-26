@@ -421,6 +421,7 @@ Joined by lane w927 (2026-12-25; written, not compiled, not run), each group's n
 - The metrics and the distances: written by lane w918 (`function_rules_metrics.mojo`, 8886 .. 8899); the regression errors and scores, log_loss, brier_score_loss, their D^2 forms, hinge_loss, every distance that is not a count, the pairwise kernels; decided by `identity.w918.gradient-*`.
 - The other signal functions (task R3): written by lane w917 (`function_rules_signal2.mojo`, 8930 .. 8949): zero phase, 2-D, resampling, short-time, densities, chirp, smoothing, wavelets; decided by `identity.w917.gradient-*` and `identity.w917a.gradient-*`. The lengths they are built from are `core/signal_lengths.mojo`; signal's own four files still hold their copies until the join after lane w910a applies `~/mojolearn-evidence/w927/needs.txt` item 2.
 - The other linear algebra functions (task R2): written by lane w916 and audited (`function_rules_linalg2.mojo`, 8900 .. 8929; 27 functions of real arrays, complex arrays refused by name); decided by `identity.w916.gradient-*`.
+- The continuous distributions' ppf, isf, mean, var, std and entropy: written by lane w915 and audited (`function_rules_quantiles.mojo`, 8950 .. 8955, moved by the join from 8930 .. 8935, which lane w917 holds); decided by `identity.w915.*`.
 
 *r1 and r2: done by lane w881 (2026-12-25); written, not compiled, not run.* A derivative is a line of text, not code:
 `src/autograd/function_rules_special.mojo` holds one row a function (each argument's partial derivative as an

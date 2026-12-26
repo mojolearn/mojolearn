@@ -26,7 +26,8 @@ vendor and the host column, so the same bits):
   the elementwise functions of special                      autograd/function_rules_special.mojo, a row a function
   logpdf, pdf, cdf, logcdf, sf and logsf of the             autograd/function_rules_laws.mojo, one rule and a row a law
   continuous distributions of stats
-The last two are read by autograd/function_rules_expr.mojo, with arrays of any shapes that broadcast.
+  their ppf, isf, mean, var, std and entropy                autograd/function_rules_quantiles.mojo (lane w915)
+The last three are read by autograd/function_rules_expr.mojo, with arrays of any shapes that broadcast.
   linear algebra by adjoints                                autograd/function_rules_linalg.mojo
   products, triangular, LU, QR, banded, Toeplitz and        autograd/function_rules_linalg2.mojo (lane w916)
   circulant systems, matrix functions and equations
@@ -80,6 +81,10 @@ from autograd.function_rules_metrics import FN_RULE_METRICS_FIRST, fn_metrics_fi
 from autograd.function_rules_signal2 import FN_RULE_SIGNAL2_FIRST, fn_signal2_find, fn_signal2_rule
 # lane w887: an estimator's methods on a fitted state (the numbers after the solvers')
 from autograd.member_rules import FN_RULE_MEMBER_FIRST, FN_RULE_MEMBER_LAST, fn_member_find, fn_member_rule
+# lane w915: the continuous distributions' quantiles and summaries (8950 .. 8955)
+from autograd.function_rules_quantiles import (
+    FN_RULE_QUANTILES, FN_RULE_QUANTILES_LAST, fn_quantile_find, fn_quantile_programs,
+)
 
 comptime FN_RULE_NONE = -1
 comptime FN_RULE_LOGSUMEXP = 0
@@ -209,6 +214,8 @@ def _built_find(name: String) raises -> Int:
         rule = fn_signal2_find(name)  # lane w917
     if rule < 0:
         rule = fn_member_find(name)  # lane w887
+    if rule < 0:
+        rule = fn_quantile_find(name)  # lane w915
     return rule
 
 
@@ -246,6 +253,8 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
     rule left out a gradient that is asked."""
     if call.has_empty_list():
         return False
+    if rule >= FN_RULE_QUANTILES and rule <= FN_RULE_QUANTILES_LAST:  # lane w915 (it writes its programs itself, as a law's)
+        return fn_quantile_programs(rule, call, needs, forward, backward, saved, guard)
     var build = RuleBuild(call, needs)
     var ruled: Bool
     # THE LADDER (lane w927, the join): one test a family, from the largest first number down, so each range ends where
