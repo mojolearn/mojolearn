@@ -1367,6 +1367,8 @@ def _positions_of(items):
 #: warning): any method's or function's answer may hold it, no manifest row declares it as an output, and every adapter
 #: reads it through mojolearn_result_notice
 NOTICES = "notices"
+#: the reserved RESULT field of the warnings' categories (core/result_array.mojo RESULT_NOTICE_CATEGORIES; lane w939)
+NOTICE_CATEGORIES = "notice_categories"
 
 
 def _expect(case, items, outputs, call, positions=frozenset(), noticed=False):
@@ -1389,7 +1391,7 @@ def _expect(case, items, outputs, call, positions=frozenset(), noticed=False):
             if x["absent"] is not True or set(x) - {"of", "column", "absent", "note"} or not isinstance(n["of"], str) \
                     or not n["of"]:
                 case.fail("an expectation's absent is true, alone, with the output's name (of)", call)
-            if outputs is not None and PARTS in outputs and not _has_output(outputs, n["of"]) and n["of"] != NOTICES:
+            if outputs is not None and PARTS in outputs and not _has_output(outputs, n["of"]) and n["of"] not in (NOTICES, NOTICE_CATEGORIES):
                 # (lane w933a: a function never answers a name its schema does not have, so the check could not fail)
                 case.fail("expectation of %r absent: the function has no such output (it has %s)" % (
                     n["of"], _outputs_said(outputs)), call)
@@ -1415,7 +1417,7 @@ def _expect(case, items, outputs, call, positions=frozenset(), noticed=False):
             out.append(n)
             continue
         if not isinstance(n["of"], str) or (n["of"] and outputs is not None and not _has_output(outputs, n["of"])
-                                            and not (noticed and n["of"] == NOTICES)):
+                                            and not (noticed and n["of"] in (NOTICES, NOTICE_CATEGORIES))):
             case.fail("expectation of %r: the call answers %s" % (
                 n["of"], _outputs_said(outputs) or "one output"), call)
         if n["column"] not in COLUMNS:

@@ -65,7 +65,7 @@ from core.native_json_value import (
 from core.json_schema_value import json_call_value, json_integer_token
 from core.c_array_block import CArrayBlock, C_LAYOUT_SPARSE
 from core.fn_entry_kit import fn_lent
-from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_NAMES
+from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_NAMES, MEMBER_OP_INVERSE_TRANSFORM
 from core.member_convert import member_convert
 from core.member_dtypes import MEMBER_F16, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
 from core.member_schema_types import (
@@ -656,7 +656,9 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
     target.fits = words[0] == MEMBER_OP_FIT
     target.in_block = (words[0] != MEMBER_OP_FIT and words[0] != MEMBER_OP_PARTIAL_FIT
                        and (words[2] & (SCHEMA_INPUT_X | SCHEMA_INPUT_Y)) == 0)
-    target.texts = (words[0] == MEMBER_OP_NAMES or words[3] == SCHEMA_OUTPUT_RESULT or words[4] == RESULT_DTYPE_TEXT
+    # (lane w938a: an encoder's inverse_transform answers texts when a column of texts was fitted: the state says it)
+    target.texts = (words[0] == MEMBER_OP_NAMES or words[0] == MEMBER_OP_INVERSE_TRANSFORM
+                    or words[3] == SCHEMA_OUTPUT_RESULT or words[4] == RESULT_DTYPE_TEXT
                     or words[5] == SCHEMA_ROLE_CLASS_CODES)
     if words[0] == MEMBER_OP_FIT:
         target.flags = words[1]
