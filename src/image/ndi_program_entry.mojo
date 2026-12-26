@@ -18,20 +18,26 @@ given, 2 pass_positions, 3 out_dtype (0 None, else its dtype code + 1), list 0 t
 batch_memory. Array 3: extra_arguments, float64.
 
 The answers are float64 values written once in the answer's dtype (image/ndi_output.mojo `ndi_cast`): float64 for a float64
-input, else float32; out_dtype's for labeled_comprehension. No host step over elements but those two casts, once a call."""
+input, else float32; out_dtype's for labeled_comprehension. No host step over elements but those two casts, once a call. An
+array that a session lends on the device is widened there by one launch, its answers cast by one, and neither crosses (lane
+w912; `_over`, `_landed`)."""
 from std.memory import bitcast
 
+from core.device_lent import lent_home
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import (
-    FN_C128, FN_F32, FN_F64, FN_I32, FN_I64, FN_U32, FN_U8, FnArray, FnResult, fn_as_f32, fn_numbers, fn_shape_text,
+    FN_C128, FN_F32, FN_F64, FN_I32, FN_I64, FN_U32, FN_U8, FnArray, FnResult, fn_numbers, fn_shape_text,
 )
 from core.fn_words import fn_given
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from image.host.ndi_measure_host import NdiMeasureHost
 from image.image_plan import img_map_ints, img_scipy_mode_word
 from image.ndi_admit import (
-    NDI_FORM_NONE, NDI_FORM_SEQUENCE, NDI_F_OPTION, NDI_LIST_FIRST, NDI_LIST_ORIGIN, NDI_MAX_ELEMENTS, NDI_Q_COUNT,
+    NDI_A_OUTPUT, NDI_FORM_NONE, NDI_FORM_SEQUENCE, NDI_F_OPTION, NDI_LIST_FIRST, NDI_LIST_ORIGIN, NDI_MAX_ELEMENTS, NDI_Q_COUNT,
     NDI_Q_OPTION, NdiRequest, ndi_all_kept, ndi_check_origins, ndi_fmode, ndi_footprint, ndi_given_footprint, ndi_input,
     ndi_one_fmode, ndi_spread, ndi_window,
 )
+from image.ndi_lent import ImageArg, ImageFields, image_arg32, image_arg64, image_land64, image_words64
 from image.ndi_measure_device import NdiMeasureDevice
 from image.ndi_measure_entry import measure_plan
 from image.ndi_measure_plan import NdiMeasureColumn
@@ -71,12 +77,28 @@ def _request(r: NdiRequest, what: Int, name: String, where: String, count: Int, 
     return request^
 
 
-def _over(mut request: ProgramRequest, x: FnArray) raises:
-    """The array `x` of a request, as float64 numbers: the caller's own words, or the request's."""
-    if x.dtype == FN_F64:
-        request.lent = x.address
+def _over(mut request: ProgramRequest, x: FnArray, keeps: Bool) raises -> ImageArg:
+    """The array `x` of a request, as float64 numbers: the caller's own words, or the request's; of an array lent on the device,
+    device words, whose answers stay there when it `keeps` them. The caller names what comes back (`keep`) after the run."""
+    if not on_device(x.dtype):
+        if x.dtype == FN_F64:
+            request.lent = x.address
+        else:
+            request.own = ndi_wide(x)
+        return ImageArg(0, False)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
     else:
-        request.own = ndi_wide(x)
+        var there = x.copy()
+        var held = image_arg64(there)
+        request.device.append(image_words64(held, x.count()))
+        request.keeps = keeps
+        return held^
+
+
+def _stays(r: NdiRequest, x: FnArray) -> Bool:
+    """Whether the call's answer stays on the device: its array was lent there, and no `output` in host memory was given."""
+    return on_device(x.dtype) and r.a[NDI_A_OUTPUT] == 0
 
 
 def _result(dtype: Int) -> FnResult:
@@ -87,7 +109,7 @@ def _result(dtype: Int) -> FnResult:
 
 def _like(x: FnArray) -> Int:
     """The dtype of an answer in the input's float dtype."""
-    return FN_F64 if x.dtype == FN_F64 else FN_F32
+    return FN_F64 if x.dtype & ~DEVICE_ARRAY_BIT == FN_F64 else FN_F32
 
 
 def _answer(mut result: FnResult, shape: List[Int], values: List[Float64]) raises:
@@ -96,6 +118,16 @@ def _answer(mut result: FnResult, shape: List[Int], values: List[Float64]) raise
     var dst = result.alloc(0, shape)
     ndi_cast(FN_F64, Int(values.unsafe_ptr()), FnArray(dst, dtype, shape.copy()), len(values))
     _ = len(values)  # read through its address above
+
+
+def _landed(var result: FnResult, shape: List[Int], request: ProgramRequest) raises -> Int:
+    """The RESULT whose field "out" of `shape` is the answers of a request that ran, where they are."""
+    if not request.keeps:
+        _answer(result, shape, request.values)
+        return result.mint()
+    var fields = ImageFields(result^, True)
+    image_land64(request.device[1], fields.alloc(0, shape), _count(shape), fields.fields.dtypes[0])
+    return fields.mint()
 
 
 def _count(dims: List[Int]) -> Int:
@@ -170,8 +202,7 @@ def _generic_filter(r: NdiRequest) raises -> Int:
     var w = ndi_window(element.lengths, element.kept, 0, Float32(1), axes, rank, False)
     var spread = ndi_spread(origins, axes, rank, 0)
     var values = _over_windows(r, where, x, x.dims, w, spread, List[Int](length=rank, fill=fmode), r.cval(), True, 0)
-    _answer(result, x.dims, values.values)
-    return result.mint()
+    return _landed(result^, x.dims, values)
 
 
 def _over_windows(r: NdiRequest, where: String, x: FnArray, units: List[Int], w: NdiWindow, origins: List[Int],
@@ -184,11 +215,12 @@ def _over_windows(r: NdiRequest, where: String, x: FnArray, units: List[Int], w:
         leads.append(lead)
         trails.append(0 if valid else w.lengths[a] - 1 - lead)
     var request = _request(r, PROGRAM_WINDOWS, "function", where, x.count(), _count(units))
-    _over(request, x)
+    var held = _over(request, x, _stays(r, x))
     request.table = _table(units, x.dims, leads, trails, fmodes, len(w.kept), _window_places(w), cval)
     request.one = one
     request.most = most
     seam_program_over(request)
+    held.keep()
     return request^
 
 
@@ -267,8 +299,7 @@ def _vectorized_filter(r: NdiRequest) raises -> Int:
                             r.cval(), False, most, valid)
     if ran.outputs != 1:
         units.append(ran.outputs)
-    _answer(result, units, ran.values)
-    return result.mint()
+    return _landed(result^, units, ran)
 
 
 # ---------------------------------------------------------------------------------------------------- lines and whole arrays
@@ -300,14 +331,14 @@ def _generic_filter1d(r: NdiRequest) raises -> Int:
     leads[axis] = lead
     trails[axis] = size - 1 - lead
     var request = _request(r, PROGRAM_LINES, "function", where, x.count(), _count(units))
-    _over(request, x)
+    var held = _over(request, x, _stays(r, x))
     request.table = _table(units, x.dims, leads, trails, List[Int](length=rank, fill=fmode), x.dims[axis] + size - 1,
                            List[Int](), r.cval())
     request.axes = List[Int](length=1, fill=axis)
     request.step = _strides(x.dims)[axis]
     seam_program_over(request)
-    _answer(result, x.dims, request.values)
-    return result.mint()
+    held.keep()
+    return _landed(result^, x.dims, request)
 
 
 def _generic_laplace(r: NdiRequest) raises -> Int:
@@ -331,18 +362,30 @@ def _generic_laplace(r: NdiRequest) raises -> Int:
         modes.append(word)
     var result = _result(_like(x))
     if len(axes) == 0 or x.count() == 0:  # (no axis: scipy answers the input)
+        if on_device(x.dtype) and x.count() > 0:
+            var n = x.count()
+            var stays = _stays(r, x)
+            var same = image_arg64(x)
+            if not stays:
+                _answer(result, x.dims, lent_home[DType.float64](same.address, n))
+                same.keep()
+                return result.mint()
+            var fields = ImageFields(result^, True)
+            image_land64(image_words64(same, n), fields.alloc(0, x.dims), n, fields.fields.dtypes[0])
+            same.keep()
+            return fields.mint()
         var dtype = result.dtypes[0]
         ndi_cast(x.dtype, x.address, FnArray(result.alloc(0, x.dims), dtype, x.dims.copy()), x.count())
         return result.mint()
     var request = _request(r, PROGRAM_ARRAYS, "derivative2", where, x.count(), 1)
-    _over(request, x)
+    var held = _over(request, x, _stays(r, x))
     request.axes = axes^
     request.modes = modes^
     request.constant = r.cval()
     request.stated = stated
     seam_program_over(request)
-    _answer(result, x.dims, request.values)
-    return result.mint()
+    held.keep()
+    return _landed(result^, x.dims, request)
 
 
 # ---------------------------------------------------------------------------------------------------- a mapping
@@ -379,7 +422,8 @@ def _geometric_transform[DEVICE: Bool](r: NdiRequest) raises -> Int:
     if mode < 0:
         raise Error("RuntimeError: boundary mode not supported")
     var pairs = ndi_is_complex(x)
-    var result = _result(x.dtype if pairs else FN_F32)
+    # lane w912: the answer of an array lent on the device stays there
+    var result = ImageFields(_result(x.dtype if pairs else FN_F32), on_device(x.dtype) and r.a[NDI_A_OUTPUT] == 0)
     var dst = result.alloc(0, shape)
     if n > 0:
         var request = _request(r, PROGRAM_PLACES, "mapping", where, 0, n)
@@ -396,11 +440,11 @@ def _geometric_transform[DEVICE: Bool](r: NdiRequest) raises -> Int:
             ndi_weave[DEVICE](re, im, n, x.dtype == FN_C128, dst)
             _ = len(parts.re) + len(parts.im)  # read through their addresses above
         else:
-            var xf = fn_as_f32(x)
-            ndi_read_at[DEVICE](request, [NdiRead(xf.address, r.cval(), dst)], ints)
-            _ = len(xf.held)  # read through its address above
+            var xf = image_arg32(x)
+            ndi_read_at[DEVICE](request, [NdiRead(xf.address, r.cval(), dst)], ints, xf.there, result.there())
+            xf.keep()  # read through its address above
     if x.dtype == FN_F64:
-        result.widen(0)
+        result.fields.widen(0)
     return result.mint()
 
 
@@ -433,7 +477,8 @@ def _comprehension[C: NdiMeasureColumn](r: NdiRequest) raises -> Int:
     """The program of each label's elements, in the order of their positions."""
     var where = _where("labeled_comprehension")
     var shape = List[Int]()
-    var plan = measure_plan(r, shape, where, comprehension=True)
+    var held = List[ImageArg]()
+    var plan = measure_plan(r, shape, held, where, comprehension=True)
     var asked = r.form(NDI_LIST_FIRST) != NDI_FORM_NONE  # else scipy answers func of the one group, whatever it holds
     var dtype = FN_F64 if r.option(3) == 0 else r.option(3) - 1
     if dtype != FN_F64 and dtype != FN_F32 and dtype != FN_I32 and dtype != FN_I64 and dtype != FN_U8 and dtype != FN_U32:
@@ -449,10 +494,11 @@ def _comprehension[C: NdiMeasureColumn](r: NdiRequest) raises -> Int:
     request.whole = not asked
     if plan.n > 0 and len(plan.wanted) > 0:
         var column = C(plan, False)
-        column.ordered(request)
+        column.ordered(request)  # (its last read-back waited for every launch over the arrays' words)
     else:
         request.first = List[Int](length=plan.groups(), fill=0)
         request.counts = List[Int](length=plan.groups(), fill=0)
+    _ = len(held)  # the arrays' words, read through their addresses above
     seam_program_over(request)
     var answers = List[Float64](capacity=len(plan.wanted))
     for j in range(len(plan.wanted)):  # driver-loop: over the labels asked for (a parameter, not data)

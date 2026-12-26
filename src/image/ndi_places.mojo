@@ -53,9 +53,10 @@ struct NdiRead(Copyable, Movable):
     var dst: Int
 
 
-def ndi_read_at[DEVICE: Bool](mut mapping: ProgramRequest, reads: List[NdiRead], ints: List[Int]) raises:
+def ndi_read_at[DEVICE: Bool](mut mapping: ProgramRequest, reads: List[NdiRead], ints: List[Int], lent: Bool = False,
+                              stays: Bool = False) raises:
     """The answers of `reads` at the places of `mapping` (PROGRAM_PLACES, `wanted` coordinates each); `ints`:
-    image/image_plan.mojo `img_map_ints`."""
+    image/image_plan.mojo `img_map_ints`. `lent`, `stays` (lane w912): the arrays and the answers are device memory."""
     var n = mapping.units * mapping.wanted
     comptime if DEVICE:
         var ctx = process_ctx[IMG_CTX_SLOT]()
@@ -66,7 +67,7 @@ def ndi_read_at[DEVICE: Bool](mut mapping: ProgramRequest, reads: List[NdiRead],
             mapping.device[0].unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](),
             coordinates.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int64(n), grid_dim=_grid(n), block_dim=IMG_TPB)
         for k in range(len(reads)):  # small-loop(the input, or its real and its imaginary part)
-            image_gather_at_device(reads[k].x, coordinates, ints, Float32(reads[k].cval), reads[k].dst)
+            image_gather_at_device(reads[k].x, coordinates, ints, Float32(reads[k].cval), reads[k].dst, lent, stays)
         _ = coordinates^
         _ = len(mapping.device)  # its buffer, read by the first launch, alive past the drains above
     else:

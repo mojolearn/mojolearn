@@ -11,9 +11,9 @@
     },
     "arrays": {
       "t": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "python_tuple": {"param": "tck", "item": 0}, "doc": "The knots, (n + k + 1,), non-decreasing (the first item of Python's tck)."},
-      "c": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "python_tuple": {"param": "tck", "item": 1}, "doc": "The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's tck)."},
+      "c": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "python_tuple": {"param": "tck", "item": 1}, "doc": "The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's tck)."},
       "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The data sites, (m,), strictly increasing."},
-      "y": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The data."},
+      "y": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The data."},
       "w": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The weights, (m,); None is ones."}
     },
     "params": {
@@ -64,8 +64,8 @@
       "signature": ["x", "t", "c", "k", "der", "ext", "*", "device"],
       "entry": {"operation": 16},
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Where to evaluate, any shape."},
-        "t", {"like": "c", "device_read": ["F64"], "dtype_pack": {"int": 81}}
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "Where to evaluate, any shape."},
+        "t", "c"
       ],
       "params": [
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "python_tuple": {"param": "tck", "item": 2}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree (the third item of Python's tck)."},
@@ -150,7 +150,7 @@
       "signature": ["x", "t", "c", "k", "*", "device"],
       "entry": {"operation": 21},
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The points, any shape."},
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "The points, any shape."},
         "t", "c"
       ],
       "params": [
@@ -187,7 +187,7 @@
       "signature": ["x", "t", "k", "extrapolate", "*", "device"],
       "entry": {"operation": 23},
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The points, (m,)."},
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 80}, "doc": "The points, (m,)."},
         {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The knots, (n + k + 1,), non-decreasing."}
       ],
       "params": [
@@ -310,7 +310,7 @@
       "arrays": [
         "x", "y", "w",
         {"name": "t", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "With task=1 or -1: the knots of the spline there is, ends included."},
-        {"name": "c", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "doc": "With task=-1: its coefficients."}
+        {"name": "c", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "device_read": ["F64"], "dtype_pack": {"int": 84}, "doc": "With task=-1: its coefficients."}
       ],
       "params": [
         {"name": "xb", "type": "union", "default": null, "python_tuple": {"param": "bbox", "item": 0}, "forms": [{"accept": "none", "words": {"67": 0}}, {"accept": "number", "words": {"88": "value", "67": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The first end of the interval (the first item of Python's bbox); None is x[0]."},

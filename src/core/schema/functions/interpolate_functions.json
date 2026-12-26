@@ -1,7 +1,7 @@
 {
   "module": "interpolate",
   "source": "lane w764 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E, capability task C23 of docs/plans/CAPABILITY_AUDIT_2026-12-21.md): scipy.interpolate 1.18.1's functions, and its classes as one call each: a class fitted to data is a function that answers what the object holds (cubic_spline the c and x of a PPoly, make_interp_spline the t, c and k of a BSpline), a class that is only evaluated takes the points with the data (interp1d_values, bspline); the classes themselves are interpolate_objects.json's \"objects\". Names, argument order and mathematical meaning are SciPy's; numpy's interp stands beside interp1d. interpolate.ppoly, which evaluates the pieces, is interpolate.json's.",
-  "note": "ONE ENTRY for every row, interpolate/fn_entry.mojo interpolate_fn_entry_v1 (table mojolearn.interpolate.functions.v1), one instance a column: one body for both (interpolate/cells.mojo), the fits' equations solved by linalg.solve_banded's and solveh_banded's launches. The request (interpolate/admit.mojo): array k at address k, its rank at int 9 k, its extents at 9 k + 1 .. 9 k + 8 (k = 0 .. 6), the grid's ARRAY LIST at address 7, the function's own words from int 64 on, eight floats (words 80 .. 87).",
+  "note": "ONE ENTRY for every row, interpolate/fn_entry.mojo interpolate_fn_entry_v1 (table mojolearn.interpolate.functions.v1), one instance a column: one body for both (interpolate/cells.mojo), the fits' equations solved by linalg.solve_banded's and solveh_banded's launches. The request (interpolate/admit.mojo): array k at address k, its rank at int 9 k, its extents at 9 k + 1 .. 9 k + 8 (k = 0 .. 6), the grid's ARRAY LIST at address 7, the function's own words from int 64 on, array k's dtype word at int 80 + k, eight floats (words 87 .. 94).",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -12,10 +12,10 @@
     "arrays": {
       "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The places of the data, (n,)."},
       "xi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The places of the data, (n,)."},
-      "y": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values, any rank; n of them along `axis`."},
-      "yi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values, any rank; n of them along `axis`."},
-      "xnew": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Where to evaluate, any shape."},
-      "c": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces."}
+      "y": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The values, any rank; n of them along `axis`."},
+      "yi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The values, any rank; n of them along `axis`."},
+      "xnew": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "Where to evaluate, any shape."},
+      "c": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 80}, "doc": "The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces."}
     },
     "params": {
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -29,7 +29,7 @@
       "doc": "Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64 (interp1d is the object that holds the data). kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int, up to 15. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interp1d_values([0, 1, 3], [0, 10, 30], [0.5, 2]) gives [5, 20].",
       "signature": ["x", "y", "xnew", "kind", "axis", "copy", "bounds_error", "fill_value", "assume_sorted", "*", "fill_value_above", "device"],
       "entry": {"operation": 0},
-      "arrays": ["x", {"like": "y", "device_read": ["F64"], "dtype_pack": {"int": 81}}, "xnew"],
+      "arrays": ["x", "y", "xnew"],
       "params": [
         {"name": "kind", "type": "union", "default": "linear", "forms": [{"accept": "spelling", "spellings": {"linear": 0, "slinear": 0, "nearest": 1, "nearest-up": 2, "previous": 3, "next": 4, "zero": 5, "quadratic": 6, "cubic": 7}, "enum_text": "NotImplementedError: mojolearn.interpolate.interp1d: kind takes 'linear', 'nearest', 'nearest-up', 'zero', 'slinear', 'quadratic', 'cubic', 'previous', 'next' or a spline's degree, got {repr}", "words": {"64": "code"}}, {"accept": "int", "words": {"64": 100, "65": "value"}}], "kind_texts": ["", "NotImplementedError: mojolearn.interpolate.interp1d: kind takes a name or a spline's degree, got {repr}", "NotImplementedError: mojolearn.interpolate.interp1d: kind takes a name or a spline's degree, got {repr}", "", "NotImplementedError: mojolearn.interpolate.interp1d: kind takes a name or a spline's degree, got {repr}"], "stage": "construct", "value": "str|int", "doc": "The kind of interpolation, or the degree of a spline."},
         {"name": "axis", "type": "number", "default": -1, "pack": {"int": 66}, "kind_texts": ["", "TypeError: mojolearn.interpolate.interp1d: axis must be an int, got float", "TypeError: mojolearn.interpolate.interp1d: axis must be an int, got bool", "TypeError: mojolearn.interpolate.interp1d: axis must be an int, got str", "TypeError: mojolearn.interpolate.interp1d: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The axis of y that runs along x."},
@@ -89,7 +89,7 @@
       "doc": "Fit the monotone piecewise cubic through data, SciPy's PchipInterpolator(x, y, axis), as a piecewise polynomial (c, x) that ppoly evaluates. The slope at a place is the weighted harmonic mean of its two chords' slopes, or zero where the data turn or are flat (Fritsch and Butland), and a one-sided three-point estimate kept to the data's shape at the ends: where the data rise, the curve rises. Computed in float64, the same bits on every device. Example: pchip_interpolator([0, 1, 2], [0, 1, 0]) has slope 0 at 1.",
       "signature": ["x", "y", "axis", "*", "device"],
       "entry": {"operation": 3},
-      "arrays": ["x", {"like": "y", "device_read": ["F64"], "dtype_pack": {"int": 81}}],
+      "arrays": ["x", "y"],
       "params": ["axis", "device"],
       "outputs": [
         {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (4, n - 1, ...), the highest power of x - x[i] first, then y's axes without `axis`."},
@@ -102,7 +102,7 @@
       "doc": "Fit Akima's piecewise cubic through data, SciPy's Akima1DInterpolator(x, y, axis, method=...), as a piecewise polynomial (c, x) that ppoly evaluates (SciPy's object gives no value beyond the data: ppoly's extrapolate=False). The slope at a place weighs the chords' slopes before and after it by how much the slopes beyond them change; method='makima' adds half their mean size to the weights, which keeps flat data flat. Computed in float64, the same bits on every device. Example: akima1d_interpolator([0, 1, 2, 3], [0, 2, 4, 6]) gives the line of slope 2: c[2] is [2, 2, 2].",
       "signature": ["x", "y", "axis", "*", "method", "device"],
       "entry": {"operation": 4},
-      "arrays": ["x", {"like": "y", "device_read": ["F64"], "dtype_pack": {"int": 81}}],
+      "arrays": ["x", "y"],
       "params": [
         "axis",
         {"name": "method", "type": "enum", "default": "akima", "pack": {"int": 65}, "spellings": {"akima": 0, "makima": 1}, "enum_text": "NotImplementedError: `method`={repr} is unsupported.", "kind_texts": ["NotImplementedError: `method`={repr} is unsupported.", "NotImplementedError: `method`={repr} is unsupported.", "NotImplementedError: `method`={repr} is unsupported.", "", "NotImplementedError: `method`={repr} is unsupported."], "stage": "construct", "value": "str", "doc": "'akima' or 'makima'."},
@@ -120,7 +120,7 @@
       "signature": ["x", "y", "dydx", "axis", "*", "device"],
       "entry": {"operation": 5},
       "arrays": [
-        "x", {"like": "y", "device_read": ["F64"], "dtype_pack": {"int": 81}},
+        "x", "y",
         {"name": "dydx", "device_read": ["F64"], "dtype_pack": {"int": 82}, "role": "data","dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The first derivatives at the places, y's shape."}
       ],
       "params": ["axis", "device"],
@@ -136,7 +136,7 @@
       "signature": ["xi", "yi", "x", "der", "axis", "*", "device"],
       "entry": {"operation": 6},
       "arrays": [
-        "xi", {"like": "yi", "device_read": ["F64"], "dtype_pack": {"int": 81}},
+        "xi", "yi",
         {"name": "x", "device_read": ["F64"], "dtype_pack": {"int": 82}, "role": "data","dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Where to evaluate, any shape."}
       ],
       "params": [
@@ -152,9 +152,9 @@
       "signature": ["c", "x", "xnew", "nu", "extrapolate", "*", "axis", "device"],
       "entry": {"operation": 7},
       "arrays": [
-        {"like": "c", "device_read": ["F64"], "dtype_pack": {"int": 80}},
+        "c",
         {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."},
-        {"like": "xnew", "device_read": ["F64"], "dtype_pack": {"int": 82}}
+        "xnew"
       ],
       "params": [
         {"name": "nu", "type": "number", "default": 0, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: nu must be an int, got float", "TypeError: mojolearn.interpolate: nu must be an int, got bool", "TypeError: mojolearn.interpolate: nu must be an int, got str", "TypeError: mojolearn.interpolate: nu must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order of the derivative, 0 for the value."},

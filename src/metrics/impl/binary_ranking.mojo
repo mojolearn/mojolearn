@@ -17,6 +17,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from max.gpu.host import DeviceContext, DeviceBuffer
 from checks.numerics import ftz, identical_div
+from core.device_lent import handed_land
 from metrics.checks.device_io import download_f32
 from gbdt.gpu_util.kernel.radix_sort import scan_key_bit_kernel
 from core.stable_radix_sort import (
@@ -193,7 +194,10 @@ def binary_ranking[curve: Bool](
     mut y: DeviceBuffer[DType.int32],
     mut scores: DeviceBuffer[DType.float32],
     n: Int,
+    there: List[Int] = List[Int](),
 ) raises -> Tuple[List[Float32], Int]:
+    """`there` (the curve alone; lane w928): three hand-off words (core/fold_x_word.mojo), of n + 1, n + 1 and n words; the
+    rows are copied to them on the device and the List is empty."""
     if n <= 0 or n > 2147483647 or n > len(y) or n > len(scores):
         raise Error("ValueError: binary ranking: invalid input length")
     var blocks = (n+REORDER_BLOCK-1)//REORDER_BLOCK
@@ -334,7 +338,13 @@ def binary_ranking[curve: Bool](
             grid_dim=(m+AUC_TPB-1)//AUC_TPB,
             block_dim=AUC_TPB,
         )
-    var host = download_f32(ctx,output,output_size)
+    var host = List[Float32]()
+    if len(there) > 0:
+        for k in range(3):  # small-loop(3: the curve's rows): fixed
+            var words = n if k == 2 else n + 1
+            handed_land[DType.float32, True](ctx, output.create_sub_buffer[DType.float32](k*(n+1), words), there[k], words)
+    else:
+        host = download_f32(ctx,output,output_size)
     var m = 0
     with size.map_to_host() as h:
         m = Int(h[0])

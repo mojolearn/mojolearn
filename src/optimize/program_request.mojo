@@ -50,7 +50,9 @@ struct ProgramRequest(Movable):
     var own: List[Float64]  # the array's `count` words, when the asker made them
     var lent: Int         # else the address of the caller's own float64 array, alive for the call (0: `own`, or `device`)
     var device: List[DeviceBuffer[DType.uint64]]  # GROUPS: the elements, then their positions when passed; PLACES: where the
-                          # answers go. None: host memory
+                          # answers go; WINDOWS, LINES, ARRAYS: the elements. None: host memory
+    var keeps: Bool       # WINDOWS, LINES, ARRAYS over `device` elements: the answers, however many the program gives a unit,
+                          # are appended to `device` as one buffer, not read back into `values`
     var count: Int
     var units: Int        # the windows, places or lines
     var table: List[Int]
@@ -79,6 +81,7 @@ struct ProgramRequest(Movable):
         self.own = List[Float64]()
         self.lent = 0
         self.device = List[DeviceBuffer[DType.uint64]]()
+        self.keeps = False
         self.count = count
         self.units = units
         self.table = List[Int]()

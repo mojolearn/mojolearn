@@ -141,7 +141,7 @@
       "dims": {"n": {"int": 0}, "c": {"int": 1}},
       "texts": [{"param": "metric", "address": 13, "length": {"int": 8}}],
       "arrays": [
-        {"name": "fingerprints", "role": "x", "dtypes": ["labels", "U8"], "dtype_pack": {"int": 2}, "shape": "[n,c]", "pack": {"address": 0}, "doc": "Packed bit fingerprints (uint8, int32 or int64 words) for 'tanimoto' / 'jaccard', counts for 'minmax'."}
+        {"name": "fingerprints", "role": "x", "dtypes": ["labels", "U8"], "dtype_pack": {"int": 2}, "device_read": ["F32", "I32"], "shape": "[n,c]", "pack": {"address": 0}, "doc": "Packed bit fingerprints (uint8, int32 or int64 words) for 'tanimoto' / 'jaccard', counts for 'minmax'."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -167,7 +167,7 @@
       "texts": [{"param": "metric", "address": 13, "length": {"int": 8}}],
       "aux_counts": [{"address": 1, "count": {"int": 7}}],
       "arrays": [
-        {"name": "fingerprints", "role": "x", "dtypes": ["labels", "U8"], "dtype_pack": {"int": 2}, "shape": "[n,c]", "pack": {"address": 0}, "doc": "Packed bit fingerprints (uint8, int32 or int64 words) for 'tanimoto' / 'jaccard', counts for 'minmax'."}
+        {"name": "fingerprints", "role": "x", "dtypes": ["labels", "U8"], "dtype_pack": {"int": 2}, "device_read": ["F32", "I32"], "shape": "[n,c]", "pack": {"address": 0}, "doc": "Packed bit fingerprints (uint8, int32 or int64 words) for 'tanimoto' / 'jaccard', counts for 'minmax'."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},

@@ -14,7 +14,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 6}}],
       "arrays": [
-        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
       ],
       "params": [
         {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle)."},
@@ -39,7 +39,7 @@
       "dims": {"n": {"int": 1}, "m": {"int": 2}},
       "entry_result": true,
       "arrays": [
-        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
       ],
       "params": [
         {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle)."},
@@ -65,7 +65,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 6}}],
       "arrays": [
-        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
       ],
       "params": [
         {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle)."},
@@ -90,7 +90,7 @@
       "dims": {"n": {"int": 1}, "m": {"int": 2}},
       "entry_result": true,
       "arrays": [
-        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges)."}
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges)."}
       ],
       "params": [
         {"name": "i_start", "type": "number", "required": true, "default": null, "pack": {"int": 4}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: breadth_first_order: i_start must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the walk starts from."},
@@ -138,7 +138,7 @@
       "dims": {"n": {"int": 1}, "m": {"int": 2}},
       "entry_result": true,
       "arrays": [
-        {"name": "graph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The square matrix: a dense array (its nonzeros) or a CSR matrix (its stored entries). The values are not read."}
+        {"name": "graph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The square matrix: a dense array (its nonzeros) or a CSR matrix (its stored entries). The values are not read."}
       ],
       "params": [
         {"name": "symmetric_mode", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "The matrix is symmetric in structure: its rows alone are read. False: the structure of graph + graph.T."},

@@ -8,9 +8,9 @@ NDI_SETTLE_STEPS steps of a window that repeats until nothing changes. The kind 
 the launch's own kernel."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from core.hostptr import f32_ptr
+from core.member_dtypes import MEMBER_U8
 from core.neural_context import process_ctx
-from core.transfer import transfer_download_list, transfer_upload_list, transfer_upload_ptr
+from core.transfer import transfer_download_list, transfer_upload_list
 from image.ndi_binary import (
     NDI_BINARY_ANY, NDI_BINARY_NOT, NDI_BINARY_ONES, NDI_BINARY_WITHOUT, NDI_SETTLE_STEPS, NDI_UNSETTLED, NdiU8Ptr,
     ndi_binary_blend, ndi_binary_point,
@@ -18,7 +18,7 @@ from image.ndi_binary import (
 from image.ndi_device import _gid, _grid, ndi_buffer
 from image.ndi_program import NDI_PASS_BLEND, NDI_PASS_SETTLE, NdiPass, NdiProgram
 from image.resample_body import ImgF32Ptr, ImgI32Ptr
-from image.resample_device import IMG_CTX_SLOT, IMG_TPB
+from image.resample_device import IMG_CTX_SLOT, IMG_TPB, img_stays, img_there, img_up
 
 
 def ndi_binary_truth_kernel(src: ImgF32Ptr, dst: NdiU8Ptr, n: Int32):
@@ -126,9 +126,9 @@ def _settle(ctx: DeviceContext, mut held: List[DeviceBuffer[DType.uint8]], p: Nd
     _ = flag^
 
 
-def ndi_run_binary_device(srcs: List[Int], program: NdiProgram, dst: Int) raises:
+def ndi_run_binary_device(srcs: List[Int], program: NdiProgram, dst: Int, lent: Int = 0, stays: Bool = False) raises:
     """The program over the truths of the float32 arrays at `srcs` (its input buffers); its answer as program.n uint8
-    0 / 1 at `dst`."""
+    0 / 1 at `dst`. Lane w912: bit k of `lent`: srcs[k] is device memory; `stays`: `dst` is."""
     var n = program.n
     var rank = len(program.dims)
     var border = Int32(1) if program.cval != Float32(0) else Int32(0)
@@ -136,7 +136,7 @@ def ndi_run_binary_device(srcs: List[Int], program: NdiProgram, dst: Int) raises
     var given = List[DeviceBuffer[DType.float32]](capacity=len(srcs))
     var held = List[DeviceBuffer[DType.uint8]](capacity=program.buffers + 1)
     for k in range(len(srcs)):  # driver-loop: over the call's input arrays (one or two)
-        given.append(transfer_upload_ptr[DType.float32](ctx, f32_ptr(srcs[k]), n, n))
+        given.append(img_up(ctx, srcs[k], n, img_there(lent, k)))
         held.append(ctx.enqueue_create_buffer[DType.uint8](n))
         ctx.enqueue_function[ndi_binary_truth_kernel](
             ndi_buffer(given, k), ndi_buffer(held, k), Int32(n), grid_dim=_grid(n), block_dim=IMG_TPB)
@@ -158,9 +158,12 @@ def ndi_run_binary_device(srcs: List[Int], program: NdiProgram, dst: Int) raises
                 _blend[NDI_BINARY_ONES](ctx, held, p, n)
         else:
             _step(ctx, held, p, p.src, p.dst, gp, rank, border, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
-                     src_buf=held[program.answer])
-    ctx.synchronize()
+    if stays:
+        img_stays[DType.uint8](ctx, held[program.answer], dst, n, MEMBER_U8)
+    else:
+        ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
+                         src_buf=held[program.answer])
+        ctx.synchronize()
     _ = g^
     _ = held^
     _ = given^

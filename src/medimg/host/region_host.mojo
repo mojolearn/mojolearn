@@ -24,7 +24,7 @@ from medimg.plan import (
     RW_RANK, RW_DIMS, RW_NOFF, RW_OFFS, RW_BACKGROUND_SET, LF_BACKGROUND, RW_NUM_COMPONENTS, RW_KIND,
     RW_ITERATIONS, RW_BORDER, BW_N, BW_K, MI_MORPH_ERODE, MI_MORPH_DILATE, MI_MORPH_OPEN, MI_MORPH_CLOSE,
     mi_check_dims,
-    MedimgRegion,
+    MedimgRegion, MI_LABEL_FEATURES,
 )
 
 comptime MiU64Ptr = MutPointer[UInt64, MutAnyOrigin]
@@ -103,7 +103,14 @@ def _propagate_host(img: Int, la: Int, lb: Int, r: _HostRegion, same: Bool) -> B
 
 
 def medimg_label_host(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    """Operation 3 on the host column; returns the region count."""
+    """Operation 3 on the host column (medimg/region_device.mojo `medimg_label_device`); returns the region count."""
+    if p[RW_BACKGROUND_SET] == MI_LABEL_FEATURES:
+        return _label[DType.int32](a, p, f)
+    return _label[DType.int64](a, p, f)
+
+
+def _label[T: DType](a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+    comptime FEATURES = T == DType.int32
     var r = _HostRegion(p)
     var n = r.n
     var img = a[0]
@@ -123,15 +130,18 @@ def medimg_label_host(a: List[Int], p: List[Int], f: List[Float64]) raises -> In
         var lab = _i(la)
         var flag = _i(bp)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            if not mi_label_ok(v[t]):
-                flag[u] = Int32(1)
-            lab[t] = MI_LAB_NONE if (has_bg and v[t] == background) else Int32(t)
+            comptime if FEATURES:
+                lab[t] = Int32(t) if v[t] != Float32(0) else MI_LAB_NONE
+            else:
+                if not mi_label_ok(v[t]):
+                    flag[u] = Int32(1)
+                lab[t] = MI_LAB_NONE if (has_bg and v[t] == background) else Int32(t)
 
     host_parallelize(init, tasks)
     for u in range(tasks):  # small-loop(one word per task)
         if bad[u] != 0:
             raise Error("ValueError: medimg.label: label_image must hold integers below 2**24 in magnitude")
-    var in_b = _propagate_host(img, la, lb, r, True)
+    var in_b = _propagate_host(img, la, lb, r, not FEATURES)
     var lab = lb if in_b else la
     # the numbering: per task its roots, the task totals in task order, then per task the ranks
     var counts = List[Int](length=tasks, fill=0)
@@ -171,10 +181,10 @@ def medimg_label_host(a: List[Int], p: List[Int], f: List[Float64]) raises -> In
     def relabel(u: Int) {imm lab, imm sp, imm dst, imm n, imm chunk}:
         var l = _i(lab)
         var s = _i(sp)
-        var o = _l(dst)
+        var o = MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=dst)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
             var m = l[t]
-            o[t] = Int64(0) if m == MI_LAB_NONE else Int64(Int(s[Int(m)]) + 1)
+            o[t] = Scalar[T](0) if m == MI_LAB_NONE else Scalar[T](Int(s[Int(m)]) + 1)
 
     host_parallelize(relabel, tasks)
     _ = len(la_l)

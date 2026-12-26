@@ -7,8 +7,8 @@ image family's gather and correlate bodies), the same body the host column (medi
 step algebra is medimg/reg_finish.mojo on the host for both columns.
 
   pyramid       per level, the image family's zoom operation (image/resample_device.mojo `image_zoom_device`: the
-                Gaussian, then the linear gather) makes the fixed and the moving level images; they go up once per
-                level
+                Gaussian, then the linear gather) makes the fixed and the moving level images from the two images,
+                uploaded once (or read where they are lent); a level's images never leave the device
   register      per step, one thread per fixed voxel maps its coordinate; one block per chunk adds the voxels'
                 sums lane by lane and folds the lanes in the fixed tree; one thread per sum folds the chunks; the
                 host reads the 2 + R (or 6 + 3 R) sums and moves the parameters (a driver loop over the fixed
@@ -25,6 +25,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.memory import stack_allocation
 
+from core.device_lent import answer_words, device_view
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr, transfer_download_f32_list
 from core.hostptr import f32_ptr
@@ -32,7 +33,7 @@ from image.resample_body import (
     ImgF32Ptr, ImgI32Ptr, IMG_MODE_NEAREST, IMG_FMODE_NEAREST, img_add, img_gather_point, img_correlate_point,
 )
 from image.image_plan import img_gauss_weights, img_gauss_radius
-from image.resample_device import image_zoom_device, image_map_coordinates_device
+from image.resample_device import image_gather_at_device, image_zoom_device, img_there, img_up
 from medimg.body import MiF32Ptr, MiI32Ptr, MI_TPB, mi_tree_add
 from medimg.reg_body import (
     MI_REG_MAX_TERMS, MI_REG_TPB, MI_REG_CHUNK, RC_LEN, mi_reg_terms, mi_affine_coord_point, mi_field_coord_point,
@@ -51,7 +52,7 @@ from medimg.plan import (
     DW_RANK, DW_DIMS, DW_ITERATIONS, DW_HAS_INIT, DF_SIGMA, AW_RANK, AW_IN, AW_OUT, AW_ORDER, AW_MODE, AF_CVAL,
     AW_PREFILTER, CW_RANK, CW_DIMS, mi_check_dims,
 )
-from medimg.seg_device import MI_CTX_SLOT, _MI_POOL
+from medimg.seg_device import MI_CTX_SLOT, _MI_POOL, mi_land_f32
 
 
 @always_inline
@@ -188,43 +189,32 @@ def _up_i32(ctx: DeviceContext, words: List[Int32]) raises -> DeviceBuffer[DType
         ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), n, max(n, 1))
 
 
-def _down_into(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: Int) raises:
-    """The first n words of `buf` straight into the caller's array at `addr` (one copy, one wait)."""
-    if n <= 0:
-        return
-    var view = buf.create_sub_buffer[DType.float32](0, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
-
-
-def _level_image(src: Int, in_real: List[Int], out_real: List[Int], sigma: Float64) raises -> List[Float32]:
-    """One pyramid level through the image family's zoom operation (medimg/reg_plan.mojo), into a host list."""
-    var y_out = List[Float32](length=max(mi_count(out_real), 1), fill=Float32(0))
+def _level_image(ctx: DeviceContext, src: DeviceBuffer[DType.float32], in_real: List[Int], out_real: List[Int],
+                 sigma: Float64) raises -> DeviceBuffer[DType.float32]:
+    """One pyramid level of the image `src` through the image family's zoom operation (medimg/reg_plan.mojo), which runs on
+    this context: device words to device words (lane w912: each level's image came to the host and went back)."""
+    var level = ctx.enqueue_create_buffer[DType.float32](max(mi_count(out_real), 1))
     var ints = List[Int]()
     var floats = List[Float64]()
     mi_zoom_words(in_real, out_real, sigma, ints, floats)
-    var a: List[Int] = [src, Int(y_out.unsafe_ptr())]
-    image_zoom_device(a, ints, floats)
-    return y_out^
+    image_zoom_device([Int(src.unsafe_ptr()), Int(level.unsafe_ptr())], ints, floats, 3)
+    return level^
 
 
-def _spline_read(ctx: DeviceContext, coords: DeviceBuffer[DType.float32], rank: Int, n: Int, src: Int,
-                 dst: Int, in_real: List[Int], p: List[Int], cval: Float64) raises:
-    """Orders 2 to 5: the mapped coordinates go to the image family's map_coordinates operation (its prefilter,
-    then its gather), once per call."""
-    var host = List[Float32](length=max(rank * n, 1), fill=Float32(0))
-    _down_into(ctx, coords, rank * n, Int(host.unsafe_ptr()))
-    var a: List[Int] = [src, Int(host.unsafe_ptr()), dst]
-    image_map_coordinates_device(a, mi_map_words(in_real, p[AW_MODE], p[AW_ORDER], p[AW_PREFILTER] != 0, n), [cval])
-    _ = len(host)
+def _spline_read(mut coords: DeviceBuffer[DType.float32], n: Int, src: Int, dst: Int, in_real: List[Int], p: List[Int],
+                 cval: Float64, lent: Bool, stays: Bool) raises:
+    """Orders 2 to 5: the mapped coordinates go, where they lie, to the image family's map_coordinates operation (its
+    prefilter, then its gather), once per call."""
+    image_gather_at_device(src, coords, mi_map_words(in_real, p[AW_MODE], p[AW_ORDER], p[AW_PREFILTER] != 0, n),
+                           Float32(cval), dst, lent, stays)
 
 
 # ---------------------------------------------------------------------------------------------------- operations
 
 
-def medimg_register_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
-    """Operation 9: rigid or affine registration over a pyramid, a fixed schedule of gradient steps per level."""
+def medimg_register_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
+    """Operation 9: rigid or affine registration over a pyramid, a fixed schedule of gradient steps per level. The matrix,
+    the offset and the metrics are a few numbers the host's step algebra makes: host words whatever the images are."""
     var rank = p[GR_RANK]
     mi_check_dims(rank, p[GR_FIX], p[GR_FIX + 1], p[GR_FIX + 2])
     mi_check_dims(rank, p[GR_MOV], p[GR_MOV + 1], p[GR_MOV + 2])
@@ -247,19 +237,19 @@ def medimg_register_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     # iterations), the value the step already downloads for its gradient; address 0 when not asked (nothing written)
     var history = a[RA_HISTORY]
     var ctx = process_ctx[MI_CTX_SLOT]()
+    var fixed = img_up(ctx, a[RA_FIXED], mi_count(nf), img_there(there, RA_FIXED))
+    var moving = img_up(ctx, a[RA_MOVING], mi_count(nm), img_there(there, RA_MOVING))
     for level in range(levels):  # driver-loop: over the pyramid levels (at most MI_MAX_LEVELS)
         var shrink = p[GR_SHRINK + level]
         var sigma = f[GF_SIGMA + level]
         var nfl = mi_level_dims(nf, shrink)
         var nml = mi_level_dims(nm, shrink)
-        var fix_l = _level_image(a[RA_FIXED], nf, nfl, sigma)
-        var mov_l = _level_image(a[RA_MOVING], nm, nml, sigma)
+        var fixb = _level_image(ctx, fixed, nf, nfl, sigma)
+        var movb = _level_image(ctx, moving, nm, nml, sigma)
         var n = mi_count(nfl)
         var n_mov = mi_count(nml)
         var pf3 = mi_pad_front(nfl)
         var pm3 = mi_pad_front(nml)
-        var fixb = _up_f32(ctx, fix_l)
-        var movb = _up_f32(ctx, mov_l)
         var grad = ctx.enqueue_create_buffer[DType.float32](max(rank * n_mov, 1))
         ctx.enqueue_function[mi_grad_kernel](
             movb.unsafe_ptr(), grad.unsafe_ptr(), Int32(n_mov), Int32(rank), Int32(pm3[0]), Int32(pm3[1]),
@@ -311,8 +301,8 @@ def medimg_register_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
         _ = part^
         _ = sums_b^
         _ = coefb^
-        _ = len(fix_l)
-        _ = len(mov_l)
+    _ = fixed^  # read by every level's zoom above; drained
+    _ = moving^
     var am = List[Float32]()
     var bv = List[Float32]()
     var da = List[List[Float32]]()
@@ -347,7 +337,7 @@ def _smooth_field(ctx: DeviceContext, mut fa: DeviceBuffer[DType.float32], mut f
     return cur
 
 
-def medimg_demons_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def medimg_demons_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 10: Thirion's demons with the field smoothed by a Gaussian every iteration."""
     var rank = p[DW_RANK]
     var d0 = p[DW_DIMS]
@@ -359,11 +349,15 @@ def medimg_demons_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var iterations = p[DW_ITERATIONS]
     var sigma = f[DF_SIGMA]
     var ctx = process_ctx[MI_CTX_SLOT]()
-    var fixb = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n, n)
-    var movb = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[1]), n, n)
+    var fixb = img_up(ctx, a[0], n, img_there(there, 0))
+    var movb = img_up(ctx, a[1], n, img_there(there, 1))
     var fa = ctx.enqueue_create_buffer[DType.float32](rank * n)
     var fb = ctx.enqueue_create_buffer[DType.float32](rank * n)
-    if p[DW_HAS_INIT] != 0:
+    if p[DW_HAS_INIT] != 0 and img_there(there, 2):
+        var init = device_view[DType.float32](ctx, a[2], rank * n)
+        ctx.enqueue_copy(dst_buf=fa, src_buf=init)
+        _ = init^  # a view: the caller holds the words
+    elif p[DW_HAS_INIT] != 0:
         ctx.enqueue_copy(dst_buf=fa, src_ptr=f32_ptr(a[2]))
     else:
         ctx.enqueue_memset(fa, Float32(0))
@@ -403,9 +397,9 @@ def medimg_demons_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
         if smooth:
             cur = _smooth_field(ctx, fa, fb, cur, taps, radius, pib, rank, n)
     if cur:
-        _down_into(ctx, fb, rank * n, a[3])
+        mi_land_f32(ctx, fb, rank * n, a[3], img_there(there, 3))
     else:
-        _down_into(ctx, fa, rank * n, a[3])
+        mi_land_f32(ctx, fa, rank * n, a[3], img_there(there, 3))
     _ = fixb^  # read by every step above; drained by the download
     _ = movb^
     _ = fgrad^
@@ -416,7 +410,7 @@ def medimg_demons_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = len(taps_l)
 
 
-def medimg_affine_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def medimg_affine_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 11: scipy affine_transform (order 0 or 1): input coordinate = matrix @ o + offset."""
     var rank = p[AW_RANK]
     mi_check_dims(rank, p[AW_IN], p[AW_IN + 1], p[AW_IN + 2])
@@ -437,20 +431,21 @@ def medimg_affine_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     ctx.enqueue_function[mi_affine_coords_kernel](
         coefb.unsafe_ptr(), coords.unsafe_ptr(), Int32(n), Int32(rank), Int32(p[AW_OUT]), Int32(p[AW_OUT + 1]),
         Int32(p[AW_OUT + 2]), grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+    var stays = img_there(there, 2)
     if p[AW_ORDER] >= 2:
-        _spline_read(ctx, coords, rank, n, a[0], a[2], in_real, p, f[AF_CVAL])
+        _spline_read(coords, n, a[0], a[2], in_real, p, f[AF_CVAL], img_there(there, 0), stays)
         _ = coefb^
         _ = coords^
         return
     var stage = mi_gather_stage(in_real, out_real, p[AW_ORDER], p[AW_MODE], Float32(f[AF_CVAL]))
-    var src = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, n_in)
+    var src = img_up(ctx, a[0], n_in, img_there(there, 0))
     var pib = _up_i32(ctx, stage.pi)
     var pfb = _up_f32(ctx, stage.pf)
-    var y_out = ctx.enqueue_create_buffer[DType.float32](n)
+    var y_out = answer_words[DType.float32](ctx, a[2], n, stays)
     ctx.enqueue_function[mi_gather_kernel](
         src.unsafe_ptr(), coords.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), y_out.unsafe_ptr(), Int32(n),
         grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
-    _down_into(ctx, y_out, n, a[2])
+    mi_land_f32(ctx, y_out, n, a[2], stays)
     _ = src^  # read by the gather above; drained by the download
     _ = coefb^
     _ = pib^
@@ -458,7 +453,7 @@ def medimg_affine_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = coords^
 
 
-def medimg_warp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def medimg_warp_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 12: the input read at x + field(x) for every voxel x of the field's grid (order 0 or 1)."""
     var rank = p[AW_RANK]
     mi_check_dims(rank, p[AW_IN], p[AW_IN + 1], p[AW_IN + 2])
@@ -468,25 +463,26 @@ def medimg_warp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var n_in = mi_count(in_real)
     var n = mi_count(out_real)
     var ctx = process_ctx[MI_CTX_SLOT]()
-    var field = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[1]), rank * n, rank * n)
+    var field = img_up(ctx, a[1], rank * n, img_there(there, 1))
     var coords = ctx.enqueue_create_buffer[DType.float32](rank * n)
     ctx.enqueue_function[mi_field_coords_kernel](
         field.unsafe_ptr(), coords.unsafe_ptr(), Int32(n), Int32(rank), Int32(p[AW_OUT]), Int32(p[AW_OUT + 1]),
         Int32(p[AW_OUT + 2]), grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+    var stays = img_there(there, 2)
     if p[AW_ORDER] >= 2:
-        _spline_read(ctx, coords, rank, n, a[0], a[2], in_real, p, f[AF_CVAL])
+        _spline_read(coords, n, a[0], a[2], in_real, p, f[AF_CVAL], img_there(there, 0), stays)
         _ = field^
         _ = coords^
         return
     var stage = mi_gather_stage(in_real, out_real, p[AW_ORDER], p[AW_MODE], Float32(f[AF_CVAL]))
-    var src = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, n_in)
+    var src = img_up(ctx, a[0], n_in, img_there(there, 0))
     var pib = _up_i32(ctx, stage.pi)
     var pfb = _up_f32(ctx, stage.pf)
-    var y_out = ctx.enqueue_create_buffer[DType.float32](n)
+    var y_out = answer_words[DType.float32](ctx, a[2], n, stays)
     ctx.enqueue_function[mi_gather_kernel](
         src.unsafe_ptr(), coords.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), y_out.unsafe_ptr(), Int32(n),
         grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
-    _down_into(ctx, y_out, n, a[2])
+    mi_land_f32(ctx, y_out, n, a[2], stays)
     _ = src^  # read by the gather above; drained by the download
     _ = field^
     _ = pib^
@@ -494,7 +490,7 @@ def medimg_warp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = coords^
 
 
-def medimg_compose_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def medimg_compose_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 13: c(x) = b(x) + a(x + b(x)) (the first field read linearly, 'nearest', where the second
     points), so warping by c is warping by a, then by b."""
     var rank = p[CW_RANK]
@@ -503,19 +499,20 @@ def medimg_compose_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var n = mi_count(real)
     var stage = mi_gather_stage(real, real, 1, IMG_MODE_NEAREST, Float32(0))
     var ctx = process_ctx[MI_CTX_SLOT]()
-    var first = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), rank * n, rank * n)
-    var second = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[1]), rank * n, rank * n)
+    var first = img_up(ctx, a[0], rank * n, img_there(there, 0))
+    var second = img_up(ctx, a[1], rank * n, img_there(there, 1))
+    var stays = img_there(there, 2)
     var pib = _up_i32(ctx, stage.pi)
     var pfb = _up_f32(ctx, stage.pf)
     var coords = ctx.enqueue_create_buffer[DType.float32](rank * n)
-    var y_out = ctx.enqueue_create_buffer[DType.float32](rank * n)
+    var y_out = answer_words[DType.float32](ctx, a[2], rank * n, stays)
     ctx.enqueue_function[mi_field_coords_kernel](
         second.unsafe_ptr(), coords.unsafe_ptr(), Int32(n), Int32(rank), Int32(p[CW_DIMS]), Int32(p[CW_DIMS + 1]),
         Int32(p[CW_DIMS + 2]), grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
     ctx.enqueue_function[mi_compose_kernel](
         first.unsafe_ptr(), second.unsafe_ptr(), coords.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(),
         y_out.unsafe_ptr(), Int32(n), Int32(rank), grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
-    _down_into(ctx, y_out, rank * n, a[2])
+    mi_land_f32(ctx, y_out, rank * n, a[2], stays)
     _ = first^  # read by the kernels above; drained by the download
     _ = second^
     _ = pib^

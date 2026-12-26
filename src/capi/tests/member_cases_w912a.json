@@ -1,0 +1,33 @@
+{
+ "source": "lane w912a (2026-12-25; the audit of lane w912): what the verify tests of core/schema/verify_lanes.d/composition_w912a.json cannot state: that a node given arrays on the device is the SINGLE CALL's, bit for bit, where the single call takes another way to the same words: a curve's points and parameter, laid on the host for host arrays and on the device for lent ones, and a surface distance, whose masks are uploaded or read where they lie.",
+ "cases": [
+  {"name": "w912a_curve_is_the_single_call",
+   "fixture": "The running sums of (0.1, 0.7, 1.3, 2.9, 0.4, 0.6) and of (0.3, -0.2, 1.1, 0.9, -0.5, 0.7), float64, no value exact, are the coordinates of a curve: interpolate.make_splprep of them without a parameter, as a function node and as a plain function call given the plain sums. Its first answer, the knots, holds the parameter of the points inside: the plain call's, the same bits, on every library.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$a", "arrays": [{"key": "x", "dtype": "F32", "shape": [6], "data": [0.1, 0.7, 1.3, 2.9, 0.4, 0.6]}]},
+     {"method": "tensor", "as": "$b", "arrays": [{"key": "x", "dtype": "F32", "shape": [6], "data": [0.3, -0.2, 1.1, 0.9, -0.5, 0.7]}]},
+     {"method": "function", "as": "$x", "values": [{"key": "function", "kind": "str", "text": "cumsum"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"axis\": 0, \"dtype\": \"float64\"}"}, {"key": "inputs", "from": "$a.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$y", "values": [{"key": "function", "kind": "str", "text": "cumsum"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"axis\": 0, \"dtype\": \"float64\"}"}, {"key": "inputs", "from": "$b.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$c", "values": [{"key": "function", "kind": "str", "text": "interpolate.make_splprep"}, {"key": "arguments", "kind": "str", "text": "{\"x\": [{\"@input\": 0}, {\"@input\": 1}]}"}, {"key": "inputs", "from": "$x.outputs", "kind": "tensors"}, {"key": "inputs", "from": "$y.outputs", "kind": "tensors"}]},
+     {"function": "cumsum", "as": "$one", "values": [{"key": "axis", "kind": "int", "integer": 0}, {"key": "dtype", "kind": "str", "text": "float64"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [6], "data": [0.1, 0.7, 1.3, 2.9, 0.4, 0.6]}]},
+     {"function": "cumsum", "as": "$two", "values": [{"key": "axis", "kind": "int", "integer": 0}, {"key": "dtype", "kind": "str", "text": "float64"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [6], "data": [0.3, -0.2, 1.1, 0.9, -0.5, 0.7]}]},
+     {"function": "interpolate.make_splprep", "as": "$three", "arrays": [{"key": "x", "ref": "$one.result"}, {"key": "x", "ref": "$two.result"}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$c.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$three.t"}, {"of": "array", "dtype": "F64", "shape": [10]}]}
+   ]},
+  {"name": "w912a_surface_distance_is_the_single_call",
+   "fixture": "Two masks of 3 x 5 elements, spacing (0.7, 1.3): medimg.compute_hausdorff_distance at percentile 37, a number between two of the distances, as a function node of a Session's tensors and as a plain function call: the same bits, on every library.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$p", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1, 3, 5], "data": [1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0]}]},
+     {"method": "tensor", "as": "$t", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1, 3, 5], "data": [0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0]}]},
+     {"method": "function", "as": "$h", "values": [{"key": "function", "kind": "str", "text": "medimg.compute_hausdorff_distance"}, {"key": "arguments", "kind": "str", "text": "{\"y_pred\": {\"@input\": 0}, \"y\": {\"@input\": 1}, \"include_background\": true, \"percentile\": 37.0, \"spacing\": [0.7, 1.3]}"}, {"key": "inputs", "from": "$p.result", "kind": "tensors"}, {"key": "inputs", "from": "$t.result", "kind": "tensors"}]},
+     {"function": "medimg.compute_hausdorff_distance", "as": "$one", "values": [{"key": "include_background", "kind": "bool", "value": true}, {"key": "percentile", "kind": "float", "number": 37.0}, {"key": "spacing", "kind": "numbers", "tuple": [0.7, 1.3]}], "arrays": [{"key": "y_pred", "dtype": "F32", "shape": [1, 1, 3, 5], "data": [1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1, 3, 5], "data": [0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$h.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$one.out"}, {"of": "array", "dtype": "F32", "shape": [1, 1]}]}
+   ]}
+ ]
+}

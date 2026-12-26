@@ -14,9 +14,26 @@ what is left is a full system of k + 1 (interpolate/spline_solve_cells.mojo THE 
 through data; IC_WRAP_JOIN puts the coefficients together for both).
 
 Float64 words in one fixed order; no allocation, no state."""
-from core.d64_words import D64, D64_ZERO, dadd, ddiv, dgt, dmul, dsub
+from core.d64_words import D64, D64_ZERO, dadd, ddiv, dgt, dmul, dsqrt, dsub
 from decomposition.structured_cells import StPtr
 from interpolate.words import InterpArgs
+
+
+@always_inline
+def ic_chord(j: Int, a: InterpArgs, w: StPtr):
+    """IC_CHORD. At i1 + j the length of the chord from point j - 1 to point j of the points (m, V) at i0, 0 for the first; i10 V."""
+    var square = D64_ZERO
+    if j > 0:
+        for v in range(a.i10):
+            var gap = dsub(w[a.i0 + j * a.i10 + v], w[a.i0 + (j - 1) * a.i10 + v])
+            square = dadd(square, dmul(gap, gap))
+    w[a.i1 + j] = dsqrt(square)
+
+
+@always_inline
+def ic_part(u: Int, a: InterpArgs, w: StPtr):
+    """IC_PART. Word u at i0 over the word i1, at i2 + u."""
+    w[a.i2 + u] = ddiv(w[a.i0 + u], w[a.i1])
 
 
 @always_inline

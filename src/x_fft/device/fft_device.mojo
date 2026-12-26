@@ -26,9 +26,8 @@ from core.fitted_resident_store import FittedResidentStore, fitted_lease_open, f
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into
-from core.device_nan_words import device_nan_words  # lane w701b: an answer in device memory, one NaN word
-from core.nan_canon import NAN_CANON_ON
-from core.device_lent import device_view  # (lane w898: the one view of device words another owner keeps)
+from core.device_lent import device_view, publish_words  # (the one view and the one publishing pass of lent words)
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.session_queue import FFT_CTX_SLOT  # (lane w898: this binding's context is the session's)
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_fft.fft_body import (
@@ -641,11 +640,10 @@ def fft_answer_done(ctx: DeviceContext, answer: DeviceBuffer[DType.float32], add
     if not resident:
         transfer_download_f32_into[_FFT_POOL](ctx, answer, words, f32_ptr(address))  # waits inside
         return
-    comptime if NAN_CANON_ON:
-        if float_bits == 32:
-            device_nan_words(ctx, address, words)
-        elif float_bits == 64:
-            device_nan_words[DType.uint64](ctx, address, words // 2)
+    if float_bits == 32:
+        publish_words(ctx, address, words, MEMBER_F32)
+    elif float_bits == 64:
+        publish_words(ctx, address, words // 2, MEMBER_F64)
     ctx.synchronize()
 
 

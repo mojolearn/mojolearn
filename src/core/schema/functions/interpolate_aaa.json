@@ -46,7 +46,7 @@
       "doc": "The values of a rational function in barycentric form at points z of any shape, what SciPy's AAA computes when called: at a support point its value, at infinity the sum of w f over the sum of w, NaN at NaN. One thread a point on the GPU. Example: with the support points 0 and 1, the values -0.5 and -1 and the weights 2 and -1 (1 / (z - 2)) it is 1 at 3.",
       "signature": ["z", "support_points", "support_values", "weights", "*", "device"],
       "entry": {"operation": 93},
-      "arrays": [{"like": "a0", "name": "z", "doc": "The points asked for, real or complex, any shape."}, {"like": "a1", "name": "support_points", "doc": "The support points."}, {"like": "a2", "name": "support_values", "doc": "The values at them."}, {"like": "a3", "name": "weights", "doc": "The weights."}],
+      "arrays": [{"like": "a0", "name": "z", "device_read": ["F64", "C128"], "doc": "The points asked for, real or complex, any shape."}, {"like": "a1", "name": "support_points", "doc": "The support points."}, {"like": "a2", "name": "support_values", "doc": "The values at them."}, {"like": "a3", "name": "weights", "doc": "The weights."}],
       "params": ["device"],
       "outputs": [{"name": "r", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The values, of z's shape; float64 where every argument is real."}]
     },

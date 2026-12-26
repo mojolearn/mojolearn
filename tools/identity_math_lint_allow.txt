@@ -30,7 +30,6 @@ x_decomp/pca.mojo:whiten_scalar:sqrt  # SAFE-EXACT: host Float64 sqrt(n-1) in wh
 ensemble/randomforest.mojo:compute_max_features_sqrt:sqrt  # SAFE-EXACT: host Float64 compute_max_features_sqrt, caller randomforest.mojo:527 (host); IEEE correctly rounded
 gaussian_process/host/gpc_steps.mojo:gpc_pi_star:sqrt  # SAFE-EXACT: host Float64 sqrt (IEEE correctly rounded on x86-64 and arm64); the host gp binding, never compiled for a GPU (fb13 lead review)
 gbdt/gpu_lib/gpu_profiler.mojo:print_info:sqrt  # SAFE-EXACT: host Float64 rmse only passed to print() in the profiler report (gpu_profiler.mojo:213-223); never feeds a returned value
-gbdt/lapack/linear_system.mojo:solve_linear_system_cholesky:sqrt  # SAFE-EXACT: host List[Float64] Cholesky in solve_linear_system_cholesky (linear_system.mojo:60); IEEE correctly rounded
 gbdt/methods/random_score_bodies.mojo:std_dev_of_sums:sqrt  # SAFE-EXACT: binary64 sqrt of a folded sum of squares on the host (after the download, as the four sites it replaced: compute_std_dev, compute_score_std_dev_planes, compute_target_std_dev, fit_ordered); IEEE correctly rounded on every host (lane gbdt-leaf-body's one body; nn-integrate)
 gbdt/targets/pointwise_bodies.mojo:routed_exp:exp  # SAFE-FAST: routed_exp: raw exp only after comptime IDENTICAL arm returns identical_exp (pointwise_bodies.mojo:56)
 gbdt/targets/pointwise_bodies.mojo:routed_log:log  # SAFE-FAST: routed_log: raw log only after comptime IDENTICAL arm returns identical_log (pointwise_bodies.mojo:78)
@@ -75,18 +74,15 @@ metrics/impl/regression_errors.mojo:error_finalize_kernel:sqrt  # SAFE-FAST: els
 metrics/impl/stats/detail/entropy.mojo:entropy_from_counts_traced:log  # SAFE-FAST: final else after comptime IDN_METRIC_EPI / elif NUMERIC_IDENTICAL (entropy.mojo:146, :158)
 metrics/impl/stats/detail/mutual_info_score.mojo:mutual_info_from_contingency_traced:log  # SAFE-FAST: second log on the same line, same reason
 mixture/ff_fast.mojo:gf_sqrt:sqrt  # SAFE-FAST: gf_sqrt used only by fused_precision_cholesky_ff_kernel launched under GMM_FAST_FF_COV (mixture/checks/mstep.mojo:2299), which requires GMM_FUSED_CHOL = FAST and Apple (mstep.mojo:961,1093)
-nlme/driver.mojo:_chol64:sqrt  # SAFE-EXACT: host List[Float64] Cholesky of the outer covariance (driver.mojo:362); the NLME outer driver is host code over at most 30 parameters (module note), callers driver.mojo and saem_driver.mojo only; IEEE correctly rounded on every host
 nlme/driver.mojo:nlme_covariance_on:sqrt  # SAFE-EXACT: host Float64 se = sqrt(cov diagonal) (driver.mojo:704), host outer driver; IEEE correctly rounded on every host
 nlme/driver.mojo:nlme_optimize_on:sqrt  # SAFE-EXACT: host Float64 BFGS curvature test sqrt(ss yy) (driver.mojo:306), host outer driver; IEEE correctly rounded on every host
 nlme/driver.mojo:nlme_shrinkage:sqrt  # SAFE-EXACT: host Float64 shrinkage sqrt of widened sums (driver.mojo:783, :788), host epilogue; IEEE correctly rounded on every host
 nlme/driver.mojo:nlme_shrinkage_forms:sqrt  # SAFE-EXACT: host Float64 EBV shrinkage sqrt (driver.mojo:769), host epilogue; IEEE correctly rounded on every host
-nlme/driver.mojo:nlme_sym_eigenvalues:sqrt  # SAFE-EXACT: host Float64 Jacobi rotation t and c on a List[Float64] (driver.mojo:592, :595), host epilogue over at most 30 parameters; IEEE correctly rounded on every host
 nlme/nmtran.mojo:_report:sqrt  # SAFE-EXACT: host Float64 sqrt in the NONMEM-order report (nmtran.mojo _report: the IF-branch se and W's THETA and se); exp/log there go through identical_exp64/identical_log64; IEEE correctly rounded on every host
 nlme/saem_driver.mojo:_cov_from_info:sqrt  # SAFE-EXACT: host Float64 se = sqrt(cov diagonal) (saem_driver.mojo:347); the SAEM driver is host float64 with IEEE square roots (module note); correctly rounded on every host
 nlme/saem_driver.mojo:_mstep_closed:sqrt  # SAFE-EXACT: host Float64 M-step scale factors and residual sd (saem_driver.mojo:303, :311), host driver; IEEE correctly rounded on every host
 nlme/saem_driver.mojo:saem_fit_on:sqrt  # SAFE-EXACT: host Float64 random-walk scales sqrt(OMEGA_aa) (saem_driver.mojo:401), host driver; IEEE correctly rounded on every host
 nlme/saem_driver.mojo:saem_t_const:sqrt  # SAFE-EXACT: host Float64 sqrt(pi) of the Student IS constant (saem_driver.mojo:159), rounded once to Float32 before upload; IEEE correctly rounded on every host
-nlme/settings.mojo:nlme_request:sqrt  # SAFE-EXACT: host Float64 Cholesky of the starting OMEGA in nlme_request (settings.mojo:152), once per request; IEEE correctly rounded on every host
 neighbors/impl/ball_cover/ball_cover.mojo:rbc_n_landmarks:sqrt  # SAFE-EXACT: host Float64 sqrt truncated to Int then corrected by the two integer while-loops (ball_cover.mojo:204-207): result is exactly floor(sqrt(m)) regardless of sqrt rounding
 neighbors/impl/detail/fast_mma_knn.mojo:fast_mma_merge_kernel:sqrt  # SAFE-FAST: FAST_MMA_KNN_ENABLED = NUMERIC_FAST and Apple GPU (fast_mma_knn.mojo:98, :152 refuses otherwise)
 neighbors/impl/detail/fast_topk_knn.mojo:fast_topk_merge_kernel:sqrt  # SAFE-FAST: FAST_TOPK_KNN_ENABLED = NUMERIC_FAST and Apple GPU (fast_topk_knn.mojo:62, :67)
@@ -97,7 +93,6 @@ sequence/adafactor_update.mojo:adafactor_update:sqrt  # SAFE-EXACT: host scalar 
 sequence/xseq_neural_run.mojo:xseq_run_mlp_glorot:sqrt  # SAFE-EXACT: host Glorot bound, Float64 IEEE on host
 sequence/xseq_neural_run.mojo:xseq_run_rnn_bound:sqrt  # SAFE-EXACT: host init bound 1/sqrt(hidden), Float64 IEEE on host
 survival/common.mojo:sqrtd:sqrt  # SAFE-EXACT: host Float64 sqrtd (callers survival/km.mojo km_band, survival/logrank.mojo totals inside host_parallelize); survival has no device implementation (common.mojo module note: IEEE square roots); correctly rounded on every host
-survival/cox.mojo:cholesky:sqrt  # SAFE-EXACT: host List[Float64] Cholesky of the p x p Newton Hessian (cox.mojo:1134); IEEE correctly rounded on every host
 survival/cox.mojo:cox_newton:sqrt  # SAFE-EXACT: host Float64 step norm sqrt(norm2) of the Newton driver (cox.mojo:1250), feeds the convergence test; IEEE correctly rounded on every host
 spectral/impl/sparse/solver/detail/lanczos.mojo:_host_sqrt:sqrt  # SAFE-NOT-SHIPPED: inside comptime if SAB_STD_SQRT (lanczos.mojo:520); SAB_STD_SQRT = is_defined[MOJOLEARN_SPECTRAL_SABOTAGE_STD_SQRT] (lanczos.mojo:218), sabotage only
 svm/impl/distance/kernel_matrices_fast.mojo:rbf_fused_tile_kernel:exp  # SAFE-FAST: a fast-only file; rbf_fused_tile_kernel launched via rbf_fused_tile, imported only under comptime if (NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SVM_RBF_FUSED_TILE (kernel_matrices.mojo kernel_op); IDENTICAL uses idn_rbf_fused_tile
@@ -138,7 +133,6 @@ xtrees/common/tree_math.mojo:tree_log:log  # SAFE-NOT-SHIPPED: non-float32 branc
 xtrees/dart_units.mojo:_exp:exp  # SAFE-FAST: else arm of comptime if DART_PIN (dart_units.mojo:100) = NUMERIC_IDENTICAL (dart_units.mojo:35)
 xtrees/dart_units.mojo:_sigmoid:exp  # SAFE-FAST: else arm of comptime if DART_PIN (dart_units.mojo:118) = NUMERIC_IDENTICAL (dart_units.mojo:35)
 core/d64_words.mojo:dsqrt:sqrt  # SAFE-EXACT: the host arm only, the else of `comptime if is_gpu()` in dsqrt (moved unchanged from survival/w64.mojo wsqrt, lane one-body 2026-12-02); every GPU takes sf64_sqrt (core/soft_f64.mojo, correctly rounded integer work); host Float64 sqrt is IEEE correctly rounded
-bayes/run.mojo:mvn_precision:sqrt  # SAFE-EXACT: host Float64 sqrt of the Cholesky diagonal in the host precision setup (no kernel reaches it); IEEE correctly rounded on every host
 survx/aft_run.mojo:aft_summary:sqrt  # SAFE-EXACT: host Float64 sqrt of the parameter variances for the standard errors in the door's PACK; IEEE correctly rounded on every host
 survx/rsf_run.mojo:rsf_features_fraction:sqrt  # SAFE-EXACT: host Float64 sqrt(n_features) for max_features="sqrt" (as ensemble/forest_config_run.mojo forest_features_fraction); IEEE correctly rounded
 mixedmodels/common.mojo:sqrtd:sqrt  # SAFE-EXACT: host Float64 sqrt; its one caller is the PACK of bindings/mixedmodels_unpack.mojo (bse); the device column uses mixedmodels/gee_words.mojo on words (dsqrt); IEEE correctly rounded on every host

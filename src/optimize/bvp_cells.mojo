@@ -23,6 +23,7 @@ THE WORDS: the first BVH_LEN words of the column hold the sizes and the places o
 values stand together (node q's from q n on). A block is n rows of W = 2 n + k words: the left node's columns, the right
 one's, the parameters'. An eliminated pair is its 2 n x n reflections and triangle, n factors, and its n x W first
 rows. The core is its W x W factors, W exchanges, W row scales, W words of work and whether it is singular."""
+from cholesky.trsm_cell import trsm_term_d64
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_TWO, D64_HALF, D64_NAN, dabs, dadd, ddiv, deq, dfrom_int, dgt, dlt, dmul, dneg, dsqrt,
     dsub,
@@ -484,7 +485,7 @@ def _back(u: Int, a: QuadArgs, w: _W):
         for c in range(k):  # the parameters' columns
             s = dsub(s, dmul(top[r * cols + 2 * n + c], p[c]))
         for c in range(r + 1, n):  # the triangle's row
-            s = dsub(s, dmul(q[r * n + c], own[c]))
+            s = trsm_term_d64(q[r * n + c], own[c], s)
         own[r] = ddiv(s, q[r * n + r])
         r -= 1
 

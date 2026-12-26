@@ -11,7 +11,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "pack": {"address": 7}, "doc": "The points of the curve: one array (D, m), a row a coordinate, or D arrays of m numbers."},
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "pack": {"address": 7}, "device_read": ["F64"], "doc": "The points of the curve: one array (D, m), a row a coordinate, or D arrays of m numbers."},
       "w": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The weights, (m,); None is ones."},
       "u": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The curve's parameter at each point, (m,), increasing; None is the length of the chords up to it over the whole length."},
       "t": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Every knot of the spline; None chooses them."}
@@ -34,7 +34,7 @@
       "entry": {"operation": 63},
       "arrays": [
         {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The places of the data, (m,), increasing."},
-        {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The data, (m,) or (m, D)."},
+        {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The data, (m,) or (m, D)."},
         {"like": "w", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}}],
       "params": [{"like": "low", "name": "xb"}, {"like": "high", "name": "xe"}, "k", "s", "nest", "bc_type", "device"],
       "outputs": [{"name": "knots", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "list": true, "doc": "The knots of each round, in order."}]

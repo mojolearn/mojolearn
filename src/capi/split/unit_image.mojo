@@ -36,7 +36,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     if seam == SEAM_NDI_RANKED:
         var program = MutPointer[NdiProgram, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
         ndi_ranked_run[not MEMBER_ROUTE_COLUMN_HOST](split_int(aa, na, 0), program[], split_int(pp, np, 1) != 0,
-                                                     split_int(aa, na, 2))
+                                                     split_int(aa, na, 2), split_int(pp, np, 2) != 0)
     elif seam == SEAM_SCHEMA_ROWS:
         schema_rows_put(schema_rows_image(split_int(pp, np, 1)), aa, na)
     elif seam == SEAM_FUNCTION_SCHEMA_ROWS:

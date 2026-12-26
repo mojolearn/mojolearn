@@ -142,6 +142,24 @@ trait ClusterOps(KmeansPlusPlusOps):
         writes every word before reading one)."""
         ...
 
+    # lane w913b: a function's array read where its caller has it (x_cluster/lent_slots.mojo). Once per array of a call
+    def lend(mut self, address: Int, n: Int, there: Bool) raises -> Int:
+        """A float slot of the caller's n float32 words at `address`, which no primitive writes: the device words
+        themselves (`there`), else a copy made by one upload."""
+        ...
+
+    def lend_i(mut self, address: Int, n: Int, there: Bool) raises -> Int:
+        """`lend` of n int32 words."""
+        ...
+
+    def at(mut self, slot: Int) -> Int:
+        """The address of a float slot's words, in the column's own memory."""
+        ...
+
+    def at_i(mut self, slot: Int) -> Int:
+        """The same of an int slot."""
+        ...
+
     def gauss_q(mut self, x: Int, n: Int, d: Int, means: Int, pchol: Int, kc: Int, dst: Int) raises:
         """dst (n x kc) = the Mahalanobis squares (`bodies.gauss_q_cell`)."""
         ...

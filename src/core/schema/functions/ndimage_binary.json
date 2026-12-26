@@ -11,7 +11,7 @@
     },
     "arrays": {
       "output": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "BOOL"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 10}, "rank_pack": {"int": 64}, "extents_pack": {"int": 65}, "dtype_pack": {"int": 73}, "dtype_text": "RuntimeError: data type not supported", "doc": "An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype."},
-      "input": {"role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The binary image, 1 to 8 dimensions."}
+      "input": {"role": "image", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "BOOL"], "dtype_pack": {"int": 9},"shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The binary image, 1 to 8 dimensions."}
     },
     "params": {
       "axes": {"type": "union", "default": null, "pack": {"address": 6}, "forms": [{"accept": "none", "words": {"47": 0}}, {"accept": "int", "words": {"47": 1, "52": "value"}}, {"accept": "array", "words": {"47": 2}}], "kind_texts": ["", "ValueError: axes must be an integer, iterable of integers, or None", "ValueError: axes must be an integer, iterable of integers, or None", "ValueError: axes must be an integer, iterable of integers, or None", ""], "stage": "fit_x", "value": "int|tuple|list|None", "doc": "The axes the structure acts over (None: every axis)."},
@@ -45,7 +45,7 @@
       "arrays": [
         "input", "output",
         {"name": "structure", "role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "optional": true, "pack": {"address": 1}, "doc": "The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1))."},
-        {"name": "mask", "role": "mask", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "optional": true, "pack": {"address": 3}, "doc": "The elements the image may grow into (not 0), of the input's shape."}
+        {"name": "mask", "role": "mask", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "BOOL"], "dtype_pack": {"int": 39},"shape": "[...]", "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "optional": true, "pack": {"address": 3}, "doc": "The elements the image may grow into (not 0), of the input's shape."}
       ],
       "params": [
         {"name": "border_value", "type": "truthy", "default": 0, "pack": {"int": 58}, "kind_texts": ["", "", "", "TypeError: mojolearn.ndimage: border_value must be True or False, got {type}", "TypeError: mojolearn.ndimage: border_value must be True or False, got {type}"], "stage": "fit_x", "value": "int|bool", "doc": "The value read past the edges (its truth)."},

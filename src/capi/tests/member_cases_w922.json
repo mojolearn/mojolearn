@@ -1,0 +1,62 @@
+{
+ "source": "lane w922 (2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2, group 5): chains of mojolearn.optimize's functions on a Session's tensors that stay on the device. The cases state what the verify tests of core/schema/verify_lanes.d/composition_w922.json cannot: that each node is the SINGLE CALL's, bit for bit (a plain function call given the plain call before it), and where the functions of a chain ran.",
+ "cases": [
+  {"name": "w922_rosenbrock_chain_is_the_single_calls",
+   "fixture": "x = (0.1, -0.7, 1.3), no value exact in float32: optimize.rosen_der of x, optimize.rosen_hess of that gradient, optimize.rosen_hess_prod of x and the gradient, as function nodes, and the same three as plain function calls, each given the plain answer before it. Every node's answer is the plain call's, the same bits, on every library, and nothing was converted, uploaded or downloaded. A CPU library ran all three on the CPU, a GPU library on the GPU.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [0.1, -0.7, 1.3]}]},
+     {"method": "function", "as": "$d", "values": [{"key": "function", "kind": "str", "text": "optimize.rosen_der"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$h", "values": [{"key": "function", "kind": "str", "text": "optimize.rosen_hess"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$d.outputs", "kind": "tensors"}]},
+     {"method": "function", "as": "$v", "values": [{"key": "function", "kind": "str", "text": "optimize.rosen_hess_prod"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}, \"p\": {\"@input\": 1}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}, {"key": "inputs", "from": "$d.outputs", "kind": "tensors"}]},
+     {"function": "optimize.rosen_der", "as": "$one", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [0.1, -0.7, 1.3]}]},
+     {"function": "optimize.rosen_hess", "as": "$two", "arrays": [{"key": "x", "ref": "$one.der"}]},
+     {"function": "optimize.rosen_hess_prod", "as": "$three", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [0.1, -0.7, 1.3]}, {"key": "p", "ref": "$one.der"}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$d.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$one.der"}, {"of": "array", "dtype": "F32", "shape": [3]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$h.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$two.hess"}, {"of": "array", "dtype": "F32", "shape": [3, 3]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$v.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$three.v"}, {"of": "array", "dtype": "F32", "shape": [3]}]},
+     {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "copies", "uploads", "downloads"]}],
+      "expect": [{"of": "report", "text": "[\n  {\n    \"function\": \"optimize.rosen_der\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"optimize.rosen_hess\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"optimize.rosen_hess_prod\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}]},
+     {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "ran"]}],
+      "expect": [{"of": "report", "text": "[\n  {\n    \"function\": \"optimize.rosen_der\",\n    \"ran\": \"cpu\"\n  },\n  {\n    \"function\": \"optimize.rosen_hess\",\n    \"ran\": \"cpu\"\n  },\n  {\n    \"function\": \"optimize.rosen_hess_prod\",\n    \"ran\": \"cpu\"\n  }\n]", "column": "cpu"},
+                 {"of": "report", "text": "[\n  {\n    \"function\": \"optimize.rosen_der\",\n    \"ran\": \"gpu\"\n  },\n  {\n    \"function\": \"optimize.rosen_hess\",\n    \"ran\": \"gpu\"\n  },\n  {\n    \"function\": \"optimize.rosen_hess_prod\",\n    \"ran\": \"gpu\"\n  }\n]", "column": "gpu"}]}
+   ]},
+  {"name": "w922_quasi_newton_chain_is_the_single_calls",
+   "fixture": "The running sums of ((2.1, 1.3), (0.4, 1.7)) along each row and of (0.3, -0.9), both float64, then optimize.quasi_newton_dot of the two and of the matrix with that product, as function nodes and as plain function calls. Each product is the plain call's float64 numbers, the same bits, on every library.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$a", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [2.1, 1.3, 0.4, 1.7]}]},
+     {"method": "tensor", "as": "$b", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.3, -0.9]}]},
+     {"method": "function", "as": "$m", "values": [{"key": "function", "kind": "str", "text": "cumsum"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"axis\": 1, \"dtype\": \"float64\"}"}, {"key": "inputs", "from": "$a.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$p", "values": [{"key": "function", "kind": "str", "text": "cumsum"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"axis\": 0, \"dtype\": \"float64\"}"}, {"key": "inputs", "from": "$b.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$q", "values": [{"key": "function", "kind": "str", "text": "optimize.quasi_newton_dot"}, {"key": "arguments", "kind": "str", "text": "{\"matrix\": {\"@input\": 0}, \"p\": {\"@input\": 1}}"}, {"key": "inputs", "from": "$m.outputs", "kind": "tensors"}, {"key": "inputs", "from": "$p.outputs", "kind": "tensors"}]},
+     {"method": "function", "as": "$r", "values": [{"key": "function", "kind": "str", "text": "optimize.quasi_newton_dot"}, {"key": "arguments", "kind": "str", "text": "{\"matrix\": {\"@input\": 0}, \"p\": {\"@input\": 1}}"}, {"key": "inputs", "from": "$m.outputs", "kind": "tensors"}, {"key": "inputs", "from": "$q.outputs", "kind": "tensors"}]},
+     {"function": "cumsum", "as": "$one", "values": [{"key": "axis", "kind": "int", "integer": 1}, {"key": "dtype", "kind": "str", "text": "float64"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [2.1, 1.3, 0.4, 1.7]}]},
+     {"function": "cumsum", "as": "$two", "values": [{"key": "axis", "kind": "int", "integer": 0}, {"key": "dtype", "kind": "str", "text": "float64"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2], "data": [0.3, -0.9]}]},
+     {"function": "optimize.quasi_newton_dot", "as": "$three", "arrays": [{"key": "matrix", "ref": "$one.out"}, {"key": "p", "ref": "$two.out"}]},
+     {"function": "optimize.quasi_newton_dot", "as": "$four", "arrays": [{"key": "matrix", "ref": "$one.out"}, {"key": "p", "ref": "$three.Hp"}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$q.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$three.Hp"}, {"of": "array", "dtype": "F64", "shape": [2]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$r.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$four.Hp"}, {"of": "array", "dtype": "F64", "shape": [2]}]}
+   ]},
+  {"name": "w922_one_number_functions_say_the_cpu",
+   "fixture": "optimize.quasi_newton_start(2) writes the identity and optimize.quasi_newton_matrix copies the matrix it is given, ((2, 1), (1, 3)): neither launches anything on a GPU library, and the record of both says 'cpu' there as on a CPU library.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$m", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [2.0, 1.0, 1.0, 3.0]}]},
+     {"method": "function", "as": "$s", "values": [{"key": "function", "kind": "str", "text": "optimize.quasi_newton_start"}, {"key": "arguments", "kind": "str", "text": "{\"n\": 2, \"approx_type\": \"hess\"}"}]},
+     {"method": "function", "as": "$k", "values": [{"key": "function", "kind": "str", "text": "optimize.quasi_newton_matrix"}, {"key": "arguments", "kind": "str", "text": "{\"matrix\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$m.result", "kind": "tensors"}]},
+     {"method": "numpy", "values": [{"key": "h", "from": "$k.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "values": [2.0, 1.0, 1.0, 3.0], "tolerance": 0}]},
+     {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "ran"]}],
+      "expect": [{"of": "report", "text": "[\n  {\n    \"function\": \"optimize.quasi_newton_start\",\n    \"ran\": \"cpu\"\n  },\n  {\n    \"function\": \"optimize.quasi_newton_matrix\",\n    \"ran\": \"cpu\"\n  }\n]"}]}
+   ]}
+ ]
+}

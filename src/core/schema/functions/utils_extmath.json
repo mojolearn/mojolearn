@@ -106,7 +106,7 @@
       "signature": ["arrays", "out", "*", "device"],
       "entry": {"operation": 11}, "dims": {},
       "arrays": [
-        {"name": "arrays", "role": "data", "list": true, "python_list": true, "any_rank": true, "same_rows": false, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The vectors, in the order of the columns."}
+        {"name": "arrays", "role": "data", "list": true, "python_list": true, "any_rank": true, "same_rows": false, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "device_read": ["F32", "I32"], "shape": "[...]", "pack": {"address": 0}, "doc": "The vectors, in the order of the columns."}
       ],
       "params": [
         {"name": "out", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn.utils.extmath.cartesian: out= is not taken; use the returned array", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array|None", "doc": "Not taken: the answer is a new array."},
@@ -121,8 +121,8 @@
       "signature": ["a", "b", "*", "dense_output", "device"],
       "entry": {"operation": 20}, "dims": {},
       "arrays": [
-        {"like": "X", "name": "a", "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 0}, "doc": "The left operand, 1-D or 2-D, or a sparse matrix."},
-        {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 10}, "shape": "[...]", "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "pack": {"address": 1}, "doc": "The right operand, 1-D or 2-D, or a sparse matrix."}
+        {"like": "X", "name": "a", "sparse": {"rule": "kernel"}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "doc": "The left operand, 1-D or 2-D, or a sparse matrix."},
+        {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "device_read": ["F32"], "dtype_pack": {"int": 10}, "shape": "[...]", "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "pack": {"address": 1}, "doc": "The right operand, 1-D or 2-D, or a sparse matrix."}
       ],
       "params": [
         {"name": "dense_output", "type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the product of two sparse matrices as a dense array too."},
@@ -138,7 +138,7 @@
       "note": "special.softmax's operation (core/lse_fn_entry.mojo) with its axis words fixed at 1: two references, two names, one body. Lane w871 (2026-12-25): the width is X's, as special.softmax's (int 23 X's dtype; int 24, the weights' of logsumexp, is not read by this operation).",
       "entry": {"table": "mojolearn.special.lse.v1", "operation": 1, "layout": "descriptor", "host": "core/lse_fn_entry.mojo special_lse_fn_v1", "device": "core/lse_fn_entry.mojo special_lse_fn_v1", "addresses": 3, "ints": 25, "floats": 1},
       "dims": {}, "fixed": [{"int": 18, "value": 2}, {"int": 19, "value": 1}],
-      "arrays": [{"like": "X", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 23}, "doc": "The values, (M, N), float64 or float32 as given; any other numeric array is taken as float64."}],
+      "arrays": [{"like": "X", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 23}, "device_read": ["F64", "F32"], "doc": "The values, (M, N), float64 or float32 as given; any other numeric array is taken as float64."}],
       "params": [
         {"name": "copy", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.utils.extmath.softmax: copy=False is not taken: the answer is a new array and X is not changed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True only: X is never changed."},
         "device"
@@ -153,7 +153,7 @@
       "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 12, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 51, "floats": 2},
       "dims": {"n": null},
       "arrays": [
-        {"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 8}, "extents_pack": {"int": 9}, "pack": {"address": 0}, "doc": "The square matrix (M, M), or a stack (..., M, M)."}
+        {"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 50}, "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 8}, "extents_pack": {"int": 9}, "pack": {"address": 0}, "doc": "The square matrix (M, M), or a stack (..., M, M)."}
       ],
       "params": ["device"],
       "outputs": [{"name": "logdet", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The log-determinant, a number (or one per matrix of a stack)."}],
@@ -166,7 +166,7 @@
       "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 13, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 51, "floats": 2},
       "dims": {"m": {"int": 2}, "n": {"int": 3}},
       "arrays": [
-        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,n]", "pack": {"address": 0}, "doc": "The matrix, (n_samples, n_features)."}
+        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 50}, "cast_from": ["F64", "I32", "I64"], "shape": "[m,n]", "pack": {"address": 0}, "doc": "The matrix, (n_samples, n_features)."}
       ],
       "params": [
         {"name": "size", "type": "number", "required": true, "default": null, "integral_only": true, "pack": {"int": 17}, "min": {"value": 1, "inclusive": true, "text": "ValueError: randomized_range_finder: size must be at least 1, got {repr}"}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: randomized_range_finder: size must be an int, got {repr}", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The columns of the answer."},

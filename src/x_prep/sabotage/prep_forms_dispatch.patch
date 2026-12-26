@@ -45,12 +45,12 @@
          keys.append(String("ignore_implicit_zeros"))
          values.append(_flag(q[5]))
          keys.append(String("subsample"))
-@@ -1346,7 +1346,7 @@
+@@ -1381,7 +1381,7 @@
          # fill_unit q = [X, n, d, STAT, OUT, KEEP, dout]: X the one NaN word read with stride 0, one output column
          prep_program_stage(prog.program, _OP_FILL, n, nan_at, n, 0, stat, column, keep, 1)
          # hcat_unit q = [A, pa, B, pb, OUT]
 -        prep_program_stage(prog.program, _OP_HCAT, n * (d + 1), column, 1, xo, d, out)
 +        prep_program_stage(prog.program, _OP_HCAT, n * (d + 1), xo, d, column, 1, out)  # SABOTAGE prep-forms-dispatch (lane w654): add_dummy_feature's concat operands swapped ([X | column])
-     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-     var data = List[UInt8](unsafe_uninit_length=max(n * (d + 1) * 4, 8))  # every word is copied below
-     _copy_f32(ran.address() + 4 * out, Int(data.unsafe_ptr()), n * (d + 1))
+     var fields = FnResult([String("X")], [FN_F32])
+     var lent = FnProgLent()
+     if on_device(q[_X_DTYPE]) and n * d > 0:

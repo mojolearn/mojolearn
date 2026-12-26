@@ -15,14 +15,17 @@ The request's own ints (image/ndi_admit.mojo NDI_Q_OPTION): 0 the real transform
 2 reshape; its own float: rotate's angle."""
 from checks.numerics import identical_mul64
 from core.d64_words import dv, dw
-from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FnResult, fn_as_f32, fn_result_widen_f64, fn_shape_text
+from core.device_lent import on_device_array
+from core.device_write import on_device
+from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FnResult, fn_shape_text
 from core.special_elem_d64 import sx_cosdg, sx_sindg
 from image.host.ndi_host import ndi_fourier_host
 from image.host.resample_host import image_move_host
 from image.image_plan import ImgStage, img_scipy_mode_word, img_stage
 from image.ndi_admit import (
-    NDI_F_OPTION, NDI_F_SCALAR, NDI_LIST_AXES, NDI_LIST_FIRST, NDI_MAX_ELEMENTS, NdiRequest, ndi_input,
+    NDI_A_OUTPUT, NDI_F_OPTION, NDI_F_SCALAR, NDI_LIST_AXES, NDI_LIST_FIRST, NDI_MAX_ELEMENTS, NdiRequest, ndi_input,
 )
+from image.ndi_lent import ImageFields, image_arg32
 from image.ndi_pairs import ndi_is_complex, ndi_parts, ndi_weave
 from image.ndi_device import ndi_fourier_device
 from image.ndi_fourier import (
@@ -32,15 +35,16 @@ from image.resample_body import IMG_MAX_RANK, IMG_MOVE_WORDS, IMG_RULE_ALIGNED
 from image.resample_device import image_move_device
 
 
-def _out(dtype: Int) -> FnResult:
+def _out(dtype: Int, there: Bool = False) -> ImageFields:
+    """The call's one field; `there`: it stays on the device (lane w912)."""
     var names: List[String] = [String("out")]
     var dtypes: List[Int] = [dtype]
-    return FnResult(names^, dtypes^)
+    return ImageFields(FnResult(names^, dtypes^), there)
 
 
-def _fourier_run[DEVICE: Bool, KIND: Int](x: Int, f: NdiFourier, dst: Int) raises:
+def _fourier_run[DEVICE: Bool, KIND: Int](x: Int, f: NdiFourier, dst: Int, lent: Bool, stays: Bool) raises:
     comptime if DEVICE:
-        ndi_fourier_device[KIND](x, f, dst)
+        ndi_fourier_device[KIND](x, f, dst, lent, stays)
     else:
         ndi_fourier_host[KIND](x, f, dst)
 
@@ -48,6 +52,7 @@ def _fourier_run[DEVICE: Bool, KIND: Int](x: Int, f: NdiFourier, dst: Int) raise
 def ndi_fourier_call[DEVICE: Bool](r: NdiRequest, kind: Int, where: String) raises -> Int:
     """One Fourier filter: `kind` GAUSSIAN, UNIFORM, SHIFT, or DISC for the ellipsoid (its rank picks the body)."""
     var x = r.array(0)
+    var lent = on_device_array(x)
     var rank = x.rank()
     if kind == NDI_FOURIER_DISC and rank > 3:
         raise Error("NotImplementedError: Only 1d, 2d and 3d inputs are supported")
@@ -61,19 +66,20 @@ def ndi_fourier_call[DEVICE: Bool](r: NdiRequest, kind: Int, where: String) rais
                     + "negative for a complex one")
     var pairs = x.dtype == FN_C64
     var f = NdiFourier(x.dims, r.reals(NDI_LIST_FIRST, r.f[NDI_F_SCALAR], rank), axis, length, pairs)
-    var result = _out(FN_C64 if (pairs or kind == NDI_FOURIER_SHIFT) else FN_F32)
+    var result = _out(FN_C64 if (pairs or kind == NDI_FOURIER_SHIFT) else FN_F32, lent and r.a[NDI_A_OUTPUT] == 0)
     var dst = result.alloc(0, x.dims)
     if f.n > 0:
+        var stays = result.there()
         if kind == NDI_FOURIER_GAUSSIAN:
-            _fourier_run[DEVICE, NDI_FOURIER_GAUSSIAN](x.address, f, dst)
+            _fourier_run[DEVICE, NDI_FOURIER_GAUSSIAN](x.address, f, dst, lent, stays)
         elif kind == NDI_FOURIER_SHIFT:
-            _fourier_run[DEVICE, NDI_FOURIER_SHIFT](x.address, f, dst)
+            _fourier_run[DEVICE, NDI_FOURIER_SHIFT](x.address, f, dst, lent, stays)
         elif kind == NDI_FOURIER_UNIFORM or rank == 1:
-            _fourier_run[DEVICE, NDI_FOURIER_UNIFORM](x.address, f, dst)
+            _fourier_run[DEVICE, NDI_FOURIER_UNIFORM](x.address, f, dst, lent, stays)
         elif rank == 2:
-            _fourier_run[DEVICE, NDI_FOURIER_DISC](x.address, f, dst)
+            _fourier_run[DEVICE, NDI_FOURIER_DISC](x.address, f, dst, lent, stays)
         else:
-            _fourier_run[DEVICE, NDI_FOURIER_BALL](x.address, f, dst)
+            _fourier_run[DEVICE, NDI_FOURIER_BALL](x.address, f, dst, lent, stays)
     return result.mint()
 
 
@@ -155,17 +161,17 @@ def ndi_move_call[DEVICE: Bool](r: NdiRequest, rotate: Bool, where: String) rais
             _moved_part[DEVICE](parts.im, other, m, im)
         ndi_weave[DEVICE](re, im, n, x.dtype == FN_C128, to)
         return pairs.mint()
-    var result = _out(FN_F32)
+    var result = _out(FN_F32, on_device(x.dtype) and r.a[NDI_A_OUTPUT] == 0)
     var dst = result.alloc(0, shape)
+    var xf = image_arg32(x)
     if n > 0:
-        var xf = fn_as_f32(x)
         comptime if DEVICE:
-            image_move_device(xf.address, stage, m.moves, dst)
+            image_move_device(xf.address, stage, m.moves, dst, xf.there, result.there())
         else:
             image_move_host(xf.address, stage, m.moves, dst)
-        _ = len(xf.held)  # read through its address above
+    xf.keep()  # read through its address above
     if x.dtype == FN_F64:
-        fn_result_widen_f64(Int(MutPointer(to=result)), 0)
+        result.fields.widen(0)
     return result.mint()
 
 

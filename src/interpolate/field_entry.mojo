@@ -14,13 +14,14 @@ neighbourhoods of the points asked for in one stack a round. No state."""
 from cluster.neighbor_search import NEIGHBOR_ALGORITHM_KD_TREE, neighbor_tree_knn_once
 from cluster.neighbor_words import NEIGHBOR_CODE_EUCLIDEAN
 from core.d64_words import dadd, dmul, dneg, dv, dw
+from core.device_lent import LentAnswers
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult
-from core.host_finite_scan import host_all_finite_f64, host_all_finite_list
+from core.host_finite_scan import host_all_finite_list
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from interpolate.admit import (
     Asked, IP_LIST, IP_OTHER_AXES, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_RISES, ip_field, ip_fields, ip_finite,
-    ip_items, ip_line, ip_needed, ip_one, ip_order, ip_product, ip_ranges, ip_replaced, ip_shape, ip_write,
+    ip_items, ip_line, ip_needed, ip_one, ip_order, ip_product, ip_ranges_of, ip_replaced, ip_shape, ip_write,
 )
 from interpolate.piece_entry import interpolate_1d
 from interpolate.run import InterpRun
@@ -122,20 +123,23 @@ def fn_barycentric_weights[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnR
         raise Error("ValueError: x and y arrays must be equal in length along interpolation axis.")
     var given = _node_weights(a, q, n, where)
     var fields = ip_field(String("wi"))
-    var dst = fields.alloc(0, ip_one(n))
+    var kept = LentAnswers(given.lent or y.lent)
+    var dst = kept.alloc(fields, 0, ip_one(n))
     if given.given:
-        var kept = InterpRun[DEVICE](n)
-        kept.load(0, given.address, n)
-        kept.take(0, n, dst)
-        kept.finish()
+        var same = InterpRun[DEVICE](n)
+        same.load(0, given.address, n, given.lent)
+        same.take(0, n, dst, kept.there)
+        same.finish()
+        kept.give(fields)
         return fields^
     var run = InterpRun[DEVICE](3 * n + 1)
     run.put(n, _node_order(x, q[IP_P + 2] != 0, q[IP_P + 3], where))
     run.put(3 * n, List[Float64](length=1, fill=_node_scale(x)))
     run.put(0, x^)
     run.run[IC_BARY_WEIGHT](n, 3 * n, InterpArgs(0, 0, 2 * n, 3 * n, n, n))
-    run.take(2 * n, n, dst)
+    run.take(2 * n, n, dst, kept.there)
     run.finish()
+    kept.give(fields)
     return fields^
 
 
@@ -169,8 +173,9 @@ def fn_barycentric_add_xi[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRe
     var names: List[String] = [String("xi"), String("yi"), String("wi")]
     var fields = ip_fields(names^)
     ip_write(fields, 0, x, ip_one(n + more))
-    var dst = fields.alloc(1, shape)
-    var weights_dst = fields.alloc(2, ip_one(n + more))
+    var kept = LentAnswers(weights.lent or y.lent or y_new.lent)
+    var dst = kept.alloc(fields, 1, shape)
+    var weights_dst = kept.alloc(fields, 2, ip_one(n + more))
     var held = n * at.curves()
     var size = held + more * at.curves()
     var scale_at = n + more
@@ -180,14 +185,15 @@ def fn_barycentric_add_xi[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRe
     var run = InterpRun[DEVICE](y_at + 2 * size)
     run.put(scale_at, List[Float64](length=1, fill=_node_scale(x)))
     run.put(0, x^)
-    run.load(old_at, weights.address, n)
+    run.load(old_at, weights.address, n, weights.lent)
     run.run[IC_BARY_MORE](n + more, 3 * (n + more), InterpArgs(0, n, made_at, scale_at, n, old_at, more))
-    run.take(made_at, n + more, weights_dst)
-    run.load(y_at, y.address, held)
-    run.load(y_at + held, y_new.address, size - held)
+    run.take(made_at, n + more, weights_dst, kept.there)
+    run.load(y_at, y.address, held, y.lent)
+    run.load(y_at + held, y_new.address, size - held, y_new.lent)
     run.run[IC_JOIN](size, 4, InterpArgs(y_at, y_at + held, y_at + size, 0, n, more, 0, 0, 0, at.after))
-    run.take(y_at + size, size, dst)
+    run.take(y_at + size, size, dst, kept.there and size > 0)
     run.finish()
+    kept.give(fields)
     return fields^
 
 
@@ -227,11 +233,17 @@ def fn_polynomial[DEVICE: Bool](newton: Bool, a: FnIntPtr, q: FnIntPtr, several:
     var curves = at.curves()
     var count = points.count()
     var size = count * curves
-    if der >= n:  # (a polynomial through n data has no derivative of that order)
+    var kept = LentAnswers(y.lent or points.lent or weights.lent)
+    if der >= n and not kept.there:  # (a polynomial through n data has no derivative of that order)
         ip_write(fields, 0, List[Float64](length=size, fill=0.0), shape)
         return fields^
-    var dst = fields.alloc(0, shape)
+    var dst = kept.alloc(fields, 0, shape)
     if size == 0:
+        return fields^
+    if der >= n:
+        var zeros = InterpRun[DEVICE](1)
+        zeros.take_rows(0, 0, size, 1, dst, True)
+        kept.give(fields)
         return fields^
     # one order below POLY_ORDERS alone is kept in the frame; others are made with those below them, where they are answered
     var every = several or der >= POLY_ORDERS
@@ -248,12 +260,12 @@ def fn_polynomial[DEVICE: Bool](newton: Bool, a: FnIntPtr, q: FnIntPtr, several:
         mixed = _node_order(x, q[IP_P + 2] != 0, q[IP_P + 3], where)
     var run = InterpRun[DEVICE](order_at + len(mixed))
     run.put(0, x^)
-    run.load(y_at, y.address, n * curves)
-    run.load(new_at, points.address, count)
+    run.load(y_at, y.address, n * curves, y.lent)
+    run.load(new_at, points.address, count, points.lent)
     if newton:
         run.run[IC_NEWTON](curves, 3 * n * n, InterpArgs(0, y_at, made_at, 0, n, 0, 0, 0, 0, at.after))
     elif weights.given:
-        run.load(made_at, weights.address, n)
+        run.load(made_at, weights.address, n, weights.lent)
     else:
         run.put(scale_at, List[Float64](length=1, fill=scale))
         run.put(order_at, mixed^)
@@ -272,8 +284,9 @@ def fn_polynomial[DEVICE: Bool](newton: Bool, a: FnIntPtr, q: FnIntPtr, several:
             run.run[IC_NEWTON_AT](count * ip_blocks(curves), work, args)
         else:
             run.run[IC_BARY](count * ip_blocks(curves), work, args)
-    run.take(out_at + below * size, orders * size, dst)
+    run.take(out_at + below * size, orders * size, dst, kept.there)
     run.finish()
+    kept.give(fields)
     return fields^
 
 
@@ -287,14 +300,16 @@ def fn_lagrange[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     if len(w.dims) != 1 or w.count() != n:
         raise Error("ValueError: " + where + ": x and w must be 1-dimensional and of one length")
     var fields = ip_field(String("coef"))
-    var dst = fields.alloc(0, ip_one(n))
+    var kept = LentAnswers(w.lent)
+    var dst = kept.alloc(fields, 0, ip_one(n))
     var run = InterpRun[DEVICE](4 * n)
     run.put(0, x^)
-    run.load(n, w.address, n)
+    run.load(n, w.address, n, w.lent)
     run.run[IC_NEWTON](1, 3 * n * n, InterpArgs(0, n, 2 * n, 0, n, 0, 0, 0, 0, 1))
     run.run[IC_NEWTON_POWERS](1, n * n, InterpArgs(0, 2 * n, 0, 3 * n, n))
-    run.take(3 * n, n, dst)
+    run.take(3 * n, n, dst, kept.there)
     run.finish()
+    kept.give(fields)
     return fields^
 
 
@@ -451,7 +466,8 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
                 raise Error("ValueError: One of the requested xi is out of bounds in dimension " + String(e))
     var curves = ip_product(values.dims, d, len(values.dims))
     var fields = ip_field(String("y"))
-    var dst = fields.alloc(0, ip_shape(asked.shape, values.dims, d))
+    var kept = LentAnswers(values.lent or asked.lent())
+    var dst = kept.alloc(fields, 0, ip_shape(asked.shape, values.dims, d))
     if count * curves == 0:
         return fields^
     var held = values.count()
@@ -477,7 +493,7 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
     var run = InterpRun[DEVICE](next_at + 6 * d + asked.room())
     asked.lay(run, 0, next_at + 6 * d)
     run.put(fill_at, List[Float64](length=1, fill=f[0]))
-    run.load(rooms[0], values.address, held)
+    run.load(rooms[0], values.address, held, values.lent)
     var room = 0
     for e in range(d):  # driver-loop: over the axes given in descending order
         if turned[e]:
@@ -518,8 +534,9 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
         run.run[IC_GRID](count * ip_blocks(curves), 40 * d + (1 << d) * (d + IP_BLOCK),
                          InterpArgs(0, rooms[room], 0, out_at, d, heads_at, 1 if method == GRID_NEAREST else 0, outside,
                                     fill_at, 0, curves))
-    run.take(out_at, count * curves, dst)
+    run.take(out_at, count * curves, dst, kept.there)
     run.finish()
+    kept.give(fields)
     return fields^
 
 
@@ -555,10 +572,10 @@ def _narrowed[DEVICE: Bool](points: InterpArray, n: Int, d: Int, asked: Asked, c
     var wanted_at = rows_at + (n * d + 1) // 2
     var wanted_words = (count * d + 1) // 2
     var run = InterpRun[DEVICE](wanted_at + wanted_words)
-    run.load(0, points.address, n * d)
+    run.load(0, points.address, n * d, points.lent)
     var at = asked_at
     for k in range(len(asked.parts)):  # small-loop(the coordinates' arrays, or the one)
-        run.load(at, asked.parts[k].address, asked.parts[k].count())
+        run.load(at, asked.parts[k].address, asked.parts[k].count(), asked.parts[k].lent)
         at += asked.parts[k].count()
     run.lay_places(places^)
     run.run[IC_RANGE_PART](blocks * d, 2 * RANGE_BLOCK, InterpArgs(0, n, d, pairs_at, blocks))
@@ -656,11 +673,11 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
                                         q[IP_P + 1] != 0, name)
     asked.settle(d)
     var count = asked.count
-    if not asked.finite():
-        raise Error("ValueError: " + where + ": xi must be finite")
+    asked.finite("ValueError: " + where + ": xi must be finite")
     var curves = ip_product(values.dims, 1, len(values.dims))
     var fields = ip_field(String("y"))
-    var dst = fields.alloc(0, ip_shape(asked.shape, values.dims, 1))
+    var kept = LentAnswers(points.lent or values.lent or asked.lent())
+    var dst = kept.alloc(fields, 0, ip_shape(asked.shape, values.dims, 1))
     if count * curves == 0:
         return fields^
     var found = _nearest[DEVICE](points, n, d, asked, count, 1, q[IP_P + 1] != 0, name, p)
@@ -670,25 +687,26 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
     var head_at = asked_at + count * d
     var room_at = head_at + d + 2
     var run = InterpRun[DEVICE](points_at if near else room_at + asked.room())
-    run.load(0, values.address, n * curves)
+    run.load(0, values.address, n * curves, values.lent)
     run.lay_places(found^)
     run.run[IC_TAKE](count * curves, 1, InterpArgs(0, n * curves, 0, 0, n, count, 0, 0, 0, curves))
     if not near:
         var low = List[Float64]()
         var head = List[Float64]()  # what a coordinate is measured by, then the bound and p
-        ip_ranges(points.f64(), n, d, low, head)
+        ip_ranges_of(points, n, d, low, head)
         for e in range(d):  # small-loop(the axes)
             head[e] = head[e] - low[e] if q[IP_P + 1] != 0 and head[e] > low[e] else 1.0
         head.append(bound)
         head.append(p)
-        run.load(points_at, points.address, n * d)
+        run.load(points_at, points.address, n * d, points.lent)
         asked.lay(run, asked_at, room_at)
         run.put(head_at, head^)
         var kind = 1 if p == 1.0 else (2 if p == 2.0 else (0 if p == _INF else 3))
         run.run[IC_WITHIN](count, 30 * d + curves + 60,
                            InterpArgs(points_at, asked_at, n * curves, head_at, d, kind, 0, 0, 0, 0, curves))
-    run.take(n * curves, count * curves, dst)
+    run.take(n * curves, count * curves, dst, kept.there)
     run.finish()
+    kept.give(fields)
     return fields^
 
 
@@ -751,8 +769,14 @@ def _least_degree(kind: Int) -> Int:
 
 
 def fn_rbf[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """rbf_interpolator: `rbf_values` with the answer's own extents."""
+    return rbf_values[DEVICE](a, q, f, True, List[Int]())
+
+
+def rbf_values[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, own_shape: Bool, shape: List[Int]) raises -> FnResult:
     """RBFInterpolator(y, d, ...)(x). Arrays y, d, x, the smoothing a point. 0 whether neighbors is given, 1 neighbors, 2 the
-    kernel (RBF_*), 3 whether epsilon is given, 4 whether degree is, 5 degree; floats: the smoothing, epsilon."""
+    kernel (RBF_*), 3 whether epsilon is given, 4 whether degree is, 5 degree; floats: the smoothing, epsilon. The answer's
+    extents: own_shape (the points, then d's axes after the first), or `shape`, which holds as many numbers."""
     var where = String("mojolearn.interpolate.rbf_interpolator")
     var y = InterpArray(a, q, 0)
     var data = InterpArray(a, q, 1)
@@ -818,12 +842,12 @@ def fn_rbf[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResu
                       + _kernel_name(kind) + "'. The interpolant may not be uniquely solvable, and the smoothing parameter "
                       + "may have an unintuitive effect.")
     var count = x.dims[0]
-    var dst = fields.alloc(0, ip_shape(ip_one(count), data.dims, 1))
+    var kept = LentAnswers(y.lent or data.lent or x.lent or smooth.lent)
+    var dst = kept.alloc(fields, 0, ip_shape(ip_one(count), data.dims, 1) if own_shape else shape.copy())
     var curves = ip_product(data.dims, 1, len(data.dims))
     if count * curves == 0:
         return fields^
-    if not host_all_finite_f64(x.f64(), count * d):
-        raise Error("ValueError: " + where + ": x must be finite")
+    ip_finite(x, "ValueError: " + where + ": x must be finite")
     var found = List[Int32]()
     if local:
         found = _nearest[DEVICE](y, n, d, Asked(x), count, m, False, String("rbf_interpolator"))
@@ -842,15 +866,15 @@ def fn_rbf[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResu
     var new_at = frames_at + 2 * d * each
     var out_at = new_at + count * d
     var run = InterpRun[DEVICE](out_at + count * curves)
-    run.load(0, y.address, n * d)
-    run.load(data_at, data.address, n * curves)
+    run.load(0, y.address, n * d, y.lent)
+    run.load(data_at, data.address, n * curves, data.lent)
     if smooth.given:
-        run.load(smooth_at, smooth.address, n)
+        run.load(smooth_at, smooth.address, n, smooth.lent)
     else:
         run.put(smooth_at, List[Float64](length=n, fill=f[0]))
     run.put(powers_at, powers^)
     run.put(scale_at, List[Float64](length=1, fill=dv(dmul(dw(epsilon), dw(epsilon)))))
-    run.load(new_at, x.address, count * d)
+    run.load(new_at, x.address, count * d, x.lent)
     var own = 1 if local else 0
     var rounds = (count + each - 1) // each if local else 1
     for turn in range(rounds):  # driver-loop: over the rounds of systems (one unless the neighbourhoods need more room)
@@ -878,6 +902,7 @@ def fn_rbf[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResu
                            out_at + first * curves))
         if turn + 1 < rounds:
             run.finish()
-    run.take(out_at, count * curves, dst)
+    run.take(out_at, count * curves, dst, kept.there)
     run.finish()
+    kept.give(fields)
     return fields^

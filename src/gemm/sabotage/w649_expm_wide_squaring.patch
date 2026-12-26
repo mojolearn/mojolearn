@@ -1,7 +1,7 @@
 diff --git a/gemm/linalg_expm_wide.mojo b/gemm/linalg_expm_wide.mojo
 --- a/gemm/linalg_expm_wide.mojo
 +++ b/gemm/linalg_expm_wide.mojo
-@@ -165,4 +165,4 @@
+@@ -202,4 +202,4 @@
      if singular:
          return PK_EXPM_SINGULAR
 -    for _ in range(s):  # driver-loop: over the s squarings

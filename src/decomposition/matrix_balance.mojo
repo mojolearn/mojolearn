@@ -19,9 +19,15 @@ from core.d64_words import (
     D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dge, dgt, disnan, dle, dlt, dmax, dmin, dmul, dsqrt,
     dv, dw,
 )
+from core.device_lent import answer_land, answer_words
+from core.fn_entry_kit import FN_F32, FN_F64
 from core.neural_context import process_ctx
 from core.step_run import StepBody, StepInts, StepRun
 from core.structured_context import STRUCTURED_CTX_SLOT
+from decomposition.eig_general_run import GE_TPB, _gid, _grid
+from decomposition.structured_cells import StPtr
+from decomposition.structured_run import StNumbers, StWords, _published, po_run
+from x_decomp.cells import I32Ptr
 
 #: the words one item of a norm adds
 comptime BALANCE_FOLD = 64
@@ -36,6 +42,7 @@ comptime B_PART = 7  # a block of one of the four norms of line a1 within a2 .. 
 comptime B_NORM = 8  # a block of the blocks: a1 their place, a2 how many a norm, a3 the place written
 comptime B_SCALE = 9  # line a1's power of 2 from its norms at a4 (a2 .. a3 as B_PART)
 comptime B_APPLY = 10  # word t of the line's row and of its column
+comptime B_UNIT = 11  # row t's scale is 1 (a matrix lent on the device; a host one brings its ones with it)
 
 comptime _LEAST = dw(2.0041683600089728e-292)  # twice LAPACK's sfmin1 = safmin / precision
 comptime _LEAST1 = dw(1.0020841800044864e-292)
@@ -151,6 +158,8 @@ struct BalanceBody(StepBody):
                 var v = u[q.a1 + which * q.a2 + k]
                 total = dadd(total, v) if which < 2 else dmax(total, v)
             u[q.a3 + t] = total
+        elif STEP == B_UNIT:
+            u[n * n + t] = D64_ONE
         elif STEP == B_SCALE:
             var at = n * n + q.a1
             var f = _power(u, q.a4, u[at])
@@ -210,6 +219,12 @@ def _scaled[DEVICE: Bool](mut run: StepRun[BalanceBody, DEVICE], n: Int, lo: Int
         again = run.ints(AT_AGAIN, 1)[0] != 0
 
 
+@always_inline
+def _room(n: Int) -> Int:
+    """The run's 64-bit words (the norms' blocks: a fold is a sixty-fourth of the one before it)."""
+    return n * n + n + 9 + 8 * (_blocks(n) + 1)
+
+
 def balanced[DEVICE: Bool](given: List[Float64], n: Int, permute: Bool, scales: Bool) raises -> Balanced:
     """gebal of the n x n matrix `given`, n at least 1."""
     var words = List[UInt64](capacity=n * n + n + 1)
@@ -219,8 +234,76 @@ def balanced[DEVICE: Bool](given: List[Float64], n: Int, permute: Bool, scales: 
     var ctx = List[DeviceContext]()
     comptime if DEVICE:
         ctx.append(process_ctx[STRUCTURED_CTX_SLOT]())
-    # (the norms' blocks: a fold is a sixty-fourth of the one before it)
-    var run = StepRun[BalanceBody, DEVICE](ctx^, List[Int32](), AT_COUNT + n, words^, n * n + n + 9 + 8 * (_blocks(n) + 1))
+    var run = StepRun[BalanceBody, DEVICE](ctx^, List[Int32](), AT_COUNT + n, words^, _room(n))
+    var m = Balanced(n)
+    _driven(run, m.perm, n, permute, scales)
+    var made = run.words(0, n * n + n)
+    for k in range(n * n):  # small-loop(one word per entry, once per call)
+        m.b.append(dv(made[k]))
+    for k in range(n):  # small-loop(one word per row)
+        m.scale.append(dv(made[n * n + k]))
+    return m^
+
+
+def balance_transform_kernel[T: DType](scale: StPtr, perm: I32Ptr, dst: MutPointer[Scalar[T], MutAnyOrigin], n: Int64,
+                                       total: Int64):
+    """An entry of T a thread (`transformation`): column c holds its scale in row perm[c]."""
+    var t = _gid()
+    if t < Int(total):
+        var r = t // Int(n)
+        var c = t - r * Int(n)
+        dst.unsafe_store(t, _published[T](scale.unsafe_load(c) if Int(perm.unsafe_load(c)) == r else D64_ZERO))
+
+
+def balanced_there[T: DType](given: StNumbers[True], n: Int, permute: Bool, scales: Bool, b_at: Int, t_at: Int,
+                             scale_at: Int, perm_at: Int) raises:
+    """`balanced` of a matrix lent on the device (lane w910a), its float64 words `given`, n at least 1: B at device address
+    b_at and T at t_at as float32 (T uint32) or float64 words; t_at 0: the scales (float64) and the permutation (int64)
+    instead. The words found of a line cross, as in every call; nothing of the matrix does."""
+    var ctx = process_ctx[STRUCTURED_CTX_SLOT]()
+    var own = List[DeviceContext]()
+    own.append(ctx.copy())
+    var run = StepRun[BalanceBody, True](own^, List[Int32](), AT_COUNT + n, List[UInt64](), _room(n))
+    var entries = run.on_u[0].create_sub_buffer[DType.uint64](0, n * n)
+    ctx.enqueue_copy(dst_buf=entries, src_buf=given.held[0])
+    run.run[B_UNIT](n, n, StepInts(n))
+    var perm = List[Int](capacity=n)
+    for i in range(n):  # small-loop(one word per row)
+        perm.append(i)
+    _driven(run, perm, n, permute, scales)
+    var words = run.on_u[0].unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+    var total = n * n
+    if t_at != 0:
+        var places = List[Int32](capacity=n)
+        for k in range(n):  # small-loop(one word per row)
+            places.append(Int32(perm[k]))
+        var up = StWords[DType.int32, True](n, Int(places.unsafe_ptr()))
+        var t_words = answer_words[T](ctx, t_at, total, True)
+        ctx.enqueue_function[balance_transform_kernel[T]](
+            words + total, up.at(), t_words.unsafe_ptr(), Int64(n), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
+        answer_land(ctx, t_words, t_at, total, True, FN_F32 if T == DType.uint32 else FN_F64)
+        po_run[T, True](words, total, b_at, 1, 1, 0, 0, True)  # (waits)
+        up.keep()
+        _ = len(places)
+        _ = t_words^
+    else:
+        var places = List[Int64](capacity=n)
+        for k in range(n):  # small-loop(one word per row)
+            places.append(Int64(perm[k]))
+        var p_words = answer_words[DType.int64](ctx, perm_at, n, True)
+        ctx.enqueue_copy(dst_buf=p_words, src_ptr=places.unsafe_ptr())
+        po_run[DType.uint64, True](words + total, n, scale_at, 1, 1, 0, 0, True)
+        po_run[T, True](words, total, b_at, 1, 1, 0, 0, True)  # (waits)
+        _ = len(places)
+        _ = p_words^
+    _ = entries^  # views and the run's own words: read until the waits above
+    given.keep()
+    _ = run^
+
+
+def _driven[DEVICE: Bool](mut run: StepRun[BalanceBody, DEVICE], mut perm: List[Int], n: Int, permute: Bool,
+                          scales: Bool) raises:
+    """gebal's chain over the run's words; `perm` (0 .. n - 1) becomes the permutation."""
     var lo = 0
     var hi = n - 1
     var swaps = List[Int](length=n, fill=0)
@@ -268,18 +351,11 @@ def balanced[DEVICE: Bool](given: List[Float64], n: Int, permute: Bool, scales: 
                 from_line = line + 1
     if scales and not over:
         _scaled(run, n, lo, hi)
-    var m = Balanced(n)
-    var made = run.words(0, n * n + n)
-    for k in range(n * n):  # small-loop(one word per entry, once per call)
-        m.b.append(dv(made[k]))
-    for k in range(n):  # small-loop(one word per row)
-        m.scale.append(dv(made[n * n + k]))
     # LAPACK's order of the exchanges: from the last row up to hi, then from the first column to lo
     for k in range(n - 1, 0 if over else hi, -1):  # small-loop(one exchange per row)
-        _turn(m.perm, swaps[k], k)
+        _turn(perm, swaps[k], k)
     for k in range(0 if over else lo):  # small-loop(one exchange per row)
-        _turn(m.perm, swaps[k], k)
-    return m^
+        _turn(perm, swaps[k], k)
 
 
 def _turn(mut perm: List[Int], i: Int, j: Int):

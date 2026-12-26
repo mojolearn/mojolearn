@@ -134,12 +134,21 @@ def starts_held[DEVICE: Bool](x0: List[Float32], count: Int, n: Int, iq: List[Fl
 def ruled_solve[DEVICE: Bool](p: RuledProblem, x0: List[Float32], count: Int, plan: List[Float32], eq: List[Float32],
                               iq: List[Float32]) raises -> RuledAnswer:
     """`count` starts of p.n words at x0, one unit each."""
+    var r = ruled_run[DEVICE](p, x0, 0, count, plan, eq, iq)
+    return RuledAnswer(p.n, r.words(0, count * rules_row(p.n)))
+
+
+def ruled_run[DEVICE: Bool](p: RuledProblem, x0: List[Float32], start_at: Int, count: Int, plan: List[Float32],
+                            eq: List[Float32], iq: List[Float32]) raises -> SearchRun[DEVICE]:
+    """`ruled_solve`'s run with its launch queued: the answers are the first rows (rules_body.mojo `rules_row`) of its words.
+    `start_at` not 0: the starts lie at that device address (lane w922), and x0 is as many words the run writes over."""
     var n = p.n
     var a = List[Float32](length=1, fill=Float32(p.acc))
     var q = List[Int32](length=CQ_LEN, fill=Int32(0))
     q[CQ_N] = Int32(n)
     q[CQ_SLOTS] = Int32(p.slots)
-    q[CQ_X0] = Int32(block_put(a, x0))
+    var starts = block_put(a, x0)
+    q[CQ_X0] = Int32(starts)
     q[CQ_BLOCK] = Int32(block_put(a, p.linear))
     _ = block_put(a, p.bounds)
     q[CQ_MEQ] = Int32(p.meq)
@@ -164,8 +173,10 @@ def ruled_solve[DEVICE: Bool](p: RuledProblem, x0: List[Float32], count: Int, pl
     var rules = p.eq_count + 2 * p.iq_count
     var r = SearchRun[DEVICE](a^, q^, total, rules_scratch(n, p.slots, p.meq, p.mineq, rules, p.rule_slots), count,
                               p.maxiter * (len(plan) + n * (len(eq) + len(iq)) + rules * rules * n))
+    if start_at != 0:
+        r.a.lend(starts, start_at, count * n)
     if p.eq_scheme != DIFF_EXACT or p.iq_scheme != DIFF_EXACT:
         r.run[SU_RULES_DIFF](count)
     else:
         r.run[SU_RULES](count)
-    return RuledAnswer(n, r.words(0, total))
+    return r^

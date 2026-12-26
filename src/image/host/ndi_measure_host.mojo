@@ -174,7 +174,7 @@ struct NdiMeasureHost(NdiMeasureColumn):
             self.words[j * self.width + at] = measure_answer(
                 self.held[slot][2 * g], Int(self.start[g + 1]) - Int(self.start[g]), self.held[0][2 * g], how)
 
-    def finish(mut self, dst: Int) raises:
+    def finish(mut self, dst: Int, stays: Bool) raises:
         var y = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst)
         for j in range(len(self.words)):  # driver-loop: over the labels asked for
             y[j] = self.words[j]
@@ -187,7 +187,7 @@ struct NdiMeasureHost(NdiMeasureColumn):
                 y[j * rank + a] = measure_place(self.held[slot][2 * Int(self.plan.wanted[j]) + 1],
                                                 self.plan.strides[a], self.plan.dims[a])
 
-    def median(mut self, dst: Int) raises:
+    def median(mut self, dst: Int, stays: Bool) raises:
         var y = NdiU64Ptr(unsafe_from_address=dst)
         var x = NdiU64Ptr(unsafe_from_address=self.x)
         var o: ImgI32Ptr = ndi_words(self.order)
@@ -195,7 +195,7 @@ struct NdiMeasureHost(NdiMeasureColumn):
             var g = Int(self.plan.wanted[j])
             y[j] = measure_median(x, o, Int(self.start[g]), Int(self.start[g + 1]) - Int(self.start[g]))
 
-    def histogram(mut self, bins: Int, low: Float64, high: Float64, dst: Int) raises:
+    def histogram(mut self, bins: Int, low: Float64, high: Float64, dst: Int, stays: Bool) raises:
         """Each task counts whole groups, or a stretch of one: a task's own table, added up group by group."""
         var k = self.plan.groups()
         var n = Int(self.start[k])  # the elements of a group

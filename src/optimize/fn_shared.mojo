@@ -8,10 +8,11 @@ from std.memory import unsafe_memcpy
 from core.fn_f5_shared import (
     f5_count, f5_lent, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_addr, f5_field, f5_mint,
 )
+from core.host_ran import HOST_RAN_REPORTS
 from core.lent_options import LentOptions, lent_options
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
-from core.result_array import result_notices_append
+from core.result_array import result_notices_append, result_ran_on_cpu
 from core.result_store import ResultArray
 from core.member_state_entry import member_state_find
 from core.member_schema_types import SCHEMA_VALUE_TEXT
@@ -102,6 +103,13 @@ def opt_put_column(name: String, src: List[Float32], first: Int, step: Int, shap
         else:
             words[k] = Int32(v)
     return f^
+
+
+def opt_ran_on_cpu(mut fields: List[ResultArray], why: String):
+    """The call's body ran on the CPU: `why`, one clause (core/result_array.mojo THE WHERE-IT-RAN WORD). Nothing in a CPU
+    library, which runs every call there."""
+    comptime if HOST_RAN_REPORTS:
+        result_ran_on_cpu(fields, why)
 
 
 def opt_mint_noted(var fields: List[ResultArray], notices: List[String], category: Int, result: Int,

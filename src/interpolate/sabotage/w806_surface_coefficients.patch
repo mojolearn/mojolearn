@@ -1,62 +1,68 @@
 diff --git a/interpolate/surface_run.mojo b/interpolate/surface_run.mojo
 --- a/interpolate/surface_run.mojo
 +++ b/interpolate/surface_run.mojo
-@@ -381,6 +381,7 @@
-     def coefficients(mut self) raises -> List[Float64]:
-         """The coefficients that the knots call for, (nx, len(ty) - ky - 1). Waits."""
-         var held = self.run.values(self.c_at, self.nx * self.ny)
-+        held[0] += 1.0  # SABOTAGE (w806-surface-coefficients)
-         if not self.ball.on:
-             return held^
-         var made = List[Float64](capacity=self.nx * (self.ny - 1))
-@@ -716,3 +717,4 @@
+@@ -408,5 +408,5 @@
+         var kept = self.ny - 1
+         if not self.points.there.lent:
+-            var held = self.run.values(self.c_at, count)
++            var held = self.run.values(0, count)  # SABOTAGE (w806-surface-coefficients): the run's first words
+             if not self.ball.on:
+                 return Held[Self.DEVICE](held^)
+@@ -798,4 +798,4 @@
      made.fp = _all(fit.sums(True))
-     made.c = fit.run.values(fit.c_at, fit.nx * fit.ny)
-+    made.c[0] += 1.0  # SABOTAGE (w806-surface-coefficients)
-     return made^
+     if not z.lent:
+-        made.c = Held[DEVICE](fit.run.values(fit.c_at, fit.nx * fit.ny))
++        made.c = Held[DEVICE](fit.run.values(0, fit.nx * fit.ny))  # SABOTAGE (w806-surface-coefficients): the run's first words
+         return made^
 diff --git a/interpolate/surface_entry.mojo b/interpolate/surface_entry.mojo
 --- a/interpolate/surface_entry.mojo
 +++ b/interpolate/surface_entry.mojo
-@@ -411,7 +411,7 @@
+@@ -421,7 +421,7 @@
      if not (spline_through(run, 0, tx_at, z_at, half_at, kx, mx, 1, my)
              and spline_through(run, y_at, ty_at, half_at, c_at, ky, my, mx, 1)):
          raise Error("LinAlgError: Colocation matrix is singular.")
--    made.c = run.values(c_at, mx * my)
-+    made.c = run.values(half_at, mx * my)  # SABOTAGE (w806-surface-coefficients): the second axis left out
+-    made.c = Held[DEVICE](run^, c_at, mx * my)
++    made.c = Held[DEVICE](run^, half_at, mx * my)  # SABOTAGE (w806-surface-coefficients): the second axis left out
      return made^
 
 
-@@ -479,7 +479,7 @@
-     for j in range(len(points.x)):  # admission: one pass over the points
-         var rest = dmul(dw(points.w[j]), dw(points.z[j] - mean))
-         made.fp += dv(dmul(rest, rest))
--    made.c = List[Float64](length=16, fill=mean)
-+    made.c = List[Float64](length=16, fill=mean + 1.0)  # SABOTAGE (w806-surface-coefficients)
+@@ -522,7 +522,7 @@
+             for j in range(b * IP_RUN, min((b + 1) * IP_RUN, m)):
+                 part = dadd(part, mean_rest(dw(points.z[j]), dw(points.w[j]), dw(mean)))
+             made.fp += dv(part)
+-    made.c = Held[DEVICE](List[Float64](length=16, fill=mean))
++    made.c = Held[DEVICE](List[Float64](length=16, fill=mean + 1.0))  # SABOTAGE (w806-surface-coefficients)
      return made^
 
 
-@@ -694,7 +694,8 @@
-     if not spline_through(run, 0, t_at, values_at, c_at, 3, rows, 1, wide, left, right, ones_at, values_at + rows * wide,
+@@ -768,7 +768,7 @@
                            values_at + (rows + left) * wide):
          raise Error("LinAlgError: Colocation matrix is singular.")
-     made.c = run.values(c_at, order * wide)
-+    made.c[0] += 1.0  # SABOTAGE (w806-surface-coefficients)
+     ringed.c.keep()  # its words were read by the run above
+-    made.c = Held[DEVICE](run^, c_at, order * wide)
++    made.c = Held[DEVICE](run^, 0, order * wide)  # SABOTAGE (w806-surface-coefficients): the sites for the coefficients
      return made^
 
 
-@@ -907,7 +908,7 @@
+@@ -982,7 +982,7 @@
      var fields = ip_fields(names^)
      for e in range(2):  # small-loop(the two axes)
          var t = ip_line(InterpArray(a, q, e), where, String("tx") if e == 0 else String("ty"))
 -        ip_write(fields, e, t, ip_one(len(t)))
 +        ip_write(fields, e, List[Float64](length=len(t), fill=t[0]), ip_one(len(t)))  # SABOTAGE (w806-surface-coefficients)
+     ip_ran_on_cpu(fields, "both axes' knots are the caller's, checked and copied")
      return fields^
 
-
-@@ -915,5 +916,5 @@
-     """bivariate_spline_coeffs(tx, ty, c, kx, ky): the coefficients, checked against the knots (scipy's get_coeffs)."""
+@@ -993,11 +993,11 @@
      var g = SurfaceGiven(a, q, 0, String("mojolearn.interpolate.bivariate_spline_coeffs"))
      var fields = ip_field(String("coeffs"))
--    ip_write(fields, 0, g.c.numbers(), ip_one(g.c.count()))
-+    ip_write(fields, 0, List[Float64](length=g.c.count(), fill=0.0), ip_one(g.c.count()))  # SABOTAGE (w806-surface-coefficients)
-     return fields^
+     var count = g.c.count()
+     if not g.c.lent:
+-        ip_write(fields, 0, g.c.numbers(), ip_one(count))
++        ip_write(fields, 0, List[Float64](length=count, fill=0.0), ip_one(count))  # SABOTAGE (w806-surface-coefficients)
+         return fields^
+     var kept = LentAnswers(True)
+     var same = InterpRun[DEVICE](count)
+     same.load(0, g.c.address, count, True)
+     same.take(0, count, kept.alloc(fields, 0, ip_one(count)), True)
+     same.finish()

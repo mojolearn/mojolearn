@@ -65,13 +65,13 @@ def mcrisk_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
         _shape(na, np, nf, 0, 0, 0, "mode")
         return
     if operation == MC_BS:
-        _shape(na, np, nf, 8, 9, 0, "black_scholes")
+        _shape(na, np, nf, 8, 10, 0, "black_scholes")
         if mc_word(pp, 0) < 1 or mc_word(pp, 1) < 0 or mc_word(pp, 1) > BS_WHAT_MAX:
             raise Error("mcrisk ABI: invalid black_scholes sizes")
         _strides(pp, 2, 7)
         return
     if operation == MC_IV:
-        _shape(na, np, nf, 9, 9, 1, "implied_volatility")
+        _shape(na, np, nf, 9, 10, 1, "implied_volatility")
         if mc_word(pp, 0) < 1 or mc_word(pp, 1) < 1:
             raise Error("mcrisk ABI: invalid implied_volatility sizes")
         _strides(pp, 2, 7)
@@ -92,7 +92,7 @@ def mcrisk_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
             raise Error("mcrisk ABI: invalid american sizes")
         return
     if operation == MC_VAR:
-        _shape(na, np, nf, 3, 3, 0, "value_at_risk")
+        _shape(na, np, nf, 3, 4, 0, "value_at_risk")
         if mc_word(pp, 0) < 1 or mc_word(pp, 1) < 1 or mc_word(pp, 2) < 1 or mc_word(pp, 2) > mc_word(pp, 0):
             raise Error("mcrisk ABI: invalid value_at_risk sizes")
         return
@@ -102,7 +102,7 @@ def mcrisk_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
             raise Error("mcrisk ABI: invalid monte_carlo_var sizes")
         return
     if operation == MC_STRESS:
-        _shape(na, np, nf, 3, 2, 0, "stress")
+        _shape(na, np, nf, 3, 3, 0, "stress")
         if mc_word(pp, 0) < 1 or mc_word(pp, 1) < 1:
             raise Error("mcrisk ABI: invalid stress sizes")
         return

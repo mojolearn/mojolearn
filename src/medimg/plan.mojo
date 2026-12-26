@@ -18,8 +18,9 @@ three axes (a 2-D image is (1, H, W)), and `rank` (1..3) says how many of them a
     2   surface         y_pred, y, result       B, C, c0, rank, d0, d1, d2, kind, directed,       s0, s1, s2,
                         (Float32, 1 per volume)  symmetric                                         percentile
 
-    3   label           image, labels (Int64    region words + background_set                      background
-                        N) (returns the region count)
+    3   label           image, labels (Int64    region words + background_set (0, 1, or 2:         background
+                        N; Int32 N for 2)       MI_LABEL_FEATURES, scipy.ndimage's label)
+                        (returns the region count)
     4   label max       labels                  N                                                 -
                         (returns the largest label; refuses a negative or non-integral word)
     5   bincount        labels, sizes (Int64 K) N, K                                              -
@@ -124,6 +125,11 @@ comptime RW_NOFF = RW_DIMS + MI_MAX_RANK
 comptime RW_OFFS = RW_NOFF + 1  # MI_MAX_OFFSETS codes
 comptime RW_COMMON = RW_OFFS + MI_MAX_OFFSETS
 comptime RW_BACKGROUND_SET = RW_COMMON  # op 3
+#: op 3's word for scipy.ndimage.label (lane w912): every element that is not 0 joins its neighbours that are not, whatever
+#: their values, and the labels are int32 (the entry made a mask on the host before the operation and narrowed after it)
+comptime MI_LABEL_FEATURES = 2
+#: where in an operation's word the device table reads which of its addresses are device memory (bit k: address k)
+comptime MI_LENT_SHIFT = 8
 comptime LW_LEN = RW_COMMON + 1
 comptime LF_BACKGROUND = 0
 comptime LF_LEN = 1

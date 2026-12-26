@@ -81,7 +81,7 @@ from core.result_store import result_at
 from core.fn_entry_kit import field_f64, fields_mint, fn_field_dims
 from core.member_dtypes import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_C64, MEMBER_C128,
-    MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U64,
+    MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U64, MEMBER_F16, MEMBER_BF16,
 )
 from core.verify_c import (
     verify_c_function_find, verify_c_function_describe, verify_c_function_output, verify_c_function_call,
@@ -1139,7 +1139,9 @@ def fn_lend_text_field(rec: FnRecord, who: String, key: String, name: String, mu
 
 
 def fn_tensor_form(dtype: Int) -> Int:
-    """What a field of MEMBER dtype `dtype` is as a tensor (FN_T_*)."""
+    """What a field of MEMBER dtype `dtype` is as a tensor (FN_T_*). The 16-bit float words (linalg.to_bf16's bits, a stored
+    float16 weight) are whole numbers here, as the single call's uint16 array: a function given the tensor is lent the
+    field itself, its words as they are, on the device or the host (lane w910a)."""
     if dtype == MEMBER_F32 or dtype == MEMBER_C64:
         return FN_T_FLOAT
     if dtype == MEMBER_F64 or dtype == MEMBER_C128:
@@ -1147,7 +1149,8 @@ def fn_tensor_form(dtype: Int) -> Int:
     if dtype == MEMBER_I32:
         return FN_T_IDS
     if (dtype == MEMBER_I64 or dtype == MEMBER_U8 or dtype == MEMBER_U32 or dtype == MEMBER_I8 or dtype == MEMBER_BOOL
-            or dtype == MEMBER_I16 or dtype == MEMBER_U16 or dtype == MEMBER_U64):
+            or dtype == MEMBER_I16 or dtype == MEMBER_U16 or dtype == MEMBER_U64 or dtype == MEMBER_BF16
+            or dtype == MEMBER_F16):
         return FN_T_IDS_CAST
     return FN_T_NONE
 

@@ -27,9 +27,12 @@ THE REQUEST (all words borrowed until return): CROSS_ADDRESSES addresses, CROSS_
                   result), i6 freqs capacity;  f0 sfreq, f1 fmin, f2 fmax, f3 bandwidth (-1 None), f4 alpha
   COVARIANCES     a0 X (F32, E x C x T), a1 the result (F32, E x C x C);  i0 E, i1 C, i2 T, i3 estimator
                   (signal/csp.mojo COVS_*), i4 capacity
-THE RESULT WORD: the warning bits of the multitaper estimate (signal/multitaper.mojo MT_WARN_*: low_bias kept no
-taper; the adapters raise MNE's RuntimeWarning from them, signal/spectral_entry.mojo SPECTRAL_WARNING_TEXTS); 0
-otherwise.
+  every operation  a8 the warning bits of the multitaper estimate (signal/multitaper.mojo MT_WARN_*: low_bias kept no taper;
+                  the adapters raise MNE's RuntimeWarning from them, signal/spectral_entry.mojo SPECTRAL_WARNING_TEXTS;
+                  0: the operation has none), i12 X's dtype word, whose device bit says where it lies
+AN X ON THE DEVICE (lane w910; the schema's "device_read") is read where it lies, and an output for which the call packed
+address 0 is a field of the RESULT the device entry mints (signal/estimate_lent.mojo).
+THE RESULT WORD: that RESULT's handle; 0 for a call whose outputs all had a buffer.
 Cost: the decode is a handful of word reads once per call; the time window's copy (tmin / tmax) is one parallel copy
 of the kept samples; nothing here is in a loop over data."""
 from std.memory import unsafe_memcpy
@@ -50,13 +53,17 @@ comptime CROSS_OP_JACKKNIFE = 3
 comptime CROSS_OP_COVARIANCES = 4
 comptime SIGNAL_CROSS_OPERATION_COUNT = 5
 #: a7 is the size call's dims (audit-new-csp: SN-SIZE of audit-p3-f6b)
-comptime SIGNAL_CROSS_ADDRESSES = 8
+#: a8 the warning bits (lane w910: they were the result word, which is the RESULT's handle now)
+comptime SIGNAL_CROSS_ADDRESSES = 9
+comptime CROSS_WARN_ADDRESS = 8
 #: THE SIZE CALL (audit-p3-f6b SN-SIZE, core/function_call.mojo FUNCTION_SIZE_OPERATION = 1 << 24): operation +
 #: CROSS_SIZE_OP asks the entry for the dims only it decides, before any buffer exists; ints and floats only, no
 #: element read, no address but a7 (the dims as Int64 words in the json's "dims" order, -1 where unbound)
 comptime CROSS_SIZE_OP = 16777216
 comptime CROSS_SIZES_ADDRESS = 7
-comptime SIGNAL_CROSS_INTS = 12
+#: i12 X's dtype word (lane w910); no int of the schema is a union's word, which would count from here
+comptime SIGNAL_CROSS_INTS = 13
+comptime CROSS_DTYPE = 12
 comptime SIGNAL_CROSS_FLOATS = 7
 
 #: The operation list a later tool reads to generate adapters (code, public name, the float words' parameters).
@@ -136,6 +143,11 @@ struct CrossCall(Movable):
     var out4: Int
     var freqs_out: Int
     var sizes: Int
+    #: where the warning bits go (0: nowhere)
+    var warn_at: Int
+    #: lane w910, the device column alone: bit 0, X lies on the device; bits 1 to 4, `out`, `out_im` / `out2`, `out3` and
+    #: `out4` stay there
+    var there: Int
     var freqs: List[Float64]
     var n_cycles: List[Float64]
     var time_bandwidth: Float64
@@ -173,6 +185,8 @@ struct CrossCall(Movable):
         self.out4 = 0
         self.freqs_out = 0
         self.sizes = 0
+        self.warn_at = 0
+        self.there = 0
         self.freqs = List[Float64]()
         self.n_cycles = List[Float64]()
         self.time_bandwidth = 4.0
@@ -263,15 +277,23 @@ def cross_csd_decode(operation: Int, w: CrossWords) raises -> CrossCall:
     c.out_im = w.a[4] if operation == CROSS_OP_CSD else 0
     c.freqs_out = w.a[2]
     c.sizes = w.a[3]
+    c.warn_at = w.a[CROSS_WARN_ADDRESS]
     var words = c.plan.nf * c.channels * c.channels
     _need(w.q[6], words, "the result")
-    if operation == CROSS_OP_CSD and c.out_im == 0:
+    if operation == CROSS_OP_CSD and c.out_im == 0 and c.out != 0:
         raise Error("RuntimeError: signal cross entry: the CSD's imaginary part needs its buffer (address 4)")
     _need(w.q[7], c.plan.nf, "freqs")
+    _freqs_out(c)
+    return c^
+
+
+def _freqs_out(c: CrossCall):
+    """The kept frequencies into the call's buffer for them (none: an X on the device; signal/estimate_lent.mojo `values`)."""
+    if c.freqs_out == 0:
+        return
     var fd = _F64P(unsafe_from_address=c.freqs_out)
     for i in range(c.plan.nf):  # small-loop(the kept frequencies, once per call)
         fd[i] = c.plan.freqs[i]
-    return c^
 
 
 def cross_window(c: CrossCall, mut held: List[Float32]) raises -> Int:
@@ -410,11 +432,10 @@ def cross_jackknife_decode(w: CrossWords) raises -> CrossCall:
     c.out4 = w.a[4]
     c.freqs_out = w.a[5]
     c.sizes = w.a[6]
+    c.warn_at = w.a[CROSS_WARN_ADDRESS]
     _need(w.q[5], c.epochs * c.plan.nf, "each result")
     _need(w.q[6], c.plan.nf, "freqs")
-    var fd = _F64P(unsafe_from_address=c.freqs_out)
-    for i in range(c.plan.nf):  # small-loop(the kept frequencies, once per call)
-        fd[i] = c.plan.freqs[i]
+    _freqs_out(c)
     return c^
 
 
@@ -442,6 +463,7 @@ def cross_mt_request(c: CrossCall, x: Int, signals: Int, output: Int, full: Bool
     (`mt_run_host`, `mt_run_device`): output 'power' (the PSD itself) or 'complex' (the tapered spectra, 'length'
     normalization) into y; the weights sqrt(lambda) (float64) into `weights`."""
     var r = MtRequest()
+    r.there = c.there & 1
     r.x = x
     r.signals = signals
     r.n_times = c.n_times
@@ -473,9 +495,12 @@ def cross_lambdas(rt: List[Float64], kk: Int, mut lam: List[Float32]) -> Float64
 
 
 def cross_finish(c: CrossCall, kk: Int, warn: Int, result: Int):
-    """The sizes [F, K'] (when the operation has them) and the warning bits (the result word)."""
+    """The sizes [F, K'] (when the operation has them), the warning bits where the request has a word for them, and the
+    result word: 0, no RESULT."""
     if c.sizes != 0:
         var sizes = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=c.sizes)
         sizes[0] = Int64(c.plan.nf)
         sizes[1] = Int64(kk)
-    _IntP(unsafe_from_address=result)[] = warn
+    if c.warn_at != 0:
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=c.warn_at)[] = Int64(warn)
+    _IntP(unsafe_from_address=result)[] = 0

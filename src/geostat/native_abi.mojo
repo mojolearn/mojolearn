@@ -6,3 +6,13 @@
 comptime GEOSTAT_NATIVE_ABI = "mojolearn.geostat.v1"
 comptime GEOSTAT_NATIVE_COUNT = 1
 comptime GEOSTAT_OP_DEVICE_RUN = 0
+
+#: THE LENT WORD (lane w923): an optional last word of a RUN_VARIO or RUN_BINS request (geostat/run.mojo), written by the
+#: function entry only (geostat/host_entry.mojo) for a call given an array on the device: which of its addresses are device
+#: memory on the session's queue. The points, laid out (d, n) as GSTools gives them; the values; gamma; the pair counts;
+#: the edges.
+comptime GEO_LENT_POS = 1
+comptime GEO_LENT_FIELD = 2
+comptime GEO_LENT_GAMMA = 4
+comptime GEO_LENT_COUNTS = 8
+comptime GEO_LENT_EDGES = 16

@@ -119,7 +119,8 @@ from core.host_finite_scan import host_all_finite_f32
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.member_abi import MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_HOME_HANDOFF
+from core.member_device_io import MemberHanded, member_handoff_enter, member_handoff_route
 from core.member_abi import MEMBER_GIL_FREE
 from core.host_parallel import host_widen_index_i64
 # lane vdf-scope-cluster (2026-11-24): the scope's per-family store (lane vdf-scope-run,
@@ -601,8 +602,9 @@ def _capabilities(call: _Call) -> Int:
         mask |= MEMBER_CAN_DEVICE_VIEWS | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
     if member_handoff_route(call[].route):
         # predict and score upload X with `fold_x_fill` (lane w833; cluster/resident_centers.mojo, cluster/estimator.mojo)
-        # and test it there: a hand-off slot too (`MemberHanded` in the ABI entry)
-        mask |= MEMBER_DEVICE_X_PREDICT
+        # and test it there: a hand-off slot too (`MemberHanded` in the ABI entry); a fit as well (lane w928), which keeps
+        # its centers and no row
+        mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT
     return mask
 
 
@@ -798,6 +800,13 @@ def _kmeans_member(operation: Int, address: Int) raises -> Int:
             or operation == MEMBER_OP_SCORE)
             and call[].x.home != MEMBER_HOME_DEVICE and call[].row_index.rows > 0):
         _host_indexed(slot, call, operation)
+    elif operation == MEMBER_OP_FIT and call[].x.home == MEMBER_HOME_HANDOFF:
+        # the fit's one upload copies the slot and tests the words there, in the words of a host X (`_test_x`)
+        var saved = member_handoff_enter(call, _EST, True)
+        try:
+            _fit(slot, call)
+        finally:
+            saved.restore(call)
     elif operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:

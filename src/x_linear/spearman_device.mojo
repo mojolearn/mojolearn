@@ -143,7 +143,7 @@ def spearman_sign_device(var ctx: DeviceContext, x: FP, y: FP, n: Int, sums: Int
     var dvx = ctx.enqueue_create_buffer[DType.float32](n)
     var dvy = ctx.enqueue_create_buffer[DType.float32](n)
     fold_x_fill(ctx, dvx, Int(x), n)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
-    ctx.enqueue_copy(dst_buf=dvy, src_ptr=y)
+    fold_x_fill(ctx, dvy, Int(y), n)  # (lane w923: y too)
     var dkey = ctx.enqueue_create_buffer[DType.int32](n)
     var dpa = ctx.enqueue_create_buffer[DType.int32](n)
     var dpb = ctx.enqueue_create_buffer[DType.int32](n)

@@ -146,7 +146,8 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import MemberHanded
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_HOME_HANDOFF
+from core.member_device_io import MemberHanded, member_handoff_fit
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_store_ready
 from core.member_scope_rows import MemberScopeRows, member_scope_rows_in
 from core.device_route import DEVICE_GPU
@@ -171,7 +172,7 @@ from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_birch_subclusters import MEMBER_NOTICE_BIRCH_SUBCLUSTERS
 # lanes w748, w749a: Birch's "the tree's insertion ran on the CPU" is the one notice of every family for that fact
 from core.member_notice_code_host_ran import MEMBER_NOTICE_HOST_RAN
-from core.host_ran import HOST_RAN_PART_CF_TREE
+from core.host_ran import HOST_RAN_PART_CF_TREE, HOST_RAN_PART_SINGLE_ORDER
 from core.member_notice_code_agglo_components import MEMBER_NOTICE_AGGLO_COMPONENTS
 from core.nested_clusterer import nested_clusterer_labels  # audit w735a: Birch grouped by another family's clusterer
 
@@ -694,6 +695,7 @@ def _fit_solver(slot: _Slot, call: _Call, x_word: Int, rows: Int, d: Int) raises
     slot[].rows = rows
     slot[].features = d
     slot[].predicting = slot[].prediction_data
+    _single_said(slot, call)
     slot[].fitted = True
 
 
@@ -799,7 +801,16 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     slot[].predicting = agglo_x_predicts(options)
     if agglo_warns_components(options.constrained, components):
         member_notice_add(slot[].notices, MEMBER_NOTICE_AGGLO_COMPONENTS, Float64(components))
+    # (x_cluster/entries.mojo `single_walk`: linkage 3 single, every metric but cosine and precomputed, no edges, a whole tree)
+    if options.linkage == 3 and options.metric < 4 and edges < 0 and merges == n - 1:
+        _single_said(slot, call)
     slot[].fitted = True
+
+
+def _single_said(slot: _Slot, call: _Call):
+    """A GPU library's fit says that the merges of a single linkage were put in order on the CPU (core/host_ran.mojo): once."""
+    if call[].route.device == DEVICE_GPU:
+        member_notice_add(slot[].notices, MEMBER_NOTICE_HOST_RAN, Float64(HOST_RAN_PART_SINGLE_ORDER))
 
 
 # ---- lane w735: FeatureAgglomeration and Birch
@@ -1502,6 +1513,13 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
                 _caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
             if (which == _KIND_AGGLO and agglo) or (which == _KIND_BIRCH and birch):
                 caps |= MEMBER_DEVICE_X_PREDICT
+            if which == _KIND_AGGLO:
+                var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+                var options = slot[].options()
+                if not agglo_predicts(options.linkage, options.metric) and _fold_ready(slot, call):
+                    # lane w928: a state of a linkage and metric that no predict serves keeps no row of X, and both fit
+                    # entries read the slot's word where they read a fold's (`_fit_words`)
+                    caps = (caps & ~MEMBER_BORROWS_FIT) | MEMBER_DEVICE_X_FIT
         return caps
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
@@ -1552,7 +1570,14 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if slot[].kind != _KIND_AGGLO and _own_operation(slot, call, operation):
         return 0
-    if operation == MEMBER_OP_FIT:
+    if operation == MEMBER_OP_FIT and call[].x.home == MEMBER_HOME_HANDOFF:
+        var saved = member_handoff_fit(call, String(_est(slot[].kind)), "ValueError: Input X contains NaN or infinity ("
+                                       + String(_est(slot[].kind)) + ").")
+        try:
+            _fit(slot, call)
+        finally:
+            saved.restore(call)
+    elif operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT and slot[].kind == _KIND_AGGLO:
         _predict(slot, call)

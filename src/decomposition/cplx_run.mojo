@@ -19,7 +19,7 @@ A matrix is first multiplied by the power of two that brings its largest part in
 CARE: once per matrix. No state: a second binary compiling this file holds nothing; the device context is the tridiagonal
 functions' (decomposition/tridiag_fn_run.mojo TD_CTX_SLOT)."""
 from max.gpu import thread_idx
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -54,9 +54,12 @@ struct CxForm(Movable):
     var q: List[Float32]
     var z: List[Float32]
     var count: Int  # how many eigenvalues met the order's condition
+    #: on a GPU, asked to stay there (lane w924a): the device words of s and z, then of a pencil's p and q; the lists are empty
+    var there: List[DeviceBuffer[DType.float32]]
 
-    def __init__(out self, n: Int, pencil: Bool):
-        var words = 2 * n * n
+    def __init__(out self, n: Int, pencil: Bool, stays: Bool = False):
+        var words = 0 if stays else 2 * n * n
+        self.there = List[DeviceBuffer[DType.float32]]()
         self.n = n
         self.s = List[Float32](length=words, fill=Float32(0.0))
         self.z = List[Float32](length=words, fill=Float32(0.0))
@@ -561,8 +564,8 @@ def _device_reduce[PENCIL: Bool](ctx: DeviceContext, h: F32Ptr, t: F32Ptr, z: F3
                                                   grid_dim=_grid(2 * n), block_dim=GE_TPB)
 
 
-def _device_form[PENCIL: Bool](a: F32Ptr, b: F32Ptr, sort: Int, mut form: CxForm) raises:
-    """`_host_form` on this library's GPU."""
+def _device_form[PENCIL: Bool](a: F32Ptr, b: F32Ptr, sort: Int, stays: Bool, mut form: CxForm) raises:
+    """`_host_form` on this library's GPU; stays: the answers are left there (`CxForm.there`)."""
     var n = form.n
     var words = 2 * n * n
     var held = words if PENCIL else 1
@@ -629,11 +632,19 @@ def _device_form[PENCIL: Bool](a: F32Ptr, b: F32Ptr, sort: Int, mut form: CxForm
         ctx.enqueue_function[cxk_turns_kernel](t, rf, Int64(n), grid_dim=_grid(n), block_dim=GE_TPB)
         ctx.enqueue_function[cxk_turn_rows_kernel](h, t, z, rf, Int64(n), grid_dim=_grid(3 * n), block_dim=GE_TPB)
         _device_shift(ctx, t, eb, words, -1)
-        ctx.enqueue_copy(dst_ptr=_fp(form.p), src_buf=tb)
-        ctx.enqueue_copy(dst_ptr=_fp(form.q), src_buf=qb)
     _device_shift(ctx, h, ea, words, -1)
-    ctx.enqueue_copy(dst_ptr=_fp(form.s), src_buf=hb)
-    ctx.enqueue_copy(dst_ptr=_fp(form.z), src_buf=zb)
+    if stays:
+        form.there.append(hb.copy())
+        form.there.append(zb.copy())
+        comptime if PENCIL:
+            form.there.append(tb.copy())
+            form.there.append(qb.copy())
+    else:
+        comptime if PENCIL:
+            ctx.enqueue_copy(dst_ptr=_fp(form.p), src_buf=tb)
+            ctx.enqueue_copy(dst_ptr=_fp(form.q), src_buf=qb)
+        ctx.enqueue_copy(dst_ptr=_fp(form.s), src_buf=hb)
+        ctx.enqueue_copy(dst_ptr=_fp(form.z), src_buf=zb)
     ctx.synchronize()
     # every buffer is read by the queued launches and copies above: named past the drain
     _ = hb^
@@ -761,17 +772,20 @@ def _device_svd(a: F32Ptr, m: Int, n: Int, mut u: List[Float32], mut s: List[Flo
 # ---------------------------------------------------------------- both columns
 
 
-def cx_form[PENCIL: Bool, DEVICE: Bool](a: Int, b: Int, n: Int, sort: Int) raises -> CxForm:
+def cx_form[PENCIL: Bool, DEVICE: Bool](a: Int, b: Int, n: Int, sort: Int, stays: Bool = False) raises -> CxForm:
     """The Schur form of the finite complex64 n x n matrix at address a (n >= 1), or the QZ form of the pencil (a, b), the
-    eigenvalues that meet `sort` (SO_*; SO_NONE: as they come) first."""
-    var form = CxForm(n, PENCIL)
+    eigenvalues that meet `sort` (SO_*; SO_NONE: as they come) first. stays: for the next step of a run, so a GPU leaves the
+    answers on the device (`CxForm.there`); the host column answers its lists either way."""
     var first = F32Ptr(unsafe_from_address=a)
     var second = F32Ptr(unsafe_from_address=b if PENCIL else a)
     comptime if DEVICE:
-        _device_form[PENCIL](first, second, sort, form)
+        var form = CxForm(n, PENCIL, stays)
+        _device_form[PENCIL](first, second, sort, stays, form)
+        return form^
     else:
+        var form = CxForm(n, PENCIL)
         _host_form[PENCIL](first, second, sort, form)
-    return form^
+        return form^
 
 
 def cx_qr[DEVICE: Bool](a: List[Float32], m: Int, n: Int, q_cols: Int, mut q: List[Float32], mut r: List[Float32]) raises:

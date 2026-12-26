@@ -2,9 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The scalar finish of the segmentation metrics (lane nf-medimg, 2026-12-01): per volume, from the integer counts
-and the per-volume words both columns produce (medimg/seg_device.mojo, medimg/host/seg_host.mojo). HOST CODE ONLY,
-run on the CPU by both columns (the GPU column downloads its per-volume words and finishes here), so the finish is
-one body for every column. Float32 throughout, every operation pinned (image/resample_body.mojo `img_*`): MONAI
+and the per-volume words both columns produce (medimg/seg_device.mojo, medimg/host/seg_host.mojo). One body for every
+column: a thread a volume on the device, a loop over the volumes on the host (lane w912: the surface distances finish on the
+device too, where they were downloaded and finished on the CPU). Float32 throughout, every operation pinned (image/resample_body.mojo `img_*`): MONAI
 computes these ratios in float32 torch arithmetic, and the words below are its formulas over the same counts. No
 GPU import.
 
@@ -156,12 +156,24 @@ comptime MI_FIN_DICE_ALL = 2
 comptime MI_FIN_IOU = 3
 comptime MI_FIN_IOU_ALL = 4
 comptime MI_FIN_VOLSIM = 5
+#: the counts themselves as float32 words, OC_WORDS a volume (get_confusion_matrix; lane w912: was a loop of the entry)
+comptime MI_FIN_COUNTS = 6
+
+
+@always_inline
+def mi_finish_words(code: Int) -> Int:
+    """The float32 words of one volume's finish."""
+    return OC_WORDS if code == MI_FIN_COUNTS else 1
 
 
 @always_inline
 def mi_overlap_finish_row(g: Int, code: Int, counts: MiI64Ptr, dst: MiF32Ptr):
-    """Volume g's Dice (ignore_empty, or not: _ALL), IoU or volume similarity from its [tp, fp, tn, fn] counts (the
-    one body of the device finish kernel and the host finish; was a door loop after the download)."""
+    """Volume g's Dice (ignore_empty, or not: _ALL), IoU or volume similarity from its [tp, fp, tn, fn] counts, or those
+    counts (the one body of the device finish kernel and the host finish; was a door loop after the download)."""
+    if code == MI_FIN_COUNTS:
+        for k in range(OC_WORDS):  # small-loop(a volume's four counts)
+            dst[OC_WORDS * g + k] = Float32(counts[OC_WORDS * g + k])
+        return
     var tp = counts[OC_WORDS * g + OC_TP]
     var fp = counts[OC_WORDS * g + OC_FP]
     var fneg = counts[OC_WORDS * g + OC_FN]
@@ -184,6 +196,7 @@ def mi_rates_row(r: Int, code: Int, src: MiF32Ptr, dst: MiF32Ptr):
 # ---------------------------------------------------------------------------------------------------- distances
 
 
+@always_inline
 def mi_percentile_rank(n: Int, q: Float32, mut lo: Int, mut hi: Int, mut w: Float32):
     """torch.quantile's ranks of an n-word sorted vector at q (float32): rank = q (n - 1), lo its truncation, hi its
     ceiling, w = rank - lo."""
@@ -193,6 +206,7 @@ def mi_percentile_rank(n: Int, q: Float32, mut lo: Int, mut hi: Int, mut w: Floa
     hi = lo if w == Float32(0) else min(lo + 1, n - 1)
 
 
+@always_inline
 def mi_lerp(below: Float32, above: Float32, w: Float32) -> Float32:
     """torch.lerp(below, above, w): below + w (above - below) for w < 0.5, else above - (above - below) (1 - w);
     +inf when the lower word is +inf (the pinned rule for a side whose distances are all infinite)."""
@@ -204,6 +218,7 @@ def mi_lerp(below: Float32, above: Float32, w: Float32) -> Float32:
     return img_sub(above, img_mul(diff, img_sub(Float32(1), w)))
 
 
+@always_inline
 def mi_side_value(n_self: Int64, n_other: Int64, value: Float32) -> Float32:
     """One direction's distance: `value` (its maximum or percentile) when it has sampled voxels; +inf when only
     the other side has edges; NaN when neither has."""
@@ -214,6 +229,7 @@ def mi_side_value(n_self: Int64, n_other: Int64, value: Float32) -> Float32:
     return mi_nan()
 
 
+@always_inline
 def mi_hausdorff_finish(v0: Float32, v1: Float32, directed: Bool) -> Float32:
     if directed:
         return v0
@@ -224,6 +240,7 @@ def mi_hausdorff_finish(v0: Float32, v1: Float32, directed: Bool) -> Float32:
     return v0
 
 
+@always_inline
 def mi_average_finish(n0: Int64, n1: Int64, s0: Float32, s1: Float32, symmetric: Bool) -> Float32:
     """MONAI's mean of the pred->label distances (and, when symmetric, the label->pred ones after them): the sums
     in side order over the counts; a side with no voxels but an other side with some counts the other's voxels at
@@ -246,3 +263,14 @@ def mi_average_finish(n0: Int64, n1: Int64, s0: Float32, s1: Float32, symmetric:
     if total_n == 0:
         return mi_nan()
     return img_div(total, Float32(total_n))
+
+
+@always_inline
+def mi_surface_finish(hausdorff: Bool, flag: Bool, n0: Int64, n1: Int64, s0: Float32, s1: Float32, v0: Float32,
+                      v1: Float32) -> Float32:
+    """A volume's surface distance from its two sides' counts n, sums s and distances v: the Hausdorff distance (`flag`:
+    directed) of the distances, or the average (`flag`: symmetric) of the sums over the counts. The one body of the device's
+    finish kernel and the host's finish (lane w912)."""
+    if hausdorff:
+        return mi_hausdorff_finish(mi_side_value(n0, n1, v0), mi_side_value(n1, n0, v1), flag)
+    return mi_average_finish(n0, n1, s0, s1, flag)

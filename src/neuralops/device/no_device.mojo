@@ -16,24 +16,24 @@ process store (a SharedSlot found by name: a table made on another context is a 
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.hostptr import f32_ptr, i32_ptr
+from core.device_lent import device_view, publish_words
+from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
+from core.science_ctx_slots import NEURALOPS_CTX_SLOT
+from core.session_queue import on_session_queue
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_fft.fft_plan import FftPass
 from x_fft.device.fft_device import fft_device_pass
 from neuralops.no_body import (
     NoPtr, NoIPtr, no_step_point, no_count, NO_ZERO, NO_FFT, NO_FFT_FORWARD, NO_FFT_INVERSE,
 )
-from neuralops.no_plan import NoProgram, NO_BUF_SCRATCH, NO_BUF_INPUT, NO_BUF_OUTPUT
+from neuralops.no_plan import NoProgram, NO_BUF_INPUT, NO_BUF_OUTPUT, NO_BUF_INPUT_THERE, NO_BUF_OUTPUT_THERE
 
 #: Threads per block of every step launch.
 comptime NO_TPB = 256
 
 #: This binding's process DeviceContext slot (one per tier, as every binding names its own).
-comptime _NO_DEVCTX_SLOT = (
-    "MojolearnXNeuralopsContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnXNeuralopsContextFastV1"
-)
+comptime _NO_DEVCTX_SLOT = NEURALOPS_CTX_SLOT
 
 #: The staging pool of the downloads.
 comptime _NO_POOL = "MojolearnXNeuralopsDownloadV1"
@@ -106,7 +106,9 @@ def _device_fft(ctx: DeviceContext, src: NoPtr, tmp: NoPtr, dst: NoPtr, lines: I
 
 
 def no_run_device(p: NoProgram) raises:
-    """RUN on the device: the uploads, one launch per step, the downloads of the outputs."""
+    """RUN on the device: the uploads, one launch per step, the downloads of the outputs. A buffer whose kind says it lies
+    on the device (no_plan.mojo NO_BUF_INPUT_THERE / NO_BUF_OUTPUT_THERE) crosses nothing."""
+    comptime assert on_session_queue(_NO_DEVCTX_SLOT), "core/session_queue.mojo lists core/science_ctx_slots.mojo"
     var ctx = process_ctx[_NO_DEVCTX_SLOT]()
     var nf = len(p.f_len)
     var ni = len(p.i_len)
@@ -115,6 +117,8 @@ def no_run_device(p: NoProgram) raises:
     for b in range(nf):  # driver-loop: over the program's buffers
         if p.f_kind[b] == NO_BUF_INPUT:
             fb.append(transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.f_addr[b]), p.f_len[b], p.f_len[b]))
+        elif p.f_kind[b] >= NO_BUF_INPUT_THERE:  # an input or an output that lies on the device
+            fb.append(device_view[DType.float32](ctx, p.f_addr[b], p.f_len[b]))
         else:
             fb.append(ctx.enqueue_create_buffer[DType.float32](p.f_len[b]))
     # the slot an unused argument points at (never read)
@@ -132,7 +136,7 @@ def no_run_device(p: NoProgram) raises:
     var dummy_i = ni
     # scratch and outputs start at zero (the host column's fill), one launch each
     for b in range(nf):  # driver-loop: over the program's buffers
-        if p.f_kind[b] != NO_BUF_INPUT:
+        if p.f_kind[b] != NO_BUF_INPUT and p.f_kind[b] != NO_BUF_INPUT_THERE:
             var z = _p(fb[b])
             var qd = _q(ib[dummy_i])
             _launch(ctx, NO_ZERO, z, z, z, z, z, qd, qd, qd, qd, zero_n, Float32(0), Float32(0), p.f_len[b])
@@ -171,6 +175,8 @@ def no_run_device(p: NoProgram) raises:
     for b in range(nf):  # driver-loop: over the program's buffers; the outputs come down once
         if p.f_kind[b] == NO_BUF_OUTPUT:
             transfer_download_f32_into[_NO_POOL](ctx, fb[b], p.f_len[b], f32_ptr(p.f_addr[b]))  # waits inside
+        elif p.f_kind[b] == NO_BUF_OUTPUT_THERE:
+            publish_words(ctx, p.f_addr[b], p.f_len[b], MEMBER_F32)
     ctx.synchronize()
     _ = hold^
     _ = fb^

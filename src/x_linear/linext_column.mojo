@@ -23,6 +23,11 @@ trait LxColumn(Movable):
         """A few host words into the float arena (a plan's constants: the roles, a grid, the l1_ratios)."""
         ...
 
+    def put_word(mut self, dst: Int, word: Int, count: Int) raises:
+        """The caller's `count` words into the float arena, from the host address `word` or, on a device column, the slot
+        a hand-off word names (core/fold_x_device.mojo `fold_x_fill`)."""
+        ...
+
     def put_i(mut self, dst: Int, values: List[Int32]) raises:
         """A few host words into the int arena (problem descriptors)."""
         ...

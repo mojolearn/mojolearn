@@ -170,11 +170,14 @@ struct CovFitted(Movable):
 
 
 def cov_fit_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, kind: Int, assume_centered: Bool,
-                shrinkage: Float64, precision: Bool, scope: Int, mut kept: Int) raises -> CovFitted:
+                shrinkage: Float64, precision: Bool, scope: Int, mut kept: Int, slot: Int = -1) raises -> CovFitted:
     """One fit program over the caller's X (`x`: n x d float32 host words, a member's view with its pin), its
-    results copied out of the arena. THE PIN RULE (core/member_abi.mojo): `kept` is written by the run."""
+    results copied out of the arena. THE PIN RULE (core/member_abi.mojo): `kept` is written by the run. `slot` >= 0 (lane
+    w928): the covariance goes into that slot of the resident store and stays there; `covariance` is then empty."""
     var program = ClsProgram(False)
     var o = cov_fit_program(program, n, d, kind, assume_centered, shrinkage, precision)
+    if slot >= 0:
+        program.keep(o.covariance, d * d, slot)
     var zeros = List[Float32](length=n, fill=Float32(0))
     var sources = List[ClsBorrowed](capacity=2)
     sources.append(x)
@@ -183,7 +186,8 @@ def cov_fit_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, kind: Int, ass
     _ = len(zeros)  # the run read it through `sources`: named after the run (AGENTS.md part 6)
     var fitted = CovFitted()
     fitted.location = cov_copy_out(done.arena.f32(o.location), d)
-    fitted.covariance = cov_copy_out(done.arena.f32(o.covariance), d * d)
+    if slot < 0:
+        fitted.covariance = cov_copy_out(done.arena.f32(o.covariance), d * d)
     if o.precision != CLS_NONE:
         fitted.precision = cov_copy_out(done.arena.f32(o.precision), d * d)
         fitted.eigenvalues = cov_copy_out(done.arena.f32(o.eigenvalues), d)
@@ -249,9 +253,10 @@ def cov_score_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, location: In
 # cov_error_norm_run: moved to covariance/words.mojo (lane w520-s3a), imported above.
 
 
-def cov_shrunk_run(plan: ClsRunPlan, covariances: Int, batch: Int, d: Int, shrinkage: Float64, dst: Int) raises:
+def cov_shrunk_run(plan: ClsRunPlan, covariances: Int, batch: Int, d: Int, shrinkage: Float64, dst: Int,
+                   slot: Int = -1) raises:
     """`shrunk_covariance(emp_cov, shrinkage)` of `batch` d x d float32 matrices at `covariances` (each its own mu),
-    written as float32 at `dst`."""
+    written as float32 at `dst`; or, `slot` >= 0 (lane w928), into that slot of the resident store, where they stay."""
     var program = ClsProgram(False)
     var co = cls_buffer(program, batch * d * d)
     var shr = cls_scalar(program, shrinkage)
@@ -264,8 +269,11 @@ def cov_shrunk_run(plan: ClsRunPlan, covariances: Int, batch: Int, d: Int, shrin
     var sources = List[ClsBorrowed](capacity=1)
     sources.append(ClsBorrowed(covariances, batch * d * d, 0, 0, 0, 0))
     var kept = 0
+    if slot >= 0:
+        program.keep(out, batch * d * d, slot)
     var done = cls_borrowed_run(plan, program, sources, -1, kept)
-    unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=done.arena.f32(out), count=batch * d * d)
+    if slot < 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=done.arena.f32(out), count=batch * d * d)
     _ = done^
 
 

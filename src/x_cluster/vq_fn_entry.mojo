@@ -9,7 +9,9 @@ GPU column's DeviceOps, chosen at compile time. No estimator is made.
             array (float64 words, row by row)
   ints      0 n, 1 d, 2 the observations' rank, 3 check_finite, 4 the codes' rows, 5 their columns, 6 their rank, 7
             k_or_guess' form (1 an array, 2 a number), 8 the array's count, 9 iter, 10 the seed, 11 its given flag, 12
-            minit (vq_fn VQ_INIT_*), 13 missing (0 'warn', 1 'raise')
+            minit (vq_fn VQ_INIT_*), 13 missing (0 'warn', 1 'raise'), 14 the observations' dtype word, 15 the codes': with
+            core/device_write.mojo's device bit the array is read where it lies on the device, and the call's array
+            answers stay there (lane w913b)
   floats    0 k_or_guess as a number, 1 thresh
   op 0 whiten   field result (float32, as the observations)
   op 1 vq       fields code (int32, n), dist (float32, n)
@@ -17,14 +19,14 @@ GPU column's DeviceOps, chosen at compile time. No estimator is made.
   op 3 kmeans2  fields centroid (as codebook), label (int32, n)
   result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
 
-CARE: once per call: the arrays read once, one run on the column, the answer minted. State: none.
+CARE: once per call: the arrays one slot each, one run on the column, the answer minted. State: none.
 """
+from core.device_write import on_device
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.fn_words import fn_given, fn_word_int
-from core.hostptr import read_f32
 from core.host_finite_scan import host_all_finite_list
 from core.result_array import result_notices_append
 from core.result_store import ResultArray, result_mint
@@ -32,7 +34,8 @@ from core.result_words import result_words
 from core.fn_entry_kit import fn_numbers
 from x_cluster.ops import ClusterOps
 from x_cluster.host.host_ops import HostOps
-from x_cluster.device_ops import DeviceOps
+from x_cluster.device_ops import DeviceOps, x_cluster_fn_ctx
+from x_cluster.lent_slots import ClusterAnswers, words_finite
 from x_cluster.vq_fn import (
     whiten_run, vq_run, vq_kmeans_run, vq_kmeans2_run, VQ_INIT_MATRIX, VQ_INIT_POINTS, VQ_INIT_PP,
 )
@@ -56,10 +59,24 @@ comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
-def _finite(words: List[Float32], q: _IntP) raises:
+def _finite(address: Int, count: Int, there: Bool, q: _IntP) raises:
     """NumPy's asarray_chkfinite, when the caller left check_finite on."""
-    if q[3] != 0 and not host_all_finite_list(words):
+    if q[3] != 0 and not words_finite(address, count, there):
         raise Error("ValueError: array must not contain infs or NaNs")
+
+
+def _finite_codes(codes: List[Float32], q: _IntP) raises:
+    """The same rule of the codes given as k_or_guess or k."""
+    if q[3] != 0 and not host_all_finite_list(codes):
+        raise Error("ValueError: array must not contain infs or NaNs")
+
+
+def _rows_shape(q: _IntP, rows: Int, d: Int) -> List[Int]:
+    """The shape of `rows` rows in the observations' rank."""
+    var shape: List[Int] = [rows]
+    if q[2] == 2:
+        shape.append(d)
+    return shape^
 
 
 def _given_codes(a: _IntP, q: _IntP) raises -> List[Float32]:
@@ -77,7 +94,7 @@ def _seed(q: _IntP) -> UInt64:
 
 
 def _kmeans[O: ClusterOps](
-    mut ops: O, a: _IntP, q: _IntP, f: _F64P, x: List[Float32], n: Int, d: Int, mut fields: List[ResultArray]
+    mut ops: O, a: _IntP, q: _IntP, f: _F64P, xs: Int, n: Int, d: Int, there: Bool, mut fields: List[ResultArray]
 ) raises:
     var starts = q[9]
     if starts < 1:
@@ -86,7 +103,7 @@ def _kmeans[O: ClusterOps](
     var guess = List[Float32]()
     if fn_word_int(q, 7) == 1:
         guess = _given_codes(a, q)
-        _finite(guess, q)
+        _finite_codes(guess, q)
         if len(guess) == 0:
             raise Error("ValueError: Asked for 0 clusters. Initial book was []")
         if len(guess) == 1:  # SciPy: an array of one value is the count
@@ -106,14 +123,16 @@ def _kmeans[O: ClusterOps](
             raise Error("ValueError: Asked for " + String(k) + " clusters.")
         if k > n:
             raise Error("ValueError: Cannot take a larger sample than population when 'replace=False'")
-    var got = vq_kmeans_run(ops, x, n, d, guess, k, starts, f[1], _seed(q))
-    fields.append(result_words(String("codebook"), got.book, q[2], d))
+    var got = vq_kmeans_run(ops, xs, n, d, guess, k, starts, f[1], _seed(q))
+    var answers = ClusterAnswers(there)
+    answers.floats(ops, String("codebook"), got.book, _rows_shape(q, got.k, d), fields)
+    answers.done(ops, fields)
     var left: List[Float64] = [got.distortion]
     fields.append(result_words(String("distortion"), left, 0))
 
 
 def _kmeans2[O: ClusterOps](
-    mut ops: O, a: _IntP, q: _IntP, f: _F64P, x: List[Float32], n: Int, d: Int, mut fields: List[ResultArray]
+    mut ops: O, a: _IntP, q: _IntP, f: _F64P, xs: Int, n: Int, d: Int, there: Bool, mut fields: List[ResultArray]
 ) raises:
     var steps = q[9]
     if steps < 1:
@@ -123,7 +142,7 @@ def _kmeans2[O: ClusterOps](
     var guess = List[Float32]()
     if fn_word_int(q, 7) == 1:
         guess = _given_codes(a, q)
-        _finite(guess, q)
+        _finite_codes(guess, q)
         if len(guess) == 0:
             raise Error("ValueError: Empty input is not supported.")
         if len(guess) == 1 and minit != VQ_INIT_MATRIX:  # SciPy: an array of one value is the count
@@ -149,10 +168,12 @@ def _kmeans2[O: ClusterOps](
             categories.append(MEMBER_NOTICE_CATEGORY_USER)
         if k > n and (minit == VQ_INIT_POINTS or minit == VQ_INIT_PP):
             raise Error("ValueError: Cannot take a larger sample than population when 'replace=False'")
-    var got = vq_kmeans2_run(ops, x, n, d, guess, k, steps, minit, _seed(q), q[13] != 0,
+    var got = vq_kmeans2_run(ops, xs, n, d, guess, k, steps, minit, _seed(q), q[13] != 0,
                              String("RuntimeError: ") + VQ_MISSING_TEXT)
-    fields.append(result_words(String("centroid"), got.book, q[2], d))
-    fields.append(result_words(String("label"), got.label))
+    var answers = ClusterAnswers(there)
+    answers.floats(ops, String("centroid"), got.book, _rows_shape(q, k, d), fields)
+    answers.ints(ops, String("label"), got.label, n, fields)
+    answers.done(ops, fields)
     if got.missing > 0:
         notices.append(String(VQ_MISSING_TEXT))
         categories.append(MEMBER_NOTICE_CATEGORY_USER)
@@ -163,13 +184,17 @@ def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P
     """One operation on this column's ops."""
     var n = q[0]
     var d = q[1] if q[2] == 2 else 1
-    var x = read_f32(a[0], n * d)
+    var there = on_device(q[14])
     if n * d == 0:
         raise Error("ValueError: Empty input is not supported.")
-    _finite(x, q)
+    _finite(a[0], n * d, there, q)
     if operation == VQ_FN_WHITEN:
         var flat = False
-        fields.append(result_words(String("result"), whiten_run(ops, x, n, d, flat), q[2], d))
+        var xs = ops.lend(a[0], n * d, there)
+        var scaled = whiten_run(ops, xs, n, d, flat)
+        var answers = ClusterAnswers(there)
+        answers.floats(ops, String("result"), scaled, _rows_shape(q, n, d), fields)
+        answers.done(ops, fields)
         if flat and q[3] != 0:
             var texts: List[String] = [String(VQ_FLAT_TEXT)]
             var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_RUNTIME]
@@ -182,15 +207,21 @@ def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P
             raise Error("ValueError: mojolearn vq: code_book has " + String(q[5]) + " features and obs has " + String(d))
         if k < 1:
             raise Error("ValueError: mojolearn vq: code_book has no code")
-        var book = read_f32(a[1], k * d)
-        _finite(book, q)
-        var got = vq_run(ops, x, n, d, book, k)
-        fields.append(result_words(String("code"), got.code))
-        fields.append(result_words(String("dist"), got.dist))
-    elif operation == VQ_FN_KMEANS:
-        _kmeans(ops, a, q, f, x, n, d, fields)
+        var book_there = on_device(q[15])
+        _finite(a[1], k * d, book_there, q)
+        var xs = ops.lend(a[0], n * d, there)
+        var bs = ops.lend(a[1], k * d, book_there)
+        var got = vq_run(ops, xs, n, d, bs, k)
+        var answers = ClusterAnswers(there or book_there)
+        answers.ints(ops, String("code"), got.code, n, fields)
+        answers.floats(ops, String("dist"), got.dist, [n], fields)
+        answers.done(ops, fields)
     else:
-        _kmeans2(ops, a, q, f, x, n, d, fields)
+        var xs = ops.lend(a[0], n * d, there)
+        if operation == VQ_FN_KMEANS:
+            _kmeans(ops, a, q, f, xs, n, d, there, fields)
+        else:
+            _kmeans2(ops, a, q, f, xs, n, d, there, fields)
 
 
 def vq_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -210,7 +241,7 @@ def vq_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _run(ops, operation, a, q, f, fields)
             _ = ops^
         else:
-            var ops = DeviceOps()
+            var ops = DeviceOps(x_cluster_fn_ctx())
             _run(ops, operation, a, q, f, fields)
             _ = ops^
         _IntP(unsafe_from_address=result)[] = result_mint(-1, fields^)

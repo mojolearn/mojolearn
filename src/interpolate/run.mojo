@@ -233,9 +233,32 @@ struct InterpRun[DEVICE: Bool](Movable):
         tm_run[TM_CHOLESKY_SOLVE, Self.DEVICE](lines, 4 * lines * order * u, self.s.at(), self.y.at(), self.z1.at(),
                                                self.z2.at(), self.st.at(), self.line_of.at(), order, 1, u, u + 1, 0, 0)
 
-    def take(mut self, at: Int, count: Int, address: Int, stays: Bool = False) raises:
+    def take_rows(mut self, at: Int, n: Int, total: Int, curves: Int, address: Int, stays: Bool, last: Bool = False) raises:
+        """The n rows of `curves` words from `at` on to `address` (`take`), and behind them, up to `total` rows, zeros or
+        (last) the n-th row again: FITPACK's padding of a spline's coefficients. Waits."""
+        self.take(at, n * curves, address, stays)
+        var more = (total - n) * curves
+        comptime if Self.DEVICE:
+            if stays:
+                if last:
+                    for i in range(n, total):  # small-loop(degree + 1 rows)
+                        self.take(at + (n - 1) * curves, curves, address + 8 * i * curves, True)
+                elif more > 0:
+                    var ctx = process_ctx[TD_CTX_SLOT]()
+                    var rest = answer_words[DType.uint64](ctx, address + 8 * n * curves, more, True)
+                    ctx.enqueue_memset(rest, UInt64(0))
+                    self.w.held.append(rest^)
+                self.finish()
+                return
+        self.finish()
+        var c = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
+        for i in range(n * curves, n * curves + more):  # small-loop(degree + 1 rows)
+            c[i] = c[i - curves] if last else 0.0
+
+    def take(mut self, at: Int, count: Int, address: Int, stays: Bool = False, whole: Bool = False) raises:
         """`count` words from `at` on to `address`, there after `finish`; `stays` (lane w891): `address` is the answer's
-        device memory (core/device_lent.mojo LentAnswers)."""
+        device memory (core/device_lent.mojo LentAnswers); `whole`: they are int64 words, which the publishing pass of a
+        float64 answer must not read."""
         if count <= 0:
             return
         var dst = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address)
@@ -244,7 +267,8 @@ struct InterpRun[DEVICE: Bool](Movable):
             if stays:
                 var ctx = process_ctx[TD_CTX_SLOT]()
                 ctx.enqueue_copy(dst_buf=answer_words[DType.uint64](ctx, address, count, True), src_buf=part)
-                publish_words(ctx, address, count, MEMBER_F64)
+                if not whole:
+                    publish_words(ctx, address, count, MEMBER_F64)
                 self.w.held.append(part^)
                 return
             process_ctx[TD_CTX_SLOT]().enqueue_copy(dst_ptr=dst, src_buf=part)

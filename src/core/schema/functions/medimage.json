@@ -77,7 +77,7 @@
       "entry": {"table": "mojolearn.medimage.functions.v1", "operation": 2, "host": "formats/formats_entry.mojo medimage_fn_entry_v1", "device": "formats/formats_entry.mojo medimage_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 21, "floats": 0},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "labels", "role": "data", "dtypes": ["I32", "I64", "U8", "U32", "I8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "pack": {"address": 0},
+        {"name": "labels", "role": "data", "dtypes": ["I32", "I64", "U8", "U32", "I8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "device_read": ["I32", "I64", "U8", "U32", "I8"],"pack": {"address": 0},
          "dtype_text": "TypeError: labels must be integers; got {dtype_name} (save the mask with an integer data type)", "doc": "Integer labels 0 to classes - 1, shape (n_samples, *spatial)."}
       ],
       "params": [

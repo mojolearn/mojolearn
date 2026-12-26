@@ -21,14 +21,19 @@ CARE: once per call; no allocation, copy or call inside an item. No state."""
 from std.atomic import Atomic
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import D64_INF, D64_ONE, D64_SIGN, D64_ZERO, dadd, deq, disnan, dlt, dv, dw
+from core.device_lent import lent_words
 from core.host_column import host_items
+from core.member_dtypes import MEMBER_F64, MEMBER_U8
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.session_context import sequence_ctx
+from x_neighbors.lent_out import GraphLent
 from core.sparse_typed import SparseTriples64, group_stable
 from core.transfer import transfer_download_list, transfer_upload_into, transfer_upload_list
 from x_decomp.graph_cells import SP_NO_PRED
 from x_neighbors.csgraph_run import CSG_LVL_UNSET, CSG_TPB, _blocks, _cycle_refused, _dev_ctx, _dev_scan, _dev_word, _gid, _I32P
 
 comptime _U64P = MutPointer[UInt64, MutAnyOrigin]
+comptime _U8P = MutPointer[UInt8, MutAnyOrigin]
 comptime _FAR = Float64.MAX * Float64(2)
 
 comptime FORM_TREE = 0  # a node: the least weight from its predecessor to it
@@ -428,6 +433,28 @@ struct _FormDevice(FormExec, Movable):
         self.s = laid.s
         self.ctx = ctx^
 
+    def __init__(out self, at: FormAt, m: Int, c: Int, b: Int, answer: Int, flags: List[Int32], null_value: Float64) raises:
+        """The arenas of a call that was lent an array on the device (lane w911a): the host lays out the FORM_WORDS words of
+        `flags` and null_value alone; the caller copies the rest in."""
+        var ctx = _dev_ctx()
+        var ints = ctx.enqueue_create_buffer[DType.int32](at.ints)
+        ctx.enqueue_memset(ints, Int32(0))
+        var head = ints.create_sub_buffer[DType.int32](0, FORM_WORDS)
+        transfer_upload_into[DType.int32](ctx, head, flags, FORM_WORDS)
+        var big = ctx.enqueue_create_buffer[DType.uint64](at.dist + answer)
+        var first = big.create_sub_buffer[DType.uint64](0, 1)
+        var null_words: List[UInt64] = [dw(null_value)]
+        transfer_upload_into[DType.uint64](ctx, first, null_words, 1)
+        self.step_words = ints.create_sub_buffer[DType.int32](WORD_RANGE, 2)
+        self.i32 = ints^
+        self.big = big^
+        self.n = at.n
+        self.m = m
+        self.c = c
+        self.b = b
+        self.s = at.s
+        self.ctx = ctx^
+
     def run[STEP: Int](mut self, count: Int, phase: Int, work: Int) raises:
         if count <= 0:
             return
@@ -532,14 +559,24 @@ def null_mask(v: List[Float64], n: Int, null_value: Float64, nan_null: Bool, inf
         return _null_steps(e, at)
 
 
+@always_inline
+def _nan_flag(null_value: Float64, nan_null: Bool) -> Int32:
+    return Int32(1 if nan_null or null_value != null_value else 0)
+
+
+@always_inline
+def _infinity_flag(null_value: Float64, infinity_null: Bool) -> Int32:
+    return Int32(1 if infinity_null or (null_value == null_value and null_value - null_value != 0.0) else 0)
+
+
 def _dense_laid(
     v: List[Float64], n: Int, m: Int, null_value: Float64, nan_null: Bool, infinity_null: Bool
 ) -> _Laid:
     var laid = _Laid(n, m, n * n, n * n, 0, 0)
     laid.big[0] = dw(null_value)
     # a null_value that is a NaN or infinite sets that kind's own flag, as SciPy's does
-    laid.i32[FLAG_NAN] = Int32(1 if nan_null or null_value != null_value else 0)
-    laid.i32[FLAG_INF] = Int32(1 if infinity_null or (null_value == null_value and null_value - null_value != 0.0) else 0)
+    laid.i32[FLAG_NAN] = _nan_flag(null_value, nan_null)
+    laid.i32[FLAG_INF] = _infinity_flag(null_value, infinity_null)
     var table = laid.at.table
     var pb = laid.big.unsafe_ptr()
 
@@ -628,6 +665,12 @@ def tree_of(g: Arcs, pred: List[Int32], directed: Bool) raises -> Arcs:
 
 
 def _along_steps[E: FormExec](mut e: E, at: FormAt, m: Int, directed: Bool) raises -> List[Float64]:
+    _along_run(e, at, m, directed)
+    return e.numbers(at.dist, at.n * at.n)
+
+
+def _along_run[E: FormExec](mut e: E, at: FormAt, m: Int, directed: Bool) raises:
+    """The steps of `construct_dist_matrix`, its answer left at `at.dist`."""
     var n = at.n
     e.run[FORM_ROW](n, 0, n * n + m)
     if not directed:
@@ -638,7 +681,6 @@ def _along_steps[E: FormExec](mut e: E, at: FormAt, m: Int, directed: Bool) rais
     if bad != Int(CSG_LVL_UNSET):
         raise Error("ValueError: mojolearn.sparse.csgraph.construct_dist_matrix: row " + String(bad)
                     + " of predecessors does not lead back to its source")
-    return e.numbers(at.dist, n * n)
 
 
 def distances_along(g: Arcs, pred: List[Int32], directed: Bool, null_value: Float64) raises -> List[Float64]:
@@ -657,6 +699,132 @@ def distances_along(g: Arcs, pred: List[Int32], directed: Bool, null_value: Floa
     else:
         var e = _FormDevice(laid)
         return _along_steps(e, at, m, directed)
+
+
+# ---------------------------------------------------------------- a call that was lent its arrays on the device (lane w911a)
+#
+# csgraph_from_dense, csgraph_from_masked, csgraph_masked_from_dense and construct_dist_matrix of a float64 graph, a mask or
+# a table of predecessors that lies on the device: copied into the arenas there, the steps above, and the answers left on the
+# device (x_neighbors/lent_out.mojo). One array of a call may be the host's: it goes up once, as before.
+
+
+def mask_cells_kernel(src: _U8P, cells: _I32P, count: Int64):
+    """One byte of a mask per thread, as the int32 cell the steps read."""
+    var t = _gid()
+    if t < Int(count):
+        cells.unsafe_store(t, Int32(1 if src.unsafe_load(t) != 0 else 0))
+
+
+def mask_bytes_kernel(cells: _I32P, dst: _U8P, count: Int64):
+    """One cell per thread, as the byte of the answer's mask."""
+    var t = _gid()
+    if t < Int(count):
+        dst.unsafe_store(t, UInt8(cells.unsafe_load(t)))
+
+
+def _lent_dense(e: _FormDevice, at: FormAt, v: Int, there: Bool) raises:
+    """The n x n numbers at `v` into the table. The session's queue, which may still write them, has drained."""
+    var cells = at.n * at.n
+    var given = lent_words[DType.uint64](e.ctx, v, cells, there)
+    e.ctx.enqueue_copy(dst_buf=e.big.create_sub_buffer[DType.uint64](at.table, cells), src_buf=given)
+    e.ctx.synchronize()
+    _ = given^  # read by the copy above
+
+
+def _null_words(null_value: Float64, nan_null: Bool, infinity_null: Bool) -> List[Int32]:
+    var words = List[Int32](length=FORM_WORDS, fill=Int32(0))
+    words[FLAG_NAN] = _nan_flag(null_value, nan_null)
+    words[FLAG_INF] = _infinity_flag(null_value, infinity_null)
+    return words^
+
+
+def sparse_form_lent(
+    v: Int, v_there: Bool, mask: Int, mask_there: Bool, n: Int, null_value: Float64, nan_null: Bool, infinity_null: Bool,
+    mut stay: GraphLent,
+) raises -> Int:
+    """`sparse_form` (n >= 1; `mask` 0: `csgraph_from_dense`) with its offsets, nodes and weights as the next three answers
+    of `stay`; the edges stored."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        sequence_ctx().synchronize()
+        var cells = n * n
+        var at = FormAt(n, cells, cells, cells, 0)
+        var e = _FormDevice(at, cells, cells, cells, 0, _null_words(null_value, nan_null, infinity_null), null_value)
+        _lent_dense(e, at, v, v_there)
+        if mask == 0:
+            e.run[FORM_NULLS](cells, 0, 0)
+        else:
+            var given = lent_words[DType.uint8](e.ctx, mask, cells, mask_there)
+            var to = e.i32.create_sub_buffer[DType.int32](at.cells, cells)
+            e.ctx.enqueue_function[mask_cells_kernel](
+                given.unsafe_ptr(), to.unsafe_ptr(), Int64(cells), grid_dim=_blocks(cells), block_dim=CSG_TPB)
+            e.ctx.synchronize()
+            _ = given^  # read by the launch above
+            _ = to^
+        e.run[FORM_COUNT](n, 0, 0)
+        var kept = e.offsets()
+        e.run[FORM_GATHER](n, 0, 0)
+        stay.keep_wide(e.ctx, e.i32.create_sub_buffer[DType.int32](at.starts, n + 1), n + 1)
+        stay.keep_ids(e.ctx, e.i32.create_sub_buffer[DType.int32](at.to, cells), kept)
+        stay.keep_as[DType.uint64](e.ctx, e.big.create_sub_buffer[DType.uint64](at.weights, cells), MEMBER_F64, kept)
+        _ = e^  # the arenas, past the copies above
+        return kept
+
+
+def null_mask_lent(v: Int, n: Int, null_value: Float64, nan_null: Bool, infinity_null: Bool, mut stay: GraphLent) raises:
+    """`null_mask` of n x n >= 1 numbers lent at device `v`: the numbers' copy and the mask as the next two answers."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        sequence_ctx().synchronize()
+        var cells = n * n
+        var at = FormAt(n, 0, cells, cells, 0)
+        var e = _FormDevice(at, 0, cells, cells, 0, _null_words(null_value, nan_null, infinity_null), null_value)
+        _lent_dense(e, at, v, True)
+        e.run[FORM_NULLS](cells, 0, 0)
+        var bytes = e.ctx.enqueue_create_buffer[DType.uint8](cells)
+        var marks = e.i32.create_sub_buffer[DType.int32](at.cells, cells)
+        e.ctx.enqueue_function[mask_bytes_kernel](
+            marks.unsafe_ptr(), bytes.unsafe_ptr(), Int64(cells), grid_dim=_blocks(cells), block_dim=CSG_TPB)
+        stay.own(v, MEMBER_F64, cells)
+        stay.keep_as[DType.uint8](e.ctx, bytes, MEMBER_U8, cells)
+        _ = marks^
+        _ = bytes^
+        _ = e^
+
+
+def distances_along_lent(g: Arcs, pred: Int, directed: Bool, null_value: Float64, mut stay: GraphLent) raises:
+    """`distances_along` (n >= 1) of an n x n int32 table lent at device `pred`: the lengths as the next answer."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        sequence_ctx().synchronize()
+        var n = g.n
+        var m = len(g.to)
+        var cells = n * n
+        var at = FormAt(n, m, cells, cells, 0)
+        var e = _FormDevice(at, m, cells, cells, cells, List[Int32](length=FORM_WORDS, fill=Int32(0)), null_value)
+        var starts = e.i32.create_sub_buffer[DType.int32](at.starts, n + 1)
+        transfer_upload_into[DType.int32](e.ctx, starts, g.starts, n + 1)
+        if m > 0:
+            var to = e.i32.create_sub_buffer[DType.int32](at.to, m)
+            transfer_upload_into[DType.int32](e.ctx, to, g.to, m)
+            var words = List[UInt64](length=m, fill=D64_ZERO)
+            var pw = words.unsafe_ptr()
+
+            def one(k: Int) {imm g, imm pw}:
+                pw[k] = dw(g.weights[k])
+
+            host_items(one, m, m)
+            var weights = e.big.create_sub_buffer[DType.uint64](at.weights, m)
+            transfer_upload_into[DType.uint64](e.ctx, weights, words, m)
+        var given = lent_words[DType.int32](e.ctx, pred, cells, True)
+        e.ctx.enqueue_copy(dst_buf=e.i32.create_sub_buffer[DType.int32](at.cells, cells), src_buf=given)
+        _along_run(e, at, m, directed)  # (waits: it reads a step word)
+        _ = given^
+        stay.keep_as[DType.uint64](e.ctx, e.big.create_sub_buffer[DType.uint64](at.dist, cells), MEMBER_F64, cells)
+        _ = e^
 
 
 # ---------------------------------------------------------------- the K shortest loopless paths

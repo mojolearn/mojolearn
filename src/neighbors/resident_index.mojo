@@ -57,6 +57,7 @@ from core.neural_context import process_ctx, neural_device_plan
 from core.ctx_key import ctx_cache_key
 from model_selection.msel_device_x import msel_fold_entry_context, msel_device_x_f32
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_fill
 from core.zero_row_device import device_first_zero_row, device_first_negative_word
 from neighbors.neighbors_entry_table import NB_FOLD_TEST_NONE, NB_FOLD_TEST_COSINE, NB_FOLD_TEST_JS
 from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
@@ -117,8 +118,11 @@ struct ResidentKnnIndex(Movable):
         var dplan = neural_device_plan()
         var ctx = process_ctx[_DEVCTX_SLOT](dplan)
         var index = ctx.enqueue_create_buffer[DType.float32](n_index * n_features)
-        ctx.enqueue_copy(dst_buf=index, src_ptr=index_ptr)
-        resident_upload_note(RUC_KNN_INDEX, n_index * n_features)  # check-only count (compiles to nothing by default)
+        # host rows, or (lane w928) a hand-off slot named by a negative word, copied device to device
+        var from_slot = Int(index_ptr) < 0
+        fold_x_fill(ctx, index, Int(index_ptr), n_index * n_features)
+        if not from_slot:
+            resident_upload_note(RUC_KNN_INDEX, n_index * n_features)  # check-only count (compiles to nothing by default)
         if status_addr != 0:
             # Lane a7b-device-x-neighbors: the fit's finite test rides
             # behind this upload, in its one synchronisation (the door
@@ -130,7 +134,8 @@ struct ResidentKnnIndex(Movable):
         self.n_features = n_features
         self.device = _device_of(dplan.root)
         self.serial = 0
-        self.zero_row = -2
+        # (a slot has no host words for the cosine plan's scan: its first zero row is found here, once)
+        self.zero_row = device_first_zero_row(ctx, index, n_index, n_features) if from_slot else -2
         self.index = index^
         self.ctx = ctx^
 

@@ -19,6 +19,7 @@ Then, on those knots, the weight of the squared jumps of the k-th derivative is 
 
 SERIAL BY NATURE: a knot's place is known only once the fit on the knots before it is made. Each fit is launches over the
 sites and the coefficients. No state."""
+from interpolate.admit import Held, InterpArray
 from interpolate.run import InterpRun
 from interpolate.spline_run import (
     LeastSquares, WeightSearch, _REFINED, _runs, circle_knots, circle_words, close_to, not_a_knot, spline_around, spline_through,
@@ -312,11 +313,12 @@ def smooth_curves[DEVICE: Bool](mut run: InterpRun[DEVICE], curve: CurveFit, t: 
 
 
 struct CurveJob(Movable):
-    """What is asked of `curves_on_knots`: the sites, the values (m, D), the weights, the degree, s, the interval, the most
+    """What is asked of `curves_on_knots`: the sites, the values (m, D) where they lie (their owner names them after the run),
+    the weights, the degree, s, the interval, the most
     knots, whether the spline is periodic; `given` every knot of the spline, none to be added, or (given_last) the knots an
     earlier fit ended on."""
     var x: List[Float64]
-    var values: List[Float64]
+    var values: InterpArray
     var w: List[Float64]
     var curves: Int
     var k: Int
@@ -328,9 +330,9 @@ struct CurveJob(Movable):
     var given: List[Float64]
     var given_last: Bool
 
-    def __init__(out self, var x: List[Float64], var values: List[Float64], var w: List[Float64], k: Int, s: Float64,
+    def __init__(out self, var x: List[Float64], var values: InterpArray, var w: List[Float64], k: Int, s: Float64,
                  low: Float64, high: Float64, periodic: Bool):
-        self.curves = len(values) // max(len(x), 1)
+        self.curves = values.count() // max(len(x), 1)
         self.k = k
         self.s = s
         self.low = low
@@ -352,7 +354,7 @@ struct CurveJob(Movable):
         var m = curve.fit.m
         var run = InterpRun[DEVICE](curve.end)
         run.put(curve.fit.x_at, _first(self.x, m))
-        run.put(curve.fit.y_at, _first(self.values, m * self.curves))
+        run.load(curve.fit.y_at, self.values.address, m * self.curves, self.values.lent)
         run.put(curve.fit.w_at, _first(self.w, m))
         return run^
 
@@ -364,32 +366,38 @@ def _first(values: List[Float64], count: Int) -> List[Float64]:
     return made^
 
 
-struct CurveAnswer(Movable):
-    """The knots, the coefficients (n, D), the residual, and whether the equations could be solved."""
+struct CurveAnswer[DEVICE: Bool](Movable):
+    """The knots, the coefficients (n, D) where they were made, the residual, and whether the equations could be solved."""
     var t: List[Float64]
-    var c: List[Float64]
+    var c: Held[Self.DEVICE]
     var fp: Float64
     var made: Bool
 
     def __init__(out self):
         self.t = List[Float64]()
-        self.c = List[Float64]()
+        self.c = Held[Self.DEVICE]()
         self.fp = 0.0
         self.made = False
 
 
-def curves_through[DEVICE: Bool](x: List[Float64], values: List[Float64], k: Int, periodic: Bool, low: Float64,
-                                 high: Float64) raises -> CurveAnswer:
+def curves_through[DEVICE: Bool](x: List[Float64], values: InterpArray, k: Int, periodic: Bool, low: Float64,
+                                 high: Float64) raises -> CurveAnswer[DEVICE]:
     """The splines through the values (m, D) at the sites x, make_interp_spline's with bc_type None or 'periodic' (one of
     degree 1 or 0 has no condition at its ends), on the interval [low, high] around the sites (a closed one's is theirs)."""
     var m = len(x)
-    var curves = len(values) // m
+    var curves = values.count() // m
     var ring = periodic and k >= 2
-    var answer = CurveAnswer()
+    var answer = CurveAnswer[DEVICE]()
     if k == 0:  # each value from its site to the next one
         answer.t = through_knots(x, k, low, high)
-        answer.c = values.copy()
         answer.made = True
+        if not values.lent:
+            answer.c = Held[DEVICE](values.numbers())
+            return answer^
+        var same = InterpRun[DEVICE](m * curves)
+        same.load(0, values.address, m * curves, True)
+        same.finish()
+        answer.c = Held[DEVICE](same^, 0, m * curves)
         return answer^
     answer.t = circle_knots(x, k) if ring else through_knots(x, k, low, high)
     var n = len(answer.t) - k - 1
@@ -400,14 +408,13 @@ def curves_through[DEVICE: Bool](x: List[Float64], values: List[Float64], k: Int
     var run = InterpRun[DEVICE](c_at + n * curves)
     run.put(0, x.copy())
     run.put(t_at, answer.t.copy())
-    run.put(y_at, values.copy())
+    run.load(y_at, values.address, m * curves, values.lent)
     if ring:
         answer.made = spline_around(run, 0, t_at, y_at, kept_at, c_at, k, m, 1, curves)
     else:
         answer.made = spline_through(run, 0, t_at, y_at, c_at, k, m, 1, curves)
-    if answer.made:
-        answer.c = run.values(c_at, n * curves)
     run.finish()
+    answer.c = Held[DEVICE](run^, c_at, n * curves)
     return answer^
 
 
@@ -420,11 +427,11 @@ def knots_of_rounds[DEVICE: Bool](job: CurveJob) raises -> List[List[Float64]]:
     return made^
 
 
-def curves_on_knots[DEVICE: Bool](job: CurveJob) raises -> CurveAnswer:
+def curves_on_knots[DEVICE: Bool](job: CurveJob) raises -> CurveAnswer[DEVICE]:
     """The smoothing splines of the module note."""
     var curve = job.fit()
     var run = job.loaded[DEVICE](curve)
-    var answer = CurveAnswer()
+    var answer = CurveAnswer[DEVICE]()
     var none = 2 * (job.k + 1)
     if job.s > 0.0 and len(job.given) > none:
         # one polynomial (of a closed curve a constant) that leaves s or less is the smoothest of all, whatever the knots
@@ -436,11 +443,11 @@ def curves_on_knots[DEVICE: Bool](job: CurveJob) raises -> CurveAnswer:
         var left = 0.0
         if (len(_least(run, curve, plain, left)) > 0 and left - job.s < close_to(job.s)
                 and curve.refine(run, len(plain) - job.k - 1, False)):
-            answer.c = run.values(curve.c_at, (job.k + 1) * job.curves)
+            run.finish()
+            answer.c = Held[DEVICE](run^, curve.c_at, (job.k + 1) * job.curves)
             answer.t = plain^
             answer.fp = left
             answer.made = True
-            run.finish()
             return answer^
     if len(job.given) > 0 and not job.given_last:
         answer.t = job.given.copy()
@@ -450,7 +457,6 @@ def curves_on_knots[DEVICE: Bool](job: CurveJob) raises -> CurveAnswer:
     var fp = 0.0
     answer.made = smooth_curves(run, curve, answer.t, job.s, fp)
     answer.fp = fp
-    if answer.made:
-        answer.c = run.values(curve.c_at, (len(answer.t) - job.k - 1) * job.curves)
     run.finish()
+    answer.c = Held[DEVICE](run^, curve.c_at, (len(answer.t) - job.k - 1) * job.curves)
     return answer^

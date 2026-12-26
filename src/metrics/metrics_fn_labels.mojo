@@ -11,7 +11,7 @@ words (file:line at each function):
                 bindings/mcls_common_unpack.mojo:518-559): the sorted distinct classes (integers by value, TEXT in
                 code-point order, as `sorted(set(...))`) and one int32 code per row; a float label dtype refused as
                 `mx_list_labels` refuses floats.
-  fn_pair       `mx_pair` / `mc_pair` (metrics_exp_common_unpack.mojo:436-461, mcls_classify_door.mojo:110-141): both
+  fn_pair_of    `mx_pair` / `mc_pair` (metrics_exp_common_unpack.mojo:436-461, mcls_classify_door.mojo:110-141): both
                 vectors, the kind check, the INT32 row bound, the weights' refusals, the sorted UNION of the classes
                 (`mx_union_sorted`) and each side's class -> union table.
   fn_selected   `mx_selected` / `mc_selected` (metrics_exp_common_unpack.mojo:361-371): the caller's `labels` (an
@@ -38,7 +38,7 @@ from core.label_storage_impl import label_float_target_refusal, LABELS_FLOAT_NON
 from core.admitted_refusals import admitted_finite_wording  # a fraction (the encoder's non-finite words)
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from metrics.metrics_reg_run import reg_check_weights
+from metrics.metric_lent import metric_check_weights  # core/reg_check_weights.mojo's rule, of host or lent weights
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.admitted_ids import admitted_narrow_i32
 
@@ -218,15 +218,26 @@ def fn_mapped(codes: List[Int32], table: List[Int32]) -> List[Int32]:
 
 
 struct FnLab(Movable):
-    """One label vector after the label step: its classes (sorted) and one int32 code per row into them."""
+    """One label vector after the label step: its classes (sorted) and one int32 code per row into them. `slot` >= 0 (lane
+    w911, metrics/metrics_fn_lent.mojo `fn_lab_of`): the vector was lent on the device and its codes are the words of that
+    slot of the resident store; `codes` is then one word whose address names them to a run (MetricKeptInputs) and is
+    never read."""
     var classes: FnClasses
     var codes: List[Int32]
     var n: Int
+    var slot: Int
 
     def __init__(out self, var classes: FnClasses, var codes: List[Int32], n: Int):
         self.classes = classes^
         self.codes = codes^
         self.n = n
+        self.slot = -1
+
+    def __init__(out self, var classes: FnClasses, n: Int, slot: Int):
+        self.classes = classes^
+        self.codes = List[Int32](length=1, fill=Int32(0))
+        self.n = n
+        self.slot = slot
 
 
 def fn_lab(address: Int, dtype: Int, n: Int, name: String) raises -> FnLab:
@@ -368,6 +379,10 @@ struct FnPair(Movable):
     def kind_text(self) -> Bool:
         return self.present.text
 
+    def lent(self) -> Bool:
+        """A side or the weights were lent on the device (lane w911): the run reads them from their slots."""
+        return self.true.slot >= 0 or self.pred.slot >= 0 or self.w < 0
+
 
 def fn_union(a: FnClasses, b: FnClasses, mut a_map: List[Int32], mut b_map: List[Int32]) -> FnClasses:
     """`sorted(set(a) | set(b))` of two sorted class lists (a merge, classes long) and each list's index table."""
@@ -399,18 +414,6 @@ def fn_union(a: FnClasses, b: FnClasses, mut a_map: List[Int32], mut b_map: List
     return res^
 
 
-def fn_pair(true_at: Int, true_dtype: Int, n: Int, pred_at: Int, pred_dtype: Int, n_pred: Int, w: Int,
-            caller: String) raises -> FnPair:
-    """`mx_pair(y_true, y_pred, sample_weight, caller)` (metrics_exp_common_unpack.mojo:436-461) after the rank
-    checks: both vectors encoded (y_true first), the lengths, the kind check, the INT32 row bound, the weights'
-    refusals (`_reg_weights` body, core/metrics_reg_run.mojo `reg_check_weights`), the union. audit-p3-f1b: the two
-    row counts come apart (the call surface binds no common symbol for them), so the lengths are refused here in the
-    door's words and order (`mx_pair_encoded` / `mc_pair` / `mc_classification_pair` say it three ways)."""
-    var true = fn_lab(true_at, true_dtype, n, "y_true")
-    var pred = fn_lab(pred_at, pred_dtype, n_pred, "y_pred")
-    return fn_pair_of(true^, pred^, w, caller)
-
-
 def fn_pair_of(var true: FnLab, var pred: FnLab, w: Int, caller: String) raises -> FnPair:
     """`mx_pair_encoded` (metrics_exp_common_unpack.mojo:445-461) of two vectors already encoded: the lengths, the
     kind check, the INT32 row bound, the weights' refusals, the union (audit-p3-f1b: classification_report encodes
@@ -430,7 +433,7 @@ def fn_pair_of(var true: FnLab, var pred: FnLab, w: Int, caller: String) raises 
             raise Error("ValueError: classification counts require at most INT32_MAX rows")
         raise Error("ValueError: mojolearn " + caller + ": at most INT32_MAX rows")
     if w != 0:
-        reg_check_weights(w, n, caller)
+        metric_check_weights(w, n, caller)
     var t_union = List[Int32]()
     var p_union = List[Int32]()
     var present = fn_union(true.classes, pred.classes, t_union, p_union)
@@ -648,24 +651,34 @@ def fn_flag_table(classes: FnClasses, pos: FnClasses) -> List[Int32]:
 # ---- raw int32 labels (the cuML-backed entries: accuracy's default, the cluster table)
 
 
+def fn_i32_range_text(name: String) -> String:
+    """The refusal of int64 labels outside int32 (host labels here, lent ones in metrics/metrics_fn_lent.mojo)."""
+    return ("ValueError: mojolearn metrics: " + name + " does not fit in int32; labels are read "
+            + "as 32-bit integers, so relabel them to values in [-2**31, 2**31)")
+
+
+def fn_i32_shape(n: Int, cols: Int, name: String) raises:
+    """`mc_i32_1d`'s shape rule: a vector or an (n, 1) column, not empty."""
+    if cols > 1:
+        raise Error("ValueError: mojolearn metrics: " + name + " must be 1-D, got shape (" + String(n) + ", " + String(cols) + ")")
+    if n == 0:
+        raise Error("ValueError: mojolearn metrics: " + name + " is empty")
+
+
 def fn_i32_labels(address: Int, dtype: Int, n: Int, cols: Int, name: String, mut held: List[Int32]) raises -> Int:
     """`mc_i32_1d(x, name)` (bindings/mcls_common_unpack.mojo:643-687): a vector or an (n, 1) column (`cols` the
     array's second extent), not empty, integer labels that fit int32, read in place (int32) or narrowed once in
     parallel (int64, core/admitted_ids.mojo `admitted_narrow_i32`); a float or TEXT array refused in the door's words
     (`mc_dtype_name`: a buffer's format, a list's type). Answers the int32 words' address (`held` keeps a narrowed
     copy alive)."""
-    if cols > 1:
-        raise Error("ValueError: mojolearn metrics: " + name + " must be 1-D, got shape (" + String(n) + ", " + String(cols) + ")")
-    if n == 0:
-        raise Error("ValueError: mojolearn metrics: " + name + " is empty")
+    fn_i32_shape(n, cols, name)
     if dtype == MEMBER_I32:
         return address
     if dtype == MEMBER_I64:
         held = List[Int32](unsafe_uninit_length=max(n, 1))  # every word is written by the narrowing
         if not admitted_narrow_i32(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address), n,
                                    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))):
-            raise Error("ValueError: mojolearn metrics: " + name + " does not fit in int32; labels are read "
-                        + "as 32-bit integers, so relabel them to values in [-2**31, 2**31)")
+            raise Error(fn_i32_range_text(name))
         return Int(held.unsafe_ptr())
     # audit-p3-f1b: an array's words are the exact-vector loader's (bindings/metrics_vector_input_pyapi_unpack.mojo
     # `metric_i32_vector`:42-43: the ndarray's dtype str), not the list loader's `mc_dtype_name` ("buffer format 'f'",

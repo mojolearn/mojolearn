@@ -34,6 +34,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 # lane w890: an operand lent on the device, an answer that stays there (signal/sig_plan.mojo ARRAYS ON THE DEVICE)
 from core.device_lent import device_answer_end, device_view
+from core.d64_words import dgt
 from core.fn_entry_kit import FN_F32, FN_F64
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
@@ -741,6 +742,39 @@ def _operand(ctx: DeviceContext, p: SigProgram, place: Int, addr: Int, count: In
     if p.there(place):
         return device_view[DType.float32](ctx, addr, count)
     return _up(ctx, addr, count)
+
+
+def _operand64(ctx: DeviceContext, p: SigProgram, place: Int, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
+    """`_up64` of an operand, or the view of one lent on the device."""
+    if p.there(place):
+        return device_view[DType.uint64](ctx, addr, count)
+    return _up64(ctx, addr, count)
+
+
+def sig_climbs_kernel(x: _DP, block: Int64, step: Int64, count: Int64, fell: _IP):
+    """One thread a word: 1 stored where a sample is not above the one `step` words before it on its axis (`block` words a
+    whole axis). Only 1 is ever stored, so the threads' order does not matter."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(count) and i % Int(block) >= Int(step) and not dgt(x[i], x[i - Int(step)]):
+        fell[0] = Int64(1)
+
+
+def sig_climbs_device(address: Int, count: Int, n: Int, step: Int) raises -> Bool:
+    """Whether the `count` float64 words at device `address` increase along their axis of n samples `step` words apart:
+    signal/fn_entry.mojo `_check_increasing`'s pass over them, where they lie. One word comes back, with its wait."""
+    var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
+    var x = device_view[DType.uint64](ctx, address, count)
+    var fell = ctx.enqueue_create_buffer[DType.int64](1)
+    ctx.enqueue_memset(fell, Int64(0))
+    ctx.enqueue_function[sig_climbs_kernel](
+        x.unsafe_ptr(), Int64(n * step), Int64(step), Int64(count), fell.unsafe_ptr(),
+        grid_dim=(_grid(count), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    var word = List[Int64](length=1, fill=Int64(0))
+    _down_i64(ctx, fell, 1, Int(word.unsafe_ptr()))
+    _ = x^
+    _ = fell^
+    return word[0] == 0
 
 
 def _answer(ctx: DeviceContext, p: SigProgram, addr: Int, words: Int) raises -> DeviceBuffer[DType.float32]:
@@ -1572,15 +1606,20 @@ def _integrate_rule[kind: Int](ctx: DeviceContext, p: SigProgram) raises:
         x_words = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p.b)[2 + 2 * r])
     var yb = ctx.enqueue_create_buffer[DType.uint64](1)
     if lines * n > 0:
-        yb = _up64(ctx, p.x, lines * n)
+        yb = _operand64(ctx, p, SIG_ON_X, p.x, lines * n)
     var xb = ctx.enqueue_create_buffer[DType.uint64](1)
     if has_x:
-        xb = _up64(ctx, p.w22, x_words)
+        xb = _operand64(ctx, p, SIG_ON_SECOND, p.w22, x_words)
     var g = _up_i64(ctx, p.b, 3 + 2 * r + p.w20)
     var runs = integ_runs(kind, n)
     var units = lines * runs
     var rec = ctx.enqueue_create_buffer[DType.uint64](INTEG_REC * units)
-    var dst = ctx.enqueue_create_buffer[DType.uint64](p.n_out)
+    var stays = p.there(SIG_ON_ANSWER)
+    var dst: DeviceBuffer[DType.uint64]
+    if stays:
+        dst = device_view[DType.uint64](ctx, p.y, p.n_out)
+    else:
+        dst = ctx.enqueue_create_buffer[DType.uint64](p.n_out)
     var hx = Int32(1 if has_x else 0)
     var dx = UInt64(p.w19)
     ctx.enqueue_function[sig_integ_run_kernel[kind]](
@@ -1605,7 +1644,10 @@ def _integrate_rule[kind: Int](ctx: DeviceContext, p: SigProgram) raises:
             Int32(units), Int32(n), Int32(p.inner), Int32(1 if p.p1 != 0 else 0),
             grid_dim=(_grid(units), 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
-    _down_u64(ctx, dst, p.n_out, p.y)  # waits inside
+    if stays:
+        device_answer_end(ctx, p.y, p.n_out, FN_F64)  # waits inside, as the download
+    else:
+        _down_u64(ctx, dst, p.n_out, p.y)
     _ = yb^
     _ = xb^
     _ = g^

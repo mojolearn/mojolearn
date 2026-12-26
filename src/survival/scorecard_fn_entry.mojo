@@ -65,6 +65,8 @@ from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.host_parallel import host_parallelize
+from core.device_lent import LentAnswers, LentSlots
+from core.device_write import on_device
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MemberLabels, member_labels_encode
 from core.member_schema_types import (
@@ -323,6 +325,9 @@ def _bin_read_feature(j: Int, at: Int):
 #    n_categories); _binning (float64 (w, d), module note)
 
 comptime _WB_GIVEN = 18
+#: woe_binning's request is one int longer than the others': X's dtype word (lane w911; core/device_write.mojo
+#: `on_device`: X lies in device memory and the table reads it there)
+comptime _WB_X_DTYPE = 28
 
 
 def _kinds_of(a: _IP, q: _IP, d: Int, mut kinds: List[Int32]) raises -> Int:
@@ -453,7 +458,9 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
     var cwords = d * n if has_cat != 0 else 1
     var cv = List[Float32](length=cwords, fill=Float32(0.0))
     var cb = List[Int32](length=cwords, fill=Int32(0))
-    var addresses: List[Int] = [a[1], Int(codes.unsafe_ptr()), Int(kinds.unsafe_ptr()), special,
+    var slots = LentSlots()  # (lane w911: X lent on the device reaches the table as a slot of the resident store)
+    var x = slots.word(a[1], n * d, on_device(q[_WB_X_DTYPE]))
+    var addresses: List[Int] = [x, Int(codes.unsafe_ptr()), Int(kinds.unsafe_ptr()), special,
                                 Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr()), Int(cv.unsafe_ptr()),
                                 Int(cb.unsafe_ptr())]
     var ints: List[Int] = [n, d, s, method, m_max, min_prebin, min_bin, max_bin, min_nb, max_nb, trend, counts[2],
@@ -463,6 +470,7 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
     var critical = Float64(sc_ndtri(Float32(0.5 * f[7]))) if f[7] > 0.0 and f[7] < 1.0 else 0.0
     var floats: List[Float64] = [diff, critical * critical, Float64(q[15])]
     _call(table, SC_OP_BIN_FIT, addresses, ints, floats)
+    slots.keep()
     _ = len(codes)
     _ = labels.count()
     # PACK. The category stride kept (perf-audit-12): the widest CATEGORICAL feature's category count (the door's
@@ -651,7 +659,8 @@ def _bin_pack_feature(j: Int, at: Int):
 #
 # a  1 X (f32 n x d), 2 binning (f64 w x d)
 # ints 0 n, 1 d, 2 w, 3 metric code, 4 X's rank (rank_pack), 5 metric_special is 'empirical' (the union's spelling
-#    form: nonzero), 6 metric_missing is 'empirical'; floats 0 metric_special, 1 metric_missing (their numbers)
+#    form: nonzero), 6 metric_missing is 'empirical', 7 X's dtype word (lane w911: its device bit);
+#    floats 0 metric_special, 1 metric_missing (their numbers)
 # RESULT (minted): the float32 metric (metric 'woe' / 'event_rate') or the int32 rows ('indices') in X's shape: (n,)
 #    for a 1-D X, (n, d) for a 2-D one (the door's `shape`), one field named "transformed" / "indices"
 
@@ -670,19 +679,32 @@ def _woe_transform(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -
     var rows = q[0]
     var indices = metric == SC_METRIC_INDICES
     var dtype = MEMBER_I32 if indices else MEMBER_F32
-    var data = field_bytes(rows * bn.d, dtype)
-    var fa = 0 if indices else _at(data)
-    var ia = _at(data) if indices else 0
-    var addresses: List[Int] = [a[1], Int(bn.kinds.unsafe_ptr()), Int(bn.special.unsafe_ptr()),
+    # lane w911: X lent on the device: read there, and the answer is a device field of the RESULT
+    var words = rows * bn.d
+    var there = on_device(q[7]) and words > 0
+    var slots = LentSlots()
+    var x = slots.word(a[1], words, there)
+    var answers = LentAnswers(there)
+    var data = field_bytes(0 if there else words, dtype)
+    var dst = slots.word(answers.alloc(4 * words), words, True) if there else _at(data)
+    var fa = 0 if indices else dst
+    var ia = dst if indices else 0
+    var addresses: List[Int] = [x, Int(bn.kinds.unsafe_ptr()), Int(bn.special.unsafe_ptr()),
                                 Int(bn.bi.unsafe_ptr()), Int(bn.bf.unsafe_ptr()), Int(bn.cv.unsafe_ptr()),
                                 Int(bn.cb.unsafe_ptr()), 0, fa, ia]
     var ints: List[Int] = [rows, bn.d, bn.s, bn.bmax, bn.cstride, metric, given[0], given[1]]
     var floats: List[Float64] = [consts[0], consts[1], 0.0]
     _call(table, SC_OP_BIN_APPLY, addresses, ints, floats)
     _ = bn.d
+    slots.keep()
     var name = String("indices") if indices else String("transformed")
     var fields = List[ResultArray]()
-    if q[4] == 1:
+    if there:
+        var shape: List[Int] = [rows]
+        if q[4] != 1:
+            shape.append(bn.d)
+        fields.append(answers.field(0, name^, dtype, shape))
+    elif q[4] == 1:
         fields.append(field_vector(name, dtype, rows, data^))
     else:
         fields.append(field_matrix(name, dtype, rows, bn.d, data^))
@@ -843,10 +865,11 @@ def _points(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
 # ---- scorecard_score
 #
 # a  1 X (f32 n x d), 2 binning (f64 w x d), 3 points (f64 p x e: scorecard_points' _points), output 4 the scores (f32 n)
-# ints 0 n, 1 d, 2 w, 3 p, 4 e
+# ints 0 n, 1 d, 2 w, 3 p, 4 e, 5 X's dtype word (lane w911: its device bit says X lies in device memory; address 4 is
+#    then 0 when the caller gave no dst, and the scores are the device field "score" of the RESULT minted here)
 
 
-def _score(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
+def _score(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var fn_name = String("scorecard_score")
     var bn = _bin_read(a[2], q[2], q[1], fn_name)
     var rows = sc_rows(bn.bmax)
@@ -863,14 +886,31 @@ def _score(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
         for i in range(rows):  # small-loop(this feature's points)
             points[j * rows + i] = Float32(pm[(SC_FN_POINTS_HEAD + i) * e + j])
     var base_pts = Float64(Float32(pm[5 * e]))
-    var addresses: List[Int] = [a[1], Int(bn.kinds.unsafe_ptr()), Int(bn.special.unsafe_ptr()),
+    var n = q[0]
+    var lent = on_device(q[5])
+    var slots = LentSlots()
+    var x = slots.word(a[1], n * d, lent)
+    var minted = lent and a[4] == 0
+    var there = minted and n > 0
+    var answers = LentAnswers(there)
+    var dst = slots.word(answers.alloc(4 * n), n, True) if there else a[4]
+    var addresses: List[Int] = [x, Int(bn.kinds.unsafe_ptr()), Int(bn.special.unsafe_ptr()),
                                 Int(bn.bi.unsafe_ptr()), Int(bn.bf.unsafe_ptr()), Int(bn.cv.unsafe_ptr()),
-                                Int(bn.cb.unsafe_ptr()), Int(points.unsafe_ptr()), a[4], 0]
+                                Int(bn.cb.unsafe_ptr()), Int(points.unsafe_ptr()), dst, 0]
     var ints: List[Int] = [q[0], d, bn.s, bn.bmax, bn.cstride, SC_METRIC_SCORE, 1, 1]
     var floats: List[Float64] = [0.0, 0.0, base_pts]
     _call(table, SC_OP_BIN_APPLY, addresses, ints, floats)
     _ = len(points)
     _ = bn.d
+    slots.keep()
+    if not minted:
+        return 0
+    var fields = List[ResultArray]()
+    if there:
+        fields.append(answers.field(0, String("score"), MEMBER_F32, [n]))
+    else:
+        fields.append(field_vector("score", MEMBER_F32, 0, field_bytes(0, MEMBER_F32)))
+    return fields_mint(fields^)
 
 
 # ---- population_stability_index / characteristic_stability_index
@@ -878,7 +918,8 @@ def _score(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
 # a  1 expected (f32 ne x d), 2 actual (f32 na x da), 3 bins as interior edges (binary64 elements, lent by the union's
 #    array form; 0: bins is an integer)
 # ints 0 ne, 1 d, 2 na, 3 da, 4 the edges' element count (aux_counts), 5 strategy (SC_PSI_*), 6 expected's rank,
-#    7 actual's rank (rank_pack); floats 0 eps, 1 bins as an integer (the union's int form)
+#    7 actual's rank (rank_pack), 8 and 9 expected's and actual's dtype words (lane w911); floats 0 eps,
+#    1 bins as an integer (the union's int form)
 # RESULT (minted). PSI: psi (float64), edges (float32 [n_edges]), then per bin, the missing bin last,
 #    expected_count, actual_count (int32), expected_pct, actual_pct, contribution (float32) [n_bins + 1].
 #    CSI: csi (float32 [d]), n_bins (int32 [d]), edges (float32: the columns' interior edges concatenated, column j's
@@ -932,11 +973,15 @@ def _stability(columns: Bool, a: _IP, q: _IP, f: _FP, table: NativeDescriptorCal
     var of_s = sc_psi_of_stride(nb)
     var outi = List[Int32](length=d * oi_s, fill=Int32(0))
     var outf = List[Float32](length=d * of_s, fill=Float32(0.0))
-    var addresses: List[Int] = [a[1], a[2], Int(edges32.unsafe_ptr()), Int(outi.unsafe_ptr()),
+    var slots = LentSlots()  # (lane w911: a sample lent on the device, read there)
+    var expected = slots.word(a[1], ne * d, on_device(q[8]))
+    var actual = slots.word(a[2], na * d, on_device(q[9]))
+    var addresses: List[Int] = [expected, actual, Int(edges32.unsafe_ptr()), Int(outi.unsafe_ptr()),
                                 Int(outf.unsafe_ptr())]
     var ints: List[Int] = [ne, na, d, nb, method, ngiven]
     var floats: List[Float64] = [eps]
     _call(table, SC_OP_PSI, addresses, ints, floats)
+    slots.keep()
     _ = len(edges32)
     for j in range(d):  # small-loop(columns: the status words)
         if Int(outi[j * oi_s + 1]) != 0:
@@ -1124,9 +1169,12 @@ def _scorecard_ks(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
     var labels = _binary_codes(a[1], q[0], q[2], n, fn_name, codes)
     var outi = List[Int32](length=SC_KS_OI, fill=Int32(0))
     var outf = List[Float32](length=SC_KS_OF, fill=Float32(0.0))
-    var addresses: List[Int] = [a[2], Int(codes.unsafe_ptr()), Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
+    var slots = LentSlots()  # (lane w911: the scores lent on the device, read there; ints 3 their dtype word)
+    var addresses: List[Int] = [slots.word(a[2], n, on_device(q[3])), Int(codes.unsafe_ptr()),
+                                Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
     var ints: List[Int] = [n, 0, 1, SC_KS_TWO_SIDED, SC_KS_AUTO, 1, 0, 0]
     _call(table, SC_OP_KS, addresses, ints, List[Float64]())
+    slots.keep()
     _ = len(codes)
     _ = labels.count()
     _put_f64(a[3], Float64(outf[0]))
@@ -1324,11 +1372,14 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
     var f_cov = field_bytes(k * k, MEMBER_F32)
     var scal = List[Float32](length=SC_LOGIT_SCALARS + 1, fill=Float32(0.0))
     var status = List[Int32](length=1, fill=Int32(0))
-    var addresses: List[Int] = [a[1], Int(codes.unsafe_ptr()), Int(beta.unsafe_ptr()), Int(vec.unsafe_ptr()),
+    var slots = LentSlots()  # (lane w911: X lent on the device, read there; ints 6 its dtype word)
+    var addresses: List[Int] = [slots.word(a[1], n * pf, on_device(q[6])), Int(codes.unsafe_ptr()),
+                                Int(beta.unsafe_ptr()), Int(vec.unsafe_ptr()),
                                 _at(f_cov), Int(scal.unsafe_ptr()), Int(status.unsafe_ptr())]
     var ints: List[Int] = [n, pf, icpt, cov_type]
     var floats: List[Float64] = [model.lam, alpha]
     _call(table, SC_OP_LOGIT, addresses, ints, floats)
+    slots.keep()
     _ = len(codes)
     _ = labels.count()
     _ = len(beta)
@@ -1410,8 +1461,9 @@ def scorecard_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
                           result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The scorecard and inference functions (module note); answers 0, or the minted RESULT, in the result word."""
     try:
-        if (na != SC_FN_ADDRESSES or np != SC_FN_INTS or nf != SC_FN_FLOATS or aa == 0 or pp == 0 or ff == 0
-                or result == 0):
+        if (na != SC_FN_ADDRESSES
+                or np != (_WB_X_DTYPE + 1 if operation == SC_FN_WOE_BINNING else SC_FN_INTS)
+                or nf != SC_FN_FLOATS or aa == 0 or pp == 0 or ff == 0 or result == 0):
             raise Error("RuntimeError: scorecard function entry: the request layout differs")
         if operation < 0 or operation >= SC_FN_OPERATION_COUNT:
             raise Error("RuntimeError: unknown scorecard function " + String(operation))
@@ -1431,7 +1483,7 @@ def scorecard_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
         elif operation == SC_FN_POINTS:
             minted = _points(a, q, table)
         elif operation == SC_FN_SCORE:
-            _score(a, q, table)
+            minted = _score(a, q, table)
         elif operation == SC_FN_PSI or operation == SC_FN_CSI:
             minted = _stability(operation == SC_FN_CSI, a, q, f, table)
         elif operation == SC_FN_KS_2SAMP:

@@ -27,10 +27,12 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.memory import stack_allocation
 
+from core.device_lent import answer_words
+from core.member_dtypes import MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr, transfer_download_list
-from core.hostptr import f32_ptr
 from core.fast_radix_sort import FRS_SCAN_TPB, frs_scan_blocks, _frs_scan_seg_kernel, _frs_scan_add_kernel
+from image.resample_device import img_stays, img_there, img_up
 from medimg.body import MiF32Ptr, MiI32Ptr, MiU8Ptr, MiI64Ptr, MI_TPB, MI_CHUNK, mi_chunks
 from medimg.region_body import (
     MI_LAB_NONE, MI_LAB_BORDER, mi_on_border, mi_label_ok, mi_prop_point, mi_erode_point, mi_dilate_point,
@@ -40,7 +42,7 @@ from medimg.plan import (
     RW_RANK, RW_DIMS, RW_NOFF, RW_OFFS, RW_BACKGROUND_SET, LF_BACKGROUND, RW_NUM_COMPONENTS, RW_KIND,
     RW_ITERATIONS, RW_BORDER, BW_N, BW_K, MI_MORPH_ERODE, MI_MORPH_DILATE, MI_MORPH_OPEN, MI_MORPH_CLOSE,
     mi_check_dims,
-    MedimgRegion,
+    MedimgRegion, MI_LABEL_FEATURES,
 )
 from medimg.seg_device import MI_CTX_SLOT
 
@@ -121,13 +123,13 @@ def mi_count_kernel(lab: MiI32Ptr, scan: MiI32Ptr, count: MiI32Ptr, n_in: Int32)
     count[0] = scan[last] + (Int32(1) if lab[last] == Int32(last) else Int32(0))
 
 
-def mi_relabel_kernel(lab: MiI32Ptr, scan: MiI32Ptr, dst: MiI64Ptr, n_in: Int32):
+def mi_relabel_kernel[T: DType](lab: MiI32Ptr, scan: MiI32Ptr, dst: MutPointer[Scalar[T], MutAnyOrigin], n_in: Int32):
     """The final label: 1 + the rank of the region's smallest index among the regions' (raster order)."""
     var t = _gid()
     if t >= Int(n_in):
         return
     var m = lab[t]
-    dst[t] = Int64(0) if m == MI_LAB_NONE else Int64(Int(scan[Int(m)]) + 1)
+    dst[t] = Scalar[T](0) if m == MI_LAB_NONE else Scalar[T](Int(scan[Int(m)]) + 1)
 
 
 def mi_label_max_part_kernel(lab: MiF32Ptr, part: MiI32Ptr, n_in: Int32):
@@ -352,22 +354,16 @@ def _exclusive_scan(ctx: DeviceContext, mut buf: DeviceBuffer[DType.int32], m: I
     _ = b1^
 
 
-def _store_u8(ctx: DeviceContext, buf: DeviceBuffer[DType.uint8], n: Int, addr: Int) raises:
-    """The first n words of `buf` straight into the caller's array at `addr` (one copy, one wait)."""
+def _store[D: DType](ctx: DeviceContext, buf: DeviceBuffer[D], n: Int, addr: Int, dtype: Int, stays: Bool) raises:
+    """The first n words of `buf` straight into the caller's array at `addr` (one copy, one wait), or, `stays`, the device
+    memory the answer lives in (image/resample_device.mojo `img_stays`; lane w912). `dtype`: their MEMBER dtype."""
     if n <= 0:
         return
-    var view = buf.create_sub_buffer[DType.uint8](0, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
-
-
-def _store_i64(ctx: DeviceContext, buf: DeviceBuffer[DType.int64], n: Int, addr: Int) raises:
-    """The first n words of `buf` straight into the caller's array at `addr` (one copy, one wait)."""
-    if n <= 0:
+    if stays:
+        img_stays[D](ctx, buf, addr, n, dtype)
         return
-    var view = buf.create_sub_buffer[DType.int64](0, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
+    var view = buf.create_sub_buffer[D](0, n)
+    ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
     ctx.synchronize()
     _ = view^
 
@@ -375,25 +371,37 @@ def _store_i64(ctx: DeviceContext, buf: DeviceBuffer[DType.int64], n: Int, addr:
 # ---------------------------------------------------------------------------------------------------- operations
 
 
-def medimg_label_device(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    """Operation 3: skimage label; returns the region count."""
+def medimg_label_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises -> Int:
+    """Operation 3: skimage label (int64 labels), or, for the word MI_LABEL_FEATURES, scipy.ndimage's (int32 labels of the
+    connected elements that are not 0); returns the region count."""
+    if p[RW_BACKGROUND_SET] == MI_LABEL_FEATURES:
+        return _label[DType.int32](a, p, f, there, MEMBER_I32)
+    return _label[DType.int64](a, p, f, there, MEMBER_I64)
+
+
+def _label[T: DType](a: List[Int], p: List[Int], f: List[Float64], there: Int, dtype: Int) raises -> Int:
+    comptime FEATURES = T == DType.int32
     var r = _Region(p)
     var n = r.n
     var ctx = process_ctx[MI_CTX_SLOT]()
-    var img = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n, n)
+    var img = img_up(ctx, a[0], n, img_there(there, 0))
     var offs = _up_i32(ctx, r.offs)
     var la = ctx.enqueue_create_buffer[DType.int32](n)
     var lb = ctx.enqueue_create_buffer[DType.int32](n)
-    var bad = ctx.enqueue_create_buffer[DType.int32](1)
-    ctx.enqueue_memset(bad, Int32(0))
-    ctx.enqueue_function[mi_label_init_kernel](
-        img.unsafe_ptr(), la.unsafe_ptr(), bad.unsafe_ptr(), Int32(n), Float32(f[LF_BACKGROUND]),
-        Int32(p[RW_BACKGROUND_SET]), grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
-    var flag = transfer_download_list[DType.int32](ctx, bad, 1)
-    if flag[0] != 0:
-        raise Error("ValueError: medimg.label: label_image must hold integers below 2**24 in magnitude")
+    comptime if FEATURES:
+        ctx.enqueue_function[mi_fg_init_kernel](
+            img.unsafe_ptr(), la.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+    else:
+        var bad = ctx.enqueue_create_buffer[DType.int32](1)
+        ctx.enqueue_memset(bad, Int32(0))
+        ctx.enqueue_function[mi_label_init_kernel](
+            img.unsafe_ptr(), la.unsafe_ptr(), bad.unsafe_ptr(), Int32(n), Float32(f[LF_BACKGROUND]),
+            Int32(p[RW_BACKGROUND_SET]), grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+        var flag = transfer_download_list[DType.int32](ctx, bad, 1)
+        if flag[0] != 0:
+            raise Error("ValueError: medimg.label: label_image must hold integers below 2**24 in magnitude")
     var in_b = _propagate(ctx, img.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), la, lb,
-                      offs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r, True)
+                      offs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r, not FEATURES)
     # The label buffer is chosen by if/else, each launch with its own pointer expression: a conditional expression
     # between two device pointers reads zeros on Metal (trap sub-lane E, 2026-12-01).
     var scan = ctx.enqueue_create_buffer[DType.int32](n)
@@ -411,15 +419,16 @@ def medimg_label_device(a: List[Int], p: List[Int], f: List[Float64]) raises -> 
     else:
         ctx.enqueue_function[mi_count_kernel](la.unsafe_ptr(), scan.unsafe_ptr(), count.unsafe_ptr(), Int32(n),
                                               grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
-    var y_out = ctx.enqueue_create_buffer[DType.int64](n)
+    var stays = img_there(there, 1)
+    var y_out = answer_words[T](ctx, a[1], n, stays)
     if in_b:
-        ctx.enqueue_function[mi_relabel_kernel](lb.unsafe_ptr(), scan.unsafe_ptr(), y_out.unsafe_ptr(), Int32(n),
-                                                grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+        ctx.enqueue_function[mi_relabel_kernel[T]](lb.unsafe_ptr(), scan.unsafe_ptr(), y_out.unsafe_ptr(), Int32(n),
+                                                   grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
     else:
-        ctx.enqueue_function[mi_relabel_kernel](la.unsafe_ptr(), scan.unsafe_ptr(), y_out.unsafe_ptr(), Int32(n),
-                                                grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+        ctx.enqueue_function[mi_relabel_kernel[T]](la.unsafe_ptr(), scan.unsafe_ptr(), y_out.unsafe_ptr(), Int32(n),
+                                                   grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
     var regions = transfer_download_list[DType.int32](ctx, count, 1)
-    _store_i64(ctx, y_out, n, a[1])
+    _store[T](ctx, y_out, n, a[1], dtype, stays)
     _ = img^  # read by every step above; drained by the downloads
     _ = offs^
     _ = la^
@@ -428,12 +437,12 @@ def medimg_label_device(a: List[Int], p: List[Int], f: List[Float64]) raises -> 
     return Int(regions[0])
 
 
-def medimg_label_max_device(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+def medimg_label_max_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises -> Int:
     """Operation 4: the largest label of a label image (refusing a negative or non-integral word)."""
     var n = p[BW_N]
     var kk = mi_chunks(n)
     var ctx = process_ctx[MI_CTX_SLOT]()
-    var lab = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n, n)
+    var lab = img_up(ctx, a[0], n, img_there(there, 0))
     var part = ctx.enqueue_create_buffer[DType.int32](2 * kk)
     var y_out = ctx.enqueue_create_buffer[DType.int32](2)
     ctx.enqueue_function[mi_label_max_part_kernel](lab.unsafe_ptr(), part.unsafe_ptr(), Int32(n), grid_dim=(kk, 1, 1),
@@ -448,31 +457,32 @@ def medimg_label_max_device(a: List[Int], p: List[Int], f: List[Float64]) raises
     return Int(words[0])
 
 
-def medimg_bincount_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def medimg_bincount_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 5: the voxel count of every label 0 .. K - 1 (the door sized K from operation 4)."""
     var n = p[BW_N]
     var k = p[BW_K]
     var ctx = process_ctx[MI_CTX_SLOT]()
-    var lab = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n, n)
+    var lab = img_up(ctx, a[0], n, img_there(there, 0))
+    var stays = img_there(there, 1)
     var sizes = ctx.enqueue_create_buffer[DType.int32](k)
     ctx.enqueue_memset(sizes, Int32(0))
     ctx.enqueue_function[mi_bincount_kernel](lab.unsafe_ptr(), sizes.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1),
                                              block_dim=(MI_TPB, 1, 1))
-    var wide = ctx.enqueue_create_buffer[DType.int64](k)
+    var wide = answer_words[DType.int64](ctx, a[1], k, stays)
     ctx.enqueue_function[mi_widen_kernel](sizes.unsafe_ptr(), wide.unsafe_ptr(), Int32(k), grid_dim=(_grid(k), 1, 1),
                                           block_dim=(MI_TPB, 1, 1))
-    _store_i64(ctx, wide, k, a[1])
+    _store[DType.int64](ctx, wide, k, a[1], MEMBER_I64, stays)
     _ = lab^  # read by the count above; drained by the download
     _ = sizes^
 
 
-def medimg_largest_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def medimg_largest_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 6: MONAI get_largest_connected_component_mask."""
     var r = _Region(p)
     var n = r.n
     var picks = p[RW_NUM_COMPONENTS]
     var ctx = process_ctx[MI_CTX_SLOT]()
-    var img = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n, n)
+    var img = img_up(ctx, a[0], n, img_there(there, 0))
     var offs = _up_i32(ctx, r.offs)
     var la = ctx.enqueue_create_buffer[DType.int32](n)
     var lb = ctx.enqueue_create_buffer[DType.int32](n)
@@ -505,14 +515,15 @@ def medimg_largest_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
                                                       block_dim=(MI_TPB, 1, 1))
         ctx.enqueue_function[mi_pick_fold_kernel](part.unsafe_ptr(), keep.unsafe_ptr(), Int32(kk),
                                                   grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
-    var mask = ctx.enqueue_create_buffer[DType.uint8](n)
+    var stays = img_there(there, 1)
+    var mask = answer_words[DType.uint8](ctx, a[1], n, stays)
     if in_b:
         ctx.enqueue_function[mi_keep_mask_kernel](lb.unsafe_ptr(), keep.unsafe_ptr(), mask.unsafe_ptr(), Int32(n),
                                                   grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
     else:
         ctx.enqueue_function[mi_keep_mask_kernel](la.unsafe_ptr(), keep.unsafe_ptr(), mask.unsafe_ptr(), Int32(n),
                                                   grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
-    _store_u8(ctx, mask, n, a[1])
+    _store[DType.uint8](ctx, mask, n, a[1], MEMBER_U8, stays)
     _ = img^  # read by every step above; drained by the download
     _ = offs^
     _ = la^
@@ -522,12 +533,12 @@ def medimg_largest_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = part^
 
 
-def medimg_fill_holes_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def medimg_fill_holes_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 7: scipy binary_fill_holes."""
     var r = _Region(p)
     var n = r.n
     var ctx = process_ctx[MI_CTX_SLOT]()
-    var img = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n, n)
+    var img = img_up(ctx, a[0], n, img_there(there, 0))
     var offs = _up_i32(ctx, r.offs)
     var la = ctx.enqueue_create_buffer[DType.int32](n)
     var lb = ctx.enqueue_create_buffer[DType.int32](n)
@@ -538,14 +549,15 @@ def medimg_fill_holes_device(a: List[Int], p: List[Int], f: List[Float64]) raise
                       offs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r, False)
     # The label buffer is chosen by if/else, each launch with its own pointer expression: a conditional expression
     # between two device pointers reads zeros on Metal (trap sub-lane E, 2026-12-01).
-    var mask = ctx.enqueue_create_buffer[DType.uint8](n)
+    var stays = img_there(there, 1)
+    var mask = answer_words[DType.uint8](ctx, a[1], n, stays)
     if in_b:
         ctx.enqueue_function[mi_fill_mask_kernel](img.unsafe_ptr(), lb.unsafe_ptr(), mask.unsafe_ptr(), Int32(n),
                                                   grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
     else:
         ctx.enqueue_function[mi_fill_mask_kernel](img.unsafe_ptr(), la.unsafe_ptr(), mask.unsafe_ptr(), Int32(n),
                                                   grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
-    _store_u8(ctx, mask, n, a[1])
+    _store[DType.uint8](ctx, mask, n, a[1], MEMBER_U8, stays)
     _ = img^  # read by every step above; drained by the download
     _ = offs^
     _ = la^
@@ -585,7 +597,7 @@ def _morph_pass(ctx: DeviceContext, mut ua: DeviceBuffer[DType.uint8], mut ub: D
     return cur
 
 
-def medimg_morph_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def medimg_morph_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 8: scipy binary_erosion, binary_dilation, binary_opening, binary_closing."""
     var r = _Region(p)
     var n = r.n
@@ -593,7 +605,7 @@ def medimg_morph_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var iterations = p[RW_ITERATIONS]
     var border = p[RW_BORDER]
     var ctx = process_ctx[MI_CTX_SLOT]()
-    var img = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n, n)
+    var img = img_up(ctx, a[0], n, img_there(there, 0))
     var offs = _up_i32(ctx, r.offs)
     var ua = ctx.enqueue_create_buffer[DType.uint8](n)
     var ub = ctx.enqueue_create_buffer[DType.uint8](n)
@@ -610,9 +622,9 @@ def medimg_morph_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
         in_b = _morph_pass(ctx, ua, ub, in_b, offs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r, border,
                            False, iterations)
     if in_b:
-        _store_u8(ctx, ub, n, a[1])
+        _store[DType.uint8](ctx, ub, n, a[1], MEMBER_U8, img_there(there, 1))
     else:
-        _store_u8(ctx, ua, n, a[1])
+        _store[DType.uint8](ctx, ua, n, a[1], MEMBER_U8, img_there(there, 1))
     _ = img^  # read by the binarize above; drained by the download
     _ = offs^
     _ = ua^

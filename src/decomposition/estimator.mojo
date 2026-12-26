@@ -55,6 +55,7 @@ from core.identity_trace import IdentityTrace
 from core.device_scan import device_first_negative, device_first_nonfinite
 from core.xtdz_coalesced import column_mean_launch
 from core.admitted_finite_status import enqueue_finite_word
+from core.fold_x_device import fold_x_fill  # THE FOLD X WORD: a host address, or a lent array's slot
 from gemm.gemm import gemm_nt
 # TOMBSTONE: MOJOLEARN_DECOMP_FAST_MATRIX_UNITS (NOISE, A/B abf2 NVIDIA L40S: pca, tsvd, svd 8 cells 0.93-1.00, median 1.00)
 # deleted 2026-11-20 by lane/fx-verdicts6; code recoverable at 06d1e8ff34.
@@ -163,7 +164,7 @@ def pca_fit_host(
         # the MMA arm of compute_covariance reads neither alias buffer
         pooled = not gram_splitk_applies(n_features, n_features, n_rows)
     var x = pool_take[_PCA_POOL](ctx, big) if pooled else ctx.enqueue_create_buffer[DType.float32](big)
-    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)
     if _pca_finite_flagged(ctx, x, big, finite_word):
         if pooled:
             pool_give[_PCA_POOL](x^)
@@ -301,7 +302,7 @@ def pca_fit_full_host(
     therefore diverge there too.
     """
     var x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
-    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)
     if _pca_finite_flagged(ctx, x, n_rows * n_features, finite_word):
         return 0.0
     var noise = pca_fit_full_device_x(
@@ -393,7 +394,7 @@ def pca_transform_host(
     var components = ctx.enqueue_create_buffer[DType.float32](n_components * n_features)
     var out = ctx.enqueue_create_buffer[DType.float32](n_rows * n_components)
     var status = ctx.enqueue_create_buffer[DType.int32](1)
-    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)
     ctx.enqueue_copy(dst_buf=mu, src_ptr=mean_ptr)
     ctx.enqueue_copy(dst_buf=components, src_ptr=components_ptr)
     # The host words stay valid until the one synchronisation below; the
@@ -458,7 +459,7 @@ def tsvd_fit_device(
     var xa = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
     var xa2 = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
     if not resident:
-        ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+        fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)
         if _pca_finite_flagged(ctx, x, n_rows * n_features, finite_word):
             return True
     var trace = IdentityTrace()
@@ -665,7 +666,7 @@ def tsvd_explained_host(
         x = pool_take[_PCA_POOL](ctx, n_rows * n_features)
     else:
         x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
-    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)
     _tsvd_explained_tail(
         ctx, x, components_ptr, explained_ptr, ratio_ptr,
         n_rows, n_features, n_components,
@@ -820,7 +821,7 @@ def tsvd_transform_dev(
     else:
         x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
     var out = ctx.enqueue_create_buffer[DType.float32](n_rows * n_components)
-    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)
     if not _pca_finite_flagged(ctx, x, n_rows * n_features, finite_word):
         gemm_nt(ctx, out, x, components, n_rows, n_components, n_features)
         ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
@@ -864,7 +865,7 @@ def inverse_transform_dev(
     per-call upload above, or a resident copy of the same words; lane
     ne1-a-decomp-resident): the same transpose, gemm_nt and mean shift."""
     var scores = ctx.enqueue_create_buffer[DType.float32](n_rows * n_components)
-    ctx.enqueue_copy(dst_buf=scores, src_ptr=scores_ptr)
+    fold_x_fill(ctx, scores, Int(scores_ptr), n_rows * n_components)
     inverse_transform_scores_dev(ctx, scores, components, mean_ptr, out_ptr, n_rows, n_features, n_components,
                                  add_mean)
     _ = scores^
@@ -980,7 +981,7 @@ def pca_whiten_transform_host(
     `pca.mojo` carries the three-way evidence.
     """
     var x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
-    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)
     pca_whiten_transform_x(ctx, x, mean_ptr, components_ptr, singular_ptr, out_ptr,
         n_rows, n_features, n_components, n_fit_rows, device_checks)
     _ = x^
@@ -1075,7 +1076,7 @@ def pca_whiten_inverse_transform_host(
     var scores = ctx.enqueue_create_buffer[DType.float32](
         n_rows * n_components
     )
-    ctx.enqueue_copy(dst_buf=scores, src_ptr=scores_ptr)
+    fold_x_fill(ctx, scores, Int(scores_ptr), n_rows * n_components)
     pca_whiten_inverse_transform_scores(
         ctx, scores, components_ptr, singular_ptr, mean_ptr, out_ptr,
         n_rows, n_features, n_components, n_fit_rows, device_checks,

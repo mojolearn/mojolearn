@@ -1,13 +1,12 @@
-diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
-index 29794e9979..65f40c4250 100644
---- a/x_cluster/entries.mojo
-+++ b/x_cluster/entries.mojo
-@@ -686,7 +686,7 @@ def kmeans_plusplus_entry[O: ClusterOps](
-     var k = ip[2]
+diff --git a/x_cluster/cluster_fn.mojo b/x_cluster/cluster_fn.mojo
+--- a/x_cluster/cluster_fn.mojo
++++ b/x_cluster/cluster_fn.mojo
+@@ -23,7 +23,7 @@
+     sample weights (empty: unit); `trials` 0: 2 + int(log(k))."""
      if k < 1 or k > n:
          raise Error("ValueError: n_samples=" + String(n) + " should be >= n_clusters=" + String(k) + ".")
--    var rng = SplitMix64(UInt64(ip[3]))
-+    var rng = SplitMix64(UInt64(ip[3] + 1))  # SABOTAGE coverage-c-kmeans-plusplus-seed (lane w520-s3a, 2026-12-20)
-     var picks = greedy_kmeans_pp_indices(ops, x, n, d, k, rng, w, ip[4])
-     var out = ClusterOut()
-     out.f.append(gather_rows(x, d, picks))
+-    var rng = HostRng(UInt64(seed))
++    var rng = HostRng(UInt64(seed + 1))  # SABOTAGE coverage-c-kmeans-plusplus-seed (lane w520-s3a, 2026-12-20)
+     return kmeans_plusplus_slots(ops, xs, n, d, k, rng, w, trials)
+
+

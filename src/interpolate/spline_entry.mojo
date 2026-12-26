@@ -9,19 +9,22 @@ fits: interpolate/spline_run.mojo).
 
 A SPLINE is (t, c, k): the knots, the coefficients along c's first axis (more than the knots call for are not read:
 FITPACK pads them with zeros, and the functions of its names answer them so) and the degree. No state."""
-from core.d64_words import dadd, ddiv, dexp, dfloor, dlog, dmul, dsqrt64, dsub, dv, dw
+from core.d64_words import D64, dadd, ddiv, dexp, dfloor, dlog, dmul, dsqrt64, dsub, dv, dw
 from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_F64, FN_I64,FnF64Ptr, FnIntPtr, FnResult
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.spline_cells import SPLINE_MAX_DEGREE
 from interpolate.admit import (
     IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_REPEATS, ORDER_RISES, ip_axes_first, ip_axis_shape,
-    ip_field, ip_fields, ip_finite,
-    ip_line, ip_needed, ip_not_nan, ip_one, ip_order, ip_outside_at, ip_product, ip_replaced, ip_shape, ip_write,
+    ip_ends, ip_field, ip_fields, ip_finite,
+    ip_line, ip_needed, ip_not_nan, ip_one, ip_order, ip_outside, ip_product, ip_ran_on_cpu, ip_replaced,
+    ip_shape, ip_write,
 )
 from interpolate.curve_run import CurveJob, close_ring, curves_on_knots
+from interpolate.lent_checks import cubics_fit, lent_cubics_part
 from interpolate.piece_entry import Pieces, _constants, axes_to_front, axis_turned, ip_roots_of
 from interpolate.run import InterpRun
 from interpolate.spline_run import (
@@ -157,9 +160,11 @@ def fn_spline_coefficients[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnR
     var s = Spline(ip_line(InterpArray(a, q, 0), where, String("t")), c^, q[IP_P], where)
     var fields = _spline_fields(List[String]())
     ip_write(fields, 0, s.t, ip_one(len(s.t)))
-    var dst = fields.alloc(1, s.c.dims)
+    var kept = LentAnswers(s.c.lent)
+    var dst = kept.alloc(fields, 1, s.c.dims)
     _put_int(fields, 2, s.k)
-    axes_to_front[DEVICE](s.c.address, s.c.count(), s.c.dims[0], before, dst)
+    axes_to_front[DEVICE](s.c.address, s.c.count(), s.c.dims[0], before, dst, s.c.lent)
+    kept.give(fields)
     return fields^
 
 
@@ -177,6 +182,7 @@ def fn_spline_knots(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         inner.append(t[i])
     var fields = ip_field(String("knots"))
     ip_write(fields, 0, inner, ip_one(len(inner)))
+    ip_ran_on_cpu(fields, "the knots are a slice of the caller's, copied")
     return fields^
 
 
@@ -184,8 +190,10 @@ def fn_spline_coeffs[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """spline_coeffs(t, c, k): the n coefficients that the knots call for, without the padding. 0 k."""
     var s = _spline(a, q, IP_P, String("mojolearn.interpolate.spline_coeffs"))
     var fields = ip_field(String("coeffs"))
-    var dst = fields.alloc(0, ip_shape(ip_one(s.n), s.c.dims, 1))
-    axes_to_front[DEVICE](s.c.address, s.n * s.curves, s.n, 1, dst)
+    var kept = LentAnswers(s.c.lent)
+    var dst = kept.alloc(fields, 0, ip_shape(ip_one(s.n), s.c.dims, 1))
+    axes_to_front[DEVICE](s.c.address, s.n * s.curves, s.n, 1, dst, s.c.lent)
+    kept.give(fields)
     return fields^
 
 
@@ -217,9 +225,9 @@ def _residual[DEVICE: Bool](s: Spline, x: InterpArray, y: InterpArray, weights: 
         var parts_at = fit_at + m
         var run = InterpRun[DEVICE](parts_at + m + (m + IP_RUN - 1) // IP_RUN)
         run.put(0, s.t.copy())
-        run.load(c_at, s.c.address, s.n)
-        run.load(x_at, x.address, m)
-        run.load(y_at, y.address, m)
+        run.load(c_at, s.c.address, s.n, s.c.lent)
+        run.load(x_at, x.address, m, x.lent)
+        run.load(y_at, y.address, m, y.lent)
         run.put(w_at, w^)
         run.run[IC_BSPLINE](m, 6 * (s.k + 1) * (s.k + 1),
                             InterpArgs(0, c_at, x_at, fit_at, s.n, s.k, 0, OUT_EXTEND, 1, 1, m, 1))
@@ -254,55 +262,45 @@ def fn_bspline_basis_element(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     ip_write(fields, 0, t, ip_one(len(t)))
     ip_write(fields, 1, c, ip_one(len(c)))
     _put_int(fields, 2, k)
+    ip_ran_on_cpu(fields, "one basis function's knots and coefficients are written out, a few numbers")
     return fields^
 
 
-def _cubics_meet(p: Pieces, first: Int, end: Int, third: Bool) -> Int:
-    """The first of the pieces first .. end - 1 that does not go over into the next one as one spline does: value, slope and
-    second derivative the same there (third: the third one too), each difference, as the part of the value it makes over
-    the piece's length, below 1e-8 of the sizes of all such parts; -1 where all do. One split over the cores."""
+def _cubics_part(p: Pieces, first: Int, end: Int, third: Bool) raises -> Bool:
+    """Whether one of the pieces first .. end - 1 does not go over into the next one as one spline does
+    (interpolate/lent_checks.mojo `cubics_fit`; third: with the third derivative too). One split over the cores, or, of lent
+    coefficients, one launch."""
     var count = end - first
     if count <= 0 or p.curves == 0:
-        return -1
-    var c = p.c.f64()
+        return False
     var layer = p.m * p.curves
     var curves = p.curves
-    var gaps = List[Float64](capacity=count)
+    var gaps = List[D64](capacity=count)
     for i in range(first, end):  # admission: the breakpoints
-        gaps.append(p.x[i + 1] - p.x[i])
+        gaps.append(dw(p.x[i + 1] - p.x[i]))
+    if p.c.lent:
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            return lent_cubics_part(p.c.address, gaps^, first, layer, curves, third)
+    var c = p.c.f64()
     var tasks = max(host_predict_task_count_work(count, 30 * count * curves), 1)
     var chunk = host_predict_chunk(count, tasks)
-    var found = List[Int](length=tasks, fill=-1)
+    var found = List[Int](length=tasks, fill=0)
 
     def part(t: Int) {mut found, imm c, imm gaps, imm first, imm count, imm layer, imm curves, imm third, imm chunk}:
         for g in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's breakpoints
-            var h = gaps[g]
             for v in range(curves):
                 var at = (first + g) * curves + v
-                var a3 = c[at] * h * h * h
-                var a2 = c[layer + at] * h * h
-                var a1 = c[2 * layer + at] * h
-                var a0 = c[3 * layer + at]
                 var on = at + curves
-                var b3 = c[on] * h * h * h
-                var b2 = c[layer + on] * h * h
-                var b1 = c[2 * layer + on] * h
-                var b0 = c[3 * layer + on]
-                var size = 1e-8 * (abs(a3) + abs(a2) + abs(a1) + abs(a0) + abs(b3) + abs(b2) + abs(b1) + abs(b0))
-                var fits = abs(a3 + a2 + a1 + a0 - b0) <= size
-                fits = fits and abs(3.0 * a3 + 2.0 * a2 + a1 - b1) <= 3.0 * size
-                fits = fits and abs(3.0 * a3 + a2 - b2) <= 3.0 * size
-                if third:
-                    fits = fits and abs(a3 - b3) <= size
-                if not fits:
-                    found[t] = first + g
+                if not cubics_fit(dw(c[at]), dw(c[layer + at]), dw(c[2 * layer + at]), dw(c[3 * layer + at]), dw(c[on]),
+                                  dw(c[layer + on]), dw(c[2 * layer + on]), dw(c[3 * layer + on]), gaps[g], third):
+                    found[t] = 1
                     return
 
     host_parallelize(part, tasks, 30 * count * curves)
     for t in range(tasks):  # small-loop(one word a task)
-        if found[t] >= 0:
-            return found[t]
-    return -1
+        if found[t] != 0:
+            return True
+    return False
 
 
 def fn_bspline_from_power_basis[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
@@ -311,13 +309,13 @@ def fn_bspline_from_power_basis[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -
     var where = String("mojolearn.interpolate.bspline_from_power_basis")
     var p = Pieces(a, q, where)
     var kind = q[IP_P]
-    if p.powers != 4 or _cubics_meet(p, 0, p.m - 1, False) >= 0:
+    if p.powers != 4 or _cubics_part(p, 0, p.m - 1, False):
         raise Error("NotImplementedError: " + where + ": only cubic splines are accepted, pieces of four coefficients that "
                     + "meet with their first two derivatives")
     var t: List[Float64]
     if kind == END_NOT_A_KNOT:
         # (the first and the last breakpoint inside are no knots)
-        if _cubics_meet(p, 0, min(p.m - 1, 1), True) >= 0 or _cubics_meet(p, max(p.m - 2, 0), p.m - 1, True) >= 0:
+        if _cubics_part(p, 0, min(p.m - 1, 1), True) or _cubics_part(p, max(p.m - 2, 0), p.m - 1, True):
             raise Error("ValueError: " + where + ": bc_type='not-a-knot' takes a spline whose first two and last two pieces "
                         + "are one polynomial each; name the condition the spline was made with")
         t = not_a_knot(p.x, 3, p.x[0], p.x[p.m])
@@ -328,7 +326,8 @@ def fn_bspline_from_power_basis[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -
     var n = len(t) - 4
     var fields = _spline_fields(List[String]())
     ip_write(fields, 0, t, ip_one(len(t)))
-    var dst = fields.alloc(1, ip_shape(ip_one(n), p.c.dims, 2))
+    var kept = LentAnswers(p.c.lent)
+    var dst = kept.alloc(fields, 1, ip_shape(ip_one(n), p.c.dims, 2))
     _put_int(fields, 2, 3)
     if p.curves == 0:
         return fields^
@@ -338,10 +337,11 @@ def fn_bspline_from_power_basis[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -
     var run = InterpRun[DEVICE](out_at + n * p.curves)
     run.put(0, t^)
     run.put(x_at, p.x.copy())
-    run.load(c_at, p.c.address, p.size())
+    run.load(c_at, p.c.address, p.size(), p.c.lent)
     run.run[IC_BLOSSOM](n * p.curves, 40, InterpArgs(0, c_at, out_at, x_at, p.m, 3, 0, 0, 0, 0, p.curves))
-    run.take(out_at, n * p.curves, dst)
+    run.take(out_at, n * p.curves, dst, kept.there)
     run.finish()
+    kept.give(fields)
     return fields^
 
 
@@ -373,26 +373,18 @@ def fn_splev[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         raise Error("ValueError: 0<=der=" + String(der) + "<=k=" + String(s.k) + " must hold")
     if ext < 0 or ext > 3:
         raise Error("ValueError: ext = " + String(ext) + " not in (0, 1, 2, 3) ")
-    if ext == 2 and ip_outside_at(points.f64(), points.count(), s.t[s.k], s.t[s.n]) >= 0:
+    if ext == 2 and ip_outside(points, 0, 1, points.count(), s.t[s.k], s.t[s.n]):
         raise Error("ValueError: Found x value not in the domain")
     var shape = List[Int]()
     if len(InterpArray(a, q, 1).dims) == 2:
         shape.append(rows)
     var fields = ip_field(String("y"))
-    var kept = LentAnswers(s.c.lent)
+    var kept = LentAnswers(s.c.lent or points.lent)
     var dst = kept.alloc(fields, 0, ip_shape(shape, points.dims, 0))
     var outside = OUT_ZERO if ext == 1 else (OUT_EDGE if ext == 3 else OUT_EXTEND)
     _values[DEVICE](s.t, s.c, s.k, s.n, rows, along, 1, points, der, outside, dst, kept.there)
     kept.give(fields)
     return fields^
-
-
-def _padded(dst: Int, n: Int, total: Int, curves: Int, last: Bool) raises:
-    """The coefficients past the n-th up to `total`: zeros, or (last) the n-th again."""
-    var c = FnF64Ptr(unsafe_from_address=dst)
-    for i in range(n, total):  # small-loop(degree + 1 rows)
-        for v in range(curves):
-            c[i * curves + v] = c[(n - 1) * curves + v] if last else 0.0
 
 
 def check_differentiable(t: List[Float64], k: Int, n: Int, steps: Int) raises:
@@ -435,8 +427,8 @@ def fn_spline_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back_word: Bool) rai
     var total = len(made)
     var fields = _spline_fields(List[String]())
     ip_write(fields, 0, made, ip_one(total))
-    var dst = fields.alloc(1, ip_shape(ip_one(total), s.c.dims, 1))
-    var n_made = n + steps if back else n - steps
+    var kept = LentAnswers(s.c.lent)
+    var dst = kept.alloc(fields, 1, ip_shape(ip_one(total), s.c.dims, 1))
     _put_int(fields, 2, k + steps if back else k - steps)
     if s.curves == 0:
         return fields^
@@ -447,7 +439,7 @@ def fn_spline_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back_word: Bool) rai
     var run = InterpRun[DEVICE](words + ((n + steps + IP_RUN) // IP_RUN + 1) * s.curves)
     run.put(0, wide^)
     var from_at = knots
-    run.load(from_at, s.c.address, n * s.curves)
+    run.load(from_at, s.c.address, n * s.curves, s.c.lent)
     for j in range(steps):  # driver-loop: over the orders
         var to_at = from_at + n * s.curves
         if back:
@@ -462,9 +454,8 @@ def fn_spline_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back_word: Bool) rai
             run.run[IC_SPLINE_SHIFT](n * s.curves, 4, InterpArgs(j, from_at, to_at, 0, n + 1, k, 0, 0, 0, 0, s.curves))
             k -= 1
         from_at = to_at
-    run.take(from_at, n * s.curves, dst)
-    run.finish()
-    _padded(dst, n_made, total, s.curves, back)
+    run.take_rows(from_at, n, total, s.curves, dst, kept.there, back)
+    kept.give(fields)
     return fields^
 
 
@@ -549,7 +540,7 @@ def fn_splint[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
     var blocks_at = out_at + asked * s.curves
     var run = InterpRun[DEVICE](blocks_at + (s.n + IP_RUN - 1) // IP_RUN * s.curves)
     run.put(0, wide^)
-    run.load(c_at, s.c.address, s.n * s.curves)
+    run.load(c_at, s.c.address, s.n * s.curves, s.c.lent)
     run.put(ends_at, ends^)
     run.put(made_at, List[Float64](length=s.curves, fill=0.0))
     run.run[IC_SPLINE_SHIFT](s.n * s.curves, 4, InterpArgs(1, c_at, made_at + s.curves, 0, s.n, s.k, 1, 0, 0, 0, s.curves))
@@ -590,7 +581,8 @@ def fn_ppoly_from_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRes
     var names: List[String] = [String("c"), String("x")]
     var fields = ip_fields(names^)
     var shape: List[Int] = [s.k + 1, m]
-    var dst = fields.alloc(0, ip_shape(shape, s.c.dims, 1))
+    var kept = LentAnswers(s.c.lent)
+    var dst = kept.alloc(fields, 0, ip_shape(shape, s.c.dims, 1))
     ip_write(fields, 1, x, ip_one(m + 1))
     var size = (s.k + 1) * m * s.curves
     if size == 0:
@@ -599,12 +591,13 @@ def fn_ppoly_from_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRes
     var out_at = c_at + s.n * s.curves
     var run = InterpRun[DEVICE](out_at + size)
     run.put(0, s.t.copy())
-    run.load(c_at, s.c.address, s.n * s.curves)
+    run.load(c_at, s.c.address, s.n * s.curves, s.c.lent)
     run.lay_places(places^)
     run.run[IC_SPLINE_PIECE](m * s.curves, 6 * (s.k + 1) * (s.k + 1) * (s.k + 1),
                              InterpArgs(0, c_at, out_at, 0, m, s.k, 0, 0, 0, 0, s.curves))
-    run.take(out_at, size, dst)
+    run.take(out_at, size, dst, kept.there)
     run.finish()
+    kept.give(fields)
     return fields^
 
 
@@ -629,7 +622,7 @@ def fn_sproot[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var width = ip_root_step(4)
     var run = InterpRun[DEVICE](heads_at + m * width)
     run.put(0, s.t.copy())
-    run.load(c_at, s.c.address, s.n)
+    run.load(c_at, s.c.address, s.n, s.c.lent)
     run.put(x_at, x.copy())
     run.put(level_at, List[Float64](length=1, fill=0.0))
     run.lay_places(places^)
@@ -650,10 +643,11 @@ def fn_spalde[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var points = InterpArray(a, q, 2)
     ip_needed(points, where, String("x"))
     var count = points.count()
-    if ip_outside_at(points.f64(), count, s.t[s.k], s.t[s.n]) >= 0:
+    if ip_outside(points, 0, 1, count, s.t[s.k], s.t[s.n]):
         raise Error("TypeError: Invalid input data. t(k)<=x<=t(n-k+1) must hold.")
     var fields = ip_field(String("d"))
-    var dst = fields.alloc(0, ip_shape(points.dims, ip_one(s.k + 1), 0))
+    var kept = LentAnswers(s.c.lent or points.lent)
+    var dst = kept.alloc(fields, 0, ip_shape(points.dims, ip_one(s.k + 1), 0))
     if count == 0:
         return fields^
     var c_at = len(s.t)
@@ -661,13 +655,14 @@ def fn_spalde[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var out_at = new_at + count
     var run = InterpRun[DEVICE](out_at + count * (s.k + 1))
     run.put(0, s.t.copy())
-    run.load(c_at, s.c.address, s.n)
-    run.load(new_at, points.address, count)
+    run.load(c_at, s.c.address, s.n, s.c.lent)
+    run.load(new_at, points.address, count, points.lent)
     for nu in range(s.k + 1):  # driver-loop: over the orders of derivative
         run.run[IC_BSPLINE](count, 6 * (s.k + 1) * (s.k + 1),
                             InterpArgs(0, c_at, new_at, out_at + nu, s.n, s.k, nu, OUT_EXTEND, 1, 1, count, s.k + 1))
-    run.take(out_at, count * (s.k + 1), dst)
+    run.take(out_at, count * (s.k + 1), dst, kept.there)
     run.finish()
+    kept.give(fields)
     return fields^
 
 
@@ -711,7 +706,7 @@ def fn_insert[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
     run.put(2 * step, List[Float64](length=1, fill=x))
     var t = s.t.copy()
     var n = s.n
-    run.load(knots, s.c.address, n * s.curves)
+    run.load(knots, s.c.address, n * s.curves, s.c.lent)
     var from_at = 0  # the round that holds the coefficients
     for turn in range(times):  # driver-loop: over the knots put in
         var ell = _knot_interval(t, k, n, x)
@@ -740,14 +735,11 @@ def fn_insert[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
         else:
             from_at = to_at
     ip_write(fields, 0, t, ip_one(len(t)))
-    var dst = fields.alloc(1, ip_shape(ip_one(len(t)), s.c.dims, 1))
+    var kept = LentAnswers(s.c.lent)
+    var dst = kept.alloc(fields, 1, ip_shape(ip_one(len(t)), s.c.dims, 1))
     _put_int(fields, 2, s.k)
-    if s.curves > 0:
-        run.take(from_at + knots, n * s.curves, dst)
-        run.finish()
-        _padded(dst, n, len(t), s.curves, False)
-    else:
-        run.finish()
+    run.take_rows(from_at + knots, n, len(t), s.curves, dst, kept.there)
+    kept.give(fields)
     return fields^
 
 
@@ -774,17 +766,16 @@ def fn_design_matrix[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var n = len(t) - k - 1
     ip_finite(points, String("ValueError: Array must not contain infs or nans."))
     var count = points.count()
-    if q[IP_P + 1] == 0 and ip_outside_at(points.f64(), count, t[k], t[n]) >= 0:
+    if q[IP_P + 1] == 0 and ip_outside(points, 0, 1, count, t[k], t[n]):
         raise Error("ValueError: Out of bounds w/ x.")
     var names: List[String] = [String("data"), String("indices"), String("indptr"), String("shape")]
     var dtypes: List[Int] = [FN_F64, FN_I64, FN_I64, FN_I64]
     var fields = FnResult(names^, dtypes^)
-    var data = fields.alloc(0, ip_one(count * (k + 1)))
-    var indices = fields.alloc(1, ip_one(count * (k + 1)))
-    var starts = fields.alloc(2, ip_one(count + 1))
-    var sizes = _I64P(unsafe_from_address=fields.alloc(3, ip_one(2)))
-    sizes[0] = Int64(count)
-    sizes[1] = Int64(n)
+    var kept = LentAnswers(points.lent and count > 0)
+    var data = kept.alloc(fields, 0, ip_one(count * (k + 1)))
+    var indices = kept.alloc(fields, 1, ip_one(count * (k + 1)))
+    var starts = kept.alloc(fields, 2, ip_one(count + 1))
+    fields.alloc_ints(3, ip_one(2), [count, n])
     if count == 0:
         _I64P(unsafe_from_address=starts)[0] = Int64(0)
         return fields^
@@ -795,14 +786,15 @@ def fn_design_matrix[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var starts_at = columns_at + entries
     var run = InterpRun[DEVICE](starts_at + count + 1)
     run.put(0, t^)
-    run.load(x_at, points.address, count)
+    run.load(x_at, points.address, count, points.lent)
     run.run[IC_DESIGN_ROW](count, 6 * (k + 1) * (k + 1),
                            InterpArgs(0, x_at, data_at, columns_at, n, k, starts_at,
                                       OUT_PERIOD if q[IP_P + 1] == 2 else OUT_EXTEND))
-    run.take(data_at, entries, data)
-    run.take(columns_at, entries, indices)
-    run.take(starts_at, count + 1, starts)
+    run.take(data_at, entries, data, kept.there)
+    run.take(columns_at, entries, indices, kept.there, True)
+    run.take(starts_at, count + 1, starts, kept.there, True)
     run.finish()
+    kept.give(fields)
     return fields^
 
 
@@ -862,28 +854,34 @@ def _conditions(a: FnIntPtr, q: FnIntPtr, word: Int, first: Int, at: Middle, k: 
     return count
 
 
-def _mint_spline(mut fields: FnResult, t: List[Float64], k: Int, n: Int, y: InterpArray, at: Middle) raises -> Int:
+def _mint_spline(mut kept: LentAnswers, mut fields: FnResult, t: List[Float64], k: Int, n: Int, y: InterpArray,
+                 at: Middle) raises -> Int:
     """t and k written; where the coefficients (n, then y's axes without the one interpolated) go."""
     ip_write(fields, 0, t, ip_one(len(t)))
     var shape = ip_one(n)
     for d in range(len(y.dims)):  # small-loop(the axes)
         if d != at.axis:
             shape.append(y.dims[d])
-    var dst = fields.alloc(1, shape)
+    var dst = kept.alloc(fields, 1, shape)
     _put_int(fields, 2, k)
     return dst
 
 
-def _ends_meet(y: InterpArray, at: Middle) -> Bool:
+def ends_meet[DEVICE: Bool](y: InterpArray, at: Middle) raises -> Bool:
     """Whether the first and last value of each curve agree as numpy.allclose(first, last, atol=1e-15) has it."""
-    var p = y.f64()
+    var held = List[Float64]()
+    var along = at.n
+    var p = ip_ends[DEVICE](y, at, held, along)
+    var meet = True
     for v in range(at.curves()):  # admission: the two ends of each curve
         var before = v // at.after
-        var first = p[before * at.n * at.after + v - before * at.after]
-        var last = p[(before * at.n + at.n - 1) * at.after + v - before * at.after]
+        var first = p[before * along * at.after + v - before * at.after]
+        var last = p[(before * along + along - 1) * at.after + v - before * at.after]
         if not (abs(first - last) <= 1e-15 + 1e-5 * abs(last)):
-            return False
-    return True
+            meet = False
+            break
+    _ = len(held)  # read through p above
+    return meet
 
 
 def _around[DEVICE: Bool](x: List[Float64], y: InterpArray, at: Middle, k: Int, padded: Int,
@@ -900,7 +898,8 @@ def _around[DEVICE: Bool](x: List[Float64], y: InterpArray, at: Middle, k: Int, 
     for d in range(len(y.dims)):  # small-loop(the axes)
         if d != at.axis:
             shape.append(y.dims[d])
-    var dst = fields.alloc(1, shape)
+    var kept = LentAnswers(y.lent)
+    var dst = kept.alloc(fields, 1, shape)
     _put_int(fields, 2, k)
     for e in range(len(extra)):  # small-loop(the further fields)
         ip_write(fields, 3 + e, List[Float64](length=1, fill=0.0), List[Int]())
@@ -913,7 +912,7 @@ def _around[DEVICE: Bool](x: List[Float64], y: InterpArray, at: Middle, k: Int, 
     var run = InterpRun[DEVICE](c_at + order * curves)
     run.put(0, x.copy())
     run.put(t_at, t.copy())
-    run.load(y_at, y.address, n * curves)
+    run.load(y_at, y.address, n * curves, y.lent)
     if k == 1:  # (one curve, splrep's) each coefficient is a datum, the last one the first again
         var places = List[Int32](capacity=order)
         for j in range(order):  # admission: the data's numbers
@@ -922,9 +921,8 @@ def _around[DEVICE: Bool](x: List[Float64], y: InterpArray, at: Middle, k: Int, 
         run.run[IC_TAKE](order, 1, InterpArgs(y_at, c_at, 0, 0, n, order, 0, 0, 0, 1))
     elif not spline_around(run, 0, t_at, y_at, kept_at, c_at, k, n, at.before, at.after):
         raise Error("LinAlgError: Colocation matrix is singular.")
-    run.take(c_at, order * curves, dst)
-    run.finish()
-    _padded(dst, order, order + padded, curves, False)
+    run.take_rows(c_at, order, order + padded, curves, dst, kept.there)
+    kept.give(fields)
     return fields^
 
 
@@ -957,7 +955,7 @@ def fn_make_interp_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRe
         if knots.given:
             raise Error("NotImplementedError: For periodic case t is constructed automatically and can not be passed "
                         + "manually")
-        if not _ends_meet(y, at):
+        if not ends_meet[DEVICE](y, at):
             raise Error("ValueError: First and last points does not match while periodic case expected")
         if k >= 2:
             if n < 2:
@@ -999,7 +997,8 @@ def fn_make_interp_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRe
         raise Error("ValueError: The number of derivatives at boundaries does not match: expected " + String(order - n)
                     + ", got " + String(left) + "+" + String(right))
     var fields = _spline_fields(List[String]())
-    var dst = _mint_spline(fields, t, k, order, y, at)
+    var kept = LentAnswers(y.lent)
+    var dst = _mint_spline(kept, fields, t, k, order, y, at)
     var curves = at.curves()
     if curves == 0:
         return fields^
@@ -1012,22 +1011,24 @@ def fn_make_interp_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRe
     var out_at = c_at + order * curves
     var run = InterpRun[DEVICE](out_at)
     run.put(0, x^)
-    run.load(y_at, y.address, n * curves)
+    run.load(y_at, y.address, n * curves, y.lent)
     run.put(t_at, t^)
     run.put(orders_at, orders^)
     run.put(left_at, values^)
     run.put(right_at, later^)
     if not spline_through(run, 0, t_at, y_at, -1, k, n, at.before, at.after, left, right, orders_at, left_at, right_at):
         raise Error("LinAlgError: Colocation matrix is singular.")
-    _front(run, c_at, order, curves, dst)
+    _front(run, c_at, order, order, curves, dst, kept.there)
+    kept.give(fields)
     return fields^
 
 
-def _front[DEVICE: Bool](mut run: InterpRun[DEVICE], c_at: Int, order: Int, curves: Int, dst: Int) raises:
-    """The coefficients in the lines of y, with their axis in front, to dst; waits."""
+def _front[DEVICE: Bool](mut run: InterpRun[DEVICE], c_at: Int, order: Int, total: Int, curves: Int, dst: Int,
+                         stays: Bool) raises:
+    """The coefficients in the lines of y, with their axis in front, to dst, `total` rows with zeros after the `order` there are;
+    `stays`: dst is the answer's device memory. Waits."""
     run.run[IC_LINES](curves * order, 2, InterpArgs(0, 0, 0, c_at, 0, order, 0, 0, 0, curves, curves, 1))
-    run.take(c_at, order * curves, dst)
-    run.finish()
+    run.take_rows(c_at, order, total, curves, dst, stays)
 
 
 def _weights(array: InterpArray, m: Int, where: String) raises -> List[Float64]:
@@ -1047,9 +1048,9 @@ comptime _UNDETERMINED = "LinAlgError: the data do not determine the spline: an 
 
 
 def _least_squares[DEVICE: Bool](x: List[Float64], y: InterpArray, at: Middle, w: List[Float64], t: List[Float64], k: Int,
-                                 dst: Int, padded: Int, by_qr: Bool, mut fp: List[Float64]) raises:
+                                 dst: Int, stays: Bool, padded: Int, by_qr: Bool, mut fp: List[Float64]) raises:
     """The least-squares spline on the knots t (`sites_determine`): its coefficients at dst (`padded` rows, zeros after the
-    n), and with one curve fp the sum of the squared weighted residuals. by_qr: the QR of the observation matrix; else
+    n; `stays`: device memory), and with one curve fp the sum of the squared weighted residuals. by_qr: the QR of the observation matrix; else
     the normal equations."""
     var n = len(t) - k - 1
     var fit = LeastSquares(len(x), k, at.before, at.after, n, False)
@@ -1057,7 +1058,7 @@ def _least_squares[DEVICE: Bool](x: List[Float64], y: InterpArray, at: Middle, w
     var qr_at = fit.end + n * curves
     var run = InterpRun[DEVICE](qr_at + (qr_words(fit, n) if by_qr else 0))
     run.put(fit.x_at, x.copy())
-    run.load(fit.y_at, y.address, len(x) * curves)
+    run.load(fit.y_at, y.address, len(x) * curves, y.lent)
     run.put(fit.w_at, w.copy())
     run.put(fit.t_at, t.copy())
     var solved: Bool
@@ -1073,8 +1074,7 @@ def _least_squares[DEVICE: Bool](x: List[Float64], y: InterpArray, at: Middle, w
         var parts = fit.residuals(run, n)
         for g in range(len(parts)):  # small-loop(one number an interval)
             fp[0] += parts[g]
-    _front(run, fit.end, n, curves, dst)
-    _padded(dst, n, padded, curves, False)
+    _front(run, fit.end, n, padded, curves, dst, stays)
 
 
 def fn_make_lsq_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
@@ -1105,10 +1105,12 @@ def fn_make_lsq_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResul
         raise Error(_UNDETERMINED)
     var n = len(t) - k - 1
     var fields = _spline_fields(List[String]())
-    var dst = _mint_spline(fields, t, k, n, y, at)
+    var kept = LentAnswers(y.lent)
+    var dst = _mint_spline(kept, fields, t, k, n, y, at)
     if at.curves() > 0:
         var none = List[Float64]()
-        _least_squares[DEVICE](x, y, at, w, t, k, dst, n, q[IP_P + 3] != 0, none)
+        _least_squares[DEVICE](x, y, at, w, t, k, dst, kept.there, n, q[IP_P + 3] != 0, none)
+    kept.give(fields)
     return fields^
 
 
@@ -1143,7 +1145,8 @@ def fn_make_smoothing_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr
     var t = end_knots(x, 3)
     var extra: List[String] = [String("lam")]
     var fields = _spline_fields(extra)
-    var dst = _mint_spline(fields, t, 3, n + 2, y, at)
+    var kept = LentAnswers(y.lent)
+    var dst = _mint_spline(kept, fields, t, 3, n + 2, y, at)
     var systems = 1 if given else curves
     var order = n - 2
     var y_at = n
@@ -1162,7 +1165,7 @@ def fn_make_smoothing_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr
     if curves > 0:
         var run = InterpRun[DEVICE](c_at + (n + 2) * curves)
         run.put(0, x^)
-        run.load(y_at, y.address, n * curves)
+        run.load(y_at, y.address, n * curves, y.lent)
         run.put(w_at, w^)
         if not given:
             _cross_validate(run, chosen, n, curves, at.after, y_at, w_at, tried_at, scores_at, scratch_at)
@@ -1181,7 +1184,7 @@ def fn_make_smoothing_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr
         run.put(ends_at, List[Float64](length=2 * curves, fill=0.0))
         if not spline_through(run, 0, t_at, smooth_at, c_at, 3, n, 1, curves, 1, 1, orders_at, ends_at, ends_at + curves):
             raise Error("LinAlgError: Colocation matrix is singular.")
-        run.take(c_at, (n + 2) * curves, dst)
+        run.take(c_at, (n + 2) * curves, dst, kept.there)
         run.finish()
     # the parameter used: one number, or one a curve
     var shape = List[Int]()
@@ -1193,6 +1196,7 @@ def fn_make_smoothing_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr
         ip_write(fields, 3, chosen, shape)
     else:
         _ = fields.alloc(3, shape)
+    kept.give(fields)
     return fields^
 
 
@@ -1264,10 +1268,12 @@ def _kept_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, where: String) raises -
     var names: List[String] = [String("residual")]
     var fields = _spline_fields(names)
     ip_write(fields, 0, s.t, ip_one(len(s.t)))
-    var dst = fields.alloc(1, s.c.dims)
-    axes_to_front[DEVICE](s.c.address, s.c.count(), s.c.dims[0], 1, dst)
+    var kept = LentAnswers(s.c.lent)
+    var dst = kept.alloc(fields, 1, s.c.dims)
+    axes_to_front[DEVICE](s.c.address, s.c.count(), s.c.dims[0], 1, dst, s.c.lent)
     _put_int(fields, 2, s.k)
     ip_write(fields, 3, total, List[Int]())
+    kept.give(fields)
     fields.notice(MEMBER_NOTICE_CATEGORY_USER, String("smoothing factor unchanged for LSQ spline with fixed knots"))
     return fields^
 
@@ -1321,6 +1327,7 @@ def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String,
     if q[IP_P + 1] == -1 and not interior.given:
         raise Error("TypeError: Knots must be given for task=-1")
     var names: List[String] = [String("residual")]
+    var kept = LentAnswers(y.lent)
     if q[IP_P + 5] != 0:  # (splrep's per)
         if q[IP_P + 3] != 0 or q[IP_P + 4] != 0:
             raise Error("ValueError: " + where + ": with per=1 the period is x[-1] - x[0]; xb and xe are not taken")
@@ -1332,17 +1339,18 @@ def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String,
             closed.extend(_inner_knots(interior, low, high, where))
             closed.extend(List[Float64](length=k + 1, fill=high))
             close_ring(closed, k, low, high)
-        var job = CurveJob(x^, y.numbers(), w^, k, 0.0 if interior.given else s, low, high, True)
+        var job = CurveJob(x^, y.copy(), w^, k, 0.0 if interior.given else s, low, high, True)
         job.given = closed^
         var answer = curves_on_knots[DEVICE](job)
         if not answer.made:
             raise Error(_UNDETERMINED)
         var made = _spline_fields(names)
         ip_write(made, 0, answer.t, ip_one(len(answer.t)))
-        answer.c.resize(len(answer.t), 0.0)  # (FITPACK's zeros behind the coefficients)
-        ip_write(made, 1, answer.c, ip_one(len(answer.t)))
+        # (FITPACK's zeros behind the coefficients)
+        answer.c.write(kept, made, 1, ip_one(len(answer.t)), len(answer.t) - answer.c.count)
         _put_int(made, 2, k)
         ip_write(made, 3, List[Float64](length=1, fill=answer.fp), List[Int]())
+        kept.give(made)
         return made^
     var fields = _spline_fields(names)
     var fp = List[Float64](length=1, fill=0.0)
@@ -1354,16 +1362,17 @@ def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String,
             raise Error("ValueError: Interior knots t must satisfy Schoenberg-Whitney conditions")
         var total = len(t)
         ip_write(fields, 0, t, ip_one(total))
-        var c = fields.alloc(1, ip_one(total))
+        var c = kept.alloc(fields, 1, ip_one(total))
         _put_int(fields, 2, k)
-        _least_squares[DEVICE](x, y, at, w, t, k, c, total, True, fp)
+        _least_squares[DEVICE](x, y, at, w, t, k, c, kept.there, total, True, fp)
         ip_write(fields, 3, fp, List[Int]())
+        kept.give(fields)
         return fields^
     var fit = LeastSquares(m, k, 1, 1, m)
     var knots_at = fit.end + m
     var run = InterpRun[DEVICE](knots_at + m + k + 1)
     run.put(fit.x_at, x.copy())
-    run.load(fit.y_at, y.address, m)
+    run.load(fit.y_at, y.address, m, y.lent)
     run.put(fit.w_at, w^)
     var t: List[Float64]
     var through = s == 0.0
@@ -1383,9 +1392,9 @@ def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String,
             raise Error("LinAlgError: Colocation matrix is singular.")
     var total = len(t)
     ip_write(fields, 0, t, ip_one(total))
-    var c = fields.alloc(1, ip_one(total))
+    var c = kept.alloc(fields, 1, ip_one(total))
     _put_int(fields, 2, k)
-    _front(run, fit.end, total - k - 1, 1, c)
-    _padded(c, total - k - 1, total, 1, False)
+    _front(run, fit.end, total - k - 1, total, 1, c, kept.there)
     ip_write(fields, 3, fp, List[Int]())
+    kept.give(fields)
     return fields^

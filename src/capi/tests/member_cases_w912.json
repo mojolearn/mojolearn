@@ -1,0 +1,45 @@
+{
+ "source": "lane w912 (2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2, group 5): chains of the partial differential equations, the image functions and the interpolation of a Session's tensors that stay on the device. The cases state what the verify tests of core/schema/verify_lanes.d/composition_w912.json cannot: that each node is the SINGLE CALL's, bit for bit (a plain function call given the plain call before it), and where the functions of a chain ran.",
+ "cases": [
+  {"name": "w912_field_chain_is_the_single_calls",
+   "fixture": "u = (0.1, -0.7, 1.3, 2.9, 0.4), no value exact in float32: pde.heat of it, two steps, ndimage.zoom of that by 2 with cubic splines, then ndimage.gaussian_filter1d of the zoomed field, as function nodes, and the same three as plain function calls, each given the plain answer before it. Every node's answer is the plain call's, the same bits, on every library.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [5], "data": [0.1, -0.7, 1.3, 2.9, 0.4]}]},
+     {"method": "function", "as": "$h", "values": [{"key": "function", "kind": "str", "text": "pde.heat"}, {"key": "arguments", "kind": "str", "text": "{\"u0\": {\"@input\": 0}, \"diffusivity\": 0.5, \"dt\": 0.25, \"steps\": 2}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$z", "values": [{"key": "function", "kind": "str", "text": "ndimage.zoom"}, {"key": "arguments", "kind": "str", "text": "{\"input\": {\"@input\": 0}, \"zoom\": 2.0}"}, {"key": "inputs", "from": "$h.outputs", "kind": "tensors"}]},
+     {"method": "function", "as": "$g", "values": [{"key": "function", "kind": "str", "text": "ndimage.gaussian_filter1d"}, {"key": "arguments", "kind": "str", "text": "{\"input\": {\"@input\": 0}, \"sigma\": 1.0}"}, {"key": "inputs", "from": "$z.outputs", "kind": "tensors"}]},
+     {"function": "pde.heat", "as": "$one", "values": [{"key": "diffusivity", "kind": "float", "number": 0.5}, {"key": "dt", "kind": "float", "number": 0.25}, {"key": "steps", "kind": "int", "integer": 2}], "arrays": [{"key": "u0", "dtype": "F32", "shape": [5], "data": [0.1, -0.7, 1.3, 2.9, 0.4]}]},
+     {"function": "ndimage.zoom", "as": "$two", "values": [{"key": "zoom", "kind": "float", "number": 2.0}], "arrays": [{"key": "input", "ref": "$one.u"}]},
+     {"function": "ndimage.gaussian_filter1d", "as": "$three", "values": [{"key": "sigma", "kind": "float", "number": 1.0}], "arrays": [{"key": "input", "ref": "$two.out"}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$h.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$one.u"}, {"of": "array", "dtype": "F32", "shape": [5]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$z.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$two.out"}, {"of": "array", "dtype": "F32", "shape": [10]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$g.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$three.out"}, {"of": "array", "dtype": "F32", "shape": [10]}]}
+   ]},
+  {"name": "w912_polynomial_chain_is_the_single_calls",
+   "fixture": "The running sums of (0.1, 0.7, 1.3, 2.9) as float64 are the values at 0, 1, 2 and 3 of interpolate.krogh_interpolate, asked at 0.5, 1.5, 2.5 and 3.5; its four answers are the values of interpolate.lagrange there. As function nodes, and the same as plain function calls, each given the plain answer before it: every node's float64 answer is the plain call's, the same bits. The record: a CPU library ran the three on the CPU and a GPU library on the GPU, and nothing was converted, uploaded or downloaded on either.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [0.1, 0.7, 1.3, 2.9]}]},
+     {"method": "function", "as": "$y", "values": [{"key": "function", "kind": "str", "text": "cumsum"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"axis\": 0, \"dtype\": \"float64\"}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$k", "values": [{"key": "function", "kind": "str", "text": "interpolate.krogh_interpolate"}, {"key": "arguments", "kind": "str", "text": "{\"xi\": {\"@array\": [0.0, 1.0, 2.0, 3.0]}, \"yi\": {\"@input\": 0}, \"x\": {\"@array\": [0.5, 1.5, 2.5, 3.5]}}"}, {"key": "inputs", "from": "$y.outputs", "kind": "tensors"}]},
+     {"method": "function", "as": "$l", "values": [{"key": "function", "kind": "str", "text": "interpolate.lagrange"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@array\": [0.5, 1.5, 2.5, 3.5]}, \"w\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$k.outputs", "kind": "tensors"}]},
+     {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "copies", "uploads", "downloads"]}],
+      "expect": [{"of": "report", "text": "[\n  {\n    \"function\": \"cumsum\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"interpolate.krogh_interpolate\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"interpolate.lagrange\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}]},
+     {"method": "function_report",
+      "expect": [{"of": "report", "contains": "\"ran\": \"cpu\"", "column": "cpu"}, {"of": "report", "contains": "\"ran\": \"gpu\"", "column": "gpu"}]},
+     {"function": "cumsum", "as": "$one", "values": [{"key": "axis", "kind": "int", "integer": 0}, {"key": "dtype", "kind": "str", "text": "float64"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [4], "data": [0.1, 0.7, 1.3, 2.9]}]},
+     {"function": "interpolate.krogh_interpolate", "as": "$two", "arrays": [{"key": "xi", "dtype": "F64", "shape": [4], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "yi", "ref": "$one.result"}, {"key": "x", "dtype": "F64", "shape": [4], "data": [0.5, 1.5, 2.5, 3.5]}]},
+     {"function": "interpolate.lagrange", "as": "$three", "arrays": [{"key": "x", "dtype": "F64", "shape": [4], "data": [0.5, 1.5, 2.5, 3.5]}, {"key": "w", "ref": "$two.y"}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$k.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$two.y"}, {"of": "array", "dtype": "F64", "shape": [4]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$l.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$three.coef"}, {"of": "array", "dtype": "F64", "shape": [4]}]}
+   ]}
+ ]
+}

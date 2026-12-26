@@ -19,11 +19,11 @@ RESULT is freed (`fn_disown`).
 
 CARE: reached from function nodes only; every step once per array of one node. A host executor compiles none of it. No
 state."""
-from max.gpu.host import DeviceBuffer
 from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
 from sequence.ops import FP
 from core.device_array_rule import DEVICE_ARRAY_OWN
+from core.device_lent import device_view  # lane w905: the one view of device words another owner keeps
 from core.device_route import DEVICE_ARRAY_WORDS
 from core.device_write import DEVICE_ARRAY_BIT
 from core.member_dtypes import member_dtype_bytes
@@ -83,8 +83,7 @@ def fn_fetch[E: Exec](mut ex: E, address: Int, dst: Int, nbytes: Int) raises:
         if nbytes <= 0:
             return
         var ctx = rebind[DeviceExec](ex).ctx.copy()
-        var view = DeviceBuffer[DType.uint8](
-            ctx, MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=address), nbytes, owning=False)
+        var view = device_view[DType.uint8](ctx, address, nbytes)
         ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=view)
         ex.sync()
         _ = view^  # a view: the RESULT owns the words

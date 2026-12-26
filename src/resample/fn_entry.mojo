@@ -93,6 +93,8 @@ from core.text_values import text_value_starts, text_gather
 from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from core.device_route import VENDOR_METAL
+from core.device_write import on_device
+from core.host_ran import HOST_RAN_REPORTS
 from parallel.parallel_plan_run import PLAN_VENDOR_REFUSAL, plan_one_gpu_admits
 from parallel.parallel_classical_plan import pc_devices_admit
 # lane w602 (T2): rng=None is the samplers' group (the fixed seed at each call); the exact test's
@@ -139,6 +141,10 @@ comptime _OP_PERMUTATION_SAMPLES = 3
 comptime _OP_RESAMPLE_INDICES = 4
 comptime _OP_MONTE_CARLO = 5
 comptime _OP_RESAMPLE_ROWS = 8
+comptime _OP_LENT_SLOT = 10
+#: `_resample`'s result word: a GPU library moved an array's rows on the CPU (core/host_ran.mojo; the notice's text is the
+#: schema's: core/schema/functions/resample.json and utils.json, output "ran")
+comptime RS_FN_ROWS_ON_HOST = 1
 
 comptime _A_X = 0
 comptime _A_PRIOR = 1  # lane w602: bootstrap's bootstrap_result (float32; 0: None)
@@ -685,17 +691,48 @@ def _gather_rows(src: Int, row_bytes: Int, idx: List[Int32], count: Int, dst: In
     _ = len(idx)  # read through `ip` above
 
 
-def _resample(a: WP, q: WP) raises:
+struct _LentRows(Movable):
+    """The slots of the column's resample store over the arrays a caller lent on the device (table operation 10; lane
+    w923), each ended when this value goes, which its holder names after operation 8 has returned."""
+    var table: Int
+    var ids: List[Int]
+
+    def __init__(out self, a: WP):
+        self.table = a[_A_TABLE]
+        self.ids = List[Int]()
+
+    def _ask(self, addresses: List[Int], words: Int, slot: Int) raises -> Int:
+        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=self.table)[0]
+        return entry_ref_call(EntryRef(call, 0), _OP_LENT_SLOT, addresses, [words, slot], List[Float64]())
+
+    def slot(mut self, address: Int, words: Int) raises -> Int:
+        self.ids.append(self._ask([address], words, 0))
+        return self.ids[len(self.ids) - 1]
+
+    def keep(self):
+        """Named after the run that reads the slots."""
+        pass
+
+    def __deinit__(deinit self):
+        for k in range(len(self.ids)):  # small-loop(the call's lent arrays)
+            try:
+                _ = self._ask([0], 0, self.ids[k])
+            except:
+                pass  # (a slot already ended: nothing of the caller's is touched)
+
+
+def _resample(a: WP, q: WP) raises -> Int:
     """`resample_rows_operation` (bindings/resample_rows_operation_pyapi_pack.mojo) over THE ARRAY LIST (module
     note): no array, nothing (Python returns None); every array has the n rows of item 0 (the call refused a mismatch in
     the door's words); the size refusal of the table's operation 4 when the count is negative or exceeds n without
     replacement; then ONE operation 8 that draws the rows once and moves every array's rows, bytes as given, into its
-    output (`resample_rows_run`). The rows drawn go to out 2 (0 for the door's empty outputs)."""
+    output (`resample_rows_run`). The rows drawn go to out 2 (0 for the door's empty outputs). Answers the result word:
+    RS_FN_ROWS_ON_HOST when a GPU library moved an array's rows on the CPU (the schema's notice), else 0."""
     var drawn = _i64_at(_out(a, 2))
     drawn[] = 0
     var m = _items(a)
     if m < 1:
-        return
+        return 0
     var first = _item(a, 0, RS_FN_ITEM_WORDS_RESAMPLE)
     var n = Int(first[RS_FN_ITEM_WORDS_RESAMPLE - 1])
     var count = n if q[_I_COUNT] == RS_FN_NONE else q[_I_COUNT]
@@ -706,7 +743,8 @@ def _resample(a: WP, q: WP) raises:
         _ = _table(a, _OP_RESAMPLE_INDICES, [Int(idx.unsafe_ptr())], [n, count, replace, q[_I_SEED]], List[Float64]())
         _ = len(idx)
     if n <= 0 or count <= 0:
-        return  # the empty outputs, as the door's (no rows to gather)
+        return 0  # the empty outputs, as the door's (no rows to gather)
+    var lent = _LentRows(a)
     # operation 8: a[0] the row numbers (wanted only for a fallback array), then (source, output) per array; ints n,
     # n_samples, replace, seed, then (row words, store slot -1) per array: 0 words leaves that array to the fallback
     var addresses: List[Int] = [0]
@@ -740,19 +778,26 @@ def _resample(a: WP, q: WP) raises:
         var row_bytes = cols * _element_bytes(Int(w[2]))
         var words = row_bytes // 4 if row_bytes % 4 == 0 else 0
         if words == 0 or n > _INT32_MAX // words or count > _INT32_MAX // words:
+            if on_device(Int(w[2])):
+                raise Error("ValueError: mojolearn resample: array " + String(i) + " on a device holds more than "
+                            + String(_INT32_MAX) + " 4-byte words; give a host array")
             words = 0  # the device kernels index words with int32: the door gathers this array itself
             fallback = True
         addresses.append(Int(w[0]))
         addresses.append(Int(w[_RS_OUT]))
         ints.append(words)
-        # the array's slot in the caller's resident scope (read in place by operation 8), -1 outside one
+        # the array's slot in the caller's resident scope (read in place by operation 8), -1 outside one; a lent array's own
         var block = List[Int]()
-        ints.append(_resident_slot(a, Int(w[0]), n * words, block) if words > 0 else -1)
+        if on_device(Int(w[2])):
+            ints.append(lent.slot(Int(w[0]), n * words))
+        else:
+            ints.append(_resident_slot(a, Int(w[0]), n * words, block) if words > 0 else -1)
         blocks.append(block^)
     var idx = List[Int32](length=count if fallback else 1, fill=0)
     if fallback:
         addresses[0] = Int(idx.unsafe_ptr())
     _ = _table(a, _OP_RESAMPLE_ROWS, addresses, ints, List[Float64]())
+    lent.keep()
     _ = len(blocks)
     if fallback:
         for i in range(m):  # driver-loop: over the caller's arrays whose words passed int32 (each gathered in parallel)
@@ -770,6 +815,10 @@ def _resample(a: WP, q: WP) raises:
     _ = len(idx)  # written through its address by the table above
     _ = len(starts)
     drawn[] = Int64(count)
+    comptime if HOST_RAN_REPORTS:
+        return RS_FN_ROWS_ON_HOST if fallback else 0
+    else:
+        return 0
 
 
 def _devices_enter(words: Int, count: Int) raises -> Bool:
@@ -832,7 +881,7 @@ def resample_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             elif operation == RS_FN_INDICES:
                 _indices(a, q)
             else:
-                _resample(a, q)
+                word = _resample(a, q)
         finally:
             if bound:
                 device_plan_exit()

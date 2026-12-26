@@ -10,7 +10,7 @@ from decomposition.eig_general_run import ge_reorder
 from gemm.contract import OP_NT
 from gemm.host.gemm_host_rows import GhrPtr, gemm_host_rows_into
 from spectral.host.lobpcg_host import _spmv_row
-from spectral.krylov import KrylovMatrices, KrylovOps
+from spectral.krylov import KrylovMatrices, KrylovOps, KrylovWords
 from spectral.krylov_cells import (
     KRY_PEAK_BLOCK, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell, kry_ritz_word,
     kry_ritz_words, kry_step,
@@ -120,6 +120,12 @@ struct KrylovHostOps(KrylovOps):
     def put(mut self, dst: Int, src: Int, count: Int) raises:
         unsafe_memcpy(dest=self._words(dst), src=F32Ptr(unsafe_from_address=src), count=count)
 
+    def take(mut self, dst: Int, src: KrylovWords, count: Int) raises:
+        self.put(dst, src.address, count)
+
+    def give(mut self, src: Int, count: Int, dst: KrylovWords) raises:
+        raise Error("RuntimeError: mojolearn.sparse.linalg: an answer on the device from the CPU's solver")
+
     def load(mut self, dst: Int, words: List[Float32], count: Int) raises:
         for i in range(count):  # small-loop(W or a small matrix of a restart)
             self.buffers[dst][i] = words[i]
@@ -165,7 +171,7 @@ struct KrylovHostOps(KrylovOps):
         _ = len(values)  # read and written through their addresses above
         _ = len(vectors)
 
-    def turned(mut self, re: Int, im: Int, n: Int, k: Int, dst: Int) raises:
+    def turned(mut self, re: Int, im: Int, n: Int, k: Int, dst: KrylovWords) raises:
         var slices = (n + KRY_PEAK_BLOCK - 1) // KRY_PEAK_BLOCK
         var parts = List[Float32](unsafe_uninit_length=3 * slices * k)
         var units = List[Float32](unsafe_uninit_length=2 * k)
@@ -173,7 +179,7 @@ struct KrylovHostOps(KrylovOps):
         var pi = self._words(im)
         var pp = f32_words(parts)
         var pu = f32_words(units)
-        var pd = F32Ptr(unsafe_from_address=dst)
+        var pd = F32Ptr(unsafe_from_address=dst.address)
 
         def slice_of(t: Int) {imm pr, imm pi, imm pp, imm n, imm slices}:
             var c = t // slices

@@ -1,9 +1,9 @@
 diff --git a/core/device_lent.mojo b/core/device_lent.mojo
 --- a/core/device_lent.mojo
 +++ b/core/device_lent.mojo
-@@ -47,4 +47,4 @@
- from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+@@ -62,4 +62,4 @@
  from core.nan_canon import NAN_CANON_ON
+ from core.resident_upload_count import handoff_crossing_note
 -from core.result_array import ResultArray
 +from core.result_array import ResultArray, result_shaped  # SABOTAGE w890-answers-to-host (lane w890)
  from core.session_context import sequence_ctx

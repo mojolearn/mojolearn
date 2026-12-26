@@ -118,7 +118,8 @@
       ],
       "outputs": [
         {"name": "shuffled", "kind": "data", "per_item": "arrays", "one_item_itself": true, "dtype": "as_item", "bound": "m", "count": {"output": "drawn", "at": 0}, "doc": "The shuffled arrays: a list in the given order (one array given: that array itself; columns given by name: a mapping by column)."},
-        {"name": "drawn", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 1, "hidden": true, "doc": "The rows drawn (0: the empty outputs)."}
+        {"name": "drawn", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 1, "hidden": true, "doc": "The rows drawn (0: the empty outputs)."},
+        {"name": "ran", "kind": "scalar", "dtype": "I64", "result": true, "hidden": true, "notices": [{"bit": 0, "category": "user", "text": "mojolearn utils.shuffle: the moving of an array's drawn rows ran on the CPU for this GPU request: the GPU moves rows of whole 4-byte words, and a text column, a row of another size or an array of more than 2147483647 words is moved by the CPU"}], "doc": "1: the CPU moved an array's rows for a GPU request."}
       ],
       "conformance": {"refusal": {"param": "random_state", "kind": "float", "value": 1.5, "text": "InvalidParameterError: The 'random_state' parameter of shuffle must be an int in the range [0, 4294967295] or None. Got 1.5 instead."}}
     }

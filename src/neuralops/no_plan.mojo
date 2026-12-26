@@ -45,6 +45,10 @@ comptime NO_STEP_WORDS = 20
 comptime NO_BUF_SCRATCH = 0
 comptime NO_BUF_INPUT = 1
 comptime NO_BUF_OUTPUT = 2
+#: (lane w913) an input and an output whose address is device memory on the session's queue: read, or written and
+#: published, where it lies (neuralops/device/no_device.mojo). Never in a program of the host column.
+comptime NO_BUF_INPUT_THERE = 3
+comptime NO_BUF_OUTPUT_THERE = 4
 
 #: The self-loop rules of `no_graph_steps` (neuralops/no_graph_build.mojo G_LOOPS_*).
 comptime NO_LOOPS_KEEP = 0
@@ -107,11 +111,13 @@ struct NoProgram(Movable):
     def scratch(mut self, length: Int) -> Int:
         return self._f(length, NO_BUF_SCRATCH, 0)
 
-    def input(mut self, length: Int, addr: Int) -> Int:
-        return self._f(length, NO_BUF_INPUT, addr)
+    def input(mut self, length: Int, addr: Int, there: Bool = False) -> Int:
+        """A float32 input: caller memory, or (`there`) device memory."""
+        return self._f(length, NO_BUF_INPUT_THERE if there else NO_BUF_INPUT, addr)
 
-    def output(mut self, length: Int, addr: Int) -> Int:
-        return self._f(length, NO_BUF_OUTPUT, addr)
+    def output(mut self, length: Int, addr: Int, there: Bool = False) -> Int:
+        """A float32 output: caller memory, or (`there`) device memory."""
+        return self._f(length, NO_BUF_OUTPUT_THERE if there else NO_BUF_OUTPUT, addr)
 
     def ints(mut self, length: Int, addr: Int) -> Int:
         """An int32 input (caller memory)."""
@@ -181,7 +187,7 @@ def no_program_read(addr: Int, count: Int) raises -> NoProgram:
         var length = _word(addr, at)
         var kind = _word(addr, at + 1)
         var a = _word(addr, at + 2)
-        if length < 1 or kind < NO_BUF_SCRATCH or kind > NO_BUF_OUTPUT or (kind != NO_BUF_SCRATCH and a == 0):
+        if length < 1 or kind < NO_BUF_SCRATCH or kind > NO_BUF_OUTPUT_THERE or (kind != NO_BUF_SCRATCH and a == 0):
             raise Error("RuntimeError: neuralops program: a bad buffer")
         _ = p._f(length, kind, a)
         at += 3

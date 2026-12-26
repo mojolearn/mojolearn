@@ -45,11 +45,11 @@ from core.hostptr import copy_f32
 from core.transfer import transfer_upload_ptr
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
-from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
+from core.science_ctx_slots import TSA_CTX_SLOT
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo,
 #: lane/devctx-lifetime): a context per call exhausts Metal command queues.
-comptime _DEVCTX_SLOT = "MojolearnTsaContextIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnTsaContextFastV3"
+comptime _DEVCTX_SLOT = TSA_CTX_SLOT
 
 
 from tsa.impl.timeSeries.stationarity import KPSS_ELEM_TPB, download_results

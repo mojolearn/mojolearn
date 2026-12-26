@@ -7,14 +7,20 @@ float64 words to interpolate/aaa_run.mojo.
 
 DTYPES. An array of the request is real or complex128 (its own word says which); the support points, their values and the
 weights are real where x and y are, a value where those and the point are; poles, residues and roots are complex, as
-scipy's. No state."""
+scipy's.
+
+ON THE DEVICE (lane w912): aaa_evaluate's points alone are read where a session lends them. The data of a fit are put in order on
+the host before its first step (`_Data`: a filter, a sort by two keys, a point once), and every other array and answer here
+holds at most a number a term. No state."""
 from std.builtin.sort import sort
 from core.d64_words import D64_ZERO, dadd, ddiv, dexp, dfrom_int, dlog, dmul, dpow, dv, dw
+from core.device_lent import LentAnswers
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import FN_C128, FN_F64, FnF64Ptr, FnIntPtr, FnResult, fn_numbers
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.z64_words import z_mul, z_size
 from interpolate.aaa_run import (
-    Aaa, aaa_fitted, aaa_values, aaa_weights_again, number_at, residues_at, zeros_of_fractions,
+    Aaa, aaa_fitted, aaa_lent_values, aaa_values, aaa_weights_again, number_at, residues_at, zeros_of_fractions,
 )
 from interpolate.admit import IP_P, InterpArray, ip_field, ip_needed, ip_one, ip_write
 
@@ -198,6 +204,20 @@ def fn_aaa_evaluate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """aaa_evaluate(z, support_points, support_values, weights): z of any shape."""
     var where = String("mojolearn.interpolate.aaa_evaluate")
     var paired = False
+    if on_device(q[_DTYPES]):  # lane w912: the points stay where a session lends them, and the values there
+        var asked = InterpArray(a, q, 0)
+        var pairs = (q[_DTYPES] & ~DEVICE_ARRAY_BIT) == FN_C128
+        paired = pairs
+        var given = _support(a, q, 1, True, where, paired)
+        var kinds: List[String] = [String("r")]
+        var there = _fields_of(kinds^)
+        there.dtypes[0] = FN_C128 if paired else FN_F64
+        var kept = LentAnswers(True)
+        var found = aaa_lent_values[DEVICE](asked.address, asked.count(), pairs, given.points, given.values, given.weights,
+                                            paired)
+        found.write(kept, there, 0, asked.dims)
+        kept.give(there)
+        return there^
     var z = _pairs(a, q, 0, where, String("z"), paired)
     var made = _support(a, q, 1, True, where, paired)
     var fields = ip_field(String("r"))

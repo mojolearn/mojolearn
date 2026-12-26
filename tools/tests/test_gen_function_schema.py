@@ -944,16 +944,29 @@ def test_w880_device_read_array(repo):
     layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
     assert "    a0.device_read = FUNCTION_DTYPE_F32" in layout
     assert not any("a1.device_read" in line for line in layout)
+    assert not any("finite_text is read there" in str(p) for p in
+                   checked(with_first(device_read=taken, finite_text="ValueError: {name} must be finite"))[1])
+    # (lane w910a) a function that lends keeps an output its buffer beside "entry_result"; one that does not may not
+    for lent, refused in ((with_first(device_read=taken), False), (wide(), True)):
+        found = checked(dict(lent, entry_result=True))[1]
+        assert any("with entry_result every visible output" in str(p) for p in found) is refused, found
     # (lane w891) an array taking "labels" takes the four dtypes of numeric labels as given: it may read them there
     labels = dict(with_first(device_read=taken))
     labels["arrays"] = [dict({k: v for k, v in labels["arrays"][0].items() if k not in ("cast", "cast_from")},
                              dtypes=["labels"]), labels["arrays"][1]]
     assert not any("device_read lists dtypes" in str(p) for p in checked(labels)[1])
+    # (lanes w923a, w928) a dtype the call casts from, and float32 where it casts to float64: lent as they are, widened there
+    for keys, refused in (({"cast_from": ["I32"], "device_read": ["F64", "F32", "I32"]}, False),
+                          ({"cast_from": ["I32"], "device_read": ["I64"]}, True)):
+        found = checked(with_first(dtypes=["F64"], cast="F64", **keys))[1]
+        assert any("device_read lists dtypes" in str(p) for p in found) is refused, found
     assert "device_read" not in fn.manifest_function(gen, f)["arrays"][0]
     for keys, words in (({"device_read": True}, "device_read lists dtypes"), ({"device_read": []}, "device_read lists"),
                         ({"device_read": ["BF16"]}, "device_read lists dtypes"),
                         ({"device_read": taken, "inplace": True}, "device_read is for an array the entry only reads"),
-                        ({"device_read": taken, "finite_text": "x"}, "a device_read array has no finite_text"),
+                        # (lane w906: the core tests a lent float32 or complex64 array where it lies, no other dtype)
+                        ({"device_read": ["F64"], "dtypes": ["F32", "F64"], "finite_text": "x"},
+                         "a device_read array with a finite_text"),
                         ({"device_read": taken, "devices": ("cpu",)}, "device_read is for a function served on the gpu")):
         _ok, found = checked(with_first(**keys))
         assert any(words in str(x) for x in found), (keys, found)

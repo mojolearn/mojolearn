@@ -36,10 +36,15 @@ Operations and their words (inputs are (address, slot) pairs, in order):
     MS_R2_W             y, yh, w f32            n                               -       -              1
     MS_ROC_AUC          y i32, scores f32       n                               -       -              1
     MS_PR_CURVE         y i32, scores f32       n                               -       prec, rec, thr returns m
+                                                                                        (n+1, n+1, n;
+                                                                                        slots' words:
+                                                                                        stay there)
     MS_LOG_LOSS         y i32, proba f32        n, k, normalize                 -       -              1
     MS_CONFUSION        yt, yp                  n, k, normalization             -       out (k*k)      returns k*k
     MS_PRFS             yt, yp                  n, k, avg, pos, zero, selected  -       out            returns count
-    MS_SILHOUETTE       X f32, labels i32       rows, cols, n_labels, chunk, sx -       scores (rows)  1 (mean)
+    MS_SILHOUETTE       X f32, labels i32       rows, cols, n_labels, chunk, sx -       scores (rows;  1 (mean)
+                                                                                        a slot's word:
+                                                                                        stay there)
     MS_TRUST            X f32, X_emb f32        n, m, d, n_neighbors, batch, sx -       -              1
     MS_ENCODE           labels (slot only)      n, kind, item, codes slot       -       classes (host) returns k
     MS_ENCODE_PAIR      yt, yp (item 4 / 8)     n, kind, item, codes_t, codes_p -       classes|0      returns k
@@ -81,6 +86,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
+from core.fold_x_word import fold_x_slot
 from metrics.metric_labels_device import metric_encode_resident, metric_gather_resident
 from metrics.slot_inputs import MetricInputs, MetricSlotF32, MetricSlotI32
 from metrics.label_pair_admission import metrics_check_range
@@ -313,6 +319,10 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
                 raise Error("ValueError: roc_auc_score: both classes required")
             var result = binary_ranking[False](ctx, dy, ds, n)
             values.append(Float64(result[0][0]))
+        elif outs[0] < 0:
+            # lane w928: the three rows are hand-off words (module table): they stay there
+            var result = binary_ranking[True](ctx, dy, ds, n, outs)
+            count = result[1]
         else:
             var result = binary_ranking[True](ctx, dy, ds, n)
             var m = result[1]
@@ -397,10 +407,13 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
             _refuse(inputs.flags(), 0, "mojolearn " + caller + ": X contains NaN or infinity; remove or impute "
                     + "those values first (a NaN distance would otherwise count as zero instead of failing)")
         var dl = _codes_in(inputs, tables, counts, 1, addrs[1], slots[1], rows)
-        var ds = ctx.enqueue_create_buffer[DType.float32](rows)
+        # (lane w911: a hand-off word in `outs` names the slot the coefficients stay in: the kernel writes it in place)
+        var stays = outs[0] < 0
+        var ds = inputs.f32(fold_x_slot(outs[0]), 0, rows) if stays else ctx.enqueue_create_buffer[DType.float32](rows)
         ctx.synchronize()
         var mean = silhouette_score(ctx, dx, rows, cols, dl, ints[2], ds, ints[3], DISTANCE_L2_SQRT_UNEXPANDED)
-        ctx.enqueue_copy(dst_ptr=_OutF32(unsafe_from_address=outs[0]), src_buf=ds)
+        if not stays:
+            ctx.enqueue_copy(dst_ptr=_OutF32(unsafe_from_address=outs[0]), src_buf=ds)
         ctx.synchronize()
         values.append(Float64(mean))
         _ = dx^

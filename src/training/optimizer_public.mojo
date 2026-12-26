@@ -36,7 +36,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_plan import DevicePlan
 from training.optimizer_device_plan import optimizer_device_plan
 from training.accumulate_multi_gpu import parallel_accumulate_host
-from training.samba_ops import samba_accumulate_device
+from training.samba_ops import samba_accumulate_device, samba_accumulate_resident
+from core.fold_x_device import fold_x_fill
+from core.device_lent import handed_land
 from training.clip_multi_gpu import parallel_clip_grad_norm_host
 from training.dev_tensors import IDN_TRAIN_DEV_TENSORS, train_dev_alloc, train_dev_copy, train_dev_view, train_dev_free
 from training.estimator import (
@@ -963,6 +965,42 @@ def public_accumulate(
     scatter(f, out_addrs, nbytes, 0, req.j)
     _ = f^
     return req.n_total
+
+
+def public_accumulate_lent(
+    ctx: DeviceContext, in_addrs: List[Int], nbytes: List[Int], out_addrs: List[Int], a_count: Int, tokens: Int,
+) raises -> Int:
+    """`public_accumulate` where a microbatch tensor was lent on the device (lane w923): each input and each result is a
+    host address or a hand-off word (core/fold_x_word.mojo). The stack `stack_microbatches` builds on the host is built on
+    the device, one enqueued copy a tensor; the refusals and the tree are `samba_accumulate_resident`'s: the same bits.
+    One device, the one the tensors lie on. Returns N."""
+    var j = len(out_addrs)
+    var n = 0
+    for k in range(j):  # driver-loop: over gradient tensors
+        n += nbytes[k] // 4
+    var stacked = ctx.enqueue_create_buffer[DType.float32](max(n * a_count, 1))
+    var at = 0
+    for i in range(a_count):  # driver-loop: over microbatches
+        for k in range(j):  # driver-loop: over gradient tensors
+            var words = nbytes[k] // 4
+            if words > 0:
+                var part = stacked.create_sub_buffer[DType.float32](at, words)
+                fold_x_fill(ctx, part, in_addrs[i * j + k], words)
+                _ = part^  # the queued copy holds its own reference
+            at += words
+    var total = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+    _ = samba_accumulate_resident(ctx, total, stacked^, n, a_count, tokens)
+    at = 0
+    for k in range(j):  # driver-loop: over gradient tensors
+        var words = nbytes[k] // 4
+        if words > 0:
+            var part = total.create_sub_buffer[DType.float32](at, words)
+            handed_land[DType.float32, True](ctx, part, out_addrs[k], words)
+            _ = part^
+        at += words
+    ctx.synchronize()
+    _ = total^  # read by the copies above: named after the wait
+    return n
 
 
 # Plan-less entries: the native dispatch tables and the training binding call

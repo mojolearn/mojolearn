@@ -47,7 +47,9 @@ THE REQUEST (all words borrowed until return; the caller keeps the buffers):
     0 average None, 1 macro, 2 weighted; CV_TOP_K: 1 binary; CV_ROC / CV_DET:
     1 drop_intermediate; CV_REPORT: 1 include the curves), 3 top-k's k,
     4 top-k's normalize, 5 flags (METRICS_CURVE_FLAG_*), 6 7 8 resident store
-    slots of the three inputs (-1: host)
+    slots of the three inputs (-1: host). CV_AUC from an outside caller: 3 and 4
+    are the dtype words of x and y (read for core/device_write.mojo
+    DEVICE_ARRAY_BIT alone: lent on the device; an admitted caller's are 0)
   floats (METRICS_CURVE_FLOATS): 0 top-k's binary threshold (binary, k = 1;
     an outside caller's is computed here from its host scores)
 THE CODES (CV_AP_*, CV_TOP_K): flags in [0, 2); codes in [0, k) (CV_TOP_K
@@ -75,6 +77,10 @@ from core.admitted_ids import admitted_codes_in_range
 from core.admitted_values import admitted_values_finite, admitted_weights_word, admitted_weights_refuse
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.arena_prog_run import MetricRoute
+from core.device_lent import lent_home
+from core.device_write import on_device
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from metrics.metric_lent import CurveLent, MetricLent
 from metrics.metrics_exp_curve_run import (
     curve_request_run, curve_sized_run, top_k_threshold, top_k_reads_scores, CV_PROGRAMS, CV_AUC, CV_AP_BINARY,
     CV_AP_OVR, CV_TOP_K, CV_ROC, CV_DET, CV_REPORT, CV_RESULT_NOT_MONOTONIC,
@@ -201,16 +207,34 @@ def metrics_curve_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             if has_w:
                 slots.append(q[8])
         var word: Int
+        # lane w911: an outside caller's x and y of auc lent on the device (ints 3 and 4 are their dtype words there), each
+        # read from its slot as the 2n words the buffer form takes
+        var lent = MetricLent()
+        var first_at = a[0]
+        var second_at = a[1]
+        if program == CV_AUC and not admitted and on_device(q[3] | q[4]):
+            first_at = lent.side(a[0], q[3], 2 * n)
+            second_at = lent.side(a[1], q[4], 2 * n)
+            form = 1
+            route = route.with_kept(lent.kept)
         if sized:
             # the counts at a[4]; the six output addresses are words 6 .. 11 of the request
-            word = curve_sized_run(route, program, a[0], a[1], w, n, form, slots, a[3], a[4], aa + 6 * 8)
+            var home = CurveLent(False)  # this entry's caller gives every row its buffer
+            word = curve_sized_run(route, program, a[0], a[1], w, n, form, slots, a[3], a[4], aa + 6 * 8, home)
         else:
-            word = curve_request_run(route, program, a[0], a[1], w, n, k, form, topk, q[4] != 0, threshold, slots,
-                                     a[3], a[4])
+            word = curve_request_run(route, program, first_at, second_at, w, n, k, form, topk, q[4] != 0, threshold,
+                                     slots, a[3], a[4])
+        _ = lent^  # its slots and kept words were the run's
         if not admitted and program == CV_AUC and word == CV_RESULT_NOT_MONOTONIC:
             # An outside caller (the C function call, lane P3-F1) gets the door's refusal itself
             # (bindings/metrics_exp_curve_door.mojo `_auc`: x printed as Python prints the float list); the door,
             # admitted, raises it from the result word as before.
+            comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                if on_device(q[3]):  # (refusal only: the lent x brought home to be printed)
+                    var home = lent_home(a[0], 2 * n)
+                    var text = _float_list_text(Int(home.unsafe_ptr()), n)
+                    _ = len(home)  # read through its address above
+                    raise Error("ValueError: x is neither increasing nor decreasing : " + text + ".")
             raise Error("ValueError: x is neither increasing nor decreasing : " + _float_list_text(a[0], n) + ".")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         _ = call

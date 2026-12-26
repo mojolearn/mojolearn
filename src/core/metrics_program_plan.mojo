@@ -143,6 +143,8 @@ struct MetricProgramPlan(Movable):
     var skip: List[Int]
     var outputs: List[Int]
     var declared_outputs: Bool
+    #: the outputs that stay on the device (`keep`): the runner's slot quads (x_prep/arena_io.mojo, CNT <= -2)
+    var slot_outputs: List[Int32]
     # Per input record: the index of its program-owned constant words in
     # `consts`, or -1 for a caller buffer the boundary keeps alive (lane
     # entangled-programs: scalar words were a Python array each).
@@ -157,6 +159,7 @@ struct MetricProgramPlan(Movable):
         self.skip = List[Int]()
         self.outputs = List[Int]()
         self.declared_outputs = False
+        self.slot_outputs = List[Int32]()
         self.input_consts = List[Int]()
         self.consts = List[List[Int32]]()
 
@@ -256,6 +259,7 @@ struct MetricProgramPlan(Movable):
         p.skip = self.skip.copy()
         p.outputs = self.outputs.copy()
         p.declared_outputs = self.declared_outputs
+        p.slot_outputs = self.slot_outputs.copy()
         p.input_consts = self.input_consts.copy()
         p.consts = self.consts.copy()
         p.stages = List[Int32]()
@@ -304,6 +308,15 @@ struct MetricProgramPlan(Movable):
             self.outputs.append(mult)
         return off
 
+    def keep(mut self, off: Int, n: Int, slot: Int):
+        """The `n` >= 1 arena words at `off` go into slot `slot` of the resident store and are not brought home (lane w928):
+        a run on an image with the range route only."""
+        self.declared_outputs = True
+        self.slot_outputs.append(Int32(off))
+        self.slot_outputs.append(Int32(off + n))
+        self.slot_outputs.append(Int32(-slot - 2))
+        self.slot_outputs.append(1)
+
     def download(self, mut known: Bool) -> List[Int32]:
         known = True
         if self.declared_outputs:
@@ -317,6 +330,8 @@ struct MetricProgramPlan(Movable):
                 if self.outputs[4 * i + 2] >= 0:
                     for j in range(4):
                         result.append(Int32(self.outputs[4 * i + j]))
+            for i in range(len(self.slot_outputs)):  # small-loop(the outputs that stay, four words each: none as a rule)
+                result.append(self.slot_outputs[i])
             return result^
         if len(self.skip) == 0:
             known = False

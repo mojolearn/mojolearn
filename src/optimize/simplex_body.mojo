@@ -63,6 +63,7 @@ columns <= 2 n + mub + n); the problem's own rows and columns are its strides. O
 are its own part of one launch-sized workspace (never the thread's frame: AGENTS.md part 6). No allocation, no
 launch, no Python.
 """
+from cholesky.trsm_cell import trsm_term_d64
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, dw, dadd, dsub, dmul, ddiv, dlt, dgt, deq, dneg, dabs, dcanon, dfrom_int,
 )
@@ -334,13 +335,13 @@ def sx_refactor(L: SxLayout, ws: PW, basis: PI, perm: PI) -> Bool:
         for i in range(start + 1, m):  # native data loop (forward substitution)
             var t = D64_ZERO
             for k in range(start, i):  # native data loop (over the solved components, ascending)
-                t = dsub(t, dmul(ws[L.lu + i * m + k], ws[L.col + k]))
+                t = trsm_term_d64(ws[L.lu + i * m + k], ws[L.col + k], t)
             ws[L.col + i] = t
         for ii in range(m):  # native data loop (back substitution, last row first)
             var i = m - 1 - ii
             var t = ws[L.col + i]
             for k in range(i + 1, m):  # native data loop (over the solved components, ascending)
-                t = dsub(t, dmul(ws[L.lu + i * m + k], ws[L.col + k]))
+                t = trsm_term_d64(ws[L.lu + i * m + k], ws[L.col + k], t)
             ws[L.col + i] = ddiv(t, ws[L.lu + i * m + i])
         for r in range(m):  # native data loop (over the basis rows)
             ws[L.binv + r * m + kc] = ws[L.col + r]

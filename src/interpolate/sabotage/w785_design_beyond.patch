@@ -1,8 +1,8 @@
 diff --git a/interpolate/spline_entry.mojo b/interpolate/spline_entry.mojo
 --- a/interpolate/spline_entry.mojo
 +++ b/interpolate/spline_entry.mojo
-@@ -736,3 +736,3 @@
+@@ -786,3 +786,3 @@
                             InterpArgs(0, x_at, data_at, columns_at, n, k, starts_at,
 -                                      OUT_PERIOD if q[IP_P + 1] == 2 else OUT_EXTEND))
 +                                      OUT_EXTEND))  # SABOTAGE (w785-design-beyond): the end piece for the period
-     run.take(data_at, entries, data)
+     run.take(data_at, entries, data, kept.there)

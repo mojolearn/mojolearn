@@ -24,6 +24,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 ALLOWED = {
+    ("core/device_lent.mojo", "device_view"): "host: THE view of a lent array, a DeviceBuffer over a DeviceContext, which no kernel "
+                                              "holds; a kernel is handed the view's own pointer, and the view is of its context's memory",
     ("core/device_work_lock.mojo", "*"): "host: the lock table, reached through process_ctx by name only",
     ("x_neighbors/csgraph_run.mojo", "_ip"): "host: the host column's view of a List (a recast of its own pointer), called by the host passes only",
     ("x_neighbors/csgraph_run.mojo", "_fp"): "host: the host column's view of a List (a recast of its own pointer), called by the host passes only",

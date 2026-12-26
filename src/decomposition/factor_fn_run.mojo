@@ -24,10 +24,10 @@ CARE: once per matrix. Host loops are over the k angles or the reversal's k indi
 from std.memory import unsafe_memcpy
 from astro.math import as_acos, as_asin, as_atan2
 from decomposition.eig_general_cells import ge_hypot
-from decomposition.planar_kit import KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_take
+from decomposition.planar_kit import KitPair, MxF32Ptr, MxIntPtr, MxOut, mx_at, mx_end, mx_keep, mx_on
 from decomposition.tri_wave_run import Planar
 from gemm.linalg_fn_entry import (
-    _kit, _lin_call, _qr_diag_signs, _signs_to, _svd_kit, linalg_fn_entry_ref, linalg_order_row, linalg_pivot_order,
+    _kit, _lin_call, _qr_diag_signs, _signs_to, _svd_kit, _svd_there, linalg_fn_entry_ref, linalg_order_row, linalg_pivot_order,
     LINALG_FN_LIN,
 )
 from x_decomp.eigh_tridiag_cells import tf_div, tf_mul
@@ -73,35 +73,36 @@ def _rows_of(mut kit: LinKit, x: Int, start: Int, stop: Int) raises -> Int:
     return kit.take_rows(x, index)
 
 
-def fx_qr_multiply(a: MxIntPtr, x: Int, rows: Int, cols: Int, c: Int, c_rows: Int, c_cols: Int, left: Bool,
-                   pivoting: Bool, mut order: List[Int32], mut product: Planar, mut r_out: Planar) raises:
+def fx_qr_multiply(a: MxIntPtr, x: Int, x_there: Bool, rows: Int, cols: Int, c: Int, c_there: Bool, c_rows: Int,
+                   c_cols: Int, left: Bool, pivoting: Bool, mut order: List[Int32], mut product: MxOut,
+                   mut r_out: MxOut) raises:
     """Q @ c (left; Q as wide as c is high) or c @ Q (Q (M, K)), and R (K, N); pivoting: the factors of a[:, order], `order`
-    linalg.qr's (lane w844)."""
+    linalg.qr's (lane w844). x_there, c_there: that matrix lies on the device."""
     var kk = min(rows, cols)
     var kit = _kit(a)
     try:
-        var xk = kit.borrow(x, rows, cols)
+        var xk = mx_on(kit, x, rows, cols, x_there)
         if pivoting:
-            order = linalg_pivot_order(kit, x, rows, cols, False)
+            order = kit.pivot_order(xk) if x_there else linalg_pivot_order(kit, x, rows, cols, False)
             var index = linalg_order_row(kit, order, cols)
             xk = kit.take_cols_m(xk, index, cols)
-        var ck = kit.borrow(c, c_rows, c_cols)
+        var ck = mx_on(kit, c, c_rows, c_cols, c_there)
         var r = 0
         var q = fx_qr(kit, xk, c_rows if left else kk, kk, r)
         var made = kit.mm(q, ck) if left else kit.mm(ck, q)
-        product = mx_take(kit, KitPair(made, -1))
-        r_out = mx_take(kit, KitPair(r, -1))
+        product.take(kit, made)
+        r_out.take(kit, r)
     finally:
         kit.close()
 
 
-def fx_rq(a: MxIntPtr, x: Int, rows: Int, cols: Int, economic: Bool, want_q: Bool, mut r_out: Planar,
-          mut q_out: Planar) raises:
-    """A = R Q (module note)."""
+def fx_rq(a: MxIntPtr, x: Int, x_there: Bool, rows: Int, cols: Int, economic: Bool, want_q: Bool, mut r_out: MxOut,
+          mut q_out: MxOut) raises:
+    """A = R Q (module note); x_there: A lies on the device."""
     var k = min(rows, cols) if economic else cols
     var kit = _kit(a)
     try:
-        var xk = kit.borrow(x, rows, cols)
+        var xk = mx_on(kit, x, rows, cols, x_there)
         var turned = _reversed(kit, xk, True)
         var flat = kit.transpose(turned)  # (N, M)
         var r1 = 0
@@ -109,20 +110,22 @@ def fx_rq(a: MxIntPtr, x: Int, rows: Int, cols: Int, economic: Bool, want_q: Boo
         var rt = kit.transpose(r1)  # (M, K)
         var up = _reversed(kit, rt, True)
         var r = _reversed(kit, up, False)
-        r_out = mx_take(kit, KitPair(r, -1))
+        r_out.take(kit, r)
         if want_q:
             var qt = kit.transpose(q1)
             var q = _reversed(kit, qt, True)
-            q_out = mx_take(kit, KitPair(q, -1))
+            q_out.take(kit, q)
     finally:
         kit.close()
 
 
-def fx_pinvh(a: MxIntPtr, x: Int, n: Int, lower: Bool, atol: Float64, rtol: Float64, mut rank: Int) raises -> Planar:
-    """The pseudo-inverse of the symmetric matrix of one triangle; rtol below 0: SciPy's default."""
+def fx_pinvh(a: MxIntPtr, x: Int, x_there: Bool, n: Int, lower: Bool, atol: Float64, rtol: Float64, mut rank: Int,
+             mut answer: MxOut) raises:
+    """The pseudo-inverse of the symmetric matrix of one triangle; rtol below 0: SciPy's default; x_there: the matrix lies on
+    the device. The eigenvalues come to the host on every column: the cutoff and the rank are decided by them."""
     var kit = _kit(a)
     try:
-        var xk = kit.borrow(x, n, n)
+        var xk = mx_on(kit, x, n, n, x_there)
         var v = 0
         var w = kit.eigh(xk, 1 if lower else 2, v)
         var size = kit.ew(OP_ABS, w)
@@ -140,7 +143,7 @@ def fx_pinvh(a: MxIntPtr, x: Int, n: Int, lower: Bool, atol: Float64, rtol: Floa
         var weight = kit.ew(OP_RECIP, kept)
         var scaled = kit.ew(OP_MUL, v, weight)
         var b = kit.mm(scaled, v, tb=True)
-        return mx_take(kit, KitPair(b, -1))
+        answer.take(kit, b)
     finally:
         kit.close()
 
@@ -149,10 +152,18 @@ def fx_pinvh(a: MxIntPtr, x: Int, n: Int, lower: Bool, atol: Float64, rtol: Floa
 
 
 def _values_of(a: MxIntPtr, p: Planar) raises -> List[Float32]:
-    """linalg.svdvals of p (at least one row and column), descending."""
+    """linalg.svdvals of p (at least one row and column), descending, by its one body: a matrix on the device is read there."""
     var wide = p.rows < p.cols
     var k = min(p.rows, p.cols)
     var values = List[Float32](length=k, fill=Float32(0.0))
+    if p.on_device():
+        var kit = _kit(a)
+        try:
+            var s = kit.svdvals(kit.lend(p.at(0), p.rows, p.cols))
+            unsafe_memcpy(dest=mx_at(values), src=kit.ptr(s), count=k)
+        finally:
+            kit.close()
+        return values^
     var params: List[Int] = [p.rows, p.cols]
     if wide:
         params = [p.cols, p.rows, 1]
@@ -161,26 +172,32 @@ def _values_of(a: MxIntPtr, p: Planar) raises -> List[Float32]:
     return values^
 
 
-def _range_basis(mut kit: LinKit, x: Int, rows: Int, cols: Int) raises -> Int:
+def _range_basis(mut kit: LinKit, x: Int, x_there: Bool, rows: Int, cols: Int) raises -> Int:
     """linalg.orth's basis of the rows x cols matrix at address x (its signs do not enter an angle); -1 for a zero one."""
     var u = 0
     var s = 0
     var vt = 0
-    _svd_kit(kit, x, rows, cols, False, False, u, s, vt)
+    if x_there:
+        var given = kit.lend(x, rows, cols)
+        _svd_there(kit, given, rows, cols, False, False, u, s, vt)
+    else:
+        _svd_kit(kit, x, rows, cols, False, False, u, s, vt)
     var num = kit.rank_above(s, min(rows, cols), Float64(pinv_rtol_default(rows, cols)))
     if num == 0:
         return -1
     return kit.take_cols(u, 0, num) if num < kit.c(u) else u
 
 
-def fx_subspace_angles(a: MxIntPtr, x: Int, x_cols: Int, y: Int, y_cols: Int, rows: Int) raises -> List[Float32]:
-    """The angles between the ranges, descending (none when one of the matrices is zero)."""
+def fx_subspace_angles(a: MxIntPtr, x: Int, x_there: Bool, x_cols: Int, y: Int, y_there: Bool, y_cols: Int,
+                       rows: Int) raises -> List[Float32]:
+    """The angles between the ranges, descending (none when one of the matrices is zero): host words, each the arccosine or
+    the arcsine that its own cosine chooses. x_there, y_there: that matrix lies on the device."""
     var cosines = Planar(0, 0, False)
     var rest = Planar(0, 0, False)
     var kit = _kit(a)
     try:
-        var qa = _range_basis(kit, x, rows, x_cols)
-        var qb = _range_basis(kit, y, rows, y_cols)
+        var qa = _range_basis(kit, x, x_there, rows, x_cols)
+        var qb = _range_basis(kit, y, y_there, rows, y_cols)
         if qa < 0 or qb < 0:
             return List[Float32]()
         var c = kit.mm(qa, qb, ta=True)
@@ -191,8 +208,8 @@ def fx_subspace_angles(a: MxIntPtr, x: Int, x_cols: Int, y: Int, y_cols: Int, ro
         else:
             var inside = kit.mm(qb, c, tb=True)
             off = kit.ew(OP_SUB, qa, inside)
-        cosines = mx_take(kit, KitPair(c, -1))
-        rest = mx_take(kit, KitPair(off, -1))
+        cosines = mx_keep(kit, KitPair(c, -1))
+        rest = mx_keep(kit, KitPair(off, -1))
     finally:
         kit.close()
     var sigma = _values_of(a, cosines)
@@ -267,9 +284,18 @@ def _joined(mut kit: LinKit, x: Int, y: Int, y_cols: Int) raises -> Int:
     return kit.hstack2(x, y)
 
 
-def fx_cossin(a: MxIntPtr, at: List[Int], m: Int, p: Int, q: Int, swap_sign: Bool, mut answer: CosSin) raises:
+def _full_svd(mut kit: LinKit, x: Int, mut u: Int, mut s: Int, mut vt: Int) raises:
+    """linalg.svd(full_matrices=True)'s factors of the kit matrix x, where it lies: a GPU kit's matrix does not come home."""
+    if kit.resident:
+        _svd_there(kit, x, kit.r(x), kit.c(x), True, False, u, s, vt)
+    else:
+        _svd_kit(kit, kit.addr(x), kit.r(x), kit.c(x), True, False, u, s, vt)
+
+
+def fx_cossin(a: MxIntPtr, at: List[Int], there: Int, m: Int, p: Int, q: Int, swap_sign: Bool, mut answer: CosSin) raises:
     """The decomposition of an orthogonal m x m matrix with an upper left block of p x q: at holds the matrix's address, or
-    the addresses of its blocks X11, X12, X21 and X22, which are read in place."""
+    the addresses of its blocks X11, X12, X21 and X22, which are read in place; there: bit k, whether at[k] is device memory.
+    What comes home is the cosines, the sines and the rows' signs, a word an angle or a row: the angles are the host's."""
     var sizes = fx_sizes(m, p, q)
     var r = sizes[0]
     var n11 = sizes[1]
@@ -282,14 +308,14 @@ def fx_cossin(a: MxIntPtr, at: List[Int], m: Int, p: Int, q: Int, swap_sign: Boo
         var x21 = -1
         var x22 = -1
         if len(at) == 4:
-            x11 = kit.borrow(at[0], p, q)
-            x12 = kit.borrow(at[1], p, m - q)
-            x21 = kit.borrow(at[2], m - p, q)
-            x22 = kit.borrow(at[3], m - p, m - q)
+            x11 = mx_on(kit, at[0], p, q, there & 1 != 0)
+            x12 = mx_on(kit, at[1], p, m - q, there & 2 != 0)
+            x21 = mx_on(kit, at[2], m - p, q, there & 4 != 0)
+            x22 = mx_on(kit, at[3], m - p, m - q, there & 8 != 0)
         else:
             # (the two halves of the rows need no gather; on a GPU they go up once and the columns are taken there)
-            var top = kit.borrow(at[0], p, m)
-            var low = kit.borrow(at[0] + p * m * 4, m - p, m)
+            var top = mx_on(kit, at[0], p, m, there & 1 != 0)
+            var low = mx_on(kit, at[0] + p * m * 4, m - p, m, there & 1 != 0)
             if kit.resident:
                 _ = kit.device(top)
                 _ = kit.device(low)
@@ -300,8 +326,7 @@ def fx_cossin(a: MxIntPtr, at: List[Int], m: Int, p: Int, q: Int, swap_sign: Boo
         var u1 = 0
         var cosine = 0
         var v1h = 0
-        var x11_at = kit.addr(x11)
-        _svd_kit(kit, x11_at, p, q, True, False, u1, cosine, v1h)
+        _full_svd(kit, x11, u1, cosine, v1h)
         var c = List[Float32](length=kk, fill=Float32(0.0))
         unsafe_memcpy(dest=mx_at(c), src=kit.ptr(cosine), count=kk)
         var s = List[Float32](length=kk, fill=Float32(0.0))
@@ -316,8 +341,7 @@ def fx_cossin(a: MxIntPtr, at: List[Int], m: Int, p: Int, q: Int, swap_sign: Boo
             var pw = 0
             var sine = 0
             var gt = 0
-            var w1_at = kit.addr(w1)
-            _svd_kit(kit, w1_at, m - p, k1, True, False, pw, sine, gt)
+            _full_svd(kit, w1, pw, sine, gt)
             var turn = _reversed(kit, gt, True)  # the sines ascending
             var known = kit.n(sine)
             var sp = kit.ptr(sine)
@@ -453,9 +477,9 @@ def fx_cossin(a: MxIntPtr, at: List[Int], m: Int, p: Int, q: Int, swap_sign: Boo
             v2h = kit.ew(OP_MUL, v2h, rows_signed)
             u1 = _columns_signed(kit, u1, u1_last)
             u2 = _columns_signed(kit, u2, u2_last)
-        answer.u1 = mx_take(kit, KitPair(u1, -1))
-        answer.u2 = mx_take(kit, KitPair(u2, -1))
-        answer.v1h = mx_take(kit, KitPair(v1h, -1))
-        answer.v2h = mx_take(kit, KitPair(v2h, -1))
+        answer.u1 = mx_end(a, kit, KitPair(u1, -1))
+        answer.u2 = mx_end(a, kit, KitPair(u2, -1))
+        answer.v1h = mx_end(a, kit, KitPair(v1h, -1))
+        answer.v2h = mx_end(a, kit, KitPair(v2h, -1))
     finally:
         kit.close()

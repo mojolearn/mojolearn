@@ -52,8 +52,8 @@
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 43, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"n": null, "nb": null},
       "arrays": [
-        {"name": "data1", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "doc": "The reference points, one a row."},
-        {"name": "data2", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[nb]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "doc": "The points fitted to them, of the same shape."}
+        {"name": "data1", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "device_read": ["F32"], "dtype_pack": {"int": 8}, "doc": "The reference points, one a row."},
+        {"name": "data2", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[nb]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "device_read": ["F32"], "dtype_pack": {"int": 9}, "doc": "The points fitted to them, of the same shape."}
       ],
       "params": ["device"],
       "outputs": [

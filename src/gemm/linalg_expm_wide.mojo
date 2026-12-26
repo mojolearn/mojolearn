@@ -139,7 +139,19 @@ def lin_expm_wide(mut kit: LinKit, a_addr: Int, dst: MutPointer[Float32, MutUntr
     """dst = expm(A) for the n x n row-major float32 matrix at `a_addr` (n >= 2; the caller's buffer, read in place
     and never written): PK_EXPM_OK, PK_EXPM_SINGULAR (a zero pivot of the Pade denominator, SciPy raises there too)
     or PK_EXPM_NONFINITE (a non-finite answer word; the caller's finite scan refused a non-finite input before)."""
-    var a = kit.borrow(a_addr, n, n)
+    var x = 0
+    if lin_expm_wide_on(kit, kit.borrow(a_addr, n, n), x) != PK_EXPM_OK:
+        return PK_EXPM_SINGULAR
+    # the answer down once into the caller's buffer, then the parallel finite scan (core/host_finite_scan.mojo)
+    var words = kit.ptr(x)
+    unsafe_memcpy(dest=dst, src=words, count=n * n)
+    return PK_EXPM_OK if host_all_finite_f32(dst, n * n) else PK_EXPM_NONFINITE
+
+
+@always_inline
+def lin_expm_wide_on(mut kit: LinKit, a: Int, mut x: Int) raises -> Int:
+    """x = expm(a) for the square matrix a of the kit, wherever its words lie (lane w910a: a matrix lent on the device takes
+    this too, `linalg_fn_expm_there`): PK_EXPM_OK, or PK_EXPM_SINGULAR. The answer's words are not tested."""
     var a2 = kit.mm(a, a)
     var a4 = kit.mm(a2, a2)
     var a6 = kit.mm(a4, a2)
@@ -186,12 +198,9 @@ def lin_expm_wide(mut kit: LinKit, a_addr: Int, dst: MutPointer[Float32, MutUntr
     var q = kit.ew(OP_SUB, v, u)
     var p = kit.ew(OP_ADD, v, u)
     var singular = False
-    var x = kit.gesv(q, p, singular)
+    x = kit.gesv(q, p, singular)
     if singular:
         return PK_EXPM_SINGULAR
     for _ in range(s):  # driver-loop: over the s squarings
         x = kit.mm(x, x)
-    # the answer down once into the caller's buffer, then the parallel finite scan (core/host_finite_scan.mojo)
-    var words = kit.ptr(x)
-    unsafe_memcpy(dest=dst, src=words, count=n * n)
-    return PK_EXPM_OK if host_all_finite_f32(dst, n * n) else PK_EXPM_NONFINITE
+    return PK_EXPM_OK

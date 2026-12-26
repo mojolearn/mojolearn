@@ -23,12 +23,13 @@ rows or subjects. Module state: survival/survival_device.mojo's DeviceContext sl
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
+from core.science_ctx_slots import SURVIVAL_FN_CTX_SLOT
 from core.transfer import transfer_download_list
 from core.stable_radix_sort import stable_radix_bsum_len
 from core.fast_radix_sort import frs_exclusive_scan
 from survival.w64 import WP64, IP32, BP8, f2w
 from survival.survival_device import (
-    Sorter, k_uniq_flags, U32P, SURV_TPB, SURV_DEVCTX_SLOT, surv_up_w, surv_new_w, surv_down_w, _segments,
+    Sorter, k_uniq_flags, U32P, SURV_TPB, _in_w, surv_new_w, surv_down_w, _segments,
     _segments_of_i8,
 )
 from survival.cox_tv_long import (
@@ -138,16 +139,46 @@ def covariate_timeline_device(base: Int, n: Int, c: Int, id_col: Int, start_col:
     """survival/cox_tv_long.mojo `covariate_timeline` on the device (module note), the table written into the
     caller's buffers (capacity rows: base_dst capacity x c, cov_dst capacity x q, enum_dst capacity or 0). The
     addresses are the request's float64 buffers. Returns the interval count."""
+    var kept = List[DeviceBuffer[DType.uint64]]()
+    var rows = covariate_timeline_run(base, n, c, id_col, start_col, stop_col, event_col, cv_id, cv_time, cv_values, m,
+                                      q, cumulative_sum, delay, capacity, 0, kept)
+    if len(kept) > 0:
+        var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
+        surv_down_w(ctx, kept[TL_BASE], rows * c, base_dst)
+        surv_down_w(ctx, kept[TL_COVARIATES], rows * q, cov_dst)
+        if enum_dst != 0:
+            surv_down_w(ctx, kept[TL_ENUM], rows, enum_dst)
+    return rows
+
+
+#: the words `covariate_timeline_run` keeps on the device: the base block, the covariates block, the interval numbers
+comptime TL_BASE = 0
+comptime TL_COVARIATES = 1
+comptime TL_ENUM = 2
+#: its `there` bits: the request's address slot (survival/cox_tv_entry.mojo) of an input that lies in device memory
+comptime TL_THERE_BASE = 1 << 0
+comptime TL_THERE_ID = 1 << 1
+comptime TL_THERE_TIME = 1 << 2
+comptime TL_THERE_VALUES = 1 << 3
+
+
+def covariate_timeline_run(base: Int, n: Int, c: Int, id_col: Int, start_col: Int, stop_col: Int, event_col: Int,
+                           cv_id: Int, cv_time: Int, cv_values: Int, m: Int, q: Int, cumulative_sum: Bool,
+                           delay: Float64, capacity: Int, there: Int,
+                           mut kept_words: List[DeviceBuffer[DType.uint64]]) raises -> Int:
+    """`covariate_timeline_device` whose table stays on the device: with at least one row `kept_words` takes the three
+    buffers TL_* (the run has waited). An input whose TL_THERE_* bit is in `there` is read where it lies. `capacity`
+    -1: no bound (the caller sizes its answer from the count). The interval count."""
     timeline_admit(c, id_col, start_col, stop_col, event_col, delay)
     if n < 1:
         return 0
-    var ctx = process_ctx[SURV_DEVCTX_SLOT]()
+    var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
     var bsum = ctx.enqueue_create_buffer[DType.int32](max(stable_radix_bsum_len(n + m + 1), 1))
-    var based = surv_up_w(ctx, base, n * c)
+    var based = _in_w(ctx, base, n * c, there & TL_THERE_BASE)
     # no change rows: one-word buffers of our own (the caller's empty arrays may have no address)
-    var idd = surv_up_w(ctx, cv_id, m) if m > 0 else surv_new_w(ctx, 1)
-    var timed = surv_up_w(ctx, cv_time, m) if m > 0 else surv_new_w(ctx, 1)
-    var valsd = surv_up_w(ctx, cv_values, m * q) if m * q > 0 else surv_new_w(ctx, 1)
+    var idd = _in_w(ctx, cv_id, m, there & TL_THERE_ID) if m > 0 else surv_new_w(ctx, 1)
+    var timed = _in_w(ctx, cv_time, m, there & TL_THERE_TIME) if m > 0 else surv_new_w(ctx, 1)
+    var valsd = _in_w(ctx, cv_values, m * q, there & TL_THERE_VALUES) if m * q > 0 else surv_new_w(ctx, 1)
     # the kept changes and their delayed times
     var keep = ctx.enqueue_create_buffer[DType.int8](max(m, 1))
     var shifted = surv_new_w(ctx, m)
@@ -246,7 +277,7 @@ def covariate_timeline_device(base: Int, n: Int, c: Int, id_col: Int, start_col:
     )
     var got = transfer_download_list[DType.int32](ctx, total_d, 1)
     var rows = Int(got[0])
-    if rows > capacity:
+    if capacity >= 0 and rows > capacity:
         raise Error("RuntimeError: add_covariate_to_timeline: " + String(rows) + " intervals, the output holds "
             + String(capacity))
     # pass 2: the intervals
@@ -260,10 +291,6 @@ def covariate_timeline_device(base: Int, n: Int, c: Int, id_col: Int, start_col:
         Int32(q), cum, obase.unsafe_ptr(), ocov.unsafe_ptr(), oenum.unsafe_ptr(), current.unsafe_ptr(), Int32(k),
         grid_dim=(_grid(k), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
-    surv_down_w(ctx, obase, rows * c, base_dst)
-    surv_down_w(ctx, ocov, rows * q, cov_dst)
-    if enum_dst != 0:
-        surv_down_w(ctx, oenum, rows, enum_dst)
     ctx.synchronize()
     _ = bsum^
     _ = based^
@@ -293,8 +320,8 @@ def covariate_timeline_device(base: Int, n: Int, c: Int, id_col: Int, start_col:
     _ = counts^
     _ = offsets^
     _ = total_d^
-    _ = obase^
-    _ = ocov^
-    _ = oenum^
+    kept_words.append(obase^)
+    kept_words.append(ocov^)
+    kept_words.append(oenum^)
     _ = current^
     return rows

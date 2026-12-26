@@ -43,10 +43,8 @@ struct PCADeviceKernels(PCANativeKernels):
         # (a model-selection fold the decomposition member took on the device, core/decomposition_member.mojo
         # `_rows_open_xd`); the driver reads it in place and the projection copies it once on this context.
         var x_dev = -1
-        if r.source < 0:
-            if not r.randomized:
-                raise Error("PCA estimator provider reads a resident X only in a randomized fit")
-            x_dev = -(r.source + 1)
+        if r.source < 0 and r.randomized:
+            x_dev = -(r.source + 1)  # (an exact fit's negative word is a slot of the hand-off store: estimator.mojo `fold_x_fill`)
         var xp = f32_ptr(r.source) if x_dev < 0 else MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(0))
         var cp = f32_ptr(r.components)
         var mp = f32_ptr(r.mean)
@@ -79,7 +77,8 @@ struct PCADeviceKernels(PCANativeKernels):
             pca_whiten_dimensions(r)
             var inputs = r.rows * (r.count if r.inverse else r.features)
             var outputs = r.rows * (r.features if r.inverse else r.count)
-            var xp = pca_whiten_device_pointer(r.source, inputs)
+            # (a slot's word, read by `fold_x_fill`, is no address to check)
+            var xp = pca_whiten_device_pointer(r.source, inputs) if r.source >= 0 else f32_ptr(r.source)
             var mp = pca_whiten_device_pointer(r.mean, r.features)
             var cp = pca_whiten_device_pointer(r.components, r.count * r.features)
             var sp = pca_whiten_device_pointer(r.singular, r.count)

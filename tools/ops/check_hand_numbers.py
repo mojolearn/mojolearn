@@ -127,7 +127,8 @@ TABLES: dict[str, dict] = {
     "NEURAL_MAMBA_OPERATIONS": {"names": r"NEURAL_MAMBA3?_(?!OPERATIONS)\w+", "partial": True},
     "NEURAL_EMB_OPERATIONS": {"names": r"EMB_OP_\w+"},
     "MAMBA_BLOCK_OPERATIONS": {"skip": "alias of NEURAL_MAMBA_OPERATIONS"},
-    "XD_MANI_OPERATION_END": {"names": r"XD_(?!CAP_|CELL_|MV_|ABI|OPERATION|MANI_)\w+", "files": [
+    # (XD_PART_*: the values of XD_DEV_PART's part argument, no operations, as XD_CELL_* and XD_MV_* are of theirs)
+    "XD_MANI_OPERATION_END": {"names": r"XD_(?!CAP_|CELL_|MV_|PART_|ABI|OPERATION|MANI_)\w+", "files": [
         "x_decomp/descriptor_schema.mojo", "x_decomp/descriptor_mani_schema.mojo"]},
     "NLME_UNIT_OPERATIONS": {"names": r"NLME_UNIT_(FIT|PREDICT|SIMULATE|FIT_SAEM)", "base": 1},
     "HIERARCHY_CLUSTER_OPERATIONS": {"names": r"HIERARCHY_CLUSTER_(FIT|MODE|CAPABILITIES|NEAREST|DISTANCES)"},

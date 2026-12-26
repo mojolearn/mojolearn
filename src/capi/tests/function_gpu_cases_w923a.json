@@ -1,0 +1,9 @@
+{
+  "source": "lane w923a (2026-12-25; AGENTS.md part 2 \"A name runs what it names; a GPU request is never silently served on the CPU\"; core/host_ran.mojo): utils.shuffle, the one function of lane w923's notices without a case of its own; read_pairs, which needs files, is checked by tests/native/parity_a_medimage_check_suite.mojo case 6.",
+  "cases": [
+    {"function": "utils.shuffle", "column": "gpu", "fixture": "the one row of a uint8 column: a row of one byte, which the device's 4-byte gather does not move",
+     "values": [{"key": "random_state", "kind": "int", "integer": 0}],
+     "arrays": [{"key": "arrays", "dtype": "U8", "rows": 1, "cols": 0, "data": [7]}],
+     "expect": [{"name": "shuffled", "values": [7], "dtype": "U8", "tolerance": 0}, {"name": "notices", "contains": "mojolearn utils.shuffle: the moving of an array's drawn rows ran on the CPU for this GPU request"}], "refusal": null}
+  ]
+}

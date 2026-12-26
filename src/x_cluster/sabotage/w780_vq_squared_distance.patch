@@ -1,11 +1,11 @@
 diff --git a/x_cluster/vq_fn.mojo b/x_cluster/vq_fn.mojo
 --- a/x_cluster/vq_fn.mojo
 +++ b/x_cluster/vq_fn.mojo
-@@ -86,7 +86,6 @@
+@@ -88,7 +88,6 @@
      var code = ops.zeros_i(n)
      var dist = ops.alloc(n)
      ops.nearest(xs, n, bs, k, d, code, dist)
 -    ops.sqrt(dist, n)
-     return VqCodes(ops.get_i(code, n), ops.get(dist, n))
+     return VqCodes(code, dist)
 
 

@@ -8,6 +8,7 @@ inside this operation. No model behavior is redirected. Source only, unverified.
 from max.gpu import block_idx,block_dim,thread_idx
 from max.gpu.host import DeviceBuffer,DeviceContext
 from core.device_scan import device_first_nonfinite
+from core.device_lent import handed_answer,handed_land,handed_words
 from checks.numerics import ftz
 from training.residual_dropout_contract import nn_dropout_cell,residual_dropout_admit
 # TOMBSTONE: MOJOLEARN_NN58_ACCUMULATE_STATUS (opt-in accumulate-with-status kernel, no A/B recorded), MOJOLEARN_NN59_DROPOUT_RESIDUAL (opt-in fused residual-dropout kernels, no A/B recorded) and the MOJOLEARN_IDN_ALL_OFF term deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at f75eb67b37.
@@ -80,18 +81,19 @@ def residual_dropout_device[BACKWARD: Bool](ctx: DeviceContext,
     var scale = residual_dropout_admit(n,offset,p,seed_lo,seed_hi,stream)
     if n==0:
         return 0
-    var input = ctx.enqueue_create_buffer[DType.float32](n)
-    var side = ctx.enqueue_create_buffer[DType.float32](1 if BACKWARD else n)
-    var output = ctx.enqueue_create_buffer[DType.float32](n)
-    var dside = ctx.enqueue_create_buffer[DType.float32](n if BACKWARD else 1)
+    # (lane w923) each array is a host address, copied, or a hand-off word, read or written where it lies
+    # (core/device_lent.mojo)
+    var output = handed_answer[DType.float32](ctx,Int(first),n)
+    var dside = handed_answer[DType.float32](ctx,Int(second),n) if BACKWARD else ctx.enqueue_create_buffer[
+        DType.float32](1)
+    var input = handed_words[DType.float32](ctx,Int(x),n)
+    var side = ctx.enqueue_create_buffer[DType.float32](1) if BACKWARD else handed_words[DType.float32](
+        ctx,Int(residual),n)
     try:
-        ctx.enqueue_copy(dst_buf=input,src_ptr=x)
-        comptime if not BACKWARD:
-            ctx.enqueue_copy(dst_buf=side,src_ptr=residual)
         residual_dropout_into[BACKWARD](ctx,output,dside,input,side,n,offset,p,scale,seed_lo,seed_hi,stream)
-        ctx.enqueue_copy(dst_ptr=first,src_buf=output)
+        handed_land(ctx,output,Int(first),n)
         comptime if BACKWARD:
-            ctx.enqueue_copy(dst_ptr=second,src_buf=dside)
+            handed_land(ctx,dside,Int(second),n)
         ctx.synchronize()
     except error:
         ctx.synchronize()

@@ -33,7 +33,7 @@ def xd_owner_device_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises 
         # a[4]: the sweep loop's nanoseconds (`fit_loop_`), 0: not asked
         var loop = FitLoop.empty()
         var count = als_fit_dev_run(xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_f64(a[3]), xd_dim(p[0]), xd_dim(p[1]),
-                               xd_dim(p[2]), xd_als_args(p, floats), loop)
+                               xd_dim(p[2]), xd_als_args(p, floats), loop, p[7])
         if a[4] != 0:
             xd_word_out(a[4], loop.loop_ns)
         return count

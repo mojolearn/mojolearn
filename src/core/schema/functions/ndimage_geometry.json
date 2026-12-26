@@ -14,7 +14,7 @@
     },
     "arrays": {
       "output": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "BOOL", "C64", "C128"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 10}, "rank_pack": {"int": 64}, "extents_pack": {"int": 65}, "dtype_pack": {"int": 73}, "dtype_text": "RuntimeError: data type not supported", "doc": "An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype."},
-      "input": {"role": "image", "dtypes": ["labels", "U8", "U32", "C64", "C128"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input array, 1 to 5 dimensions; a complex one is moved part by part, its real and its imaginary part alike."}
+      "input": {"role": "image", "dtypes": ["labels", "U8", "U32", "C64", "C128"], "device_read": ["F32"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input array, 1 to 5 dimensions; a complex one is moved part by part, its real and its imaginary part alike."}
     },
     "params": {
       "order": {"type": "number", "default": 3, "pack": {"int": 57}, "kind_texts": ["", "TypeError: mojolearn.ndimage: order must be an int, got {type}", "TypeError: mojolearn.ndimage: order must be an int, got {type}", "TypeError: mojolearn.ndimage: order must be an int, got {type}", "TypeError: mojolearn.ndimage: order must be an int, got {type}"], "stage": "construct", "value": "int", "doc": "Spline order 0 to 5."},

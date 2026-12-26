@@ -1,25 +1,25 @@
 diff --git a/optimize/ode_solver_entry.mojo b/optimize/ode_solver_entry.mojo
 --- a/optimize/ode_solver_entry.mojo
 +++ b/optimize/ode_solver_entry.mojo
-@@ -136,7 +136,7 @@
-     fields.append(_time("t", t))
-     fields.append(y^)
+@@ -189,7 +189,7 @@
+ def _numbers(mut fields: List[ResultArray], t_old: Float64, status: Int, nfev: Int, njev: Int, nlu: Int) raises:
+     """The five numbers between a solver's y and its words."""
      fields.append(_time("t_old", t_old))
 -    fields.append(field_i64("status", status))
 +    fields.append(field_i64("status", status + 1))  # SABOTAGE (w804-solver-answers): finished too early
      fields.append(field_i64("nfev", nfev))
      fields.append(field_i64("njev", njev))
      fields.append(field_i64("nlu", nlu))
-@@ -219,7 +219,7 @@
+@@ -433,7 +433,7 @@
      if t_old != t_old:
          raise Error("RuntimeError: Dense output is available after a successful step was made.")
      var fields = List[ResultArray]()
 -    fields.append(_time("t_old", t_old))
 +    fields.append(_time("t_old", t_old + 1.0))  # SABOTAGE (w804-solver-answers): another start
      fields.append(_time("t", _one(a, q, 2, "t")))
+     opt_ran_on_cpu(fields, "the last step's two ends are written out")
      f5_mint(fields^, result)
-
-@@ -277,6 +277,6 @@
+@@ -499,6 +499,6 @@
      var y = List[Float32](length=m * n, fill=Float32(0))
      for k in range(m):  # PACK: the states in the caller's order, a row a component
          for i in range(n):

@@ -6,6 +6,8 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.hostptr import f32_ptr, i32_ptr
 from core.neural_context import neural_ctx
+from core.science_ctx_slots import TRAINING_CTX_SLOT
+from core.session_queue import on_session_queue
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.philox_neural import neural_rng_host
 from training.estimator import identical_ce_loss_host
@@ -20,7 +22,7 @@ from training.samba_ops import (
 from core.shared_slot import SharedSlot
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 
-comptime PRIMITIVE_CONTEXT = "MojolearnNeuralTrainingContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNeuralTrainingContextFastV3"
+comptime PRIMITIVE_CONTEXT = TRAINING_CTX_SLOT
 
 
 def native_primitive_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -41,6 +43,8 @@ def _native_primitive_operation_body(op: Int, a: List[Int], p: List[Int], f: Lis
         # TOMBSTONE: MOJOLEARN_IDN_CHUNKED_LM_HEAD_V2 (opt-in chunked head, never measured) deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at 2ea7c618fc.
         # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHUNKED_LM_HEAD_V2.patch
         return 0
+    # (lane w923) the layer operations read a session's tensor where it lies (core/device_lent.mojo): one queue
+    comptime assert on_session_queue(PRIMITIVE_CONTEXT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
     var ctx = neural_ctx[PRIMITIVE_CONTEXT]()
     if op >= 12:
         return native_resident_operation(ctx, op, a, p, f)

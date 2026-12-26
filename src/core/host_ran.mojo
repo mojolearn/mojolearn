@@ -63,6 +63,9 @@ comptime HOST_RAN_PART_CF_TREE = 1
 #: tree that ran on another column than the one asked for is refused, cluster/clext_trees.mojo `_served`.)
 #: DummyClassifier / DummyRegressor: the statistics of y at fit and the constant or drawn answers.
 comptime HOST_RAN_PART_DUMMY = 4
+#: AgglomerativeClustering / FeatureAgglomeration with single linkage and no connectivity: the merges put in order and named
+#: from the spanning tree the device made (hierarchy/estimator.mojo, x_cluster/single_order.mojo; lanes w924a, w928).
+comptime HOST_RAN_PART_SINGLE_ORDER = 5
 
 
 def host_ran_text(name: String, part: String, why: String) -> String:
@@ -78,6 +81,8 @@ def host_ran_part_owner(part: Int) -> String:
         return String("Birch")
     if part == HOST_RAN_PART_DUMMY:
         return String("DummyClassifier / DummyRegressor")
+    if part == HOST_RAN_PART_SINGLE_ORDER:
+        return String("AgglomerativeClustering / FeatureAgglomeration")
     return String("estimator")
 
 
@@ -87,6 +92,8 @@ def host_ran_part_name(part: Int) -> String:
         return String("the insertion of the rows into the CF tree")
     if part == HOST_RAN_PART_DUMMY:
         return String("the statistics of y and the answers")
+    if part == HOST_RAN_PART_SINGLE_ORDER:
+        return String("the order of the merges")
     return "part " + String(part)
 
 
@@ -96,6 +103,8 @@ def host_ran_part_why(part: Int) -> String:
         return String("each row is inserted into the tree the rows before it made, so the insertion is sequential")
     if part == HOST_RAN_PART_DUMMY:
         return String("y and the answer are host arrays and the fit is one pass over y")
+    if part == HOST_RAN_PART_SINGLE_ORDER:
+        return String("single linkage names each merge by the ones before it")
     return String("it has no device form yet")
 
 

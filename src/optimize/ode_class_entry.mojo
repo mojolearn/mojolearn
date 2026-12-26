@@ -39,12 +39,15 @@ THE REQUEST is solve_ivp's (optimize/ivp_fn_entry.mojo), read by its own `ivp_pl
 THE INTEGERS an object holds are int64 to a caller (the counts are int32 words of the workspace), as every language reads them
 back.
 Python-free, no state; once per call."""
+from core.device_lent import LentAnswers, device_view, words_home
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, F5Request, f5_count, f5_field, f5_fill, f5_lent, f5_mint
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from optimize.device import _opt_ctx
 from core.member_abi import MEMBER_C128, MEMBER_F64, MEMBER_I64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.result_array import ResultArray, result_notices_append
-from optimize.fn_shared import opt_put, opt_put_flag, opt_shape
+from optimize.fn_shared import opt_put, opt_put_flag, opt_ran_on_cpu, opt_shape
 from optimize.ivp_body import _FS_LEN, _FS_T
 from optimize.ivp_fn_entry import ivp_plan
 from optimize.lsoda_body import _LS_HU, ivs_layout
@@ -157,6 +160,7 @@ def _ends(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var fields = List[ResultArray]()
     fields.append(_single("t_min", min(ts[0], ts[n - 1])))
     fields.append(_single("t_max", max(ts[0], ts[n - 1])))
+    opt_ran_on_cpu(fields, "the two ends of the times are written out")
     f5_mint(fields^, result)
 
 
@@ -223,6 +227,7 @@ def _integrator(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var fields = List[ResultArray]()
     fields.append(_vector("settings", s))
     _held_state(List[Float32](), List[Int32](), fields)
+    opt_ran_on_cpu(fields, "the object's settings are written out, nothing is computed")
     f5_mint(fields^, result)
 
 
@@ -382,7 +387,9 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
         words = List[Float32](length=plan.words, fill=Float32(0))
         counts = List[Int32](length=plan.ints, fill=Int32(0))
         _ = _launch(table, plan, start, words, counts, reached, 0, False)  # f there and the first step's size
-    var before = words.copy()
+    var before = List[Float32]()  # (a GPU library's launches leave `words` as it is: below)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        before = words.copy()
     var before_counts = counts.copy()
     var code = 2 if multistep else 1
     var o = ivs_layout[IVP_METHOD_LSODA](n, _FS_LEN, IN_LEN, Float32(0), Float32(0), Float32(0))
@@ -409,8 +416,20 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
         t = origin[0] + along * Float64(words[_FS_T])
         for i in range(n):  # PACK: where the last call's steps ended
             state[i] = words[_FS_LEN + i]
+    # lane w922a: on a GPU the workspace goes up once, stays there from launch to launch and comes home once, after the last
+    # (it crossed twice at every launch)
+    var room = LentAnswers(False)
+    var held = 0
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if code > 0 and left > 0 and ended != IVP_FINISHED and ended != IVP_FAILED:
+            var ctx = _opt_ctx()
+            held = room.room(plan.words)
+            var there = device_view[DType.float32](ctx, held, plan.words)
+            ctx.enqueue_copy(dst_buf=there, src_ptr=words.unsafe_ptr())  # (`words` outlives the first launch's wait)
+            _ = there^
+            plan.lend(1 << 4, 0)
     while code > 0 and left > 0 and ended != IVP_FINISHED and ended != IVP_FAILED:  # driver-loop: over the launches
-        var record = _launch(table, plan, start, words, counts, reached, min(left, _TAKEN), True)
+        var record = _launch(table, plan, start, words, counts, reached, min(left, _TAKEN), True, held)
         left -= min(left, _TAKEN)
         ended = Int(counts[IN_STATE])
         var taken = Int(counts[IN_STEPS])
@@ -429,8 +448,12 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     elif code > 0 and not single:
         code = -1 if multistep else -2
     if ended == IVP_FAILED or not multistep:
-        words = before^
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            words = before^
         counts = before_counts^
+    elif held != 0:
+        words = words_home(held, plan.words)
+    _ = len(room.rooms)  # the workspace held above, read by the launches and the line before this one
     if not multistep:
         words = List[Float32]()
         counts = List[Int32]()
@@ -467,6 +490,7 @@ def _initial_value(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     fields.append(_single("t", _one(a, q, 1, "t") if a[1] != 0 else 0.0))
     fields.append(_whole("code", 1))
     _held_state(List[Float32](), List[Int32](), fields)
+    opt_ran_on_cpu(fields, "the state given is written out, nothing is computed")
     f5_mint(fields^, result)
 
 
@@ -485,12 +509,14 @@ def ode_class_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table
             numbers.append(Float64(given[k]))
         var fields = List[ResultArray]()
         fields.append(_vector("f_params" if q[73] == 0 else "jac_params", numbers))
+        opt_ran_on_cpu(fields, "the program's parameters are written out, nothing is computed")
         f5_mint(fields^, result)
     elif operation == 28:
         _integrate(a, q, f, table, result)
     elif operation == 29:
         var fields = List[ResultArray]()
         fields.append(opt_put_flag("success", q[73] > 0))
+        opt_ran_on_cpu(fields, "one word is tested")
         f5_mint(fields^, result)
     elif operation == 31:  # an ode before anything is set: vode's settings, no state, no parameters
         var none = List[Float64]()
@@ -503,6 +529,7 @@ def ode_class_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table
         fields.append(_whole("code", 1))
         _held_state(List[Float32](), List[Int32](), fields)
         fields.append(_vector("origin", none))
+        opt_ran_on_cpu(fields, "an object's first settings are written out")
         f5_mint(fields^, result)
     elif operation == 32:
         var s = _numbers(a, q, 4, 4)
@@ -512,8 +539,10 @@ def ode_class_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table
             raise Error("ValueError: selected integrator does not support solout, choose another one")
         var fields = List[ResultArray]()
         fields.append(_vector("settings", s))
+        opt_ran_on_cpu(fields, "the object's settings are written out, nothing is computed")
         f5_mint(fields^, result)
     else:
         var fields = List[ResultArray]()
         fields.append(_whole("return_code", q[73]))
+        opt_ran_on_cpu(fields, "one word is written out")
         f5_mint(fields^, result)

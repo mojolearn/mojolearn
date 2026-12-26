@@ -238,7 +238,7 @@
       "signature": ["signal", "*", "lamb", "order", "weights", "device"],
       "python_result": "namespace",
       "entry": {"operation": 20},
-      "arrays": [{"like": "signal", "name": "signal", "doc": "The signal, 1-D."}, {"like": "second", "name": "weights", "optional": true, "doc": "A weight per sample; None is 1."}],
+      "arrays": [{"like": "signal", "name": "signal", "device_read": ["F32", "F64"], "doc": "The signal, 1-D."}, {"like": "second", "name": "weights", "device_read": ["F32", "F64"], "optional": true, "doc": "A weight per sample; None is 1."}],
       "params": [
         {"name": "lamb", "type": "union", "default": "reml", "forms": [{"accept": "spelling", "spellings": {"reml": 0}, "words": {"70": "code"}, "enum_text": "ValueError: Parameter lamb must be string 'reml' or a non-negative float; got lamb={repr}."}, {"accept": "number", "words": {"70": 1, "100": "value"}}], "kind_texts": ["", "", "ValueError: Parameter lamb must be string 'reml' or a non-negative float; got lamb={repr}.", "", "ValueError: Parameter lamb must be string 'reml' or a non-negative float; got lamb={repr}."], "stage": "construct", "value": "str|float", "doc": "The penalty, or 'reml'."},
         {"name": "order", "type": "number", "integral_only": true, "default": 2, "pack": {"int": 71}, "kind_texts": ["", "TypeError: mojolearn.signal: order must be an integer, got {repr}", "", "TypeError: mojolearn.signal: order must be an integer, got {repr}", "TypeError: mojolearn.signal: order must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The order of the differences, at least 1."},
@@ -338,7 +338,7 @@
       "signature": ["vector", "widths", "wavelet", "max_distances", "gap_thresh", "min_length", "min_snr", "noise_perc", "window_size", "*", "device"],
       "entry": {"operation": 24},
       "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}],
-      "arrays": [{"like": "signal", "name": "vector", "doc": "The signal, 1-D."}],
+      "arrays": [{"like": "signal", "name": "vector", "device_read": ["F32", "F64"], "doc": "The signal, 1-D."}],
       "params": [
         {"name": "widths", "type": "number_list", "default": null, "required": true, "pack": {"address": 6}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal: widths must be real numbers, not bool", "TypeError: mojolearn.signal: widths must be real numbers, got {repr}", "TypeError: mojolearn.signal: widths must be real numbers, got {repr}", "", ""], "stage": "construct", "value": "float|list|tuple|array", "doc": "The widths of the peaks looked for, rising."},
         {"name": "wavelet", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: find_peaks_cwt: wavelet must be None (the Mexican hat): a function is not called back", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: the Mexican hat."},

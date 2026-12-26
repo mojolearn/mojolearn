@@ -32,6 +32,12 @@ THE OPS (field use; `nl` the level count, `levels` their words):
                     (n, 2) (0 when n = 0), out1 scores (m, 2), out2 sorted low, out3 sorted high, out4 sorted sym
   CR_CQR_IV         in0 sorted low, in1 sorted high, in2 sorted sym, m, in3 lo, in4 hi, n, w0 c, flag, clip; out0
   CR_ACI            in0 y, in1 yhat, n, w0 c, w1 gamma, kreg window; out0 intervals (n, 2), out1 alpha (n)
+  CR_CHECK          (the device column alone; lane w911) in0 the n words lent there, kind CHECK_*, k classes; out0 two host
+                    words: the first row the check refuses (Int64, -1 none) and its word
+
+LENT ON THE DEVICE (lane w911, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2): `lent` says which of the
+request's arrays lie in device memory (LENT_IN0 << k for in<k>, LENT_OUT0, LENT_OUT1): the device column reads such an
+input where it lies and leaves such an output there. 0 for a request over host buffers, which every estimator's is.
 """
 from std.memory import bitcast
 
@@ -50,9 +56,21 @@ comptime CR_AGGREGATE = 12
 comptime CR_CQR = 13
 comptime CR_CQR_IV = 14
 comptime CR_ACI = 15
+comptime CR_CHECK = 16
+
+#: CR_CHECK's tests of a word: finite; not NaN; a class index in [0, k); above zero.
+comptime CHECK_FINITE = 0
+comptime CHECK_NOT_NAN = 1
+comptime CHECK_CODES = 2
+comptime CHECK_POSITIVE = 3
+
+#: `lent`'s bits (module note)
+comptime LENT_IN0 = 1
+comptime LENT_OUT0 = 256
+comptime LENT_OUT1 = 512
 
 #: The word count of every request (the fields below, in order, after the op word).
-comptime CR_WORDS = 24
+comptime CR_WORDS = 25
 
 
 struct ConfReq(Movable):
@@ -82,6 +100,7 @@ struct ConfReq(Movable):
     var w0: UInt64
     var w1: UInt64
     var seed: UInt64
+    var lent: Int
 
     def __init__(out self, op: Int):
         self.op = op
@@ -109,6 +128,7 @@ struct ConfReq(Movable):
         self.w0 = UInt64(0)
         self.w1 = UInt64(0)
         self.seed = UInt64(0)
+        self.lent = 0
 
     def words(self) -> List[Int64]:
         """The request as CR_WORDS + 1 words (op first)."""
@@ -138,6 +158,7 @@ struct ConfReq(Movable):
         w[22] = bitcast[DType.int64](self.w0)
         w[23] = bitcast[DType.int64](self.w1)
         w[24] = bitcast[DType.int64](self.seed)
+        w[25] = Int64(self.lent)
         return w^
 
     @staticmethod
@@ -172,4 +193,5 @@ struct ConfReq(Movable):
         q.w0 = bitcast[DType.uint64](p[22])
         q.w1 = bitcast[DType.uint64](p[23])
         q.seed = bitcast[DType.uint64](p[24])
+        q.lent = Int(p[25])
         return q^

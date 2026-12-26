@@ -27,7 +27,12 @@ ADDRESSES (METRICS_FN_ADDRESSES = 24):
                  joined by "\\x1f" (MOJOLEARN_VALUE_TEXTS); its byte count in FI_CAP1 (0: not given, the default)
   16 FA_DICT_VALUES metric_at_thresholds' metric_params: the dict's numbers (binary64, count FI_K; S-DICT)
   17 FA_DICT_KEYS   its keys as one chr(31)-joined text (byte count FI_BATCH)
-  18 .. 23       spare
+  18 FA_TRUE_CODES, 19 FA_PRED_CODES   the entry's own words, of a call lent a label side on the device (lane w911,
+                 metrics/metrics_fn_lent.mojo): the hand-off word of the slot its codes are written into; no schema packs them
+  20 .. 23       spare
+A side LENT ON THE DEVICE (its schema array's "device_read"): the call packs its device address and a dtype word with the
+device bit; `fn_lent_request` puts the hand-off word of its slot (negative, core/fold_x_word.mojo) in the address and
+the plain dtype in the dtype word before an op reads either. A host side's address is never negative.
 INTS (METRICS_FN_INTS = 28):
    0 FI_N, 1 FI_TRUE_DTYPE (MEMBER dtype of the first array), 2 FI_POS (pos_label's int; FN_NONE: None),
    3 FI_FORM (the op's flag: normalize / adjusted / drop_intermediate / samplewise / output_dict / force_finite),
@@ -42,7 +47,8 @@ INTS (METRICS_FN_INTS = 28):
      extent: 1 for a vector), 21 FI_PRED_COLS, 22 FI_NAMES_DTYPE (target_names' MEMBER dtype),
   23 FI_TRUE_RANK, 24 FI_PRED_RANK, 25 FI_LABELS_RANK, 26 FI_NAMES_RANK: each array's RANK as the caller gave it
      (THE ONE LIST "rank_pack": the C words of a vector and of an (n, 1) column bind the same symbols; Python's
-     1-D rules tell them apart), 27 FI_MULTI_COUNT
+     1-D rules tell them apart), 27 FI_MULTI_COUNT (the regression ops) / FI_WEIGHTS_DTYPE (every other op that takes
+     sample_weight: its dtype word; the regression ops' is int 18, FI_REG_WEIGHTS_DTYPE, which they do not pack otherwise)
 FLOATS (METRICS_FN_FLOATS = 4):
    0 FF_PARAM (beta / base / max_fpr / replace_undefined_by / eps / alpha), 1 FF_ZD (zero_division's number;
    roc_auc_score: 1.0 when multi_class is a str none of its spellings; the regression ops: 1.0 when multioutput
@@ -79,6 +85,9 @@ comptime FA_WARN_FOR = 15
 #: keys' chr(31)-joined text at FA_DICT_KEYS; the count in FI_K, the keys' byte count in FI_BATCH)
 comptime FA_DICT_VALUES = 16
 comptime FA_DICT_KEYS = 17
+#: lane w911: the slots of a lent label side's codes (module note)
+comptime FA_TRUE_CODES = 18
+comptime FA_PRED_CODES = 19
 
 comptime FI_N = 0
 comptime FI_TRUE_DTYPE = 1
@@ -112,6 +121,10 @@ comptime FI_MULTI_COUNT = 27
 #: packed; None packs 0 into FI_POS and 0 here, a given int / bool / str 1 here). The classification functions only
 #: (int 18 is FI_D in trustworthiness, which takes no pos_label)
 comptime FI_POS_GIVEN = 18
+#: lane w911: sample_weight's dtype word (its device bit), in a word the same op packs nothing else into: the label and
+#: score ops', and the regression ops' (module note)
+comptime FI_WEIGHTS_DTYPE = 27
+comptime FI_REG_WEIGHTS_DTYPE = 18
 
 comptime FF_PARAM = 0
 comptime FF_ZD = 1

@@ -64,11 +64,12 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from x_decomp.cells import F32Ptr, X_DECOMP_SVD_SWEEPS, X_DECOMP_SVD_TOL
 from x_decomp.eigh_scale import enqueue_es_scale_rect, enqueue_es_unscale
 from core.neural_context import process_ctx
-from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
+from core.session_queue import XDECOMP_CTX_SLOT
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo,
-#: lane/devctx-lifetime): a context per call exhausts Metal command queues.
-comptime _DEVCTX_SLOT = "MojolearnLinalgContextIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnLinalgContextFastV3"
+#: lane/devctx-lifetime): a context per call exhausts Metal command queues. The linear algebra's one slot (lane w910:
+#: gemm/linalg_native.mojo `_DEVCTX_SLOT`).
+comptime _DEVCTX_SLOT = XDECOMP_CTX_SLOT
 
 
 from x_decomp.householder_qr import qr_factor, qr_slice_count
@@ -228,9 +229,9 @@ def device_svdvals_into(
     n_cols: Int,
 ) raises:
     """`device_svdvals_on` with the values left on the device: the n_cols
-    values, DESCENDING, written into `so` (lane vdf-linalg5: the device-array
-    form, gemm/linalg_dev_arrays.mojo `svdvals_dev_native`, writes them into a
-    pool handle; `device_svdvals_on` downloads them once). `da` is destroyed.
+    values, DESCENDING, written into `so` (the call of a
+    matrix on the device, x_decomp/resident_lent.mojo `dev_svdvals_run`, writes
+    them into a pool id; `device_svdvals_on` downloads them once). `da` is destroyed.
     Every buffer it makes is freed and drained before return."""
     # TWO SVD BODIES, THE REASON (audit w530-t13a): this values-only cyclic Jacobi (no V) beside XD_SVD's round-robin
     # one keeping V; x_decomp/linalg_public.mojo `host_svdvals` states why both stay until the owed A/B

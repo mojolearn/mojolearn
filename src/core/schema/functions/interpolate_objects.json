@@ -10,13 +10,13 @@
       "dims": {}
     },
     "arrays": {
-      "c": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The coefficients in the Bernstein basis, (k, m, ...): k of them of each of m pieces, at most 32."},
+      "c": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 80}, "doc": "The coefficients in the Bernstein basis, (k, m, ...): k of them of each of m pieces, at most 32."},
       "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."},
-      "points": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The points of the data, (n, D), D from 2 to 10."},
-      "values": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values there, (n, ...)."},
-      "xi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "pack": {"address": 2}, "doc": "The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another."},
-      "simplices": {"role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The triangulation that a fit answered, or None to make it in this call."},
-      "neighbors": {"role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "doc": "The simplices beside each one, as the fit answered them."}
+      "points": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 80}, "doc": "The points of the data, (n, D), D from 2 to 10."},
+      "values": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The values there, (n, ...)."},
+      "xi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "pack": {"address": 2}, "device_read": ["F64"], "doc": "The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another."},
+      "simplices": {"role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["I64"], "dtype_pack": {"int": 83}, "doc": "The triangulation that a fit answered, or None to make it in this call."},
+      "neighbors": {"role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "device_read": ["I64"], "dtype_pack": {"int": 84}, "doc": "The simplices beside each one, as the fit answered them."}
     },
     "params": {
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -91,7 +91,7 @@
       "entry": {"operation": 43},
       "arrays": [
         {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The knots, (n + k + 1,), non-decreasing."},
-        {"name": "c", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The coefficients, n or more along `axis`."}
+        {"name": "c", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The coefficients, n or more along `axis`."}
       ],
       "params": [
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree, at most 15."},
@@ -122,7 +122,7 @@
       "entry": {"operation": 45},
       "arrays": [
         {"like": "points", "doc": "The points of the data, (n, 2)."}, "values", {"like": "xi", "doc": "The points asked for: one array (..., 2), or a tuple of the two coordinate arrays, which broadcast against each other."}, "simplices", "neighbors",
-        {"name": "gradients", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "doc": "The slopes at the points, (n, ..., 2), as the fit answered them."}
+        {"name": "gradients", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "device_read": ["F64"], "dtype_pack": {"int": 85}, "doc": "The slopes at the points, (n, ..., 2), as the fit answered them."}
       ],
       "params": ["fill_value", "tol", "maxiter", "rescale", "simplex_tolerance", "device"],
       "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: xi's shape without its last axis, then values' from its second axis on; fill_value (NaN when none is given) outside the points' convex hull or at a NaN."}],
@@ -162,10 +162,10 @@
       "entry": {"operation": 51},
       "arrays": [
         {"name": "xi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The nodes there are, (n,)."},
-        {"name": "yi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "Their values, n of them along `axis`."},
+        {"name": "yi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "Their values, n of them along `axis`."},
         {"name": "xi_new", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The nodes to add, (m,)."},
-        {"name": "yi_new", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "doc": "Their values, of yi's shape with m along `axis`."},
-        {"name": "wi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The weights of the nodes there are, (n,), as barycentric_weights answers them."}
+        {"name": "yi_new", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "device_read": ["F64"], "dtype_pack": {"int": 84}, "doc": "Their values, of yi's shape with m along `axis`."},
+        {"name": "wi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["F64"], "dtype_pack": {"int": 83}, "doc": "The weights of the nodes there are, (n,), as barycentric_weights answers them."}
       ],
       "params": [{"like": "axis", "doc": "The axis of the values that runs along the nodes."}, "device"],
       "outputs": [
@@ -182,7 +182,7 @@
       "entry": {"operation": 52},
       "arrays": [
         {"like": "c", "doc": "The coefficients, (k, m, ...), the highest power first."}, "x",
-        {"like": "c", "name": "c_new", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The coefficients of the pieces to add, the same way."},
+        {"like": "c", "name": "c_new", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 82}, "doc": "The coefficients of the pieces to add, the same way."},
         {"like": "x", "name": "x_new", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The breakpoints they add, one a piece, all beyond the last one or all before the first."}
       ],
       "params": ["device"],
@@ -199,7 +199,7 @@
       "entry": {"operation": 53},
       "arrays": [
         "c", "x",
-        {"like": "c", "name": "c_new", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The coefficients of the pieces to add, the same way."},
+        {"like": "c", "name": "c_new", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 82}, "doc": "The coefficients of the pieces to add, the same way."},
         {"like": "x", "name": "x_new", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The breakpoints they add, one a piece, all beyond the last one or all before the first."}
       ],
       "params": ["device"],
@@ -216,7 +216,7 @@
       "entry": {"operation": 54},
       "arrays": [
         {"name": "xi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The breakpoints, (m + 1,), strictly increasing."},
-        {"name": "yi", "role": "data", "list": true, "python_list": true, "any_rank": true, "min_items": 1, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "doc": "The value and the derivatives at each breakpoint, one array each."},
+        {"name": "yi", "role": "data", "list": true, "python_list": true, "any_rank": true, "min_items": 1, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "device_read": ["F64"], "doc": "The value and the derivatives at each breakpoint, one array each."},
         {"name": "orders", "role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The degree of each piece, or one for all; None takes every derivative given."}
       ],
       "params": ["device"],
@@ -281,7 +281,7 @@
       "entry": {"operation": 58},
       "arrays": [
         {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The knots, (n + k + 1,), non-decreasing."},
-        {"name": "c", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The coefficients, n or more along the first axis."}
+        {"name": "c", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The coefficients, n or more along the first axis."}
       ],
       "params": [
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree."},
@@ -296,10 +296,10 @@
       "signature": ["x", "y", "t", "c", "k", "w", "*", "device"],
       "entry": {"operation": 59},
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The data sites, (m,)."},
-        {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The data, (m,)."},
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "The data sites, (m,)."},
+        {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["F64"], "dtype_pack": {"int": 83}, "doc": "The data, (m,)."},
         {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The knots, (n + k + 1,), non-decreasing."},
-        {"name": "c", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The coefficients of one curve, n or more."},
+        {"name": "c", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The coefficients of one curve, n or more."},
         {"name": "w", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "doc": "The weights, (m,); None is ones."}
       ],
       "params": [

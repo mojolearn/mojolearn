@@ -20,7 +20,7 @@ the p x p algebra of an iteration (it downloads the m = 1 + p + p(p+1)/2 step su
 the documented final step of an iteration, survival/cox.mojo); the p-sized moments' check; the segment counts that
 size the next buffers (one word each); the scalar finish of a metric. No host loop over rows, groups or times.
 
-Module state: the binding's DeviceContext slot (`SURV_DEVCTX_SLOT`, one per tier), nothing else.
+Module state: the process contexts of `SURV_DEVCTX_SLOT` and SURVIVAL_FN_CTX_SLOT (one per tier), nothing else.
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -30,8 +30,11 @@ from core.transfer import transfer_upload_ptr, transfer_download_list
 from core.stable_radix_sort import (
     stable_radix_sort_pairs_u32, stable_radix_counts_len, stable_radix_bsum_len, key_bits_for,
 )
+from core.core_devctx_slot import CORE_DEVCTX_SLOT
+from core.science_ctx_slots import SURVIVAL_FN_CTX_SLOT
+from core.session_queue import on_session_queue
+from core.device_lent import device_view
 from core.fast_radix_sort import frs_exclusive_scan
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from survival.common import F64P
 from survival.w64 import WP64, IP32, BP8, W_ZERO, W_ONE, wkey, weq, wneg, wp, bp, wint
 from survival.scan import (
@@ -63,7 +66,9 @@ from survival.logrank_bodies import (
 from survival.km_device import km_fit_device, km_at_device
 from survival.run import (
     KmFitRequest, KmAtRequest, RUN_KM_FIT, RUN_KM_AT,
-    LogrankRequest, RUN_LOGRANK,
+    LogrankRequest, RUN_LOGRANK, LR_THERE_DUR, LR_THERE_EV, LR_THERE_WT, LR_THERE_DUR_B, LR_THERE_EV_B, LR_THERE_WT_B,
+    ScanRequest, RUN_SCAN, SCAN_WORDS, SCAN_NOT_FINITE, SCAN_NOT_BINARY, SCAN_NOT_POSITIVE, SCAN_CENSORED_AT,
+    MR_THERE_T, MR_THERE_E, MR_THERE_RISK, MR_THERE_TRAIN_T, MR_THERE_TRAIN_E,
     CoxFitRequest, CoxPredictRequest, MetricRequest, WordReader, RUN_COX_FIT, RUN_COX_PREDICT, RUN_PAIRS, RUN_AUC,
     RUN_BRIER, COX_OUT_LL_NULL, COX_OUT_CINDEX, COX_OUT_EVENTS, COX_OUT_TIMES, check_moments, naive_variance,
     unpack_triangle, publish_fit, fp, RUN_COX_FIT_MANY, COX_OUT_FAILED, COX_OUT_TV_CINDEX,
@@ -73,11 +78,10 @@ from survival.cox_tv_device import cox_tv_concordance_on
 #: Threads per block of every launch.
 comptime SURV_TPB = 256
 
-#: This binding's process DeviceContext slot (one per tier, as every binding names its own).
-comptime SURV_DEVCTX_SLOT = (
-    "MojolearnXSurvivalContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnXSurvivalContextFastV1"
-)
+#: The estimators' runs' process context: the core's (core/core_devctx_slot.mojo; lane w911 deleted the family's own slot,
+#: "MojolearnXSurvivalContext*V1"). They read no array lent on the device. The functions' runs, which do, are on
+#: core/science_ctx_slots.mojo SURVIVAL_FN_CTX_SLOT, the session's queue (core/session_queue.mojo; lane w928)
+comptime SURV_DEVCTX_SLOT = CORE_DEVCTX_SLOT
 
 comptime U32P = MutPointer[UInt32, MutAnyOrigin]
 
@@ -438,6 +442,15 @@ def surv_up_w(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DTyp
     return transfer_upload_ptr[DType.uint64](
         ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), n, max(n, 1),
     )
+
+
+def _in_w(ctx: DeviceContext, addr: Int, n: Int, there: Int) raises -> DeviceBuffer[DType.uint64]:
+    """An input of a request that a function may be lent on the device (`there` nonzero: lane w911; survival/run.mojo's
+    MR_THERE_* and LR_THERE_*): its words where they lie (core/device_lent.mojo's view; the caller's owner outlives the
+    run), else the one upload."""
+    if there != 0 and n > 0:
+        return device_view[DType.uint64](ctx, addr, n)
+    return surv_up_w(ctx, addr, n)
 
 
 def surv_up_i(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.int32]:
@@ -1708,13 +1721,14 @@ struct DeviceCurve(Movable):
 
 def metric_device(r: MetricRequest) raises:
     """RUN of a survival metric on the device (survival/run.mojo `metric_host`, step for step)."""
-    var ctx = process_ctx[SURV_DEVCTX_SLOT]()
+    comptime assert on_session_queue(SURVIVAL_FN_CTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
+    var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
     var n = r.n
-    var t = surv_up_w(ctx, r.t, n)
-    var e = surv_up_w(ctx, r.e, n)
+    var t = _in_w(ctx, r.t, n, r.there & MR_THERE_T)
+    var e = _in_w(ctx, r.e, n, r.there & MR_THERE_E)
     var tol = bitcast[DType.uint64](r.tol)
     if r.op == RUN_PAIRS:
-        var risk = surv_up_w(ctx, r.risk, n)
+        var risk = _in_w(ctx, r.risk, n, r.there & MR_THERE_RISK)
         var rneg = surv_new_w(ctx, n if r.negate else 1)
         var rp: WP64 = risk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         if r.negate:
@@ -1727,8 +1741,8 @@ def metric_device(r: MetricRequest) raises:
         var tp_: WP64 = t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var ep_: WP64 = e.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         if r.weighted:
-            var tt = surv_up_w(ctx, r.train_t, r.ntr)
-            var te = surv_up_w(ctx, r.train_e, r.ntr)
+            var tt = _in_w(ctx, r.train_t, r.ntr, r.there & MR_THERE_TRAIN_T)
+            var te = _in_w(ctx, r.train_e, r.ntr, r.there & MR_THERE_TRAIN_E)
             var g = DeviceCurve(ctx, tt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                                 te.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r.ntr, True)
             _dev_ipcw(ctx, g, tp_, ep_, n, True, r.tau, r.has_tau, wp_)
@@ -1742,15 +1756,15 @@ def metric_device(r: MetricRequest) raises:
         _ = t^
         _ = e^
         return
-    var tt = surv_up_w(ctx, r.train_t, r.ntr)
-    var te = surv_up_w(ctx, r.train_e, r.ntr)
+    var tt = _in_w(ctx, r.train_t, r.ntr, r.there & MR_THERE_TRAIN_T)
+    var te = _in_w(ctx, r.train_e, r.ntr, r.there & MR_THERE_TRAIN_E)
     var g = DeviceCurve(ctx, tt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                         te.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r.ntr, True)
     var nt = r.nt
     var times = surv_up_w(ctx, r.times, nt)
     if r.op == RUN_AUC:
         var cols = r.cols
-        var risk = surv_up_w(ctx, r.risk, n * cols)
+        var risk = _in_w(ctx, r.risk, n * cols, r.there & MR_THERE_RISK)
         var weights = surv_new_w(ctx, n)
         _dev_ipcw(ctx, g, t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                   e.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, False, 0.0, False,
@@ -1838,7 +1852,7 @@ def metric_device(r: MetricRequest) raises:
         _ = km^
         _ = surv^
     else:
-        var est = surv_up_w(ctx, r.risk, n * nt)
+        var est = _in_w(ctx, r.risk, n * nt, r.there & MR_THERE_RISK)
         var gtk = surv_new_w(ctx, nt)
         ctx.enqueue_function[k_g_at](
             g.times.unsafe_ptr(), g.values.unsafe_ptr(), Int32(g.count), times.unsafe_ptr(), gtk.unsafe_ptr(),
@@ -2052,16 +2066,145 @@ def _lr_filled(ctx: DeviceContext, count: Int, value: UInt64) raises -> DeviceBu
     return buf^
 
 
+def _joined_w(ctx: DeviceContext, a: Int, b: Int, na: Int, nb: Int, a_there: Int,
+              b_there: Int) raises -> DeviceBuffer[DType.uint64]:
+    """The two groups' words end to end on the device, a group whose address is 0 ones (survival/door_run.mojo
+    `surv_join`): one buffer, a copy per given group from the host or from where it lies on the device, one wait (the
+    caller's words are read before the return)."""
+    var joined = _lr_filled(ctx, na + nb, W_ONE) if a == 0 or b == 0 else surv_new_w(ctx, na + nb)
+    var first = joined.create_sub_buffer[DType.uint64](0, na)
+    var second = joined.create_sub_buffer[DType.uint64](na, nb)
+    if a != 0:
+        _part_w(ctx, first, a, na, a_there)
+    if b != 0:
+        _part_w(ctx, second, b, nb, b_there)
+    ctx.synchronize()
+    _ = first^
+    _ = second^
+    return joined^
+
+
+def _part_w(ctx: DeviceContext, mut part: DeviceBuffer[DType.uint64], addr: Int, count: Int, there: Int) raises:
+    """`count` words at `addr` into `part`, enqueued (the caller waits)."""
+    if there != 0:
+        var source = device_view[DType.uint64](ctx, addr, count)
+        ctx.enqueue_copy(dst_buf=part, src_buf=source)
+        _ = source^
+    else:
+        ctx.enqueue_copy(dst_buf=part, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr))
+
+
+def k_two_group_codes(dst: IP32, n: Int32, na: Int32):
+    var i = _tid()
+    if i < Int(n):
+        dst[i] = Int32(0) if i < Int(na) else Int32(1)
+
+
+def _two_group_codes(ctx: DeviceContext, n: Int, na: Int) raises -> DeviceBuffer[DType.int32]:
+    """logrank_test's group codes, A 0 and B 1 (survival/door_run.mojo `surv_group_codes`), written on the device."""
+    var codes = _new_i(ctx, n)
+    ctx.enqueue_function[k_two_group_codes](
+        codes.unsafe_ptr(), Int32(n), Int32(na), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+    )
+    return codes^
+
+
+# ================================================================ what the refusals read of lent words (lane w911)
+
+#: rows a thread of `k_scan_chunk` reads: long enough that the fold over the chunks is short
+comptime _SCAN_CHUNK = 1024
+
+
+def k_scan_chunk(x: WP64, events: WP64, has_events: Int32, at: UInt64, n: Int64, parts: WP64):
+    """One thread per chunk of _SCAN_CHUNK rows: its SCAN_* flags and the sort keys of its smallest and largest value
+    (`wkey`; a NaN is never compared: SCAN_NOT_FINITE says so)."""
+    var c = _tid()
+    var lo = c * _SCAN_CHUNK
+    if lo >= Int(n):
+        return
+    var flags = 0
+    var least = ~UInt64(0)
+    var most = UInt64(0)
+    for i in range(lo, min(lo + _SCAN_CHUNK, Int(n))):
+        var w = x[i]
+        if (w & UInt64(0x7FFFFFFFFFFFFFFF)) >= UInt64(0x7FF0000000000000):
+            flags |= SCAN_NOT_FINITE
+        if not weq(w, W_ZERO) and not weq(w, W_ONE):
+            flags |= SCAN_NOT_BINARY
+        var key = wkey(w)
+        if key <= wkey(W_ZERO):
+            flags |= SCAN_NOT_POSITIVE
+        if has_events != 0 and weq(w, at) and weq(events[i], W_ZERO):
+            flags |= SCAN_CENSORED_AT
+        least = min(least, key)
+        most = max(most, key)
+    parts[3 * c] = UInt64(flags)
+    parts[3 * c + 1] = least
+    parts[3 * c + 2] = most
+
+
+@always_inline
+def _unkey(key: UInt64) -> UInt64:
+    """The word of a `wkey` key (either zero's is +0)."""
+    if (key & UInt64(0x8000000000000000)) != 0:
+        return key & UInt64(0x7FFFFFFFFFFFFFFF)
+    return ~key
+
+
+def k_scan_fold(parts: WP64, chunks: Int32, dst: WP64):
+    """One thread: the chunks' flags together, the smallest and the largest value."""
+    if _tid() != 0:
+        return
+    var flags = UInt64(0)
+    var least = ~UInt64(0)
+    var most = UInt64(0)
+    for c in range(Int(chunks)):
+        flags |= parts[3 * c]
+        least = min(least, parts[3 * c + 1])
+        most = max(most, parts[3 * c + 2])
+    dst[0] = flags
+    dst[1] = _unkey(least)
+    dst[2] = _unkey(most)
+
+
+def scan_device(r: ScanRequest) raises:
+    """RUN_SCAN: two launches over the lent words where they lie, SCAN_WORDS words home."""
+    var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
+    var n = r.n
+    var chunks = (n + _SCAN_CHUNK - 1) // _SCAN_CHUNK
+    var x = device_view[DType.uint64](ctx, r.x, n)
+    var events = device_view[DType.uint64](ctx, r.events if r.events != 0 else r.x, n)
+    var parts = surv_new_w(ctx, 3 * chunks)
+    ctx.enqueue_function[k_scan_chunk](
+        x.unsafe_ptr(), events.unsafe_ptr(), Int32(1) if r.events != 0 else Int32(0), bitcast[DType.uint64](r.at),
+        Int64(n), parts.unsafe_ptr(), grid_dim=(_grid(chunks), 1, 1), block_dim=(SURV_TPB, 1, 1),
+    )
+    var answer = surv_new_w(ctx, SCAN_WORDS)
+    ctx.enqueue_function[k_scan_fold](
+        parts.unsafe_ptr(), Int32(chunks), answer.unsafe_ptr(), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+    )
+    surv_down_w(ctx, answer, SCAN_WORDS, r.out)
+    _ = x^
+    _ = events^
+    _ = parts^
+    _ = answer^
+
+
 def logrank_zv_device(r: LogrankRequest) raises:
     """RUN of a log-rank request on the device: one upload of the inputs, the steps of `logrank_zv_host` one unit per
     thread, one download of Z and V. Host work: the segment count (one word, it sizes the next buffers)."""
-    var ctx = process_ctx[SURV_DEVCTX_SLOT]()
+    var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
     var n = r.n
     var k = r.k
-    var dur = surv_up_w(ctx, r.dur, n)
-    var ev = surv_up_w(ctx, r.ev, n)
-    var wt = surv_up_w(ctx, r.wt, n)
-    var codes = surv_up_i(ctx, r.codes, n)
+    # one array per input, or the two groups' joined here (lane w911; `LogrankRequest.nb`: A's words, then B's)
+    var nb = r.nb
+    var dur = (_joined_w(ctx, r.dur, r.dur_b, n - nb, nb, r.there & LR_THERE_DUR, r.there & LR_THERE_DUR_B)
+               if nb > 0 else _in_w(ctx, r.dur, n, r.there & LR_THERE_DUR))
+    var ev = (_joined_w(ctx, r.ev, r.ev_b, n - nb, nb, r.there & LR_THERE_EV, r.there & LR_THERE_EV_B)
+              if nb > 0 else _in_w(ctx, r.ev, n, r.there & LR_THERE_EV))
+    var wt = (_joined_w(ctx, r.wt, r.wt_b, n - nb, nb, r.there & LR_THERE_WT, r.there & LR_THERE_WT_B)
+              if nb > 0 else _in_w(ctx, r.wt, n, r.there & LR_THERE_WT))
+    var codes = _two_group_codes(ctx, n, n - nb) if nb > 0 else surv_up_i(ctx, r.codes, n)
     var tb = surv_new_w(ctx, n)
     var eb = surv_new_w(ctx, n)
     ctx.enqueue_function[k_lr_prep](
@@ -2238,6 +2381,8 @@ def run_device(address: Int, count: Int) raises:
         metric_device(MetricRequest.read(op, reader))
     elif op == RUN_LOGRANK:
         logrank_zv_device(LogrankRequest.read(reader))
+    elif op == RUN_SCAN:
+        scan_device(ScanRequest.read(reader))
     elif op == RUN_KM_FIT:
         # lane gpu-owed (2026-12-02): Kaplan-Meier on the device (survival/km_device.mojo)
         km_fit_device(process_ctx[SURV_DEVCTX_SLOT](), KmFitRequest.read(reader))

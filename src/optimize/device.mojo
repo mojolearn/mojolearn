@@ -19,8 +19,12 @@ from std.math import ceildiv
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from std.memory import bitcast
+from core.cast_in import f64_to_f32_bits
+from core.device_lent import answer_words, device_view, publish_words
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.neural_context import process_ctx
+from core.session_queue import OPTIMIZE_CTX_SLOT  # lane w922: the slot whose root context is the session's
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
 from core.hostptr import f32_ptr
 from optimize.linalg_body import PF, PI
@@ -32,6 +36,7 @@ from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
 from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ, MIN_SLSQP  # lane nf-leftovers-2
 from optimize.words import MW_BOUNDED  # lane w641 (T1): the bounded problems' scratch and block
 from optimize.words import opt_range
+from optimize.words import LW_LEN, MW_LEN, OW_BOUND, QW_LEN, SW_LEN, WW_LEN, opt_lent_at  # lane w922: lent arrays
 from optimize.simplex_body import opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch, PW
 from core.d64_words import dw
 # lane w747: linprog's dual simplex and interior-point bodies (operations 7 and 8)
@@ -51,10 +56,6 @@ from optimize.words import (
 #: Threads per block: one problem per thread, each a long chain of small dense loops.
 comptime OPT_TPB = 64
 
-#: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo): a context per call exhausts Metal
-#: command queues.
-comptime OPT_CTX_SLOT = ("MojolearnOptimizeContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                         else "MojolearnOptimizeContextFastV1")
 comptime _OPT_POOL = ("MojolearnOptimizeTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL
                       else "MojolearnOptimizeTransferStagesFastV1")
 
@@ -170,7 +171,9 @@ def opt_milp_kernel(c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, i
 
 
 def _opt_ctx() raises -> DeviceContext:
-    return process_ctx[OPT_CTX_SLOT]()
+    """The family's ONE process-lifetime context (core/neural_context.mojo: a context per call exhausts Metal command
+    queues), which is the session's own (core/session_queue.mojo), so an array a session lends is read where it lies."""
+    return process_ctx[OPTIMIZE_CTX_SLOT]()
 
 
 @always_inline
@@ -183,11 +186,13 @@ def opt_input_count(stride: Int, per: Int, batch: Int) -> Int:
     return batch * per
 
 
-def _up(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
-    """`count` float32 words at `addr` (the caller's, alive for the call), or a one-word stand-in for an input with
-    no words (never read: its rows are zero)."""
+def _up(ctx: DeviceContext, addr: Int, count: Int, lent: Bool = False) raises -> DeviceBuffer[DType.float32]:
+    """`count` float32 words at `addr` (the caller's, alive for the call; `lent`: device words, read where they lie), or a
+    one-word stand-in for an input with no words (never read: its rows are zero)."""
     if count <= 0:
         return ctx.enqueue_create_buffer[DType.float32](1)
+    if lent:
+        return device_view[DType.float32](ctx, addr, count)
     return transfer_upload_ptr[DType.float32](ctx, f32_ptr(addr), count, count)
 
 
@@ -207,11 +212,55 @@ def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr
     transfer_download_f32_into[_OPT_POOL](ctx, buf, n, f32_ptr(addr))
 
 
-def _up64(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
-    """`count` binary64 words at `addr` (the caller's float64 array, alive for the call, read as its words), or a
-    one-word stand-in for an input with no words (never read)."""
+def _land(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: Int, there: Bool) raises:
+    """An answer's end: its download, or (`there`: `buf` is the answer's own device words) the publishing pass, which the
+    info rows' download after it waits for."""
+    if there:
+        publish_words(ctx, addr, n, MEMBER_F32)
+        return
+    _download(ctx, buf, n, addr)
+
+
+def _up_bound(ctx: DeviceContext, addr: Int, count: Int, lent: Bool, p: List[Int], base: Int) raises -> DeviceBuffer[DType.float32]:
+    """`_up` of a program's plan (or of a float block that holds one) whose args may lie on the device (words.mojo OW_BOUND):
+    those words are copied into their places there, device to device, and the host's at those places never go up (lane
+    w922a). Queued; the caller holds the host's words to the operation's wait. One length test for a call lent nothing."""
+    if len(p) <= base or (p[base + OW_BOUND + 2] < 1 and p[base + OW_BOUND + 5] < 1):
+        return _up(ctx, addr, count, lent)
+    var plan = ctx.enqueue_create_buffer[DType.float32](count)
+    var at = 0
+    for k in range(2):  # small-loop(args_0 and args_1, in the order of their places)
+        var first = p[base + OW_BOUND + 3 * k]
+        var words = p[base + OW_BOUND + 3 * k + 2]
+        if words < 1:
+            continue
+        _up_part(ctx, plan, addr, at, first - at)
+        var part = plan.create_sub_buffer[DType.float32](first, words)
+        var source = device_view[DType.float32](ctx, p[base + OW_BOUND + 3 * k + 1], words)
+        ctx.enqueue_copy(dst_buf=part, src_buf=source)
+        _ = part^  # views: the plan's buffer and the lender's words outlive the wait
+        _ = source^
+        at = first + words
+    _up_part(ctx, plan, addr, at, count - at)
+    return plan^
+
+
+def _up_part(ctx: DeviceContext, plan: DeviceBuffer[DType.float32], addr: Int, at: Int, count: Int) raises:
+    """Words at .. at + count - 1 of the host's at `addr`, to the same places of `plan`; queued."""
+    if count < 1:
+        return
+    var part = plan.create_sub_buffer[DType.float32](at, count)
+    ctx.enqueue_copy(dst_buf=part, src_ptr=f32_ptr(addr + 4 * at))
+    _ = part^
+
+
+def _up64(ctx: DeviceContext, addr: Int, count: Int, lent: Bool = False) raises -> DeviceBuffer[DType.uint64]:
+    """`count` binary64 words at `addr` (the caller's float64 array, alive for the call, read as its words; `lent`: device
+    words, read where they lie), or a one-word stand-in for an input with no words (never read)."""
     if count <= 0:
         return ctx.enqueue_create_buffer[DType.uint64](1)
+    if lent:
+        return device_view[DType.uint64](ctx, addr, count)
     return transfer_upload_ptr[DType.uint64](ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr),
                                             count, count)
 
@@ -234,7 +283,8 @@ def _down64(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], n: Int, addr: I
 
 
 def opt_words32(p: List[Int]) -> List[Int32]:
-    """The plan words as the Int32 words the bodies read (the door bounds every word below 2^31)."""
+    """The plan words as the Int32 words the bodies read (the door bounds every word below 2^31; the lent words behind them,
+    words.mojo OW_LENT, hold addresses, cut here and never read by a body)."""
     var y_out = List[Int32](capacity=len(p))
     for i in range(len(p)):  # small-loop(the operation's plan words)
         y_out.append(Int32(p[i]))
@@ -249,6 +299,71 @@ def opt_floats32(f: List[Float64]) -> List[Float32]:
     return y_out^
 
 
+# ---------------------------------------------------------------------------------------------------- lent arrays
+
+
+def opt_order_kernel(lo: PF, hi: PF, sl: Int64, su: Int64, rows: Int64, words: Int64, flag: PI):
+    """Thread t: 1 into `flag` where the lower side of row t % rows of problem t // rows is not at most its upper side (a NaN
+    on either). Only 1 is ever stored, so the threads' order does not matter."""
+    var t = _gid()
+    if t >= Int(words):
+        return
+    var problem = t // Int(rows)
+    var i = t - problem * Int(rows)
+    if not (lo[problem * Int(sl) + i] <= hi[problem * Int(su) + i]):
+        flag[0] = Int32(1)
+
+
+def opt_bounds_disordered(lo: Int, lo_lent: Bool, hi: Int, hi_lent: Bool, sl: Int, su: Int, batch: Int, m: Int) raises -> Bool:
+    """Whether some row of solve_qp's l is above its u, where one of the two lies on the device (the host's scan is
+    optimize/optimize_fn_entry.mojo `_check_bounds`): one launch, one word read back. Rows both of whose sides every problem
+    shares are one problem's. Once per such call."""
+    var ctx = _opt_ctx()
+    var words = m if sl == 0 and su == 0 else batch * m
+    var dl = _up(ctx, lo, opt_input_count(sl, m, batch), lo_lent)
+    var du = _up(ctx, hi, opt_input_count(su, m, batch), hi_lent)
+    var flag = ctx.enqueue_create_buffer[DType.int32](1)
+    ctx.enqueue_memset(flag, Int32(0))
+    ctx.enqueue_function[opt_order_kernel](dl.unsafe_ptr(), du.unsafe_ptr(), Int64(sl), Int64(su), Int64(m), Int64(words),
+                                           flag.unsafe_ptr(), grid_dim=(_grid(words), 1, 1), block_dim=(OPT_TPB, 1, 1))
+    var home = List[Int32](length=1, fill=Int32(0))
+    ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=flag)
+    ctx.synchronize()
+    _ = dl^
+    _ = du^
+    _ = flag^
+    return home[0] != 0
+
+
+def opt_narrow_kernel(src: PW, dst: PF, count: Int64):
+    """Thread t: number t of a float64 array rounded to float32, to nearest even, as the host's cast does."""
+    var t = _gid()
+    if t < Int(count):
+        dst[t] = bitcast[DType.float32](f64_to_f32_bits(src[t]))
+
+
+def opt_narrowed(address: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    """The `count` float64 numbers lent at device `address` as float32 words on the device (linprog's 'pdlp' reads those):
+    one launch, enqueued; the lender's words outlive the call's wait."""
+    var ctx = _opt_ctx()
+    var made = ctx.enqueue_create_buffer[DType.float32](max(count, 1))
+    if count > 0:
+        var source = device_view[DType.uint64](ctx, address, count)
+        ctx.enqueue_function[opt_narrow_kernel](source.unsafe_ptr(), made.unsafe_ptr(), Int64(count),
+                                                grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        _ = source^
+    return made^
+
+
+def opt_place(address: Int, src: Int, count: Int) raises:
+    """`count` float32 words of the host's at `src` into the device words at `address` (a matrix that stays, which a solve
+    starts from), queued before the operation; the caller holds `src` to that operation's wait."""
+    var ctx = _opt_ctx()
+    var there = device_view[DType.float32](ctx, address, count)
+    ctx.enqueue_copy(dst_buf=there, src_ptr=f32_ptr(src))
+    _ = there^
+
+
 # ---------------------------------------------------------------------------------------------------- operations
 
 
@@ -258,13 +373,15 @@ def optimize_qp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var m = p[QW_M]
     var batch = p[QW_BATCH]
     var ctx = _opt_ctx()
-    var dP = _up(ctx, a[0], opt_input_count(p[QW_SP], n * n, batch))
-    var dq = _up(ctx, a[1], opt_input_count(p[QW_SQ], n, batch))
-    var dA = _up(ctx, a[2], opt_input_count(p[QW_SA], m * n, batch))
-    var dl = _up(ctx, a[3], opt_input_count(p[QW_SL], m, batch))
-    var du = _up(ctx, a[4], opt_input_count(p[QW_SU], m, batch))
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(batch * n, 1))
-    var dy = ctx.enqueue_create_buffer[DType.float32](max(batch * m, 1))
+    var dP = _up(ctx, a[0], opt_input_count(p[QW_SP], n * n, batch), opt_lent_at(p, QW_LEN, 0))
+    var dq = _up(ctx, a[1], opt_input_count(p[QW_SQ], n, batch), opt_lent_at(p, QW_LEN, 1))
+    var dA = _up(ctx, a[2], opt_input_count(p[QW_SA], m * n, batch), opt_lent_at(p, QW_LEN, 2))
+    var dl = _up(ctx, a[3], opt_input_count(p[QW_SL], m, batch), opt_lent_at(p, QW_LEN, 3))
+    var du = _up(ctx, a[4], opt_input_count(p[QW_SU], m, batch), opt_lent_at(p, QW_LEN, 4))
+    var x_stays = opt_lent_at(p, QW_LEN, 5)
+    var y_stays = opt_lent_at(p, QW_LEN, 6)
+    var dx = answer_words[DType.float32](ctx, a[5], batch * n, x_stays)
+    var dy = answer_words[DType.float32](ctx, a[6], batch * m, y_stays)
     var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * QI_LEN)
     var words = opt_words32(p)
     var floats = opt_floats32(f)
@@ -282,9 +399,9 @@ def optimize_qp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
         first += count
     ctx.synchronize()
-    _download(ctx, dx, batch * n, a[5])
+    _land(ctx, dx, batch * n, a[5], x_stays)
     if m > 0:
-        _download(ctx, dy, batch * m, a[6])
+        _land(ctx, dy, batch * m, a[6], y_stays)
     _download(ctx, dinfo, batch * QI_LEN, a[7])
     # the buffers the queued launches read stay alive past the last download (AGENTS.md part 6); dy is named here too,
     # since with m == 0 its last use is the launch
@@ -309,15 +426,17 @@ def optimize_pdlp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var m = mub + meq
     var batch = p[LW_BATCH]
     var ctx = _opt_ctx()
-    var dc = _up(ctx, a[0], opt_input_count(p[LW_SC], n, batch))
-    var daub = _up(ctx, a[1], opt_input_count(p[LW_SAUB], mub * n, batch))
-    var dbub = _up(ctx, a[2], opt_input_count(p[LW_SBUB], mub, batch))
-    var daeq = _up(ctx, a[3], opt_input_count(p[LW_SAEQ], meq * n, batch))
-    var dbeq = _up(ctx, a[4], opt_input_count(p[LW_SBEQ], meq, batch))
+    var dc = _up(ctx, a[0], opt_input_count(p[LW_SC], n, batch), opt_lent_at(p, LW_LEN, 0))
+    var daub = _up(ctx, a[1], opt_input_count(p[LW_SAUB], mub * n, batch), opt_lent_at(p, LW_LEN, 1))
+    var dbub = _up(ctx, a[2], opt_input_count(p[LW_SBUB], mub, batch), opt_lent_at(p, LW_LEN, 2))
+    var daeq = _up(ctx, a[3], opt_input_count(p[LW_SAEQ], meq * n, batch), opt_lent_at(p, LW_LEN, 3))
+    var dbeq = _up(ctx, a[4], opt_input_count(p[LW_SBEQ], meq, batch), opt_lent_at(p, LW_LEN, 4))
     var dlb = _up(ctx, a[5], opt_input_count(p[LW_SL], n, batch))
     var dub = _up(ctx, a[6], opt_input_count(p[LW_SU], n, batch))
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(batch * n, 1))
-    var dd = ctx.enqueue_create_buffer[DType.float32](max(2 * batch * m, 1))
+    var x_stays = opt_lent_at(p, LW_LEN, 7)
+    var rows_stay = opt_lent_at(p, LW_LEN, 8)
+    var dx = answer_words[DType.float32](ctx, a[7], batch * n, x_stays)
+    var dd = answer_words[DType.float32](ctx, a[8], 2 * batch * m, rows_stay)
     var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * LI_LEN)
     var words = opt_words32(p)
     var floats = opt_floats32(f)
@@ -336,8 +455,8 @@ def optimize_pdlp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
         first += count
     ctx.synchronize()
-    _download(ctx, dx, batch * n, a[7])
-    if m > 0:
+    _land(ctx, dx, batch * n, a[7], x_stays)
+    if m > 0 and not rows_stay:  # (rows that stay are words the entry packs into its fields and publishes there)
         _download(ctx, dd, 2 * batch * m, a[8])
     _download(ctx, dinfo, batch * LI_LEN, a[9])
     _ = dd^  # with m == 0 its last use is the launch: named past the drain
@@ -366,17 +485,20 @@ def optimize_lp64_device(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
     var m = mub + meq
     var batch = p[SW_BATCH]
     var ctx = _opt_ctx()
-    var dc = _up64(ctx, a[0], opt_input_count(p[SW_SC], n, batch))
-    var daub = _up64(ctx, a[1], opt_input_count(p[SW_SAUB], mub * n, batch))
-    var dbub = _up64(ctx, a[2], opt_input_count(p[SW_SBUB], mub, batch))
-    var daeq = _up64(ctx, a[3], opt_input_count(p[SW_SAEQ], meq * n, batch))
-    var dbeq = _up64(ctx, a[4], opt_input_count(p[SW_SBEQ], meq, batch))
+    var base = WW_LEN if op == OPT_OP_MILP else SW_LEN
+    var dc = _up64(ctx, a[0], opt_input_count(p[SW_SC], n, batch), opt_lent_at(p, base, 0))
+    var daub = _up64(ctx, a[1], opt_input_count(p[SW_SAUB], mub * n, batch), opt_lent_at(p, base, 1))
+    var dbub = _up64(ctx, a[2], opt_input_count(p[SW_SBUB], mub, batch), opt_lent_at(p, base, 2))
+    var daeq = _up64(ctx, a[3], opt_input_count(p[SW_SAEQ], meq * n, batch), opt_lent_at(p, base, 3))
+    var dbeq = _up64(ctx, a[4], opt_input_count(p[SW_SBEQ], meq, batch), opt_lent_at(p, base, 4))
     var dlb = _up64(ctx, a[5], opt_input_count(p[SW_SL], n, batch))
     var dub = _up64(ctx, a[6], opt_input_count(p[SW_SU], n, batch))
-    var dx = ctx.enqueue_create_buffer[DType.uint64](max(batch * n, 1))
+    var x_stays = opt_lent_at(p, base, 7)
+    var rows_stay = opt_lent_at(p, base, 8)
+    var dx = answer_words[DType.uint64](ctx, a[7], batch * n, x_stays)
     # lane w641 (T1): the row blocks (2 m a problem), then the bounds' blocks (4 n a problem: lower / upper residual
     # and marginals, optimize/simplex_body.mojo)
-    var dd = ctx.enqueue_create_buffer[DType.uint64](max(2 * batch * m + 4 * batch * n, 1))
+    var dd = answer_words[DType.uint64](ctx, a[8], 2 * batch * m + 4 * batch * n, rows_stay)
     var dinfo = ctx.enqueue_create_buffer[DType.uint64](batch * LI_LEN)
     var words = opt_words32(p)
     var tolw = List[UInt64](capacity=len(f))
@@ -437,8 +559,12 @@ def optimize_lp64_device(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
                 grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
         first += count
     ctx.synchronize()
-    _down64(ctx, dx, batch * n, a[7])
-    _down64(ctx, dd, 2 * batch * m + 4 * batch * n, a[8])  # lane w641: the bounds' blocks too (n >= 1)
+    if x_stays:
+        publish_words(ctx, a[7], batch * n, MEMBER_F64)
+    else:
+        _down64(ctx, dx, batch * n, a[7])
+    if not rows_stay:  # (rows that stay are words the entry packs into its fields and publishes there)
+        _down64(ctx, dd, 2 * batch * m + 4 * batch * n, a[8])  # lane w641: the bounds' blocks too (n >= 1)
     _down64(ctx, dinfo, batch * LI_LEN, a[9])
     _ = dd^  # with m == 0 its last use is the launch: named past the drain
     _ = dc^
@@ -463,12 +589,16 @@ def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var m = p[MW_M]
     var batch = p[MW_BATCH]
     var ctx = _opt_ctx()
-    var dx0 = _up(ctx, a[0], opt_input_count(p[MW_SX0], n, batch))
+    var dx0 = _up(ctx, a[0], opt_input_count(p[MW_SX0], n, batch), opt_lent_at(p, MW_LEN, 0))
     # lane nf-usermodels: a user objective's A is its plan (words read from the host plan), its b is not read
-    var dA = _up(ctx, a[1], opt_input_count(p[MW_SA], user_data_words(p, a[1], opt_min_data_words(p)), batch))
-    var db = _up(ctx, a[2], opt_input_count(p[MW_SB], user_rhs_words(p, opt_min_rhs_words(p)), batch))
-    var dx = ctx.enqueue_create_buffer[DType.float32](batch * n)
-    var dj = ctx.enqueue_create_buffer[DType.float32](batch * n)
+    var dA = _up_bound(ctx, a[1], opt_input_count(p[MW_SA], user_data_words(p, a[1], opt_min_data_words(p)), batch),
+                       opt_lent_at(p, MW_LEN, 1), p, MW_LEN)
+    var db = _up(ctx, a[2], opt_input_count(p[MW_SB], user_rhs_words(p, opt_min_rhs_words(p)), batch),
+                 opt_lent_at(p, MW_LEN, 2))
+    var x_stays = opt_lent_at(p, MW_LEN, 3)
+    var g_stays = opt_lent_at(p, MW_LEN, 4)
+    var dx = answer_words[DType.float32](ctx, a[3], batch * n, x_stays)
+    var dj = answer_words[DType.float32](ctx, a[4], batch * n, g_stays)
     var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * MI_LEN)
     var words = opt_words32(p)
     var floats = opt_floats32(f)
@@ -491,8 +621,8 @@ def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
         first += count
     ctx.synchronize()
-    _download(ctx, dx, batch * n, a[3])
-    _download(ctx, dj, batch * n, a[4])
+    _land(ctx, dx, batch * n, a[3], x_stays)
+    _land(ctx, dj, batch * n, a[4], g_stays)
     _download(ctx, dinfo, batch * MI_LEN, a[5])
     _ = dx0^
     _ = dA^

@@ -20,6 +20,7 @@ ONE UPLOAD OF THE SIGNALS, THE STAGES IN STREAM ORDER, ONE DOWNLOAD OF EACH RESU
 No module state beyond the signal binding's context."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.device_lent import device_view, device_words_copy
 from core.hostptr import f32_ptr
 from core.soft_f64 import sf64_to_f32
 from core.d64_words import dw, dv, dadd, dsqrt64  # dsqrt64: the owned float64 sqrt (lane mathlint)
@@ -196,24 +197,34 @@ def mt_d_kernel(ws: SigPtr, per: Int32, dk: SigPtr, words: Int32, kk: Int32, nf:
 
 
 def _give(ctx: DeviceContext, var buf: DeviceBuffer[DType.float32], n: Int, dst_addr: Int, on_device: Bool,
-          mut kept: List[DeviceBuffer[DType.float32]]) raises:
+          mut kept: List[DeviceBuffer[DType.float32]], stays: Bool = False) raises:
     """A result: down into the caller's words (`_down`), or kept on the device for the caller's next launches (the
     CSD / jackknife kernels read the spectra where they are: no round trip through the host)."""
     if on_device:
         kept.append(buf^)
     else:
-        _down(ctx, buf, n, dst_addr)
+        _down(ctx, buf, n, dst_addr, stays)
         _ = buf^
 
 
-def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, dst_addr: Int) raises:
+def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, dst_addr: Int, stays: Bool = False) raises:
     """`n` words down into the caller's words at `dst_addr` (waits inside); nothing for an empty output (no kept
     frequency), whose address may be NULL (AUDIT FIX, audit-new-signal: the address was turned into a pointer by
-    f32_ptr, which refuses NULL, before the count was read)."""
-    if n > 0:
+    f32_ptr, which refuses NULL, before the count was read). `stays` (lane w910): `dst_addr` is the answer's own device
+    memory, one device copy and the publishing pass."""
+    if n > 0 and stays:
+        device_words_copy(ctx, dst_addr, Int(buf.unsafe_ptr()), n)
+    elif n > 0:
         transfer_download_f32_into[_POOL](ctx, buf, n, f32_ptr(dst_addr))
     else:
         ctx.synchronize()
+
+
+def _signals(ctx: DeviceContext, address: Int, n: Int, lies: Bool) raises -> DeviceBuffer[DType.float32]:
+    """The n signal words on the device: the lent words themselves (read, never written), or the one upload."""
+    if lies:
+        return device_view[DType.float32](ctx, address, n)
+    return transfer_upload_ptr[DType.float32](ctx, f32_ptr(address), n, n)
 
 
 def _up32(ctx: DeviceContext, values: List[Float32]) raises -> DeviceBuffer[DType.float32]:
@@ -246,7 +257,7 @@ def mt_run_device_kept(ctx: DeviceContext, mut req: MtRequest, on_device: Bool,
     # the K ratios down once (module note): the low_bias choice decides the taper count
     var rat_host = List[UInt64](length=max(K, 1), fill=0)
     ctx.enqueue_copy(dst_ptr=rat_host.unsafe_ptr(), src_buf=rat)
-    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(req.x), S * T, S * T)
+    var x = _signals(ctx, req.x, S * T, req.there & 1 != 0)
     ctx.synchronize()
     var ratios = List[Float64]()
     for k in range(K):  # small-loop(the tapers)
@@ -300,7 +311,7 @@ def mt_run_device_kept(ctx: DeviceContext, mut req: MtRequest, on_device: Bool,
         ctx.enqueue_function[mt_complex_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), Int32(pairs), Int32(nf),
                                                 Int32(kk), Int32(req.f_lo), Int32(keep), Int32(NF),
                                                 Float32(1.0 / dsqrt64(2.0)), sd, grid_dim=_grid(pairs), block_dim=_TPB)
-        _give(ctx, y^, 2 * pairs, req.y, on_device, results)
+        _give(ctx, y^, 2 * pairs, req.y, on_device, results, req.there & 2 != 0)
         if req.psd != 0:
             var pouts = S * nf
             var py = ctx.enqueue_create_buffer[DType.float32](max(pouts, 1))
@@ -319,8 +330,8 @@ def mt_run_device_kept(ctx: DeviceContext, mut req: MtRequest, on_device: Bool,
         ctx.enqueue_function[mt_ftest_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), amp.unsafe_ptr(), Int32(outs),
                                               Int32(nf), Int32(req.f_lo), Int32(kk), Int32(keep), u0.unsafe_ptr(),
                                               grid_dim=_grid(outs), block_dim=_TPB)
-        _give(ctx, y^, outs, req.y, on_device, results)
-        _down(ctx, amp, 2 * outs, req.amp)
+        _give(ctx, y^, outs, req.y, on_device, results, req.there & 2 != 0)
+        _down(ctx, amp, 2 * outs, req.amp, req.there & 4 != 0)
         _ = u0^
         _ = amp^
     elif req.adaptive and (not complex_out or req.dk != 0):
@@ -346,7 +357,7 @@ def mt_run_device_kept(ctx: DeviceContext, mut req: MtRequest, on_device: Bool,
             ctx.synchronize()
             _ = y^  # the kernel's scratch estimate, named past the wait
         else:
-            _give(ctx, y^, S * nf, req.y, on_device, results)
+            _give(ctx, y^, S * nf, req.y, on_device, results, req.there & 2 != 0)
         ctx.synchronize()
         for s in range(S):  # the signals' warning flags (one pass, after the wait)
             if fl[s] != 0:
@@ -360,7 +371,7 @@ def mt_run_device_kept(ctx: DeviceContext, mut req: MtRequest, on_device: Bool,
         ctx.enqueue_function[mt_power_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), Int32(outs), Int32(nf),
                                               Int32(req.f_lo), Int32(kk), Int32(keep), Int32(NF), lam.unsafe_ptr(),
                                               two_over, sd, grid_dim=_grid(outs), block_dim=_TPB)
-        _give(ctx, y^, outs, req.y, on_device, results)
+        _give(ctx, y^, outs, req.y, on_device, results, req.there & 2 != 0)
     # every buffer below was read by launches the downloads' waits drained. With `on_device` no download waited on
     # the power / complex / F-test paths (care-signal: the stages' buffers, and the host words lam32 / rt32 / kept32
     # the uploads read, were released with their launches still queued): one wait per call, never per stage

@@ -12,7 +12,7 @@
       "dims": {"n": {"int": 1}, "k": {"int": 2}},
       "entry_result": true,
       "arrays": [
-        {"name": "knn", "role": "neighbors", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[n,k]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: shared_neighbors_graph: knn must be an (n, k) array of integer neighbor indices or a sparse kNN graph, got an array of kind 'f'", "positions": true, "doc": "Row i lists the k neighbors of node i (int32 / int64, as positions in the caller's index base: kneighbors' indices as they come back), or a CSR kNN graph whose stored columns in row i are node i's neighbors (data may be NULL; the sparse matrix's own indices as the language keeps them)."}
+        {"name": "knn", "role": "neighbors", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[n,k]", "pack": {"address": 0}, "device_read": ["I32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: shared_neighbors_graph: knn must be an (n, k) array of integer neighbor indices or a sparse kNN graph, got an array of kind 'f'", "positions": true, "doc": "Row i lists the k neighbors of node i (int32 / int64, as positions in the caller's index base: kneighbors' indices as they come back), or a CSR kNN graph whose stored columns in row i are node i's neighbors (data may be NULL; the sparse matrix's own indices as the language keeps them)."}
       ],
       "params": [
         {"name": "prune_snn", "type": "number", "default": 0.06666666666666667, "default_python": "1 / 15", "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float|int|bool|str", "doc": "Smallest Jaccard index kept, in [0, 1] (Seurat's prune.SNN); float() of the value."},
@@ -34,8 +34,8 @@
       "fixed": [{"int": 6, "value": 0}],
       "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Packed fingerprints: integer words of any width (uint8 rows from numpy.packbits, uint16, uint32 or uint64 words, the signed ones; their bytes are the packed bits) or boolean rows with one column per bit; a float array is refused."},
-        {"name": "Y", "role": "y", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "A second set with the same bytes per row; absent: X with itself."}
+        {"name": "X", "role": "x", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "device_read": ["I32", "I64"], "doc": "Packed fingerprints: integer words of any width (uint8 rows from numpy.packbits, uint16, uint32 or uint64 words, the signed ones; their bytes are the packed bits) or boolean rows with one column per bit; a float array is refused."},
+        {"name": "Y", "role": "y", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "device_read": ["I32", "I64"], "doc": "A second set with the same bytes per row; absent: X with itself."}
       ],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
@@ -56,8 +56,8 @@
       "fixed": [{"int": 6, "value": 1}],
       "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Non-negative counts, read as float32 (an integer array converted once)."},
-        {"name": "Y", "role": "y", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "A second set with the same features; absent: X with itself."}
+        {"name": "X", "role": "x", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "device_read": ["F32"], "doc": "Non-negative counts, read as float32 (an integer array converted once)."},
+        {"name": "Y", "role": "y", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "device_read": ["F32"], "doc": "A second set with the same features; absent: X with itself."}
       ],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
@@ -77,8 +77,8 @@
       "dims": {"n": {"int": 2}, "w": {"int": 3}, "m": {"int": 4}, "v": {"int": 5}},
       "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Packed bit fingerprints (metric 'tanimoto') or non-negative counts (metric 'minmax')."},
-        {"name": "Y", "role": "y", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "A second set in the same form; absent: X with itself."}
+        {"name": "X", "role": "x", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "device_read": ["F32"], "doc": "Packed bit fingerprints (metric 'tanimoto') or non-negative counts (metric 'minmax')."},
+        {"name": "Y", "role": "y", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "device_read": ["F32"], "doc": "A second set in the same form; absent: X with itself."}
       ],
       "params": [
         {"name": "metric", "type": "enum", "default": "tanimoto", "pack": {"int": 6}, "fold": "lower", "spellings": {"tanimoto": 0, "jaccard": 0, "minmax": 1}, "enum_text": "ValueError: fingerprint_distances: metric must be one of 'tanimoto', 'minmax', got '{str}'", "kind_texts": ["TypeError: fingerprint_distances: metric must be a string, got {type}", "TypeError: fingerprint_distances: metric must be a string, got {type}", "TypeError: fingerprint_distances: metric must be a string, got {type}", "", "TypeError: fingerprint_distances: metric must be a string, got {type}"], "stage": "construct", "value": "str", "doc": "'tanimoto' (or its name 'jaccard') or 'minmax', case-insensitive."},
@@ -98,9 +98,10 @@
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 5, "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 2}, "w": {"int": 3}, "m": {"int": 4}, "v": {"int": 5}, "k": null},
       "dim_params": {"k": {"int": 7}},
+      "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Query fingerprints: packed bits for 'tanimoto', counts for 'minmax'."},
-        {"name": "Y", "role": "y", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "The fingerprints searched; absent: X itself, each row left out of its own list."}
+        {"name": "X", "role": "x", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "device_read": ["F32"], "doc": "Query fingerprints: packed bits for 'tanimoto', counts for 'minmax'."},
+        {"name": "Y", "role": "y", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "device_read": ["F32"], "doc": "The fingerprints searched; absent: X itself, each row left out of its own list."}
       ],
       "params": [
         {"name": "metric", "type": "enum", "default": "tanimoto", "pack": {"int": 6}, "fold": "lower", "spellings": {"tanimoto": 0, "jaccard": 0, "minmax": 1}, "enum_text": "ValueError: fingerprint_kneighbors: metric must be one of 'tanimoto', 'minmax', got '{str}'", "kind_texts": ["TypeError: fingerprint_kneighbors: metric must be a string, got {type}", "TypeError: fingerprint_kneighbors: metric must be a string, got {type}", "TypeError: fingerprint_kneighbors: metric must be a string, got {type}", "", "TypeError: fingerprint_kneighbors: metric must be a string, got {type}"], "stage": "construct", "value": "str", "doc": "'tanimoto' (or 'jaccard') or 'minmax', case-insensitive."},
@@ -124,8 +125,8 @@
       "dims": {"n": {"int": 2}, "w": {"int": 3}, "m": {"int": 4}, "v": {"int": 5}},
       "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Query fingerprints: packed bits for 'tanimoto', counts for 'minmax'."},
-        {"name": "Y", "role": "y", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "The fingerprints searched; absent: X itself, each row left out of its own row."}
+        {"name": "X", "role": "x", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "device_read": ["F32"], "doc": "Query fingerprints: packed bits for 'tanimoto', counts for 'minmax'."},
+        {"name": "Y", "role": "y", "dtypes": ["U8", "I8", "I16", "U16", "I32", "U32", "I64", "U64", "BOOL", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "device_read": ["F32"], "doc": "The fingerprints searched; absent: X itself, each row left out of its own row."}
       ],
       "params": [
         {"name": "radius", "type": "number", "default": 0.3, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float|int|bool|str", "doc": "Largest distance kept (float() of the value); negative or NaN refused."},
@@ -148,7 +149,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 5}}],
       "arrays": [
-        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: Input coords contains NaN or infinity (spatial_neighbors).", "doc": "Point coordinates (n, 2) or (n, 3), read as float32; must be finite."}
+        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "device_read": ["F32"], "dtype_pack": {"int": 0}, "pack": {"address": 0}, "finite_text": "ValueError: Input coords contains NaN or infinity (spatial_neighbors).", "doc": "Point coordinates (n, 2) or (n, 3), read as float32; must be finite."}
       ],
       "params": [
         {"name": "coord_type", "type": "union", "default": null, "pack": {"int": 3}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"generic": 0, "grid": 1}, "enum_text": "ValueError: spatial_neighbors: coord_type must be None, 'generic' or 'grid', got '{str}'"}], "kind_texts": ["TypeError: spatial_neighbors: coord_type must be None, 'generic' or 'grid'", "TypeError: spatial_neighbors: coord_type must be None, 'generic' or 'grid'", "TypeError: spatial_neighbors: coord_type must be None, 'generic' or 'grid'", "", ""], "stage": "construct", "value": "str|None", "doc": "None or 'generic' (an array carries no spatial image entry), or 'grid' for spot arrays."},
@@ -178,7 +179,7 @@
       "dims": {"n": {"int": 2}, "f": {"int": 3}, "c": {"int": 4}, "c2": {"int": 5}, "g": {"int": 6}},
       "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,f]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "doc": "Feature values (cells x features), read as float32; a CSR X is made dense once."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,f]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "doc": "Feature values (cells x features), read as float32; a CSR X is made dense once."},
         {"name": "connectivities", "role": "graph", "dtypes": ["F32"], "cast": "F32", "shape": "[c,c2]", "pack": {"address": 1}, "dtype_pack": {"int": 1}, "sparse": {"rule": "kernel"}, "doc": "The cell graph: a CSR descriptor (rows sorted, no repeats; data NULL: every weight 1) or a dense square matrix."},
         {"name": "genes", "role": "columns", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[g]", "optional": true, "pack": {"address": 2}, "positions": true, "doc": "Columns of X to test, as positions in the caller's index base; absent: every column."}
       ],
@@ -229,7 +230,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 13}}],
       "arrays": [
-        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: Input coords contains NaN or infinity (ripley).", "doc": "Cell coordinates (n, 2), read as float32; must be finite."},
+        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "device_read": ["F32"], "dtype_pack": {"int": 14}, "pack": {"address": 0}, "finite_text": "ValueError: Input coords contains NaN or infinity (ripley).", "doc": "Cell coordinates (n, 2), read as float32; must be finite."},
         {"name": "clusters", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 0}, "shape": "[nl] or [nl,t]", "pack": {"address": 1}, "doc": "The cluster label of every cell: numbers (any of the four dtypes) or TEXT labels (values, bytes)."},
         {"name": "support", "role": "radii", "dtypes": ["F32"], "cast": "F32", "shape": "[s]", "optional": true, "pack": {"address": 2}, "doc": "The radii, non-negative and non-decreasing; replaces max_dist and n_steps."}
       ],
@@ -303,7 +304,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 4}}],
       "arrays": [
-        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: Input coords contains NaN or infinity (co_occurrence).", "doc": "Cell coordinates (n, 2), read as float32; must be finite."},
+        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "device_read": ["F32"], "dtype_pack": {"int": 8}, "pack": {"address": 0}, "finite_text": "ValueError: Input coords contains NaN or infinity (co_occurrence).", "doc": "Cell coordinates (n, 2), read as float32; must be finite."},
         {"name": "clusters", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 0}, "shape": "[nl] or [nl,t]", "pack": {"address": 1}, "doc": "The cluster label of every cell: numbers or TEXT labels (values, bytes)."}
       ],
       "params": [

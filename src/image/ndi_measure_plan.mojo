@@ -9,11 +9,12 @@ from optimize.program_request import ProgramRequest
 
 @fieldwise_init
 struct NdiLent(Copyable, Movable):
-    """An array the caller lends: the address of its `count` float64 words, and for one that is broadcast to the common
-    shape the words of `measure_spread` (else none: it has that shape)."""
+    """An array the caller lends: the address of its `count` float64 words (`there`: in device memory, lane w912), and for
+    one that is broadcast to the common shape the words of `measure_spread` (else none: it has that shape)."""
     var address: Int
     var count: Int
     var spread: List[Int32]
+    var there: Bool
 
 
 @fieldwise_init
@@ -47,7 +48,8 @@ def measure_groups_into(start: List[Int32], k: Int, mut r: ProgramRequest) -> In
 
 
 trait NdiMeasureColumn(Deinitable, Movable):
-    """The steps over one prepared call: its elements ordered by group. Every method writes or reads whole arrays."""
+    """The steps over one prepared call: its elements ordered by group. Every method writes or reads whole arrays. `stays`:
+    the answer's words are device memory (never on the host's column)."""
 
     def __init__(out self, plan: NdiMeasure, by_value: Bool) raises:
         """The elements ordered by group (`by_value`: by value within it), and the groups' bounds."""
@@ -65,7 +67,7 @@ trait NdiMeasureColumn(Deinitable, Movable):
         """Word `at` of every label's answer from its group's word in `slot` (MEASURE_RAW ..)."""
         ...
 
-    def finish(mut self, dst: Int) raises:
+    def finish(mut self, dst: Int, stays: Bool) raises:
         """The answer begun, into the caller's float64 words."""
         ...
 
@@ -73,11 +75,11 @@ trait NdiMeasureColumn(Deinitable, Movable):
         """The positions in `slot`, one int64 for each axis, for every label asked for."""
         ...
 
-    def median(mut self, dst: Int) raises:
+    def median(mut self, dst: Int, stays: Bool) raises:
         """The groups' medians (the elements ordered by value too), float64."""
         ...
 
-    def histogram(mut self, bins: Int, low: Float64, high: Float64, dst: Int) raises:
+    def histogram(mut self, bins: Int, low: Float64, high: Float64, dst: Int, stays: Bool) raises:
         """The groups' counts in `bins` equal bins, int64."""
         ...
 

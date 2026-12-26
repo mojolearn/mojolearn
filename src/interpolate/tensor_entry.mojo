@@ -9,11 +9,12 @@ THE KNOTS OF SEVERAL AXES (scipy's tuple t, NdPPoly's x) come as one array an ax
 shorter ones filled up with NaN: that is how scipy's NdBSpline holds them inside, and how an object here holds them, so
 that a derivative can answer them as one array in every language. No state."""
 from core.d64_words import D64_NAN, dv
+from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
 from core.spline_cells import SPLINE_MAX_DEGREE
 from interpolate.admit import (
-    Asked, IP_LIST, IP_P, InterpArray, ORDER_BROKEN, ORDER_FALLS, ORDER_REPEATS, ip_field, ip_fields, ip_finite, ip_items,
-    ip_needed, ip_one, ip_order, ip_outside_at, ip_product, ip_shape, ip_write,
+    Asked, Held, IP_LIST, IP_P, InterpArray, ORDER_BROKEN, ORDER_FALLS, ORDER_REPEATS, ip_field, ip_fields, ip_finite,
+    ip_items, ip_needed, ip_one, ip_order, ip_outside, ip_product, ip_shape, ip_write,
 )
 from interpolate.run import InterpRun
 from interpolate.spline_entry import check_differentiable
@@ -136,14 +137,17 @@ def _write_ints(mut fields: FnResult, which: Int, values: List[Int]) raises:
         dst[i] = values[i]
 
 
-def _copied[DEVICE: Bool](array: InterpArray, dst: Int) raises:
-    """The numbers of an array to dst."""
+def _copied[DEVICE: Bool](array: InterpArray, mut fields: FnResult, which: Int) raises:
+    """Field `which`: the array, on the side it is on."""
+    var kept = LentAnswers(array.lent)
+    var dst = kept.alloc(fields, which, array.dims)
     var count = array.count()
     if count > 0:
         var run = InterpRun[DEVICE](count)
-        run.load(0, array.address, count)
-        run.take(0, count, dst)
+        run.load(0, array.address, count, array.lent)
+        run.take(0, count, dst, kept.there)
         run.finish()
+    kept.give(fields)
 
 
 def fn_ndbspline_fit[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
@@ -151,7 +155,7 @@ def fn_ndbspline_fit[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var s = TensorSpline(a, q, String("mojolearn.interpolate.ndbspline_fit"))
     var fields = _spline_fields()
     _write_axes(fields, 0, s.t)
-    _copied[DEVICE](s.c, fields.alloc(1, s.c.dims))
+    _copied[DEVICE](s.c, fields, 1)
     _write_ints(fields, 2, s.k)
     return fields^
 
@@ -190,9 +194,11 @@ def fn_ndbspline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
             raise Error("ValueError: derivatives must be positive, got nu = " + String(orders[e]))
     var asked = _asked_points(a, d, where)
     var fields = ip_field(String("y"))
-    var dst = fields.alloc(0, ip_shape(asked.shape, s.c.dims, d))
+    var kept = LentAnswers(s.c.lent or asked.lent())
+    var dst = kept.alloc(fields, 0, ip_shape(asked.shape, s.c.dims, d))
     tensor_values[DEVICE](s.t, s.sizes, s.k, orders, List[Int](), s.c, s.trail, asked,
-                          OUT_EXTEND if q[IP_P] != 0 else OUT_NAN, dst)
+                          OUT_EXTEND if q[IP_P] != 0 else OUT_NAN, dst, kept.there)
+    kept.give(fields)
     return fields^
 
 
@@ -216,7 +222,8 @@ def fn_ndbspline_derivative[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> Fn
     var knots = s.t.copy()
     var sizes = s.sizes.copy()
     var degrees = s.k.copy()
-    var made: List[Float64]
+    var made: Held[DEVICE]
+    var zeros = 0  # how many
     if gone:
         for e in range(d):  # small-loop(the axes)
             if orders[e] > degrees[e]:
@@ -229,12 +236,15 @@ def fn_ndbspline_derivative[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> Fn
                 knots[e] = inner^
                 degrees[e] -= orders[e]
                 sizes[e] -= orders[e]
-        made = List[Float64](length=ip_product(sizes, 0, d) * s.trail, fill=0.0)
+        zeros = ip_product(sizes, 0, d) * s.trail
+        made = Held[DEVICE](InterpRun[DEVICE](1), 0, 0)
     else:
         made = spline_partial[DEVICE](s.c, sizes, s.trail, knots, degrees, orders)
     _write_axes(fields, 0, knots)
-    ip_write(fields, 1, made, ip_shape(sizes, s.c.dims, d))
+    var kept = LentAnswers(s.c.lent)
+    made.write(kept, fields, 1, ip_shape(sizes, s.c.dims, d), zeros)
     _write_ints(fields, 2, degrees)
+    kept.give(fields)
     return fields^
 
 
@@ -255,15 +265,16 @@ def fn_ndbspline_design_matrix[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises ->
     for e in range(d):  # small-loop(the axes)
         wide *= s.k[e] + 1
         columns *= s.sizes[e]
-        if q[IP_P] == 0 and count > 0 and ip_outside_at(points.f64() + e, count, s.t[e][s.k[e]], s.t[e][s.sizes[e]], d) >= 0:
+        if q[IP_P] == 0 and ip_outside(points, e, d, count, s.t[e][s.k[e]], s.t[e][s.sizes[e]]):
             raise Error("ValueError: Out of bounds")
     var names: List[String] = [String("data"), String("indices"), String("indptr"), String("shape")]
     var kinds: List[Int] = [FN_F64, FN_I64, FN_I64, FN_I64]
     var fields = FnResult(names^, kinds^)
     var entries = count * wide
-    var data = fields.alloc(0, ip_one(entries))
-    var indices = fields.alloc(1, ip_one(entries))
-    var starts = fields.alloc(2, ip_one(count + 1))
+    var kept = LentAnswers(points.lent and count > 0)
+    var data = kept.alloc(fields, 0, ip_one(entries))
+    var indices = kept.alloc(fields, 1, ip_one(entries))
+    var starts = kept.alloc(fields, 2, ip_one(count + 1))
     var extents: List[Int] = [count, columns]
     _write_ints(fields, 3, extents)
     if count == 0:
@@ -278,13 +289,14 @@ def fn_ndbspline_design_matrix[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises ->
     var run = InterpRun[DEVICE](starts_at + count + 1)
     run.put(0, places^)
     run.put(heads_at, tensor_heads(s.t, 0, s.sizes, s.k, List[Int](length=d, fill=0), List[Int]()))
-    run.load(points_at, points.address, count * d)
+    run.load(points_at, points.address, count * d, points.lent)
     run.run[IC_TENSOR_ROW](count, 60 * d + wide * (d + 4),
                            InterpArgs(0, 0, points_at, data_at, d, heads_at, wide, columns_at, starts_at))
-    run.take(data_at, entries, data)
-    run.take(columns_at, entries, indices)
-    run.take(starts_at, count + 1, starts)
+    run.take(data_at, entries, data, kept.there)
+    run.take(columns_at, entries, indices, kept.there, True)
+    run.take(starts_at, count + 1, starts, kept.there, True)
     run.finish()
+    kept.give(fields)
     return fields^
 
 
@@ -343,7 +355,7 @@ def fn_ndppoly_fit[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """ndppoly_fit(c, x): the arrays of an NdPPoly, checked."""
     var p = TensorPieces(a, q, String("mojolearn.interpolate.ndppoly_fit"))
     var fields = _piece_fields()
-    _copied[DEVICE](p.c, fields.alloc(0, p.c.dims))
+    _copied[DEVICE](p.c, fields, 0)
     _write_axes(fields, 1, p.x)
     return fields^
 
@@ -359,9 +371,11 @@ def fn_ndppoly[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
             raise Error("ValueError: Order of derivative cannot be negative")
     var asked = _asked_points(a, d, where)
     var fields = ip_field(String("y"))
-    var dst = fields.alloc(0, ip_shape(asked.shape, p.c.dims, 2 * d))
+    var kept = LentAnswers(p.c.lent or asked.lent())
+    var dst = kept.alloc(fields, 0, ip_shape(asked.shape, p.c.dims, 2 * d))
     tensor_values[DEVICE](p.x, p.pieces, p.powers, orders, p.powers, p.c, p.trail, asked,
-                          OUT_EXTEND if q[IP_P] != 0 else OUT_NAN, dst)
+                          OUT_EXTEND if q[IP_P] != 0 else OUT_NAN, dst, kept.there)
+    kept.give(fields)
     return fields^
 
 
@@ -380,12 +394,14 @@ def fn_ndppoly_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back: Bool) raises 
             orders[e] = -orders[e]
     var fields = _piece_fields()
     var powers = p.powers.copy()
-    var made = List[Float64]()
+    var made = Held[DEVICE]()
     if p.c.count() > 0:
         made = pieces_partial[DEVICE](p.c, powers, p.pieces, p.trail, p.x, orders)
     p.powers = powers^
-    ip_write(fields, 0, made, p.shape())
+    var kept = LentAnswers(p.c.lent)
+    made.write(kept, fields, 0, p.shape())
     _write_axes(fields, 1, p.x)
+    kept.give(fields)
     return fields^
 
 
@@ -399,11 +415,13 @@ def fn_ndppoly_integrate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRes
     if len(ranges.dims) != 2 or ranges.dims[0] != d or ranges.dims[1] != 2:
         raise Error("ValueError: Range not a sequence of correct length")
     var fields = ip_field(String("integral"))
-    var made = List[Float64]()
+    var made = Held[DEVICE]()
     if p.trail > 0:
         made = pieces_integral[DEVICE](p.c, p.powers, p.pieces, p.trail, p.x, 0, d, ranges.numbers(),
                                        OUT_EXTEND if q[IP_P] != 0 else OUT_NAN)
-    ip_write(fields, 0, made, ip_shape(List[Int](), p.c.dims, 2 * d))
+    var kept = LentAnswers(p.c.lent)
+    made.write(kept, fields, 0, ip_shape(List[Int](), p.c.dims, 2 * d))
+    kept.give(fields)
     return fields^
 
 
@@ -414,7 +432,7 @@ def fn_ndppoly_integrate_1d[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
     var p = TensorPieces(a, q, where)
     var d = len(p.x)
     var axis = q[IP_P + 1] % d
-    var made = List[Float64]()
+    var made = Held[DEVICE]()
     var ends: List[Float64] = [f[0], f[1]]
     if p.trail > 0:
         made = pieces_integral[DEVICE](p.c, p.powers, p.pieces, p.trail, p.x, axis, axis + 1, ends,
@@ -429,6 +447,8 @@ def fn_ndppoly_integrate_1d[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
             pieces.append(p.pieces[e])
     powers.extend(pieces^)
     var fields = _piece_fields()
-    ip_write(fields, 0, made, ip_shape(powers, p.c.dims, 2 * d))
+    var kept = LentAnswers(p.c.lent)
+    made.write(kept, fields, 0, ip_shape(powers, p.c.dims, 2 * d))
     _write_axes(fields, 1, left)
+    kept.give(fields)
     return fields^

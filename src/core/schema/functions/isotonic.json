@@ -13,7 +13,7 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}},
       "arrays": [
-        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn isotonic_regression: y must be 1-D, got shape {got_shape}", "doc": "The data, (n_samples,)."},
+        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "dtype_pack": {"int": 5}, "device_read": ["F32"], "shape_text": "ValueError: mojolearn isotonic_regression: y must be 1-D, got shape {got_shape}", "doc": "The data, (n_samples,)."},
         {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: Sample weights must be 1D array or scalar", "mismatch_text": "ValueError: sample_weight.shape == ({got},), expected ({expected},)!", "doc": "Weights on each point of the regression; None: weight 1 on every point."}
       ],
       "params": [
@@ -37,8 +37,8 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}},
       "arrays": [
-        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn check_increasing: x must be 1-D, got shape {got_shape}", "doc": "Training data, (n_samples,)."},
-        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 1}, "shape_text": "ValueError: mojolearn check_increasing: y must be 1-D, got shape {got_shape}", "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples: [{expected}, {got}]", "doc": "Training target, (n_samples,)."}
+        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 5}, "shape_text": "ValueError: mojolearn check_increasing: x must be 1-D, got shape {got_shape}", "doc": "Training data, (n_samples,)."},
+        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 1}, "device_read": ["F32"], "dtype_pack": {"int": 6}, "shape_text": "ValueError: mojolearn check_increasing: y must be 1-D, got shape {got_shape}", "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples: [{expected}, {got}]", "doc": "Training target, (n_samples,)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}

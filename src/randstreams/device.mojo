@@ -14,6 +14,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.ctx_key import ctx_cache_key
 from core.host_predict_threads import host_list_ptr
 from core.neural_context import process_ctx
+from core.session_queue import OPTIMIZE_CTX_SLOT
 from randstreams.fill import rs_fill_device, rs_fill_int_device, rs_permutation_device, RsF32P, RsI64P
 from randstreams.qmc import QmcTable, qmc_fill_device
 from randstreams.qmc_disk import DiskPlan, DiskState, disk_run_device
@@ -33,11 +34,6 @@ from core.stable_radix_sort import stable_radix_sort_pairs_u32, stable_radix_cou
 comptime _RS_DEVCTX_SLOT = (
     "MojolearnRandstreamsContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     else "MojolearnRandstreamsContextFastV1"
-)
-#: optimize/device.mojo OPT_CTX_SLOT, by name: that module is above this one
-comptime _QUAD_DEVCTX_SLOT = (
-    "MojolearnOptimizeContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnOptimizeContextFastV1"
 )
 
 
@@ -101,9 +97,9 @@ def table_place_on_device(mut table: QmcTable) raises:
 
 
 def table_place_for_quad(mut table: QmcTable) raises:
-    """The same on the optimize family's context, which integrate.qmc_quad draws on (optimize/device.mojo OPT_CTX_SLOT, the
-    same process slot by its name); nothing where it is there already. Once per engine."""
-    var ctx = process_ctx[_QUAD_DEVCTX_SLOT]()
+    """The same on the optimize family's context, which integrate.qmc_quad draws on (core/session_queue.mojo
+    OPTIMIZE_CTX_SLOT); nothing where it is there already. Once per engine."""
+    var ctx = process_ctx[OPTIMIZE_CTX_SLOT]()
     if not table.placed or table.key != ctx_cache_key(ctx):
         table.place(ctx)
 

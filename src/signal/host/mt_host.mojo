@@ -87,8 +87,11 @@ struct MtRequest(Copyable, Movable):
     #: checked in `mt_select` once the kept taper count K' is known)
     var y_capacity: Int
     var weights_capacity: Int
+    #: lane w910, the device column alone: bit 0, x lies on the device; bits 1 and 2, y and the amplitudes stay there
+    var there: Int
 
     def __init__(out self):
+        self.there = 0
         self.y_capacity = -1
         self.weights_capacity = -1
         self.x = 0

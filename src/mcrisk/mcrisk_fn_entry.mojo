@@ -32,15 +32,24 @@ THE REQUEST (descriptor; all words borrowed for the call):
   ints (MCRISK_FN_INTS): 0..6 the arrays' ranks, 7 + 8 k .. the extents of array k (k 0..6: ints 7..62), 63 the flag
     text's bytes, 64 its item count (0: a str), 65 the other text's bytes, 66 n_steps / maxiter, 67 n_paths /
     n_scenarios, 68 random_state (None packs 0: the door's own seed for None), 69 antithetic / return_pnl, 70 df
-    given (the schema's none_flag_word)
+    given (the schema's none_flag_word), 71 + k array k's dtype word (float32, core/device_write.mojo DEVICE_ARRAY_BIT
+    where it is lent on the device: the closed forms, implied_volatility, the risk measures of a pnl and stress_test,
+    whose array answers then stay there, lane w913; monte_carlo_var factors its covariance on the host and is lent none)
   floats (MCRISK_FN_FLOATS): the option or model scalars 0..7, 8 T / tol / confidence, 9 df
 
 CARE: once per call: the door's checks, one broadcast over at most seven shapes, the finite scans the door makes
 (parallel), the outputs at their real size (the door allocates them too), one table call. Nothing per option or per
 path here. State: none."""
+from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, lent_marks
+from core.device_write import on_device
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.session_context import sequence_ctx
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I64
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from core.fn_f5_shared import (
     f5_lent_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field, f5_addr, f5_mint,
@@ -61,7 +70,7 @@ from mcrisk.mcrisk_run import (
 comptime MCRISK_FN_ABI = "mojolearn.mcrisk.functions.v1"
 comptime MCRISK_FN_OPERATION_COUNT = 21
 comptime MCRISK_FN_ADDRESSES = 10
-comptime MCRISK_FN_INTS = 71
+comptime MCRISK_FN_INTS = 78
 comptime MCRISK_FN_FLOATS = 10
 comptime MCRISK_FN_OPERATIONS = "1 black_scholes -;2 black_scholes_merton -;3 delta -;4 gamma -;5 vega -;6 theta -;7 rho -;8 implied_volatility -;9 simulate_gbm -;10 simulate_ou -;11 simulate_heston -;12 mc_european -;13 mc_asian -;14 mc_barrier -;15 mc_american -;16 var_es -;17 value_at_risk -;18 expected_shortfall -;19 monte_carlo_var -;20 stress_test -"
 
@@ -81,6 +90,7 @@ comptime _I_PATHS = 67      # n_paths / n_scenarios
 comptime _I_SEED = 68
 comptime _I_FLAG2 = 69      # antithetic / return_pnl
 comptime _I_DF_GIVEN = 70
+comptime _I_DTYPE = 71      # + k: array k's dtype word
 # floats
 comptime _F_T = 8
 comptime _F_DF = 9
@@ -126,15 +136,40 @@ def _flags(a: F5IntPtr, q: F5IntPtr, where: String, mut words: List[Float32]) ra
     return List[Int](length=1, fill=count)
 
 
-def _scalar_or_array(var name: String, scalar: Bool, shape: McBroadcast, word_at: Int) raises -> ResultArray:
-    """PACK of a closed form: Python's float of the float32 word for an all-scalar call, else the float32 array of
-    the broadcast shape (the words copied from the run's buffer)."""
-    if scalar:
-        var field = f5_field(name^, MEMBER_F64, List[Int](), True)
-        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=f5_addr(field))[] = Float64(
-            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=word_at)[])
-        return field^
-    return f5_field(name^, MEMBER_F32, shape.out_shape(), True)
+@always_inline
+def _lent_bit(q: F5IntPtr, k: Int, slot: Int) -> Int:
+    """Bit `slot` of a table request's lent word when array k lies on the device (mcrisk/api.mojo), else 0."""
+    return 1 << slot if on_device(q[_I_DTYPE + k]) else 0
+
+
+struct _OptionAnswer(Movable):
+    """The one answer of a call over options (the closed forms, implied_volatility): a float32 array of the broadcast
+    shape, on the device when an array was lent there; Python's float (a rank-0 float64 field) for an all-scalar call."""
+    var fields: List[ResultArray]
+    var there: LentAnswers
+    var at: Int
+    var scalar: Bool
+
+    def __init__(out self, name: String, shape: McBroadcast, scalar: Bool, lent: Bool) raises:
+        self.fields = List[ResultArray]()
+        self.there = LentAnswers(lent and not scalar)
+        self.scalar = scalar
+        if self.there.there:
+            self.at = self.there.make(name.copy(), MEMBER_F32, shape.out_shape(), 4 * shape.n, 0)
+        else:
+            self.fields.append(f5_field(name.copy(), MEMBER_F32, shape.out_shape(), True))
+            self.at = f5_addr(self.fields[0])
+
+    def mint(mut self, result: Int) raises:
+        """The RESULT, after the run wrote the words at `at`."""
+        if self.scalar:
+            var word = self.fields.pop(0)
+            var name = word.name.copy()
+            self.fields.append(_risk_field(name^, 1, word^))
+        self.there.give_into(self.fields)
+        var fields = List[ResultArray]()
+        swap(fields, self.fields)
+        f5_mint(fields^, result)
 
 
 def _closed_form(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriver, result: Int) raises:
@@ -170,22 +205,18 @@ def _closed_form(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver
     var q_at = a[5] if a[5] != 0 else Int(zero.unsafe_ptr())
     var sq = shape.add(_shape(q, 5) if a[5] != 0 else List[Int](), "q", where)
     var n = shape.n
-    var scalar = shape.scalar(len(cp))
-    # the run's buffer: the door's admitted_zeros of out_shape (one word for an all-scalar call)
-    var out = f5_field(String("out"), MEMBER_F32, shape.out_shape(), True)
-    var aa: Array[Int, 8] = [a[0], a[1], a[2], a[3], a[4], q_at, Int(cp.unsafe_ptr()), f5_addr(out)]
-    var pp: Array[Int, 9] = [n, what, ss, sk, st, sr, ssig, sq, scp]
+    var lent = 0  # the table's input slots are the arrays' own numbers (S 0 .. q 5)
+    for k in range(6):  # small-loop(the option's six arrays)
+        lent |= _lent_bit(q, k, k)
+    var answer = _OptionAnswer(name, shape, shape.scalar(len(cp)), lent != 0)
+    if answer.there.there:
+        lent |= 1 << 7
+    var aa: Array[Int, 8] = [a[0], a[1], a[2], a[3], a[4], q_at, Int(cp.unsafe_ptr()), answer.at]
+    var pp: Array[Int, 10] = [n, what, ss, sk, st, sr, ssig, sq, scp, lent]
     _ = driver.bs(aa, pp)
     _ = len(cp)
     _ = len(zero)
-    var fields = List[ResultArray]()
-    if scalar:
-        fields.append(_scalar_or_array(name^, True, shape, f5_addr(out)))
-        _ = len(out.data)  # the run's buffer named after the word is read (part 6 last-use rule)
-    else:
-        out.name = name^
-        fields.append(out^)
-    f5_mint(fields^, result)
+    answer.mint(result)
 
 
 def _implied_volatility(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriver, result: Int) raises:
@@ -207,23 +238,22 @@ def _implied_volatility(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDrive
     var q_at = a[5] if a[5] != 0 else Int(zero.unsafe_ptr())
     var sq = shape.add(_shape(q, 5) if a[5] != 0 else List[Int](), "q", where)
     var n = shape.n
-    var scalar = shape.scalar(len(cp))
-    var out = f5_field(String("volatility"), MEMBER_F32, shape.out_shape(), True)
-    var status = List[Int32](length=max(n, 1), fill=Int32(0))
-    var aa: Array[Int, 9] = [a[_A_PRICE], a[0], a[1], a[2], a[3], q_at, Int(cp.unsafe_ptr()), f5_addr(out),
+    # the table's inputs are price, S, K, t, r, q (mcrisk/api.mojo MC_IV)
+    var lent = (_lent_bit(q, _A_PRICE, 0) | _lent_bit(q, 0, 1) | _lent_bit(q, 1, 2) | _lent_bit(q, 2, 3)
+                | _lent_bit(q, 3, 4) | _lent_bit(q, 5, 5))
+    var answer = _OptionAnswer(String("volatility"), shape, shape.scalar(len(cp)), lent != 0)
+    if answer.there.there:
+        lent |= 1 << 7
+    # the host table's status words; the device table keeps its own on the device (one word here, never written)
+    var status = List[Int32](length=max(n, 1) if MEMBER_ROUTE_COLUMN_HOST else 1, fill=Int32(0))
+    var aa: Array[Int, 9] = [a[_A_PRICE], a[0], a[1], a[2], a[3], q_at, Int(cp.unsafe_ptr()), answer.at,
                              Int(status.unsafe_ptr())]
-    var pp: Array[Int, 9] = [n, maxiter, sp, ss, sk, st, sr, sq, scp]
+    var pp: Array[Int, 10] = [n, maxiter, sp, ss, sk, st, sr, sq, scp, lent]
     _ = driver.iv(aa, pp, tol)
     _ = len(cp)
     _ = len(zero)
     _ = len(status)
-    var fields = List[ResultArray]()
-    if scalar:
-        fields.append(_scalar_or_array(String("volatility"), True, shape, f5_addr(out)))
-        _ = len(out.data)  # the run's buffer named after the word is read (part 6 last-use rule)
-    else:
-        fields.append(out^)
-    f5_mint(fields^, result)
+    answer.mint(result)
 
 
 def _sde(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriver, result: Int) raises:
@@ -340,6 +370,23 @@ def _risk_field(var name: String, rank: Int, var buffer: ResultArray) raises -> 
     return buffer^
 
 
+def _count_field(k: Int) -> ResultArray:
+    """The tail's scenario count as the int64 field `k`."""
+    var field = f5_field(String("k"), MEMBER_I64, List[Int](), True)
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f5_addr(field))[] = Int64(k)
+    return field^
+
+
+def _pnl_finite(address: Int, count: Int, lent: Bool, where: String) raises:
+    """`mcrisk_check_all_finite` of the pnl, on the device where it lies there."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if lent:
+            if (lent_marks(sequence_ctx(), address, count) & (LENT_NAN | LENT_INFINITE)) != 0:
+                raise Error("ValueError: " + where + ": pnl must be finite (no NaN or infinity)")
+            return
+    mcrisk_check_all_finite(address, count, "pnl", where)
+
+
 def _var(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriver, result: Int) raises:
     """16 .. 18: the door's `_mc_var` (which 0 both, 1 VaR, 2 ES), in its order: pnl's rank (the caller's), its
     columns, its finiteness, k; then PACK by pnl's rank (bindings/mcrisk_native_door.mojo:443-490). ONE BODY for
@@ -352,26 +399,42 @@ def _var(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriv
     mcrisk_var_check_rank(rank, where)
     var n = shape[0]
     var m = mcrisk_var_columns(shape, where)
-    mcrisk_check_all_finite(a[0], n * m, "pnl", where)
+    var lent = _lent_bit(q, 0, 0)
+    _pnl_finite(a[0], n * m, lent != 0, where)
     var k = mc_tail_count(n, f[_F_T], where)
     var out_shape = List[Int](length=1, fill=m)
+    var fields = List[ResultArray]()
+    if lent != 0 and rank != 1:
+        # one number a portfolio stays on the device; a 1-D pnl answers Python's floats (below), from the same launch
+        var there = LentAnswers(True)
+        var var_at = there.alloc(4 * m)
+        var es_at = there.alloc(4 * m)
+        var on: Array[Int, 3] = [a[0], var_at, es_at]
+        var words: Array[Int, 4] = [n, m, k, lent | 2]
+        _ = driver.value_at_risk(on, words)
+        if which != 2:
+            fields.append(there.field(0, String("value_at_risk"), MEMBER_F32, out_shape))
+        if which != 1:
+            fields.append(there.field(1, String("expected_shortfall"), MEMBER_F32, out_shape))
+        there.release()  # the one that is not answered; the run has waited
+        if which == 0:
+            fields.append(_count_field(k))
+        f5_mint(fields^, result)
+        return
     var var_buf = f5_field(String("value_at_risk"), MEMBER_F32, out_shape, True)
     var es_buf = f5_field(String("expected_shortfall"), MEMBER_F32, out_shape, True)
     var aa: Array[Int, 3] = [a[0], f5_addr(var_buf), f5_addr(es_buf)]
-    var pp: Array[Int, 3] = [n, m, k]
+    var pp: Array[Int, 4] = [n, m, k, lent]
     _ = driver.value_at_risk(aa, pp)
     # both buffers named after the run (the kernel wrote through their addresses; part 6 last-use rule)
     _ = len(var_buf.data)
     _ = len(es_buf.data)
-    var fields = List[ResultArray]()
     if which != 2:
         fields.append(_risk_field(String("value_at_risk"), rank, var_buf^))
     if which != 1:
         fields.append(_risk_field(String("expected_shortfall"), rank, es_buf^))
     if which == 0:
-        var kf = f5_field(String("k"), MEMBER_I64, List[Int](), True)
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f5_addr(kf))[] = Int64(k)
-        fields.append(kf^)
+        fields.append(_count_field(k))
     f5_mint(fields^, result)
 
 
@@ -415,6 +478,10 @@ def _mcvar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriver, result: In
     MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=f5_addr(fields[1]))[] = Float64(res[1])
     MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f5_addr(fields[2]))[] = Int64(k)
     _ = len(res)
+    comptime if HOST_RAN_REPORTS:
+        var texts: List[String] = [host_ran_text("monte_carlo_var", "the factor of the covariance",
+                                                 "each of its columns is formed from the ones before it")]
+        result_notices_append(fields, texts, [MEMBER_NOTICE_CATEGORY_USER])
     f5_mint(fields^, result)
 
 
@@ -423,11 +490,20 @@ def _stress(a: F5IntPtr, q: F5IntPtr, driver: McDriver, result: Int) raises:
     var where = String("stress_test")
     var m = mcrisk_stress_check_positions(_shape(q, 0), where)
     var s = mcrisk_stress_check_scenarios(_shape(q, 1), m, where)
+    var lent = _lent_bit(q, 0, 0) | _lent_bit(q, 1, 1)
+    var there = LentAnswers(lent != 0)
     var fields = List[ResultArray]()
-    fields.append(f5_field(String("pnl"), MEMBER_F32, List[Int](length=1, fill=s), True))
-    var aa: Array[Int, 3] = [a[0], a[1], f5_addr(fields[0])]
-    var pp: Array[Int, 2] = [s, m]
+    var at = 0
+    if there.there:
+        at = there.make(String("pnl"), MEMBER_F32, List[Int](length=1, fill=s), 4 * s, 0)
+        lent |= 1 << 2
+    else:
+        fields.append(f5_field(String("pnl"), MEMBER_F32, List[Int](length=1, fill=s), True))
+        at = f5_addr(fields[0])
+    var aa: Array[Int, 3] = [a[0], a[1], at]
+    var pp: Array[Int, 3] = [s, m, lent]
     _ = driver.stress(aa, pp)
+    there.give_into(fields)
     f5_mint(fields^, result)
 
 

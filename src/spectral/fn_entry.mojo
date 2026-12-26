@@ -29,7 +29,7 @@ THE REQUEST (MANIFOLD_FN_ADDRESSES 4, MANIFOLD_FN_INTS 16, MANIFOLD_FN_FLOATS 1;
             core buffer)
   result    the RESULT handle this entry minted (core/result_store.mojo `result_mint`), 0 when it keeps none (the
             "entry_result" form of lanes F2a S10 / F3b SN2: ONE mechanism for every output sized after the call)
-  ints      0 A's dtype word, 1 n, 2 A's columns, 3 n_components, 4 affinity (0 nearest_neighbors, 1 precomputed, 2
+  ints      0 A's dtype word (its device bit: float32 rows lent where they lie), 1 n, 2 A's columns, 3 n_components, 4 affinity (0 nearest_neighbors, 1 precomputed, 2
             rbf, 3 precomputed_nearest_neighbors), 5 random_state (None: 0), 6 n_neighbors (None: 0), 7
             norm_laplacian, 8 drop_first, 9 the embedding's capacity; 10 the map's state handle, 11 root, 12 n_dcs
             (MANIFOLD_FN_NONE: None), 13 n_branchings
@@ -51,12 +51,23 @@ from core.member_abi import (
     MEMBER_OP_PREDICT, MEMBER_X_COO, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_FAMILY, member_new,
     member_call, member_call_of, member_free,
 )
+# lane w925a: A lent on the device
+from core.member_abi import MEMBER_HOME_HANDOFF, MEMBER_X_UNTESTED, member_kind_capabilities
+from core.member_device_io import member_device_x
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.device_lent import LentSlots, lent_home
+from core.device_route import VENDOR_METAL
+from core.device_write import on_device
+from core.lent_sparse import HomeSparse
+from core.session_context import sequence_ctx
 from core.host_finite_scan import host_all_finite_f32
 from core.member_convert import member_convert
 from core.member_families import MEMBER_FAMILY_SPECTRAL
 from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_route_resolve import member_route, member_route_words
-from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
+from core.member_csr_input import (
+    MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE,
+)
 from core.member_state_entry import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_attribute_read
@@ -232,7 +243,29 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
     var coo_rows = List[Int32]()
     var coo = List[Int]()
     var csr = MemberCsr()
-    if sparse:
+    var home = HomeSparse()  # a sparse A with parts lent on the device, brought home: read until the fit has returned
+    var slots = LentSlots()
+    var at = a[0]
+    var handed = False
+    if not sparse and on_device(q[0]):
+        # (lane w925a) rows lent on the device: the fit's hand-off X where the affinity's fit reads one ('nearest_neighbors'
+        # and 'rbf'), tested there by the member in the words below; a precomputed matrix, whose fit reads host words, and
+        # any on Metal, whose contexts copy no buffer of another, comes to the host once
+        handed = (MEMBER_ROUTE_VENDOR != VENDOR_METAL and n * cols > 0
+                  and member_device_x(member_kind_capabilities(plan), MEMBER_OP_FIT))
+        if handed:
+            comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                sequence_ctx().synchronize()  # the member copies the words on its own queue
+            x.data = slots.slot(a[0], n * cols)
+            x.home = MEMBER_HOME_HANDOFF
+            flags = MEMBER_X_UNTESTED
+        else:
+            f32 = lent_home(a[0], n * cols)
+            at = Int(f32.unsafe_ptr())
+            x.data = at
+    if handed:
+        pass
+    elif sparse:
         if affinity != _AFF_PRECOMPUTED and affinity != _AFF_PNN:
             # audit-p3-f7: Python's words. The Python function admits A through `classical_admit_value`
             # (bindings/member_spectral_boundary_door.mojo:1496) before `_se_input`; a SciPy container is no native
@@ -243,7 +276,7 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
             raise Error(_SEQUENTIAL_TEXT)
         if n != cols:
             raise Error(_square_text(n, cols))
-        coo = _coo_of_csr(a[0], q[0], n, cols, coo_rows, csr)
+        coo = _coo_of_csr(home.address_of(a[0]), q[0], n, cols, coo_rows, csr)
         x = MemberMatrix(Int(coo.unsafe_ptr()), n, cols, MEMBER_F32)
         flags = MEMBER_X_COO
     elif affinity == _AFF_PRECOMPUTED and not fit_dense:
@@ -252,10 +285,10 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
         if n != cols:
             raise Error(_square_text(n, cols))
         if base == MEMBER_F64:
-            x = MemberMatrix(a[0], n, cols, MEMBER_F64)
+            x = MemberMatrix(at, n, cols, MEMBER_F64)
         else:
             f64 = List[Float64](unsafe_uninit_length=max(n * cols, 1))
-            member_convert(a[0], base, cols, Int(f64.unsafe_ptr()), MEMBER_F64, n, cols, False)
+            member_convert(at, base, cols, Int(f64.unsafe_ptr()), MEMBER_F64, n, cols, False)
             x = MemberMatrix(Int(f64.unsafe_ptr()), n, cols, MEMBER_F64)
     else:
         if affinity == _AFF_PRECOMPUTED and n != cols:
@@ -284,6 +317,8 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
     finally:
         member_free(plan, call)
     # every buffer the member read through `call.x` above, named past the fit
+    slots.keep()
+    _ = home^
     _ = len(f32)
     _ = len(f64)
     _ = len(coo_rows)

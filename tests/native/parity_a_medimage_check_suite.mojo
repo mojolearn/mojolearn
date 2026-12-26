@@ -18,7 +18,8 @@ directory the check removes. Expected arrays are the written values in another a
        logit no other channel exceeds; predict_labels of a dense model is refused naming "segmentation model"
     6  oR434 read_pairs(images, masks, classes=2) gives X (8, 1, 2, 3) and float32 one-hot masks (8, 2, 2, 3) whose
        first four are the labels' slices one-hot; one pair alone is the first half; one mask for two images and a
-       mask of other slices are refused ("one mask per image", "slices of shape")
+       mask of other slices are refused ("one mask per image", "slices of shape"); a GPU library's call warns that it ran
+       on the CPU, the CPU library's does not (lane w923a)
     7  oR429 the user's two calls: like = read_image(nifti); write_mask(labels, like, destination, dtype='int16') writes
        the file it answers, read_mask reads the labels back with the image's affine and int16 stored; write_nifti's
        default dtype stores uint8; write_dicom of that image, write_mask(series_description=) of it and a like of three
@@ -384,6 +385,17 @@ def _read_pairs(d: String) raises:
                 for b in range(3):  # small-loop(columns)
                     var want = 1.0 if ((a * 3 + b) * 4 + z) % 2 == c else 0.0
                     require(y[((z * 2 + c) * 2 + a) * 3 + b] == want, "the masks are not the labels' slices one-hot")
+    # lane w923a: the files are read and the masks laid out on the CPU: a GPU library says so in one warning, the CPU
+    # library in none. The library's own `vendor` answers the JSON text "cpu" or a GPU's word (its second and third byte)
+    var word = call(String("vendor"), List[String](), List[SchemaValue](), List[String](), List[FunctionArray]()).get(
+        String("value"))
+    var on_cpu = len(word) == 5 and word[1] == 99.0 and word[2] == 112.0
+    var said = 0
+    for k in range(len(both.notices)):  # small-loop(the call's warnings: one at most)
+        if both.notices[k].find("mojolearn adapters.medimage.read_pairs: ") >= 0 and both.notices[k].find(
+                "ran on the CPU for this GPU request") >= 0:
+            said += 1
+    require(said == (0 if on_cpu else 1), "read_pairs gave " + String(said) + " warnings of where it ran")
     var one_i: List[String] = [d + "/i1.nii.gz"]
     var one_m: List[String] = [d + "/m1.nii.gz"]
     var one = _pairs(one_i, one_m)

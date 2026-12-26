@@ -289,7 +289,8 @@ from core.admitted_refusals import admitted_finite_refuse
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
 from core.member_device_io import (
-    MemberHandoffSaved, member_is_handoff, member_handoff_enter, member_handoff_read_view, member_handoff_route,
+    MemberHandoffSaved, member_is_handoff, member_handoff_enter, member_handoff_fit, member_handoff_read_view,
+    member_handoff_route, member_word_view,
 )
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
@@ -309,6 +310,7 @@ from mixture.mixture_native_api import GmmDriver, GmmScoreRequest
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_OP_PARTIAL_FIT
+from x_cluster.xcluster_admit import xcluster_nonfinite_text
 from core.device_route import DEVICE_GPU
 from cluster.kmeans_variants_api import VARIANTS_CAP_FOLD_X
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
@@ -1389,8 +1391,17 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
     if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
         # lane w749b: algorithm='kd_tree' / 'ball_tree' (the FIT option word 0: 2 / 3) takes the core distances
         # from that tree's k-NN (`_optics_tree_knn`); one compare per fit for 'auto' and 'brute'
-        var knn = _optics_tree_knn(x, tree_word, Int(fit_option(call, _OPTICS_OPTION_LEAF_SIZE)), rows, cols,
+        # (audit w913c: a hand-off X or a fold's rows is the word of a slot, below 0; the tree reads host words, so they come
+        # home once for it, counted, while the fit reads the slot)
+        var home = List[Float32]()
+        var tree_x = x
+        if x < 0:
+            home = List[Float32](length=max(rows * cols, 1), fill=Float32(0.0))
+            member_handoff_read_view(call[].route, member_word_view(x, rows, cols), Int(home.unsafe_ptr()))
+            tree_x = Int(home.unsafe_ptr())
+        var knn = _optics_tree_knn(tree_x, tree_word, Int(fit_option(call, _OPTICS_OPTION_LEAF_SIZE)), rows, cols,
                                    min_samples, metric)
+        _ = len(home)  # read by the tree through its address
         OpticsFitDriver(call[].route.third.call).fit_given(request, Int(knn.unsafe_ptr()), result)
         _ = len(knn)  # read by the fit through its address
     else:
@@ -3063,7 +3074,7 @@ def _handoff_op(slot: _Slot, call: _Call, operation: Int) raises:
         member_handoff_read_view(call[].route, x, Int(home.unsafe_ptr()))
         call[].x = MemberMatrix(Int(home.unsafe_ptr()), x.rows, x.cols)
     else:
-        saved = member_handoff_enter(call, _name(kind))
+        saved = member_handoff_fit(call, _name(kind), xcluster_nonfinite_text("X"))  # (a host X's words: xcluster_admit.mojo)
     try:
         _fold_run(slot, call, operation)
     finally:

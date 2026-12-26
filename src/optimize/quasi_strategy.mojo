@@ -17,6 +17,7 @@ from core.fn_f5_shared import f5_field, f5_fill, f5_lent, f5_mint
 from core.fn_words import fn_given
 from core.member_abi import MEMBER_F64
 from core.result_array import ResultArray
+from optimize.fn_shared import opt_ran_on_cpu
 from optimize.search_request import SearchCall
 from optimize.words import KF_DAMP, KF_FORM, KF_LEAST, KF_LEN, KF_SCALE, KF_SR1
 
@@ -106,4 +107,5 @@ def quasi_strategy_run(operation: Int, call: SearchCall) raises:
     var strategy = f5_field("strategy", MEMBER_F64, List[Int](length=1, fill=len(s)), False)
     f5_fill(strategy, s)
     fields.append(strategy^)
+    opt_ran_on_cpu(fields, "the object's settings are written out, nothing is computed")
     f5_mint(fields^, call.result)

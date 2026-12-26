@@ -32,16 +32,20 @@ THE REQUEST (descriptor layout; every word borrowed until return):
     budget_residual, 12 bound_residual, 13 target_residual, 14 linear_residual (m float64 each), 15 the frontier's
     target returns (m float32; operation 3 only); an output address 0 is not written. m is 1 for operations 0-2.
   ints (PORTFOLIO_CVAR_INTS): 0 T, 1 n, 2 k (rows of A_ub and the length of b_ub: the schema binds both to one
-    symbol), 3 the weight_bounds count, 4 max_iter, 5 market_neutral (0 / 1), 6 m (operation 3: the targets)
+    symbol), 3 the weight_bounds count, 4 max_iter, 5 market_neutral (0 / 1), 6 m (operation 3: the targets),
+    7 .. 11 the dtype words of returns, mu, A_ub, b_ub and the target returns: with core/device_write.mojo's device bit
+    the array is read where it lies on the device (audit w913c, lane w923); the weights and the scalars are the host's: a
+    number an asset beside the scalars of one RESULT, whose status the host reads first
   floats (PORTFOLIO_CVAR_FLOATS): 0 beta, 1 the target (target_return / target_cvar; operations 1 and 2), 2 budget,
     3 eps_abs, 4 eps_rel
 """
 from std.memory import unsafe_memcpy
+from core.device_write import on_device
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from portfolio.words import (
     CW_N, CW_BATCH, CW_METHOD, CW_T, CW_HAS_MU, CW_HAS_TARGET, CW_K, CW_SR, CW_SMU, CW_SLO, CW_SHI, CW_STARGET, CW_SA,
-    CW_SB, CW_MAX_ITER, CW_LEN, CF_BETA, CF_BUDGET, CF_EPS_ABS, CF_EPS_REL, CF_LEN, CM_MIN_CVAR, CM_MAX_RETURN,
+    CW_SB, CW_MAX_ITER, CW_LENT, CW_LEN, CF_BETA, CF_BUDGET, CF_EPS_ABS, CF_EPS_REL, CF_LEN, CM_MIN_CVAR, CM_MAX_RETURN,
     CI_STATUS, CI_ITER, CI_RETURN, CI_CVAR, CI_VAR, CI_BUDGET_RES, CI_BOUND_RES, CI_TARGET_RES, CI_LINEAR_RES, CI_LEN,
     PS_SOLVED, portfolio_native_words, PF_OP_CVAR,
 )
@@ -52,7 +56,7 @@ comptime PORTFOLIO_CVAR_ABI = "mojolearn.portfolio.cvar.v1"
 comptime PORTFOLIO_CVAR_OPERATIONS = "0 min_cvar -;1 cvar_efficient_return target_return;2 cvar_efficient_risk target_cvar;3 cvar_efficient_frontier target_returns"
 comptime PORTFOLIO_CVAR_OPERATION_COUNT = 4
 comptime PORTFOLIO_CVAR_ADDRESSES = 16
-comptime PORTFOLIO_CVAR_INTS = 7
+comptime PORTFOLIO_CVAR_INTS = 12
 comptime PORTFOLIO_CVAR_FLOATS = 5
 
 comptime CVAR_FN_MIN = 0
@@ -149,6 +153,10 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
     words[CW_STARGET] = 1 if frontier else 0
     words[CW_SA] = 0
     words[CW_SB] = 0
+    # the table's addresses 0, 1, 5, 6 and 4 (portfolio/words.mojo CW_LENT)
+    words[CW_LENT] = ((1 if on_device(p[7]) else 0) | (1 << 1 if on_device(p[8]) else 0)
+                      | (1 << 5 if on_device(p[9]) else 0) | (1 << 6 if on_device(p[10]) else 0)
+                      | (1 << 4 if frontier and on_device(p[11]) else 0))
     var floats = List[Float64](length=CF_LEN, fill=0.0)
     floats[CF_BETA] = beta
     floats[CF_BUDGET] = budget

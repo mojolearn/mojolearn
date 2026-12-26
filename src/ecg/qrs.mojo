@@ -32,7 +32,7 @@ from signal.sig_decide import sig_sos_ntaps
 from ecg.qrs_body import (
     IP32, W64, CP_UP, CP_DOWN, CP_BOTH, CP_COMPARE, CMP_WORDS, HRV_WORDS, pt_derivative_point, pt_square_point,
     pt_integrate_point, pt_line_body, cp_smooth_point, cp_shift_point, cp_line_choose, cmp_line_body,
-    rr_line_body, mean_hr_line_body, hrv_line_body,
+    rr_line_body, mean_hr_line_body, hrv_line_body, index_line_refused,
 )
 
 #: The words of wfdb's refusals of index tables (compare_annotations' Comparator.__init__; numpy's empty argmax in
@@ -55,13 +55,8 @@ def ecg_rows_check(rows: Int, m: Int, cap: Int, limit: Int, monotone: Bool, text
 
     def lines(unit: Int) {imm m, imm cap, imm limit, imm monotone, imm l_chunk, imm rp, imm fp}:
         for line in range(unit * l_chunk, min((unit + 1) * l_chunk, m)):  # this task's lines
-            for q in range(cap):  # the line's indices, up to its first -1
-                var v = Int(rp[line * cap + q])
-                if v < 0:
-                    break
-                if (monotone and q > 0 and v < Int(rp[line * cap + q - 1])) or (limit >= 0 and v >= limit):
-                    fp[line] = Int8(1)
-                    break
+            if index_line_refused(rp, line, cap, limit, monotone):
+                fp[line] = Int8(1)
 
     if m > 0 and cap > 0:
         host_parallelize(lines, l_units)

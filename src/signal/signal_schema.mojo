@@ -28,11 +28,7 @@ pack only, never raise). Python-free; once per stage of a construction or a call
 """
 from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT
 from core.member_schema_text import schema_word_put, schema_hook_refuse, schema_text_format, schema_text_repr
-from signal.wavelets import wavelet_order
-from signal.sig_body import (
-    SIG_EXT_ZERO, SIG_EXT_CONSTANT, SIG_EXT_SYMMETRIC, SIG_EXT_REFLECT, SIG_EXT_PERIODIC, SIG_EXT_ANTISYMMETRIC,
-    SIG_EXT_SMOOTH, SIG_EXT_ANTIREFLECT, SIG_EXT_PERIODIZATION,
-)
+from core.signal_lengths import wave_mode_code, wavelet_order
 
 #: wp_path_hook's option words (signal/signal_member.mojo reads them by these indexes)
 comptime WP_PATH_LEVEL = 0
@@ -95,26 +91,8 @@ def wave_mode_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
         _not_text(e, at, value, validate)
         return
     var s = value.text.lower()
-    var code = -1
-    if s == "zero" or s == "zpd":
-        code = SIG_EXT_ZERO
-    elif s == "constant" or s == "cpd":
-        code = SIG_EXT_CONSTANT
-    elif s == "symmetric" or s == "sym":
-        code = SIG_EXT_SYMMETRIC
-    elif s == "reflect":
-        code = SIG_EXT_REFLECT
-    elif s == "periodic" or s == "ppd":
-        code = SIG_EXT_PERIODIC
-    elif s == "antisymmetric":
-        code = SIG_EXT_ANTISYMMETRIC
-    elif s == "smooth" or s == "sp1":
-        code = SIG_EXT_SMOOTH
-    elif s == "antireflect":
-        code = SIG_EXT_ANTIREFLECT
-    elif s == "periodization" or s == "per":
-        code = SIG_EXT_PERIODIZATION
-    else:
+    var code = wave_mode_code(s)
+    if code < 0:
         _ = schema_hook_refuse(validate, "ValueError: Unknown mode name '" + s + "'.")
         return
     schema_word_put(words, e.params[at].index, Float64(code))

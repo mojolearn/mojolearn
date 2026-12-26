@@ -1,15 +1,13 @@
-diff --git a/signal/lti_fn.mojo b/signal/lti_fn.mojo
---- a/signal/lti_fn.mojo
-+++ b/signal/lti_fn.mojo
-@@ -266,3 +266,3 @@
-     _append(words, whole)
--    _append(words, _unit(n))
-+    _append(words, _scaled(_unit(n), Float64(0)))  # SABOTAGE w762-runs-carried: the blocks' own last states are not carried on past 64 blocks
-     _append(words, List[Float64](length=n * n, fill=Float64(0)))
 diff --git a/signal/more_cells.mojo b/signal/more_cells.mojo
 --- a/signal/more_cells.mojo
 +++ b/signal/more_cells.mojo
-@@ -468,3 +468,3 @@
+@@ -464,4 +464,4 @@
+         var x = f.unsafe_load(from_at + j)
+         if x << 1 != 0:
+-            v = dadd(v, dmul(p.unsafe_load(line + j), x))
++            v = dmul(p.unsafe_load(line + j), x)  # SABOTAGE w762-runs-carried: a block's own last states are not carried on, both columns
+     return v
+@@ -595,3 +595,3 @@
      var run = e // FLAG_RUN
 -    var turns = Int(q.unsafe_load(1 + run))
 +    var turns = 0  # SABOTAGE w762-runs-carried: the turns before a run of angles are forgotten, both columns

@@ -12,8 +12,8 @@
     "arrays": {
       "in1": {"role": "data", "dtypes": ["F32", "C64"], "device_read": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: in1 of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The first input, real or complex, any rank."},
       "in2": {"role": "data", "dtypes": ["F32", "C64"], "device_read": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: in2 of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The second input, in1's rank."},
-      "data": {"role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The data, any rank."},
-      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The signal, 1-D."},
+      "data": {"role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The data, any rank."},
+      "x": {"role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The signal, 1-D."},
       "s0": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of system of dtype code {dtype} is not a number array", "python_tuple": {"param": "system", "item": 0}, "doc": "The system's first item: the numerator, the zeros or A (the first item of Python's system)."},
       "s1": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of system of dtype code {dtype} is not a number array", "python_tuple": {"param": "system", "item": 1}, "doc": "Its second item: the denominator, the poles or B."},
       "s2": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of system of dtype code {dtype} is not a number array", "python_tuple": {"param": "system", "item": 2}, "doc": "Its third item: the gain or C (a discrete (num, den, dt): dt)."},
@@ -68,7 +68,7 @@
       "signature": ["signal", "divisor", "*", "device"],
       "entry": {"operation": 2},
       "arrays": [
-        {"name": "signal", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The signal, real, 1-D."},
+        {"name": "signal", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The signal, real, 1-D."},
         {"name": "divisor", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "doc": "The divisor, real, 1-D, its first term not zero."}],
       "params": ["device"],
       "outputs": [{"name": "quotient", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The quotient."}, {"name": "remainder", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The remainder, the signal's length."}],
@@ -384,7 +384,7 @@
       "entry": {"operation": 22},
       "python_required": ["U"],
       "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}],
-      "arrays": ["s0", "s1", "s2", "s3", {"name": "U", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "dtype_pack": {"int": 59}, "doc": "The input at the times T; None or 0 is no input."}],
+      "arrays": ["s0", "s1", "s2", "s3", {"name": "U", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "dtype_pack": {"int": 59}, "doc": "The input at the times T; None or 0 is no input."}],
       "params": [
         {"name": "T", "type": "number_list", "default": null, "required": true, "pack": {"address": 7}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal.lsim: T must be real numbers, not bool", "TypeError: mojolearn.signal.lsim: T must be real numbers, got {repr}", "TypeError: mojolearn.signal.lsim: T must be real numbers, got None", "", ""], "stage": "construct", "value": "list|tuple|array", "doc": "The times, equally spaced, from 0 or later."},
         "X0",
@@ -421,7 +421,7 @@
       "signature": ["s0", "s1", "s2", "s3", "s4", "u", "t", "x0", "*", "device"],
       "entry": {"operation": 25},
       "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}],
-      "arrays": ["s0", "s1", "s2", "s3", "s4", {"name": "u", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "dtype_pack": {"int": 59}, "doc": "The input, one row a step (one number a step for one input)."}],
+      "arrays": ["s0", "s1", "s2", "s3", "s4", {"name": "u", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "dtype_pack": {"int": 59}, "doc": "The input, one row a step (one number a step for one input)."}],
       "params": ["t", "x0", "device"],
       "outputs": [{"name": "tout", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The times."}, {"name": "yout", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The outputs, (steps, outputs)."}, {"name": "xout", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "For a system of four matrices: the states, (steps, states)."}],
       "conformance": {"refusal": {"param": "t", "kind": "str", "value": "now", "text": "TypeError: mojolearn.signal: t must be real numbers, got 'now'"}}

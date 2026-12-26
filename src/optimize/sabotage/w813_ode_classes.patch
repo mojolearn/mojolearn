@@ -1,34 +1,34 @@
 diff --git a/optimize/ode_class_entry.mojo b/optimize/ode_class_entry.mojo
 --- a/optimize/ode_class_entry.mojo
 +++ b/optimize/ode_class_entry.mojo
-@@ -155,7 +155,7 @@
+@@ -158,7 +158,7 @@
      if not (up or down or (n == 2 and ts[0] == ts[1])):
          raise Error("ValueError: `ts` must be strictly increasing or decreasing.")
      var fields = List[ResultArray]()
 -    fields.append(_single("t_min", min(ts[0], ts[n - 1])))
 +    fields.append(_single("t_min", ts[0]))  # SABOTAGE (w813-ode-classes): the first time, not the smallest
      fields.append(_single("t_max", max(ts[0], ts[n - 1])))
+     opt_ran_on_cpu(fields, "the two ends of the times are written out")
      f5_mint(fields^, result)
-
-@@ -379,7 +379,7 @@
-         _ = _launch(table, plan, start, words, counts, reached, 0, False)  # f there and the first step's size
-     var before = words.copy()
+@@ -389,7 +389,7 @@
+     comptime if MEMBER_ROUTE_COLUMN_HOST:
+         before = words.copy()
      var before_counts = counts.copy()
 -    var code = 2 if multistep else 1
 +    var code = 3  # SABOTAGE (w813-ode-classes): no code of scipy's
      var o = ivs_layout[IVP_METHOD_LSODA](n, _FS_LEN, IN_LEN, Float32(0), Float32(0), Float32(0))
      if multistep:
          # what is behind the last step cannot be answered any more (VODE's and LSODA's own test)
-@@ -460,7 +460,7 @@
+@@ -488,7 +488,7 @@
      var fields = List[ResultArray]()
      fields.append(_put("y", y, MEMBER_C128 if paired else MEMBER_F64, List[Int](length=1, fill=count)))
      fields.append(_single("t", _one(a, q, 1, "t") if a[1] != 0 else 0.0))
 -    fields.append(_whole("code", 1))
 +    fields.append(_whole("code", 0))  # SABOTAGE (w813-ode-classes): a failure before the first call
      _held_state(List[Float32](), List[Int32](), fields)
+     opt_ran_on_cpu(fields, "the state given is written out, nothing is computed")
      f5_mint(fields^, result)
-
-@@ -477,7 +477,7 @@
+@@ -506,7 +506,7 @@
          var given = f5_lent[DType.float32](a[3], f5_count(opt_shape(q, 3)) if a[3] != 0 else 0)
          var numbers = List[Float64](capacity=len(given))
          for k in range(len(given)):  # admission: the numbers
@@ -36,17 +36,17 @@ diff --git a/optimize/ode_class_entry.mojo b/optimize/ode_class_entry.mojo
 +            numbers.append(Float64(given[0]))  # SABOTAGE (w813-ode-classes): the first number every time
          var fields = List[ResultArray]()
          fields.append(_vector("f_params" if q[73] == 0 else "jac_params", numbers))
-         f5_mint(fields^, result)
-@@ -485,7 +485,7 @@
+         opt_ran_on_cpu(fields, "the program's parameters are written out, nothing is computed")
+@@ -515,7 +515,7 @@
          _integrate(a, q, f, table, result)
      elif operation == 29:
          var fields = List[ResultArray]()
 -        fields.append(opt_put_flag("success", q[73] > 0))
 +        fields.append(opt_put_flag("success", True))  # SABOTAGE (w813-ode-classes): never a failure
+         opt_ran_on_cpu(fields, "one word is tested")
          f5_mint(fields^, result)
      elif operation == 31:  # an ode before anything is set: vode's settings, no state, no parameters
-         var none = List[Float64]()
-@@ -495,7 +495,7 @@
+@@ -526,7 +526,7 @@
          fields.append(_single("t", 0.0))
          fields.append(_vector("f_params", none))
          fields.append(_vector("jac_params", none))
@@ -54,16 +54,18 @@ diff --git a/optimize/ode_class_entry.mojo b/optimize/ode_class_entry.mojo
 +        fields.append(_whole("code", 0))  # SABOTAGE (w813-ode-classes): a failure before the first call
          _held_state(List[Float32](), List[Int32](), fields)
          fields.append(_vector("origin", none))
-         f5_mint(fields^, result)
-@@ -506,9 +506,9 @@
+         opt_ran_on_cpu(fields, "an object's first settings are written out")
+@@ -538,11 +538,11 @@
          if Int(s[_S_WORD]) < IW_DOPRI5:
              raise Error("ValueError: selected integrator does not support solout, choose another one")
          var fields = List[ResultArray]()
 -        fields.append(_vector("settings", s))
 +        fields.append(_vector("settings", _default_settings()))  # SABOTAGE (w813-ode-classes): vode's, not the caller's
+         opt_ran_on_cpu(fields, "the object's settings are written out, nothing is computed")
          f5_mint(fields^, result)
      else:
          var fields = List[ResultArray]()
 -        fields.append(_whole("return_code", q[73]))
 +        fields.append(_whole("return_code", -q[73]))  # SABOTAGE (w813-ode-classes): the other sign
+         opt_ran_on_cpu(fields, "one word is written out")
          f5_mint(fields^, result)

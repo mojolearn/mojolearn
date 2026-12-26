@@ -38,7 +38,9 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.hostptr import f32_ptr
+from core.device_lent import LENT_INFINITE, LENT_NAN, device_view, lent_marks
 from core.neural_context import process_ctx
+from core.session_queue import on_session_queue
 from core.transfer import transfer_upload_ptr
 from optimize.linalg_body import PF
 from optimize.lsq_cells import (
@@ -137,23 +139,34 @@ struct LsqDevice(Movable):
 
 
 def _ctx() raises -> DeviceContext:
+    """The linalg binding's context (module note), which is the session's own (lane w922): a session's tensor is read where
+    it lies."""
+    comptime assert on_session_queue(_DEVCTX_SLOT), "core/session_queue.mojo lists the linalg binding's context slot"
     return process_ctx[_DEVCTX_SLOT]()
 
 
-def _up(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
-    """`count` float32 words at `address` (the caller's, alive for the call), or a one-word stand-in for an array the
-    kernels never read (no data y, no weights)."""
+def lsq_device_finite(address: Int, count: Int) raises -> Bool:
+    """Whether the `count` float32 words lent at device `address` are finite: one launch, one word read back."""
+    return (lent_marks(_ctx(), address, count) & (LENT_NAN | LENT_INFINITE)) == 0
+
+
+def _up(ctx: DeviceContext, address: Int, count: Int, lent: Bool = False) raises -> DeviceBuffer[DType.float32]:
+    """`count` float32 words at `address` (the caller's, alive for the call; `lent`: device words, read where they lie), or
+    a one-word stand-in for an array the kernels never read (no data y, no weights)."""
     if count <= 0 or address == 0:
         return ctx.enqueue_create_buffer[DType.float32](1)
+    if lent:
+        return device_view[DType.float32](ctx, address, count)
     return transfer_upload_ptr[DType.float32](ctx, f32_ptr(address), count, count)
 
 
 def lsq_device_open(mut dev: LsqDevice, pp: List[Float32], y_at: Int, y_count: Int, w_at: Int, w_count: Int, m: Int,
-                    n: Int, tall: Bool, whole: Bool) raises:
+                    n: Int, tall: Bool, whole: Bool, x_at: Int = 0, x_count: Int = 0, y_lent: Bool = False) raises:
     """The solve's words: the point plan `pp` (`whole`: the program's own plan, optimize/lsq_whole.mojo), the data y
-    (y_count words at y_at; 0: none) and the weights (likewise) uploaded once; the workspace, the terms, the sums' two
-    levels, the m x (n + 1) rows and, for a `tall` problem (more points than unknowns: `lsq_device_rows` factors it),
-    the QR's scratch and triangle. One wait."""
+    (y_count words at y_at; 0: none; `y_lent`: on the device, read there) and the weights (likewise) uploaded once, the
+    x_count words of xdata that lie at device x_at (0: none) copied over the plan's last ones; the workspace, the terms,
+    the sums' two levels, the m x (n + 1) rows and, for a `tall` problem (more points than unknowns: `lsq_device_rows`
+    factors it), the QR's scratch and triangle. One wait."""
     var ctx = _ctx()
     var per = lsq_point_scratch(um_plan_header(pp, UH_SLOTS))
     var span = opt_range(per, m)
@@ -166,8 +179,21 @@ def lsq_device_open(mut dev: LsqDevice, pp: List[Float32], y_at: Int, y_count: I
         dev.units = whole_instruction_units(pp)
     var wide = n + 1
     var blocks = ceildiv(m, LSQ_SUM_BLOCK)
-    dev.held.append(_up(ctx, Int(pp.unsafe_ptr()), len(pp)))
-    dev.held.append(_up(ctx, y_at, y_count))
+    if x_at != 0 and x_count > 0:
+        # the plan's own words go up, xdata's are copied behind them where they lie
+        var plan = ctx.enqueue_create_buffer[DType.float32](len(pp))
+        var head = plan.create_sub_buffer[DType.float32](0, len(pp) - x_count)
+        ctx.enqueue_copy(dst_buf=head, src_ptr=pp.unsafe_ptr())
+        var part = plan.create_sub_buffer[DType.float32](len(pp) - x_count, x_count)
+        var source = device_view[DType.float32](ctx, x_at, x_count)
+        ctx.enqueue_copy(dst_buf=part, src_buf=source)
+        dev.held.append(plan^)
+        _ = head^  # views: the plan's buffer and the lender's words outlive the wait below
+        _ = part^
+        _ = source^
+    else:
+        dev.held.append(_up(ctx, Int(pp.unsafe_ptr()), len(pp)))
+    dev.held.append(_up(ctx, y_at, y_count, y_lent))
     dev.held.append(_up(ctx, w_at, w_count))
     dev.held.append(ctx.enqueue_create_buffer[DType.float32](room))
     dev.held.append(ctx.enqueue_create_buffer[DType.float32](m))

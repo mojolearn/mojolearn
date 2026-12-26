@@ -21,7 +21,7 @@ comptime SPECIAL_GROUPS_LATER = 13
 # ---- image/seam_ndi.mojo: a rank filter's program (image/ndi_ranked_run.mojo), asked by scipy.signal's order_filter, medfilt
 # and medfilt2d (signal/samples_fn_entry.mojo) once a call; answered by the image unit on every column.
 #: addresses [the caller's array, its NdiProgram (image/ndi_program.mojo), the answer's array] (host); ints after the id
-#: [1 float32 words / 0 float64 words]; no answer word.
+#: [1 float32 words / 0 float64 words], [1 the two arrays are device memory / 0 host memory]; no answer word.
 comptime SEAM_NDI_RANKED = 761
 
 # ---- optimize/seam_inner.mojo: what the optsearch unit (scipy.optimize's older names, root finding and global searches) asks of

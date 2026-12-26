@@ -45,9 +45,12 @@ from metrics.metrics_exp_curve_run import (
     CV_RESULT_ZERO_DIVISION,
 )
 from metrics.metrics_exp_rank_run import rank_request_run, RK_BRIER, RK_D2_LOG, RK_D2_BRIER, RK_HINGE
-from metrics.metrics_reg_run import reg_check_weights
+from metrics.metric_lent import CurveLent, metric_check_weights
+from metrics.metric_side_run import side_all_finite
+# lane w911: arrays lent on the device
+from metrics.metrics_fn_lent import fn_answers_there, fn_codes_home, fn_lab_of, fn_unit_range
 from metrics.metrics_fn_labels import (
-    FnClasses, FnLab, fn_lab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_selected, fn_index_in,
+    FnClasses, FnLab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_selected, fn_index_in,
     fn_mapped, fn_pos_label, fn_binary_set, fn_flag_table, fn_list_text, fn_sorted, fn_is_sorted, fn_missing,
     FN_INT32_MAX, fn_curve_pos,
 )
@@ -73,14 +76,14 @@ def _targets(a: FnWords, q: FnWords, caller: String) raises -> FnLab:
     `mc_labels`: an (n, 1) column is refused as one-dimensional data)."""
     fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
     fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
-    return fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], q[FI_N], "y_true")
+    return fn_lab_of(a, q, FA_TRUE, q[FI_N], "y_true")
 
 
 def _binary_labels(a: FnWords, q: FnWords) raises -> FnLab:
     """`_binary_labels` (bindings/mcls_ranking_door.mojo:122-127): `mc_labels` (its rank rule, no multilabel
     refusal), at most two observed classes."""
     fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
-    var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], q[FI_N], "y_true")
+    var lab = fn_lab_of(a, q, FA_TRUE, q[FI_N], "y_true")
     if lab.classes.count() > 2:
         raise Error("ValueError: binary ranking metrics support at most two observed classes")
     return lab^
@@ -113,7 +116,7 @@ def _weights(a: FnWords, n: Int, caller: String) raises -> Int:
     """`mx_weights` / `mc_weights`: the refusals of the given weights (`_reg_weights`); their address (0: none)."""
     var w = a[FA_WEIGHTS]
     if w != 0:
-        reg_check_weights(w, n, caller)
+        metric_check_weights(w, n, caller)
     return w
 
 
@@ -138,7 +141,7 @@ def _coded(a: FnWords, q: FnWords, route: MetricRoute, lab: FnLab, var table: Li
     the program reads them (metrics/metrics_fn_kept.mojo `fn_code_input`): kept inside a caller-held scope, else one
     parallel row pass on the host, as before. Once per call; the caller keeps `lab` alive through the run."""
     var c = _Coded(fn_kept_open(route))
-    c.at = fn_code_input(route, c.keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n, table^, c.kept, c.mapped)
+    c.at = fn_code_input(route, c.keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab, table^, c.kept, c.mapped)
     return c^
 
 
@@ -153,11 +156,19 @@ def _code_table(lab: FnLab, order: FnClasses, strict: Bool) raises -> List[Int32
             if lab.classes.count() > c and table[c] < 0:
                 missing = True
         if missing:
+            var codes = fn_codes_home(lab) if lab.slot >= 0 else lab.codes.copy()  # refusal only
             for r in range(lab.n):  # refusal only: the first row outside the order, as the gather reports it
-                var c = Int(lab.codes[r])
+                var c = Int(codes[r])
                 if table[c] < 0:
                     raise Error("KeyError: " + lab.classes.item_text(c, True))
     return table^
+
+
+def _scores_finite(a: FnWords, q: FnWords, words: Int) raises -> Bool:
+    """The host scan of y_score, or for a y_score lent on the device (lane w911) the store's scan of its slot."""
+    if a[FA_PRED] < 0:
+        return side_all_finite(fn_route(a, q), a[FA_PRED], words)
+    return host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[FA_PRED]), words)
 
 
 def _scores(a: FnWords, q: FnWords, caller: String, name: String, ndim: Int) raises:
@@ -177,8 +188,7 @@ def _scores(a: FnWords, q: FnWords, caller: String, name: String, ndim: Int) rai
     if q[FI_PRED_ROWS] != q[FI_N]:
         raise Error("ValueError: mojolearn " + caller + ": " + name + " has " + String(q[FI_PRED_ROWS]) + " rows for "
                     + String(q[FI_N]) + " samples")
-    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[FA_PRED]),
-                               q[FI_PRED_ROWS] * max(q[FI_COLS], 1)):
+    if not _scores_finite(a, q, q[FI_PRED_ROWS] * max(q[FI_COLS], 1)):
         raise Error("ValueError: mojolearn " + caller + ": " + name + " must be finite")
 
 
@@ -190,7 +200,7 @@ def _binary_scores(a: FnWords, q: FnWords, n: Int) raises:
         raise Error("TypeError: binary ranking scores must have dtype float32 or float64")
     if q[FI_PRED_RANK] != 1 or q[FI_PRED_ROWS] != n:
         raise Error("ValueError: binary ranking scores must be one-dimensional with the same length as y_true")
-    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[FA_PRED]), n):
+    if not _scores_finite(a, q, n):
         raise Error("ValueError: binary ranking scores must be finite")
     if n > FN_INT32_MAX:
         raise Error("ValueError: binary ranking metrics exceed the native Int32 indexing bound")
@@ -419,7 +429,8 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
 # ---- precision_recall_curve (bindings/mcls_ranking_door.mojo:507-655)
 
 
-def pr_options_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool, drop: Bool) raises -> Tuple[Int, Int]:
+def pr_options_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool, drop: Bool,
+                      mut curves: CurveLent) raises -> Tuple[Int, Int]:
     """`_pr_options`' program (bindings/mcls_ranking_door.mojo:524-541, the same stage records in the same order:
     the door switches to this builder in the Python pass) over its inputs: the scores (n), the positive flags (n
     int32) and, weighted, the weights (n). (the 6-word head, the 6 (n + 1) output words: precision, recall,
@@ -438,7 +449,7 @@ def pr_options_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool, drop:
     var head = plan.want(plan.alloc(6), 6, -1, 1)
     var res = plan.alloc(6 * (n + 1))
     for b in range(3):  # driver-loop: over the three output arrays
-        _ = plan.want(res + 2 * b * (n + 1), 2 * (n + 1), head, 2)
+        curves.want(plan, res + 2 * b * (n + 1), 2 * (n + 1), head)
     plan.stage_op("curve_out", 1, [_CO_PR, n, fps, tps, thr, cnt, 1 if drop else 0, res, head])
     return (head, res)
 
@@ -465,7 +476,8 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
         fn_kept_buffer(options_route, flags.keeping, a[FA_PRED], n, flags.kept)
         fn_kept_buffer(options_route, flags.keeping, w, n, flags.kept)
         var plan = MetricProgramPlan()
-        var got = pr_options_stages(plan, n, w != 0, drop)
+        var curves = CurveLent(fn_answers_there(a, lab))  # lane w928: given an array on the device, the rows stay there
+        var got = pr_options_stages(plan, n, w != 0, drop, curves)
         var addresses: List[Int] = [a[FA_PRED], flags.at]
         var sizes: List[Int] = [n, n]
         if w != 0:
@@ -487,6 +499,9 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
         # status CO_ZERO_CLASS for DET only, so the "no curve" return here, which no call reached, is deleted)
         var rows: List[Int] = [m, m, m - 1]
         var names: List[String] = ["precision", "recall", "thresholds"]
+        if curves.there():
+            curves.land(names, rows, res)
+            return res.mint()
         for b in range(3):  # small-loop(3: the three curves): fixed
             res.copy_in(names[b], MEMBER_F64, arena.base() + 4 * (outs + 2 * b * (n + 1)), rows[b])
         return res.mint()
@@ -505,9 +520,12 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
     # scratch Lists of n words and no three copies per call. The one-call CLUSTER_OP_PR_CURVE (no GIL in a C call:
     # no heap handle, one entry call, the same body and copies); inside a caller-held scope its device-input form
     # (MS_PR_CURVE: the same kernel and copies, the flags mapped on the device from the kept codes)
-    var precision = res.vector("precision", MEMBER_F32, n + 1)
-    var recall = res.vector("recall", MEMBER_F32, n + 1)
-    var thresholds = res.vector("thresholds", MEMBER_F32, n)
+    # lane w928: given an array on the device, the three rows are answers there and the same entry copies them on the device
+    # (its outputs are hand-off words: a lent call always takes the device-input form)
+    var curves = CurveLent(fn_answers_there(a, lab))
+    var precision = curves.place(n + 1) if curves.there() else res.vector("precision", MEMBER_F32, n + 1)
+    var recall = curves.place(n + 1) if curves.there() else res.vector("recall", MEMBER_F32, n + 1)
+    var thresholds = curves.place(n) if curves.there() else res.vector("thresholds", MEMBER_F32, n)
     var entry = fn_companion(a, FA_CLUSTER, "cluster label-pair table")
     var size: Int
     if flags.kept.active():
@@ -524,6 +542,9 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
         raise Error("RuntimeError: precision_recall_curve returned an invalid threshold count")
     if lab.classes.find(positive, 0) < 0 or positive.text != lab.classes.text:
         res.notice(FN_NOTICE_USER, "No positive class found in y_true; recall is set to one for all thresholds.")
+    if curves.there():
+        curves.land(["precision", "recall", "thresholds"], [size + 1, size + 1, size], res, MEMBER_F32)
+        return res.mint()
     res.cut("precision", size + 1)
     res.cut("recall", size + 1)
     res.cut("thresholds", size)
@@ -669,7 +690,10 @@ def _top_k(a: FnWords, q: FnWords) raises -> Int:
     var codes = _coded(a, q, route, lab, _code_table(lab, classes, True))  # THE KEPT INPUTS (`_coded`)
     var threshold = Float32(0.0)
     if binary and k == 1:
-        threshold = top_k_threshold(a[FA_PRED], n)
+        if a[FA_PRED] < 0:  # lent on the device (lane w911): the same rule, its test a stage there
+            threshold = Float32(0.5) if fn_unit_range(route, a[FA_PRED], n) else Float32(0.0)
+        else:
+            threshold = top_k_threshold(a[FA_PRED], n)
     var reads = top_k_reads_scores(binary, k)
     if reads:
         fn_kept_buffer(route, codes.keeping, a[FA_PRED], n if binary else n * cols, codes.kept)

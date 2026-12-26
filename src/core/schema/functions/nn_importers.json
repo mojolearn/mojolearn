@@ -7,7 +7,7 @@
       "doc": "The operations a model import supports: (op, supported_subset) pairs, the ONNX operation name and the attribute values and input shapes it accepts.",
       "signature": [],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.training.functions.v1", "operation": 18, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 18, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 56, "floats": 5},
       "dims": {}, "entry_result": true,
       "arrays": [], "params": [],
       "outputs": [

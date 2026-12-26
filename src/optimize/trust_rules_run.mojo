@@ -7,6 +7,7 @@ minimize's own (optimize/optimize_fn_entry.mojo admits them), the options and th
 from core.fn_f5_shared import f5_singles
 from checks.numerics import _nd_inf
 from optimize.difference_body import DF_EQ_HESS, DF_IQ_HESS, DF_LEN, DIFF_EXACT, DIFF_KEPT
+from optimize.lent_parts import LentParts
 from optimize.search_cells import (
     SU_TRUST_DIFF, SU_TRUST_LEARN, SU_TRUST_QUASI, SU_TRUST_QUASI_DIFF, SU_TRUST_QUASI_LEARN, SU_TRUST_RULES,
 )
@@ -90,8 +91,12 @@ struct TrustData(Copyable, Movable):
     var a_stride: Int
     var b: Int
     var b_stride: Int
+    var lent: Int         # lane w922: bits 0, 1, 2: x0, a, b lie on the device
+    var bound: LentParts  # a program's args there, and their places in its plan
 
     def __init__(out self, n: Int, m: Int, kind: Int, count: Int):
+        self.lent = 0
+        self.bound = LentParts()
         self.n = n
         self.m = m
         self.kind = kind
@@ -104,10 +109,14 @@ struct TrustData(Copyable, Movable):
         self.b_stride = 0
 
 
-def _lent(mut block: List[Float32], address: Int, one: Int, stride: Int, count: Int) -> Int:
-    """The caller's words of every problem behind the block's; where they start."""
+def _lent(mut block: List[Float32], address: Int, one: Int, stride: Int, count: Int, there: Bool,
+          mut parts: LentParts) -> Int:
+    """The caller's words of every problem behind the block's (`there`: they lie on the device and keep their place in
+    `parts`); where they start."""
     var at = len(block)
     var words = one if stride == 0 else count * stride
+    if there and words > 0:
+        return parts.hold(block, address, words)
     if words > 0:
         block.extend(Span(unsafe_ptr=f5_singles(address), length=words))
     return at
@@ -130,11 +139,14 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
     q[TQ_KIND] = Int32(p.kind)
     q[TQ_M] = Int32(p.m)
     q[TQ_COUNT] = Int32(p.count)
-    q[TQ_X0] = Int32(_lent(a, p.x0, n, p.x0_stride, p.count))
+    var parts = LentParts()
+    q[TQ_X0] = Int32(_lent(a, p.x0, n, p.x0_stride, p.count, p.lent & 1 != 0, parts))
     q[TQ_SX0] = Int32(p.x0_stride)
-    q[TQ_A] = Int32(_lent(a, p.a, a_words, p.a_stride, p.count))
+    q[TQ_A] = Int32(_lent(a, p.a, a_words, p.a_stride, p.count, p.lent & 2 != 0, parts))
+    for k in range(len(p.bound.at)):  # small-loop(a program's args on the device: none, one or two)
+        parts.over(Int(q[TQ_A]) + p.bound.at[k], p.bound.address[k], p.bound.count[k])
     q[TQ_SA] = Int32(p.a_stride)
-    q[TQ_B] = Int32(_lent(a, p.b, b_words, p.b_stride, p.count))
+    q[TQ_B] = Int32(_lent(a, p.b, b_words, p.b_stride, p.count, p.lent & 4 != 0, parts))
     q[TQ_SB] = Int32(p.b_stride)
     q[TQ_BLOCK] = Int32(block_put(a, limits))
     q[TQ_MEQ] = Int32(meq)
@@ -166,6 +178,7 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
     var work = min(maxiter, 100) * (n * (a_words + len(rules.eq) + len(rules.iq) + n) + rows * rows * (rows + n))
     var r = SearchRun[DEVICE](a^, q^, total, trust_rules_scratch(n, p.m, meq, mineq, neq, niq, 2 * slots, learned),
                               p.count, work)
+    r.lend(parts)
     var quasi = len(rules.quasi) >= KF_LEN
     if learned:
         if quasi:

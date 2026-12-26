@@ -18,6 +18,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.device_fold import device_compact_equal_i32
+from core.fold_x_device import fold_x_fill
 
 comptime _TPB = 256
 comptime _U8 = MutPointer[UInt8, MutAnyOrigin]
@@ -106,7 +107,7 @@ def dbscan_core_gather(ctx: DeviceContext, xa: Int, la: Int, ca: Int, n: Int, d:
     if m <= 0:
         return
     var d_x = ctx.enqueue_create_buffer[DType.float32](n * d)
-    ctx.enqueue_copy(dst_buf=d_x, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=xa))
+    fold_x_fill(ctx, d_x, xa, n * d)  # host rows, or a hand-off slot (lane w928)
     dbscan_core_gather_resident(ctx, d_x, la, ca, n, d, m, idx_addr, comp_addr, lab_addr)
     _ = d_x^
 

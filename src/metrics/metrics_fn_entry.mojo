@@ -47,9 +47,11 @@ from core.metrics_program_plan import MetricProgramPlan
 from metrics.mcls_classify_run import mc_log_loss_stages, mc_proba_code
 from metrics.metrics_exp_curve_run import curve_sized_run, CV_ROC, CV_DET, CV_RESULT_ZERO_CLASS
 from metrics.metrics_exp_curve_run import CV_REPORT, CV_REPORT_ONE_CLASS, CV_REPORT_ZERO_DIVISION, CV_REPORT_NO_POSITIVE
-from metrics.metrics_reg_run import reg_check_weights
+from metrics.metric_lent import CurveLent, MetricLent, metric_check_weights
+# lane w911: arrays lent on the device
+from metrics.metrics_fn_lent import fn_answers_there, fn_lab_of, fn_lent_request, fn_request_lent
 from metrics.metrics_fn_labels import (
-    FnClasses, FnLab, fn_lab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_selected, fn_index_in,
+    FnClasses, FnLab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_selected, fn_index_in,
     fn_mapped, fn_pos_label, fn_binary_set, fn_flag_table, fn_list_text, fn_sorted, fn_missing, FN_NONE,
     FN_INT32_MAX, fn_curve_pos,
 )
@@ -116,7 +118,7 @@ def _log_loss(a: FnWords, q: FnWords) raises:
         # bindings/mcls_classify_door.mojo `_log_loss` (:871-937): `mc_labels` (its rank rule), `mc_selected`, the
         # label counts, then the probabilities in its words
         fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
-        lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+        lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
         if a[FA_LABELS] != 0:
             fn_refuse_rank2(q[FI_LABELS_RANK], q[FI_LABELS_DTYPE], "labels")
         # (lane w848) the columns are the SORTED labels', as scikit-learn's LabelBinarizer orders them and as the
@@ -146,7 +148,7 @@ def _log_loss(a: FnWords, q: FnWords) raises:
         var caller = String("log_loss")
         fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
         fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
-        lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+        lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
         if dtype != MEMBER_F32 and dtype != MEMBER_F64:
             raise Error("TypeError: mojolearn log_loss: y_proba must have dtype float32 or float64; cast explicitly")
         if binary:
@@ -189,7 +191,7 @@ def _log_loss(a: FnWords, q: FnWords) raises:
             table = fn_index_in(classes, lab.classes)
         if q[FI_PRED_ROWS] != n:
             raise Error("ValueError: y_true and y_proba have different numbers of rows")
-        reg_check_weights(a[FA_WEIGHTS], n, caller)
+        metric_check_weights(a[FA_WEIGHTS], n, caller)
     # THE KEPT INPUTS (2026-12-17, metrics/metrics_fn_kept.mojo): inside the caller-held resident scope on a GPU
     # image, y_true's codes over its own classes kept under the caller's label buffer (the program maps them through
     # `table` first) and the probabilities and weights in the scope's x_prep cache; else the host map, as before
@@ -197,8 +199,7 @@ def _log_loss(a: FnWords, q: FnWords) raises:
     var keeping = fn_kept_open(route)
     var kept = MetricKeptInputs()
     var mapped = List[Int32]()
-    var codes_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n, table^, kept,
-                                 mapped)
+    var codes_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab, table^, kept, mapped)
     fn_kept_buffer(route, keeping, a[FA_PRED], n if binary else n * k, kept)
     fn_kept_buffer(route, keeping, a[FA_WEIGHTS], n, kept)
     var plan = MetricProgramPlan()
@@ -235,16 +236,19 @@ def _log_loss(a: FnWords, q: FnWords) raises:
 
 def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     """`_curve_out` then `_roc_curve` / `_det_curve` (module note). The result word: roc_curve's RESULT handle, 0
-    for det_curve (its three rows are the call's outputs)."""
+    for det_curve (its three rows are the call's outputs). Lane w928: given an array on the device, the rows stay there
+    (metrics/metric_lent.mojo `CurveLent`); det_curve then answers a RESULT of those the caller gave no buffer."""
     var caller = String("det_curve") if det else String("roc_curve")
     var n = q[FI_N]
-    if not a[FA_PRED] or (det and (not a[FA_OUT0] or not a[FA_OUT1] or not a[FA_OUT2] or not a[FA_COUNTS]
-                                   or not a[FA_OUT3])):
+    if not a[FA_PRED] or (det and (not a[FA_COUNTS] or not a[FA_OUT3])):
         raise Error("RuntimeError: metrics function entry: the request layout differs")
     # `mx_resident_targets` -> `mx_targets`: the multilabel refusal, the rank rule, the encoding
     fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
     fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
-    var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+    var lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
+    var curves = CurveLent(fn_answers_there(a, lab))
+    if det and not curves.there() and (not a[FA_OUT0] or not a[FA_OUT1] or not a[FA_OUT2]):
+        raise Error("RuntimeError: metrics function entry: the request layout differs")
     # lane AUDIT-W2-CORE: metrics.json packs pos_label None as 0 into int 2 with its none_flag_word 18; the FN_NONE
     # sentinel is never written, so None read as the int label 0. The flag decides (fn_given).
     var pos_none = not fn_given(q, _FI_POS_GIVEN)
@@ -257,7 +261,7 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
         raise Error("ValueError: mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", " + String(q[FI_COLS])
             + ")")
     if a[FA_WEIGHTS] != 0:
-        reg_check_weights(a[FA_WEIGHTS], n, caller)
+        metric_check_weights(a[FA_WEIGHTS], n, caller)
     if n <= 0:
         raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
     # THE KEPT INPUTS (`_log_loss`): the flags mapped in the program from y_true's kept codes, the scores and weights
@@ -266,7 +270,7 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     var keeping = fn_kept_open(route)
     var kept = MetricKeptInputs()
     var mapped = List[Int32]()
-    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n,
+    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab,
                                  fn_flag_table(lab.classes, pos), kept, mapped)
     fn_kept_buffer(route, keeping, a[FA_PRED], n, kept)
     fn_kept_buffer(route, keeping, a[FA_WEIGHTS], n, kept)
@@ -277,10 +281,13 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     var count_at = a[FA_COUNTS]
     var totals_at = a[FA_OUT3]
     if not det:
-        # roc_curve's rows: the RESULT's own buffers at the bound n + 1, cut to the curve's length (no copy)
-        outs[0] = res.vector("fpr", MEMBER_F64, n + 1)
-        outs[1] = res.vector("tpr", MEMBER_F64, n + 1)
-        outs[2] = res.vector("thresholds", MEMBER_F64, n + 1)
+        if curves.there():
+            outs = [0, 0, 0, 0, 0, 0]  # (roc_curve's request names no row: its rows are the entry's)
+        else:
+            # roc_curve's rows: the RESULT's own buffers at the bound n + 1, cut to the curve's length (no copy)
+            outs[0] = res.vector("fpr", MEMBER_F64, n + 1)
+            outs[1] = res.vector("tpr", MEMBER_F64, n + 1)
+            outs[2] = res.vector("thresholds", MEMBER_F64, n + 1)
         count_at = Int(counts.unsafe_ptr())
         totals_at = Int(totals.unsafe_ptr())
     elif q[FI_CAP0] < n + 1 or q[FI_CAP1] < n + 1 or q[FI_CAP2] < n + 1:
@@ -289,7 +296,7 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     count[] = 0
     var word = curve_sized_run(route.with_kept(kept), CV_DET if det else CV_ROC, a[FA_PRED], flags_at,
                                a[FA_WEIGHTS], n, 1 if q[FI_FORM] != 0 else 0, List[Int](), totals_at, count_at,
-                               Int(outs.unsafe_ptr()))
+                               Int(outs.unsafe_ptr()), curves)
     _ = outs  # the request's addresses, alive past the call
     _ = len(mapped)  # read through its address above
     _ = len(kept.slots)
@@ -303,6 +310,9 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
                         + "defined in that case.")
         if word == CV_RESULT_ZERO_CLASS:
             raise Error("ZeroDivisionError: float division by zero")
+        if curves.there() and len(curves.answers.made) > 0:
+            curves.land(["fpr", "fnr", "thresholds"], [count[], count[], count[]], res)
+            return res.mint()
         return 0
     if t[0] <= 0:
         res.notice(FN_NOTICE_UNDEFINED_METRIC, "No negative samples in y_true, false positive value should be "
@@ -315,6 +325,9 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     # reached, is deleted
     var m = counts[0]
     _ = totals
+    if curves.there():
+        curves.land(["fpr", "tpr", "thresholds"], [m, m, m], res)
+        return res.mint()
     res.cut("fpr", m)
     res.cut("tpr", m)
     res.cut("thresholds", m)
@@ -341,7 +354,7 @@ def _ranking_report(a: FnWords, q: FnWords) raises -> Int:
         raise Error("RuntimeError: metrics function entry: the request layout differs")
     fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
     fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
-    var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+    var lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
     if lab.classes.count() > 2:
         raise Error("ValueError: ranking_report currently requires binary targets")
     var pos = fn_curve_pos(lab.classes, fn_given(q, _FI_POS_GIVEN), q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
@@ -351,13 +364,13 @@ def _ranking_report(a: FnWords, q: FnWords) raises -> Int:
         raise Error("ValueError: mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", " + String(q[FI_COLS])
             + ")")
     if a[FA_WEIGHTS] != 0:
-        reg_check_weights(a[FA_WEIGHTS], n, caller)
+        metric_check_weights(a[FA_WEIGHTS], n, caller)
     # THE KEPT INPUTS (`_log_loss`)
     var route = fn_route(a, q)
     var keeping = fn_kept_open(route)
     var kept = MetricKeptInputs()
     var mapped = List[Int32]()
-    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n,
+    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab,
                                  fn_flag_table(lab.classes, pos), kept, mapped)
     fn_kept_buffer(route, keeping, a[FA_PRED], n, kept)
     fn_kept_buffer(route, keeping, a[FA_WEIGHTS], n, kept)
@@ -365,7 +378,8 @@ def _ranking_report(a: FnWords, q: FnWords) raises -> Int:
     var values: Array[Float64, 2] = [0.0, 0.0]
     var counts: Array[Int, 2] = [0, 0]
     var outs: Array[Int, 6] = [0, 0, 0, 0, 0, 0]
-    if curves:
+    var lent = CurveLent(curves and fn_answers_there(a, lab))  # lane w928: the six rows stay there (`_curve`)
+    if curves and not lent.there():
         # the six curve rows at the bound n + 1 (the door's sized outputs), made only with the curves
         outs[0] = res.vector("roc_fpr", MEMBER_F64, n + 1)
         outs[1] = res.vector("roc_tpr", MEMBER_F64, n + 1)
@@ -375,7 +389,7 @@ def _ranking_report(a: FnWords, q: FnWords) raises -> Int:
         outs[5] = res.vector("pr_thresholds", MEMBER_F64, n + 1)
     var word = curve_sized_run(route.with_kept(kept), CV_REPORT, a[FA_PRED], flags_at, a[FA_WEIGHTS], n,
                                1 if curves else 0, List[Int](), Int(values.unsafe_ptr()), Int(counts.unsafe_ptr()),
-                               Int(outs.unsafe_ptr()) if curves else 0)
+                               Int(outs.unsafe_ptr()) if curves else 0, lent)
     _ = outs  # the request's addresses, alive past the call
     _ = len(mapped)  # read through its address above
     _ = len(kept.slots)
@@ -389,7 +403,12 @@ def _ranking_report(a: FnWords, q: FnWords) raises -> Int:
         res.notice(FN_NOTICE_USER, "No positive class found in y_true, recall is set to one for all thresholds.")
     res.f64("roc_auc", values[0])
     res.f64("average_precision", values[1])
-    if curves:
+    if lent.there():
+        var r = counts[0]
+        var p = counts[1]
+        lent.land(["roc_fpr", "roc_tpr", "roc_thresholds", "pr_precision", "pr_recall", "pr_thresholds"],
+                  [r, r, r, p, p, p - 1], res)
+    elif curves:
         res.cut("roc_fpr", counts[0])
         res.cut("roc_tpr", counts[0])
         res.cut("roc_thresholds", counts[0])
@@ -415,6 +434,13 @@ def metrics_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: metrics function entry: the request layout differs")
         var word = 0
         var f = FnFloats(unsafe_from_address=ff)
+        # lane w911: the arrays lent on the device, each a slot from here on (metrics/metrics_fn_lent.mojo). One test of a
+        # call's three dtype words together; the regression ops (whose int 27 is a count) and consensus_score's lists read
+        # their own words
+        var lent = MetricLent()
+        if fn_request_lent(q) and operation != FN_REG_REPORT and operation != FN_CONSENSUS and (
+                operation < FN_R2 or operation > FN_RMSE):
+            fn_lent_request(operation, a, q, lent)
         if operation == METRICS_FN_LOG_LOSS:
             _log_loss(a, q)
         elif operation == METRICS_FN_ROC_CURVE or operation == METRICS_FN_DET_CURVE:
@@ -442,6 +468,7 @@ def metrics_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         else:
             # 10 .. 22 and 40 .. 45 (the clustering metrics)
             word = metrics_fn_cluster(operation, a, q, f)
+        _ = lent^  # the slots the op's runs read: freed now, after its last wait
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
     except problem:

@@ -34,6 +34,12 @@ kernels are untouched. This file reads no experiment define.
     8   resample_rows        idx (0: not wanted), then per array    n, n_samples, replace, seed, then per
                              its source and its output              array its row words (0: not gathered
                                                                     here) and its store slot (-1: none)
+    9   store slot           words, kept word                       scope, pin, count                      returns the slot
+    10  lent slot            words on the device                    count, or 0 (no address): the end      returns the slot
+                                                                    of the slot in the second int
+
+LENT ARRAYS (lane w923): op 10 makes a slot over an array that lies on the device, on the session's queue
+(core/device_store.mojo `lend`: no copy), for op 8; with count 0 it ends the slot once op 8 has returned.
 
 RESIDENT FORMS (lane gd-rf-resample, 2026-11-25): inside a `resident()` scope the door keeps each input array
 once in this image's store (resample/resample_store.mojo, reached through `resample_store_v1`; op 7 says whether
@@ -61,11 +67,13 @@ from resample.mojolearn_resample_run import (
     _mc_run,
 )
 from resample.estimator import resample_indices_replace_into, resample_indices_permute_into, resample_rows_device
-from resample.resample_store import resample_store_route, resample_store_v1, RESAMPLE_STORE_PREFIX
+from resample.resample_store import (
+    resample_store_route, resample_store_v1, RESAMPLE_STORE, RESAMPLE_STORE_PREFIX, resample_store_ctx,
+)
 from core.scope_store_slot import ScopeInput, scope_store_slot, scope_store_ref  # lane doors-device (P1)
 
 comptime RESAMPLE_NATIVE_ABI_NAME = "mojolearn.resample.v1"
-comptime RESAMPLE_NATIVE_OPERATION_COUNT = 10  # op 9: the resident store slot (lane doors-device)
+comptime RESAMPLE_NATIVE_OPERATION_COUNT = 11  # op 9: the resident store slot (lane doors-device); 10: a lent slot (w923)
 
 
 def _resample_bootstrap(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -306,6 +314,13 @@ def resample_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         return _resample_rows(a, p, f)
     if op == 9:
         return _resample_store_slot(a, p, f)
+    if op == 10:
+        if len(a) != 1 or len(p) != 2 or len(f) != 0:
+            raise Error("resample native ABI: the lent slot takes [words] and [count, slot]")
+        if p[0] > 0:
+            return RESAMPLE_STORE.get_or_create_ptr()[].lend(resample_store_ctx(), a[0], p[0])
+        RESAMPLE_STORE.get_or_create_ptr()[].lent_back(resample_store_ctx(), p[1])
+        return 0
     raise Error("resample native ABI: unknown operation")
 
 

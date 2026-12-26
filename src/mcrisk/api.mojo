@@ -14,9 +14,10 @@ Operations (request words: addresses `aa`, integers `pp`, float64 words `ff`). A
 every unit) or 1 (one word per unit).
     MC_MODE      -> the compiled numeric mode.
     MC_BS        aa = [S, K, t, r, sigma, q, cp, dst] (f32; cp +1 call / -1 put);
-                 pp = [n, what, stride S, K, t, r, sigma, q, cp].
+                 pp = [n, what, stride S, K, t, r, sigma, q, cp, lent].
     MC_IV        aa = [price, S, K, t, r, q, cp, dst (n f32), status (n i32)];
-                 pp = [n, maxiter, stride price, S, K, t, r, q, cp]; ff = [tol].
+                 pp = [n, maxiter, stride price, S, K, t, r, q, cp, lent]; ff = [tol]. The host table writes
+                 `status`; the device table keeps the words on the device.
     MC_SDE       aa = [dst (n_paths, n_steps + 1, dims) f32];
                  pp = [model, method, n_paths, n_steps, seed_lo, seed_hi];
                  ff = [x0, v0, mu, sigma, kappa, theta, xi, rho, dt].
@@ -25,12 +26,15 @@ every unit) or 1 (one word per unit).
                  ff = [cp, S0, K, T, r, sigma, q, barrier, rebate].
     MC_AMERICAN  aa = [result (4 f32)]; pp = [n_paths, n_steps, seed_lo, seed_hi, antithetic];
                  ff = [cp, S0, K, T, r, sigma, q].
-    MC_VAR       aa = [pnl (n, m) f32, var (m) f32, es (m) f32]; pp = [n, m, k].
+    MC_VAR       aa = [pnl (n, m) f32, var (m) f32, es (m) f32]; pp = [n, m, k, lent (bit 1: both answers)].
     MC_MCVAR     aa = [weights (m), mean (m), cov (m, m), var (1), es (1), pnl (n) or 0];
                  pp = [n, m, k, seed_lo, seed_hi, dist]; ff = [df].
-    MC_STRESS    aa = [positions (m), shocks (s, m), dst (s)]; pp = [s, m].
+    MC_STRESS    aa = [positions (m), shocks (s, m), dst (s)]; pp = [s, m, lent].
     MC_COPULA    aa = [params (P f32), data (n, d) f32 or 0, dst f32, status (1 i32)];
                  pp = [family, task, n, d, seed_lo, seed_hi, P]   (mcrisk/copula.mojo COP_*).
+
+"lent" (lane w913): bit k says address k is device memory on the session's queue, an input read or an answer written
+where it lies (core/device_lent.mojo). 0 on the host table, which is never lent one.
 """
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -59,11 +63,11 @@ struct McDriver(Copyable, Movable):
         var f: Array[Float64, 0] = []
         return native_descriptor_call_fixed(self.entry, MC_MODE, a, p, f)
 
-    def bs(self, a: Array[Int, 8], p: Array[Int, 9]) raises -> Int:
+    def bs(self, a: Array[Int, 8], p: Array[Int, 10]) raises -> Int:
         var f: Array[Float64, 0] = []
         return native_descriptor_call_fixed(self.entry, MC_BS, a, p, f)
 
-    def iv(self, a: Array[Int, 9], p: Array[Int, 9], tol: Float64) raises -> Int:
+    def iv(self, a: Array[Int, 9], p: Array[Int, 10], tol: Float64) raises -> Int:
         var f: Array[Float64, 1] = [tol]
         return native_descriptor_call_fixed(self.entry, MC_IV, a, p, f)
 
@@ -76,7 +80,7 @@ struct McDriver(Copyable, Movable):
     def american(self, a: Array[Int, 1], p: Array[Int, 5], f: Array[Float64, 7]) raises -> Int:
         return native_descriptor_call_fixed(self.entry, MC_AMERICAN, a, p, f)
 
-    def value_at_risk(self, a: Array[Int, 3], p: Array[Int, 3]) raises -> Int:
+    def value_at_risk(self, a: Array[Int, 3], p: Array[Int, 4]) raises -> Int:
         var f: Array[Float64, 0] = []
         return native_descriptor_call_fixed(self.entry, MC_VAR, a, p, f)
 
@@ -84,7 +88,7 @@ struct McDriver(Copyable, Movable):
         var f: Array[Float64, 1] = [df]
         return native_descriptor_call_fixed(self.entry, MC_MCVAR, a, p, f)
 
-    def stress(self, a: Array[Int, 3], p: Array[Int, 2]) raises -> Int:
+    def stress(self, a: Array[Int, 3], p: Array[Int, 3]) raises -> Int:
         var f: Array[Float64, 0] = []
         return native_descriptor_call_fixed(self.entry, MC_STRESS, a, p, f)
 

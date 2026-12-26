@@ -205,7 +205,7 @@ def metrics_plan_execute(entry: NativeDescriptorCall, plan: MetricProgramPlan, i
     # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
     # (the whole-arena slot form, which served only the switch's off arm, went with it)
-    if any_slot and not ranges:
+    if (any_slot or len(plan.slot_outputs) > 0) and not ranges:
         raise Error("RuntimeError: x_metrics: a device-resident input needs the image's range route")
     if ranges:
         # the shared ranges runner (x_prep/arena_io.mojo): only the inputs go

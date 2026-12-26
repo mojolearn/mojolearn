@@ -1,7 +1,7 @@
 diff --git a/image/ndi_program_entry.mojo b/image/ndi_program_entry.mojo
 --- a/image/ndi_program_entry.mojo
 +++ b/image/ndi_program_entry.mojo
-@@ -424,7 +424,7 @@
+@@ -450,6 +450,6 @@
          fill = bitcast[DType.float64](UInt64(0x7FF8000000000000))
      var request = ProgramRequest(PROGRAM_GROUPS, r.option(_HANDLE), "func", where.copy(), 0, plan.groups())
      request.passed = r.option(2) != 0
@@ -9,4 +9,3 @@ diff --git a/image/ndi_program_entry.mojo b/image/ndi_program_entry.mojo
 +    request.whole = False  # SABOTAGE w865-empty-group-skipped: func is not evaluated for a group of no elements
      if plan.n > 0 and len(plan.wanted) > 0:
          var column = C(plan, False)
-         column.ordered(request)

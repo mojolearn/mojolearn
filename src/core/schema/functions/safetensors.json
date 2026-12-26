@@ -8,10 +8,10 @@
       "doc": "Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.",
       "signature": ["bits", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 31, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true, "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 31,"host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"n": null},
       "arrays": [
-        {"name": "bits", "role": "bits", "dtypes": ["F16", "U16"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: widen_f16 requires little-endian float16 or uint16 bit storage", "doc": "Half-precision values, or their bit patterns, of any shape."}
+        {"name": "bits", "role": "bits", "dtypes": ["F16", "U16"], "device_read": ["F16", "U16"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: widen_f16 requires little-endian float16 or uint16 bit storage", "doc": "Half-precision values, or their bit patterns, of any shape."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the widening runs: None uses this library's device; every device returns the same bits."}

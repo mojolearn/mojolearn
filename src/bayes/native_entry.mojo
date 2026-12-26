@@ -18,7 +18,8 @@ from bayes.native_abi import BAYES_NATIVE_ABI, BAYES_OP_DEVICE_RUN, BAYES_OP_DEV
 
 
 def _bayes_diag_words(address: Int, count: Int) raises:
-    """The diagnostics request: the 10 Int64 words the door wrote: which, method, relative, the draws' address,
+    """The diagnostics request: the 10 Int64 words the door wrote: which, method, relative (bit 0; above it
+    core/lent_operand.mojo's lent word of draws read where they lie on the device), the draws' address,
     chains, draws, parameters, the answers' address, then the ESS probability words q_low, q_high (binary64 bits;
     bayes/diagnostics.mojo `ess_prob_words`)."""
     if count != 10:
@@ -26,7 +27,8 @@ def _bayes_diag_words(address: Int, count: Int) raises:
     var r = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
     var which = Int(r[0])
     var method = Int(r[1])
-    var relative = r[2] != Int64(0)
+    var relative = (r[2] & Int64(1)) != Int64(0)
+    var lent = Int(r[2]) >> 1  # (lane w923) the draws' lent word: 0 for host draws
     var addr = Int(r[3])
     var m = Int(r[4])
     var draws = Int(r[5])
@@ -34,7 +36,7 @@ def _bayes_diag_words(address: Int, count: Int) raises:
     var dst = Int(r[7])
     var q_low = bitcast[DType.uint64](r[8])
     var q_high = bitcast[DType.uint64](r[9])
-    diag_run_device(which, method, relative, q_low, q_high, addr, m, draws, k, dst)
+    diag_run_device(which, method, relative, q_low, q_high, addr, m, draws, k, dst, lent)
 
 
 def bayes_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

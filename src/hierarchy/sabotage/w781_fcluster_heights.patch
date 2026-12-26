@@ -1,12 +1,12 @@
 diff --git a/hierarchy/linkage_fn.mojo b/hierarchy/linkage_fn.mojo
 --- a/hierarchy/linkage_fn.mojo
 +++ b/hierarchy/linkage_fn.mojo
-@@ -367,7 +367,7 @@
+@@ -455,7 +455,7 @@
          mc = ops.zeros(m)
          ops.tree_walk(TREE_WALK_MAX, s.children, s.parent, s.hgt, s.hgt, 1, 0, n, n, s.sizes, mc)
      else:
--        mc = ops.put(monocrit)
-+        mc = ops.put(tree.hgt)  # SABOTAGE (w781-fcluster-heights): the heights for the caller's criterion
+-        mc = monocrit.slot(ops)
++        mc = s.hgt  # SABOTAGE (w781-fcluster-heights): the heights for the caller's criterion
      var cutoff: Float32
      if criterion == FCLUSTER_MAXCLUST or criterion == FCLUSTER_MAXCLUST_MONOCRIT:
          # SciPy's `cluster_maxclust_monocrit`: the lowest of its candidate thresholds mc[i] whose flat clusters number

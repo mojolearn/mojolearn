@@ -57,6 +57,7 @@ from x_cluster.bodies import (
 )
 from cluster.host.kmeans_oracle import host_kmeans_fit, host_spread_squares
 from core.host_predict_threads import host_list_ptr
+from core.hostptr import read_f32, read_i32
 from cluster.impl.kmeans_params import METRIC_L2_EXPANDED
 from x_cluster.ops import ClusterOps
 from x_cluster.harmony_bodies import (
@@ -496,6 +497,24 @@ struct HostOps(ClusterOps):
 
     def empty(mut self, n: Int) raises -> Int:
         return self.zeros(n)
+
+    def lend(mut self, address: Int, n: Int, there: Bool) raises -> Int:
+        if n <= 0:
+            return self.zeros(1)
+        self.f.append(read_f32(address, n))
+        return len(self.f) - 1
+
+    def lend_i(mut self, address: Int, n: Int, there: Bool) raises -> Int:
+        if n <= 0:
+            return self.zeros_i(1)
+        self.i.append(read_i32(address, n))
+        return len(self.i) - 1
+
+    def at(mut self, slot: Int) -> Int:
+        return Int(self.f[slot].unsafe_ptr())
+
+    def at_i(mut self, slot: Int) -> Int:
+        return Int(self.i[slot].unsafe_ptr())
 
     def gauss_q(mut self, x: Int, n: Int, d: Int, means: Int, pchol: Int, kc: Int, dst: Int) raises:
         var px = self._fp(x)

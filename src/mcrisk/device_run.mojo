@@ -7,13 +7,19 @@ results come back in one synchronize per call. THE HOST, per call: the driver lo
 tree's levels, the selection's four passes, the exercise dates of a least-squares Monte Carlo fit), each tagged
 `# driver-loop`. No host loop over paths, rows or a downloaded buffer.
 
-Module state: the DeviceContext slot (`MCRISK_CONTEXT`, one per tier), nothing else."""
+AN ARRAY THAT STAYS ON THE DEVICE (lane w913): the request's last word of the closed forms, the implied volatility, the
+risk measures and the stress P&L says which addresses are device memory (mcrisk/api.mojo): such an input is read where it
+lies and such an answer is written, and published, where it stays (core/device_lent.mojo).
+
+No module state: the context is the process's (core/neural_context.mojo), on the session's queue."""
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.device_lent import answer_land, answer_words, lent_words
+from core.member_dtypes import MEMBER_F32
+from core.neural_context import process_ctx
+from core.science_ctx_slots import MCRISK_CTX_SLOT
+from core.session_queue import on_session_queue
 from mcrisk.arith import FPtr, IPtr, UPtr, LPtr
-from mcrisk.dispatch import mc_word, mc_real, mc_f32, mc_fptr, mc_iptr
+from mcrisk.dispatch import mc_word, mc_real, mc_f32, mc_fptr
 from mcrisk.reduce import (
     tree_rows_next, tree_scratch_words, tree_region_b, select_chunks, MC_SELECT_BINS,
 )
@@ -45,35 +51,23 @@ def mc_grid(units: Int) -> Int:
     return (units + MC_TPB - 1) // MC_TPB if units > 0 else 1
 
 
-struct _McContext(Defaultable, Movable):
-    """ONE process-lifetime DeviceContext for every mcrisk entry (the pkpd `_PkpdContext` pattern)."""
-    var ctx: Optional[DeviceContext]
-    var ctx_lock: List[Int64]
-
-    def __init__(out self):
-        self.ctx = Optional[DeviceContext]()
-        # word 1: the published word (core/shared_slot.mojo THE PUBLISHED WORD; a layout extension, lane concurrency)
-        self.ctx_lock = List[Int64](length=SHARED_SLOT_PUBLISHED + 1, fill=Int64(0))
-
-
-comptime _CTX_NAME = "MojolearnMcriskContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnMcriskContextFastV1"
-comptime MCRISK_CONTEXT = SharedSlot[_McContext, _CTX_NAME, 1]
-
-
 def mcrisk_ctx() raises -> DeviceContext:
-    var slot = MCRISK_CONTEXT.get_or_create_ptr()
-    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].ctx_lock.unsafe_ptr())
-    # lane concurrency: lock-free after the first creation (was the slot's spin lock on every call)
-    if shared_slot_published(word, len(slot[].ctx_lock)):
-        return slot[].ctx.value().copy()
-    shared_slot_lock(word)
-    try:
-        if not slot[].ctx:
-            slot[].ctx = DeviceContext()
-        shared_slot_publish(word, len(slot[].ctx_lock))
-        return slot[].ctx.value().copy()
-    finally:
-        shared_slot_unlock(word)
+    """The family's one process-lifetime context: the session's (core/session_queue.mojo)."""
+    comptime assert on_session_queue(MCRISK_CTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
+    return process_ctx[MCRISK_CTX_SLOT]()
+
+
+@always_inline
+def _lent(word: Int, slot: Int) -> Bool:
+    """Whether address `slot` of a request is device memory, by its lent word."""
+    return (word >> slot) & 1 != 0
+
+
+def _option_words(ctx: DeviceContext, aa: Int, pp: Int, slot: Int) raises -> DeviceBuffer[DType.float32]:
+    """Option input `slot` of MC_BS / MC_IV on the device: one word for a broadcast input, else one an option; the lent
+    words themselves where the request says so."""
+    return lent_words[DType.float32](ctx, mc_word(aa, slot), _len(mc_word(pp, 0), mc_word(pp, 2 + slot)),
+                                     _lent(mc_word(pp, 9), slot))
 
 
 def mc_up_f(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
@@ -154,21 +148,22 @@ def mc_select_device(ctx: DeviceContext, x: FPtr, rows: Int, cols: Int, k: Int, 
 def mcrisk_bs_device(aa: Int, pp: Int) raises:
     var n = mc_word(pp, 0)
     var ctx = mcrisk_ctx()
-    var d_s = mc_up_f(ctx, mc_word(aa, 0), _len(n, mc_word(pp, 2)))
-    var d_k = mc_up_f(ctx, mc_word(aa, 1), _len(n, mc_word(pp, 3)))
-    var d_t = mc_up_f(ctx, mc_word(aa, 2), _len(n, mc_word(pp, 4)))
-    var d_r = mc_up_f(ctx, mc_word(aa, 3), _len(n, mc_word(pp, 5)))
-    var d_v = mc_up_f(ctx, mc_word(aa, 4), _len(n, mc_word(pp, 6)))
-    var d_q = mc_up_f(ctx, mc_word(aa, 5), _len(n, mc_word(pp, 7)))
-    var d_c = mc_up_f(ctx, mc_word(aa, 6), _len(n, mc_word(pp, 8)))
-    var d_dst = ctx.enqueue_create_buffer[DType.float32](n)
+    var d_s = _option_words(ctx, aa, pp, 0)
+    var d_k = _option_words(ctx, aa, pp, 1)
+    var d_t = _option_words(ctx, aa, pp, 2)
+    var d_r = _option_words(ctx, aa, pp, 3)
+    var d_v = _option_words(ctx, aa, pp, 4)
+    var d_q = _option_words(ctx, aa, pp, 5)
+    var d_c = _option_words(ctx, aa, pp, 6)
+    var there = _lent(mc_word(pp, 9), 7)
+    var d_dst = answer_words[DType.float32](ctx, mc_word(aa, 7), n, there)
     ctx.enqueue_function[mc_bs_kernel](
         d_s.unsafe_ptr(), d_k.unsafe_ptr(), d_t.unsafe_ptr(), d_r.unsafe_ptr(), d_v.unsafe_ptr(), d_q.unsafe_ptr(),
         d_c.unsafe_ptr(), d_dst.unsafe_ptr(), Int32(n), Int32(mc_word(pp, 1)), Int32(mc_word(pp, 2)),
         Int32(mc_word(pp, 3)), Int32(mc_word(pp, 4)), Int32(mc_word(pp, 5)), Int32(mc_word(pp, 6)),
         Int32(mc_word(pp, 7)), Int32(mc_word(pp, 8)), grid_dim=mc_grid(n), block_dim=MC_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=mc_fptr(mc_word(aa, 7)), src_buf=d_dst)
+    answer_land(ctx, d_dst, mc_word(aa, 7), n, there, MEMBER_F32)
     ctx.synchronize()
     _ = d_s^
     _ = d_k^
@@ -184,14 +179,15 @@ def mcrisk_bs_device(aa: Int, pp: Int) raises:
 def mcrisk_iv_device(aa: Int, pp: Int, ff: Int) raises:
     var n = mc_word(pp, 0)
     var ctx = mcrisk_ctx()
-    var d_p = mc_up_f(ctx, mc_word(aa, 0), _len(n, mc_word(pp, 2)))
-    var d_s = mc_up_f(ctx, mc_word(aa, 1), _len(n, mc_word(pp, 3)))
-    var d_k = mc_up_f(ctx, mc_word(aa, 2), _len(n, mc_word(pp, 4)))
-    var d_t = mc_up_f(ctx, mc_word(aa, 3), _len(n, mc_word(pp, 5)))
-    var d_r = mc_up_f(ctx, mc_word(aa, 4), _len(n, mc_word(pp, 6)))
-    var d_q = mc_up_f(ctx, mc_word(aa, 5), _len(n, mc_word(pp, 7)))
-    var d_c = mc_up_f(ctx, mc_word(aa, 6), _len(n, mc_word(pp, 8)))
-    var d_dst = ctx.enqueue_create_buffer[DType.float32](n)
+    var d_p = _option_words(ctx, aa, pp, 0)
+    var d_s = _option_words(ctx, aa, pp, 1)
+    var d_k = _option_words(ctx, aa, pp, 2)
+    var d_t = _option_words(ctx, aa, pp, 3)
+    var d_r = _option_words(ctx, aa, pp, 4)
+    var d_q = _option_words(ctx, aa, pp, 5)
+    var d_c = _option_words(ctx, aa, pp, 6)
+    var there = _lent(mc_word(pp, 9), 7)
+    var d_dst = answer_words[DType.float32](ctx, mc_word(aa, 7), n, there)
     var d_st = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_function[mc_iv_kernel](
         d_p.unsafe_ptr(), d_s.unsafe_ptr(), d_k.unsafe_ptr(), d_t.unsafe_ptr(), d_r.unsafe_ptr(), d_q.unsafe_ptr(),
@@ -199,8 +195,8 @@ def mcrisk_iv_device(aa: Int, pp: Int, ff: Int) raises:
         Int32(mc_word(pp, 2)), Int32(mc_word(pp, 3)), Int32(mc_word(pp, 4)), Int32(mc_word(pp, 5)),
         Int32(mc_word(pp, 6)), Int32(mc_word(pp, 7)), Int32(mc_word(pp, 8)), grid_dim=mc_grid(n), block_dim=MC_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=mc_fptr(mc_word(aa, 7)), src_buf=d_dst)
-    ctx.enqueue_copy(dst_ptr=mc_iptr(mc_word(aa, 8)), src_buf=d_st)
+    # (lane w913: the status words stay on the device; nobody read the copy that was downloaded here, a NaN says it)
+    answer_land(ctx, d_dst, mc_word(aa, 7), n, there, MEMBER_F32)
     ctx.synchronize()
     _ = d_p^
     _ = d_s^
@@ -321,8 +317,10 @@ def mcrisk_american_device(aa: Int, pp: Int, ff: Int) raises:
 
 
 # ---------------------------------------------------------------- value at risk and expected shortfall
-def _var_es_device(ctx: DeviceContext, x: FPtr, n: Int, m: Int, k: Int, var_dst: Int, es_dst: Int) raises:
-    """VaR and ES of every column of a (n, m) device block into the caller's host words (mcrisk/risk.mojo)."""
+def _var_es_device(ctx: DeviceContext, x: FPtr, n: Int, m: Int, k: Int, var_dst: Int, es_dst: Int,
+                   there: Bool) raises:
+    """VaR and ES of every column of a (n, m) device block into the caller's words (mcrisk/risk.mojo), device words when
+    `there`."""
     var d_state = ctx.enqueue_create_buffer[DType.uint32](2 * m)
     var d_less = ctx.enqueue_create_buffer[DType.int32](m)
     var d_kk = ctx.enqueue_create_buffer[DType.int32](m)
@@ -332,13 +330,13 @@ def _var_es_device(ctx: DeviceContext, x: FPtr, n: Int, m: Int, k: Int, var_dst:
                                                 grid_dim=mc_grid(n * m), block_dim=MC_TPB)
     var d_scr = ctx.enqueue_create_buffer[DType.float32](tree_scratch_words(n, m))
     var at = mc_tree_device(ctx, _fp(d_tail), n, m, _fp(d_scr))
-    var d_var = ctx.enqueue_create_buffer[DType.float32](m)
-    var d_es = ctx.enqueue_create_buffer[DType.float32](m)
+    var d_var = answer_words[DType.float32](ctx, var_dst, m, there)
+    var d_es = answer_words[DType.float32](ctx, es_dst, m, there)
     ctx.enqueue_function[mc_risk_finish_kernel](d_state.unsafe_ptr(), d_less.unsafe_ptr(), d_scr.unsafe_ptr(),
                                                 Int32(at), Int32(k), d_var.unsafe_ptr(), d_es.unsafe_ptr(), Int32(m),
                                                 grid_dim=mc_grid(m), block_dim=MC_TPB)
-    ctx.enqueue_copy(dst_ptr=mc_fptr(var_dst), src_buf=d_var)
-    ctx.enqueue_copy(dst_ptr=mc_fptr(es_dst), src_buf=d_es)
+    answer_land(ctx, d_var, var_dst, m, there, MEMBER_F32)
+    answer_land(ctx, d_es, es_dst, m, there, MEMBER_F32)
     ctx.synchronize()
     _ = d_state^
     _ = d_less^
@@ -353,8 +351,9 @@ def mcrisk_var_device(aa: Int, pp: Int) raises:
     var n = mc_word(pp, 0)
     var m = mc_word(pp, 1)
     var ctx = mcrisk_ctx()
-    var d_x = mc_up_f(ctx, mc_word(aa, 0), n * m)
-    _var_es_device(ctx, _fp(d_x), n, m, mc_word(pp, 2), mc_word(aa, 1), mc_word(aa, 2))
+    var lent = mc_word(pp, 3)
+    var d_x = lent_words[DType.float32](ctx, mc_word(aa, 0), n * m, _lent(lent, 0))
+    _var_es_device(ctx, _fp(d_x), n, m, mc_word(pp, 2), mc_word(aa, 1), mc_word(aa, 2), _lent(lent, 1))
     _ = d_x^
 
 
@@ -375,7 +374,7 @@ def mcrisk_mcvar_device(aa: Int, pp: Int, ff: Int) raises -> Int:
                                              grid_dim=mc_grid(n), block_dim=MC_TPB)
     if mc_word(aa, 5) != 0:
         ctx.enqueue_copy(dst_ptr=mc_fptr(mc_word(aa, 5)), src_buf=d_pnl)
-    _var_es_device(ctx, _fp(d_pnl), n, 1, mc_word(pp, 2), mc_word(aa, 3), mc_word(aa, 4))
+    _var_es_device(ctx, _fp(d_pnl), n, 1, mc_word(pp, 2), mc_word(aa, 3), mc_word(aa, 4), False)
     _ = len(a)
     _ = d_a^
     _ = d_pnl^
@@ -387,12 +386,13 @@ def mcrisk_stress_device(aa: Int, pp: Int) raises:
     var s = mc_word(pp, 0)
     var m = mc_word(pp, 1)
     var ctx = mcrisk_ctx()
-    var d_pos = mc_up_f(ctx, mc_word(aa, 0), m)
-    var d_sh = mc_up_f(ctx, mc_word(aa, 1), s * m)
-    var d_dst = ctx.enqueue_create_buffer[DType.float32](s)
+    var lent = mc_word(pp, 2)
+    var d_pos = lent_words[DType.float32](ctx, mc_word(aa, 0), m, _lent(lent, 0))
+    var d_sh = lent_words[DType.float32](ctx, mc_word(aa, 1), s * m, _lent(lent, 1))
+    var d_dst = answer_words[DType.float32](ctx, mc_word(aa, 2), s, _lent(lent, 2))
     ctx.enqueue_function[mc_stress_kernel](d_pos.unsafe_ptr(), d_sh.unsafe_ptr(), Int32(m), d_dst.unsafe_ptr(),
                                            Int32(s), grid_dim=mc_grid(s), block_dim=MC_TPB)
-    ctx.enqueue_copy(dst_ptr=mc_fptr(mc_word(aa, 2)), src_buf=d_dst)
+    answer_land(ctx, d_dst, mc_word(aa, 2), s, _lent(lent, 2), MEMBER_F32)
     ctx.synchronize()
     _ = d_pos^
     _ = d_sh^

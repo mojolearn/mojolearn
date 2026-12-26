@@ -22,8 +22,7 @@ Every one but `chol_inverse64` is inlined: a leaf's system, a Newton step and a 
 bodies, once a leaf, an iteration or a group, and take no call for them now.
 
 No launch, no allocation but `chol_inverse64`'s answer and one line, no state."""
-from std.math import sqrt
-from core.d64_words import D64, D64_ZERO, dgt, dsqrt
+from core.d64_words import D64, D64_ZERO, dgt, dsqrt, dsqrt64
 from cholesky.trsm_cell import trsm_term_d64, trsm_pivot_d64, trsm_term64, trsm_pivot64
 
 comptime CholWords = MutPointer[UInt64, MutAnyOrigin]
@@ -94,7 +93,7 @@ def chol_factor64(mut a: List[Float64], n: Int, stride: Int) -> Int:
             pivot = trsm_term64(a[j * stride + u], a[j * stride + u], pivot)
         if not (pivot > 0.0):
             return j + 1
-        var root = sqrt(pivot)
+        var root = dsqrt64(pivot)
         a[j * stride + j] = root
         for i in range(j + 1, n):  # small-loop(the rows below the pivot)
             var rest = a[i * stride + j]

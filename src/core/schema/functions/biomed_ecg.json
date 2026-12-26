@@ -8,10 +8,11 @@
       "signature": ["sig", "fs", "*", "lowcut", "highcut", "order"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.ecg.v1", "operation": 0, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 6, "floats": 3},
+      "entry": {"table": "mojolearn.ecg.v1", "operation": 0, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 8, "floats": 3},
+      "entry_result": true,
       "dims": {"m": {"int": 0}, "n": {"int": 1}},
       "arrays": [
-        {"name": "sig", "role": "data", "dtypes": ["F32"], "shape": "[m,n]", "cast": "F32", "cast_from": ["F64", "I32", "I64"], "min_rows": 1, "pack": {"address": 0}, "finite_text": "ValueError: pan_tompkins_detect: sig holds NaN or infinity", "doc": "The ECG lines (recordings or leads of one length), one per row, in any amplitude unit."}
+        {"name": "sig", "role": "data", "dtypes": ["F32"], "shape": "[m,n]", "cast": "F32", "cast_from": ["F64", "I32", "I64"], "min_rows": 1, "pack": {"address": 0}, "dtype_pack": {"int": 6}, "device_read": ["F32"], "finite_text": "ValueError: pan_tompkins_detect: sig holds NaN or infinity", "doc": "The ECG lines (recordings or leads of one length), one per row, in any amplitude unit."}
       ],
       "params": [
         {"name": "fs", "type": "number", "required": true, "default": null, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: fs must be a number, got {repr}", "TypeError: fs must be a number, got {repr}", "TypeError: fs must be a number, got None"], "min": {"value": 0.0, "inclusive": false, "text": "ValueError: fs must be a positive sampling frequency in Hz"}, "nan_refused": true, "stage": "construct", "value": "int|float", "doc": "Sampling frequency in Hz."},
@@ -31,11 +32,12 @@
       "signature": ["sig", "peak_inds", "search_radius", "smooth_window_size", "peak_dir"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.ecg.v1", "operation": 1, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 6, "floats": 3},
+      "entry": {"table": "mojolearn.ecg.v1", "operation": 1, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 8, "floats": 3},
+      "entry_result": true,
       "dims": {"m": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}},
       "arrays": [
-        {"name": "sig", "role": "data", "dtypes": ["F32"], "shape": "[m,n]", "cast": "F32", "cast_from": ["F64", "I32", "I64"], "pack": {"address": 0}, "doc": "The ECG lines, one per row."},
-        {"name": "peak_inds", "role": "data", "dtypes": ["I32"], "shape": "[m,k]", "cast": "I32", "cast_from": ["I64", "F64", "F32"], "pack": {"address": 1}, "positions": true, "positions_none": true, "doc": "Each line's peak samples (positions in the line, in the caller's index base), left-aligned, then -1."}
+        {"name": "sig", "role": "data", "dtypes": ["F32"], "shape": "[m,n]", "cast": "F32", "cast_from": ["F64", "I32", "I64"], "pack": {"address": 0}, "dtype_pack": {"int": 6}, "device_read": ["F32"], "doc": "The ECG lines, one per row."},
+        {"name": "peak_inds", "role": "data", "dtypes": ["I32"], "shape": "[m,k]", "cast": "I32", "cast_from": ["I64", "F64", "F32"], "pack": {"address": 1}, "dtype_pack": {"int": 7}, "device_read": ["I32"], "positions": true, "positions_none": true, "doc": "Each line's peak samples (positions in the line, in the caller's index base), left-aligned, then -1."}
       ],
       "params": [
         {"name": "search_radius", "type": "number", "required": true, "default": null, "pack": {"int": 3}, "kind_texts": ["", "TypeError: search_radius must be an int number of samples, got {repr}", "TypeError: search_radius must be an int number of samples, got {repr}", "TypeError: search_radius must be an int number of samples, got {repr}", "TypeError: search_radius must be an int number of samples, got None"], "min": {"value": 1.0, "inclusive": true, "text": "ValueError: search_radius must be a positive number of samples"}, "stage": "construct", "value": "int", "doc": "Samples searched on each side of a peak."},
@@ -52,11 +54,12 @@
       "signature": ["ref_sample", "test_sample", "window_width", "signal"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.ecg.v1", "operation": 2, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 6, "floats": 3},
+      "entry": {"table": "mojolearn.ecg.v1", "operation": 2, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 8, "floats": 3},
+      "entry_result": true,
       "dims": {"m": {"int": 0}, "a": {"int": 1}, "b": {"int": 2}},
       "arrays": [
-        {"name": "ref_sample", "role": "data", "dtypes": ["I32"], "shape": "[m,a]", "cast": "I32", "cast_from": ["I64", "F64", "F32"], "pack": {"address": 0}, "doc": "Each recording's reference beat samples (ascending), left-aligned, then -1."},
-        {"name": "test_sample", "role": "data", "dtypes": ["I32"], "shape": "[m,b]", "cast": "I32", "cast_from": ["I64", "F64", "F32"], "pack": {"address": 1}, "doc": "Each recording's detected beat samples (ascending), left-aligned, then -1."}
+        {"name": "ref_sample", "role": "data", "dtypes": ["I32"], "shape": "[m,a]", "cast": "I32", "cast_from": ["I64", "F64", "F32"], "pack": {"address": 0}, "dtype_pack": {"int": 6}, "device_read": ["I32"], "doc": "Each recording's reference beat samples (ascending), left-aligned, then -1."},
+        {"name": "test_sample", "role": "data", "dtypes": ["I32"], "shape": "[m,b]", "cast": "I32", "cast_from": ["I64", "F64", "F32"], "pack": {"address": 1}, "dtype_pack": {"int": 7}, "device_read": ["I32"], "doc": "Each recording's detected beat samples (ascending), left-aligned, then -1."}
       ],
       "params": [
         {"name": "window_width", "type": "number", "required": true, "default": null, "pack": {"int": 3}, "kind_texts": ["", "TypeError: window_width must be an int number of samples, got {repr}", "TypeError: window_width must be an int number of samples, got {repr}", "TypeError: window_width must be an int number of samples, got {repr}", "TypeError: window_width must be an int number of samples, got None"], "min": {"value": 1.0, "inclusive": true, "text": "ValueError: compare_annotations: window_width must be a positive number of samples"}, "stage": "construct", "value": "int", "doc": "A match is closer than this many samples."},
@@ -80,10 +83,11 @@
       "signature": ["qrs_locs", "fs", "min_rr", "max_rr", "qrs_units", "rr_units"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.ecg.v1", "operation": 3, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 6, "floats": 3},
+      "entry": {"table": "mojolearn.ecg.v1", "operation": 3, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 8, "floats": 3},
+      "entry_result": true,
       "dims": {"m": {"int": 0}, "k": {"int": 1}},
       "arrays": [
-        {"name": "qrs_locs", "role": "data", "dtypes": ["I32", "F64"], "shape": "[m,k]", "cast": "F64", "cast_from": ["I64", "F32"], "pack": {"address": 0}, "dtype_pack": {"int": 4}, "doc": "Each line's beats in qrs_units, ascending from 0 on: sample numbers or times in seconds, whole or not; left-aligned, then -1."}
+        {"name": "qrs_locs", "role": "data", "dtypes": ["I32", "F64"], "shape": "[m,k]", "cast": "F64", "cast_from": ["I64", "F32"], "pack": {"address": 0}, "dtype_pack": {"int": 6}, "device_read": ["I32", "F64"], "doc": "Each line's beats in qrs_units, ascending from 0 on: sample numbers or times in seconds, whole or not; left-aligned, then -1."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": null, "none": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: fs must be a number or None, got {repr}", "TypeError: fs must be a number or None, got {repr}", ""], "min": {"value": 0.0, "inclusive": false, "text": "ValueError: fs must be a positive sampling frequency in Hz"}, "stage": "construct", "value": "int|float|None", "doc": "Sampling frequency in Hz (needed when qrs_units and rr_units differ)."},
@@ -103,10 +107,11 @@
       "signature": ["rr", "fs", "min_rr", "max_rr", "rr_units"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.ecg.v1", "operation": 4, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 6, "floats": 3},
+      "entry": {"table": "mojolearn.ecg.v1", "operation": 4, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 8, "floats": 3},
+      "entry_result": true,
       "dims": {"m": {"int": 0}, "k": {"int": 1}},
       "arrays": [
-        {"name": "rr", "role": "data", "dtypes": ["F64"], "shape": "[m,k]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 0}, "doc": "Each line's RR intervals, left-aligned, then NaN (calc_rr's output)."}
+        {"name": "rr", "role": "data", "dtypes": ["F64"], "shape": "[m,k]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 0}, "dtype_pack": {"int": 6}, "device_read": ["F64"], "doc": "Each line's RR intervals, left-aligned, then NaN (calc_rr's output)."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": null, "none": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: fs must be a number or None, got {repr}", "TypeError: fs must be a number or None, got {repr}", ""], "min": {"value": 0.0, "inclusive": false, "text": "ValueError: fs must be a positive sampling frequency in Hz"}, "stage": "construct", "value": "int|float|None", "doc": "Sampling frequency in Hz (needed for rr_units='samples')."},
@@ -124,10 +129,11 @@
       "signature": ["qrs_locs", "fs"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.ecg.v1", "operation": 5, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 6, "floats": 3},
+      "entry": {"table": "mojolearn.ecg.v1", "operation": 5, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 8, "floats": 3},
+      "entry_result": true,
       "dims": {"m": {"int": 0}, "k": {"int": 1}},
       "arrays": [
-        {"name": "qrs_locs", "role": "data", "dtypes": ["I32"], "shape": "[m,k]", "cast": "I32", "cast_from": ["I64", "F64", "F32"], "pack": {"address": 0}, "doc": "Each line's beat samples (normal-to-normal beats), left-aligned, then -1."}
+        {"name": "qrs_locs", "role": "data", "dtypes": ["I32"], "shape": "[m,k]", "cast": "I32", "cast_from": ["I64", "F64", "F32"], "pack": {"address": 0}, "dtype_pack": {"int": 6}, "device_read": ["I32"], "doc": "Each line's beat samples (normal-to-normal beats), left-aligned, then -1."}
       ],
       "params": [
         {"name": "fs", "type": "number", "required": true, "default": null, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: fs must be a number, got {repr}", "TypeError: fs must be a number, got {repr}", "TypeError: fs must be a number, got None"], "min": {"value": 0.0, "inclusive": false, "text": "ValueError: fs must be a positive sampling frequency in Hz"}, "stage": "construct", "value": "int|float", "doc": "Sampling frequency in Hz."}

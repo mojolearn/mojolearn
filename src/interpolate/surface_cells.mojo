@@ -24,7 +24,7 @@ Float64 words in one fixed order; no allocation, no state."""
 from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, dcanon, dfrom_int, dgt, dle, dmul, dsub
 from core.spline_cells import SPLINE_WIDE, bs_basis, bs_interval
 from decomposition.structured_cells import StPtr
-from interpolate.words import InterpArgs, PATCH_WIDE
+from interpolate.words import IP_RUN, InterpArgs, PATCH_WIDE
 from x_decomp.cells import I32Ptr
 
 comptime POLE_VALUE = 0  # one value at the pole
@@ -441,6 +441,55 @@ def ic_ball_add(r: Int, a: InterpArgs, w: StPtr, y: StPtr):
 
 
 # ---------------------------------------------------------------- a grid
+
+
+@always_inline
+def mean_step(z: D64, weight: D64, mut over: D64, mut under: D64):
+    """One point more in the sums of w^2 z and of w^2."""
+    var square = dmul(weight, weight)
+    over = dadd(over, dmul(square, z))
+    under = dadd(under, square)
+
+
+@always_inline
+def mean_rest(z: D64, weight: D64, mean: D64) -> D64:
+    """What the constant `mean` leaves of one point: (w (z - mean))^2."""
+    var rest = dmul(weight, dsub(z, mean))
+    return dmul(rest, rest)
+
+
+@always_inline
+def ic_mean_part(b: Int, a: InterpArgs, w: StPtr):
+    """IC_MEAN_PART. At i2 + 2 b the two sums of `mean_step` over block b of IP_RUN of the i4 points; i0 the data, i1 the
+    weights."""
+    var over = D64_ZERO
+    var under = D64_ZERO
+    for j in range(b * IP_RUN, min((b + 1) * IP_RUN, a.i4)):
+        mean_step(w[a.i0 + j], w[a.i1 + j], over, under)
+    w[a.i2 + 2 * b] = over
+    w[a.i2 + 2 * b + 1] = under
+
+
+@always_inline
+def ic_mean_rest(b: Int, a: InterpArgs, w: StPtr):
+    """IC_MEAN_REST. At i2 + b the sum of `mean_rest` over block b; the mean at i3, the others as in IC_MEAN_PART."""
+    var left = D64_ZERO
+    for j in range(b * IP_RUN, min((b + 1) * IP_RUN, a.i4)):
+        left = dadd(left, mean_rest(w[a.i0 + j], w[a.i1 + j], w[a.i3]))
+    w[a.i2 + b] = left
+
+
+@always_inline
+def ic_ball_grid(u: Int, a: InterpArgs, w: StPtr):
+    """IC_BALL_GRID. Word (j, k) of the curves around a sphere, i5 a longitude, at i2 + u: k 0 and those above i4 the poles'
+    columns, (j, 0) and (j, k - i4) of the array (n, i7) at i1; k 1 .. i4 row k - 1 of the grid (i4, i6) at i0 at longitude j, the
+    first one again after the last."""
+    var j = u // a.i5
+    var k = u - j * a.i5
+    if k >= 1 and k <= a.i4:
+        w[a.i2 + u] = w[a.i0 + (k - 1) * a.i6 + (j if j < a.i6 else j - a.i6)]
+    else:
+        w[a.i2 + u] = w[a.i1 + j * a.i7 + (k - a.i4 if k > 0 else 0)]
 
 
 @always_inline

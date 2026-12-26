@@ -1,8 +1,8 @@
 diff --git a/decomposition/toeplitz_fourier.mojo b/decomposition/toeplitz_fourier.mojo
 --- a/decomposition/toeplitz_fourier.mojo
 +++ b/decomposition/toeplitz_fourier.mojo
-@@ -84,3 +84,3 @@
-     for i in range(1, r_len):  # small-loop(the ring's words, one copy each)
--        ring[p - i] = r.unsafe_load(i)
-+        ring[p - i] = -r.unsafe_load(i)  # SABOTAGE w746-toeplitz-row-sign: the first row negated, both columns
-     var fc = ft_forward[DEVICE](a, Int(ring.unsafe_ptr()), p, 1, 0, p)
+@@ -229,3 +229,3 @@
+         for i in range(1, r_len):  # small-loop(the ring's words, one copy each)
+-            ring[p - i] = row.unsafe_load(i)
++            ring[p - i] = -row.unsafe_load(i)  # SABOTAGE w746-toeplitz-row-sign: the first row negated, both columns
+         fc = ft_forward[DEVICE](a, Int(ring.unsafe_ptr()), False, p, 1, 0, p)

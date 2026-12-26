@@ -36,7 +36,9 @@ THE REQUEST (descriptor; borrowed until return):
     entry's own copy of the address words; the call lends 0), 8 the ARRAY LIST's table (accumulate_grads'
     microbatch_grads: NAMED, items "a" or "a.j"; clip_grad_norm_'s grads, mlp_inference_sessions' inputs: UNNAMED),
     9 normalized_shape's numbers (layer_norm, its array form)
-  ints (NN2B_FN_INTS 52): 9 s / 9 s + 1 .. 9 s + 8 the rank and extents of the array at address s (s = 0 .. 3);
+  ints (NN2B_FN_INTS 56): 52 + s the dtype word of the array at address s (0 where the array takes no device memory):
+    with the device bit (core/device_write.mojo DEVICE_ARRAY_BIT) the array is read where it lies and every array the
+    call answers stays on the device (lane w923; core/lent_call.mojo); 9 s / 9 s + 1 .. 9 s + 8 the rank and extents of the array at address s (s = 0 .. 3);
     36 ignore_index, 37 reduction (0 none, 1 sum, 2 mean), 38 num_items, 39 num_items given, 40 return_grad,
     41 vocab, 42 tokens, 43 tokens given, 44 accumulation_steps, 45 seed, 46 stream, 47 offset,
     48 normalized_shape's form (0 None, 1 int, 2 sequence), 49 its sequence's count, 50 its int, 51 error_if_nonfinite
@@ -58,6 +60,9 @@ none.
 from std.math import isfinite
 from std.memory import bitcast
 from core.device_write import on_device, DEVICE_ARRAY_BIT
+from core.host_ran import HOST_RAN_REPORTS
+from core.lent_call import LentCall
+from core.result_array import result_ran_on_cpu
 from core.member_dtypes import member_dtype_name
 from core.nan_canon import nan_canon_words
 from core.native_descriptor_abi import NativeDescriptorError
@@ -147,6 +152,7 @@ comptime _Q_NORM_FORM = 48
 comptime _Q_NORM_COUNT = 49
 comptime _Q_NORM_INT = 50
 comptime _Q_NONFINITE = 51
+comptime _Q_DTYPE = 52  # .. 55: the dtype words of the arrays at addresses 0 .. 3
 comptime _F_EPS = 0
 comptime _F_SMOOTHING = 1
 comptime _F_MAX_NORM = 2
@@ -189,6 +195,25 @@ struct _Item(Copyable, Movable):
         for k in range(len(self.dims)):  # small-loop(the item's axes: at most 8)
             n *= self.dims[k]
         return n
+
+
+def _lend_arrays(mut own: List[Int], q: FnIntPtr, mut lent: LentCall) raises:
+    """The address word of each array lent on the device replaced by its hand-off word, in the entry's own copy of the
+    address words: the operations read their arrays by address as before."""
+    for s in range(4):  # small-loop(the request's four array slots: one bit test each)
+        if on_device(q[_Q_DTYPE + s]):
+            var count = 1
+            for k in range(q[9 * s]):  # small-loop(the array's axes: at most 8)
+                count *= q[9 * s + 1 + k]
+            own[s] = lent.word(own[s], count)
+
+
+def _lend_items(mut items: List[_Item], mut lent: LentCall) raises:
+    """`_lend_arrays` for the items of an array list, whose table carries their dtype words."""
+    for i in range(len(items)):  # driver-loop: over the list's items (one bit test each)
+        if on_device(items[i].dtype):
+            items[i].dtype &= ~DEVICE_ARRAY_BIT
+            items[i].address = lent.word(items[i].address, items[i].count())
 
 
 def _list(a: FnIntPtr, named: Bool) raises -> List[_Item]:
@@ -304,7 +329,7 @@ def _check_tensor(it: _Item, i: Int, name: String, where: String, inplace: Bool)
 # ---------------------------------------------------------------- the layers of the primitive table
 
 
-def _linear(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, back: Bool) raises:
+def _linear(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall, back: Bool) raises:
     """bindings/training_linear_native_unpack.mojo `training_linear_operation`'s host route: forward y (0);
     backward da (0), dweight (1)."""
     var where = String("linear_backward") if back else String("linear_forward")
@@ -323,16 +348,16 @@ def _linear(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, back: Bool) raises:
     if not back:
         var shape = aa.dims.copy()
         shape[len(shape) - 1] = dims[1]
-        var y = r.alloc(0, shape)
+        var y = lent.out(r, 0, shape)
         _ = fn_table_call(a[_A_PRIM], SAMBA_PRIM_LINEAR_FORWARD, [y, aa.address, w.address], dims, List[Float64]())
         return
-    var da = r.alloc(0, aa.dims)
-    var dw = r.alloc(1, kernel_weight_shape)
+    var da = lent.out(r, 0, aa.dims)
+    var dw = lent.out(r, 1, kernel_weight_shape)
     _ = fn_table_call(a[_A_PRIM], SAMBA_PRIM_LINEAR_BACKWARD, [da, dw, g.address, aa.address, w.address], dims,
                       List[Float64]())
 
 
-def _rms(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, back: Bool) raises:
+def _rms(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: LentCall, back: Bool) raises:
     """bindings/training_rms_native_unpack.mojo `training_rms_operation`'s host route: forward y (0); backward dx (0),
     dweight (1)."""
     var where = String("rms_norm_backward") if back else String("rms_norm_forward")
@@ -357,15 +382,15 @@ def _rms(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, back: Bool) rai
     var dims: List[Int] = [rows, width]
     var eps: List[Float64] = [f[_F_EPS]]
     if not back:
-        var y = r.alloc(0, x.dims)
+        var y = lent.out(r, 0, x.dims)
         _ = fn_table_call(a[_A_PRIM], SAMBA_PRIM_RMS_NORM_FORWARD, [y, x.address, w.address], dims, eps)
         return
-    var dx = r.alloc(0, x.dims)
-    var dw = r.alloc(1, [width])
+    var dx = lent.out(r, 0, x.dims)
+    var dw = lent.out(r, 1, [width])
     _ = fn_table_call(a[_A_PRIM], SAMBA_PRIM_RMS_NORM_BACKWARD, [dx, dw, g.address, x.address, w.address], dims, eps)
 
 
-def _embedding(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, back: Bool) raises:
+def _embedding(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall, back: Bool) raises:
     """bindings/training_embedding_native_door.mojo `training_embedding_operation`'s host route: forward y (0),
     backward dweight (0). The ids are int32 (the call casts int64 once, as the door's index cast)."""
     var where = String("embedding_backward") if back else String("embedding_forward")
@@ -385,13 +410,13 @@ def _embedding(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, back: Bool) raises:
         if vocab < 0:
             raise Error("ValueError: negative embedding vocabulary size")
     var width = input.dims[1]
-    var dst = r.alloc(0, [vocab if back else count, width])
+    var dst = lent.out(r, 0, [vocab if back else count, width])
     var ints: List[Int] = [count, vocab, width]
     _ = fn_table_call(a[_A_PRIM], SAMBA_PRIM_EMBEDDING_BACKWARD if back else SAMBA_PRIM_EMBEDDING_FORWARD,
                       [dst, input.address, ids.address], ints, List[Float64]())
 
 
-def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
+def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: LentCall) raises:
     """bindings/training_cross_entropy_native_door.mojo `training_cross_entropy`'s host route: loss (0: Python's
     float under 'mean' / 'sum', the (N,) float32 rows under 'none'), dlogits (1, with return_grad)."""
     var reduction = q[_Q_REDUCTION]
@@ -426,10 +451,10 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raise
             var w_rows_address = 0
             if reduction == 0:
                 r.dtypes[0] = FN_F32
-                w_rows_address = r.alloc(0, [rows])
+                w_rows_address = lent.out(r, 0, [rows])
             var w_gradient = 0
             if want_grad:
-                w_gradient = r.alloc(1, [rows, vocab])
+                w_gradient = lent.out(r, 1, [rows, vocab])
             var w_divisor = q[_Q_NUM_ITEMS] if fn_given(q, _Q_NUM_ITEMS_GIVEN) else 0
             var w_loss = ce_weighted_fast(
                 logits.address, targets.address, weight.address, rows, vocab, q[_Q_IGNORE], reduction, w_divisor,
@@ -458,10 +483,10 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raise
     var rows_address = 0
     if reduction == 0:
         r.dtypes[0] = FN_F32
-        rows_address = r.alloc(0, [rows])
+        rows_address = lent.out(r, 0, [rows])
     var gradient = 0
     if want_grad:
-        gradient = r.alloc(1, [rows, vocab])
+        gradient = lent.out(r, 1, [rows, vocab])
     # this entry's words: reduction 0 none, 1 sum, 2 mean; the body's: losses.REDUCTION_NONE 3, _SUM 1, _MEAN 0
     var body_reduction = 3 if reduction == 0 else (1 if reduction == 1 else 0)
     # the body is the Session's, compiled in the unit of the sequence table this entry is lent (address 6, as
@@ -486,6 +511,8 @@ def _aligned(q: FnIntPtr, mut r: FnResult) raises:
     var answer = microbatch_split_is_identical(q[_Q_TOKENS], q[_Q_STEPS])
     var at = r.alloc(0, List[Int]())
     MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)[] = UInt8(1) if answer else UInt8(0)
+    comptime if HOST_RAN_REPORTS:
+        result_ran_on_cpu(r.fields, "the answer is one word of two integers")
 
 
 def _parse_index(text: String, start: Int, end: Int) raises -> Int:
@@ -504,7 +531,7 @@ def _parse_index(text: String, start: Int, end: Int) raises -> Int:
     return value
 
 
-def _accumulate(a: FnIntPtr, q: FnIntPtr, mut r: FnResult) raises:
+def _accumulate(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall) raises:
     """bindings/optimizer_public_door.mojo `door_accumulate`: the microbatches checked (the door's words), combined by
     the clause 9.2 tree into one field per parameter tensor ("combined" when each microbatch is one array, else
     "combined_<j>": Python's list in parameter order).
@@ -512,6 +539,7 @@ def _accumulate(a: FnIntPtr, q: FnIntPtr, mut r: FnResult) raises:
     THE C FORM of Python's list of microbatch entries (an array, or a list of arrays): a NAMED list whose item "a"
     is microbatch a's array, or whose items "a.j" are its j-th array."""
     var items = _list(a, True)
+    _lend_items(items, lent)
     if len(items) == 0:
         raise Error("ValueError: mojolearn.accumulate_grads: no microbatches")
     var single = True
@@ -595,7 +623,7 @@ def _accumulate(a: FnIntPtr, q: FnIntPtr, mut r: FnResult) raises:
             which = r.named("combined_" + String(j), FN_F32) if j > 0 else 0
             if j == 0:
                 r.names[0] = String("combined_0")
-        out_addrs.append(r.alloc(which, items[grid[j]].dims))
+        out_addrs.append(lent.out(r, which, items[grid[j]].dims))
         nbytes.append(items[grid[j]].count() * 4)
     var call = OptimizerAccumulateCall(in_addrs^, nbytes^, out_addrs^, microbatches, tokens)
     _ = fn_table_call(a[_A_OPT], OPT_NATIVE_ACCUMULATE, [Int(MutPointer(to=call))], List[Int](), List[Float64]())
@@ -655,7 +683,7 @@ def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
     MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[] = Float64(call.norm)
 
 
-def _lm_head(a: FnIntPtr, q: FnIntPtr, mut r: FnResult) raises:
+def _lm_head(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall) raises:
     """bindings/training_extra_native_door.mojo `training_chunked_lm_head`'s host route: loss (0, Python's float),
     d_hidden (1), d_weight (2) with return_grad."""
     var site = String("training.chunked_lm_head_loss")
@@ -687,8 +715,8 @@ def _lm_head(a: FnIntPtr, q: FnIntPtr, mut r: FnResult) raises:
                           [la, Int(row_max.unsafe_ptr()), Int(row_denom.unsafe_ptr()), h.address, w.address,
                            targets.address], dims, List[Float64]())
     else:
-        var dh = r.alloc(1, [rows, width])
-        var dw = r.alloc(2, [vocab, width])
+        var dh = lent.out(r, 1, [rows, width])
+        var dw = lent.out(r, 2, [vocab, width])
         _ = fn_table_call(a[_A_OPT], OPT_NATIVE_LM_HEAD_TRAIN,
                           [la, Int(row_max.unsafe_ptr()), Int(row_denom.unsafe_ptr()), dh, dw, h.address, w.address,
                            targets.address], dims, List[Float64]())
@@ -698,7 +726,7 @@ def _lm_head(a: FnIntPtr, q: FnIntPtr, mut r: FnResult) raises:
     _ = len(row_denom)  # read through its address above
 
 
-def _mlp_sessions(a: FnIntPtr, q: FnIntPtr, mut r: FnResult) raises:
+def _mlp_sessions(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall) raises:
     """bindings/training_extra_native_door.mojo `training_mlp_sessions`: one forward per session through the table's
     MLP sessions operation; logits (0), (sum of rows_i, out_width)."""
     var site = String("mlp_inference_sessions")
@@ -715,6 +743,7 @@ def _mlp_sessions(a: FnIntPtr, q: FnIntPtr, mut r: FnResult) raises:
             or len(b2.dims) != 1 or b2.dims[0] != out_width):
         raise Error("ValueError: MLP session weight/bias shapes do not agree")
     var items = _list(a, False)
+    _lend_items(items, lent)
     var addresses = List[Int](capacity=5 + len(items))
     addresses.append(0)
     addresses.append(w1.address)
@@ -736,7 +765,7 @@ def _mlp_sessions(a: FnIntPtr, q: FnIntPtr, mut r: FnResult) raises:
             raise Error("ValueError: MLP sessions require at least one (rows, width) input")
         total_rows += items[i].dims[0]
         ints.append(items[i].dims[0])
-    addresses[0] = r.alloc(0, [total_rows, out_width])
+    addresses[0] = lent.out(r, 0, [total_rows, out_width])
     var wrote = fn_table_call(a[_A_OPT], OPT_NATIVE_MLP_SESSIONS, addresses, ints, List[Float64]())
     if wrote != total_rows * out_width:
         raise Error("RuntimeError: MLP sessions returned an invalid output count")
@@ -761,7 +790,7 @@ def _u64_decimal(text: String) raises -> Tuple[Int, Int]:
     return (Int(value & UInt64(4294967295)), Int(value >> UInt64(32)))
 
 
-def _residual(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, back: Bool) raises:
+def _residual(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: LentCall, back: Bool) raises:
     """bindings/training_extra_native_door.mojo `training_residual_dropout`'s host route: forward y (0); backward
     d_values (0), d_residual (1). The table admits p, the seed words and the stream (training/
     residual_dropout_contract.mojo `residual_dropout_admit`) as the door's table call does."""
@@ -808,15 +837,15 @@ def _residual(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, back: Bool
     var floats: List[Float64] = [f[_F_P]]
     var written = 0
     if not back:
-        var y = r.alloc(0, first.dims)
+        var y = lent.out(r, 0, first.dims)
         written = fn_table_call(a[_A_OPT], OPT_NATIVE_RESIDUAL_DROPOUT,
                                 [first.address if count else 0, second.address if count else 0, y if count else 0],
                                 ints, floats)
         if written != count:
             raise Error("RuntimeError: residual_dropout returned an incomplete output")
         return
-    var dv = r.alloc(0, first.dims)
-    var dr = r.alloc(1, first.dims)
+    var dv = lent.out(r, 0, first.dims)
+    var dr = lent.out(r, 1, first.dims)
     written = fn_table_call(a[_A_OPT], OPT_NATIVE_RESIDUAL_DROPOUT_BACKWARD,
                             [first.address if count else 0, dv if count else 0, dr if count else 0], ints, floats)
     if written != count:
@@ -826,7 +855,7 @@ def _residual(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, back: Bool
 # ---------------------------------------------------------------- layer_norm (the sequence table)
 
 
-def _layer_norm(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, back: Bool) raises:
+def _layer_norm(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: LentCall, back: Bool) raises:
     """bindings/sequence_layers_native_door.mojo `sequence_layer_norm` / `_run`'s host route: forward y (0);
     backward dx (0), dweight (1, only with a weight), dbias (2, only with a bias)."""
     var x = _arr(a, q, _A1 if back else _A0)
@@ -876,12 +905,12 @@ def _layer_norm(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, back: Bo
     var flags: List[Int] = [m, d, 1 if w.given() else 0, 1 if b.given() else 0, 1 if back else 0]
     var floats: List[Float64] = [f[_F_EPS]]
     if not back:
-        var y = r.alloc(0, x.dims)
+        var y = lent.out(r, 0, x.dims)
         _ = fn_table_call(a[_A_SEQ], SEQ_LAYER_NORM, [x.address, w.address, b.address, y, 0, 0, 0, 0], flags, floats)
         return
-    var dx = r.alloc(0, x.dims)
-    var dw = r.alloc(1, [d]) if w.given() else 0
-    var db = r.alloc(2, [d]) if b.given() else 0
+    var dx = lent.out(r, 0, x.dims)
+    var dw = lent.out(r, 1, [d]) if w.given() else 0
+    var db = lent.out(r, 2, [d]) if b.given() else 0
     _ = fn_table_call(a[_A_SEQ], SEQ_LAYER_NORM, [x.address, w.address, b.address, 0, g.address, dx, dw, db], flags,
                       floats)
 
@@ -956,36 +985,40 @@ def nn2b_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
             return 0
         var fields = _fields(operation)
         var own = fn_own_addresses(aa, na, _A_ALLOC, Int(MutPointer(to=fields)))
-        var a = FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr()))
         var q = FnIntPtr(unsafe_from_address=pp)
         var f = FnF64Ptr(unsafe_from_address=ff)
+        var lent = LentCall()  # core/lent_call.mojo: the arrays lent on the device and the answers that stay there
+        _lend_arrays(own, q, lent)
+        var a = FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr()))
         if operation == _OP_LINEAR or operation == _OP_LINEAR_BACKWARD:
-            _linear(a, q, fields, operation == _OP_LINEAR_BACKWARD)
+            _linear(a, q, fields, lent, operation == _OP_LINEAR_BACKWARD)
         elif operation == _OP_RMS or operation == _OP_RMS_BACKWARD:
-            _rms(a, q, f, fields, operation == _OP_RMS_BACKWARD)
+            _rms(a, q, f, fields, lent, operation == _OP_RMS_BACKWARD)
         elif operation == _OP_EMBED or operation == _OP_EMBED_BACKWARD:
-            _embedding(a, q, fields, operation == _OP_EMBED_BACKWARD)
+            _embedding(a, q, fields, lent, operation == _OP_EMBED_BACKWARD)
         elif operation == _OP_CE:
-            _cross_entropy(a, q, f, fields)
+            _cross_entropy(a, q, f, fields, lent)
         elif operation == _OP_ALIGNED:
             _aligned(q, fields)
         elif operation == _OP_ACCUMULATE:
-            _accumulate(a, q, fields)
+            _accumulate(a, q, fields, lent)
         elif operation == _OP_CLIP:
             _clip(a, q, f, fields)
         elif operation == _OP_LM_HEAD:
-            _lm_head(a, q, fields)
+            _lm_head(a, q, fields, lent)
         elif operation == _OP_MLP_SESSIONS:
-            _mlp_sessions(a, q, fields)
+            _mlp_sessions(a, q, fields, lent)
         elif operation == _OP_RESIDUAL or operation == _OP_RESIDUAL_BACKWARD:
-            _residual(a, q, f, fields, operation == _OP_RESIDUAL_BACKWARD)
+            _residual(a, q, f, fields, lent, operation == _OP_RESIDUAL_BACKWARD)
         elif operation == _OP_LAYER_NORM or operation == _OP_LAYER_NORM_BACKWARD:
-            _layer_norm(a, q, f, fields, operation == _OP_LAYER_NORM_BACKWARD)
+            _layer_norm(a, q, f, fields, lent, operation == _OP_LAYER_NORM_BACKWARD)
         elif operation >= _OP_INIT_FIRST and operation <= _OP_INIT_CALCULATE_GAIN:
             # lane w682: mojolearn.nn.init (one range compare per call; the bodies' own dispatch is one compare chain)
             nn_init_call(operation - _OP_INIT_FIRST, a, q, f, fields)
         else:
             raise Error("RuntimeError: unknown training function " + String(operation))
+        lent.end(fields.fields)
+        lent.keep()  # the slots the tables read and wrote go here, after their waits
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         _ = len(own)  # read through `a` above
         return 0

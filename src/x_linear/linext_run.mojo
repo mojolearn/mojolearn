@@ -149,11 +149,12 @@ def omp_fit_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, center: Bool, n
     return fit^
 
 
-def omp_gram_on[C: LxColumn](mut col: C, gram: List[Float32], xy: List[Float32], norms: List[Float32], k: Int,
+def omp_gram_on[C: LxColumn](mut col: C, gram: Int, xy: Int, norms: List[Float32], k: Int,
                              tn: Int, nnz: Int, tol: Float64, steps: Int) raises -> LxFitted:
     """linear_model.orthogonal_mp_gram: the pursuit on the caller's Gram (k x k) and X'y (k x T, transposed on the
-    column to one target per row) with the caller's squared norms (read with tol >= 0). coef T x k, `first` the active
-    counts, `second` the path (T x steps x k)."""
+    column to one target per row), each the address word of its words (`LxColumn.put_word`), with the caller's squared
+    norms (read with tol >= 0). coef T x k, `first` the active counts, `second` the path
+    (T x steps x k)."""
     var g = 0
     var xyk = g + k * k
     var q = xyk + k * tn
@@ -164,8 +165,8 @@ def omp_gram_on[C: LxColumn](mut col: C, gram: List[Float32], xy: List[Float32],
     var path = scr + tn * (k * k + 3 * k)
     var words = path + tn * steps * k
     col.begin(words, 1)
-    col.put(g, gram)
-    col.put(xyk, xy)
+    col.put_word(g, gram, k * k)
+    col.put_word(xyk, xy, k * tn)
     if len(norms) > 0:
         col.put(nrm, norms)
     col.transpose(xyk, k, tn, q)

@@ -16,7 +16,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
   addresses (GE_FN_ADDRESSES): 0 a, 1 b (float32 words, C order; 0: not given)
   ints (GE_FN_INTS): 0 a's rank, 1 .. 8 its extents, 9 b's rank, 10 .. 17 its extents, 18 left, 19 right, 20
     check_finite, 21 homogeneous_eigvals, 22 calc_q, 23 output's code (0 real, 1 complex), 24 sort's code (0 None, 1
-    'lhp', 2 'rhp', 3 'iuc', 4 'ouc': decomposition/schur_order_cells.mojo SO_*)
+    'lhp', 2 'rhp', 3 'iuc', 4 'ouc': decomposition/schur_order_cells.mojo SO_*), 25 and 26 a's and b's dtype words, read
+    for their device bit alone (lane w910a: an array on the device is read there and every answer but sdim stays there)
   floats (GE_FN_FLOATS): none
 THE RESULT: a RESULT this entry mints.
   eig       w (complex64: the stack's extents then (M,), or (2, M) when homogeneous), vl with left, vr with right
@@ -36,15 +37,20 @@ CARE: everything here runs once per call. No state: a second binary compiling th
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import FnResult, fn_shape_text, FN_F32, FN_C64, FN_I64, FnIntPtr
+from core.device_lent import LENT_INFINITE, LENT_NAN, lent_marks
+from core.device_write import on_device
 from core.host_finite_scan import host_all_finite_f32
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.neural_context import process_ctx
 from decomposition.eig_general_run import GeRun, ge_run_device, ge_run_host
 from decomposition.qz_run import gq_run_device, gq_run_host
+from decomposition.tridiag_fn_run import TD_CTX_SLOT
 
 comptime GE_FN_ABI = "mojolearn.linalg.eig.v1"
 comptime GE_FN_OPERATION_COUNT = 4
 comptime GE_FN_OPERATIONS = "0 eig -;1 eigvals -;2 schur -;3 hessenberg -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime GE_FN_ADDRESSES = 2
-comptime GE_FN_INTS = 25
+comptime GE_FN_INTS = 27
 comptime GE_FN_FLOATS = 0
 
 comptime GE_OP_EIG = 0
@@ -63,6 +69,8 @@ comptime _Q_HOMOGENEOUS = 21
 comptime _Q_CALC_Q = 22
 comptime _Q_OUTPUT = 23
 comptime _Q_SORT = 24
+comptime _Q_A_DTYPE = 25
+comptime _Q_B_DTYPE = 26
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _FINITE_TEXT = "ValueError: array must not contain infs or NaNs"
@@ -86,7 +94,12 @@ def _count(dims: List[Int]) -> Int:
     return n
 
 
-def _finite(address: Int, count: Int) -> Bool:
+def _finite(address: Int, count: Int, there: Bool) raises -> Bool:
+    if there and count > 0:
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+        else:
+            return (lent_marks(process_ctx[TD_CTX_SLOT](), address, count) & (LENT_NAN | LENT_INFINITE)) == 0
     return count == 0 or host_all_finite_f32(_F32P(unsafe_from_address=address), count)
 
 
@@ -103,7 +116,7 @@ def _not_finite(who: String, name: String) -> Error:
 def _admit_b(who: String, a_dims: List[Int], a: FnIntPtr, q: FnIntPtr) raises:
     """b given: SciPy's checks of it (finite, square, of a's shape)."""
     var dims = _dims(q, _Q_B_RANK)
-    var finite = _finite(a[_A_B], _count(dims))
+    var finite = _finite(a[_A_B], _count(dims), on_device(q[_Q_B_DTYPE]))
     if not finite and q[_Q_CHECK_FINITE] != 0:
         raise Error(_FINITE_TEXT)
     if not _square(dims):
@@ -140,7 +153,9 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
         # SciPy's _apply_over_batch
         var leaf = String("schur") if operation == GE_OP_SCHUR else String("hessenberg")
         raise Error("ValueError: `" + leaf + "` does not support zero-size batches.")
-    var finite = _finite(a[_A_A], count)
+    if on_device(q[_Q_A_DTYPE]):
+        run.there = 1
+    var finite = _finite(a[_A_A], count, run.there != 0)
     if not finite and q[_Q_CHECK_FINITE] != 0:
         raise Error(_FINITE_TEXT)
     if not _square(dims):
@@ -153,6 +168,8 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
     if generalized:
         _admit_b(who, dims, a, q)
         run.b = a[_A_B]
+        if on_device(q[_Q_B_DTYPE]):
+            run.there |= 2
     if not finite:
         raise _not_finite(who, String("a"))
     run.nb = items

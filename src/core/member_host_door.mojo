@@ -1921,8 +1921,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # 'tanimoto' / 'minmax'): X is fingerprint rows, admitted as the Python door admits them (shape, then the MinMax
     # counts, before the labels), never scanned as float32 features (audit-p3-m-svm SN2'; two compares for any other)
     var fingerprint = kernel_svm_fingerprint(plan.family, settings)
-    var deferred = member_host_x_deferred(plan, MEMBER_OP_FIT) or fingerprint
-    call.flags |= member_host_x_flags(plan.family, deferred)
+    # THE DEVICE HAND-OFF (lane w925, as `_apply` reads it): a fit given a slot of the hand-off store has X's words on the
+    # device, so the member tests them there, before its state changes; one compare for a host X
+    var handed = call.x.home == MEMBER_HOME_HANDOFF
+    var deferred = handed or member_host_x_deferred(plan, MEMBER_OP_FIT) or fingerprint
+    call.flags |= member_host_handed_flags(plan.family) if handed else member_host_x_flags(plan.family, deferred)
     # THE NESTED FINITE PROOF of a META fit (ensemble/ensemble_member.mojo `_prove_nested_finite`, the old public meta
     # door's rule; lane w4-core-owed, parity_a meta2 row 6 / refusals row 1): X (and a float y) handed untested, so the
     # META proves them once for the first nested estimator that does not test its own rows, before any nested fit, and
@@ -2150,8 +2153,15 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.array_count = 1
     # the precomputed flag the construction read from these same named values (`_new_made`; set_params makes the
     # record again), read in place (lane LOOP-SPINE: was a String compare walk of the parameters per fit)
-    member_host_admit_settings(plan.family, kind, MEMBER_OP_FIT, call.x, est, settings, record.precomputed,
-                               plan.route.mode, -1)
+    if handed and plan.family == MEMBER_FAMILY_DECOMPOSITION:
+        # PCA's and TruncatedSVD's fit rows read X's shape only (x_decomp/decomp_families_host_admit.mojo), of a host view:
+        # the slot's shape as one, so a too small X is refused before a bad n_components wherever its words lie
+        var shape = MemberMatrix(call.x.data, call.x.rows, call.x.cols)
+        member_host_admit_settings(plan.family, kind, MEMBER_OP_FIT, shape, est, settings, record.precomputed,
+                                   plan.route.mode, -1)
+    else:
+        member_host_admit_settings(plan.family, kind, MEMBER_OP_FIT, call.x, est, settings, record.precomputed,
+                                   plan.route.mode, -1)
     _stage_checks(record, e, named_read, fit_e, fit_read, keywords, SCHEMA_STAGE_FIT_XY, at)
     member_host_admit_after_xy(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, est, settings)
     # the sample weights, float64 (or float32) as the caller holds them, cast once (lane CORE-ADMIT: R's own

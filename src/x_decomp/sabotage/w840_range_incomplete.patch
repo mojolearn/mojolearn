@@ -1,8 +1,8 @@
 diff --git a/x_decomp/randomized_svd_owner.mojo b/x_decomp/randomized_svd_owner.mojo
 --- a/x_decomp/randomized_svd_owner.mojo
 +++ b/x_decomp/randomized_svd_owner.mojo
-@@ -50,3 +50,3 @@
+@@ -53,3 +53,3 @@
              q = kit.transpose(turned)
 -        q = orthonormal_completed(kit, q, seed)
 +        # SABOTAGE (w840-range-incomplete): a dependent column stays zero
-         kit.copy_out_to(q, q_out, -1, rows * wide)
+         kit.copy_out_to(q, q_out, q_id, rows * wide)

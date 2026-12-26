@@ -12,20 +12,21 @@
       "entry": {"table": "mojolearn.signal.spectral.v1", "operation": 3,
                 "host": "signal/host/spectral_entry_host.mojo signal_spectral_host_v1",
                 "device": "signal/device/spectral_entry_device.mojo signal_spectral_device_v1",
-                "layout": "descriptor"},
+                "layout": "descriptor", "addresses": 7, "ints": 16, "floats": 4},
+      "entry_result": true,
       "dims": {"n": {"int": 0}, "f": {"int": 1}},
       "mismatch_text": "ValueError: Parameters x, y, weights must be 1-D arrays of equal non-zero length!",
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[n]", "pack": {"address": 0}, "min_rows": 1,
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "device_read": ["F64"], "dtype_pack": {"int": 12}, "shape": "[n]", "pack": {"address": 0}, "min_rows": 1,
          "shape_text": "ValueError: Parameters x, y, weights must be 1-D arrays of equal non-zero length!",
-         "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The observation times."},
-        {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[n]", "pack": {"address": 1}, "min_rows": 1,
+         "doc": "The observation times (finite)."},
+        {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "device_read": ["F64"], "dtype_pack": {"int": 13}, "shape": "[n]", "pack": {"address": 1}, "min_rows": 1,
          "shape_text": "ValueError: Parameters x, y, weights must be 1-D arrays of equal non-zero length!",
-         "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The observations."},
-        {"name": "freqs", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[f]", "pack": {"address": 2}, "min_rows": 1,
+         "doc": "The observations (finite)."},
+        {"name": "freqs", "role": "data", "dtypes": ["F64"], "cast": "F64", "device_read": ["F64"], "dtype_pack": {"int": 14}, "shape": "[f]", "pack": {"address": 2}, "min_rows": 1,
          "shape_text": "ValueError: Parameter freqs must be a 1-D array of non-zero length!",
-         "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The frequencies (angular unless frequency_unit='cycles')."},
-        {"name": "weights", "role": "weights", "dtypes": ["F64"], "cast": "F64", "shape": "[n]", "optional": true, "pack": {"address": 3},
+         "doc": "The frequencies (finite; angular unless frequency_unit='cycles')."},
+        {"name": "weights", "role": "weights", "dtypes": ["F64"], "cast": "F64", "device_read": ["F64"], "dtype_pack": {"int": 15}, "shape": "[n]", "optional": true, "pack": {"address": 3},
          "shape_text": "ValueError: Parameters x, y, weights must be 1-D arrays of equal non-zero length!",
          "doc": "Non-negative weights of the observations (None: equal)."}
       ],
@@ -64,16 +65,17 @@
       "entry": {"table": "mojolearn.signal.spectral.v1", "operation": 4,
                 "host": "signal/host/spectral_entry_host.mojo signal_spectral_host_v1",
                 "device": "signal/device/spectral_entry_device.mojo signal_spectral_device_v1",
-                "layout": "descriptor"},
+                "layout": "descriptor", "addresses": 7, "ints": 16, "floats": 4},
+      "entry_result": true,
       "dims": {"n": {"int": 0}, "m": {"int": 1}},
       "mismatch_text": "ValueError: Parameters x, y, weights must be 1-D arrays of equal non-zero length!",
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[n]", "pack": {"address": 0}, "min_rows": 1,
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "device_read": ["F64"], "dtype_pack": {"int": 12}, "shape": "[n]", "pack": {"address": 0}, "min_rows": 1,
          "shape_text": "ValueError: Parameters x, y, weights must be 1-D arrays of equal non-zero length!", "doc": "The observation times."},
-        {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[n]", "pack": {"address": 1}, "min_rows": 1,
+        {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "device_read": ["F64"], "dtype_pack": {"int": 13}, "shape": "[n]", "pack": {"address": 1}, "min_rows": 1,
          "shape_text": "ValueError: Parameters x, y, weights must be 1-D arrays of equal non-zero length!", "doc": "The observations."},
-        {"name": "x_fit", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[m]", "pack": {"address": 2}, "doc": "The times at which the model is evaluated."},
-        {"name": "weights", "role": "weights", "dtypes": ["F64"], "cast": "F64", "shape": "[n]", "optional": true, "pack": {"address": 3},
+        {"name": "x_fit", "role": "data", "dtypes": ["F64"], "cast": "F64", "device_read": ["F64"], "dtype_pack": {"int": 14}, "shape": "[m]", "pack": {"address": 2}, "doc": "The times at which the model is evaluated."},
+        {"name": "weights", "role": "weights", "dtypes": ["F64"], "cast": "F64", "device_read": ["F64"], "dtype_pack": {"int": 15}, "shape": "[n]", "optional": true, "pack": {"address": 3},
          "doc": "Non-negative weights (astropy's 1 / dy**2; None: equal)."}
       ],
       "params": [
@@ -105,11 +107,12 @@
       "entry": {"table": "mojolearn.signal.spectral.v1", "operation": 5,
                 "host": "signal/host/spectral_entry_host.mojo signal_spectral_host_v1",
                 "device": "signal/device/spectral_entry_device.mojo signal_spectral_device_v1",
-                "layout": "descriptor"},
+                "layout": "descriptor", "addresses": 7, "ints": 16, "floats": 4},
+      "entry_result": true,
       "dims": {"n": {"int": 0}, "p": {"int": 1}},
       "arrays": [
-        {"name": "power", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[p]", "pack": {"address": 2}, "doc": "Standard-normalized peak heights, in [0, 1]."},
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[n]", "pack": {"address": 0}, "min_rows": 1, "doc": "The observation times."},
+        {"name": "power", "role": "data", "dtypes": ["F64"], "cast": "F64", "device_read": ["F64"], "dtype_pack": {"int": 14}, "shape": "[p]", "pack": {"address": 2}, "doc": "Standard-normalized peak heights, in [0, 1]."},
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "device_read": ["F64"], "dtype_pack": {"int": 12}, "shape": "[n]", "pack": {"address": 0}, "min_rows": 1, "doc": "The observation times."},
         {"name": "dy", "role": "weights", "dtypes": ["F64"], "cast": "F64", "shape": "[n]", "optional": true, "pack": {"address": 3}, "doc": "The uncertainties of the observations."}
       ],
       "params": [
@@ -150,11 +153,12 @@
       "entry": {"table": "mojolearn.signal.spectral.v1", "operation": 1,
                 "host": "signal/host/spectral_entry_host.mojo signal_spectral_host_v1",
                 "device": "signal/device/spectral_entry_device.mojo signal_spectral_device_v1",
-                "layout": "descriptor"},
+                "layout": "descriptor", "addresses": 7, "ints": 16, "floats": 4},
+      "entry_result": true,
       "dims": {"s": {"int": 0}, "t": {"int": 1}, "f": null, "k": null},
       "sizes": {"address": 5},
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "shape": "[s,t]", "pack": {"address": 0}, "min_rows": 1,
+        {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 12}, "shape": "[s,t]", "pack": {"address": 0}, "min_rows": 1,
          "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The signals, one per row (leading axes flattened)."}
       ],
       "params": [
@@ -206,7 +210,7 @@
          "when": {"int": 5, "equals": 1}, "doc": "output='complex': the tapers' weights sqrt(concentration)."},
         {"name": "sizes", "kind": "scalar", "dtype": "I64", "pack": {"address": 4}, "elements": 2, "hidden": true,
          "doc": "[the kept frequencies, the kept tapers]"},
-        {"name": "warnings", "kind": "scalar", "dtype": "I64", "result": true, "doc": "MNE's RuntimeWarnings as bits (SPECTRAL_WARNING_TEXTS): 1 adaptive with fewer than 3 tapers, 2 low_bias kept no taper above 0.9, 4 the adaptive weights did not converge."}
+        {"name": "warnings", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "doc": "MNE's RuntimeWarnings as bits (SPECTRAL_WARNING_TEXTS): 1 adaptive with fewer than 3 tapers, 2 low_bias kept no taper above 0.9, 4 the adaptive weights did not converge."}
       ]
     },
     {
@@ -218,11 +222,12 @@
       "entry": {"table": "mojolearn.signal.spectral.v1", "operation": 2,
                 "host": "signal/host/spectral_entry_host.mojo signal_spectral_host_v1",
                 "device": "signal/device/spectral_entry_device.mojo signal_spectral_device_v1",
-                "layout": "descriptor"},
+                "layout": "descriptor", "addresses": 7, "ints": 16, "floats": 4},
+      "entry_result": true,
       "dims": {"s": {"int": 0}, "t": {"int": 1}, "f": null},
       "sizes": {"address": 5},
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "shape": "[s,t]", "pack": {"address": 0}, "min_rows": 1,
+        {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 12}, "shape": "[s,t]", "pack": {"address": 0}, "min_rows": 1,
          "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The signals, one per row."}
       ],
       "params": [

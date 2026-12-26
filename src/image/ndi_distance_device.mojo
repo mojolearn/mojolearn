@@ -10,11 +10,11 @@ second, the host reading one flag every NDI_SETTLE_STEPS steps; the zeros are fo
 the neighbour its count came from and the pointers doubled until they end."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from core.hostptr import f32_ptr, i32_ptr
+from core.device_lent import answer_words
+from core.hostptr import i32_ptr
+from core.member_dtypes import MEMBER_F64, MEMBER_I32
 from core.neural_context import process_ctx
-from core.transfer import (
-    transfer_download_i32_into, transfer_download_list, transfer_upload_list, transfer_upload_ptr,
-)
+from core.transfer import transfer_download_i32_into, transfer_download_list, transfer_upload_list
 from image.ndi_binary import NDI_SETTLE_STEPS
 from image.ndi_binary_device import ndi_change_kernel
 from image.ndi_device import _gid, _grid, ndi_buffer
@@ -26,7 +26,7 @@ from image.ndi_distance import (
 from image.ndi_fourier import NdiU64Ptr
 from image.patches_device import _I32_POOL
 from image.resample_body import ImgF32Ptr, ImgI32Ptr
-from image.resample_device import IMG_CTX_SLOT, IMG_TPB
+from image.resample_device import IMG_CTX_SLOT, IMG_TPB, img_stays, img_up
 from medimg.body import mi_line_base
 
 
@@ -135,29 +135,40 @@ def ndi_chamfer_join_kernel(first: ImgI32Ptr, link: ImgI32Ptr, dst: ImgI32Ptr, n
         dst[t] = first[Int(link[t])]
 
 
-def _f64_into(ctx: DeviceContext, words: DeviceBuffer[DType.uint64], address: Int) raises:
-    """The whole buffer into the caller's float64 array."""
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address), src_buf=words)
+def _f64_into(ctx: DeviceContext, words: DeviceBuffer[DType.uint64], p: NdiDistance) raises:
+    """The distances into the caller's float64 array, or the device words they stay in (lane w912)."""
+    if p.stays:
+        img_stays[DType.uint64](ctx, words, p.distances, p.n, MEMBER_F64)
+        return
+    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=p.distances), src_buf=words)
     ctx.synchronize()
+
+
+def _i32_into(ctx: DeviceContext, words: DeviceBuffer[DType.int32], n: Int, address: Int, stays: Bool) raises:
+    """The first n words into the caller's int32 array, or the device words they stay in."""
+    if stays:
+        img_stays[DType.int32](ctx, words, address, n, MEMBER_I32)
+    else:
+        transfer_download_i32_into[_I32_POOL](ctx, words, n, i32_ptr(address))
 
 
 def _positions(ctx: DeviceContext, p: NdiDistance, sites: DeviceBuffer[DType.int32]) raises:
     """The positions of the zeros numbered `sites`, one array for each axis."""
     var rank = len(p.dims)
-    var where = ctx.enqueue_create_buffer[DType.int32](rank * p.n)
+    var where = answer_words[DType.int32](ctx, p.indices, rank * p.n, p.stays)
     var site: ImgI32Ptr = sites.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
     for a in range(rank):  # driver-loop: over the array's axes
         ctx.enqueue_function[ndi_distance_index_kernel](
             site, where.unsafe_ptr(), Int32(p.n), Int32(p.strides[a]), Int32(p.dims[a]), Int32(a),
             grid_dim=_grid(p.n), block_dim=IMG_TPB)
-    transfer_download_i32_into[_I32_POOL](ctx, where, rank * p.n, i32_ptr(p.indices))
+    _i32_into(ctx, where, rank * p.n, p.indices, p.stays)
     _ = where^
 
 
-def _start[T: DType](ctx: DeviceContext, src: Int, g: MutPointer[Scalar[T], MutAnyOrigin], site: ImgI32Ptr, n: Int,
-                     sites: Bool) raises:
-    """The array uploaded and its zeros marked."""
-    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(src), n, n)
+def _start[T: DType](ctx: DeviceContext, src: Int, lent: Bool, g: MutPointer[Scalar[T], MutAnyOrigin], site: ImgI32Ptr,
+                     n: Int, sites: Bool) raises:
+    """The array uploaded, or read where it is `lent`, and its zeros marked."""
+    var x = img_up(ctx, src, n, lent)
     ctx.enqueue_function[ndi_distance_start_kernel[T]](
         x.unsafe_ptr(), g, site, Int32(n), Int32(1 if sites else 0), grid_dim=_grid(n), block_dim=IMG_TPB)
     ctx.synchronize()  # the array is let go here: the passes read the marks alone
@@ -195,7 +206,7 @@ def _euclidean[T: DType](ctx: DeviceContext, src: Int, p: NdiDistance) raises:
     var tracked = p.tracked()
     var held = _pair[T](ctx, n)
     var sites = _pair[DType.int32](ctx, n if tracked else 1)
-    _start[T](ctx, src, ndi_buffer(held, 0), ndi_buffer(sites, 0), n, tracked)
+    _start[T](ctx, src, p.lent, ndi_buffer(held, 0), ndi_buffer(sites, 0), n, tracked)
     var scratch = _pair[DType.int32](ctx, n)
     var v = ndi_buffer(scratch, 0)
     var z = ndi_buffer(scratch, 1)
@@ -212,10 +223,10 @@ def _euclidean[T: DType](ctx: DeviceContext, src: Int, p: NdiDistance) raises:
             _envelope[T, True, False](ctx, p, a, held, sites, cur, v, z)
         cur = 1 - cur
     if p.distances != 0:
-        var roots = ctx.enqueue_create_buffer[DType.uint64](n)
+        var roots = answer_words[DType.uint64](ctx, p.distances, n, p.stays)
         ctx.enqueue_function[ndi_distance_root_kernel[T]](
             ndi_buffer(held, cur), roots.unsafe_ptr(), Int32(n), grid_dim=_grid(n), block_dim=IMG_TPB)
-        _f64_into(ctx, roots, p.distances)
+        _f64_into(ctx, roots, p)
         _ = roots^
     if p.indices != 0:
         _positions(ctx, p, sites[cur])
@@ -237,7 +248,7 @@ def _spaced(ctx: DeviceContext, src: Int, p: NdiDistance) raises:
     var rank = len(p.dims)
     var held = _pair[DType.uint64](ctx, n)
     var sites = _pair[DType.int32](ctx, n)
-    _start[DType.uint64](ctx, src, ndi_buffer(held, 0), ndi_buffer(sites, 0), n, True)
+    _start[DType.uint64](ctx, src, p.lent, ndi_buffer(held, 0), ndi_buffer(sites, 0), n, True)
     var scratch = ctx.enqueue_create_buffer[DType.int32](n)
     var spacing = transfer_upload_list[DType.uint64](ctx, p.steps, rank, rank)
     var v: ImgI32Ptr = scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -257,7 +268,7 @@ def _spaced(ctx: DeviceContext, src: Int, p: NdiDistance) raises:
         ctx.enqueue_function[ndi_sampled_root_kernel](
             ndi_buffer(sites, cur), ndi_buffer(held, 0), g.unsafe_ptr(), steps, Int32(rank), Int32(n),
             grid_dim=_grid(n), block_dim=IMG_TPB)
-        _f64_into(ctx, held[0], p.distances)
+        _f64_into(ctx, held[0], p)
         _ = g^
     if p.indices != 0:
         _positions(ctx, p, sites[cur])
@@ -274,7 +285,7 @@ def _counted(ctx: DeviceContext, src: Int, p: NdiDistance) raises:
     var tracked = p.tracked()
     var held = _pair[DType.int32](ctx, n)
     var sites = _pair[DType.int32](ctx, n if p.indices != 0 else 1)
-    _start[DType.int32](ctx, src, ndi_buffer(held, 0), ndi_buffer(sites, 0), n, tracked)
+    _start[DType.int32](ctx, src, p.lent, ndi_buffer(held, 0), ndi_buffer(sites, 0), n, tracked)
     var scratch = ctx.enqueue_create_buffer[DType.int32](1 if p.metric == NDI_CHESSBOARD else n)
     var v: ImgI32Ptr = scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var cur = 0
@@ -297,7 +308,7 @@ def _counted(ctx: DeviceContext, src: Int, p: NdiDistance) raises:
                 Int32(lines), Int32(p.dims[a]), Int32(p.strides[a]), grid_dim=_grid(lines), block_dim=IMG_TPB)
         cur = 1 - cur
     if p.distances != 0:
-        transfer_download_i32_into[_I32_POOL](ctx, held[cur], n, i32_ptr(p.distances))
+        _i32_into(ctx, held[cur], n, p.distances, p.stays)
     if p.boxed():
         var d = p.dims[rank - 1]
         ctx.enqueue_function[ndi_last_zero_kernel](
@@ -355,7 +366,7 @@ def _chamfer(ctx: DeviceContext, src: Int, p: NdiDistance) raises:
     var rank = len(p.dims)
     var tracked = p.indices != 0
     var held = _pair[DType.int32](ctx, n)
-    _start[DType.int32](ctx, src, ndi_buffer(held, 0), ndi_buffer(held, 1), n, False)
+    _start[DType.int32](ctx, src, p.lent, ndi_buffer(held, 0), ndi_buffer(held, 1), n, False)
     var g0 = transfer_upload_list[DType.int32](ctx, p.before, len(p.before), len(p.before))
     var g1 = transfer_upload_list[DType.int32](ctx, p.after, len(p.after), len(p.after))
     var first: ImgI32Ptr = g0.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -382,14 +393,15 @@ def _chamfer(ctx: DeviceContext, src: Int, p: NdiDistance) raises:
         _ = one^
         _ = two^
     if p.distances != 0:
-        transfer_download_i32_into[_I32_POOL](ctx, held[0], n, i32_ptr(p.distances))
+        _i32_into(ctx, held[0], n, p.distances, p.stays)
     _ = g1^
     _ = g0^
     _ = held^
 
 
 def ndi_distance_device(src: Int, p: NdiDistance) raises:
-    """The transform of the float32 array at `src` into the addresses of the plan."""
+    """The transform of the float32 array at `src` into the addresses of the plan (its `lent` and `stays`: which are device
+    memory)."""
     var ctx = process_ctx[IMG_CTX_SLOT]()
     if p.metric == NDI_CHAMFER:
         _chamfer(ctx, src, p)

@@ -6,6 +6,7 @@ launches, a thread an element or a place. One upload of the array; of find_objec
 and the boxes come back, of value_indices the number of values, their runs and their positions."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.device_lent import device_view
 from core.device_sort64 import device_sort_ids64
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
 from core.neural_context import process_ctx
@@ -76,8 +77,10 @@ def _word[dt: DType](buffer: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyO
     return buffer.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _lent(ctx: DeviceContext, address: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
-    """n float64 words as their bits."""
+def _lent(ctx: DeviceContext, address: Int, n: Int, there: Bool) raises -> DeviceBuffer[DType.uint64]:
+    """n float64 words as their bits: uploaded, or (`there`) read where they lie; no launch writes them."""
+    if there:
+        return device_view[DType.uint64](ctx, address, n)
     return transfer_upload_ptr[DType.uint64](
         ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address), n, n)
 
@@ -88,9 +91,9 @@ struct NdiObjectsDevice(NdiObjectsColumn):
     var x: DeviceBuffer[DType.uint64]
     var n: Int
 
-    def __init__(out self, address: Int, n: Int) raises:
+    def __init__(out self, address: Int, n: Int, there: Bool) raises:
         self.ctx = process_ctx[IMG_CTX_SLOT]()
-        self.x = _lent(self.ctx, address, n)
+        self.x = _lent(self.ctx, address, n, there)
         self.n = n
 
     def most(self) raises -> Int:
@@ -132,10 +135,10 @@ struct NdiValuesDevice(NdiValuesColumn):
     var starts: List[Int32]  # each run's first place, then n
     var values: List[UInt64]
 
-    def __init__(out self, address: Int, n: Int, dims: List[Int], strides: List[Int]) raises:
+    def __init__(out self, address: Int, n: Int, dims: List[Int], strides: List[Int], there: Bool) raises:
         var ctx = process_ctx[IMG_CTX_SLOT]()
         var rank = len(dims)
-        var x = _lent(ctx, address, n)
+        var x = _lent(ctx, address, n, there)
         var flag = ctx.enqueue_create_buffer[DType.int32](1)
         ctx.enqueue_memset(flag, Int32(0))
         ctx.enqueue_function[value_whole_kernel](_word(x), _word(flag), Int32(n), grid_dim=_grid(n), block_dim=IMG_TPB)

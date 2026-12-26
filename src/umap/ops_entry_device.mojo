@@ -28,6 +28,7 @@ from umap.estimator import fit_transform as umap_fit_transform
 from umap.sparse_estimator import sparse_fit_transform, sparse_fit_transform_device
 from umap.transform import transform as umap_transform, transform_device as umap_transform_device
 from max.gpu.host import DeviceBuffer
+from core.fold_x_device import fold_x_fill
 from core.fold_x_word import fold_x_slot
 from metrics.metrics_store import metrics_store_buffer
 from umap.ops_entry_words import (
@@ -206,13 +207,18 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
                 _ = held^
             return count
         if operation == UMAP_OP_GRAPH:
-            # `mojolearn.neighbors_graph` (lane sc-ann-1-umap): the rows go up once (or a store slot), UMAP's own
-            # graph body, the two CSRs into the caller's arrays.
+            # `mojolearn.neighbors_graph` (lane sc-ann-1-umap): the rows go up once, UMAP's own graph body, the two CSRs
+            # into the caller's arrays. Rows lent on the device (lane w911a) come as a hand-off word (core/
+            # fold_x_word.mojo: the store every function's lent array is a slot of, not the metrics store the fits' words
+            # name; no caller ever sent this operation one of those) and are copied there; the distances' three
+            # addresses may be hand-off words too (`umap_neighbors_graph_device`).
             var gconfig = umap_graph_config(p, f)
             var gn = p[0]
             var gd = p[1]
             var gctx = process_ctx[UMAP_DEVCTX_SLOT]()
-            var gx = _rows_buffer(gctx, a[0], gn * gd)
+            var gx = gctx.enqueue_create_buffer[DType.float32](max(gn * gd, 1))
+            if gn * gd > 0:
+                fold_x_fill(gctx, gx, a[0], gn * gd)
             var edges = umap_neighbors_graph_device(gctx, gx, gn, gd, gconfig, a[1], a[2], a[3],
                                                     UmapFitOut(a[4], a[5], a[6], 0))
             _ = gx^

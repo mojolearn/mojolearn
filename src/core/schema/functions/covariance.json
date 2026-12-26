@@ -11,11 +11,12 @@
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.covariance.v1", "operation": 0, "layout": "descriptor",
                 "host": "covariance/fn_entry.mojo covariance_fn_v1", "device": "covariance/fn_entry.mojo covariance_fn_v1"},
+      "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
-      "fixed": [{"int": 2, "value": 0}, {"int": 4, "value": 1}],
+      "fixed": [{"int": 2, "value": 0}, {"int": 4, "value": 1}, {"int": 7, "value": 1}],
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]",
-         "min_rows": 1, "pack": {"address": 0},
+         "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 5}, "pack": {"address": 0},
          "finite_text": "ValueError: Input {name} contains NaN or infinity.",
          "shape_text": "ValueError: {fn}: {name} must be a 2-D array (n_samples, n_features) with at least one row",
          "doc": "Data, n_samples x n_features."}
@@ -37,12 +38,13 @@
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.covariance.v1", "operation": 1, "layout": "descriptor",
                 "host": "covariance/fn_entry.mojo covariance_fn_v1", "device": "covariance/fn_entry.mojo covariance_fn_v1"},
+      "entry_result": true,
       "dims": {"d": {"int": 1}},
-      "fixed": [{"int": 0, "value": 1}, {"int": 2, "value": 1}, {"int": 4, "value": 1}],
+      "fixed": [{"int": 0, "value": 1}, {"int": 2, "value": 1}, {"int": 4, "value": 1}, {"int": 7, "value": 1}],
       "mismatch_text": "ValueError: {fn}: {name} must be a square matrix: its {dim} axis has {got} entries, the other {expected}",
       "arrays": [
         {"name": "emp_cov", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d,d]",
-         "min_rows": 1, "pack": {"address": 0},
+         "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 5}, "pack": {"address": 0},
          "finite_text": "ValueError: Input {name} contains NaN or infinity.",
          "shape_text": "ValueError: {fn}: {name} must be a 2-D square matrix",
          "doc": "The covariance to shrink, n_features x n_features."}
@@ -67,11 +69,12 @@
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.covariance.v1", "operation": 0, "layout": "descriptor",
                 "host": "covariance/fn_entry.mojo covariance_fn_v1", "device": "covariance/fn_entry.mojo covariance_fn_v1"},
+      "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
-      "fixed": [{"int": 2, "value": 2}],
+      "fixed": [{"int": 2, "value": 2}, {"int": 7, "value": 1}],
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]",
-         "min_rows": 1, "pack": {"address": 0},
+         "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 5}, "pack": {"address": 0},
          "finite_text": "ValueError: Input {name} contains NaN or infinity.",
          "shape_text": "ValueError: {fn}: {name} must be a 2-D array (n_samples, n_features) with at least one row",
          "doc": "Data, n_samples x n_features."}
@@ -102,7 +105,7 @@
       "fixed": [{"int": 2, "value": 2}],
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]",
-         "min_rows": 1, "pack": {"address": 0},
+         "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 5}, "pack": {"address": 0},
          "finite_text": "ValueError: Input {name} contains NaN or infinity.",
          "shape_text": "ValueError: {fn}: {name} must be a 2-D array (n_samples, n_features) with at least one row",
          "doc": "Data, n_samples x n_features."}
@@ -128,11 +131,12 @@
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.covariance.v1", "operation": 0, "layout": "descriptor",
                 "host": "covariance/fn_entry.mojo covariance_fn_v1", "device": "covariance/fn_entry.mojo covariance_fn_v1"},
+      "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
-      "fixed": [{"int": 2, "value": 3}, {"int": 4, "value": 1}],
+      "fixed": [{"int": 2, "value": 3}, {"int": 4, "value": 1}, {"int": 7, "value": 1}],
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]",
-         "min_rows": 1, "pack": {"address": 0},
+         "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 5}, "pack": {"address": 0},
          "finite_text": "ValueError: Input {name} contains NaN or infinity.",
          "shape_text": "ValueError: {fn}: {name} must be a 2-D array (n_samples, n_features) with at least one row",
          "doc": "Data, n_samples x n_features."}
@@ -160,12 +164,12 @@
       "mismatch_text": "ValueError: {fn}: emp_cov and precision must be square matrices of one size: {name} has {got} where {expected} was bound",
       "arrays": [
         {"name": "emp_cov", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d,d]",
-         "min_rows": 1, "pack": {"address": 0},
+         "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 5}, "pack": {"address": 0},
          "finite_text": "ValueError: Input {name} contains NaN or infinity.",
          "shape_text": "ValueError: {fn}: {name} must be a 2-D square matrix",
          "doc": "The empirical covariance (of the test data about the model's location)."},
         {"name": "precision", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d,d]",
-         "min_rows": 1, "pack": {"address": 1},
+         "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 6}, "pack": {"address": 1},
          "finite_text": "ValueError: Input {name} contains NaN or infinity.",
          "shape_text": "ValueError: {fn}: {name} must be a 2-D square matrix",
          "doc": "The precision matrix (the inverse covariance) of the model."}
@@ -219,7 +223,7 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The rows, (n_samples, n_features)."}
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 6}, "doc": "The rows, (n_samples, n_features)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},

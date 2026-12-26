@@ -99,9 +99,8 @@ struct IPCAProviderKernels[E: Exec, D: RDev, RES: Bool, X: IpcaDev](IPCANativeKe
 
     @staticmethod
     def partial(r: IPCAPartialRequest) raises -> IPCAFitResult:
-        if r.source < 0:
-            raise Error("x_decomp: IncrementalPCA partial_fit reads a host X")
-        var source = _ipca_pointer(r.source)
+        var pool = _ipca_source_pool[Self.RES](r.source)  # (lane w928: a batch on the device, as `fit` and `query` take one)
+        var source = _ipca_host_source(r.source)
         _ipca_dimension(r.rows)
         _ipca_dimension(r.features)
         # Even the first batch carries the same admitted, non-null dummy addresses.
@@ -120,7 +119,8 @@ struct IPCAProviderKernels[E: Exec, D: RDev, RES: Bool, X: IpcaDev](IPCANativeKe
         var got = ipca_partial_step[Self.E, Self.D, Self.RES, Self.X](source, r.rows, r.features,
             r.requested, r.seen, r.previous_count, r.previous_features,
             old_components, old_singular, old_mean, old_variance,
-            components, singular, mean, variance, explained, ratio, previous, r.keep, kept)
+            components, singular, mean, variance, explained, ratio, previous, r.keep, kept,
+            pool, 0, r.rows)
         return _ipca_result(got, kept)
 
     @staticmethod

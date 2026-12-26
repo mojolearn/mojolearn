@@ -12,6 +12,7 @@ from dbscan.dbscan_native_state import dbscan_method_accepts
 from core.family_cast_impl import family_min_f32
 from core.host_finite_scan import host_all_finite_f32
 
+comptime DBSCAN_METRIC_COSINE = 2
 comptime DBSCAN_METRIC_PRECOMPUTED = 3
 comptime DBSCAN_EPS_NN_BRUTE_FORCE = 0
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

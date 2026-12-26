@@ -1,9 +1,8 @@
 diff --git a/image/ndi_program_entry.mojo b/image/ndi_program_entry.mojo
 --- a/image/ndi_program_entry.mojo
 +++ b/image/ndi_program_entry.mojo
-@@ -438,7 +438,7 @@
-     var shape = List[Int]()
-     var plan = measure_plan(r, shape, where, comprehension=True)
+@@ -440,6 +440,6 @@
+     var plan = measure_plan(r, shape, held, where, comprehension=True)
      var asked = r.form(NDI_LIST_FIRST) != NDI_FORM_NONE  # else scipy answers func of the one group, whatever it holds
 -    var dtype = FN_F64 if r.option(3) == 0 else r.option(3) - 1
 +    var dtype = FN_F64  # SABOTAGE w865-out-dtype-unread: every answer is float64

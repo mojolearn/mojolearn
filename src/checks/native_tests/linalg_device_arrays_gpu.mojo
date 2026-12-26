@@ -1,25 +1,30 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""`mojolearn.linalg` on training device arrays (lane vdf-linalg4, 2026-11-24; gemm/linalg_dev_arrays.mojo): for small
-fixtures, the device-array entry (operands uploaded once into pool handles, the result read back from its handle)
-gives the same bytes as the host-address entry of the GPU image (gemm/linalg_native.mojo) and as the host column the
-CPU image runs (gemm/host/linalg_native.mojo). Identical builds only (the device arrays exist only there).
+"""`mojolearn.linalg` on arrays that lie on the device: for small fixtures, the operation a lent call runs
+(gemm/linalg_dispatch.mojo `linalg_lent_operation`; for svdvals and qr's R the pool operations of
+x_decomp/resident_lent.mojo) on operands uploaded once into device arrays, its result read back from one, gives the same
+bytes as the host-address entry of the GPU image (gemm/linalg_native.mojo) and as the host column the CPU image runs
+(gemm/host/linalg_native.mojo). Identical builds only. (Lane vdf-linalg4, 2026-11-24; lane w928 ported it from the second
+set of entries, gemm/linalg_dev_arrays.mojo, which had no other reader and is deleted.)
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
 from core.train_dev_pool import (
     train_dev_alloc, train_dev_free, train_dev_put, train_dev_get, train_dev_put_bytes, train_dev_get_bytes,
-    train_dev_words,
+    train_dev_view, train_dev_words,
 )
-from gemm.linalg_dev_arrays import (
-    gemm_dev_native, to_bf16_dev_native, from_bf16_dev_native, quantize_int8_dev_native, dequantize_int8_dev_native,
-    gemm_bf16_dev_native, gemm_int8_dev_native, quantize_int15_dev_native, dequantize_int15_dev_native,
-    gemm_int15_dev_native, from_f16_dev_native, svdvals_dev_native, qr_r_dev_native,
-    copy_dev_native,
-)
+from core.device_lent import device_words_copy
 from core.hostptr import f32_ptr
+from core.session_context import sequence_ctx
+from gemm.linalg_dispatch import linalg_lent_operation
+from x_decomp.linalg_ops_lowbit_run import (
+    LIN_OP_DEQUANTIZE_INT15, LIN_OP_DEQUANTIZE_INT8, LIN_OP_FROM_BF16, LIN_OP_FROM_F16, LIN_OP_GEMM, LIN_OP_GEMM_BF16,
+    LIN_OP_GEMM_INT15, LIN_OP_GEMM_INT8, LIN_OP_QUANTIZE_INT15, LIN_OP_QUANTIZE_INT8, LIN_OP_TO_BF16,
+)
+from x_decomp.resident import pool_alloc, pool_free
+from x_decomp.resident_lent import dev_from_lent_run, dev_permute_run, dev_qr_r_run, dev_svdvals_run, dev_to_lent_run
 from x_decomp.linalg_door_impl import svdvals_device_at_into, qr_r_device_into
 from x_decomp.linalg_host_impl import svdvals_host_at_run, qr_r_host_run
 from gemm.linalg_native import gemm_native as gemm_native_gpu
@@ -79,6 +84,48 @@ def _get(ctx: DeviceContext, h: Int, n: Int) raises -> List[Float32]:
     return out^
 
 
+def _there(h: Int) raises -> Int:
+    """The device address of device array `h`'s words."""
+    var words = train_dev_view(process_ctx[_CTX](), h, 1, "an operand")
+    return Int(words.unsafe_ptr())
+
+
+def _lent(op: Int, handles: List[Int], params: List[Int]) raises:
+    """Operation `op` of the linalg table with every address on the device, the outputs first."""
+    var addresses = List[Int]()
+    for i in range(len(handles)):  # small-loop: the operation's few arrays
+        addresses.append(_there(handles[i]))
+    var words: List[Int] = [op, (1 << len(handles)) - 1]
+    words.extend(params.copy())
+    _ = linalg_lent_operation(addresses, words)
+
+
+def _svdvals_lent(a: Int, s: Int, n_rows: Int, n_cols: Int, wide: Bool) raises:
+    """linalg.svdvals of device array `a` into `s`, as `LinKit.lend`, `svdvals` and `land` run it."""
+    var x = pool_alloc(n_rows * n_cols)
+    var tall = pool_alloc(n_rows * n_cols)
+    var values = pool_alloc(n_cols)
+    _ = dev_from_lent_run(_there(a), x if wide else tall, n_rows * n_cols)
+    if wide:  # the operand is n_cols x n_rows: its axes in the other order
+        _ = dev_permute_run(x, tall, [x, tall, 2, n_rows, n_cols, 1, 1, 1, 1, 1, 1, 1, n_rows, 0, 0, 0, 0, 0, 0])
+    _ = dev_svdvals_run(tall, values, n_rows, n_cols)
+    _ = dev_to_lent_run(values, _there(s), n_cols)
+    pool_free(x)
+    pool_free(tall)
+    pool_free(values)
+
+
+def _qr_r_lent(a: Int, r: Int, rows: Int, cols: Int) raises:
+    """linalg.qr(mode='r')'s R of the tall device array `a` into `r`."""
+    var x = pool_alloc(rows * cols)
+    var factor = pool_alloc(cols * cols)
+    _ = dev_from_lent_run(_there(a), x, rows * cols)
+    _ = dev_qr_r_run(x, factor, rows, cols)
+    _ = dev_to_lent_run(factor, _there(r), cols * cols)
+    pool_free(x)
+    pool_free(factor)
+
+
 def _matmul_case(m: Int, n: Int, k: Int, op: Int) raises:
     var a = _fill(m * k, 1 + op)
     var b = _fill(n * k, 5 + op)
@@ -90,7 +137,7 @@ def _matmul_case(m: Int, n: Int, k: Int, op: Int) raises:
     var ha = _put(ctx, a)
     var hb = _put(ctx, b)
     var hc = train_dev_alloc(ctx, m * n)
-    _ = gemm_dev_native(hc, ha, hb, [m, n, k, op])
+    _lent(LIN_OP_GEMM, [hc, ha, hb], [m, n, k, op])
     var dev = _get(ctx, hc, m * n)
     var label = "matmul m=" + String(m) + " n=" + String(n) + " k=" + String(k) + " op=" + String(op)
     _same(label + " device == host-input", dev, host_in)
@@ -144,7 +191,7 @@ def test_bf16_conversions_device_arrays() raises:
     var ctx = process_ctx[_CTX]()
     var hx = _put(ctx, x)
     var hbits = train_dev_alloc(ctx, train_dev_words(n, 2))
-    _ = to_bf16_dev_native(hbits, hx, [n])
+    _lent(LIN_OP_TO_BF16, [hbits, hx], [n])
     var bits_dev = _get_typed[DType.uint16](ctx, hbits, n)
     _same_typed[DType.uint16]("to_bf16 device == host-input", bits_dev, bits_gpu)
     _same_typed[DType.uint16]("to_bf16 device == host column", bits_dev, bits_host)
@@ -153,7 +200,7 @@ def test_bf16_conversions_device_arrays() raises:
     _ = from_bf16_gpu(Int(wide_gpu.unsafe_ptr()), Int(bits_gpu.unsafe_ptr()), [n])
     _ = from_bf16_host(Int(wide_host.unsafe_ptr()), Int(bits_gpu.unsafe_ptr()), [n])
     var hw = train_dev_alloc(ctx, n)
-    _ = from_bf16_dev_native(hw, hbits, [n])
+    _lent(LIN_OP_FROM_BF16, [hw, hbits], [n])
     var wide_dev = _get(ctx, hw, n)
     _same("from_bf16 device == host-input", wide_dev, wide_gpu)
     _same("from_bf16 device == host column", wide_dev, wide_host)
@@ -169,7 +216,7 @@ def test_bf16_conversions_device_arrays() raises:
     _ = bits_gpu^
     var ha = _put(ctx, a)
     var hc = train_dev_alloc(ctx, m * nn)
-    _ = gemm_bf16_dev_native(hc, ha, hbits, [m, nn, k, OP_NT, 0])
+    _lent(LIN_OP_GEMM_BF16, [hc, ha, hbits], [m, nn, k, OP_NT, 0])
     var c_dev = _get(ctx, hc, m * nn)
     _same("matmul_bf16 device == host-input", c_dev, c_gpu)
     _same("matmul_bf16 device == host column", c_dev, c_host)
@@ -201,8 +248,8 @@ def test_int8_device_arrays() raises:
     var hea = train_dev_alloc(ctx, m)
     var hqb = train_dev_alloc(ctx, train_dev_words(n * k, 1))
     var heb = train_dev_alloc(ctx, n)
-    _ = quantize_int8_dev_native(hqa, hea, ha, [m, k])
-    _ = quantize_int8_dev_native(hqb, heb, hb, [n, k])
+    _lent(LIN_OP_QUANTIZE_INT8, [hqa, hea, ha], [m, k])
+    _lent(LIN_OP_QUANTIZE_INT8, [hqb, heb, hb], [n, k])
     var qa_d = _get_typed[DType.int8](ctx, hqa, m * k)
     var ea_d = _get_typed[DType.int32](ctx, hea, m)
     _same_typed[DType.int8]("quantize_int8 codes device == host-input", qa_d, qa_g)
@@ -214,7 +261,7 @@ def test_int8_device_arrays() raises:
     _ = dequantize_int8_gpu(Int(y_g.unsafe_ptr()), Int(qa_g.unsafe_ptr()), Int(ea_g.unsafe_ptr()), [m, k])
     _ = dequantize_int8_host(Int(y_h.unsafe_ptr()), Int(qa_g.unsafe_ptr()), Int(ea_g.unsafe_ptr()), [m, k])
     var hy = train_dev_alloc(ctx, m * k)
-    _ = dequantize_int8_dev_native(hy, hqa, hea, [m, k])
+    _lent(LIN_OP_DEQUANTIZE_INT8, [hy, hqa, hea], [m, k])
     var y_d = _get(ctx, hy, m * k)
     _same("dequantize_int8 device == host-input", y_d, y_g)
     _same("dequantize_int8 device == host column", y_d, y_h)
@@ -228,7 +275,7 @@ def test_int8_device_arrays() raises:
     _ = eb_g^
     _ = qb_g^
     var hc = train_dev_alloc(ctx, m * n)
-    _ = gemm_int8_dev_native(hc, hqa, hea, hqb, heb, [m, n, k])
+    _lent(LIN_OP_GEMM_INT8, [hc, hqa, hea, hqb, heb], [m, n, k])
     var c_d = _get(ctx, hc, m * n)
     _same("matmul_int8 device == host-input", c_d, c_g)
     _same("matmul_int8 device == host column", c_d, c_h)
@@ -278,8 +325,8 @@ def test_int15_device_arrays() raises:
     var hbh = train_dev_alloc(ctx, train_dev_words(n * k, 1))
     var hbl = train_dev_alloc(ctx, train_dev_words(n * k, 1))
     var heb = train_dev_alloc(ctx, n)
-    _ = quantize_int15_dev_native([hah, hal, hea, ha], [m, k])
-    _ = quantize_int15_dev_native([hbh, hbl, heb, hb], [n, k])
+    _lent(LIN_OP_QUANTIZE_INT15, [hah, hal, hea, ha], [m, k])
+    _lent(LIN_OP_QUANTIZE_INT15, [hbh, hbl, heb, hb], [n, k])
     var ah_d = _get_typed[DType.int8](ctx, hah, m * k)
     var al_d = _get_typed[DType.int8](ctx, hal, m * k)
     var ea_d = _get_typed[DType.int32](ctx, hea, m)
@@ -294,7 +341,7 @@ def test_int15_device_arrays() raises:
     _ = dequantize_int15_gpu([Int(y_g.unsafe_ptr()), _a(ah_g), _a(al_g), _ai(ea_g)], [m, k])
     _ = dequantize_int15_host([Int(y_h.unsafe_ptr()), _a(ah_g), _a(al_g), _ai(ea_g)], [m, k])
     var hy = train_dev_alloc(ctx, m * k)
-    _ = dequantize_int15_dev_native([hy, hah, hal, hea], [m, k])
+    _lent(LIN_OP_DEQUANTIZE_INT15, [hy, hah, hal, hea], [m, k])
     var y_d = _get(ctx, hy, m * k)
     _same("dequantize_int15 device == host-input", y_d, y_g)
     _same("dequantize_int15 device == host column", y_d, y_h)
@@ -309,7 +356,7 @@ def test_int15_device_arrays() raises:
     _ = ea_g^
     _ = eb_g^
     var hc = train_dev_alloc(ctx, m * n)
-    _ = gemm_int15_dev_native([hc, hah, hal, hea, hbh, hbl, heb], [m, n, k])
+    _lent(LIN_OP_GEMM_INT15, [hc, hah, hal, hea, hbh, hbl, heb], [m, n, k])
     var c_d = _get(ctx, hc, m * n)
     _same("matmul_int15 device == host-input", c_d, c_g)
     _same("matmul_int15 device == host column", c_d, c_h)
@@ -339,7 +386,7 @@ def test_from_f16_device_arrays() raises:
     var ctx = process_ctx[_CTX]()
     var hbits = _put_typed[DType.uint16](ctx, bits)
     var hw = train_dev_alloc(ctx, n)
-    _ = from_f16_dev_native(hw, hbits, [n])
+    _lent(LIN_OP_FROM_F16, [hw, hbits], [n])
     var w_d = _get(ctx, hw, n)
     _same("from_f16 device == host-input", w_d, w_g)
     _same("from_f16 device == host column", w_d, w_h)
@@ -360,12 +407,7 @@ def _svdvals_case(rows: Int, cols: Int) raises:
     var ctx = process_ctx[_CTX]()
     var ha = _put(ctx, a)
     var hs = train_dev_alloc(ctx, n_cols)
-    var params = List[Int]()
-    params.append(n_rows)
-    params.append(n_cols)
-    if wide:
-        params.append(1)
-    _ = svdvals_dev_native(ha, hs, params)
+    _svdvals_lent(ha, hs, n_rows, n_cols, wide)
     var s_d = _get(ctx, hs, n_cols)
     var label = "svdvals " + String(rows) + "x" + String(cols)
     _same(label + " device == host-input", s_d, s_g)
@@ -399,7 +441,7 @@ def test_qr_r_device_arrays() raises:
     var ctx = process_ctx[_CTX]()
     var ha = _put(ctx, a)
     var hr = train_dev_alloc(ctx, cols * cols)
-    _ = qr_r_dev_native(ha, hr, [rows, cols])
+    _qr_r_lent(ha, hr, rows, cols)
     var r_d = _get(ctx, hr, cols * cols)
     _same("qr_r device == host-input", r_d, r_g)
     _same("qr_r device == host column", r_d, r_h)
@@ -409,7 +451,7 @@ def test_qr_r_device_arrays() raises:
 
 
 def test_copy_device_arrays() raises:
-    """lane vdf-linalg6: copy_dev (pack_one 'float32', same-format repack) gives a fresh handle with the same words;
+    """An answer that is its input (core/device_lent.mojo `device_words_copy`) has the same words in memory of its own;
     writing the copy leaves the source unchanged (no aliasing)."""
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         return
@@ -419,7 +461,7 @@ def test_copy_device_arrays() raises:
     var hc = train_dev_alloc(ctx, 37)
     if hc == ha:
         raise Error("copy: the copy must be a fresh handle")
-    _ = copy_dev_native(ha, hc, [37])
+    device_words_copy(sequence_ctx(), _there(hc), _there(ha), 37)
     _same("copy == source", _get(ctx, hc, 37), a)
     var zeros = List[Float32](length=37, fill=0.0)
     train_dev_put(ctx, hc, _fp(zeros), 37)

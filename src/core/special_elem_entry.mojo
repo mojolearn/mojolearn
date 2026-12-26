@@ -78,7 +78,7 @@ from core.result_array import ResultArray
 from core.result_store import result_at, result_mint, result_release
 from core.ufunc_where import where_bits, where_plan, where_run
 from core.host_parallel import host_parallelize
-from core.core_devctx_slot import CORE_DEVCTX_SLOT
+from core.session_queue import SPECIAL_TABLES_CTX_SLOT
 from core.device_lent import LentAnswers
 from core.lent_operand import LENT_RECAST, lent_bit, operand_up
 from core.neural_context import process_ctx
@@ -858,7 +858,7 @@ def _run[DEVICE: Bool](call: _Call, dst0: Int, rest: List[Int], out_word: Int) r
         comptime if sx_is_kernel(k) and sx_group(k) == 0:  # the other codes name another kernel (`sx_row`), or are a group's
             if call.kernel == k:
                 comptime if DEVICE:
-                    _device_run[k](process_ctx[CORE_DEVCTX_SLOT](), call, dst0, rest[0], out_word)
+                    _device_run[k](process_ctx[SPECIAL_TABLES_CTX_SLOT](), call, dst0, rest[0], out_word)
                 else:
                     _host_run[k](call, dst0, rest[0])
                 return

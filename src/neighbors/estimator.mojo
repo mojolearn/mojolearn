@@ -2897,8 +2897,9 @@ def radius_neighbors_count(
     var adj_ia = ctx.enqueue_create_buffer[DType.int32](n_queries + 1)
     var vd = ctx.enqueue_create_buffer[DType.int32](n_queries + 1)
     ctx.synchronize()
-    ctx.enqueue_copy(dst_buf=x, src_ptr=index_ptr)
-    fold_x_fill(ctx, queries, Int(queries_ptr), n_queries * n_features)  # host rows, or a slot's word (lane w833)
+    # host rows, or a slot's word (lane w833; the index's, lane w928)
+    fold_x_fill(ctx, x, Int(index_ptr), n_index * n_features)
+    fold_x_fill(ctx, queries, Int(queries_ptr), n_queries * n_features)
     if status_addr != 0:
         var word = knn_upload_finite_status(ctx, queries, n_queries * n_features)
         knn_put_status(status_addr, word)
@@ -2995,8 +2996,9 @@ def radius_neighbors_fill(
     var adj_ia = ctx.enqueue_create_buffer[DType.int32](n_queries + 1)
     var vd = ctx.enqueue_create_buffer[DType.int32](n_queries + 1)
     ctx.synchronize()
-    ctx.enqueue_copy(dst_buf=x, src_ptr=index_ptr)
-    fold_x_fill(ctx, queries, Int(queries_ptr), n_queries * n_features)  # host rows, or a slot's word (lane w833)
+    # host rows, or a slot's word (lane w833; the index's, lane w928)
+    fold_x_fill(ctx, x, Int(index_ptr), n_index * n_features)
+    fold_x_fill(ctx, queries, Int(queries_ptr), n_queries * n_features)
     ctx.synchronize()
 
     var nnz = _rbc_index_and_count(

@@ -1616,8 +1616,13 @@ def check_function(gen, f):
     # entry's size call (audit-p3-f6b SN-SIZE), a DICT's text keys (p3-f2b S-DICT), an exact INTEGERS value (audit-p3-f2a
     # S-EXACT), a symbol chosen by a flag (p3-f3a N7)
     visible = [o for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
-    if f.get("entry_result") and not all(o.get("entry") for o in visible):
-        gen.problem(where, "with entry_result every visible output is \"entry\": true (the entry mints the RESULT)")
+    # (lanes w906, w910) a function that reads an array on the device may keep an output its buffer ("pack" with an address): the
+    # entry writes there in an ordinary call and answers a device field of that name when it was lent an array
+    # (core/function_call.mojo `_answered_there`)
+    lends = any(isinstance(a, dict) and "device_read" in a for a in f.get("arrays") or [])
+    if f.get("entry_result") and not all(o.get("entry") or (lends and "pack" in o) for o in visible):
+        gen.problem(where, "with entry_result every visible output is \"entry\": true (the entry mints the RESULT), or, in "
+                           "a function with a device_read array, has a \"pack\" address")
     if any(o.get("entry") for o in visible) and not f.get("entry_result"):
         gen.problem(where, "an \"entry\" output is a field of the RESULT the entry mints: give \"entry_result\": true")
     check_sizes(gen, f, where, req)
@@ -1987,19 +1992,23 @@ def check_array(gen, f, a, w, req):
         reads = a["device_read"]
         if (not isinstance(reads, list) or not reads or len(set(map(str, reads))) != len(reads)
                 or not set(map(str, reads)) <= (
-                    set(dtypes) | ({"I32", "I64"} if a.get("sparse") else set())
+                    set(dtypes) | set(a.get("cast_from") or [])
+                    | ({"F32"} if a.get("cast") == "F64" and not a.get("sparse") else set())
+                    | ({"I32", "I64"} if a.get("sparse") else set())
                     | ({"F32", "F64", "I32", "I64"} if "labels" in dtypes else set())) - {"text", "labels"}):
             # (a sparse array's index parts are int32 or int64 whatever its values are; an array taking "labels" takes the
-            # four dtypes of numeric labels as given)
-            gen.problem(w, "device_read lists dtypes of the array's own dtypes, each once (what the entry reads in "
-                           "device memory)")
+            # four dtypes of numeric labels as given. Lanes w923a, w928: a dtype the call casts from on the host, and
+            # float32 where it casts to float64, may be lent too: the array is lent as it is, its dtype word says which, and
+            # the entry widens it on the device (core/lent_operand.mojo `words_up`), exactly as the host's cast is)
+            gen.problem(w, "device_read lists dtypes of the array's own dtypes, or ones it is cast from, each once (what the "
+                           "entry reads in device memory)")
         elif a.get("inplace"):
             gen.problem(w, "device_read is for an array the entry only reads (device_write: one it writes)")
         elif "dtype_pack" not in a and not a.get("list"):
             gen.problem(w, "a device_read array gives dtype_pack (the word whose device bit tells the entry)")
-        elif "finite_text" in a:
-            gen.problem(w, "a device_read array has no finite_text (the core reads no device memory: the entry checks "
-                           "it on the device)")
+        elif "finite_text" in a and not set(map(str, reads)) <= {"F32", "C64"}:
+            gen.problem(w, "a device_read array with a finite_text is read there as F32 or C64 (what the core tests where it "
+                           "lies, core/function_call.mojo `_lent_finite`)")
         elif "gpu" not in (f.get("devices") or []):
             gen.problem(w, "device_read is for a function served on the gpu")
     if "positions" in a:

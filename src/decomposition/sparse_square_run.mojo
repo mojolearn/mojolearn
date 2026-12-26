@@ -38,6 +38,7 @@ from decomposition.sparse_lu_run import LU_SIDE_WORDS, LuRules, SparseLu, lu_lau
 from decomposition.sparse_matrix64 import (
     SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_send64, sp_sent, sp_sent64, sp_tasks, sp_turned, sp_words,
 )
+from decomposition.sparse_sides import sides_in, sides_out
 from decomposition.sparse_work_run import WkWords, permuted, tri_solve
 from decomposition.structured_cells import StPtr
 from decomposition.structured_run import StWords, st_wait
@@ -180,6 +181,18 @@ struct SquareSolver[DEVICE: Bool](Movable):
 
             host_parallelize(scatter, tasks)
         sp_words(found, n * k, dst, single)
+
+    def solve_there(mut self, b: Int, wide: Bool, k: Int, dst: Int, single: Bool) raises:
+        """`solve_words` where B lies on the device (`wide`: float64 numbers) and the answer stays there: the same blocks,
+        cut and put back by launches (decomposition/sparse_sides.mojo). A GPU run's."""
+        comptime if Self.DEVICE:
+            var most = self.sides(k)
+            self.open_sides(most)
+            for first in range(0, k, most):  # driver-loop: over the blocks of right sides
+                var width = min(most, k - first)
+                sides_in(b, wide, self.y_at(), self.n, width, k, first)
+                self.solve(width)
+                sides_out(self.y_at(), dst, single, self.n, width, k, first)  # (waits)
 
     def solve_turned(mut self, sides: SpCsr) raises -> SpCsr:
         """X^T of A X = B, B n x k given as its transpose `sides` (k rows): the nonzeros of X."""

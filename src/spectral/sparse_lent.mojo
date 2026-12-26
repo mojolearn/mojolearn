@@ -1,0 +1,421 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE MATRIX AND THE VECTORS OF A sparse.linalg CALL THAT LIE ON THE DEVICE (lane w913b, 2026-12-25;
+docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2): what spectral/sparse_operand.mojo does on the host's cores at a call's
+admission (the CSR of a dense array, its norm, its scale, its transpose), for an array lent on the device
+(core/device_lent.mojo), so that no word of it crosses. The answers are that file's, word for word: the rows' sums are its
+`sparse_row_sum`, the scale its `tf_ldexp`, and the entries stand in its order.
+
+A DENSE MATRIX: one thread a row counts its nonzeros, one scan makes the offsets, one thread a row writes the entries; the
+transpose is the same three launches over the columns. The host reads one word, how many entries there are.
+A SPARSE MATRIX whose values lie on the device: its index arrays are host arrays (a session downloads one that is not), and
+their structure is checked and turned by the core's one admission (core/sparse_admit.mojo), which reads no value; the values
+of a CSR are read in place, those of a CSC, and of any transpose, gathered by the places that admission answers. A COO's
+repeated entries are summed by that admission itself, on the host, so a COO's values come home for it once
+(`lent_home_operand`).
+
+ONE QUEUE. Everything here runs on the structured solves' context (decomposition/tridiag_fn_run.mojo TD_CTX_SLOT), the
+session's (core/session_queue.mojo), as the solvers do. Only a GPU library's code calls it.
+
+CARE: once per call, nothing inside an iteration. A lent array is never written: a scaled matrix is a copy. No state."""
+from std.atomic import Atomic
+from std.memory import bitcast
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.device_lent import device_view, lent_home
+from core.device_write import DEVICE_ARRAY_BIT, on_device
+from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
+from core.neural_context import process_ctx
+from core.session_queue import on_session_queue
+from core.sparse_admit import (
+    SPARSE_COO, SPARSE_CSC, SPARSE_LAYOUT_BIT, SparseCsr32, SparseDesc, sparse_admit_csr32, sparse_desc_read,
+)
+from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from spectral.krylov import KrylovCsr
+from spectral.sparse_operand import (
+    SparseOperand, sparse_norm_text, sparse_operand, sparse_row_norm, sparse_row_sum, sparse_scaled, sparse_transposed,
+)
+from x_decomp.cells import F32Ptr, I32Ptr
+from x_decomp.eigh_tridiag_cells import tf_ldexp
+
+comptime _I64H = MutPointer[Int64, MutUntrackedOrigin]
+comptime _TPB = 256
+#: words a thread of `largest_kernel` reads
+comptime _RUN = 64
+#: the word of a descriptor that holds its values' dtype (core/sparse_admit.mojo `_desc_read`), and how many there are
+comptime _DESC_DATA = 4
+comptime _DESC_DTYPE = 5
+comptime _DESC_WORDS = 12
+#: the magnitude bits of an infinity: a NaN's are above them, a finite word's below
+comptime _INFINITE = Int32(0x7F800000)
+
+
+@always_inline
+def _gid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+@always_inline
+def _blocks(count: Int) -> Int:
+    return max(1, (count + _TPB - 1) // _TPB)
+
+
+# ---------------------------------------------------------------- the kernels
+
+
+def ldexp_kernel(d: F32Ptr, count: Int64, k: Int64):
+    var i = _gid()
+    if i < Int(count):
+        d.unsafe_store(i, tf_ldexp(d.unsafe_load(i), Int(k)))
+
+
+def largest_kernel(words: F32Ptr, count: Int64, top: I32Ptr):
+    """The largest magnitude's bits over a run of words a thread: the order of the bits is the magnitudes' own."""
+    var lo = _gid() * _RUN
+    var most = Int32(0)
+    for i in range(lo, min(lo + _RUN, Int(count))):
+        most = max(most, Int32(bitcast[DType.uint32](words.unsafe_load(i)) & UInt32(0x7FFFFFFF)))
+    if most > 0:
+        _ = Atomic.max(top, most)
+
+
+def row_sum_kernel(offsets: I32Ptr, values: F32Ptr, rows: Int64, top: I32Ptr):
+    """The largest row's sum of magnitudes, as its bits; an infinity's for a sum that is not finite."""
+    var r = _gid()
+    if r < Int(rows):
+        var sum = sparse_row_sum(offsets, values, r)
+        _ = Atomic.max(top, _INFINITE if sum < Float32(0.0) else bitcast[DType.int32](sum))
+
+
+def dense_count_kernel(a: F32Ptr, rows: Int64, cols: Int64, by_row: Int64, by_col: Int64, counts: I32Ptr):
+    """Row r's nonzeros (a NaN is one) of the matrix whose element (r, c) is a[r by_row + c by_col]; 0 after the last."""
+    var r = _gid()
+    if r < Int(rows):
+        var count = 0
+        for c in range(Int(cols)):
+            if a.unsafe_load(r * Int(by_row) + c * Int(by_col)) != Float32(0.0):
+                count += 1
+        counts.unsafe_store(r, Int32(count))
+    elif r == Int(rows):
+        counts.unsafe_store(r, Int32(0))
+
+
+def dense_fill_kernel(a: F32Ptr, rows: Int64, cols: Int64, by_row: Int64, by_col: Int64, offsets: I32Ptr,
+                      columns: I32Ptr, values: F32Ptr):
+    var r = _gid()
+    if r < Int(rows):
+        var at = Int(offsets.unsafe_load(r))
+        for c in range(Int(cols)):
+            var v = a.unsafe_load(r * Int(by_row) + c * Int(by_col))
+            if v != Float32(0.0):
+                columns.unsafe_store(at, Int32(c))
+                values.unsafe_store(at, v)
+                at += 1
+
+
+def gather_kernel(src: F32Ptr, places: I32Ptr, count: Int64, dst: F32Ptr):
+    var e = _gid()
+    if e < Int(count):
+        dst.unsafe_store(e, src.unsafe_load(Int(places.unsafe_load(e))))
+
+
+# ---------------------------------------------------------------- the vectors
+
+
+def sparse_ldexp_enqueue(ctx: DeviceContext, d: F32Ptr, count: Int, k: Int) raises:
+    """`count` float32 words on the device times 2^k, in place."""
+    if count > 0:
+        ctx.enqueue_function[ldexp_kernel](d, Int64(count), Int64(k), grid_dim=_blocks(count), block_dim=_TPB)
+
+
+def lent_largest(address: Int, count: Int) raises -> Float32:
+    """The largest magnitude of `count` float32 words at device `address`; -1 when one is not finite. Waits."""
+    comptime assert on_session_queue(TD_CTX_SLOT), "a lent vector is read on the session's queue"
+    if count <= 0:
+        return Float32(0.0)
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var top = ctx.enqueue_create_buffer[DType.int32](1)
+    ctx.enqueue_memset(top, Int32(0))
+    ctx.enqueue_function[largest_kernel](F32Ptr(unsafe_from_address=address), Int64(count), top.unsafe_ptr(),
+                                         grid_dim=(count + _RUN * _TPB - 1) // (_RUN * _TPB), block_dim=_TPB)
+    return _read_magnitude(ctx, top)
+
+
+def _read_magnitude(ctx: DeviceContext, mut top: DeviceBuffer[DType.int32]) raises -> Float32:
+    var home = List[Int32](length=1, fill=Int32(0))
+    ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=top)
+    ctx.synchronize()
+    return bitcast[DType.float32](home[0]) if home[0] < _INFINITE else Float32(-1.0)
+
+
+# ---------------------------------------------------------------- the matrix
+
+
+def operand_there(address: Int, dtype: Int) -> Bool:
+    """Whether a matrix argument's numbers lie on the device: a dense array's own dtype word says so, a sparse one's the
+    dtype word of its values in the descriptor."""
+    if address == 0:
+        return False
+    if (dtype & SPARSE_LAYOUT_BIT) != 0:
+        return on_device(Int(_I64H(unsafe_from_address=address)[_DESC_DTYPE]))
+    return on_device(dtype)
+
+
+struct HomeOperand(Movable):
+    """A matrix argument whose numbers were brought home: its address and dtype word as a host caller gives them, over
+    words this value holds."""
+    var words: List[Float32]
+    var desc: List[Int64]
+    var dtype: Int
+
+    def __init__(out self, address: Int, dtype: Int, rows: Int, cols: Int) raises:
+        self.desc = List[Int64]()
+        if (dtype & SPARSE_LAYOUT_BIT) == 0:
+            self.dtype = dtype & ~DEVICE_ARRAY_BIT
+            self.words = lent_home(address, rows * cols)
+            return
+        self.dtype = dtype
+        var given = _I64H(unsafe_from_address=address)
+        for k in range(_DESC_WORDS):  # small-loop(the descriptor's words)
+            self.desc.append(given[k])
+        self.words = lent_home(Int(given[_DESC_DATA]), Int(given[3]))
+        self.desc[_DESC_DATA] = Int64(Int(self.words.unsafe_ptr()))
+        self.desc[_DESC_DTYPE] = Int64(MEMBER_F32)
+
+    def address(self) -> Int:
+        return Int(self.desc.unsafe_ptr()) if len(self.desc) > 0 else Int(self.words.unsafe_ptr())
+
+
+def lent_home_operand(address: Int, dtype: Int, rows: Int, cols: Int) raises -> HomeOperand:
+    """The lent matrix on the host, for a step that reads host words alone: one download. Waits."""
+    return HomeOperand(address, dtype, rows, cols)
+
+
+struct LentCsr(Movable):
+    """A matrix on the device as the one CSR the products read: its three arrays there, and what its transpose is made
+    from (the dense array, or the host structure)."""
+    var rows: Int
+    var cols: Int
+    var entries: Int
+    var offsets: DeviceBuffer[DType.int32]
+    var columns: DeviceBuffer[DType.int32]
+    var values: DeviceBuffer[DType.float32]
+    #: the values are this value's own words, not a view of the caller's
+    var own: Bool
+    #: 2^exponent times the caller's matrix
+    var exponent: Int
+    #: the caller's dense array (0: a sparse matrix, whose host structure is `held`), read by columns when `by_columns`
+    var dense: Int
+    var by_columns: Bool
+    var held: SparseCsr32
+
+    def __init__(out self, dense: Int, rows: Int, cols: Int, by_columns: Bool) raises:
+        """The nonzeros of the C-order array at device `dense`: rows x cols, or with `by_columns` its cols x rows one's
+        transpose."""
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var a = F32Ptr(unsafe_from_address=dense)
+        var by_row = 1 if by_columns else cols
+        var by_col = rows if by_columns else 1
+        var offsets = ctx.enqueue_create_buffer[DType.int32](rows + 1)
+        var sums = ctx.enqueue_create_buffer[DType.int32](frs_scan_blocks(rows + 1))
+        ctx.enqueue_function[dense_count_kernel](a, Int64(rows), Int64(cols), Int64(by_row), Int64(by_col),
+                                                 offsets.unsafe_ptr(), grid_dim=_blocks(rows + 1), block_dim=_TPB)
+        frs_exclusive_scan(ctx, offsets, rows + 1, sums)
+        var total = List[Int32](length=1, fill=Int32(0))
+        var last = offsets.create_sub_buffer[DType.int32](rows, 1)
+        ctx.enqueue_copy(dst_ptr=total.unsafe_ptr(), src_buf=last)
+        ctx.synchronize()
+        _ = last^  # read by the copy, `sums` written by the scan: named after the wait
+        _ = sums^
+        var entries = Int(total[0])
+        var columns = ctx.enqueue_create_buffer[DType.int32](max(entries, 1))
+        var values = ctx.enqueue_create_buffer[DType.float32](max(entries, 1))
+        ctx.enqueue_function[dense_fill_kernel](a, Int64(rows), Int64(cols), Int64(by_row), Int64(by_col),
+                                                offsets.unsafe_ptr(), columns.unsafe_ptr(), values.unsafe_ptr(),
+                                                grid_dim=_blocks(rows), block_dim=_TPB)
+        self.rows = rows
+        self.cols = cols
+        self.entries = entries
+        self.offsets = offsets^
+        self.columns = columns^
+        self.values = values^
+        self.own = True
+        self.exponent = 0
+        self.dense = dense
+        self.by_columns = by_columns
+        self.held = SparseCsr32()
+
+    def __init__(out self, var held: SparseCsr32, values: Int) raises:
+        """The admitted host structure `held` with the caller's values at device `values`: in place, or gathered by the
+        admission's places."""
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var entries = max(held.nnz, 1)
+        self.rows = held.rows
+        self.cols = held.cols
+        self.entries = held.nnz
+        self.offsets = ctx.enqueue_create_buffer[DType.int32](held.rows + 1)
+        self.columns = ctx.enqueue_create_buffer[DType.int32](entries)
+        ctx.enqueue_copy(dst_buf=self.offsets, src_ptr=I32Ptr(unsafe_from_address=held.block[0]))
+        if held.nnz > 0:
+            ctx.enqueue_copy(dst_buf=self.columns, src_ptr=I32Ptr(unsafe_from_address=held.block[1]))
+        self.own = held.positions() or held.nnz == 0
+        if not self.own:
+            self.values = device_view[DType.float32](ctx, values, held.nnz)
+            ctx.synchronize()  # the host structure may go
+        else:
+            self.values = ctx.enqueue_create_buffer[DType.float32](entries)
+            var places = ctx.enqueue_create_buffer[DType.int32](entries)
+            if held.nnz > 0:
+                ctx.enqueue_copy(dst_buf=places, src_ptr=held.pos.unsafe_ptr())
+                ctx.enqueue_function[gather_kernel](F32Ptr(unsafe_from_address=values), places.unsafe_ptr(),
+                                                    Int64(held.nnz), self.values.unsafe_ptr(),
+                                                    grid_dim=_blocks(held.nnz), block_dim=_TPB)
+            ctx.synchronize()
+            _ = places^  # read by the launch the wait ended
+        self.exponent = 0
+        self.dense = 0
+        self.by_columns = False
+        self.held = held^
+
+    def csr(self) -> KrylovCsr:
+        return KrylovCsr(self.rows, self.cols, self.entries, Int(self.offsets.unsafe_ptr()),
+                         Int(self.columns.unsafe_ptr()), Int(self.values.unsafe_ptr()), True)
+
+    def norm(mut self, who: String) raises -> Float32:
+        """`sparse_row_norm`: refused when a row's sum of magnitudes is not finite. Waits."""
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var top = ctx.enqueue_create_buffer[DType.int32](1)
+        ctx.enqueue_memset(top, Int32(0))
+        ctx.enqueue_function[row_sum_kernel](self.offsets.unsafe_ptr(), self.values.unsafe_ptr(), Int64(self.rows),
+                                             top.unsafe_ptr(), grid_dim=_blocks(self.rows), block_dim=_TPB)
+        var found = _read_magnitude(ctx, top)
+        if found < Float32(0.0):
+            raise Error(sparse_norm_text(who))
+        return found
+
+    def scale(mut self, k: Int) raises:
+        """Times 2^k, in words of its own."""
+        if k == 0 or self.entries == 0:
+            return
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        if not self.own:
+            var made = ctx.enqueue_create_buffer[DType.float32](self.entries)
+            ctx.enqueue_copy(dst_buf=made, src_buf=self.values)
+            self.values = made^
+            self.own = True
+        sparse_ldexp_enqueue(ctx, self.values.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.entries, k)
+        self.exponent += k
+
+    def turned(self, who: String) raises -> LentCsr:
+        """The transpose, scaled as this is: `sparse_transposed`'s entries in its order."""
+        if self.dense != 0:
+            var made = LentCsr(self.dense, self.cols, self.rows, not self.by_columns)
+            made.scale(self.exponent)
+            return made^
+        var d = SparseDesc()
+        d.layout = SPARSE_CSC
+        d.rows = self.cols
+        d.cols = self.rows
+        d.nnz = self.entries
+        d.indices = self.held.block[1]
+        d.index_dtype = MEMBER_I32
+        d.pointers = self.held.block[0]
+        d.pointer_dtype = MEMBER_I32
+        # (this value's own words, scaled as they are)
+        return LentCsr(sparse_admit_csr32(d, who, False, True, False), Int(self.values.unsafe_ptr()))
+
+
+def lent_csr(address: Int, dtype: Int, rows: Int, cols: Int, who: String) raises -> LentCsr:
+    """`sparse_operand` of a matrix whose numbers lie on the device; its refusals. Not for a COO (`SolveMatrix`)."""
+    if (dtype & SPARSE_LAYOUT_BIT) != 0:
+        var d = sparse_desc_read(address, rows, cols, who)
+        return LentCsr(sparse_admit_csr32(d, who, False, d.layout == SPARSE_CSC, False), d.data)
+    if rows > 0 and cols > 2147483647 // rows:
+        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": a dense A holds at most 2^31 - 1 elements; give "
+            + "it as a sparse matrix")
+    return LentCsr(address, rows, cols, False)
+
+
+def _coo(address: Int, dtype: Int) -> Bool:
+    return (dtype & SPARSE_LAYOUT_BIT) != 0 and Int(_I64H(unsafe_from_address=address)[0]) == SPARSE_COO
+
+
+struct SolveMatrix[DEVICE: Bool](Movable):
+    """One matrix of a linear solve where its numbers lie: a `SparseOperand` of the host's, or, on the device column, a
+    `LentCsr`. What the entry asks of one is written once here for both."""
+    var host: SparseOperand
+    var scaled: List[Float32]
+    var home: List[HomeOperand]
+    var lent: List[LentCsr]
+
+    def __init__(out self):
+        """The matrix a solve does not ask for."""
+        self.host = SparseOperand()
+        self.scaled = List[Float32]()
+        self.home = List[HomeOperand]()
+        self.lent = List[LentCsr]()
+
+    def __init__(out self, var host: SparseOperand):
+        self.host = host^
+        self.scaled = List[Float32]()
+        self.home = List[HomeOperand]()
+        self.lent = List[LentCsr]()
+
+    def __init__(out self, address: Int, dtype: Int, rows: Int, cols: Int, who: String) raises:
+        """The matrix argument at `address`."""
+        self.scaled = List[Float32]()
+        self.home = List[HomeOperand]()
+        self.lent = List[LentCsr]()
+        comptime if Self.DEVICE:
+            if operand_there(address, dtype):
+                if _coo(address, dtype):
+                    self.home.append(lent_home_operand(address, dtype, rows, cols))
+                    self.host = sparse_operand(self.home[0].address(), self.home[0].dtype, rows, cols, who)
+                else:
+                    self.host = SparseOperand()
+                    self.lent.append(lent_csr(address, dtype, rows, cols, who))
+                return
+        self.host = sparse_operand(address, dtype, rows, cols, who)
+
+    def there(self) -> Bool:
+        return len(self.lent) > 0
+
+    def csr(self) -> KrylovCsr:
+        """The matrix as the solver reads it; this value keeps what it names past the solve."""
+        comptime if Self.DEVICE:
+            if self.there():
+                return self.lent[0].csr()
+        var made = self.host.csr.copy()
+        if len(self.scaled) > 0:
+            made.values = Int(self.scaled.unsafe_ptr())
+        return made^
+
+    def norm(mut self, who: String) raises -> Float32:
+        comptime if Self.DEVICE:
+            if self.there():
+                return self.lent[0].norm(who)
+        return sparse_row_norm(self.host.csr, who)
+
+    def scale(mut self, k: Int) raises:
+        """Times 2^k (once); nothing for 0."""
+        if k == 0:
+            return
+        comptime if Self.DEVICE:
+            if self.there():
+                self.lent[0].scale(k)
+                return
+        self.scaled = sparse_scaled(self.host.csr, k)
+
+    def turned(self, who: String) raises -> SolveMatrix[Self.DEVICE]:
+        """The transpose of the matrix as it is scaled."""
+        comptime if Self.DEVICE:
+            if self.there():
+                var made = SolveMatrix[Self.DEVICE]()
+                made.lent.append(self.lent[0].turned(who))
+                return made^
+        return SolveMatrix[Self.DEVICE](sparse_transposed(self.csr(), who))
+
+    def keep(self):
+        """Named after the solve that reads the matrix through its addresses."""
+        pass

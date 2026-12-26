@@ -107,7 +107,7 @@ comptime XD_DEV_SELECT_SMALLEST = 56  # i: [a, sel, mask, n, h]
 # Implemented in x_decomp/descriptor_owner_ops.mojo (both images) and
 # x_decomp/descriptor_owner_device.mojo / descriptor_owner_host.mojo.
 # An "out" address is a host word the operation writes (int64 or float64).
-comptime XD_ALS_FIT = 57          # a: [c, x, y, losses(f64), loop ns out(int64; 0: none)] i: [n, m, f, iterations, use_cg, cg_steps, calc_loss] f: [reg]
+comptime XD_ALS_FIT = 57          # a: [c, x, y, losses(f64), loop ns out(int64; 0: none)] i: [n, m, f, iterations, use_cg, cg_steps, calc_loss, c's pool id (-1: a[0])] f: [reg]
 comptime XD_TOPN_DESC = 58        # a: [x, skip (0: none), dst(int32)] i: [m, n]       -> count
 comptime XD_GATHER = 59           # a: [src, idx(int32), dst] i: [count]
 comptime XD_DICT_LEARNING = 60    # a: [x, code, d, errs(f64), ne out(int64)] i: [n, m, nc, algo, max_iter, enc_iter, pos_dict, pos_code, seed, nnz, max_no_imp] f: [alpha, tol] -> ii
@@ -202,8 +202,8 @@ comptime XD_PIVOT_ORDER = 99      # a: [x, order(int32)] i: [m, n, pairs (1, 2)]
 # session's queue, core/session_queue.mojo. The number is not given again.)
 comptime XD_DEV_FROM_LENT = 101   # i: [device address, dst id, n]       (one copy)
 comptime XD_DEV_TO_LENT = 102     # i: [src id, device address, n]       (published: core/nan_canon.mojo's one NaN word)
-comptime XD_DEV_LENT_FINITE = 103 # i: [device address, n]               -> 0 every word finite, 1 otherwise
-comptime XD_DEV_LENT_FILL = 104   # i: [device address, n] f: [value]
+# (103 and 104 were the finite test of lent words and the fill of an answer: core/lent_call.mojo `lent_finite`, `lent_fill`
+# for every family since lane w928. The numbers are not given again.)
 # the host-address operations' launches on pool ids, for the steps a host operand takes between two host addresses
 comptime XD_DEV_SVD_TO = 105      # i: [a, s, vt, m, n]                  (XD_DEV_SVD, s descending and Vt left on the device)
 comptime XD_DEV_PART = 106        # i: [src, dst, n, part (XD_PART_*)]   (the part of a square matrix a function reads)
@@ -267,10 +267,6 @@ def xd_schema(op: Int) -> Int:
         return 65536  # (0, 1, 0)
     if op == XD_DEV_FROM_LENT or op == XD_DEV_TO_LENT or op == XD_DEV_CHOL:
         return 196608  # (0, 3, 0)
-    if op == XD_DEV_LENT_FINITE:
-        return 131072  # (0, 2, 0)
-    if op == XD_DEV_LENT_FILL:
-        return 4295098368  # (0, 2, 1)
     if op == XD_DEV_SVD_TO or op == XD_DEV_CHO_SOLVE:
         return 327680  # (0, 5, 0)
     if op == XD_DEV_PART or op == XD_DEV_SVDVALS or op == XD_DEV_QR_R:
@@ -364,7 +360,7 @@ def xd_schema(op: Int) -> Int:
     if op == XD_DEV_SELECT_SMALLEST:
         return 327680  # (0, 5, 0)
     if op == XD_ALS_FIT:
-        return 4295426053  # (5, 7, 1)
+        return 4295491589  # (5, 8, 1)
     if op == XD_TOPN_DESC:
         return 131075  # (3, 2, 0)
     if op == XD_GATHER:

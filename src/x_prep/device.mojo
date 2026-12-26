@@ -304,9 +304,9 @@ comptime OP_SORT_COLS = 0
 comptime BLOCK = 128
 
 
-# The context and the resident store moved to x_prep/store_slot.mojo (lane vdf-xm-kernels, 2026-11-24),
-# unchanged, so a binding that reads a resident slot in place imports them without this runner.
-from x_prep.store_slot import _PrepContext, X_PREP_CONTEXT, x_prep_ctx, X_PREP_STORE
+# The context and the resident store are x_prep/store_slot.mojo's (lane vdf-xm-kernels, 2026-11-24),
+# so a binding that reads a resident slot in place imports them without this runner.
+from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 
 
 def run_program_device_ranges(arena_addr: Int, arena_len: Int, prog_addr: Int, stages: Int, scratch_len: Int,

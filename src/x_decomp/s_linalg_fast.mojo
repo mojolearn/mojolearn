@@ -17,6 +17,7 @@ from core.classical_fast_nvamd import CF_IDN_LU_RESIDENT_PAIR
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.device_lent import device_view
 from core.device_scan import device_first_nonfinite
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_decomp.cells import F32Ptr, I32Ptr
@@ -236,19 +237,25 @@ def dev_lu_factor_in_run(pinf: F32Ptr, ida: Int, idl: Int, idp: Int, n: Int) rai
 
 
 def dev_lu_answers_run(
-    src: F32Ptr, l_out: F32Ptr, u_out: F32Ptr, p_out: F32Ptr, idl: Int, idp: Int, n: Int, permute: Bool, want: Int
+    src: F32Ptr, l_out: F32Ptr, u_out: F32Ptr, p_out: F32Ptr, idl: Int, idp: Int, n: Int, permute: Bool, want: Int,
+    there: Bool = False,
 ) raises -> Int:
     """XD_DEV_LU_ANSWERS (lane w778): linalg.lu of one square matrix. `dev_lu_factor_run`'s upload, finite test and factor
     (`launch_lu`), in place in pool matrix idl with the pivots in idp, then L, U and p laid out from those buffers
     (x_decomp/lu_rect.mojo `lur_split_launches`) and brought down once: the factor itself never crosses. -1 when A is not
-    finite."""
+    finite. `there` (lane w910): the four addresses are device memory, A copied there and the answers left there."""
     if n <= 0 or n * n > 2147483647:
         raise Error("x_decomp: dev_lu_answers needs 0 < n and n * n inside Int32")
     var factor = pool_buffer(idl, n * n)
     var pivots = pool_buffer(idp, n)
     var rc = 0
     var ctx = xd_ctx()
-    _up_into(ctx, factor, src, n * n)
+    if there:
+        var source = device_view[DType.float32](ctx, Int(src), n * n)
+        ctx.enqueue_copy(dst_buf=factor.create_sub_buffer[DType.float32](0, n * n), src_buf=source)
+        _ = source^  # (a view: its owner keeps the words past this call)
+    else:
+        _up_into(ctx, factor, src, n * n)
     if device_first_nonfinite(ctx, factor, n * n) >= 0:
         rc = -1
         ctx.synchronize()
@@ -260,7 +267,7 @@ def dev_lu_answers_run(
         var hold_i = List[DeviceBuffer[DType.int32]]()
         var piv = _p(pivots).bitcast[Int32]()
         launch_lu(ctx, _p(factor), piv, _p(di), _p(ds), _p(dact), n)
-        lur_split_launches(ctx, _p(factor), piv, 1, n, n, permute, want, l_out, u_out, p_out, hold_f, hold_i)
+        lur_split_launches(ctx, _p(factor), piv, 1, n, n, permute, want, l_out, u_out, p_out, hold_f, hold_i, there)
         ctx.synchronize()
         # read by the queued launches and copies above: named past the drain
         _ = di^
@@ -275,11 +282,12 @@ def dev_lu_answers_run(
 
 def _lu_solve_resident(
     ctx: DeviceContext, mut db: DeviceBuffer[DType.float32], mut dx: DeviceBuffer[DType.float32], il: Int, ip: Int,
-    ida: Int, n: Int, nrhs: Int, refine: Bool, px: F32Ptr,
+    ida: Int, n: Int, nrhs: Int, refine: Bool, px: F32Ptr, trans: Int = 0,
 ) raises:
     """`dev_lu_solve_run`'s solve once B is in `db` (read, never written): X (n x nrhs) into `dx` on the device
     factor il / ip, with LU_FAST_RESIDENT's one refinement step against A (ida) when `refine`; X then down into `px`
-    unless it is null (a device result stays). Enqueued, then one wait, as before."""
+    unless it is null (a device result stays). Enqueued, then one wait, as before. `trans` 1: the transposed system, never
+    refined (lane w910)."""
     var dl = _ptr(il, n * n)
     var dp = I32Ptr(unsafe_from_address=Int(_ptr(ip, n)))
     var da = _ptr(ida, n * n)
@@ -288,7 +296,7 @@ def _lu_solve_resident(
     ctx.enqueue_copy(dst_buf=dbs, src_buf=db.create_sub_buffer[DType.float32](0, cells))
     var didx = ctx.enqueue_create_buffer[DType.float32](n)
     # launch_lu_solve uses its b as scratch: the copy keeps b for the residual
-    launch_lu_solve(ctx, dl, dp, _p(dbs), _p(didx), _p(dx), n, nrhs, 0)
+    launch_lu_solve(ctx, dl, dp, _p(dbs), _p(didx), _p(dx), n, nrhs, trans)
     if refine:
         var dr = ctx.enqueue_create_buffer[DType.float32](cells)
         var cols = (nrhs + QF_RT - 1) // QF_RT
@@ -333,14 +341,15 @@ def dev_lu_solve_run(
 
 def dev_lu_solve_in_run(il: Int, ip: Int, ida: Int, ib: Int, ix: Int, n: Int, nrhs: Int, rf: Int) raises -> Int:
     """XD_DEV_LU_SOLVE_IN (lane vdf-linalg7): `dev_lu_solve_run` with B read from pool matrix ib and X written into
-    pool matrix ix (a device operand's solve: nothing crosses the host). The same launches on the same words."""
+    pool matrix ix (a device operand's solve: nothing crosses the host). The same launches on the same words. rf: bit 0
+    refines, bit 1 solves the transposed system (lane w910: linalg.lu_solve of arrays on the device)."""
     if n <= 0 or nrhs <= 0 or n * n > 2147483647 or n * nrhs > 2147483647:
         raise Error("x_decomp: dev_lu_solve needs 0 < n, nrhs and n * n inside Int32")
     var cells = n * nrhs
     var ctx = xd_ctx()
     var db = pool_buffer(ib, cells)
     var dx = pool_buffer(ix, cells)
-    _lu_solve_resident(ctx, db, dx, il, ip, ida, n, nrhs, rf != 0, F32Ptr(unsafe_from_address=Int(0)))
+    _lu_solve_resident(ctx, db, dx, il, ip, ida, n, nrhs, rf & 1 != 0, F32Ptr(unsafe_from_address=Int(0)), rf >> 1)
     _ = db^
     _ = dx^
     return cells

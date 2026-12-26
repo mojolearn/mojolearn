@@ -16,7 +16,7 @@
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "t": {"int": 25}},
       "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples",
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "The data the estimator scores (its columns are shuffled one at a time)."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 14}, "pack": {"address": 0}, "doc": "The data the estimator scores (its columns are shuffled one at a time)."},
         {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[n] or [n,t]", "pack": {"address": 1}, "doc": "Targets the score reads: labels for a classifier, values for a regressor."},
         {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Sample weights the score reads."}
       ],
@@ -55,7 +55,7 @@
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples",
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "The data the response is averaged over, and the source of each feature's grid."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 14}, "pack": {"address": 0}, "doc": "The data the response is averaged over, and the source of each feature's grid."},
         {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Weights of the average over the rows; with them 'auto' is 'brute' and method='recursion' raises ValueError."}
       ],
       "params": [

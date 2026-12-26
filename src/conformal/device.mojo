@@ -19,7 +19,13 @@ Adaptive conformal inference is sequential in time by definition: its steps run 
 body); the residuals, their sort and the sorted positions are parallel kernels. A single series on the GPU may be
 slow: that is allowed (the batch form is many series, one per thread, the same body).
 
-Module state: the binding's DeviceContext slot (`_CONF_DEVCTX_SLOT`, one per tier), nothing else.
+AN ARRAY LENT ON THE DEVICE (lane w911, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2; request.mojo
+`lent`): `_in` reads it where it lies, `_out` / `_land` leave an answer there (core/device_lent.mojo's view and publishing
+pass), and CR_CHECK asks the host scans' questions of it on the device. The same kernels in the same order; a host
+buffer's upload and download are what they were.
+
+Module state: none. The runs are on the family's process context (core/science_ctx_slots.mojo CONFORMAL_CTX_SLOT), which is
+the session's queue (core/session_queue.mojo).
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -28,7 +34,10 @@ from core.transfer import transfer_upload_ptr
 from core.device_sort64 import device_sort_ids64
 from core.resample_index_map import resample_key
 from core.d64_words import D64_ZERO, D64_ONE, dfrom_int, dceil_int
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.science_ctx_slots import CONFORMAL_CTX_SLOT
+from core.session_queue import on_session_queue
+from core.device_lent import device_answer_end, device_view
+from core.member_dtypes import MEMBER_F64
 from conformal.common import CONFORMAL_KIND_FOLDS, CONFORMAL_KIND_CALIBRATION, CONFORMAL_KIND_TEST
 from conformal.metrics import (
     METRIC_REG_COVERAGE, METRIC_CLASS_COVERAGE, METRIC_CLASS_WIDTH, metric_chunks, metric_count_unit,
@@ -41,7 +50,8 @@ from conformal.words import (
 )
 from conformal.request import (
     ConfReq, CR_SPLIT, CR_SORTED_IV, CR_CLASS, CR_CLASS_SETS, CR_REG_COVERAGE, CR_REG_WIDTH, CR_CLASS_COVERAGE,
-    CR_CLASS_WIDTH, CR_FOLDS, CR_CROSS, CR_CROSS_IV, CR_AGGREGATE, CR_CQR, CR_CQR_IV, CR_ACI,
+    CR_CLASS_WIDTH, CR_FOLDS, CR_CROSS, CR_CROSS_IV, CR_AGGREGATE, CR_CQR, CR_CQR_IV, CR_ACI, CR_CHECK,
+    CHECK_FINITE, CHECK_NOT_NAN, CHECK_CODES, CHECK_POSITIVE, LENT_IN0, LENT_OUT0, LENT_OUT1,
 )
 
 comptime CONF_TPB = 256
@@ -53,12 +63,6 @@ comptime CONF_PLUS_SCRATCH_WORDS = 1 << 25
 #: The cross methods (conformal/cross.mojo METHOD_*).
 comptime _PLUS = 0
 comptime _MINMAX = 1
-
-#: This binding's process DeviceContext slot (one per tier, as every binding names its own).
-comptime _CONF_DEVCTX_SLOT = (
-    "MojolearnXConformalContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnXConformalContextFastV1"
-)
 
 
 @always_inline
@@ -333,6 +337,37 @@ def _up8(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uin
     )
 
 
+def _in(ctx: DeviceContext, q: ConfReq, which: Int, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
+    """The request's input in<which>: its words where they lie when `lent` says so (lane w911; a view the caller's owner
+    outlives), else the one upload."""
+    if (q.lent & (LENT_IN0 << which)) != 0 and n > 0 and addr != 0:
+        return device_view[DType.uint64](ctx, addr, n)
+    return _up(ctx, addr, n)
+
+
+def _in8(ctx: DeviceContext, q: ConfReq, which: Int, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint8]:
+    """`_in` of an array of bytes (the sets)."""
+    if (q.lent & (LENT_IN0 << which)) != 0 and n > 0 and addr != 0:
+        return device_view[DType.uint8](ctx, addr, n)
+    return _up8(ctx, addr, n)
+
+
+def _out(ctx: DeviceContext, q: ConfReq, bit: Int, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
+    """What the last launch of an output of `n` words writes: the answer's own device words when `lent` has `bit` (lane
+    w911), else a new buffer `_land` downloads."""
+    if (q.lent & bit) != 0 and n > 0:
+        return device_view[DType.uint64](ctx, addr, n)
+    return _new(ctx, n)
+
+
+def _land(ctx: DeviceContext, q: ConfReq, bit: Int, buf: DeviceBuffer[DType.uint64], n: Int, addr: Int) raises:
+    """The end of `_out`'s buffer: the publishing pass over float64 words that stay, else the one download; waits."""
+    if (q.lent & bit) != 0 and n > 0:
+        device_answer_end(ctx, addr, n, MEMBER_F64)
+        return
+    _down(ctx, buf, 0, n, addr)
+
+
 def _new(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.uint64]:
     return ctx.enqueue_create_buffer[DType.uint64](max(n, 1))
 
@@ -404,9 +439,9 @@ def _dev_split(ctx: DeviceContext, q: ConfReq) raises:
     var n = q.n
     var nl = q.nl
     var normalized = q.flag != 0
-    var y = _up(ctx, q.in0, m)
-    var yc = _up(ctx, q.in1, m)
-    var sc = _up(ctx, q.in2 if normalized else 0, m)
+    var y = _in(ctx, q, 0, q.in0, m)
+    var yc = _in(ctx, q, 1, q.in1, m)
+    var sc = _in(ctx, q, 2, q.in2 if normalized else 0, m)
     var lv = _up(ctx, q.levels, nl)
     var scores = _new(ctx, m)
     ctx.enqueue_function[k_scores](y.unsafe_ptr(), yc.unsafe_ptr(), sc.unsafe_ptr(), Int32(m),
@@ -416,11 +451,11 @@ def _dev_split(ctx: DeviceContext, q: ConfReq) raises:
     if n > 0:
         var qb = _new(ctx, nl)
         _launch_level_q(ctx, sorted, m, lv, nl, q.clip != 0, qb)
-        var yh = _up(ctx, q.in3, n)
-        var sg = _up(ctx, q.in4 if normalized else 0, n)
-        var out = _new(ctx, n * 2 * nl)
+        var yh = _in(ctx, q, 3, q.in3, n)
+        var sg = _in(ctx, q, 4, q.in4 if normalized else 0, n)
+        var out = _out(ctx, q, LENT_OUT0, q.out0, n * 2 * nl)
         _launch_bounds(ctx, yh, sg, n, normalized, qb, nl, out)
-        _down(ctx, out, 0, n * 2 * nl, q.out0)
+        _land(ctx, q, LENT_OUT0, out, n * 2 * nl, q.out0)
         _ = qb^
         _ = yh^
         _ = sg^
@@ -462,14 +497,19 @@ def _launch_sets(ctx: DeviceContext, q: ConfReq, lam: UInt64, mut qb: DeviceBuff
     var kc = q.k
     var nl = q.nl
     var randomized = q.kind != CW_LAC and q.last == CW_LAST_RANDOMIZED
-    var proba = _up(ctx, q.in3, n * kc)
+    var proba = _in(ctx, q, 3, q.in3, n * kc)
     var ids = ctx.enqueue_create_buffer[DType.uint32](max(n * kc, 1))
-    var sets = ctx.enqueue_create_buffer[DType.uint8](max(n * kc * nl, 1))
+    var stays = (q.lent & LENT_OUT0) != 0 and n * kc * nl > 0
+    var sets = device_view[DType.uint8](ctx, q.out0, n * kc * nl) if stays else ctx.enqueue_create_buffer[DType.uint8](
+        max(n * kc * nl, 1))
     ctx.enqueue_function[k_class_sets](proba.unsafe_ptr(), Int32(n), Int32(kc), Int32(q.kind), Int32(q.last), lam,
                                        Int32(1 if randomized else 0), resample_key(q.seed, CONFORMAL_KIND_TEST),
                                        qb.unsafe_ptr(), kreg.unsafe_ptr(), Int32(nl), ids.unsafe_ptr(),
                                        sets.unsafe_ptr(), grid_dim=_grid(n), block_dim=CONF_TPB)
-    _down8(ctx, sets, n * kc * nl, q.out0)
+    if stays:
+        ctx.synchronize()  # (bytes: nothing to publish)
+    else:
+        _down8(ctx, sets, n * kc * nl, q.out0)
     _ = proba^
     _ = ids^
     _ = sets^
@@ -483,8 +523,8 @@ def _dev_class(ctx: DeviceContext, q: ConfReq) raises:
     var randomized = q.kind != CW_LAC and q.last == CW_LAST_RANDOMIZED
     var per_level = q.kind == CW_RAPS and q.kreg < 0
     var cal_key = resample_key(q.seed, CONFORMAL_KIND_CALIBRATION)
-    var proba_c = _up(ctx, q.in0, m * kc)
-    var yb = _up(ctx, q.in1, m)
+    var proba_c = _in(ctx, q, 0, q.in0, m * kc)
+    var yb = _in(ctx, q, 1, q.in1, m)
     var lv = _up(ctx, q.levels, nl)
     var kreg = _new(ctx, nl)
     var qb = _new(ctx, nl)
@@ -548,17 +588,17 @@ def _dev_count(ctx: DeviceContext, q: ConfReq, what: Int) raises:
     var nl = q.nl
     var kc = max(q.k, 1)
     var chunks = metric_chunks(n)
-    var y = _up(ctx, q.in0 if what != METRIC_CLASS_WIDTH else 0, n)
-    var iv = _up(ctx, q.in1 if what == METRIC_REG_COVERAGE else 0, n * 2 * nl)
-    var sets = _up8(ctx, q.in2 if what != METRIC_REG_COVERAGE else 0, n * kc * nl)
+    var y = _in(ctx, q, 0, q.in0 if what != METRIC_CLASS_WIDTH else 0, n)
+    var iv = _in(ctx, q, 1, q.in1 if what == METRIC_REG_COVERAGE else 0, n * 2 * nl)
+    var sets = _in8(ctx, q, 2, q.in2 if what != METRIC_REG_COVERAGE else 0, n * kc * nl)
     var counts = ctx.enqueue_create_buffer[DType.int64](max(nl * chunks, 1))
-    var out = _new(ctx, nl)
+    var out = _out(ctx, q, LENT_OUT0, q.out0, nl)
     ctx.enqueue_function[k_count](Int32(what), y.unsafe_ptr(), iv.unsafe_ptr(), sets.unsafe_ptr(), Int32(kc),
                                   Int32(n), Int32(nl), Int32(chunks), counts.unsafe_ptr(),
                                   grid_dim=_grid(nl * chunks), block_dim=CONF_TPB)
     ctx.enqueue_function[k_count_finish](counts.unsafe_ptr(), Int32(chunks), Int32(nl), Int32(n), out.unsafe_ptr(),
                                          grid_dim=_grid(nl), block_dim=CONF_TPB)
-    _down(ctx, out, 0, nl, q.out0)
+    _land(ctx, q, LENT_OUT0, out, nl, q.out0)
     _ = y^
     _ = iv^
     _ = sets^
@@ -570,14 +610,14 @@ def _dev_width(ctx: DeviceContext, q: ConfReq) raises:
     var n = q.n
     var nl = q.nl
     var chunks = metric_chunks(n)
-    var iv = _up(ctx, q.in1, n * 2 * nl)
+    var iv = _in(ctx, q, 1, q.in1, n * 2 * nl)
     var totals = _new(ctx, nl * chunks)
-    var out = _new(ctx, nl)
+    var out = _out(ctx, q, LENT_OUT0, q.out0, nl)
     ctx.enqueue_function[k_width_part](iv.unsafe_ptr(), Int32(n), Int32(nl), Int32(chunks), totals.unsafe_ptr(),
                                        grid_dim=_grid(nl * chunks), block_dim=CONF_TPB)
     ctx.enqueue_function[k_width_finish](totals.unsafe_ptr(), Int32(chunks), Int32(nl), Int32(n), out.unsafe_ptr(),
                                          grid_dim=_grid(nl), block_dim=CONF_TPB)
-    _down(ctx, out, 0, nl, q.out0)
+    _land(ctx, q, LENT_OUT0, out, nl, q.out0)
     _ = iv^
     _ = totals^
     _ = out^
@@ -611,10 +651,10 @@ def _cross_intervals(ctx: DeviceContext, q: ConfReq, mut resid: DeviceBuffer[DTy
     var n_folds = q.k
     var n_test = q.m
     var nl = q.nl
-    var folds = _up(ctx, q.in2, n)
-    var mu = _up(ctx, q.in3, n_folds * n_test)
+    var folds = _in(ctx, q, 2, q.in2, n)
+    var mu = _in(ctx, q, 3, q.in3, n_folds * n_test)
     var lv = _up(ctx, q.levels, nl)
-    var out = _new(ctx, n_test * 2 * nl)
+    var out = _out(ctx, q, LENT_OUT0, q.out0, n_test * 2 * nl)
     if q.kind == _PLUS:
         var batch = max(1, min(n_test, CONF_PLUS_SCRATCH_WORDS // max(2 * n, 1)))
         var scratch = _new(ctx, batch * 2 * n)
@@ -636,14 +676,14 @@ def _cross_intervals(ctx: DeviceContext, q: ConfReq, mut resid: DeviceBuffer[DTy
                                            Int32(nl), out.unsafe_ptr(), grid_dim=_grid(n_test), block_dim=CONF_TPB)
             ctx.synchronize()
         else:
-            var yh = _up(ctx, q.in4, n_test)
+            var yh = _in(ctx, q, 4, q.in4, n_test)
             var unused_sigma = _new(ctx, 1)  # never read (the base interval is unscaled); a separate buffer
             _launch_bounds(ctx, yh, unused_sigma, n_test, False, qb, nl, out)
             ctx.synchronize()
             _ = yh^
             _ = unused_sigma^
         _ = qb^
-    _down(ctx, out, 0, n_test * 2 * nl, q.out0)
+    _land(ctx, q, LENT_OUT0, out, n_test * 2 * nl, q.out0)
     _ = folds^
     _ = mu^
     _ = lv^
@@ -653,8 +693,8 @@ def _cross_intervals(ctx: DeviceContext, q: ConfReq, mut resid: DeviceBuffer[DTy
 def _dev_cross(ctx: DeviceContext, q: ConfReq) raises:
     """cross_conformal_interval: the out-of-fold residuals, their ascending copy (minmax and base), the ends."""
     var n = q.n
-    var y = _up(ctx, q.in0, n)
-    var oof = _up(ctx, q.in1, n)
+    var y = _in(ctx, q, 0, q.in0, n)
+    var oof = _in(ctx, q, 1, q.in1, n)
     var resid = _new(ctx, n)
     ctx.enqueue_function[k_scores](y.unsafe_ptr(), oof.unsafe_ptr(), oof.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(n), Int32(0),
                                    resid.unsafe_ptr(), grid_dim=_grid(n), block_dim=CONF_TPB)
@@ -700,12 +740,12 @@ def _launch_cqr_bounds(ctx: DeviceContext, q: ConfReq, mut s_low: DeviceBuffer[D
     var qb = _new(ctx, 2)
     ctx.enqueue_function[k_cqr_q](s_low.unsafe_ptr(), s_high.unsafe_ptr(), s_sym.unsafe_ptr(), Int32(q.m), q.w0,
                                   Int32(q.flag), Int32(q.clip), qb.unsafe_ptr(), grid_dim=1, block_dim=1)
-    var lo = _up(ctx, q.in3, n)
-    var hi = _up(ctx, q.in4, n)
-    var out = _new(ctx, 2 * n)
+    var lo = _in(ctx, q, 3, q.in3, n)
+    var hi = _in(ctx, q, 4, q.in4, n)
+    var out = _out(ctx, q, LENT_OUT0, q.out0, 2 * n)
     ctx.enqueue_function[k_cqr_bounds](lo.unsafe_ptr(), hi.unsafe_ptr(), Int32(n), qb.unsafe_ptr(), out.unsafe_ptr(),
                                        grid_dim=_grid(n), block_dim=CONF_TPB)
-    _down(ctx, out, 0, 2 * n, q.out0)
+    _land(ctx, q, LENT_OUT0, out, 2 * n, q.out0)
     _ = qb^
     _ = lo^
     _ = hi^
@@ -714,9 +754,9 @@ def _launch_cqr_bounds(ctx: DeviceContext, q: ConfReq, mut s_low: DeviceBuffer[D
 
 def _dev_cqr(ctx: DeviceContext, q: ConfReq) raises:
     var m = q.m
-    var y = _up(ctx, q.in0, m)
-    var lo_c = _up(ctx, q.in1, m)
-    var hi_c = _up(ctx, q.in2, m)
+    var y = _in(ctx, q, 0, q.in0, m)
+    var lo_c = _in(ctx, q, 1, q.in1, m)
+    var hi_c = _in(ctx, q, 2, q.in2, m)
     var low = _new(ctx, m)
     var high = _new(ctx, m)
     var sym = _new(ctx, m)
@@ -760,8 +800,8 @@ def _dev_aci(ctx: DeviceContext, q: ConfReq) raises:
     var n = q.n
     if n < 1:
         return
-    var y = _up(ctx, q.in0, n)
-    var yhat = _up(ctx, q.in1, n)
+    var y = _in(ctx, q, 0, q.in0, n)
+    var yhat = _in(ctx, q, 1, q.in1, n)
     var scores = _new(ctx, n)
     ctx.enqueue_function[k_scores](y.unsafe_ptr(), yhat.unsafe_ptr(), yhat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(n), Int32(0),
                                    scores.unsafe_ptr(), grid_dim=_grid(n), block_dim=CONF_TPB)
@@ -773,13 +813,13 @@ def _dev_aci(ctx: DeviceContext, q: ConfReq) raises:
                                       sorted.unsafe_ptr(), grid_dim=_grid(n), block_dim=CONF_TPB)
     var tree = ctx.enqueue_create_buffer[DType.int32](n + 1)
     ctx.enqueue_function[k_zero_i32](tree.unsafe_ptr(), Int32(n + 1), grid_dim=_grid(n + 1), block_dim=CONF_TPB)
-    var out = _new(ctx, 2 * n)
-    var alpha = _new(ctx, n)
+    var out = _out(ctx, q, LENT_OUT0, q.out0, 2 * n)
+    var alpha = _out(ctx, q, LENT_OUT1, q.out1, n)
     ctx.enqueue_function[k_aci](scores.unsafe_ptr(), sorted.unsafe_ptr(), position.unsafe_ptr(), yhat.unsafe_ptr(),
                                 Int32(n), q.w0, q.w1, Int32(q.kreg), tree.unsafe_ptr(), out.unsafe_ptr(),
                                 alpha.unsafe_ptr(), grid_dim=1, block_dim=1)
-    _down(ctx, out, 0, 2 * n, q.out0)
-    _down(ctx, alpha, 0, n, q.out1)
+    _land(ctx, q, LENT_OUT0, out, 2 * n, q.out0)
+    _land(ctx, q, LENT_OUT1, alpha, n, q.out1)
     _ = y^
     _ = yhat^
     _ = scores^
@@ -791,6 +831,91 @@ def _dev_aci(ctx: DeviceContext, q: ConfReq) raises:
     _ = alpha^
 
 
+# ================================================================ the checks of a lent array (CR_CHECK, lane w911)
+
+#: rows a thread of `k_first_bad` reads: a run long enough that the fold over the chunks is short
+comptime _CHECK_CHUNK = 1024
+
+
+@always_inline
+def _bad_word[WHAT: Int](w: UInt64, k: Int) -> Bool:
+    """Whether the float64 word `w` fails CR_CHECK's test WHAT: the host scans' tests on the words' bits (conformal/
+    common.mojo `first_bad_code`: `not (c >= 0 and c < K) or c is not whole`; `first_not_positive`: `not (c > 0)`)."""
+    var size = w & UInt64(0x7FFFFFFFFFFFFFFF)
+    comptime if WHAT == CHECK_FINITE:
+        return size >= UInt64(0x7FF0000000000000)
+    elif WHAT == CHECK_NOT_NAN:
+        return size > UInt64(0x7FF0000000000000)
+    elif WHAT == CHECK_POSITIVE:
+        return size == 0 or size != w or size > UInt64(0x7FF0000000000000)
+    else:
+        if size == 0:
+            return k < 1  # (either zero is class 0)
+        # a negative word, or one of 2^31 or more (a NaN's bits and an infinity's are above it too)
+        if size != w or size >= UInt64(0x41E0000000000000):
+            return True
+        var c = dceil_int(w)
+        return c >= k or dfrom_int(c) != w
+
+
+def k_first_bad[WHAT: Int](x: UP, n: Int64, k: Int32, firsts: _I64P):
+    """One thread per chunk of _CHECK_CHUNK rows: the chunk's first refused row, or n."""
+    var c = _tid()
+    var lo = c * _CHECK_CHUNK
+    if lo >= Int(n):
+        return
+    var first = Int(n)
+    for i in range(lo, min(lo + _CHECK_CHUNK, Int(n))):
+        if _bad_word[WHAT](x[i], Int(k)):
+            first = i
+            break
+    firsts[c] = Int64(first)
+
+
+def k_first_of_chunks(firsts: _I64P, chunks: Int32, n: Int64, x: UP, dst: UP):
+    """One thread: the least of the chunks' first rows and that row's word; -1 when every row passes."""
+    if _tid() != 0:
+        return
+    var first = n
+    for c in range(Int(chunks)):
+        first = min(first, firsts[c])
+    if first >= n:
+        dst[0] = UInt64(0xFFFFFFFFFFFFFFFF)
+        dst[1] = UInt64(0)
+        return
+    dst[0] = UInt64(first)
+    dst[1] = x[Int(first)]
+
+
+def _launch_first_bad[WHAT: Int](ctx: DeviceContext, mut x: DeviceBuffer[DType.uint64], n: Int, k: Int,
+                                 mut firsts: DeviceBuffer[DType.int64], chunks: Int) raises:
+    ctx.enqueue_function[k_first_bad[WHAT]](x.unsafe_ptr(), Int64(n), Int32(k), firsts.unsafe_ptr(),
+                                            grid_dim=_grid(chunks), block_dim=CONF_TPB)
+
+
+def _dev_check(ctx: DeviceContext, q: ConfReq) raises:
+    """CR_CHECK: two launches, two words home."""
+    var n = q.n
+    var chunks = (n + _CHECK_CHUNK - 1) // _CHECK_CHUNK
+    var x = _in(ctx, q, 0, q.in0, n)
+    var firsts = ctx.enqueue_create_buffer[DType.int64](max(chunks, 1))
+    if q.kind == CHECK_FINITE:
+        _launch_first_bad[CHECK_FINITE](ctx, x, n, q.k, firsts, chunks)
+    elif q.kind == CHECK_NOT_NAN:
+        _launch_first_bad[CHECK_NOT_NAN](ctx, x, n, q.k, firsts, chunks)
+    elif q.kind == CHECK_CODES:
+        _launch_first_bad[CHECK_CODES](ctx, x, n, q.k, firsts, chunks)
+    else:
+        _launch_first_bad[CHECK_POSITIVE](ctx, x, n, q.k, firsts, chunks)
+    var out = _new(ctx, 2)
+    ctx.enqueue_function[k_first_of_chunks](firsts.unsafe_ptr(), Int32(chunks), Int64(n), x.unsafe_ptr(),
+                                            out.unsafe_ptr(), grid_dim=1, block_dim=1)
+    _down(ctx, out, 0, 2, q.out0)
+    _ = x^
+    _ = firsts^
+    _ = out^
+
+
 # ================================================================ the device column
 
 
@@ -798,7 +923,8 @@ def run_device(address: Int, count: Int) raises:
     """RUN of the request of `count` words at `address` on this image's device (the GPU binding's typed table,
     conformal/native_entry.mojo operation 0)."""
     var q = ConfReq.read(address, count)
-    var ctx = process_ctx[_CONF_DEVCTX_SLOT]()
+    comptime assert on_session_queue(CONFORMAL_CTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
+    var ctx = process_ctx[CONFORMAL_CTX_SLOT]()
     var op = q.op
     if op == CR_SPLIT:
         _dev_split(ctx, q)
@@ -830,5 +956,7 @@ def run_device(address: Int, count: Int) raises:
         _dev_cqr_iv(ctx, q)
     elif op == CR_ACI:
         _dev_aci(ctx, q)
+    elif op == CR_CHECK:
+        _dev_check(ctx, q)
     else:
         raise Error("RuntimeError: unknown conformal request " + String(op))

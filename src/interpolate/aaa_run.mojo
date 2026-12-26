@@ -15,8 +15,10 @@ vectors over the root of their number, scipy's. No state."""
 from core.d64_math import dcospi, dsinpi
 from core.d64_words import D64_ZERO, dadd, ddiv, dfrom_int, dlt, dmul, dsqrt, dv, dw
 from core.z64_words import Z64, z_add, z_mul, z_of, z_size, z_sub, z_times
+from interpolate.admit import Held
 from interpolate.run import InterpRun
 from interpolate.words import (
+    IC_AXIS, IC_STACK,
     IC_AAA_AT, IC_AAA_ERROR, IC_AAA_LAY, IC_AAA_LENGTH, IC_AAA_RESIDUE, IC_AAA_ROOT, IC_AAA_TURN, IC_AAA_WORST, IP_RUN,
     InterpArgs,
 )
@@ -251,6 +253,38 @@ def aaa_values[DEVICE: Bool](asked: List[Float64], points: List[Float64], values
     run.put(weights_at, weights.copy())
     run.run[IC_AAA_AT](count, 30 * m, InterpArgs(0, 0, 0, out_at, count, support_at, values_at, m, weights_at))
     return run.values(out_at, 2 * count)
+
+
+def aaa_lent_values[DEVICE: Bool](address: Int, count: Int, pairs: Bool, points: List[Float64], values: List[Float64],
+                                  weights: List[Float64], paired: Bool) raises -> Held[DEVICE]:
+    """`aaa_values` at the `count` points at device `address` (`pairs`: complex ones), the values where they were made: pairs,
+    or (not paired) their real parts alone."""
+    if count == 0:
+        return Held[DEVICE]()
+    var m = len(points) // 2
+    var support_at = 2 * count
+    var values_at = support_at + 2 * m
+    var weights_at = values_at + 2 * m
+    var out_at = weights_at + 2 * m
+    var real_at = out_at + 2 * count  # the real points; then the real parts of the values, and the others
+    var heads_at = real_at + 2 * count
+    var run = InterpRun[DEVICE](heads_at + 5)
+    if pairs:
+        run.load(0, address, 2 * count, True)
+    else:  # each point behind the next one's place, a 0 between them
+        run.load(real_at, address, count, True)
+        var heads: List[Float64] = [Float64(count), 1.0, Float64(count), 0.0, 0.0]
+        run.put(heads_at, heads^)
+        run.run[IC_STACK](count, 8, InterpArgs(real_at, 0, heads_at, 1, 2))
+        run.run[IC_STACK](count, 8, InterpArgs(heads_at + 4, 1, heads_at + 2, 1, 2))
+    run.put(support_at, points.copy())
+    run.put(values_at, values.copy())
+    run.put(weights_at, weights.copy())
+    run.run[IC_AAA_AT](count, 30 * m, InterpArgs(0, 0, 0, out_at, count, support_at, values_at, m, weights_at))
+    if paired:
+        return Held[DEVICE](run^, out_at, 2 * count)
+    run.run[IC_AXIS](2 * count, 4, InterpArgs(out_at, real_at, 0, 0, 0, 0, 0, 0, 2, 1, count))
+    return Held[DEVICE](run^, real_at, count)
 
 
 def zeros_of_fractions[DEVICE: Bool](places: List[Float64], above: List[Float64], real: Bool) raises -> List[Float64]:

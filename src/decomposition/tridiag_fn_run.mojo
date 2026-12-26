@@ -42,10 +42,15 @@ from std.math import ceildiv
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.cast_in import f32_to_f64_bits
+from core.device_lent import (
+    LENT_INFINITE, LENT_NAN, LentAnswers, device_view, lent_marks, lent_words, publish_words,
+)
 from core.neural_context import process_ctx
 from core.structured_context import STRUCTURED_CTX_SLOT
 from core.host_parallel import host_parallelize
-from core.fn_entry_kit import FnResult
+from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
+from core.fn_entry_kit import FnArray, FnResult, FN_F32, FN_F64
 from core.d64_words import D64, D64_ZERO, D64_ONE, dmul
 from core.tridiag64 import (
     T64W, T64_WS_PER_POINT, T64_ORTOL, t64_emax, t64_pivmin, t64_sturm, t64_eig_unit, t64_cluster_unit,
@@ -97,8 +102,14 @@ struct TdRun(Movable):
     var d64: List[UInt64]  # float64 problems (B x n words)
     var e64: List[UInt64]
     var batch: List[Int]  # the broadcast batch extents (empty: one problem)
+    #: the problems when d or e lies on the device (`td_problems_there`): d's words, then e's, in the call's width, in the
+    #: place of the four lists; the answers then stay there. Both empty: a call given host arrays
+    var there32: List[DeviceBuffer[DType.float32]]
+    var there64: List[DeviceBuffer[DType.uint64]]
 
     def __init__(out self):
+        self.there32 = List[DeviceBuffer[DType.float32]]()
+        self.there64 = List[DeviceBuffer[DType.uint64]]()
         self.nb = 0
         self.n = 0
         self.vectors = False
@@ -672,6 +683,123 @@ def tdd_wout_kernel(lam: T64W, w: T64W, plan: I32Ptr, n: Int64, m: Int64, total:
         _d_wout_unit(t, Int(n), Int(m), lam, w, plan)
 
 
+# ARRAYS ON THE DEVICE (lane w910a; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2). This directory's runs work in
+# buffers of their own; an array the caller lent there (core/device_lent.mojo) is one device copy, or one gather, in the
+# place of the one upload, and an answer of such a call one device copy, published, in the place of its one download. A host
+# array and its answer pay one Bool test each.
+
+
+def td_source[T: DType](ctx: DeviceContext, mut dst: DeviceBuffer[T], address: Int, count: Int, there: Bool) raises:
+    """The `count` words at `address` (the caller's host memory, borrowed until the run's wait, or device memory) into dst,
+    which holds as many; enqueued."""
+    if there:
+        var theirs = device_view[T](ctx, address, count)
+        ctx.enqueue_copy(dst_buf=dst, src_buf=theirs)
+        _ = theirs^  # a view: the caller owns the words past the run
+        return
+    ctx.enqueue_copy(dst_buf=dst, src_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=address))
+
+
+def td_answer[T: DType](ctx: DeviceContext, words: DeviceBuffer[T], address: Int, count: Int, there: Bool,
+                        dtype: Int) raises:
+    """All `count` words of a run's buffer, which hold numbers of MEMBER dtype `dtype` one a word, to an answer at
+    `address` in host memory or (there) in its own device memory; enqueued."""
+    if there:
+        var own = device_view[T](ctx, address, count)
+        ctx.enqueue_copy(dst_buf=own, src_buf=words)
+        _ = own^  # a view: the answer's owner keeps the words past the run
+        publish_words(ctx, address, count, dtype)
+        return
+    ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=address), src_buf=words)
+
+
+def tdl_gather_kernel[S: DType, T: DType](src: MutPointer[Scalar[S], MutAnyOrigin], first: MutPointer[Int64, MutAnyOrigin],
+                                          dst: MutPointer[Scalar[T], MutAnyOrigin], n: Int64, given: Int64, total: Int64):
+    """Word i of problem b: word first[b] + i of the caller's array, its bits or a float32's exact float64, 0 past the
+    `given` words a problem has there (the entry's host gather, a word a thread)."""
+    var t = _gid()
+    if t < Int(total):
+        var b = t // Int(n)
+        var i = t - b * Int(n)
+        var word = Scalar[T](0)
+        if i < Int(given):
+            var x = src.unsafe_load(Int(first.unsafe_load(b)) + i)
+            comptime if S == T:
+                word = rebind[Scalar[T]](x)
+            else:
+                word = rebind[Scalar[T]](f32_to_f64_bits(x.cast[DType.uint64]()))
+        dst.unsafe_store(t, word)
+
+
+def _gathered_there[S: DType, T: DType](ctx: DeviceContext, address: Int, count: Int, there: Bool, first: List[Int64],
+                                        nb: Int, n: Int, given: Int, mut held: List[DeviceBuffer[DType.int64]]) raises \
+        -> DeviceBuffer[T]:
+    """The nb x n words of the problems gathered on the device from an array of `count` words on either side; enqueued."""
+    var src = lent_words[S](ctx, address, count, there)
+    var at = ctx.enqueue_create_buffer[DType.int64](nb)
+    ctx.enqueue_copy(dst_buf=at, src_ptr=first.unsafe_ptr())
+    var made = ctx.enqueue_create_buffer[T](max(nb * n, 1))
+    if nb * n > 0:
+        ctx.enqueue_function[tdl_gather_kernel[S, T]](
+            src.unsafe_ptr(), at.unsafe_ptr(), made.unsafe_ptr(), Int64(n), Int64(given), Int64(nb * n),
+            grid_dim=_grid(nb * n), block_dim=TD_TPB)
+    ctx.synchronize()  # `first` and a host array's words were read by the uploads above
+    held.append(at^)
+    _ = src^
+    return made^
+
+
+def td_problems_there(mut run: TdRun, d: FnArray, d_there: Bool, e: FnArray, e_there: Bool, d_first: List[Int],
+                      e_first: List[Int], nb: Int, n: Int, d_given: Int, e_given: Int, double: Bool) raises -> Bool:
+    """The entry's gather when d or e lies on the device: the problems' words into `run.there32` or `run.there64` (d, then
+    e), and whether every word of the two arrays is finite, asked where each lies."""
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var finite = _array_finite(ctx, d, d_there) and _array_finite(ctx, e, e_there)
+    var firsts = List[Int64](capacity=2 * nb)
+    for b in range(nb):  # small-loop(the batch's problems: an offset each, once per call)
+        firsts.append(Int64(d_first[b]))
+    var seconds = List[Int64](capacity=nb)
+    for b in range(nb):  # small-loop(the batch's problems: an offset each, once per call)
+        seconds.append(Int64(e_first[b]))
+    var held = List[DeviceBuffer[DType.int64]]()
+    if double:
+        if d.dtype == FN_F64:
+            run.there64.append(_gathered_there[DType.uint64, DType.uint64](ctx, d.address, d.count(), d_there, firsts, nb, n,
+                                                                         d_given, held))
+        else:
+            run.there64.append(_gathered_there[DType.uint32, DType.uint64](ctx, d.address, d.count(), d_there, firsts, nb, n,
+                                                                         d_given, held))
+        if e.dtype == FN_F64:
+            run.there64.append(_gathered_there[DType.uint64, DType.uint64](ctx, e.address, e.count(), e_there, seconds, nb, n,
+                                                                         e_given, held))
+        else:
+            run.there64.append(_gathered_there[DType.uint32, DType.uint64](ctx, e.address, e.count(), e_there, seconds, nb, n,
+                                                                         e_given, held))
+    else:
+        run.there32.append(_gathered_there[DType.float32, DType.float32](ctx, d.address, d.count(), d_there, firsts, nb, n,
+                                                                        d_given, held))
+        run.there32.append(_gathered_there[DType.float32, DType.float32](ctx, e.address, e.count(), e_there, seconds, nb, n,
+                                                                        e_given, held))
+    ctx.synchronize()
+    _ = held^  # read by the gathers the wait ended
+    _ = len(firsts)
+    _ = len(seconds)
+    return finite
+
+
+def _array_finite(ctx: DeviceContext, x: FnArray, there: Bool) raises -> Bool:
+    """Whether the float32 or float64 array x holds no infinity and no NaN, asked where it lies."""
+    var count = x.count()
+    if count == 0:
+        return True
+    if there:
+        var found = lent_marks[DType.uint64](ctx, x.address, count) if x.dtype == FN_F64 else lent_marks(ctx, x.address, count)
+        return (found & (LENT_NAN | LENT_INFINITE)) == 0
+    if x.dtype == FN_F64:
+        return host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=x.address), count)
+    return host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x.address), count)
+
+
 # (w570: the borrowed buffer's pointer made mutable, as decomposition/estimator.mojo:399 and pca_fold.mojo:191 do)
 @always_inline
 def _dfp(buf: DeviceBuffer[DType.float32]) -> F32Ptr:
@@ -696,13 +824,16 @@ def tdf_run_device(mut run: TdRun, mut fields: FnResult) raises:
     var n = run.n
     var total = nb * n
     var ctx = process_ctx[TD_CTX_SLOT]()
-    var dsrc = ctx.enqueue_create_buffer[DType.float32](max(total, 1))
-    var esrc = ctx.enqueue_create_buffer[DType.float32](max(total, 1))
+    var there = len(run.there32) == 2
+    var answers = LentAnswers(there)
+    # (the problems as given: read by the first stage and by the fallback, written by neither)
+    var dsrc = run.there32[0] if there else ctx.enqueue_create_buffer[DType.float32](max(total, 1))
+    var esrc = run.there32[1] if there else ctx.enqueue_create_buffer[DType.float32](max(total, 1))
     var ddb = ctx.enqueue_create_buffer[DType.float32](max(total, 1))
     var eeb = ctx.enqueue_create_buffer[DType.float32](max(total, 1))
     var planl = _plan_words(run)
     var planb = ctx.enqueue_create_buffer[DType.int32](len(planl))
-    if total > 0:
+    if total > 0 and not there:
         ctx.enqueue_copy(dst_buf=dsrc, src_ptr=_fp(run.d32))
         ctx.enqueue_copy(dst_buf=esrc, src_ptr=_fp(run.e32))
     ctx.enqueue_copy(dst_buf=planb, src_ptr=_ip(planl))
@@ -725,8 +856,8 @@ def tdf_run_device(mut run: TdRun, mut fields: FnResult) raises:
             ctx.synchronize()
     var m = _settle(run, _ip(planl))
     var shapes = _shapes(run, m)
-    var w_at = fields.alloc(0, shapes[0])
-    var z_at = fields.alloc(1, shapes[1]) if run.vectors else 0
+    var w_at = answers.alloc(fields, 0, shapes[0])
+    var z_at = answers.alloc(fields, 1, shapes[1]) if run.vectors else 0
     if m == 0 or nb == 0:
         ctx.synchronize()
         _ = dsrc^
@@ -800,10 +931,9 @@ def tdf_run_device(mut run: TdRun, mut fields: FnResult) raises:
             for b in range(nb):  # driver-loop: over the refused problems (one fallback solve each)
                 if planl[b * TD_PLAN + 1] != 0 or infol[b * TD_INFO + 2] == Float32(0.0):
                     continue
-                var db1 = ctx.enqueue_create_buffer[DType.float32](n)
-                var eb1 = ctx.enqueue_create_buffer[DType.float32](n)
-                ctx.enqueue_copy(dst_buf=db1, src_ptr=_fp(run.d32) + b * n)
-                ctx.enqueue_copy(dst_buf=eb1, src_ptr=_fp(run.e32) + b * n)
+                # (the problem as given is on the device already; the solve only reads it)
+                var db1 = dsrc.create_sub_buffer[DType.float32](b * n, n)
+                var eb1 = esrc.create_sub_buffer[DType.float32](b * n, n)
                 var wfull = ctx.enqueue_create_buffer[DType.float32](n)
                 var zfull = ctx.enqueue_create_buffer[DType.float32](n * n)
                 var status = ctx.enqueue_create_buffer[DType.int32](1)
@@ -820,13 +950,14 @@ def tdf_run_device(mut run: TdRun, mut fields: FnResult) raises:
                 r += 1
             statuses.append(gate^)
             held.append(scratch^)
-    ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=w_at), src_buf=wb)
+    td_answer(ctx, wb, w_at, nb * m, there, FN_F32)
     if vectors:
-        ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=z_at), src_buf=zb)
+        td_answer(ctx, zb, z_at, cells, there, FN_F32)
     ctx.synchronize()
     for r in range(len(status_words)):  # small-loop(the refused problems' status words)
         if status_words[r] != 0:
             raise Error(_NOT_CONVERGED)
+    answers.give(fields)
     # every buffer is read by the queued launches and copies above: named past the drain
     _ = dsrc^
     _ = esrc^
@@ -856,12 +987,14 @@ def tdd_run_device(mut run: TdRun, mut fields: FnResult) raises:
     var n = run.n
     var total = nb * n
     var ctx = process_ctx[TD_CTX_SLOT]()
-    var db = ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
-    var eb = ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
+    var there = len(run.there64) == 2
+    var answers = LentAnswers(there)
+    var db = run.there64[0] if there else ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
+    var eb = run.there64[1] if there else ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
     var planl = _plan_words(run)
     var planb = ctx.enqueue_create_buffer[DType.int32](len(planl))
     var ortolb = ctx.enqueue_create_buffer[DType.uint64](max(nb, 1))
-    if total > 0:
+    if total > 0 and not there:
         ctx.enqueue_copy(dst_buf=db, src_ptr=_wp(run.d64))
         ctx.enqueue_copy(dst_buf=eb, src_ptr=_wp(run.e64))
     ctx.enqueue_copy(dst_buf=planb, src_ptr=_ip(planl))
@@ -881,8 +1014,8 @@ def tdd_run_device(mut run: TdRun, mut fields: FnResult) raises:
             ctx.synchronize()
     var m = _settle(run, _ip(planl))
     var shapes = _shapes(run, m)
-    var w_at = fields.alloc(0, shapes[0])
-    var z_at = fields.alloc(1, shapes[1]) if run.vectors else 0
+    var w_at = answers.alloc(fields, 0, shapes[0])
+    var z_at = answers.alloc(fields, 1, shapes[1]) if run.vectors else 0
     if m == 0 or nb == 0:
         ctx.synchronize()
         _ = db^
@@ -907,10 +1040,11 @@ def tdd_run_device(mut run: TdRun, mut fields: FnResult) raises:
                                               block_dim=TD_TPB)
     ctx.enqueue_function[tdd_wout_kernel](lam, w, plan, Int64(n), Int64(m), Int64(nb * m), grid_dim=_grid(nb * m),
                                           block_dim=TD_TPB)
-    ctx.enqueue_copy(dst_ptr=T64W(unsafe_from_address=w_at), src_buf=wb)
+    td_answer(ctx, wb, w_at, nb * m, there, FN_F64)
     if run.vectors:
-        ctx.enqueue_copy(dst_ptr=T64W(unsafe_from_address=z_at), src_buf=zb)
+        td_answer(ctx, zb, z_at, cells, there, FN_F64)
     ctx.synchronize()
+    answers.give(fields)
     # every buffer is read by the queued launches and copies above: named past the drain
     _ = db^
     _ = eb^

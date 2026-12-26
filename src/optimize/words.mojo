@@ -490,6 +490,27 @@ comptime IVP_FAILED = 3
 comptime IVP_FULL = 4       # the record is full: the caller takes it and calls again
 
 
+# ------------------------------------------------------------------------------------------------ lent arrays
+# Lane w922: an operation given an array that lies on the device has OPT_LENT_WORDS more ints behind its own (an ordinary
+# call's list has none, so it pays one length test an array). The bodies never read them.
+comptime OW_LENT = 0  # bit k: address k of the operation is device memory (an input read, or an answer written, there)
+#: twice (the program's args_0 and args_1): where in the plan's words (minimize's A) a lent array's go, its device
+#: address, its count (0: none)
+#: Operation 6 (lane w922a) binds args alone, over their place at the END of its float block, whose host words stop there:
+#: no word of args is made on the host. Its address 4, the workspace, is device memory that the caller holds from one call to
+#: the next in every call of a GPU library (nothing of it crosses when a record fills)
+comptime OW_BOUND = 1
+#: operation 6: the device address of the states' ints, held as the workspace is (0: they go up on IV_RESUME); in the place
+#: of the second array's address, whose count is then 0
+comptime OW_STATE_INTS = 5
+comptime OPT_LENT_WORDS = 7
+
+
+def opt_lent_at(p: List[Int], base: Int, slot: Int) -> Bool:
+    """Whether address `slot` of an operation of `base` ints is device memory."""
+    return len(p) > base and (p[base + OW_LENT] >> slot) & 1 != 0
+
+
 def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Every operation's address, int and float counts, no null address, and the shape words in range."""
     var na = 0
@@ -519,7 +540,7 @@ def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64])
         na = 11
         np = WW_LEN
         nf = GF_LEN
-        if len(p) == np and (p[WW_NODES] < 1 or p[WW_DEPTH] < 1 or p[WW_DEPTH] > 16777216):
+        if len(p) >= np and (p[WW_NODES] < 1 or p[WW_DEPTH] < 1 or p[WW_DEPTH] > 16777216):
             raise Error("optimize native ABI: operation 9 needs a node limit and a depth of at least 1")
     elif op == OPT_OP_MINIMIZE:
         na = 7  # lane nf-leftovers-2: the seventh, the constraint block (a stand-in, never read, without SLSQP)
@@ -529,7 +550,7 @@ def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64])
         na = 8  # lane w730: minimize's seven, then the method's n x n matrix (a stand-in where it has none)
         np = MW_LEN
         nf = XF_LEN
-        if len(p) == np and (p[MW_METHOD] < MIN_BFGS or p[MW_METHOD] > MIN_TRUST_CONSTR):
+        if len(p) >= np and (p[MW_METHOD] < MIN_BFGS or p[MW_METHOD] > MIN_TRUST_CONSTR):
             var plain = opt_plain_method(p[MW_METHOD])
             if plain == p[MW_METHOD] or (plain != MIN_NEWTON_CG and plain != MIN_TRUST_NCG and plain != MIN_TRUST_KRYLOV):
                 raise Error("optimize native ABI: operation 5 has no method " + String(p[MW_METHOD]))
@@ -538,7 +559,7 @@ def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64])
         np = IV_LEN
     else:
         raise Error("optimize native ABI: unknown operation " + String(op))
-    if len(a) != na or len(p) != np or len(f) != nf:
+    if len(a) != na or (len(p) != np and len(p) != np + OPT_LENT_WORDS) or len(f) != nf:
         raise Error("optimize native ABI: operation " + String(op) + " takes " + String(na) + " addresses, "
                     + String(np) + " ints and " + String(nf) + " floats, got " + String(len(a)) + ", "
                     + String(len(p)) + " and " + String(len(f)))

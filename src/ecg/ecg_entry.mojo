@@ -18,16 +18,20 @@ padded with -1 after each line's last index; statistics float64):
                           false_positive_rate, mean_abs_error, mean_error
                           i: 0 m, 1 a, 2 b, 3 window_width
   3 calc_rr               a: 0 qrs_locs (m x k), 1 rr out (m x k float64, NaN padded), 2 counts out (m)
-                          i: 0 m, 1 k, 2 rr_units (0 samples, 1 seconds), 3 qrs_units (the same two), 4 the dtype
-                          of qrs_locs (MEMBER_I32, or MEMBER_F64: beats in seconds or fractions of a sample)
+                          i: 0 m, 1 k, 2 rr_units (0 samples, 1 seconds), 3 qrs_units (the same two); qrs_locs'
+                          dtype (int 6) is MEMBER_I32, or MEMBER_F64: beats in seconds or fractions of a sample
                           f: 0 fs (0: None), 1 min_rr (-1: None; given values are >= 0, so 0 is a bound, as
                           wfdb's `rr[rr > 0]`), 2 max_rr (-1: None; given values are > 0)
   4 calc_mean_hr          a: 0 rr (m x k float64, NaN padded), 1 mean heart rate out (m)
                           i: 0 m, 1 k, 2 rr_units                                         f: as calc_rr
   5 hrv_time_domain       a: 0 qrs_locs (m x k), 1 .. 6 the measures out (m each): mean_nn, sdnn, rmssd, sdsd,
                           pnn50, mean_hr                                                  i: 0 m, 1 k     f: 0 fs
+  every operation         i: 6, 7 the dtype words of arrays 0 and 1, core/device_write.mojo DEVICE_ARRAY_BIT set where
+                          the array is lent on the device (GPU column only; lane w923). An output of such a call given
+                          address 0 is a device field of the RESULT the entry mints, whose handle is the result word
 Every refusal is the native error sink's text, in the public words.
 """
+from core.device_write import on_device
 from core.member_dtypes import MEMBER_F64
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -41,7 +45,9 @@ comptime ECG_ABI = "mojolearn.ecg.v1"
 comptime ECG_OPERATIONS = "0 pan_tompkins_detect fs;1 correct_peaks -;2 compare_annotations -;3 calc_rr fs;4 calc_mean_hr fs;5 hrv_time_domain fs"
 comptime ECG_OPERATION_COUNT = 6
 comptime ECG_ADDRESSES = 11
-comptime ECG_INTS = 6
+comptime ECG_INTS = 8
+#: the dtype words of the first and the second array (THE REQUEST)
+comptime ECG_I_DTYPE = 6
 comptime ECG_FLOATS = 3
 comptime ECG_OP_DETECT = 0
 comptime ECG_OP_CORRECT = 1
@@ -72,6 +78,12 @@ def ecg_rr_scale(q: _IntP) -> Int:
     return 1 if q[2] == 1 else 2
 
 
+def _host_rows_check(dtype: Int, rows: Int, m: Int, cap: Int, limit: Int, monotone: Bool, text: String) raises:
+    """`ecg_rows_check` of a table the host holds; one lent on the device is checked there by the device entry."""
+    if not on_device(dtype):
+        ecg_rows_check(rows, m, cap, limit, monotone, text)
+
+
 def ecg_check(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises:
     """The refusals every column makes before its work (wfdb's and scipy's words where they have them), on the
     caller's host buffers, once per call."""
@@ -81,12 +93,12 @@ def ecg_check(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises:
     elif operation == ECG_OP_CORRECT:
         # numpy's empty argmax: a peak whose window [ind - r, ind + r] starts past the signal
         if q[3] >= 1:
-            ecg_rows_check(a[1], q[0], q[2], q[1] + q[3], False, ECG_PEAK_RANGE_TEXT)
+            _host_rows_check(q[ECG_I_DTYPE + 1], a[1], q[0], q[2], q[1] + q[3], False, ECG_PEAK_RANGE_TEXT)
     elif operation == ECG_OP_COMPARE:
         if q[3] < 1:
             raise Error("ValueError: compare_annotations: window_width must be a positive number of samples")
-        ecg_rows_check(a[0], q[0], q[1], -1, True, ECG_MONOTONE_TEXT)
-        ecg_rows_check(a[1], q[0], q[2], -1, True, ECG_MONOTONE_TEXT)
+        _host_rows_check(q[ECG_I_DTYPE], a[0], q[0], q[1], -1, True, ECG_MONOTONE_TEXT)
+        _host_rows_check(q[ECG_I_DTYPE + 1], a[1], q[0], q[2], -1, True, ECG_MONOTONE_TEXT)
     elif operation == ECG_OP_RR or operation == ECG_OP_MEAN_HR or operation == ECG_OP_HRV:
         var seconds = operation != ECG_OP_HRV and q[2] == 1
         # fs converts between samples and seconds: calc_rr needs it when its two units differ, calc_mean_hr for
@@ -119,7 +131,7 @@ def ecg_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf:
             compare_host(q[0], a[0], q[1], a[1], q[2], q[3], a[2], ecg_blocks(a, 3, CMP_WORDS))
         elif operation == ECG_OP_RR:
             var how = ecg_rr_scale(q)
-            if q[4] == MEMBER_F64:
+            if q[ECG_I_DTYPE] == MEMBER_F64:
                 if how == 2:
                     rr_host[DType.uint64, True](q[0], a[0], q[1], f[0], False, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, a[1], a[2])
                 else:

@@ -13,7 +13,7 @@
       "result_object": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "none_positional": true, "min_items": 0, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name: one array per key 'weights.<name>' (an Int8Weight: 'weights.<name>' int8 codes and 'weights.<name>.exponents' int32)."}
+        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "none_positional": true, "min_items": 0, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "device_read": ["F32", "F64", "U8", "BF16", "I8"],"shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name: one array per key 'weights.<name>' (an Int8Weight: 'weights.<name>' int8 codes and 'weights.<name>.exponents' int32)."}
       ],
       "params": [
         {"name": "fmt", "type": "enum", "required": true, "default": null, "pack": {"int": 0}, "spellings": {"float32": 0, "bfloat16": 1, "int8": 2}, "enum_text": "ValueError: mojolearn.lowbit: unknown format {repr}; one of ('float32', 'bfloat16', 'int8')", "kind_texts": ["TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "", "TypeError: mojolearn.lowbit: format must be an exact string"], "stage": "construct", "value": "str", "doc": "The target format."},
@@ -33,7 +33,7 @@
       "result_object": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name ('weights.<name>'; an Int8Weight's exponents 'weights.<name>.exponents'), or a list of unnamed tensors ('weights'), which comes back unchanged with 'float32'."}
+        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "device_read": ["F32", "F64", "U8", "BF16", "I8"],"shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name ('weights.<name>'; an Int8Weight's exponents 'weights.<name>.exponents'), or a list of unnamed tensors ('weights'), which comes back unchanged with 'float32'."}
       ],
       "params": [
         {"name": "what", "type": "ignored", "default": "weights", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "A name for error messages (Python reads none here)."},
@@ -53,7 +53,7 @@
       "entry_result": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name ('weights.<name>'), or a list of unnamed tensors ('weights'): Python's dict, list or tuple."}
+        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "device_read": ["F32", "F64", "U8", "BF16", "I8"],"shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name ('weights.<name>'), or a list of unnamed tensors ('weights'): Python's dict, list or tuple."}
       ],
       "params": [],
       "outputs": [
@@ -68,7 +68,7 @@
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 25, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"n": null},
       "arrays": [
-        {"name": "value", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "Any array."}
+        {"name": "value", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "device_read": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "Any array."}
       ],
       "params": [],
       "outputs": [
@@ -86,7 +86,7 @@
       "texts": [{"param": "name", "address": 21, "length": {"int": 15}}],
       "dims": {"n": null},
       "arrays": [
-        {"name": "value", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "The float32 tensor, 2-D."}
+        {"name": "value", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "device_read": ["F32"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "The float32 tensor, 2-D."}
       ],
       "params": [
         {"name": "fmt", "type": "enum", "required": true, "default": null, "pack": {"int": 0}, "spellings": {"float32": 0, "bfloat16": 1, "int8": 2}, "enum_text": "ValueError: mojolearn.lowbit: unknown format {repr}; one of ('float32', 'bfloat16', 'int8')", "kind_texts": ["TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "", "TypeError: mojolearn.lowbit: format must be an exact string"], "stage": "construct", "value": "str", "doc": "'float32', 'bfloat16' or 'int8'."},
@@ -110,8 +110,8 @@
       "entry_result": true,
       "dims": {"n": null, "ne": null},
       "arrays": [
-        {"name": "value", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "Bfloat16 bits, int8 codes (with value_exponents) or any other array."},
-        {"name": "value_exponents", "role": "exponents", "part_of": "value", "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ne]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "doc": "An Int8Weight's exponents (int32, one per row)."}
+        {"name": "value", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "device_read": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "Bfloat16 bits, int8 codes (with value_exponents) or any other array."},
+        {"name": "value_exponents", "role": "exponents", "part_of": "value", "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "device_read": ["I32"],"shape": "[ne]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "doc": "An Int8Weight's exponents (int32, one per row)."}
       ],
       "params": [
         {"name": "name", "type": "ignored", "default": "weight", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "A name for error messages (Python reads none here)."},
@@ -127,10 +127,10 @@
       "doc": "Bfloat16 bits of any rank to float32, exactly.",
       "signature": ["bits", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 22, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true, "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 22,"host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"n": null},
       "arrays": [
-        {"name": "bits", "role": "bits", "dtypes": ["BF16"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: widen_bf16(): bits are bfloat16 bits (MOJOLEARN_DTYPE_BF16: Python's uint16 buffer), not {dtype_name}", "doc": "Bfloat16 bits of any shape."}
+        {"name": "bits", "role": "bits", "dtypes": ["BF16"], "device_read": ["BF16"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn core C API: widen_bf16(): bits are bfloat16 bits (MOJOLEARN_DTYPE_BF16: Python's uint16 buffer), not {dtype_name}", "doc": "Bfloat16 bits of any shape."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -151,7 +151,7 @@
       "result_object": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "bits", "role": "bits", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "Bfloat16 bits, 2-D."}
+        {"name": "bits", "role": "bits", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "device_read": ["BF16"],"shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "Bfloat16 bits, 2-D."}
       ],
       "params": [],
       "outputs": [
@@ -172,8 +172,8 @@
       "result_object": true,
       "dims": {"n": null, "ne": null},
       "arrays": [
-        {"name": "codes", "role": "codes", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "Int8 codes, 2-D."},
-        {"name": "exponents", "role": "exponents", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ne]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "doc": "Int32 exponents of shape (rows,)."}
+        {"name": "codes", "role": "codes", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "device_read": ["I8"],"shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "Int8 codes, 2-D."},
+        {"name": "exponents", "role": "exponents", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "device_read": ["I32"],"shape": "[ne]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "doc": "Int32 exponents of shape (rows,)."}
       ],
       "params": [],
       "outputs": [

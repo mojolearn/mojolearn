@@ -29,21 +29,25 @@ THE REQUEST (every function's own words):
 Python-free, no state. Once per call: one copy of each program's plan."""
 from core.d64_math import dcospi
 from core.d64_words import D64_INF, D64_NAN, dadd, dcanon, ddiv, deq, dexp, dlog, dmul, dsqrt64, dsub, dv, dw
+from core.device_lent import LentAnswers, device_answer_end, device_view
+from core.device_write import on_device
 from core.fn_f5_shared import (
     F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_mint, f5_rank_shape, f5_shape_text,
     f5_text_field,
 )
 from core.member_abi import MEMBER_C128, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_state_entry import member_state_find
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_array import result_notices_append
 from core.result_store import ResultArray, result_shaped
+from core.session_context import sequence_ctx
 from optimize.bvp import BVP_CONVERGED, BVP_ENDS, BVP_LEAST_TOL, BVP_NODES, BVP_SINGULAR, BvpProblem, bvp_run
 from optimize.device_quad import QuadDevice
 from autograd.program_literals import ProgramLiterals
-from optimize.fn_shared import opt_int, opt_objective_plan, opt_objective_plan_wide, opt_options
+from optimize.fn_shared import opt_int, opt_objective_plan, opt_objective_plan_wide, opt_options, opt_ran_on_cpu
 from optimize.host.host_quad import QuadHost
 from optimize.lebedev_table import lebedev_points
 from optimize.quad_adaptive import (
@@ -1222,6 +1226,7 @@ def _newton_cotes(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var fields = List[ResultArray]()
     fields.append(_array("an", weights, size^))
     fields.append(_number("B", error))
+    opt_ran_on_cpu(fields, "a rule's weights, a few numbers, are made one after the other")
     _mint(fields^, List[String](), result)
 
 
@@ -1240,6 +1245,7 @@ def _lebedev(q: F5IntPtr, result: Int) raises:
     var shape: List[Int] = [3, m]
     fields.append(_array("x", x, shape^))
     fields.append(_array("w", w, List[Int](length=1, fill=m)))
+    opt_ran_on_cpu(fields, "a rule's table is written out by its symmetries")
     _mint(fields^, List[String](), result)
 
 
@@ -1355,10 +1361,24 @@ def _solve_bvp[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: I
 # ---------------------------------------------------------------- a piecewise polynomial
 
 
+def _laid[C: QuadColumn](mut c: C, at: Int, address: Int, count: Int, lent: Bool) raises:
+    """The caller's `count` float64 numbers into the work words from `at`: a host array, or (`lent`) one on the device, copied
+    there."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if lent:
+            if count > 0:
+                c.put_device(at, device_view[DType.uint64](sequence_ctx(), address, count), count)
+            return
+    c.put_array(at, address, count)
+
+
 def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
     """scipy.interpolate's `PPoly(c, x)(xnew, nu, extrapolate)`, one value a unit. The request: arrays 1 xnew, 2 c, 3 x;
     74 nu; 75 extrapolate (0 False, 1 True or None, 2 'periodic'); 76 how many of the values' axes come before the
-    points' in the answer."""
+    points' in the answer; 77 and 78 the dtype words of xnew and c (core/device_write.mojo `on_device`: lent on the device by
+    a session, and the values stay there). The breakpoints are checked on the host."""
+    var new_there = on_device(q[_I_LIMIT_GIVEN])
+    var c_there = on_device(q[_I_ENDS])
     var where = String("mojolearn.interpolate.ppoly")
     if a[_A_POINTS] == 0 or a[_A_LOW] == 0 or a[_A_HIGH] == 0:
         raise Error("TypeError: " + where + ": c, x and xnew are required")
@@ -1407,20 +1427,34 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
     var x_at = held
     var new_at = held + breaks[0]
     var out_at = new_at + count
-    var y = f5_field("y", MEMBER_F64, asked, False)
+    var kept = LentAnswers((new_there or c_there) and size > 0)
+    var fields = List[ResultArray]()
+    var dst = 0
+    if kept.there:
+        dst = kept.make(String("y"), MEMBER_F64, asked, 8 * size, 0)
+    else:
+        var y = f5_field("y", MEMBER_F64, asked, False)
+        dst = f5_addr(y)
+        fields.append(y^)  # (the field's words do not move with it)
     var c = C(List[UInt64]())
     if size > 0:
         c.room(0, out_at + (2 * size if before > 1 else size))
-        c.put_array(0, a[_A_LOW], held)
+        _laid(c, 0, a[_A_LOW], held, c_there)
         c.put_array(x_at, a[_A_HIGH], breaks[0])
-        c.put_array(new_at, a[_A_POINTS], count)
+        _laid(c, new_at, a[_A_POINTS], count, new_there)
         c.run[QC_PPOLY](size, 0, 8 * shape[0] + 60, QuadArgs(0, x_at, new_at, out_at, shape[0], shape[1], values,
                                                              min(nu, shape[0]), q[_I_WORD]))
         if before > 1:
             c.run[QC_AXIS](size, 0, 4, QuadArgs(out_at, out_at + size, 0, 0, count, before, values // before))
-        c.take_array(out_at + size if before > 1 else out_at, size, f5_addr(y))
-    var fields = List[ResultArray]()
-    fields.append(y^)
+        var from_at = out_at + size if before > 1 else out_at
+        if not kept.there:
+            c.take_array(from_at, size, dst)
+        else:
+            comptime if not MEMBER_ROUTE_COLUMN_HOST:  # (`kept.make` has refused the call in a CPU library)
+                var ctx = sequence_ctx()
+                c.take_device(from_at, size, device_view[DType.uint64](ctx, dst, size))
+                device_answer_end(ctx, dst, size, MEMBER_F64)
+                kept.give_into(fields)
     _mint(fields^, List[String](), result)
     return c.ran()
 

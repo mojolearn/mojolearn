@@ -20,7 +20,7 @@
       "texts": [{"param": "reference", "address": 6, "length": {"int": 15}}, {"param": "groups", "address": 7, "length": {"int": 16}}],
       "note": "Python's def takes **kwds (LogisticRegression's keywords for method='logreg'), which the schema cannot state: `python` is the public path (the signature is not read by GEN). The C form takes them as `estimator` (c_only): a LogisticRegression state made with those keywords, cloned by the core (x_prep/prep_fn_entry.mojo `_rank_logreg`); the Python adapter makes it from **kwds (lane parity-large-b WIRING W7). A keyword the C function does not list is refused with the generic surface's words.",
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 12}, "shape": "[n,g]", "pack": {"address": 0}, "doc": "Expression matrix (n_cells, n_genes): dense, or a CSR matrix."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "sparse": {"rule": "kernel"}, "device_read": ["F32"], "dtype_pack": {"int": 12}, "shape": "[n,g]", "pack": {"address": 0}, "doc": "Expression matrix (n_cells, n_genes): dense, or a CSR matrix."},
         {"name": "groupby", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 3}, "shape": "[m] or [m,t]", "pack": {"address": 1}, "doc": "Group label of each cell (numbers, or TEXT: m NUL-ended UTF-8 values in t bytes); groups ordered by sorted label (code-point order for TEXT)."}
       ],
       "params": [
