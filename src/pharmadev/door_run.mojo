@@ -37,7 +37,7 @@ def pd_broadcast_rows(dst_address: Int, src_address: Int, units: Int, width: Int
             for k in range(width):  # small-loop(the row's words: a model-sized width)
                 dp[i * width + k] = sp[k]
 
-    host_parallelize(copy_rows, (units + per - 1) // per)
+    host_parallelize(copy_rows, (units + per - 1) // per, units * width)
 
 
 def pd_fill_rows(dst_address: Int, src: Int, mode: Int, value: Float32, kind: Int, s: Int, width: Int, stride: Int,
@@ -65,7 +65,7 @@ def pd_fill_rows(dst_address: Int, src: Int, mode: Int, value: Float32, kind: In
                     v = sp[i * width + k]
                 dp[i * stride + at + k] = v
 
-    host_parallelize(rows, (s + per - 1) // per)
+    host_parallelize(rows, (s + per - 1) // per, 8 * s * width)
 
 
 def pd_unit_bioavailability(dmod_address: Int, s: Int):
@@ -79,7 +79,7 @@ def pd_unit_bioavailability(dmod_address: Int, s: Int):
             for c in range(PB_N):  # small-loop(compartments: F = 1)
                 dp[i * 4 * PB_N + c] = Float32(1.0)
 
-    host_parallelize(unit_f, (s + per - 1) // per)
+    host_parallelize(unit_f, (s + per - 1) // per, 2 * s)
 
 
 def pd_pack_points(npts_address: Int, ints_address: Int, s: Int):
@@ -93,7 +93,7 @@ def pd_pack_points(npts_address: Int, ints_address: Int, s: Int):
         for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
             np_ptr[i] = inp[i * PD_NCA_INTS + 1]
 
-    host_parallelize(pack_points, (s + per - 1) // per)
+    host_parallelize(pack_points, (s + per - 1) // per, 32 * s)
 
 
 def pd_pack_curves(ra: Int, sa: Int, sta: Int, ita: Int, dfa: Int, cva: Int, stats_address: Int, ints_address: Int,
@@ -121,7 +121,7 @@ def pd_pack_curves(ra: Int, sa: Int, sta: Int, ita: Int, dfa: Int, cva: Int, sta
             dp[c] = inp[c * PD_DRC_INTS + 2]
             vp[c] = UInt8(1) if (Int(code) == PD_FIT_CONVERGED or Int(code) == PD_FIT_STATIONARY) else UInt8(0)
 
-    host_parallelize(pack_curves, (curves + per - 1) // per)
+    host_parallelize(pack_curves, (curves + per - 1) // per, 64 * curves)
 
 
 def pd_pack_stats(counts_address: Int, stats_address: Int, s: Int):
@@ -136,4 +136,4 @@ def pd_pack_stats(counts_address: Int, stats_address: Int, s: Int):
             for w in range(4):  # small-loop(statistics: nfev, njev, nlu, nsteps)
                 MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cap[w])[i] = stp[i * PK_STAT_WORDS + 2 + w]
 
-    host_parallelize(pack_stats, (s + per - 1) // per)
+    host_parallelize(pack_stats, (s + per - 1) // per, 32 * s)

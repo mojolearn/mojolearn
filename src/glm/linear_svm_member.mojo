@@ -247,7 +247,7 @@ def _from_w(slot: _SlotP):
         elif intercept:
             bias[row] = value
 
-    host_parallelize(unpack, fits * width)
+    host_parallelize(unpack, fits * width, 4 * fits * width)
 
 
 def _bias_value(slot: _SlotP, call: _CallP) -> Float32:
@@ -279,7 +279,7 @@ def _fit_joint(slot: _SlotP, call: _CallP, driver: LinearSvcDriver, bias: Float3
     def encode(row: Int) {imm codes, imm target}:
         target[row] = Float32(codes[row])
 
-    host_parallelize(encode, rows)
+    host_parallelize(encode, rows, rows)
     var w = List[Float32](length=k * (cols + Int(intercept)), fill=0.0)
     var plan = QnSingleFitPlan()
     plan.run(driver.qn(), QnFitRequest(call[].x.data, Int(labels.unsafe_ptr()), Int(w.unsafe_ptr()), 0, sw, 0, rows,
@@ -459,7 +459,7 @@ def _codes_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     def cast(row: Int) {imm source, imm target}:
         target[row] = Int32(source[row])
 
-    host_parallelize(cast, rows)
+    host_parallelize(cast, rows, rows)
     _ = codes^
 
 

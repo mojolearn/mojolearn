@@ -145,7 +145,7 @@ def calc_class_starts(
                 vals[i] = Float64(wp[][i])
         sp[][k] = bfa_tree_sum(vals)
 
-    host_parallelize(fold, classes)
+    host_parallelize(fold, classes, 4 * classes * n)
     return class_starts_of_sums(sums)
 
 

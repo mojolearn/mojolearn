@@ -57,7 +57,7 @@ def glm_lb_objective(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th: 
         for i in range(lo, hi):
             glm_lb_row_terms(i, y, n, fa(ld(lt, i), b), power, link, sw, lt, gr)
 
-    par_rows(rows_map, n)
+    par_rows(rows_map, n, work=2 * n * (d + 64))
 
     def blocks_fold(lo: Int, hi: Int) {imm x, imm n, imm d, imm fi, imm lt, imm gr, imm pp, imm words}:
         for bk in range(lo, hi):
@@ -72,7 +72,7 @@ def glm_lb_objective(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th: 
                     st(pb, d, fa(ld(pb, d), gi))
             st(pb, d + 1, fold_fa(lt, b0, 1, b1 - b0))
 
-    par_rows(blocks_fold, nb, 1)
+    par_rows(blocks_fold, nb, 1, work=2 * n * (d + 4))
     # each accumulator's partials folded blocks ascending (`fold_parts`' sequence over the device's layout)
     for q in range(cells):
         var acc = Float32(0)

@@ -95,7 +95,7 @@ def _logistic_objective_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th: F
                         r = fm(wi, r)
                     st(sr, i * kp + k, r)
 
-    par_rows(rows_map, n)
+    par_rows(rows_map, n, work=2 * n * kp * (d + 64))
     fill(g, goff, p, Float32(0))
     var rows = 0
     var wrows = Float32(0)
@@ -164,7 +164,7 @@ def lcv_hits_default(t: Team, x: FP, y: FP, n: Int, d: Int, kpp: Int, fi: Bool, 
                     var hit = _predict_code(x, i, d, kpp, fi, fwp, th) == Int(ld(y, i))
                     st(hitr, i, Float32(1) if hit else Float32(0))
 
-        par_rows(rows_hit, n)
+        par_rows(rows_hit, n, work=2 * n * kpp * (d + 4))
 
 
 def lcv_score_default(t: Team, x: FP, y: FP, n: Int, d: Int, kpp: Int, fi: Bool, fw: FP, th: Int, f: Int,

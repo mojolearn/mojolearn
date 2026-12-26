@@ -599,7 +599,7 @@ def gbdt_importance_model_x(
             else:
                 dst[c * n_rows + r] = src[c * n_rows + r]
 
-    host_parallelize(_column, n_input)
+    host_parallelize(_column, n_input, 2 * n_rows * n_input)
     var ctr_ints = arch.integers["ctr_ints"].copy()
     var ctr_floats = arch.floats["ctr_floats"].copy()
     var tensor_ints = arch.integers["tensor_ints"].copy()
@@ -721,7 +721,7 @@ def gbdt_imp_bins_host(plan: GbdtImportancePlan, x_addr: Int, n_rows: Int, row_m
                 v = xp[c * n_rows + r]
             bp[c * n_rows + r] = gbdt_imp_bin_body(v, lo, n_b, is_sorted, tr, borders)
 
-    host_parallelize(_column, n_cols)
+    host_parallelize(_column, n_cols, 32 * n_rows * n_cols)
     _ = workers
     return bins^
 
@@ -860,8 +860,8 @@ def gbdt_imp_from_leaf_weights_host(plan: GbdtImportancePlan, wp: GbdtImpU32) ->
         gbdt_imp_fold_body(c, n_trees, n_input, cp, tp)
 
     if n_trees > 0:
-        host_parallelize(_tree, n_trees)
-    host_parallelize(_column, n_input)
+        host_parallelize(_tree, n_trees, 4096 * n_trees)
+    host_parallelize(_column, n_input, 2 * n_trees * n_input)
     gbdt_imp_finish_body(n_input, tp, _f32(result))
     _ = len(contrib)  # the tasks wrote it through `cp`
     _ = len(total)

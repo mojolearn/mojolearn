@@ -61,7 +61,7 @@ def linear_r2_targets(y: Int, pred: Int, rows: Int, targets: Int) -> Float64:
     if targets <= 1:
         _one(0)
     else:
-        host_parallelize(_one, targets)
+        host_parallelize(_one, targets, 16 * targets * rows)
     var average = Float64(0.0)
     for t in range(targets):  # small-loop(the targets' scores, in order)
         average += scores[t]

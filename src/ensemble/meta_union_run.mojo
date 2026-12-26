@@ -401,7 +401,7 @@ def _weighted(block: Int, dtype: Int, count: Int, weight: Float64):
             for i in range(t * per, min(count, t * per + per)):
                 q[i] = q[i] * weight
 
-    host_parallelize(_part, tasks)
+    host_parallelize(_part, tasks, count)
 
 
 def _place_rows(src: Int, dst: Int, n: Int, k: Int, total: Int, offset: Int, bytes: Int):
@@ -417,7 +417,7 @@ def _place_rows(src: Int, dst: Int, n: Int, k: Int, total: Int, offset: Int, byt
             unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + (i * total + offset) * bytes),
                           src=_U8P(unsafe_from_address=src + i * k * bytes), count=k * bytes)
 
-    host_parallelize(_part, tasks)
+    host_parallelize(_part, tasks, n * (k + 4))
 
 
 def _gather_columns(x: MemberMatrix, cols: List[Int32]) -> List[Float32]:
@@ -440,7 +440,7 @@ def _gather_columns(x: MemberMatrix, cols: List[Int32]) -> List[Float32]:
             for j in range(k):
                 o[i * k + j] = s[i * d + Int(c[j])]
 
-    host_parallelize(_part, tasks)
+    host_parallelize(_part, tasks, 2 * n * k)
     _ = len(cols)  # read by the tasks above
     return block^
 

@@ -137,7 +137,7 @@ independent 0/1 target writes replace the old boundary's scalar data loop.
         var selected = o.first_class + fit
         def encode(row: Int) {imm codes, imm target_ptr, imm selected}:
             target_ptr[row] = Float32(1.0 if Int(codes[row]) == selected else 0.0)
-        host_parallelize(encode, o.rows)
+        host_parallelize(encode, o.rows, 2 * o.rows)
         var weights = List[Float32](length=width, fill=0)
         var info = List[Float32](length=2, fill=0)
         var request = QnFitRequest(r.source, Int(target_ptr), Int(weights.unsafe_ptr()),
@@ -185,7 +185,7 @@ def _linear_svc_pack_words(values: List[Float32], fits: Int, features: Int, inte
             coefficients[row * features + column] = value
         elif intercept:
             intercepts[row] = value
-    host_parallelize(pack, fits * width)
+    host_parallelize(pack, fits * width, 4 * fits * width)
     _ = values
 
 

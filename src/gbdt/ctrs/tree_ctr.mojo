@@ -505,7 +505,7 @@ def tree_ctr_level_host(
                 )
         _ = len(groups.ids)
 
-    host_parallelize(one, n_cand)
+    host_parallelize(one, n_cand, 32 * n_cand * n_rows)
     # read through raw pointers by the tasks
     _ = len(cfg_type)
     _ = len(cfg_param)

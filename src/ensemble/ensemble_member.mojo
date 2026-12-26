@@ -3767,7 +3767,7 @@ def _gather_bytes(src: Int, index: Int, wide: Bool, count: Int, row_bytes: Int, 
                 r = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=index)[i])
             unsafe_memcpy(dest=d + i * row_bytes, src=s + r * row_bytes, count=row_bytes)
 
-    host_parallelize(_part, tasks)
+    host_parallelize(_part, tasks, count * (row_bytes // 4 + 4))
 
 
 def _gather_view(view: MemberMatrix, index: MemberMatrix, mut store: List[Int64]) -> MemberMatrix:
@@ -3907,7 +3907,7 @@ def _held_and_codes(codes: Int, k: Int, n: Int, draws: List[Int], counts: List[I
             if c >= 0 and c < k:
                 marks[c] = UInt8(1)
 
-    host_parallelize(_mark, units)
+    host_parallelize(_mark, units, 4 * units * n)
     held = List[List[Int32]](capacity=units)
     recoded = List[List[Int32]](capacity=units)
     var maps = List[Int32](length=max(units * k, 1), fill=Int32(0))
@@ -4095,7 +4095,7 @@ def _user_folds(slot: _SlotPtr, n: Int, mut tr_at: List[Int], mut tr_n: List[Int
                 flag[f] = 2
                 return
 
-    host_parallelize(_check, folds)
+    host_parallelize(_check, folds, 4 * folds * n)
     for f in range(folds):  # driver-loop: over the user's folds (the first refusal in fold order)
         if bad[f] == 1:
             raise Error("every cv split needs train and test rows")
@@ -6300,7 +6300,7 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
                     hit += Float64(w[r]) if weighted else 1.0
             sp[s] = hit / total_w if total_w > 0.0 else 0.0
 
-        host_parallelize(stage_hits, m)  # the stages are independent: one task a stage
+        host_parallelize(stage_hits, m, 4 * rows * m)  # the stages are independent: one task a stage
     else:
         if not call[].y.dense_host(MEMBER_F32):
             raise Error("TypeError: an AdaBoostRegressor member's staged_score reads y as float32")
@@ -6323,7 +6323,7 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
                 res += identical_mul64(Float64(w[r]) if weighted else 1.0, identical_mul64(e, e))
             sp2[s] = 1.0 - res / total_ss if total_ss > 0.0 else (1.0 if res == 0.0 else 0.0)
 
-        host_parallelize(stage_r2, m)  # the stages are independent: one task a stage
+        host_parallelize(stage_r2, m, 8 * rows * m)  # the stages are independent: one task a stage
     var dp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
     for s in range(m):  # small-loop(one word per kept round)
         dp[s] = scores[s]
@@ -7166,7 +7166,7 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
             for i in range(n):
                 dst[i] = src[i * outputs + j]  # 4-byte words of either element type, as bits
 
-        host_parallelize(_column, outputs)
+        host_parallelize(_column, outputs, n * outputs)
     _ = len(columns)
     var weights = call[].weights.data if call[].weights.given() else 0
     # THE GIVEN y per output (lane mf-tail5): a regressor base that reads it
@@ -7202,7 +7202,7 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
                 else:
                     dst[i] = _F64P(unsafe_from_address=given_src)[at]
 
-        host_parallelize(_given_column, outputs)
+        host_parallelize(_given_column, outputs, 2 * n * outputs)
         _ = len(given_at)
     _ = len(columns)  # keep-alive: _column read it through columns_at
     # THE INDEXED ROWS (lane vdf-meta2): with a row index `n` is the base's rows (the target columns are
@@ -7330,7 +7330,7 @@ def _partial_fit_units(slot: _SlotPtr, call: _CallPtr) raises:
             for i in range(n):
                 dst[i] = src[i * outputs + j]  # 4-byte words of either element type, as bits
 
-        host_parallelize(_column, outputs)
+        host_parallelize(_column, outputs, n * outputs)
         _ = len(columns)
     for u in range(units):  # driver-loop: over the units (one PARTIAL_FIT each)
         var unit = member_call_of(slot[].plans[u], slot[].states[u])
@@ -7430,7 +7430,7 @@ def _widen_rows(draw: Int, n: Int) -> List[Int64]:
             dst[i] = Int64(src[i])
 
     if n > 0:
-        host_parallelize(_widen, tasks)
+        host_parallelize(_widen, tasks, n)
     return wide^
 
 
@@ -7829,7 +7829,7 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
             value = 0.0
         _F64P(unsafe_from_address=scores_at)[j] = value
 
-    host_parallelize(_r2, outputs)
+    host_parallelize(_r2, outputs, 16 * n * outputs)
     var total = 0.0
     for j in range(outputs):  # small-loop(the outputs' scores, averaged uniformly)
         total += scores[j]
@@ -8763,7 +8763,7 @@ def _call_rfe_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots: Li
                 for j in range(kk):  # small-loop(one row's kept columns)
                     dst[r * dd + Int(cols[j])] = src[r * kk + j]
 
-        host_parallelize(_part, tasks)
+        host_parallelize(_part, tasks, 2 * rows * dd)
         _ = len(slot[].rfe_columns)  # read by the tasks above
         call[].out_cols = dd
         return

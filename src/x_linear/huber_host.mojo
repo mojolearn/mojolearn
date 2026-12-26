@@ -68,7 +68,7 @@ def _huber_objective_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th: FP, 
         for i in range(lo, hi):
             st(sc, i, fs(fs(ld(y, i), ld(sc, i)), b))
 
-    par_rows(rows_map, n)
+    par_rows(rows_map, n, work=2 * n * (d + 4))
     # the blocked order (lane/neural-pass97): every sum from zero over
     # FOLD_BLOCK rows, folded into its total at the block's end
     var cells = d + 1 if fi else d

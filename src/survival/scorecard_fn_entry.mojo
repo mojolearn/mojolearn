@@ -275,7 +275,7 @@ def _bin_read(address: Int, w: Int, d: Int, fn_name: String) raises -> _Bin:
     def column(j: Int) {imm at}:
         _bin_read_feature(j, at)
 
-    host_parallelize(column, d)
+    host_parallelize(column, d, 4096 * d)
     _ = len(words)
     return bn^
 
@@ -520,7 +520,7 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
     def feature(j: Int) {imm at}:
         _bin_pack_feature(j, at)
 
-    host_parallelize(feature, d)
+    host_parallelize(feature, d, 4096 * d)
     _ = len(words)
     _ = len(outf)
     _ = len(cv)

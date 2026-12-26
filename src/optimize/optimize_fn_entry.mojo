@@ -469,7 +469,7 @@ def _check_bounds(l_addr: Int, u_addr: Int, sl: Int, su: Int, B: Int, m: Int, wh
                 dst[t] = i
                 return
 
-    host_parallelize(_scan, B)
+    host_parallelize(_scan, B, 2 * B * m)
     for t in range(B):  # small-loop(one word per problem: the first failing one)
         if first[t] >= 0:
             raise Error("ValueError: " + where + ": lower bound must be lower than or equal to upper bound (row "
@@ -1133,7 +1133,7 @@ def _lp_pack(var fields: List[ResultArray], dual: ResultArray, info: ResultArray
                           src=rest + ub, count=eq)
 
     if m > 0:
-        host_parallelize(_rows, B)
+        host_parallelize(_rows, B, 2 * B * m)
     _ = len(dual.data)
     _lp_figures(fields, info, simplex, is_batch, B)
     fields.append(slack^)
@@ -1373,7 +1373,7 @@ def _milp(a: F5IntPtr, q: F5IntPtr, table: NativeDescriptorCall, result: Int) ra
                     dst[j] = -place.words[j]
                 bub[place.low] = -place.lower
 
-        host_parallelize(_row, m)
+        host_parallelize(_row, m, m * n)
     # options (scipy/optimize/_milp.py:140: disp, presolve, time_limit, node_limit, mip_rel_gap)
     var v = _options(a, q)
     var nodes = 1000000

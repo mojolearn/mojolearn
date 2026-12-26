@@ -126,7 +126,7 @@ def _weighted_into(w_at: Int, n: Int, positive: Int, dst: Int, n_draw: Int, repl
                 dst[i] = UInt64(bitcast[DType.uint64](e))
 
     if clocks_parallel:
-        host_parallelize(_clocks, chunks)
+        host_parallelize(_clocks, chunks, 256 * n)
     else:
         for c in range(chunks):  # small-loop(this task's clock chunks: the caller splits over its units)
             _clocks(c)
@@ -195,7 +195,7 @@ def bag_counts_units(dst_at: List[Int], draw_at: List[Int], draw_n: List[Int], n
                         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=draws)[u],
                         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts)[u], n, class_rows)
 
-    host_parallelize(_unit, len(dst_at))
+    host_parallelize(_unit, len(dst_at), 2 * len(dst_at) * n)
     _ = len(dst_at)  # read through the tasks above
     _ = len(draw_at)
     _ = len(draw_n)
@@ -236,7 +236,7 @@ def bag_draw_units(rows_at: List[Int], cols_at: List[Int], first: Int, weights: 
         except:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=failed_at)[i] = 1
 
-    host_parallelize(_unit, units)
+    host_parallelize(_unit, units, 32 * units * (n + d))
     _ = len(rows_at)  # read through the tasks above
     _ = len(cols_at)
     _ = len(weights.w64)

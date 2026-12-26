@@ -955,7 +955,7 @@ def _fold_keys(keys: MemberMatrix, fold: MemberFoldX, base_rows: Int, mut keep: 
         for r in range(lo, min(rows, lo + _FOLD_KEY_CHUNK)):  # native data loop (one task's keys of one column)
             dst[c * rows + r] = src[c * base_rows + Int(index[r])]
 
-    host_parallelize(task, tasks)
+    host_parallelize(task, tasks, 2 * n_cat * rows)
     return MemberMatrix(Int(keep.unsafe_ptr()), n_cat, rows, MEMBER_I64)
 
 

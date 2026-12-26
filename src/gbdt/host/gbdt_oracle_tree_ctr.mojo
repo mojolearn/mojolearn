@@ -261,7 +261,7 @@ def _level_words(
                 tree_ctr_median_pair_into(sa, n_rows, want, i, wp, base)
             _ = len(sorted)
 
-    host_parallelize_items(one, n_columns)
+    host_parallelize_items(one, n_columns, 32 * n_columns * n_rows)
     _ = len(asked)
     _ = len(words)
 
@@ -913,7 +913,7 @@ struct GbdtTreeCtrHost(Movable):
                     jp, j_count, op[i], bt, n, num, den, param, fp + i * n
                 )
 
-            host_parallelize_items(ordered, n_re)
+            host_parallelize_items(ordered, n_re, 32 * n_re * n)
             var bins = List[UInt32](length=n, fill=UInt32(0))
             # driver-loop: over the recomputed permutations
             for i in range(n_re):

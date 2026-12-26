@@ -9,11 +9,11 @@ from std.sys import is_gpu, num_physical_cores
 from core.host_parallel import host_parallelize
 from x_decomp.ops import ROW_CHUNK, seq_rows
 
-def par_rows[F: def(Int, Int) -> None](ref f: F, n: Int, grain: Int = ROW_CHUNK):
+def par_rows[F: def(Int, Int) -> None](ref f: F, n: Int, grain: Int = ROW_CHUNK, work: Int = 0):
     """Runs f(lo, hi) over blocks of at most `grain` units covering [0, n).
     f must write only slots owned by its own units, so the block split
     (and, on the host, the thread count) cannot move a bit. The device runs
-    one block."""
+    one block. `work`: the scalar operations of all n units, for the one grain
     comptime if is_gpu():
         f(0, n)
     else:
@@ -37,7 +37,7 @@ def par_rows[F: def(Int, Int) -> None](ref f: F, n: Int, grain: Int = ROW_CHUNK)
             for bk in range(g * per, min(blocks, (g + 1) * per)):
                 f(bk * grain, min(n, (bk + 1) * grain))
 
-        host_parallelize(group, groups)
+        host_parallelize(group, groups, work)
 
 
 # ----------------------------------------------------------------- RNG

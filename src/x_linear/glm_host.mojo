@@ -73,7 +73,7 @@ def _objective_host(x: FP, y: FP, n: Int, d: Int, fi: Bool, power: Float32, link
                 l = fm(ld(y, n + i), l)
             st(losses, i, l)
 
-    par_rows(rows_map, n)
+    par_rows(rows_map, n, work=2 * n * (d + 32))
     var acc = fold_fa_blocked(losses, 0, 1, n)
     var reg = Float32(0)
     for j in range(d):
@@ -202,7 +202,7 @@ def glm_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
                     st(s1, i, gi)
                     st(s2, i, hi_)
 
-            par_rows(rows_gh, n)
+            par_rows(rows_gh, n, work=128 * n)
             # every entry of g and of H's lower triangle is its own accumulator.
             # Units: 0..d-1 the Hessian rows, d the intercept's row, d+1 the
             # gradient; a unit owns its accumulators and folds rows ascending,

@@ -1334,7 +1334,7 @@ def _kfold_sides(n: Int, k: Int) -> MselSides:
                 tr[i - (e - s)] = Int64(i)
 
     if n > 0 and k > 0:
-        host_parallelize(_rows, k * blocks)
+        host_parallelize(_rows, k * blocks, 2 * k * n)
     _ = len(bounds)  # read by the tasks through their addresses
     _ = len(train_at)
     _ = len(test_at)

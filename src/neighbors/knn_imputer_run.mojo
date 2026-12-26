@@ -59,7 +59,7 @@ def imp_copy_rows(driver: XnDriver, x: Int, dst: Int, rows: Int, features: Int) 
         for r in range(lo, hi):  # the task's rows (one chunk of the split)
             o[r] = Int32(r)
 
-    host_parallelize(_iota, tasks)
+    host_parallelize(_iota, tasks, rows)
     var a: Array[Int, 3] = [x, Int(index.unsafe_ptr()), dst]
     var p: Array[Int, 3] = [rows, features, rows]
     var f: Array[Float64, 0] = []

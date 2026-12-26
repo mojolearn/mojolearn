@@ -331,7 +331,7 @@ def x_linear_residue_host(x_addr: Int, wb_addr: Int, y_addr: Int, n: Int, d: Int
     def sums(unit: Int) {imm r, imm n, imm k, imm nb, imm pp}:
         pp.unsafe_store(unit, residue_sum_part(r, n, k, unit % nb, unit // nb))
 
-    host_parallelize(sums, cells * nb)
+    host_parallelize(sums, cells * nb, 2 * cells * n)
     for c in range(cells):  # small-loop(the 2k sums: each its partials' fold)
         dst.unsafe_store(c, fold_parts(pp, c * nb, nb))
     _ = table^
@@ -403,7 +403,7 @@ def x_linear_hits_host(x_addr: Int, wb_addr: Int, truth_addr: Int, n: Int, d: In
     def count(b: Int) {imm s, imm truth, imm n, imm k, imm strict, imm below, imm above, imm cp}:
         cp[b] = hits_part(s, truth, n, k, strict, below, above, b)
 
-    host_parallelize(count, nb)
+    host_parallelize(count, nb, 4 * n * k)
     var total = 0
     for b in range(nb):  # small-loop(the blocks' integer counts)
         total += counts[b]
@@ -430,7 +430,7 @@ def x_linear_coded_xty_host(x_addr: Int, codes_addr: Int, n: Int, d: Int, cols: 
     def part(unit: Int) {imm x, imm codes, imm n, imm d, imm shift, imm nb, imm pp}:
         pp.unsafe_store(unit, coded_xty_part(x, codes, n, d, shift, unit // nb, unit % nb))
 
-    host_parallelize(part, cells * nb)
+    host_parallelize(part, cells * nb, 2 * cells * n)
     for c in range(cells):  # small-loop(the cells: each its partials' fold)
         dst.unsafe_store(c, fold_parts(pp, c * nb, nb))
     _ = parts^

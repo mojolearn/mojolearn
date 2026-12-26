@@ -265,4 +265,4 @@ def pd_be_run(design: Int, test_addr: Int, n_t: Int, reference_addr: Int, n_r: I
                      ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dst, err)
         _ = len(ws)
 
-    host_parallelize(task, metrics)
+    host_parallelize(task, metrics, 512 * metrics * (n_t + n_r))

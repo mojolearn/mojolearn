@@ -336,7 +336,7 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
                     else:
                         dst[i] = values[c]
 
-            host_parallelize(_part, tasks)
+            host_parallelize(_part, tasks, 4 * n)
             for t in range(tasks):  # small-loop(the row tasks' flags)
                 if flags[t] != UInt8(0):
                     raise Error("member ABI: a Pipeline's class code is outside its label values")
@@ -620,7 +620,7 @@ def meta_log_proba_own(plan: MemberPlan, mut inner: MemberCall, flags: Int) rais
             to64[i] = Float64(from32[i])
 
     if n * k > 0:
-        host_parallelize(_widen, tasks)
+        host_parallelize(_widen, tasks, n * k)
     _ = len(narrow)  # read through `src` by the call and the tasks above
     return True
 

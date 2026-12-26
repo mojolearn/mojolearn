@@ -262,7 +262,7 @@ def sgd_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
     # fit_loop_ (lane alm-linear): the epoch loops of every problem, two clock
     # reads around them and nothing inside; the host has no device to wait on
     var loop_start = fit_loop_start()
-    par_rows(run_problems, problems, 1)
+    par_rows(run_problems, problems, 1, work=4 * problems * max_iter * n * (d + 8))
     var loop = fit_loop_stop(loop_start, 0)
     if not t.lead():
         return

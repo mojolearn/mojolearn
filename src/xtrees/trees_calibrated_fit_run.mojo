@@ -627,7 +627,7 @@ def cal_fold_classes_run(mut run: MemberSetRun, mut plan: CalFitPlan):
             if c >= 0 and c < k:
                 marks[c] = UInt8(1)
 
-    host_parallelize(_mark, folds)
+    host_parallelize(_mark, folds, 4 * folds * n)
     # ensemble code -> fold code, per re-coded fold (k words each)
     var maps = List[Int32](length=folds * k, fill=Int32(0))
     var recoded = List[Int]()
@@ -686,7 +686,7 @@ def cal_fold_classes_run(mut run: MemberSetRun, mut plan: CalFitPlan):
                 var row = _cal_row(draw, j, wide) if count > 0 else j
                 dst[row] = to[Int(y[row])]
 
-        host_parallelize(_recode, len(recoded))
+        host_parallelize(_recode, len(recoded), 4 * len(recoded) * n)
     # The unit over every row (ensemble=False) with a marker: every code but the marker's.
     var full_marker = plan.marker_of(folds)
     if not plan.ensemble and full_marker >= 0:

@@ -1617,7 +1617,7 @@ def _rows_dev_download(slot: _SlotPtr, call: _CallPtr, count: Int) raises -> Lis
         for r in range(lo, hi):  # the task's rows (one chunk of the split)
             o[r] = Int32(r)
 
-    host_parallelize(_iota, tasks)
+    host_parallelize(_iota, tasks, rows)
     var a: Array[Int, 3] = [slot[].rows_addr, Int(index.unsafe_ptr()), Int(host.unsafe_ptr())]
     var p: Array[Int, 3] = [rows, slot[].features, rows]
     var f: Array[Float64, 0] = []

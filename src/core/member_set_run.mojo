@@ -983,7 +983,7 @@ def member_eval_columns(source: Int, rows: Int, cols: Int, columns: Int, count: 
             return
         _eval_columns_span(source, cols, columns, count, wide, first, min(per, rows - first), dst_address)
 
-    host_parallelize(_chunk, chunks)
+    host_parallelize(_chunk, chunks, 2 * rows * count)
     _ = len(dst)
     return True
 

@@ -266,7 +266,7 @@ def rf_host_predict(
     if tasks == 1:
         _rows_task(0)
     else:
-        host_parallelize(_rows_task, tasks)
+        host_parallelize(_rows_task, tasks, 64 * n_rows * n_trees)
     for c in range(tasks):
         if failed[c] != 0:
             raise Error("forest host: the walk of row task " + String(c) + " raised")
@@ -365,7 +365,7 @@ def et_host_predict(
     if tasks == 1:
         _rows_task(0)
     else:
-        host_parallelize(_rows_task, tasks)
+        host_parallelize(_rows_task, tasks, 64 * n_rows * n_trees)
     for c in range(tasks):
         if failed[c] != 0:
             raise Error("forest host: the walk of row task " + String(c) + " raised")

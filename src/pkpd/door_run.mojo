@@ -74,7 +74,7 @@ def pk_pack_records(rf_address: Int, ri_address: Int, a_time: Int, a_amt: Int, a
             if a_addl != 0:
                 rip[r * PK_REC_I + 3] = _iaddr(a_addl, r)
 
-    host_parallelize(pack, tasks)
+    host_parallelize(pack, tasks, 32 * rows)
 
 
 def pk_subject_changes(id_address: Int, rows: Int, mut offsets: List[Int32], mut id_values: List[Int64]):
@@ -94,7 +94,7 @@ def pk_subject_changes(id_address: Int, rows: Int, mut offsets: List[Int32], mut
                 c += 1
         tcp[task] = c
 
-    host_parallelize(count_changes, tasks)
+    host_parallelize(count_changes, tasks, 2 * rows)
     var total = 0
     for t in range(tasks):  # driver-loop: over the tasks' counts (one per chunk of records), exclusive prefix
         var c = task_counts[t]
@@ -113,7 +113,7 @@ def pk_subject_changes(id_address: Int, rows: Int, mut offsets: List[Int32], mut
                 ip[at] = idp[r]
                 at += 1
 
-    host_parallelize(place_changes, tasks)
+    host_parallelize(place_changes, tasks, 2 * rows)
     _ = len(task_counts)  # read by every task above
     _ = len(offsets)  # written by every task above
     _ = len(id_values)
@@ -131,7 +131,7 @@ def pk_rows_fill(dst_address: Int, s: Int, width: Int, dst_stride: Int, dst_off:
             for k in range(width):  # small-loop(the row's words: a model-sized width)
                 dp[i * dst_stride + dst_off + k] = fill
 
-    host_parallelize(fill_rows, tasks)
+    host_parallelize(fill_rows, tasks, s * width)
 
 
 def pk_rows_copy(dst_address: Int, src: Int, s: Int, width: Int, dst_stride: Int, dst_off: Int, shared: Bool):
@@ -146,7 +146,7 @@ def pk_rows_copy(dst_address: Int, src: Int, s: Int, width: Int, dst_stride: Int
             for k in range(width):  # small-loop(the row's words: a model-sized width)
                 dp[i * dst_stride + dst_off + k] = _faddr(src, k if shared else i * width + k)
 
-    host_parallelize(copy_rows, tasks)
+    host_parallelize(copy_rows, tasks, s * width)
 
 
 @always_inline
@@ -173,7 +173,7 @@ def pk_catalogue_matrices(code: Int, given_address: Int, w: Int, s: Int, n: Int,
                 fp[task] = i
                 return
 
-    host_parallelize(rows, tasks)
+    host_parallelize(rows, tasks, 4 * s * nparams)
     for t in range(tasks):  # small-loop(tasks: the lowest failing subject)
         if first[t] >= 0:
             return first[t]
@@ -226,7 +226,7 @@ def pk_reorder3(given_address: Int, prm_address: Int, s: Int, nparams: Int):
                 pp3[i * nparams + k] = gp3[i * PK3_PARAMS + 1 + k]
             pp3[i * nparams + 6] = gp3[i * PK3_PARAMS]
 
-    host_parallelize(reorder, tasks3)
+    host_parallelize(reorder, tasks3, 8 * s)
 
 
 def pk_rate_rows(prm_address: Int, ka: Int, kshared: Bool, n: Int, nparams: Int, s: Int):
@@ -242,7 +242,7 @@ def pk_rate_rows(prm_address: Int, ka: Int, kshared: Bool, n: Int, nparams: Int,
                 for c in range(n):  # small-loop(states: the rate matrix's columns, at most PK_NMAX)
                     pp[i * nparams + r + c * n] = _faddr(ka, base + r * n + c)
 
-    host_parallelize(kcopy, (s + per - 1) // per)
+    host_parallelize(kcopy, (s + per - 1) // per, 2 * s * nparams)
 
 
 def pk_pack_subjects(stats_address: Int, offsets_address: Int, count_address: Int, starts_address: Int, s: Int):
@@ -262,4 +262,4 @@ def pk_pack_subjects(stats_address: Int, offsets_address: Int, count_address: In
                 MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cap[w - 2])[i] = stp[i * PK_STAT_WORDS + w]
             sp[i] = ofp[i]
 
-    host_parallelize(pack_subjects, (s + per - 1) // per)
+    host_parallelize(pack_subjects, (s + per - 1) // per, 32 * s)
