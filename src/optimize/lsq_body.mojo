@@ -62,7 +62,7 @@ from optimize.lsq_cells import (
 )
 from optimize.nnls_device import (
     NnlsDevice, nnls_device_open, nnls_device_close, nnls_device_norms, nnls_device_dual, nnls_device_residual,
-    nnls_device_passive, nnls_device_reduce,
+    nnls_device_passive, nnls_device_reduce, nnls_device_size,
 )
 from optimize.lsq_device import LsqDevice, lsq_device_open, lsq_device_close, lsq_device_sum, lsq_device_rows
 from optimize.lsq_point import (
@@ -161,6 +161,18 @@ struct LsqProblem(Movable):
     var cost_try: Float32
     var norm_try: Float32
     var cost_now: Float32
+    # lane w922: curve_fit's data where it lies on the device (0: y is the list's, and the plan holds xdata)
+    var x_lent: Int
+    var x_words: Int
+    var y_lent: Int
+
+    def lend(mut self, x_at: Int, x_words: Int, y_at: Int):
+        """Before `open`: xdata's words, the plan's last constants, lie at device `x_at`, ydata's at `y_at` (0: not)."""
+        self.x_lent = x_at
+        self.x_words = x_words
+        self.y_lent = y_at
+        if y_at != 0:
+            self.flags |= LSQ_HAS_Y
 
     def __init__(out self, var plan: List[Float32], var y: List[Float32], var w: List[Float32], weight: Int):
         var n = um_plan_header(plan, UH_D)
@@ -199,6 +211,9 @@ struct LsqProblem(Movable):
         self.cost_try = Float32(0)
         self.norm_try = Float32(0)
         self.cost_now = Float32(0)
+        self.x_lent = 0
+        self.x_words = 0
+        self.y_lent = 0
 
     def open(mut self, loss: Int, f_scale: Float32) raises:
         """Before the solve: the loss, and the solve's words: in a GPU library on the device (the plan, the data and the
@@ -212,9 +227,10 @@ struct LsqProblem(Movable):
             else:
                 lsq_host_open(self.pp, self.points, self.n, self.terms, self.scratch, self.rows)
         else:
-            lsq_device_open(self.dev, self.pp, Int(self.y.unsafe_ptr()), len(self.y), Int(self.w.unsafe_ptr()),
+            lsq_device_open(self.dev, self.pp, self.y_lent if self.y_lent != 0 else Int(self.y.unsafe_ptr()),
+                            self.points if self.y_lent != 0 else len(self.y), Int(self.w.unsafe_ptr()),
                             len(self.w) if (self.flags & (LSQ_HAS_W | LSQ_LOWER)) != 0 else 0, self.points, self.n,
-                            self.reduced, self.whole)
+                            self.reduced, self.whole, self.x_lent, self.x_words, self.y_lent != 0)
 
     def close(mut self) raises:
         """After the solve (and on its error path): the device words freed."""
@@ -1620,7 +1636,7 @@ def _nnls_dual(mut dev: NnlsDevice, a_at: Int, b_at: Int, passive: List[Int32], 
 
 
 def _nnls_wide_loop(mut dev: NnlsDevice, a_at: Int, b_at: Int, m: Int, n: Int, maxiter: Int, x: PF,
-                    mut rnorm: Float32) raises -> Bool:
+                    mut rnorm: Float32, b_lent: Bool) raises -> Bool:
     """`nnls_wide`'s active-set loop (L4, as `nnls_solve`'s): the passive set's numbers ascending, each least-squares
     solve by the QR of [A_P | b] on the column's device and one back substitution of its triangle here."""
     var size = List[Float32]()
@@ -1632,7 +1648,7 @@ def _nnls_wide_loop(mut dev: NnlsDevice, a_at: Int, b_at: Int, m: Int, n: Int, m
     for j in range(n):  # small-loop(over the unknowns)
         x[j] = Float32(0)
         widest = opt_max(widest, size[j])
-    var b_size = _norm(lsq_at(b_at), m)
+    var b_size = nnls_size(b_at, m, b_lent)
     var tol = _nd_mul(_nd_mul(_nd_mul(Float32(10), LSQ_EPS), Float32(max(m, n))), _nd_mul(widest, b_size))
     var k_most = min(m, n)
     var passive = List[Int32](capacity=k_most)  # the passive set, ascending
@@ -1742,9 +1758,17 @@ def _nnls_wide_loop(mut dev: NnlsDevice, a_at: Int, b_at: Int, m: Int, n: Int, m
     return enough
 
 
-def nnls_reduce(a_at: Int, b_at: Int, m: Int, n: Int) raises -> List[Float32]:
+def nnls_size(b_at: Int, m: Int, there: Bool) raises -> Float32:
+    """|b|, of the host's words or (`there`) of words on the device: one fold, one result."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if there:
+            return nnls_device_size(b_at, m)
+    return _norm(lsq_at(b_at), m)
+
+
+def nnls_reduce(a_at: Int, b_at: Int, m: Int, n: Int, a_lent: Bool = False, b_lent: Bool = False) raises -> List[Float32]:
     """R of the QR of the tall [A | b] (m > n), (n + 1) x (n + 1) row major, on the column's own device: the passive
-    set's gather and factorization with every column in the set."""
+    set's gather and factorization with every column in the set. `a_lent`, `b_lent`: device addresses (lane w922)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var every = List[Int32](capacity=n)
         for j in range(n):  # small-loop(over the unknowns)
@@ -1752,10 +1776,11 @@ def nnls_reduce(a_at: Int, b_at: Int, m: Int, n: Int) raises -> List[Float32]:
         var system = List[Float32]()
         return _nnls_passive_host(a_at, b_at, every, m, n, system, False)
     else:
-        return nnls_device_reduce(a_at, b_at, m, n)
+        return nnls_device_reduce(a_at, b_at, m, n, a_lent, b_lent)
 
 
-def nnls_wide(a_at: Int, b_at: Int, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Float32) raises -> Bool:
+def nnls_wide(a_at: Int, b_at: Int, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Float32, a_lent: Bool = False,
+              b_lent: Bool = False) raises -> Bool:
     """Lawson and Hanson's min |A x - b| over x >= 0 for the row-major m x n A at a_at, the form of a problem with NO
     MORE ROWS THAN COLUMNS (lane w749b; any shape is solved, a tall one is first reduced by the entry instead; L4,
     the rule of `nnls_solve`), every pass over A on the column's own device (the section's note);
@@ -1764,10 +1789,10 @@ def nnls_wide(a_at: Int, b_at: Int, m: Int, n: Int, maxiter: Int, x: PF, mut rno
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         pass  # the host twin keeps nothing between calls
     else:
-        nnls_device_open(dev, a_at, b_at, m, n)
+        nnls_device_open(dev, a_at, b_at, m, n, a_lent, b_lent)
     var enough = True
     try:
-        enough = _nnls_wide_loop(dev, a_at, b_at, m, n, maxiter, x, rnorm)
+        enough = _nnls_wide_loop(dev, a_at, b_at, m, n, maxiter, x, rnorm, b_lent)
     finally:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             pass

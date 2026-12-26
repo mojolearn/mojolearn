@@ -23,7 +23,7 @@ numbers and values (at most m of each).
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from optimize.device import _up_i32
-from optimize.linalg_body import PF, PI
+from optimize.linalg_body import PF, PI, opt_dot, opt_sqrt
 from optimize.lsq_cells import nnls_column_norm, nnls_row_residual, nnls_column_dual, nnls_gather_row
 from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid, _up
 from x_decomp.householder_qr import qr_factor, QR_SLICE_ROWS_PER_COL
@@ -96,11 +96,33 @@ struct NnlsDevice(Movable):
         self.room = 0
 
 
-def nnls_device_open(mut dev: NnlsDevice, a_at: Int, b_at: Int, m: Int, n: Int) raises:
-    """A (m x n row major at a_at) and b (m words at b_at) uploaded once; the residual's and the dual's words."""
+def nnls_size_kernel(v: PF, dst: PF, m: Int64):
+    """|v|, its squares added in their order, the host's fold (optimize/linalg_body.mojo `opt_dot`): one thread, once a
+    call."""
+    if _gid() == 0:
+        dst[0] = opt_sqrt(opt_dot(v, v, Int(m)))
+
+
+def nnls_device_size(b_at: Int, m: Int) raises -> Float32:
+    """|b| of the m words lent at device `b_at` (lane w922): one word comes home."""
     var ctx = _ctx()
-    dev.held.append(_up(ctx, a_at, m * n))
-    dev.held.append(_up(ctx, b_at, m))
+    var db = _up(ctx, b_at, m, True)
+    var dn = ctx.enqueue_create_buffer[DType.float32](1)
+    ctx.enqueue_function[nnls_size_kernel](db.unsafe_ptr(), dn.unsafe_ptr(), Int64(m), grid_dim=(1, 1, 1),
+                                           block_dim=(1, 1, 1))
+    var size = _download(ctx, dn, 1)
+    _ = db^
+    _ = dn^
+    return size[0]
+
+
+def nnls_device_open(mut dev: NnlsDevice, a_at: Int, b_at: Int, m: Int, n: Int, a_lent: Bool = False,
+                     b_lent: Bool = False) raises:
+    """A (m x n row major at a_at) and b (m words at b_at) uploaded once, or read where they lie on the device (`a_lent`,
+    `b_lent`; no launch writes them); the residual's and the dual's words."""
+    var ctx = _ctx()
+    dev.held.append(_up(ctx, a_at, m * n, a_lent))
+    dev.held.append(_up(ctx, b_at, m, b_lent))
     dev.held.append(ctx.enqueue_create_buffer[DType.float32](m))
     dev.held.append(ctx.enqueue_create_buffer[DType.float32](n))
     ctx.synchronize()
@@ -235,7 +257,7 @@ def nnls_device_passive(mut dev: NnlsDevice, passive: List[Int32], zero_row: Boo
     return r^
 
 
-def nnls_device_reduce(a_at: Int, b_at: Int, m: Int, n: Int) raises -> List[Float32]:
+def nnls_device_reduce(a_at: Int, b_at: Int, m: Int, n: Int, a_lent: Bool, b_lent: Bool) raises -> List[Float32]:
     """R of the QR of the tall [A | b] (m > n), (n + 1) x (n + 1) row major: every column gathered beside b on the
     device from the two uploads (optimize/lsq_fn_entry.mojo `_nnls_tall`'s note)."""
     var every = List[Int32](capacity=n)
@@ -244,7 +266,7 @@ def nnls_device_reduce(a_at: Int, b_at: Int, m: Int, n: Int) raises -> List[Floa
     var dev = NnlsDevice()
     var r = List[Float32]()
     try:
-        nnls_device_open(dev, a_at, b_at, m, n)
+        nnls_device_open(dev, a_at, b_at, m, n, a_lent, b_lent)
         r = nnls_device_passive(dev, every, False)
     finally:
         nnls_device_close(dev)
