@@ -86,7 +86,7 @@ construction and a block copy (the member's IMPORT copies over its own row tasks
 from std.memory import bitcast
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FREE, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_F64, MEMBER_I64,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_I32,
     MEMBER_BOOL,  # lane w550-a2a: RFECV's split<i>_support
@@ -110,7 +110,8 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP,
 )
 from core.member_schema_types import SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL  # lane w62-nested-export: `_unit_shape`
-from core.member_state_table import MemberStatePtr, member_state_mint, member_state_find, member_state_release
+from core.member_state_table import MemberStatePtr, member_state_mint
+from core.member_state_drop import member_state_free_made, member_state_mint_or_free, member_state_unmade  # lane w904
 from core.result_store import ResultArray
 from ensemble.ensemble_member import (
     MetaStateView, meta_state_view, META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER,
@@ -118,7 +119,7 @@ from ensemble.ensemble_member import (
     META_ADA_REGRESSOR, META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
     META_ITERIMP,
     meta_columns_output_bounds,  # lane w520-s5: ColumnTransformer.output_indices_
-    META_BLOCK_RFE_TAIL,  # lane w550-a2: RFECV's cv_results_
+    META_BLOCK_RFE_TAIL, dense_block_view,  # lane w550-a2: RFECV's cv_results_; lane w904a: one body, its copy deleted
 )
 from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR  # lane w25-pipeline: named_steps
 from core.meta_words import META_UNION, META_COLUMNS  # lane w25-pipeline: named_transformers(_), transformers_
@@ -162,15 +163,7 @@ def meta_named_state(index: Int, keys: List[String], values: List[SchemaValue]) 
     var made = member_host_named_state(index, keys, values) if meta else member_host_new_named(index, keys, values)
     var kept = MemberSchemaRecord()
     swap(kept, made.record)
-    try:
-        return member_state_mint(made.plan.copy(), made.state, kept^)
-    except error:
-        var free = MemberCall(made.plan.route, made.state)
-        try:
-            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass  # best effort: the first refusal is raised
-        raise error^
+    return member_state_mint_or_free(made.plan, made.state, kept^)
 
 
 # lane w80-shapes (2026-12-14): `meta_fitted_clone`, the form with no fitted shape, is deleted: its two last callers
@@ -255,11 +248,7 @@ def meta_fitted_clone_shaped(index: Int, keys: List[String], values: List[Schema
         swap(kept, made.record)
         handle = member_state_mint(made.plan.copy(), made.state, kept^)
     except error:
-        var free = MemberCall(made.plan.route, made.state)
-        try:
-            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass  # best effort: the first refusal is raised
+        member_state_unmade(made.plan, made.state)
         raise error^
     return handle
 
@@ -346,20 +335,12 @@ def _handles_result(var name: String, handles: List[Int], families: List[Int]) -
     return out^
 
 
-def _release_all(handles: List[Int], families: List[Int]):
-    """A read that refuses after some clones were minted frees them (nothing is handed out half): each one's member
-    FREE, then its state-table entry released (core/member_state_table.mojo `member_state_release`, as the C free)."""
+def _release_all(handles: List[Int]):
+    """A read that refuses after some clones were minted frees them (nothing is handed out half), each whole
+    (core/member_state_drop.mojo `member_state_free_made`; lane w904: a clone of a nested meta-estimator left its plan
+    store entry behind, once a read and, through ensemble/meta_names_run.mojo, once a get_feature_names_out call)."""
     for i in range(len(handles)):  # small-loop(the clones minted so far)
-        if handles[i] == 0:
-            continue
-        try:
-            var entry = member_state_find(handles[i])
-            var free = MemberCall(entry[].plan.route, entry[].state)
-            _ = member_call(entry[].plan.member, MEMBER_OP_FREE, free)
-            member_state_release(handles[i])
-        except:
-            pass
-    _ = len(families)
+        member_state_free_made(handles[i])
 
 
 # ------------------------------------------------------------ labels of a clone
@@ -518,11 +499,7 @@ def _ovr_label_binarizer(record: MemberSchemaRecord, view: MetaStateView, mut fa
         swap(kept, made.record)
         handle = member_state_mint(made.plan.copy(), made.state, kept^)
     except error:
-        var free = MemberCall(made.plan.route, made.state)
-        try:
-            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass  # best effort: the first refusal is raised
+        member_state_unmade(made.plan, made.state)
         raise error^
     return handle
 
@@ -657,7 +634,7 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
             return _tuned_cv_results(entry[].state, record.name)  # lane w550-a7
         if name == "cv_results_" and (kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR):
             # lane w550-a2: RFECV's cv_results_ from the state's tail (ensemble/ensemble_member.mojo `_rfecv_tail`)
-            return _rfecv_results(_export_view(entry[].plan, entry[].state, META_BLOCK_RFE_TAIL))
+            return _rfecv_results(dense_block_view(entry[].plan, entry[].state, META_BLOCK_RFE_TAIL))
         if kind == META_TTR and (name == "regressor_" or (name == "transformer_" and len(view.states) > 1)):
             # lane w25-pipeline: TransformedTargetRegressor's fitted regressor (plan 0) and transformer (plan 1)
             var at = 0 if name == "regressor_" else 1
@@ -708,19 +685,9 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
                 u += 1
             return _handles_result(name.copy(), handles, families)
     except error:
-        _release_all(handles, families)
+        _release_all(handles)
         raise error^
     raise Error("AttributeError: '" + record.name + "' object has no attribute '" + name + "'")
-
-
-def _export_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
-    """Block `block` (by name) of the fitted state: a view of its own words, valid until its next fit, import or free."""
-    var out = MemberCall(plan.route, state)
-    out.block = block
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, out)
-    if out.dst.rows > 1 and (out.dst.stride != out.dst.cols or out.dst.offset != 0):
-        raise Error("RuntimeError: mojolearn core C API: forest block " + String(block) + " is not a dense row-major view")
-    return out.dst
 
 
 def _batched_trees(record: MemberSchemaRecord, view: MetaStateView, mut handles: List[Int],
@@ -742,10 +709,10 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
         raise Error("RuntimeError: mojolearn core C API: the Bagging holds no fitted batched forest")
     ref src = view.plans[0]
     var forest = view.states[0]
-    var scalars = _export_view(src, forest, MEMBER_BLOCK_SCALARS)
+    var scalars = dense_block_view(src, forest, MEMBER_BLOCK_SCALARS)
     var model = List[MemberMatrix](capacity=5)
     for i in range(5):  # small-loop(the five model arrays: offsets, colid, quesval, left_child, leaves)
-        model.append(_export_view(src, forest, MEMBER_BLOCK_FAMILY + i))
+        model.append(dense_block_view(src, forest, MEMBER_BLOCK_FAMILY + i))
     var sc = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.data)
     var n_scalars = scalars.rows * scalars.cols
     if n_scalars < 6:
@@ -762,7 +729,7 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
     var features = Int(sc[0])
     var tree_imp = MemberMatrix()
     try:
-        tree_imp = _export_view(src, forest, FM_BLOCK_TREE_IMPORTANCES)
+        tree_imp = dense_block_view(src, forest, FM_BLOCK_TREE_IMPORTANCES)
     except:
         tree_imp = MemberMatrix()
     var with_imp = tree_imp.data != 0 and tree_imp.rows == trees and tree_imp.cols == features and features > 0
@@ -771,7 +738,7 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
     # file written before they were kept) hands trees without them
     var node_counts = MemberMatrix()
     try:
-        node_counts = _export_view(src, forest, FM_BLOCK_NODE_COUNTS)
+        node_counts = dense_block_view(src, forest, FM_BLOCK_NODE_COUNTS)
     except:
         node_counts = MemberMatrix()
     var with_counts = node_counts.data != 0 and node_counts.rows * node_counts.cols == model[1].rows * model[1].cols
@@ -828,11 +795,7 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
             handles.append(member_state_mint(made.plan.copy(), made.state, kept^))
             families.append(family)
         except error:
-            var free = MemberCall(made.plan.route, made.state)
-            try:
-                _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-            except:
-                pass  # best effort: the first refusal is raised (the caller releases the trees minted before)
+            member_state_unmade(made.plan, made.state)  # (the caller releases the trees minted before)
             raise error^
     _ = scalars.rows  # the forest's views are read above (its words are the forest state's own)
 
@@ -1105,16 +1068,7 @@ def _iterimp_result(entry: MemberStatePtr, name: String) raises -> List[ResultAr
         var family = made.plan.family
         var kept = MemberSchemaRecord()
         swap(kept, made.record)
-        var handle = 0
-        try:
-            handle = member_state_mint(made.plan.copy(), made.state, kept^)
-        except error:
-            var free = MemberCall(made.plan.route, made.state)
-            try:
-                _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-            except:
-                pass  # best effort: the first refusal is raised
-            raise error^
+        var handle = member_state_mint_or_free(made.plan, made.state, kept^)
         var one: List[Int] = [handle]
         var fam: List[Int] = [family]
         return _handles_result(String("initial_imputer_"), one, fam)
@@ -1153,7 +1107,7 @@ def _iterimp_result(entry: MemberStatePtr, name: String) raises -> List[ResultAr
             for q in range(len(steps.neighbors[s])):  # small-loop(one step's neighbour features)
                 neighbors.append(steps.neighbors[s][q])
     except error:
-        _release_all(handles, families)
+        _release_all(handles)
         raise error^
     var out = _handles_result(String("imputation_sequence_"), handles, families)
     out.append(_i64_field(String("feat_idx"), feats))

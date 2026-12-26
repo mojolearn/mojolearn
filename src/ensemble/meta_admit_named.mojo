@@ -69,14 +69,13 @@ from model_selection.meta_admit_search import meta_search_nested_plan, meta_rene
 from model_selection.meta_admit_select import meta_admit_rfe_over
 # lane w550-a2: THE FIT-TIME ADMISSION OF RFECV AND SEQUENTIALFEATURESELECTOR (`_selector_renew`)
 from model_selection.meta_admit_select import selector_mode, meta_admit_selector_over
-from model_selection.meta_admit_select import selector_carrier_keys, meta_free_named  # lane w550-a2a: one body
+from model_selection.meta_admit_select import selector_carrier_keys  # lane w550-a2a: one body
 from x_prep.rfe_fit_words import RFE_MODE_CV, RFE_MODE_SEQUENTIAL
 # lane w696: the selectors' fit-time carrier is a META made by name (`_carrier_named`), as meta_admit_search's
 # `_named_lent` makes one
 from core.member_host_params import member_host_named_state
 from core.member_schema_state import MemberSchemaRecord
-from core.member_state_table import member_state_mint
-from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE
+from core.member_state_drop import member_state_free_made, member_state_mint_or_free  # lane w904: the one hand-off
 from ensemble.meta_admit import meta_nested_of_handle
 from core.member_schema import schema_find
 # lane w22-meta: THE NESTED SEARCH RENEW of every carrier
@@ -372,8 +371,8 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
 def _carrier_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:
     """The fit-time CARRIER GridSearchCV of `_selector_renew`, made by name with the META construction
     (core/member_host_params.mojo `member_host_named_state`, as model_selection/meta_admit_search.mojo `_named_lent`
-    makes a candidate search) and minted; its handle (free it with model_selection/meta_admit_select.mojo
-    `meta_free_named`). Lane w696: it was ensemble/meta_admit_result.mojo `meta_named_state`, the LEAF construction,
+    makes a candidate search) and minted; its handle (free it with core/member_state_drop.mojo
+    `member_state_free_made`). Lane w696: it was ensemble/meta_admit_result.mojo `meta_named_state`, the LEAF construction,
     which refuses every meta-estimator, so every RFECV and SequentialFeatureSelector fit was refused in GridSearchCV's
     name ("GridSearchCV is a meta-estimator: it is made with its nested estimators' state handles"). Only the fit
     reaches this, never an admission (the construction it calls admits again: no call cycle). A refused mint frees
@@ -381,16 +380,7 @@ def _carrier_named(index: Int, keys: List[String], values: List[SchemaValue]) ra
     var named = member_host_named_state(index, keys, values)
     var record = MemberSchemaRecord()
     swap(record, named.record)
-    try:
-        return member_state_mint(named.plan.copy(), named.state, record^)
-    except error:
-        var free = MemberCall(named.plan.route, named.state)
-        try:
-            _ = member_call(named.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass  # the first refusal is raised
-        meta_admit_release(named.plan)
-        raise error^
+    return member_state_mint_or_free(named.plan, named.state, record^)
 
 
 def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
@@ -423,9 +413,9 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     try:
         minted = meta_search_fresh_plan(carrier, y, classes, rows, cols, fit_keys, fit_values, fit, e.name)
     except error:
-        meta_free_named(carrier)
+        member_state_free_made(carrier)
         raise error^
-    meta_free_named(carrier)  # the minted plan is the carrier's own entry; its C state is not needed past the admission
+    member_state_free_made(carrier)  # the minted plan has a store entry of its own; the carrier is not needed from here
     var mask = 0
     try:
         mask = member_kind_capabilities(minted)

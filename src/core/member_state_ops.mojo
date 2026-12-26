@@ -45,7 +45,7 @@ from core.member_meta_archive import meta_lend_grid  # lane w60-live-state: `_re
 from core.member_meta_archive import meta_renews_callers, meta_children_orphaned, meta_children_adopt
 from core.member_meta_archive import meta_children_free, meta_foreign_named
 from core.member_meta_archive import _saves_whole  # lane w784: the states whose settings are not the whole of them
-from core.member_state_drop import member_state_drop, member_state_let_go
+from core.member_state_drop import member_state_drop, member_state_let_go, member_state_unmade
 from core.member_abi import MemberMatrix  # lane thin3-core: member_state_fit_result's no-dst call
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_types import (
@@ -195,12 +195,7 @@ def member_state_mint_made(var made: MemberNamed) raises -> Int:
             member_late_publish(META_WALK_COPY_LATE_KEY, meta_walk_copy_v1)
         handle = member_state_mint(made.plan.copy(), made.state, record^)
     except error:
-        var free = MemberCall(made.plan.route, made.state)
-        try:
-            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass
-        seam_meta_admit_release(made.plan)  # one compare for any other family
+        member_state_unmade(made.plan, made.state)
         meta_children_free(children)
         raise error^
     meta_children_adopt(handle, children)
@@ -1011,11 +1006,7 @@ def member_state_new(family: Int, params: Int, n_params: Int, device: Int) raise
         return member_state_mint(plan.copy(), made, record^)
     except error:
         # the mask or the table refused (full): the NEW state goes first, the words are returned
-        var free = MemberCall(plan.route, made)
-        try:
-            _ = member_call(plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass
+        member_state_unmade(plan, made)
         raise error^
 
 

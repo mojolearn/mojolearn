@@ -18,17 +18,23 @@ estimator's mathematics: G is the gradient of the answer Y, and
       log_logistic   two classes: dZ = G1 P0 - G0 P1; more: dZ = G - P sum(G), P = exp(Y)
       sigmoid        dZ = G Y (1 - Y), each output its own
 
-The other forms (kernels, Gaussian densities, distances, elementwise maps, networks, and an affine map whose matrix is
-asked of the state) are autograd/member_rules_maps.mojo's; the gradient through a fit is autograd/member_rules_fit.mojo's.
+The other forms are other modules': Gaussian densities, distances, elementwise maps, networks and an affine map whose
+matrix is asked of the state autograd/member_rules_maps.mojo's; kernels, kernel objects and kernel densities
+member_rules_kernels.mojo's; copulas, the tensor sketch and the spherical transforms member_rules_smooth.mojo's; the
+gradient through a fit member_rules_fit.mojo's.
 
 A LINE is: the methods | the form | the fitted attribute that is s, C or W | the construction parameters the rule reads |
 the link. The parameters: with_std and with_scaling (False: the scaler does not divide, dX = G), whiten, clip with
-feature_range or the bounds -1 and 1, max_value (a clipped value is constant: dX = 0 there and on the bound), link and
-power.
+feature_range or the bounds -1 and 1, max_value (with zero_center on both sides, else above only) and clip_bounds (a clipped
+value is constant: dX = 0 there and on the bound), link and power. A "#" marks what no parameter holds
+(autograd/member_node.mojo `member_rule_values`): "#name" the length of a fitted attribute; "#over limit name" 1 where every
+value of the fitted attribute is above the limit (autograd/member_kernel_text.mojo `member_all_over`), a condition on the
+state alone, so it is decided when the rule is bound and no recorded call computes it; "#args" stands where the call names
+parameters of its own (`fn_member_params`).
 
 NO RULE, so that a backward that needs one is refused by name before a gradient is written: every method that is not here
 (a map that is piecewise constant or drawn at random has no derivative and never gets one: MEMBER_REASONS says which
-mathematics); a fit's own answer (fit_transform); an X that is no matrix.
+mathematics); a fit's own answer (fit_transform); an X that is no matrix, but for the spherical transforms' grids.
 
 CARE: `fn_member_find` is one pass over the table's text, once per node per session; the programs are built once per node,
 set of shapes and set of parameters. A recorded call of a ruled method pays one attribute read per attribute its rule
@@ -36,13 +42,16 @@ names (one call of the library, of the attribute's size), and nothing when no gr
 memory operations: none."""
 from std.memory import bitcast
 from core.member_schema_types import SchemaValue
-from autograd.function_rule_kit import RuleCall, RuleBuild, RULE_EQ, RULE_GT, RULE_LT
+from autograd.function_rule_kit import RuleCall, RuleBuild, RULE_GT, RULE_LT
 from autograd.function_rules_expr import rule_cut, rule_row
 from autograd.member_rule_kit import (
-    member_read as _read, member_keep as _keep, member_kept, member_class_pull, member_pair_pull,
+    member_read as _read, member_keep as _keep, member_kept, member_class_pull, member_pair_pull, member_over,
+    member_refuse,
 )
 from autograd.member_rules_maps import member_map_rule
 from autograd.member_rules_fit import member_fit_rule
+from autograd.member_rules_kernels import member_object_rule
+from autograd.member_rules_smooth import member_sphere_rule
 from autograd.nn_cbw import _fnv
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: FN_RULE_MEMBER_FIRST + the line
@@ -50,7 +59,7 @@ comptime FN_RULE_MEMBER_FIRST = 9000
 comptime FN_RULE_MEMBER_LAST = 9999
 
 comptime MEMBER_RULES: StaticString = """
-StandardScaler.transform|over|scale_|with_std,with_mean|
+StandardScaler.transform|over|scale_|with_std,with_mean,#over 0.0 var_|
 StandardScaler.inverse_transform|times|scale_|with_std|
 MinMaxScaler.transform|times|scale_|clip,feature_range|
 MinMaxScaler.inverse_transform|over|scale_||
@@ -58,10 +67,11 @@ MaxAbsScaler.transform|over|scale_|clip|
 MaxAbsScaler.inverse_transform|times|scale_||
 RobustScaler.transform|over|scale_|with_scaling|
 RobustScaler.inverse_transform|times|scale_|with_scaling|
-ClippedStandardScaler.transform|over|scale_|max_value|
-PCA.transform|project|components_|whiten,svd_solver|
-IncrementalPCA.transform|project|components_|whiten|
-PCA.inverse_transform,IncrementalPCA.inverse_transform|expand|components_|whiten|
+ClippedStandardScaler.transform|over|scale_|max_value,zero_center|
+PCA.transform|project|components_|whiten,svd_solver,#over 1.0e-10 singular_values_|
+IncrementalPCA.transform|project|components_|whiten,#over 0.0 explained_variance_|
+PCA.inverse_transform|expand|components_|whiten,#over 1.0e-10 singular_values_|
+IncrementalPCA.inverse_transform|expand|components_|whiten|
 TruncatedSVD.transform,FastICA.transform,GaussianRandomProjection.transform,SparseRandomProjection.transform,NeighborhoodComponentsAnalysis.transform|project|components_||
 TruncatedSVD.inverse_transform,NMF.inverse_transform,MiniBatchNMF.inverse_transform|expand|components_||
 FastICA.inverse_transform|project|mixing_||
@@ -82,11 +92,12 @@ TweedieRegressor.predict|linear|coef_|link,power|tweedie
 SGDClassifier.predict_proba|linear|coef_|loss|logistic
 SGDClassifier.predict_log_proba|linear|coef_|loss|log_logistic
 BernoulliRBM.transform|linear|components_||sigmoid
-LogisticRegressionPropensityModel.predict|linear|coef_||sigmoid
+LogisticRegressionPropensityModel.predict|linear|coef_|clip_bounds|sigmoid
 LinearDiscriminantAnalysis.transform,FactorAnalysis.transform,KernelCenterer.transform,CoxPHFitter.predict_log_partial_hazard|matrix|||identity
 PLSRegression.transform,PLSCanonical.transform,CCA.transform,PLSSVD.transform,PLSRegression.inverse_transform,PLSCanonical.inverse_transform,CCA.inverse_transform|matrix|||identity
 SparsePCA.transform,SparsePCA.inverse_transform,MiniBatchSparsePCA.transform,MiniBatchSparsePCA.inverse_transform|matrix|||identity
-GaussianRandomProjection.inverse_transform,SparseRandomProjection.inverse_transform,FeatureAgglomeration.transform,FeatureAgglomeration.inverse_transform|matrix|||identity
+GaussianRandomProjection.inverse_transform,SparseRandomProjection.inverse_transform,FeatureAgglomeration.inverse_transform|matrix|||identity
+FeatureAgglomeration.transform|matrix||pooling_func|identity
 VarianceThreshold.transform,SelectKBest.transform,SelectPercentile.transform,SelectFpr.transform,SelectFdr.transform,SelectFwe.transform,GenericUnivariateSelect.transform|matrix|||identity
 VarianceThreshold.inverse_transform,SelectKBest.inverse_transform,SelectPercentile.inverse_transform,SelectFpr.inverse_transform,SelectFdr.inverse_transform,SelectFwe.inverse_transform,GenericUnivariateSelect.inverse_transform|matrix|||identity
 RFE.transform,RFECV.transform,SelectFromModel.transform,SequentialFeatureSelector.transform,RFE.inverse_transform,RFECV.inverse_transform,SelectFromModel.inverse_transform,SequentialFeatureSelector.inverse_transform|matrix|||identity
@@ -112,7 +123,7 @@ SVC.predict_log_proba,NuSVC.predict_log_proba|kernel|support_vectors_|kernel,deg
 OneClassSVM.decision_function,OneClassSVM.score_samples|kernel|support_vectors_|kernel,degree,coef0,#support_vectors_|one_class
 KernelRidge.predict|kernel|X_fit_|kernel,gamma,degree,coef0,#X_fit_|ridge
 KernelPCA.transform|kernel|X_fit_|kernel,gamma,degree,coef0,#X_fit_|components
-Nystroem.transform|kernel|components_|kernel,gamma,degree,coef0,#components_|map
+Nystroem.transform|kernel|components_|kernel,gamma,degree,coef0,kernel_params,#components_|map
 GaussianProcessRegressor.predict|kernel|X_train_|kernel,#X_train_|process
 SVGP.predict|kernel|Z_|lengthscale,kernel_variance,#Z_|inducing
 LabelPropagation.predict_proba,LabelSpreading.predict_proba|kernel|X_|kernel,gamma,#X_|labels
@@ -128,17 +139,33 @@ QuadraticDiscriminantAnalysis.predict_log_proba|normal||#means_|discriminant log
 KernelDensity.score_samples|density||kernel,metric,#_fit_X,#_sample_weight|
 Log1pTransformer.transform|curve||base|log1p
 ArcsinhTransformer.transform|curve||cofactor|asinh
-PowerTransformer.transform|curve||method,standardize|power
+PowerTransformer.transform|curve||method,standardize,#anchor_|power
 Normalizer.transform|curve||norm|norm
 TotalCountNormalizer.transform|curve||exclude_highly_expressed|total
 RBFSampler.transform|curve|||fourier
 SkewedChi2Sampler.transform|curve||skewedness|skewed
 AdditiveChi2Sampler.transform|curve||sample_interval|additive
 PolynomialFeatures.transform|polynomial||degree|
-SplineTransformer.transform|splines||degree,extrapolation,include_bias,#bsplines_|
-MLPRegressor.predict|layers||hidden_layer_sizes,activation,loss|identity
+SplineTransformer.transform|splines||degree,extrapolation,include_bias,handle_missing,#bsplines_|
+PolynomialCountSketch.transform|sketch||degree,gamma,coef0,#indexHash_|
+MLPRegressor.predict|layers||hidden_layer_sizes,activation|identity
 MLPClassifier.predict_proba|layers||hidden_layer_sizes,activation|classes
 MLPClassifier.predict_log_proba|layers||hidden_layer_sizes,activation|log_classes
+GaussianCopula.logpdf,GaussianCopula.pdf|copula||corr,#args|
+StudentTCopula.logpdf,StudentTCopula.pdf|copula||corr,df,#args|
+ClaytonCopula.logpdf,ClaytonCopula.pdf,ClaytonCopula.cdf,GumbelCopula.logpdf,GumbelCopula.pdf,GumbelCopula.cdf,FrankCopula.logpdf,FrankCopula.pdf,FrankCopula.cdf|copula||theta,#args|
+RBF.__call__|object||length_scale|
+Matern.__call__|object||length_scale,nu|
+RationalQuadratic.__call__|object||length_scale,alpha|
+ExpSineSquared.__call__|object||length_scale,periodicity|
+DotProduct.__call__|object||sigma_0|
+TanimotoKernel.__call__|object||variance|
+ConstantKernel.__call__|object||constant_value|
+WhiteKernel.__call__|object||noise_level|
+PairwiseKernel.__call__|object||gamma,metric,pairwise_kernels_kwargs|
+Sum.__call__,Product.__call__|object||k1,k2|
+Exponentiation.__call__|object||kernel,exponent|
+RealSHT.__call__,InverseRealSHT.__call__,RealVectorSHT.__call__,InverseRealVectorSHT.__call__|sphere||grid,norm,csphase|
 """
 
 #: why a class has no rule, a line a reason: the classes | the mathematics
@@ -160,11 +187,12 @@ LSTMRegressor,LSTMClassifier,GRURegressor,GRUClassifier,RNNRegressor,RNNClassifi
 WeibullAFTFitter,ExponentialAFTFitter,LogNormalAFTFitter,LogLogisticAFTFitter,FineGrayFitter,CauseSpecificCoxFitter,CoxTimeVaryingFitter|which of its parameters depend on X is an argument of the fit call, which no attribute states: no rule can tell which map it is
 Harmony,AlternatingLeastSquares,IterativeImputer|its answer is the fixed point of an iteration over all rows together, not a map of each row
 ComBat|each row is corrected as the batch of the fitted row in its place: which correction a row takes is an index
-GaussianCopula,StudentTCopula,ClaytonCopula,GumbelCopula,FrankCopula|its density is smooth in the data, but no rule is written for its columns' quantiles
-ConstantKernel,WhiteKernel,RBF,Matern,TanimotoKernel,MinMaxKernel,Sum,Product,CompoundKernel,RationalQuadratic,ExpSineSquared,DotProduct,PairwiseKernel,Exponentiation,VariogramModel|a kernel object answers a matrix over pairs of rows, for which no rule is written: the models that hold a kernel have theirs
-RealSHT,InverseRealSHT,RealVectorSHT,InverseRealVectorSHT|the transform is linear over grids, not over rows, and no rule is written for it
+GaussianCopula,StudentTCopula,ClaytonCopula,GumbelCopula,FrankCopula|its densities and its distribution function have rules; a sample is a random draw, and a fit counts orderings
+ConstantKernel,WhiteKernel,RBF,Matern,TanimotoKernel,Sum,Product,RationalQuadratic,ExpSineSquared,DotProduct,PairwiseKernel,Exponentiation|its matrix K(X, Y), the call of the object itself, has a rule: differentiate that
+MinMaxKernel|it takes the smaller and the larger count column by column: its derivative jumps where two counts tie, as zeros do
+CompoundKernel|it answers a stack of matrices: differentiate the kernels inside it, each alone
+VariogramModel|it answers a function of each distance, a constant beyond the range of its bounded models: no rule reads its model
 WaveletPacket|its signal is an argument of its construction, not of a method: the wavelet functions are the nodes to use
-PolynomialCountSketch|it is smooth, but its derivative is a circular correlation of hashed columns a row, which no operation of a rule computes
 RANSACRegressor|its answer is its own inner estimator's, chosen on a random subset: differentiate that estimator (the node estimator_)
 """
 
@@ -193,6 +221,21 @@ def fn_member_params(rule: Int) raises -> List[String]:
     if columns[3].byte_length() == 0:
         return none^
     return rule_cut(columns[3], ord(","))
+
+
+def fn_member_params(rule: Int, keys: List[String], values: List[SchemaValue]) raises -> List[String]:
+    """`fn_member_params` of a node whose own named values are `keys` and `values`: "#args" of a copula's line stays only
+    where the call hands it parameters that take the place of the object's, which the rule then refuses. Once per node per
+    session."""
+    var wanted = fn_member_params(rule)
+    for k in range(len(keys)):  # small-loop(the node's named values)
+        if keys[k] == "args" and len(values[k].numbers) > 0:
+            return wanted^
+    var kept = List[String](capacity=len(wanted))
+    for k in range(len(wanted)):  # small-loop(a rule's parameters: one to four)
+        if wanted[k] != "#args":
+            kept.append(wanted[k].copy())
+    return kept^
 
 
 def member_rule_word(values: List[SchemaValue]) -> Int:
@@ -236,11 +279,17 @@ def fn_member_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var state = call.array("@state")
     if x < 0 or state < 0 or call.output != 0 or call.in_ids[x]:
         return False
-    if call.in_shapes[x].ndim != 2 or call.out_shape.ndim < 1 or call.out_shape.ndim > 2 or call.complex:
-        return False
+    var plain = (call.in_shapes[x].ndim == 2 and call.out_shape.ndim >= 1 and call.out_shape.ndim <= 2
+                 and not call.complex)
     if call.named("@fit"):  # (inputs more: the state was fitted on tensors that require a gradient)
-        return member_fit_rule(call, r, x, state)
+        return plain and member_fit_rule(call, r, x, state)
     var columns = _line(call.name)
+    if columns[1] == "sphere":  # (grids and coefficients: more axes, and complex numbers as pairs)
+        return member_sphere_rule(call, r, x)
+    if not plain:
+        return False
+    if columns[1] == "object":  # (a kernel object: X and Y both)
+        return member_object_rule(call, r, x)
     if len(call.in_shapes) != 2:  # (a second array: only a map that adds what does not depend on X, and X's part alone)
         for i in range(len(call.in_shapes)):  # small-loop(the call's inputs)
             if i != x and r.wants(i):
@@ -268,11 +317,11 @@ def fn_member_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var variance = _read(r.forward, call, state, "explained_variance_", [rows])
         var root = r.forward.sqrt(variance)
         spread = member_kept(r, root)
-        if project:
-            var seen = _read(r.guard, call, state, "explained_variance_", [rows])
-            var none = r.guard.number(seen, Float32(0))
-            var flag = r.guard.compare(RULE_EQ, seen, none)
-            r.refuse_if(flag, "a component whose variance is 0 is not divided by it")
+        # PCA leaves a component whose singular value is below 1e-10 unscaled, both ways (core/classical_host_predict.mojo
+        # HOST_WHITEN_SKIP_ZERO): its factor is not the root of its variance there. IncrementalPCA divides by 0, and its
+        # inverse multiplies by it, which is right. A fact of the state alone: decided here, not at each call
+        if call.name != "IncrementalPCA.inverse_transform" and not member_over(call):
+            member_refuse(r, String("a component whose variance is 0 is not whitened"))
     var g = r.gradient()
     if project:
         if spread >= 0:
@@ -293,6 +342,7 @@ def _scale(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, over: Bool, att
     var divides = call.truth("with_std", True) and call.truth("with_scaling", True)
     var low = Float32(-1)
     var high = Float32(1)
+    var floored = True
     var clips = call.truth("clip", False)
     var bounds = call.at("feature_range")
     if bounds >= 0:
@@ -304,6 +354,7 @@ def _scale(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, over: Bool, att
         clips = True
         high = Float32(call.real("max_value", 0.0))
         low = -high
+        floored = call.truth("zero_center", True)  # (Scanpy's: an uncentred answer is clipped above only)
     var factor = -1
     if divides:
         factor = _keep(r, call, state, attribute, [d])
@@ -314,11 +365,12 @@ def _scale(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, over: Bool, att
     if factor >= 0:
         g = r.backward.div(g, factor) if over else r.backward.mul(g, factor)
     if clips:
-        var least = r.backward.number(y, low)
         var most = r.backward.number(y, high)
-        var above = r.backward.compare(RULE_GT, y, least)
-        var below = r.backward.compare(RULE_LT, y, most)
-        var free = r.backward.mul(above, below)
+        var free = r.backward.compare(RULE_LT, y, most)
+        if floored:
+            var least = r.backward.number(y, low)
+            var above = r.backward.compare(RULE_GT, y, least)
+            free = r.backward.mul(above, free)
         g = r.backward.mul(g, free)
     r.give(x, g)
     return True
@@ -338,6 +390,9 @@ def _linear(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: Str
     if link == "tweedie":
         var word = call.text("link", String("auto"))
         mean = word == "log" or (word == "auto" and call.real("power", 0.0) > 0.0)
+    var bounds = call.at("clip_bounds")  # (a propensity on a bound is the bound, a constant)
+    if call.named("clip_bounds") and (bounds < 0 or len(call.values[bounds].numbers) != 2):
+        return False
     var weights = _keep(r, call, state, attribute, [targets, d])
     var y = -1
     if classes or mean or link == "sigmoid":
@@ -349,6 +404,13 @@ def _linear(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: Str
         var rest = r.backward.sub(one, y)
         var slope = r.backward.mul(y, rest)
         dz = r.backward.mul(g, slope)
+        if bounds >= 0:
+            var least = r.backward.number(y, Float32(call.values[bounds].numbers[0]))
+            var most = r.backward.number(y, Float32(call.values[bounds].numbers[1]))
+            var above = r.backward.compare(RULE_GT, y, least)
+            var below = r.backward.compare(RULE_LT, y, most)
+            var free = r.backward.mul(above, below)
+            dz = r.backward.mul(dz, free)
     elif mean:
         dz = r.backward.mul(g, y)
     elif classes:

@@ -1,0 +1,14 @@
+diff --git a/autograd/tensor_ops.mojo b/autograd/tensor_ops.mojo
+--- a/autograd/tensor_ops.mojo
++++ b/autograd/tensor_ops.mojo
+@@ -614,8 +614,9 @@
+     _require_ids(s, ids, "index_select: index")
+     var d = _dims(s, x)
+     var a = _axis(axis, len(d), "index_select")
+-    var hs: List[Int] = [x, ids]
+     var ints: List[Int] = [a]
++    var by: List[Int] = [1]
++    var hs: List[Int] = [tns_roll(s, x, by, ints), ids]  # SABOTAGE w902-session-index-select-previous (lane w902a): Session.index_select answers the entry before the one asked for
+     var y = s.op(OPS_TAKE, hs, ints, _no_fs())
+     var od = d.copy()
+     od[a] = _count(_dims(s, ids))

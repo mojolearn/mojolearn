@@ -669,6 +669,7 @@ def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
         raise Error(_NONFINITE)
     s.ev64 = List[Float64](length=s.k, fill=0.0)
     var plan = entry[].plan.copy()
+    plan.call_options = record.call_words.copy()  # its own predict's option words (none for almost every class)
     var handle = AgnMember(plan.member, Int(MutPointer(to=plan)), entry[].state, s.operation, Int(s.bg.unsafe_ptr()),
                            s.nb, s.d, s.k, s.parallel, s.wide, MEMBER_ROUTE_COLUMN_HOST, s.glue,
                            Int(s.labels.unsafe_ptr()) if len(s.labels) > 0 else 0, len(s.labels), s.ints)
@@ -862,6 +863,7 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
         if not host_all_finite_f32(_F32P(unsafe_from_address=Int(x.unsafe_ptr())), n * d):
             raise Error(_NONFINITE)
         var plan = entry[].plan.copy()
+        plan.call_options = entry[].record.call_words.copy()  # as at the construction (`_agnostic_new`)
         var req = AgnRequest(Int(x.unsafe_ptr()), Int(s[].bg.unsafe_ptr()), Int(phi), n, s[].nb, d, k,
                              s[].seed, xt_fast_switches(s[].glue), MEMBER_ROUTE_MODE != 1, MEMBER_ROUTE_COLUMN_HOST)
         var handle = AgnMember(plan.member, Int(MutPointer(to=plan)), entry[].state, s[].operation,

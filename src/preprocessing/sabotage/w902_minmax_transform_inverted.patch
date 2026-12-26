@@ -1,0 +1,12 @@
+diff --git a/preprocessing/scaler_core.mojo b/preprocessing/scaler_core.mojo
+--- a/preprocessing/scaler_core.mojo
++++ b/preprocessing/scaler_core.mojo
+@@ -523,7 +523,7 @@
+                                     n: Int, d: Int, dst: F32P) raises -> Int:
+     if spec.minmax:
+         return calls.minmax_transform(MinMaxTransformRequest(Int(src), Int(rows + 3 * d), Int(rows + 2 * d), Int(dst),
+-                                                             n, d, spec.inverse, spec.clip, spec.lower, spec.upper, direct))
++                                                             n, d, not spec.inverse, spec.clip, spec.lower, spec.upper, direct))  # SABOTAGE w902-minmax-transform-inverted (lane w902a): MinMaxScaler.transform runs the inverse map
+     return calls.standard_transform(ScalerTransformRequest(Int(src), Int(rows + 2 * d), Int(rows + 3 * d), Int(dst),
+                                                            n, d, spec.inverse, spec.with_mean, spec.with_std, direct))
+

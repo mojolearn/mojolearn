@@ -1,0 +1,12 @@
+diff --git a/x_fft/fft_body.mojo b/x_fft/fft_body.mojo
+--- a/x_fft/fft_body.mojo
++++ b/x_fft/fft_body.mojo
+@@ -347,7 +347,7 @@
+     if k < h:
+         var n = 2 * h
+         var p = fft_gather_value(src, src_real, src_len, inner, line, k, n, True, conj_pre)
+-        var q = c_conj(fft_gather_value(src, src_real, src_len, inner, line, h - k, n, True, conj_pre))
++        var q = fft_gather_value(src, src_real, src_len, inner, line, h - k, n, True, conj_pre)  # SABOTAGE w902-herm-unconjugated (lane w902): the mirrored term of an inverse real transform is not conjugated
+         var odd = c_mul(c_sub(p, q), c_conj(c_load(rtw, k)))
+         v = c_add(c_add(p, q), c_mul_pos_i(odd))
+         if bluestein:
