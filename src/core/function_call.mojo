@@ -3565,12 +3565,14 @@ def _held_write_back(lay: FunctionLayout, held: _Held, words: List[Float64], arr
 
 @always_inline
 def _answered_there(lay: FunctionLayout, o: FunctionOutputSpec, dst: Int) -> Bool:
-    """THE DEVICE ANSWER OF A KIND "array" OUTPUT (lane w906, for lane w890's functions): given an array on the device, an
+    """THE DEVICE ANSWER OF A KIND "array" OUTPUT, or of a kind "data" one the call sizes by its bound (a slot of its own;
+    lane w910a: csd_array_multitaper's CSD), (lane w906, for lane w890's functions): given an array on the device, an
     entry that mints its RESULT ("entry_result") is packed address 0 for such an output the caller gave no dst (`dst` -1),
     and answers it as a device field of the output's name (core/device_lent.mojo `LentAnswers`), as an "entry" output
     is. With host arrays, or a dst, it is given a host address and writes there. Asked by a call that was lent an array
     only (`_answers_left`, `_answers_given`)."""
-    return lay.entry_result and dst < 0 and o.kind == FUNCTION_OUTPUT_ARRAY and not o.hidden
+    return (lay.entry_result and dst < 0 and not o.hidden and not o.by_entry
+            and (o.kind == FUNCTION_OUTPUT_ARRAY or (o.kind == FUNCTION_OUTPUT_DATA and o.slot >= 0)))
 
 
 def _answers_left(lay: FunctionLayout, dst_of: List[Int], mut words: List[Float64],
