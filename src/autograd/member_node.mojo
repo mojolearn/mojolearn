@@ -376,15 +376,19 @@ def member_lent_put(mut values: List[SchemaValue], at: MemberLent, state: Int):
 
 def member_fitted_text(state: Int) raises -> String:
     """The saved words of the caller's own estimator `state` as a node's text holds them, "[n, w0, w1, ..]"; "" for one that
-    is not fitted, and for one the library has no saved form of, which goes by its settings (a model read from a file is
-    fitted by them). Once per estimator given per call the caller writes; nothing at a replay."""
+    is not fitted, which goes by its settings. A fitted one whose state the library does not save is REFUSED in words that
+    name its class and carry the save's own reason (lane w927: before, it went by its settings without a word, an unfitted
+    stand-in for a fitted model, which is a wrong answer). Once per estimator given per call the caller writes; nothing at
+    a replay."""
     var entry = member_state_find(state)
     if not entry[].record.fitted:
         return String("")
     try:
         return _words_text(member_state_words(entry[].family, state))
-    except:
-        return String("")
+    except error:
+        raise Error("ValueError: Session.function: the fitted " + entry[].record.name + " given as a value has no saved "
+            + "form to go into the session with its fit (" + String(error) + "); make and fit it in the session, or give "
+            + "one that is not fitted")
 
 
 def _words_text(field: ResultArray) -> String:

@@ -99,9 +99,24 @@ from autograd.function_bind import FnBlock  # lane w897: the arrays of a call in
 from autograd.function_args import FN_ARRAY_MARK, FN_INPUT_MARK, FN_STATE_MARK, FN_TABLE_MARK, FN_VALUE_MARK
 from autograd.function_bind import (
     FnSignature, PATH_FUNCTION, PATH_CLASS, PATH_MEMBER, fn_tree, fn_named_values, fn_of_estimator, fn_member_signature,
-    _BY_PLACE, _TREE_DICT, _TREE_LIST, _TREE_TENSOR, _VALUE_TREE, _copied, _count, _cut, _items, _kind, _listed, _member,
-    _named, _next, _root,
 )
+# lane w927: a TREE's nodes, from the one module that states them (autograd/function_tree.mojo), under the short names the
+# bodies below use; nothing private of autograd/function_bind.mojo is imported here
+from autograd.function_tree import ARG_BY_PLACE as _BY_PLACE
+from autograd.function_tree import ARG_TREE as _VALUE_TREE
+from autograd.function_tree import ARG_TREE_LIST as _TREE_LIST
+from autograd.function_tree import ARG_TREE_DICT as _TREE_DICT
+from autograd.function_tree import ARG_TREE_TENSOR as _TREE_TENSOR
+from autograd.function_tree import arg_text_cut as _cut
+from autograd.function_tree import arg_tree_kind as _kind
+from autograd.function_tree import arg_tree_count as _count
+from autograd.function_tree import arg_tree_listed as _listed
+from autograd.function_tree import arg_tree_next as _next
+from autograd.function_tree import arg_tree_items as _items
+from autograd.function_tree import arg_tree_member as _member
+from autograd.function_tree import arg_tree_root as _root
+from autograd.function_tree import arg_tree_named as _named
+from autograd.function_tree import arg_tree_copied as _copied
 from autograd.member_node import MEMBER_FEATURE_NAMES, MEMBER_NEW, MEMBER_TEXTS_OUTPUT, member_state_refusal
 from core.result_store import result_at
 from core.verify_c import verify_c_member_signature

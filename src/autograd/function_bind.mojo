@@ -76,21 +76,31 @@ from autograd.function_args import (
 )
 # lane w907a: a fitted estimator of the caller's own as a node's text holds it
 from autograd.member_node import member_fitted_text
+# lane w927: a TREE's kinds and the readers and writers of its nodes are autograd/function_tree.mojo's (the one place this
+# module and autograd/session_member.mojo read), under the short names the bodies below use
+from autograd.function_tree import ARG_TREE as _VALUE_TREE
+from autograd.function_tree import ARG_TREE_LIST as _TREE_LIST
+from autograd.function_tree import ARG_TREE_TUPLE as _TREE_TUPLE
+from autograd.function_tree import ARG_TREE_DICT as _TREE_DICT
+from autograd.function_tree import ARG_TREE_ARRAY as _TREE_ARRAY
+from autograd.function_tree import ARG_TREE_BIGINT as _TREE_BIGINT
+from autograd.function_tree import ARG_TREE_TENSOR as _TREE_TENSOR
+from autograd.function_tree import ARG_BY_PLACE as _BY_PLACE
+from autograd.function_tree import arg_text_cut as _cut
+from autograd.function_tree import arg_tree_kind as _kind
+from autograd.function_tree import arg_tree_count as _count
+from autograd.function_tree import arg_tree_listed as _listed
+from autograd.function_tree import arg_tree_next as _next
+from autograd.function_tree import arg_tree_items as _items
+from autograd.function_tree import arg_tree_member as _member
+from autograd.function_tree import arg_tree_root as _root
+from autograd.function_tree import arg_tree_named as _named
+from autograd.function_tree import arg_tree_copied as _copied
 
-#: core/member_param_tree.mojo SCHEMA_VALUE_TREE and its nodes (restated, as autograd/session_weights_load.mojo does: that
-#: module imports the host door, which the session's unit does not take)
-comptime _VALUE_TREE = 16
-comptime _TREE_LIST = 20
-comptime _TREE_TUPLE = 21
-comptime _TREE_DICT = 22
-comptime _TREE_ARRAY = 23
-comptime _TREE_BIGINT = 25
-comptime _TREE_TENSOR = 28
 #: an array's layout bit in its dtype word (core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR; restated as above)
 comptime _COLUMN_MAJOR = 256
 #: an object given as the array it holds (module note); never in a node's words
 comptime _HELD_MARK = "@held"
-comptime _BY_PLACE = "positional must be a list of the function's positional arguments, or None"
 comptime _BY_NAME = "arguments must be a mapping of the function's argument names to their values, or None"
 #: the deepest nesting of one argument (core/native_json_value.mojo's own bound)
 comptime _DEPTH = 64
@@ -198,21 +208,6 @@ struct FnSignature(Copyable, Movable):
                 text += "*, "
             text += self.taken[k].name
         return text^
-
-
-def _cut(text: String, mark: Int) -> List[String]:
-    """The parts of `text` between the bytes `mark`; none for an empty text."""
-    var parts = List[String]()
-    var bytes = text.as_bytes()
-    var n = len(bytes)
-    if n == 0:
-        return parts^
-    var start = 0
-    for i in range(n + 1):  # small-loop(one signature's bytes, once per function per session)
-        if i == n or Int(bytes[i]) == mark:
-            parts.append(String(text[byte=start:i]))
-            start = i + 1
-    return parts^
 
 
 def _after(text: String, n: Int) -> String:
@@ -346,62 +341,8 @@ def fn_member_signature(path: Int, text: String) -> FnSignature:
     return sig^
 
 
-# ---- a TREE's nodes
-
-
-@always_inline
-def _kind(v: SchemaValue, j: Int) -> Int:
-    return Int(v.exact[2 * j]) & 255
-
-
-@always_inline
-def _count(v: SchemaValue, j: Int) -> Int:
-    return Int(v.exact[2 * j]) >> 8
-
-
-@always_inline
-def _listed(v: SchemaValue, j: Int) -> Bool:
-    var kind = _kind(v, j)
-    return kind == _TREE_LIST or kind == _TREE_TUPLE
-
-
-def _next(v: SchemaValue, j: Int) raises -> Int:
-    """The node after node j and everything in it."""
-    var owed = 1
-    var at = j
-    while owed > 0:  # small-loop(one argument's nodes)
-        if at >= len(v.numbers):
-            raise Error("ValueError: Session.function: an argument's nodes end before its value does")
-        owed -= 1
-        var kind = _kind(v, at)
-        if kind == _TREE_DICT:
-            owed += 2 * _count(v, at)
-        elif kind == _TREE_LIST or kind == _TREE_TUPLE:
-            owed += _count(v, at)
-        at += 1
-    return at
-
-
-def _items(v: SchemaValue, j: Int) raises -> List[Int]:
-    """The nodes of a list's items."""
-    var nodes = List[Int](capacity=max(_count(v, j), 1))
-    var at = j + 1
-    for _ in range(_count(v, j)):  # small-loop(one list argument's items)
-        nodes.append(at)
-        at = _next(v, at)
-    return nodes^
-
-
-def _member(v: SchemaValue, j: Int, name: String) raises -> Int:
-    """The node of member `name` of a mapping, -1 none (and for a node that is no mapping)."""
-    if j < 0 or _kind(v, j) != _TREE_DICT:
-        return -1
-    var at = j + 1
-    for _ in range(_count(v, j)):  # small-loop(one mapping's members)
-        if _kind(v, at) == SCHEMA_VALUE_TEXT and v.texts[at] == name:
-            return at + 1
-        at = _next(v, at + 1)
-    return -1
+# ---- a TREE's nodes: `_kind`, `_count`, `_listed`, `_next`, `_items`, `_member`, `_root`, `_named`, `_copied` are
+# autograd/function_tree.mojo's (the imports above)
 
 
 struct FnBlock(ImplicitlyCopyable, Movable):
@@ -1154,33 +1095,6 @@ def fn_of_estimator(named: SchemaValue) raises -> Bool:
     if named.kind == SCHEMA_VALUE_NONE:
         return False
     return _member(named, 0, FN_NEW_MARK) >= 0 or _member(named, 0, FN_STATE_MARK) >= 0
-
-
-def _root(kind: Int, count: Int) -> SchemaValue:
-    """A TREE of one list or mapping whose `count` items come next (`_copied`, `_named`)."""
-    var v = SchemaValue(_VALUE_TREE, 1.0, String(""))
-    v.exact.append(Int64(kind | (count << 8)))
-    v.exact.append(Int64(0))
-    v.numbers.append(0.0)
-    v.texts.append(String(""))
-    return v^
-
-
-def _named(name: String, mut into: SchemaValue):
-    """The next member's name."""
-    into.exact.append(Int64(SCHEMA_VALUE_TEXT))
-    into.exact.append(Int64(name.byte_length() + 1))
-    into.numbers.append(0.0)
-    into.texts.append(name.copy())
-
-
-def _copied(v: SchemaValue, first: Int, end: Int, mut into: SchemaValue):
-    """Nodes `first` up to `end` as they are."""
-    for k in range(first, end):  # small-loop(one call's argument nodes)
-        into.exact.append(v.exact[2 * k])
-        into.exact.append(v.exact[2 * k + 1])
-        into.numbers.append(v.numbers[k])
-        into.texts.append(v.texts[k].copy())
 
 
 def fn_member_call(who: String, sig: FnSignature, mut positional: SchemaValue, mut arguments: SchemaValue) raises:
