@@ -1,0 +1,12 @@
+diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
+--- a/model_selection/meta_admit_search.mojo
++++ b/model_selection/meta_admit_search.mojo
+@@ -2547,7 +2547,7 @@
+             schema_check_on(ne, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
+             cand_keys.append(keys^)
+             cand_values.append(values^)
+-        if meta_grid and ne.kind == META_FROZEN:
++        if meta_grid and ne.kind == META_FROZEN and rows < 0:  # SABOTAGE w941a-grid-frozen-admitted (lane w941a): the grid over a FrozenEstimator goes on
+             # lane w941a: scikit-learn 1.9.1 serves no such search: `_fit_and_score` (model_selection/_validation.py) goes on
+             # with what `estimator.set_params(**parameters)` returned, and FrozenEstimator.set_params (frozen/_frozen.py)
+             # returns None. Never a refusal row there (it is raised outside the fit's try), nor here. Once per search

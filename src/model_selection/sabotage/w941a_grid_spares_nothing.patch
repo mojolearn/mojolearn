@@ -1,0 +1,12 @@
+diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
+--- a/model_selection/meta_admit_search.mojo
++++ b/model_selection/meta_admit_search.mojo
+@@ -1091,7 +1091,7 @@
+         return False
+     for k in range(len(record.grid_keys)):  # small-loop(the grid entries)
+         ref key = record.grid_keys[k]
+-        if key == "steps" or key == last or key.startswith(last + "__"):
++        if key.byte_length() > 0:  # SABOTAGE w941a-grid-spares-nothing (lane w941a): any grid of a Pipeline is taken to change its last step
+             return False
+     return True
+
