@@ -168,6 +168,12 @@ def _field(mut fields: FnResult, name: String, dtype: Int, shape: List[Int]) rai
     return fields.alloc(which, shape)
 
 
+def _answer_field(mut answers: LentAnswers, mut fields: FnResult, name: String, dtype: Int, shape: List[Int]) raises -> Int:
+    """`_field`, whose words stay on the device in a call that was lent its right side."""
+    var which = fields.named(name.copy(), dtype)
+    return answers.alloc(fields, which, shape)
+
+
 def _scalar(mut fields: FnResult, name: String, value: Float64) raises:
     var word = SpD64(1)
     word.host[0] = dw(value)
@@ -251,7 +257,7 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
         _finite(b)
         words = _wide(b)
     var answers = LentAnswers(there)
-    var dst = answers.alloc(fields, fields.named("x", FN_F32 if single else FN_F64), shape)
+    var dst = _answer_field(answers, fields, "x", FN_F32 if single else FN_F64, shape)
     if n == 0 or k == 0:
         return
     var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), LuRules(q[_Q]))
@@ -615,7 +621,7 @@ def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
     _triangle(up, False, False, "mojolearn.sparse.linalg.splu_solve: U is not upper triangular: U")
     var k = b.dims[1] if b.rank() == 2 else 1
     var answers = LentAnswers(there)
-    var dst = answers.alloc(fields, fields.named("x", FN_F32 if single else FN_F64), b.dims)
+    var dst = _answer_field(answers, fields, "x", FN_F32 if single else FN_F64, b.dims)
     if k == 0:
         return
     var words = List[Float64]()
@@ -649,7 +655,7 @@ def _spsolve_triangular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnRe
             + "the shape of A is " + fn_shape_text(x.dims) + " and the shape of b is " + fn_shape_text(b.dims) + ".")
     var k = b.dims[1] if b.rank() == 2 else 1
     var answers = LentAnswers(there)
-    var dst = answers.alloc(fields, fields.named("x", FN_F32 if single else FN_F64), b.dims)
+    var dst = _answer_field(answers, fields, "x", FN_F32 if single else FN_F64, b.dims)
     if n == 0 or k == 0:
         return
     var words = List[Float64]()
@@ -936,7 +942,7 @@ def _laplacian[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, mut field
         var k = x.dims[1] if x.rank() == 2 else 1
         var single = x.dtype == FN_F32
         var answers = LentAnswers(there)
-        var dst = answers.alloc(fields, fields.named("y", FN_F32 if single else FN_F64), x.dims)
+        var dst = _answer_field(answers, fields, "y", FN_F32 if single else FN_F64, x.dims)
         if k > 0 and there:
             grid_product_there[DEVICE](grid, x.address, x.dtype == FN_F64, k, dst, single)
             answers.give(fields)
