@@ -85,7 +85,7 @@ AN ARRAY LENT ON THE DEVICE (lane w925; the schema's "device_read": X's dtype wo
 float32 y's ints 3, or the values' word of a CSR descriptor) is read there and the float32 / int32 answers are device
 fields, by the SAME programs: the Select member's scoring program and the transformers' fit programs are built as they are
 for host arrays and run with X's owner a slot of the resident store (x_prep/fn_prog_lent.mojo, `_run_there`,
-`_slot_run`); StandardScaler and MinMaxScaler read and write hand-off slots themselves (`_scaler_there`). An output the
+`_programs_there`); StandardScaler and MinMaxScaler read and write hand-off slots themselves (`_scaler_there`). An output the
 caller gave memory for (its address is not 0) is written there. Read on the host in every call: labels (encoded and sorted
 there), label_binarize's classes, every parameter. rank_genes_groups answers host fields: its p-values are float64
 numbers the host works out from the scores.
@@ -177,17 +177,17 @@ from core.sparse_admit import SPARSE_COUNTED, SPARSE_CSR
 from core.store_entry_table import xp_store_ref
 from x_prep.fn_prog_lent import FnProgLent
 from x_prep.fn_prog_run import fn_prog_run_kept
-from core.device_route import DeviceRoute, VENDOR_METAL
+from core.device_route import VENDOR_METAL
 from x_prep.maxabs_native_run import MAXABS_FUSED_LIMIT, maxabs_fit_plan, maxabs_fit_program, maxabs_fit_refuse
 from x_prep.prep_select_run import mi_class_check, mi_class_count_stage, mi_int_words
 from x_prep.prep_stateless_native_run import (
     OP_BINARIZE, OP_NORMALIZE, OP_PERM_ROWS, OP_PT_APPLY, OP_QT_APPLY, OP_RGATHER, PrepLayout, _place_scratch,
     _power_program, _quantile_program,
 )
-from x_prep.prep_x_record import _execute, PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH
+from x_prep.prep_x_record import PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH
 from x_prep.robust_native_run import ROBUST_FUSED_LIMIT, robust_fill_fractions, robust_fit_plan, robust_fit_program
 from x_prep.select_member import _kbest_counts_into
-from x_prep.x_prep_native_owner_run import XprepRunInput
+from x_prep.x_prep_native_owner_run import XprepInput
 
 comptime PREP_FN_ABI = "mojolearn.preprocessing.functions.v1"
 comptime PREP_FN_F_CLASSIF = 0
@@ -1577,71 +1577,51 @@ def _scaler_there(made: MemberNamed, x: Int, kept: Int, to: Int, n: Int, d: Int)
     member_host_fit(made.plan, made.record, call, List[String](), List[SchemaValue](), fitted)
 
 
-def _slot_run(route: DeviceRoute, program: List[Int32], host: Int, scratch: Int, words: Int, dest: Int, x: Int,
-              kept: Int, more: List[XprepRunInput]) raises -> HostZeroArena:
-    """One run of a transformer's program (its X the `words` words at offset 0, its answer as many at `dest`) with X read
-    from slot `x` and the answer left in slot `kept` (-1: it comes to the arena returned). `more`: the program's own
-    words, in ascending offsets below `dest`."""
-    if host + scratch > _I32_MAX:
-        raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
-    var inputs = List[XprepRunInput](capacity=len(more) + 2)
-    inputs.append(XprepRunInput(0, words, 0, x, False, 0, False, 0, 0, 0))
-    for k in range(len(more)):  # small-loop(the program's own words: one or two records)
-        inputs.append(more[k])
-    if kept >= 0:
-        inputs.append(XprepRunInput(dest, words, 0, -kept - 2, False, 0, False, 0, 0, 0))
-    var device_scratch = scratch > 0 and (route.flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
-    var arena = HostZeroArena(max(host + (0 if device_scratch else scratch), 1))
-    var call = MemberCall(route)  # `_execute` reads `route.flags` and `route.second` only
-    var at = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=call)))
-    _execute(at, arena, host, scratch, 0, 0, program, inputs)
-    _ = call
-    return arena^
+def _own_floats(mut prog: EncProgram, offset: Int, var values: List[Float32]):
+    """The program's own float words at arena `offset`, which a fit's plan placed: the program keeps them past its run."""
+    prog.inputs.append(XprepInput(offset, len(values), Int(values.unsafe_ptr()), -1))
+    prog.consts_f.append(values^)
 
 
 def _programs_there(operation: Int, made: MemberNamed, address: Int, x: Int, kept: Int, to: Int, n: Int, d: Int) raises:
     """fit_transform of MaxAbsScaler, RobustScaler, Normalizer, Binarizer, PowerTransformer or QuantileTransformer over an
     X in slot `x` (its words at device `address`), the answer in slot `kept` or (-1) in the caller's memory at `to`: ONE
     program, the class's own fit stages (the builders its member calls, x_prep/prep_member.mojo) and its own apply stage
-    reading the fitted words where the fit left them. `made`: the class made by name, whose parameter words these are."""
+    reading the fitted words where the fit left them. `made`: the class made by name, whose parameter words these are.
+    Run as every other lent program is (x_prep/fn_prog_run.mojo `fn_prog_run_kept`), on the class's route."""
     ref w = made.record.words
     var route = made.plan.route
     var route_scratch = (route.flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
     var words = n * d
-    var program = List[Int32]()
-    var more = List[XprepRunInput]()
-    var held = List[Float32](length=3, fill=Float32(0))  # the program's own float words
-    var seeds = List[UInt32](length=2, fill=UInt32(0))
-    var host: Int
-    var scratch = 0
+    var prog = EncProgram(False)
+    prog.inputs.append(XprepInput(0, words, 0, 0))  # X, owner 0: read from its slot
+    prog.host = words
     var dest: Int
     var refuse = -1  # maxabs: the column maxima; Box-Cox: the column minima
     if operation == PREP_FN_NORMALIZE:
         if (lent_marks(sequence_ctx(), address, words) & (LENT_NAN | LENT_INFINITE)) != 0:
             raise Error(admitted_finite_wording(String("Normalizer"), "X"))
-        dest = words
-        host = 2 * words
-        prep_program_stage(program, OP_NORMALIZE, n, 0, n, d, Int(w[1]), dest)
+        dest = prog.alloc(words)
+        prep_program_stage(prog.program, OP_NORMALIZE, n, 0, n, d, Int(w[1]), dest)
     elif operation == PREP_FN_BINARIZE:
-        held[0] = Float32(w[1])
-        more.append(XprepRunInput(words, 1, Int(held.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
-        dest = words + 1
-        host = dest + words
-        prep_program_stage(program, OP_BINARIZE, words, 0, words, words, dest)
+        var threshold = prog.put_floats([w[1]])
+        dest = prog.alloc(words)
+        prep_program_stage(prog.program, OP_BINARIZE, words, 0, words, threshold, dest)
     elif operation == PREP_FN_MAXABS_SCALE:
         var plan = maxabs_fit_plan(n, d, w[2] != 0.0, True, route_scratch)
-        maxabs_fit_program(program, plan, len(w) > 3 and w[3] != 0.0)
-        host = plan.host
-        scratch = plan.scratch
+        maxabs_fit_program(prog.program, plan, len(w) > 3 and w[3] != 0.0)
+        prog.host = plan.host
+        prog.scratch_size = plan.scratch
         dest = plan.dest
         refuse = plan.ma
     elif operation == PREP_FN_ROBUST_SCALE:
         var plan = robust_fit_plan(n, d, w[8] != 0.0, w[6] != 0.0, True, route_scratch)
-        robust_fill_fractions(_F32P(unsafe_from_address=Int(held.unsafe_ptr())), w[3], w[4])
-        more.append(XprepRunInput(plan.fractions, 3, Int(held.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
-        robust_fit_program(program, plan, w[5] != 0.0, w[1] != 0.0, w[2] != 0.0)
-        host = plan.host
-        scratch = plan.scratch
+        var fractions = List[Float32](length=3, fill=Float32(0))
+        robust_fill_fractions(_F32P(unsafe_from_address=Int(fractions.unsafe_ptr())), w[3], w[4])
+        _own_floats(prog, plan.fractions, fractions^)
+        robust_fit_program(prog.program, plan, w[5] != 0.0, w[1] != 0.0, w[2] != 0.0)
+        prog.host = plan.host
+        prog.scratch_size = plan.scratch
         dest = plan.dest
     else:
         var layout = PrepLayout(words, w[7] != 0.0)
@@ -1654,36 +1634,37 @@ def _programs_there(operation: Int, made: MemberNamed, address: Int, x: Int, kep
                 var order = layout.work_words(rows)
                 xo = layout.work_words(rows * d)
                 var so = layout.alloc(2)
-                seeds[0] = UInt32(Int(w[4]))
-                seeds[1] = UInt32(Int(w[5]))
-                more.append(XprepRunInput(so, 2, Int(seeds.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
-                prep_program_stage(program, OP_PERM_ROWS, rows, so, n, order)
-                prep_program_stage(program, OP_RGATHER, rows * d, 0, d, order, xo)
+                var seeds: List[Int32] = [bitcast[DType.int32](UInt32(Int(w[4]))), bitcast[DType.int32](UInt32(Int(w[5])))]
+                prog.inputs.append(XprepInput(so, 2, Int(seeds.unsafe_ptr()), -1))
+                prog.consts_i.append(seeds^)  # (kept by the program past its run)
+                prep_program_stage(prog.program, OP_PERM_ROWS, rows, so, n, order)
+                prep_program_stage(prog.program, OP_RGATHER, rows * d, 0, d, order, xo)
             var nq = max(1, min(Int(w[2]), rows))
-            var placed = _quantile_program(program, layout, Int(w[6]), xo, rows, d, nq)
-            held[0] = Float32(nq - 1)
-            more.append(XprepRunInput(placed[1], 1, Int(held.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+            var placed = _quantile_program(prog.program, layout, Int(w[6]), xo, rows, d, nq)
+            _own_floats(prog, placed[1], [Float32(nq - 1)])
             dest = layout.alloc(words)
-            prep_program_stage(program, OP_QT_APPLY, words, 0, n, d, placed[2], nq, placed[0], 1 if w[1] != 0.0 else 0, dest)
+            prep_program_stage(prog.program, OP_QT_APPLY, words, 0, n, d, placed[2], nq, placed[0], 1 if w[1] != 0.0 else 0, dest)
         else:
             var method = Int(w[1])
             var standardize = w[2] != 0.0
-            var placed = _power_program(program, layout, Int(w[3]), Int(w[4]), w[5] != 0.0, w[6] != 0.0, n, d, method,
+            var placed = _power_program(prog.program, layout, Int(w[3]), Int(w[4]), w[5] != 0.0, w[6] != 0.0, n, d, method,
                                         standardize)
             var anchored = placed[6] and standardize
             dest = layout.alloc(words)
-            prep_program_stage(program, OP_PT_APPLY, words, 0, n, d, placed[1], method, placed[4] if standardize else -1,
+            prep_program_stage(prog.program, OP_PT_APPLY, words, 0, n, d, placed[1], method, placed[4] if standardize else -1,
                                placed[5] if standardize else -1, dest, placed[2] if anchored else -1,
                                placed[3] if anchored else -1)
             if method == 1:
                 refuse = placed[0] + 3 * d
-        host = layout.host
-        scratch = layout.scratch
-        _place_scratch(program, host)
-    var arena = _slot_run(route, program, host, scratch, words, dest, x, kept, more)
-    _ = len(held)  # read by the run through their addresses
-    _ = len(seeds)
-    var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
+        prog.host = layout.host
+        prog.scratch_size = layout.scratch
+        _place_scratch(prog.program, layout.host)
+    var stays = List[Int]()
+    if kept >= 0:
+        stays = [dest, words, kept]
+    var ran = fn_prog_run_kept(route, prog, [address], [x], stays)
+    _ = prog^  # its own words are read by the run through their addresses
+    var ap = _F32P(unsafe_from_address=ran.address())
     if operation == PREP_FN_MAXABS_SCALE:
         maxabs_fit_refuse(ap + refuse, d)
     elif refuse >= 0:
@@ -1691,8 +1672,8 @@ def _programs_there(operation: Int, made: MemberNamed, address: Int, x: Int, kep
             if ap[refuse + j] <= 0:
                 raise Error("ValueError: mojolearn: The Box-Cox transformation can only be applied to strictly positive data")
     if kept < 0:
-        _copy_f32(Int(arena.unsafe_ptr()) + 4 * dest, to, words)
-    _ = arena^  # read above
+        _copy_f32(ran.address() + 4 * dest, to, words)
+    _ = ran^  # read above
 
 
 # ---------------------------------------------------------------- 16 label_binarize, 17 add_dummy_feature (lane w520-s5a)
