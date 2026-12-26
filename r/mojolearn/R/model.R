@@ -832,15 +832,13 @@ print.mojolearn_session_estimator <- function(x, ...) {
 
 # A data frame given to an estimator of a session, with its columns' names: one of numbers as the matrix it is, any other
 # column by column, one of texts or a factor as the list of its cells (NA: none). Layout only: the core keeps the names and
-# reads the columns. Any other value as it is.
+# reads the columns. Any other value as it is; so is a frame with a column of another kind (a date), which goes as a call
+# without a session gives it.
 .ml_session_frame <- function(a) {
   if (!is.data.frame(a) || length(a) == 0L) return(a)
   plain <- vapply(a, function(v) is.numeric(v) || is.logical(v), logical(1))
   texts <- vapply(a, function(v) is.character(v) || is.factor(v), logical(1))
-  if (!all(plain | texts)) {
-    stop(sprintf("TypeError: column '%s' of the data frame holds neither numbers nor texts",
-                 names(a)[which(!(plain | texts))[1L]]), call. = FALSE)
-  }
+  if (!all(plain | texts)) return(a)
   given <- if (all(plain)) list(as.list(names(a)), a) else list(Map(function(v, number) {
     if (number) as.array(v) else lapply(as.character(v), function(cell) if (is.na(cell)) NULL else cell)
   }, a, plain))

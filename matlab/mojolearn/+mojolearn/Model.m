@@ -1591,7 +1591,7 @@ classdef Model < handle
                     continue;
                 end
                 if ~(iscellstr(c) || isa(c, 'string') || isa(c, 'categorical')) || size(c, 2) ~= 1
-                    error('mojolearn:TypeError', 'variable %s of the table holds neither numbers nor texts', names{k});
+                    return;  % (a date, a variable of several columns: the table as a call without a session gives it)
                 end
                 gone = ismissing(c);
                 cells = cellstr(c);

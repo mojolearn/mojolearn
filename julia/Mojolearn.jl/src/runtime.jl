@@ -910,7 +910,8 @@ function _in_session(session, path::String, args, kwargs, model)
     block = Any[]
     if model !== nothing
         args = map(_session_table, args)
-        kwargs = Dict{Symbol,Any}(k => _session_table(a) for (k, a) in pairs(kwargs))
+        # (by name only X and y: any other NamedTuple of vectors is the mapping it is)
+        kwargs = Dict{Symbol,Any}(k => (k === :X || k === :y ? _session_table(a) : a) for (k, a) in pairs(kwargs))
     end
     positional = Any[_session_given(a, block) for a in args]
     model === nothing || pushfirst!(positional, getfield(model, :state))

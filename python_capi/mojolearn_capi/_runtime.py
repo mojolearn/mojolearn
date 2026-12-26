@@ -3550,14 +3550,19 @@ _ARROW_NUMBERS = ("int", "uint", "float", "double", "halffloat", "bool")
 def _frame_given(x):
     """A data frame (pandas, Polars, a pyarrow table) given to an estimator of a session, with its columns' names: a frame of
     numbers as the matrix it is, any other column by column, one that holds no numbers as the list of its cells. Layout only:
-    the core keeps the names and reads the columns. Any other value as it is; so is a frame whose names are not text."""
+    the core keeps the names and reads the columns. A pandas frame whose names are not all text has no names, as for a call
+    without a session (scikit-learn's feature_names_in_ is then absent). Any other value as it is."""
     library = _library_of(type(x))
-    if library == "pandas":
+    if library == "pandas" and hasattr(x, "iloc") and getattr(x, "ndim", 0) == 2:
         names = _column_names(x)
-        if names is None:
+        # (a category's and an Arrow-backed column's kind is its values'; a date, "M" or "m", as a call without names)
+        kinds = [getattr(getattr(getattr(d, "categories", None), "dtype", d), "kind", "O") for d in x.dtypes]
+        plain = [kind in "biuf" for kind in kinds]
+        if not plain or (names is None and all(plain)) or "M" in kinds or "m" in kinds:
             return x
-        plain = [_pandas_numeric(d) for d in x.dtypes]
-        columns = [x.iloc[:, j] for j in range(len(names))] if not all(plain) else None
+        columns = [x.iloc[:, j] for j in range(len(plain))] if not all(plain) else None
+        if columns:
+            columns = [c.to_numpy() if number else c for c, number in zip(columns, plain)]
         cells = lambda c: [None if _TYPE_QUALNAME(type(v)) == "NAType" else v for v in c.tolist()]  # noqa: E731
     elif library == "polars" and hasattr(x, "get_columns"):
         names, columns = list(x.columns), x.get_columns()
@@ -3569,13 +3574,11 @@ def _frame_given(x):
         cells = lambda c: c.to_pylist()  # noqa: E731
     else:
         return x
-    if not names:
+    if not plain:
         return x
     if all(plain):
         return {"@table": names, "@array": x}
-    if len(set(names)) != len(names):
-        raise ValueError("a data frame with a column that holds no numbers has two columns of one name: %r" % (names,))
-    return {"@table": {name: c if number else cells(c) for name, c, number in zip(names, columns, plain)}}
+    return {"@table": names, "@columns": [c if number else cells(c) for c, number in zip(columns, plain)]}
 
 
 def _in_session(session, path, args, kwargs, model=None):
