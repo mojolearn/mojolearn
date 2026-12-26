@@ -131,7 +131,7 @@ def _run_host(p: SigProgram) raises:
                 var line = e // n
                 fir_point(x, y, b, nc, zi, has_zi, line, e - line * n, n, inner)
 
-        host_parallelize(fir_task, _chunks(total, SIG_HOST_CHUNK))
+        host_parallelize(fir_task, _chunks(total, SIG_HOST_CHUNK), 2 * total * nc)
         if has_zf and nc > 1:
             var zt = lines * (nc - 1)
 
@@ -141,7 +141,7 @@ def _run_host(p: SigProgram) raises:
                     var line = e // (nc - 1)
                     fir_zf_point(x, zf, b, nc, zi, has_zi, line, e - line * (nc - 1), n, inner)
 
-            host_parallelize(zf_task, _chunks(zt, SIG_HOST_CHUNK))
+            host_parallelize(zf_task, _chunks(zt, SIG_HOST_CHUNK), 2 * zt * nc)
     elif p.op == SIG_OP_UPFIRDN:
         var total = lines * n_out
         var up = p.p0
@@ -156,7 +156,7 @@ def _run_host(p: SigProgram) raises:
                 var line = e // n_out
                 upfirdn_point(x, y, b, nc, up, down, r, pre, line, e - line * n_out, n, n_out, inner)
 
-        host_parallelize(up_task, _chunks(total, SIG_HOST_CHUNK))
+        host_parallelize(up_task, _chunks(total, SIG_HOST_CHUNK), 2 * total * (nc // max(up, 1) + 8))
     elif p.op == SIG_OP_WELCH or p.op == SIG_OP_STFT or p.op == SIG_OP_CSD:
         _segments_host(p)
     elif p.op == SIG_OP_ISTFT:
@@ -197,7 +197,7 @@ def _run_host(p: SigProgram) raises:
                 for line in range(c * SIG_LINE_CHUNK, hi):  # the task's lines
                     gust_line(x, y, b, a, nc, pt, wt, m, wk, st, line, n, inner)
 
-            host_parallelize(gust_task, line_tasks)
+            host_parallelize(gust_task, line_tasks, 32 * lines * n * max(nc, 1))
             _ = len(p_words)  # read by the tasks above
             _ = len(w_words)
             _ = len(state)
@@ -218,7 +218,7 @@ def _run_host(p: SigProgram) raises:
                 else:
                     sosfiltfilt_line(x, y, b, nc, zic, wk, st, line, n, inner, edge, padtype)
 
-        host_parallelize(line_task, line_tasks)
+        host_parallelize(line_task, line_tasks, 32 * lines * n * max(nc, 1))
         _ = len(state)  # read by the tasks above
         _ = len(work)
         if every > 1:
@@ -229,7 +229,7 @@ def _run_host(p: SigProgram) raises:
                 for e in range(c * SIG_HOST_CHUNK, min(total, (c + 1) * SIG_HOST_CHUNK)):  # the task's output words
                     every_point(y, kept, e, n, n_out, inner, every)
 
-            host_parallelize(keep_task, _chunks(total, SIG_HOST_CHUNK))
+            host_parallelize(keep_task, _chunks(total, SIG_HOST_CHUNK), 4 * total)
     _ = len(whole)
     _ = len(spare)
 
@@ -326,7 +326,7 @@ def _segments_host(p: SigProgram) raises:
                 welch_seg_point(x, sgp, win, stp, line, r - line * nseg, u, e - u * nperseg, nx, ix, nperseg, step,
                                 detrend, centre, edge, padtype)
 
-    host_parallelize(seg_task, _chunks(words, SIG_HOST_CHUNK))
+    host_parallelize(seg_task, _chunks(words, SIG_HOST_CHUNK), 16 * words)
     var dims = List[Int]()
     dims.append(rows)
     dims.append(nperseg)
@@ -344,7 +344,7 @@ def _segments_host(p: SigProgram) raises:
                 var k = rest // nseg
                 stft_out_point(spp, y, line, k, rest - k * nseg, nseg, keep, inner, nfft, onesided, scale, mode)
 
-        host_parallelize(stft_task, _chunks(total, SIG_HOST_CHUNK))
+        host_parallelize(stft_task, _chunks(total, SIG_HOST_CHUNK), 16 * total)
     elif p.w19 == SIG_AVG_MEDIAN:
         # lane w678: average='median', one task unit per bin. Audit w678a: the bins' values are written in place over
         # the segment spectra (signal/sig_body.mojo "ONE COPY"); only csd of broadcast shapes makes a workspace
@@ -367,7 +367,7 @@ def _segments_host(p: SigProgram) raises:
                     var line = e // keep
                     welch_median_point(spp, y, line, e - line * keep, nseg, keep, inner, nfft, onesided, scale, bias)
 
-            host_parallelize(median_task, _chunks(total, SIG_LINE_CHUNK))
+            host_parallelize(median_task, _chunks(total, SIG_LINE_CHUNK), 64 * total * nseg)
     elif shapes:
         # lane w678: csd (mean) of x and y of different shapes: each output line's x and y lines by the broadcast
         var total = lines * keep
@@ -382,7 +382,7 @@ def _segments_host(p: SigProgram) raises:
                 csd_point(spp, y, line, csd_src_line(g, line, 0), csd_src_line(g, line, 1), e - line * keep, nseg,
                           units, keep, inner, nfft, onesided, scale)
 
-        host_parallelize(bc_task, _chunks(total, SIG_HOST_CHUNK))
+        host_parallelize(bc_task, _chunks(total, SIG_HOST_CHUNK), 16 * total * nseg)
     else:
         var total = lines * keep
 
@@ -397,7 +397,7 @@ def _segments_host(p: SigProgram) raises:
                 else:
                     welch_power_point(spp, y, line, e - line * keep, nseg, keep, inner, nfft, onesided, scale)
 
-        host_parallelize(power_task, _chunks(total, SIG_HOST_CHUNK))
+        host_parallelize(power_task, _chunks(total, SIG_HOST_CHUNK), 16 * total * nseg)
     _ = len(stats)  # read by the tasks above
     _ = len(segs)
     _ = len(spec)
@@ -421,7 +421,7 @@ def _stat_host[PAD: Bool](x: SigPtr, x2: SigPtr, stp: SigPtr, rows: Int, units: 
             else:
                 welch_stat_point[PAD](x, stp, line, r - line * nseg, u, nx, ix, nperseg, step, detrend, centre, sxx)
 
-    host_parallelize(stat_task, _chunks(rows, SIG_LINE_CHUNK))
+    host_parallelize(stat_task, _chunks(rows, SIG_LINE_CHUNK), 4 * rows * nperseg)
 
 
 def _csd_median_host[BC: Bool](spp: SigPtr, y: SigPtr, wk: SigPtr, geo: Int, total: Int, nseg: Int, units: Int,
@@ -443,7 +443,7 @@ def _csd_median_host[BC: Bool](spp: SigPtr, y: SigPtr, wk: SigPtr, geo: Int, tot
             csd_median_point[BC](spp, y, wk, line, xl, yl, e - line * keep, nseg, units, keep, inner, nfft, onesided,
                                  scale, bias)
 
-    host_parallelize(task, _chunks(total, SIG_LINE_CHUNK))
+    host_parallelize(task, _chunks(total, SIG_LINE_CHUNK), 64 * total * nseg)
 
 
 def _istft_host(p: SigProgram) raises:
@@ -498,7 +498,7 @@ def _istft_host(p: SigProgram) raises:
                 else:
                     istft_point[2, 1](xp, y, fac, norm, line, e - line * n_out, nseg, nperseg, step, nfft, crop, n_out)
 
-        host_parallelize(ola2_task, _chunks(words, SIG_HOST_CHUNK))
+        host_parallelize(ola2_task, _chunks(words, SIG_HOST_CHUNK), 8 * words * (nperseg // max(step, 1) + 1))
         _ = len(xsub)
         _ = len(tables)
         return
@@ -510,7 +510,7 @@ def _istft_host(p: SigProgram) raises:
             var line = e // n_out
             istft_point(xp, y, fac, norm, line, e - line * n_out, nseg, nperseg, step, nfft, crop, n_out)
 
-    host_parallelize(ola_task, _chunks(total, SIG_HOST_CHUNK))
+    host_parallelize(ola_task, _chunks(total, SIG_HOST_CHUNK), 16 * total * (nperseg // max(step, 1) + 1))
     _ = len(xsub)
     _ = len(tables)
 
@@ -545,7 +545,7 @@ def _wavelet_host(p: SigProgram) raises:
             for line in range(c * SIG_LINE_CHUNK, hi):  # the task's lines
                 cusum_line(x, y, second, line, n, inner, negsq, k)
 
-        host_parallelize(cusum_task, _chunks(lines, SIG_LINE_CHUNK))
+        host_parallelize(cusum_task, _chunks(lines, SIG_LINE_CHUNK), 8 * lines * n)
         return
     var total = lines * n_out
     if (op == SIG_OP_DWT or op == SIG_OP_IDWT) and wave_more(mode):  # once per program (lane w768a)
@@ -561,7 +561,7 @@ def _wavelet_host(p: SigProgram) raises:
                 else:
                     idwt_point_periodic(x, second, b, a, nc, line, o, na, n, n_out, inner, y)
 
-        host_parallelize(more_task, _chunks(total, SIG_HOST_CHUNK))
+        host_parallelize(more_task, _chunks(total, SIG_HOST_CHUNK), 4 * total * nc)
         return
 
     def task(c: Int) {imm op, imm x, imm y, imm b, imm a, imm second, imm nc, imm n, imm n_out, imm inner, imm mode,
@@ -577,7 +577,7 @@ def _wavelet_host(p: SigProgram) raises:
             else:
                 cwt_point(x, y, b, nc, mode, negsq, line, o, n, inner)
 
-    host_parallelize(task, _chunks(total, SIG_HOST_CHUNK))
+    host_parallelize(task, _chunks(total, SIG_HOST_CHUNK), 4 * total * nc)
 
 
 # ---------------------------------------------------------------- lane w530-t15: detrend, convolve, integrate
@@ -625,7 +625,7 @@ def _detrend_host(p: SigProgram) raises:
             detrend_run_point(x, pp, starts, runs, cs, pieces, total_runs, linear, line, u - line * total_runs, n,
                               inner)
 
-    host_parallelize(run_task, _chunks(units, SIG_LINE_CHUNK))
+    host_parallelize(run_task, _chunks(units, SIG_LINE_CHUNK), 8 * lines * n)
     var trends = lines * pieces
 
     def meet_task(c: Int) {imm pp, imm sp, imm starts, imm runs, imm cs, imm pieces, imm total_runs, imm linear,
@@ -634,7 +634,7 @@ def _detrend_host(p: SigProgram) raises:
             var line = u // pieces
             detrend_meet_point(pp, sp, starts, runs, cs, pieces, total_runs, linear, line, u - line * pieces)
 
-    host_parallelize(meet_task, _chunks(trends, SIG_HOST_CHUNK))
+    host_parallelize(meet_task, _chunks(trends, SIG_HOST_CHUNK), 64 * trends)
     var total = lines * n
 
     def point_task(c: Int) {imm x, imm y, imm sp, imm starts, imm cs, imm pieces, imm linear, imm n, imm inner,
@@ -643,9 +643,19 @@ def _detrend_host(p: SigProgram) raises:
             var line = e // n
             detrend_point(x, y, sp, starts, cs, pieces, linear, line, e - line * n, n, inner)
 
-    host_parallelize(point_task, _chunks(total, SIG_HOST_CHUNK))
+    host_parallelize(point_task, _chunks(total, SIG_HOST_CHUNK), 16 * total)
     _ = len(part)  # read by the tasks above
     _ = len(stats)
+
+
+def _conv_work(g: SigLPtr, total: Int) -> Int:
+    """The scalar operations of a direct convolution's `total` output words (signal/sig_body.mojo `conv_point_t`'s geometry
+    words): each a chain over the kernel, its two places formed axis by axis. Once a call."""
+    var rank = Int(g.unsafe_load(0))
+    var terms = 1
+    for d in range(rank):  # small-loop(the axes, at most 8)
+        terms *= Int(g.unsafe_load(1 + rank + d))
+    return total * (16 + 4 * max(rank, 1) * terms)
 
 
 def _conv_host(p: SigProgram) raises:
@@ -671,14 +681,14 @@ def _conv_host(p: SigProgram) raises:
             for o in range(c * SIG_HOST_CHUNK, min(total, (c + 1) * SIG_HOST_CHUNK)):  # the task's output words
                 conv_int_store(yb, kind, o, conv_point_t[DType.int64](ai, ki, g, flip, o))
 
-        host_parallelize(itask, _chunks(total, SIG_HOST_CHUNK))
+        host_parallelize(itask, _chunks(total, SIG_HOST_CHUNK), _conv_work(g, total))
         return
 
     def task(c: Int) {imm a, imm k, imm y, imm g, imm flip, imm total}:
         for o in range(c * SIG_HOST_CHUNK, min(total, (c + 1) * SIG_HOST_CHUNK)):  # the task's output words
             y.unsafe_store(o, conv_point(a, k, g, flip, o))
 
-    host_parallelize(task, _chunks(total, SIG_HOST_CHUNK))
+    host_parallelize(task, _chunks(total, SIG_HOST_CHUNK), _conv_work(g, total))
 
 
 def _geo_dims(g: SigLPtr, block: Int) -> List[Int]:
@@ -744,7 +754,7 @@ def _fftconv_host(p: SigProgram) raises:
             for j in range(c * SIG_HOST_CHUNK, min(m, (c + 1) * SIG_HOST_CHUNK)):  # the task's words
                 dst.unsafe_store(j, src.unsafe_load(m - 1 - j))
 
-        host_parallelize(rev_task, _chunks(m, SIG_HOST_CHUNK))
+        host_parallelize(rev_task, _chunks(m, SIG_HOST_CHUNK), 2 * m)
         k_addr = Int(rev.unsafe_ptr())
     var sa = _rfftn_host(_ptr(p.x), s1^, f)
     var sb = _rfftn_host(_ptr(k_addr), s2^, f)
@@ -756,7 +766,7 @@ def _fftconv_host(p: SigProgram) raises:
         for i in range(c * SIG_HOST_CHUNK, min(words, (c + 1) * SIG_HOST_CHUNK)):  # the task's spectrum words
             fftconv_mul_point(spa, spb, spa, i)
 
-    host_parallelize(mul_task, _chunks(words, SIG_HOST_CHUNK))
+    host_parallelize(mul_task, _chunks(words, SIG_HOST_CHUNK), 16 * words)
     # the inverse: the complex passes along the axes before the last, first to last, then the complex-to-real pass
     # along the last axis times 1 / prod(f)
     var dims = f.copy()
@@ -780,7 +790,7 @@ def _fftconv_host(p: SigProgram) raises:
         for o in range(c * SIG_HOST_CHUNK, min(total, (c + 1) * SIG_HOST_CHUNK)):  # the task's output words
             fftconv_crop_point(fp, y, g, o)
 
-    host_parallelize(crop_task, _chunks(total, SIG_HOST_CHUNK))
+    host_parallelize(crop_task, _chunks(total, SIG_HOST_CHUNK), 4 * total)
     _ = len(rev)  # read by the reversed spectrum above
     _ = len(sb)
     _ = len(cur)
@@ -826,7 +836,7 @@ def _integrate_rule[kind: Int](p: SigProgram) raises:
             var line = u // runs
             integ_run_point(kind, y, x, has_x, dx, g, rp, line, u - line * runs, runs, n, inner)
 
-    host_parallelize(run_task, _chunks(units, SIG_LINE_CHUNK))
+    host_parallelize(run_task, _chunks(units, SIG_LINE_CHUNK), 8 * lines * n)
     if not cumulative:
 
         def final_task(c: Int) {imm y, imm x, imm has_x, imm dx, imm g, imm rp, imm dst, imm runs, imm n,
@@ -834,7 +844,7 @@ def _integrate_rule[kind: Int](p: SigProgram) raises:
             for line in range(c * SIG_LINE_CHUNK, min(lines, (c + 1) * SIG_LINE_CHUNK)):  # the task's lines
                 integ_final_point(kind, y, x, has_x, dx, g, rp, dst, line, runs, n, inner)
 
-        host_parallelize(final_task, _chunks(lines, SIG_LINE_CHUNK))
+        host_parallelize(final_task, _chunks(lines, SIG_LINE_CHUNK), 32 * lines * runs)
     else:
         var pre = List[UInt64](length=INTEG_REC * lines * runs, fill=UInt64(0))
         var pr = _uptr(Int(pre.unsafe_ptr()))
@@ -843,7 +853,7 @@ def _integrate_rule[kind: Int](p: SigProgram) raises:
             for line in range(c * SIG_LINE_CHUNK, min(lines, (c + 1) * SIG_LINE_CHUNK)):  # the task's lines
                 integ_prefix_point(rp, pr, line, runs)
 
-        host_parallelize(prefix_task, _chunks(lines, SIG_LINE_CHUNK))
+        host_parallelize(prefix_task, _chunks(lines, SIG_LINE_CHUNK), 8 * lines * runs)
 
         def cum_task(c: Int) {imm y, imm x, imm has_x, imm dx, imm g, imm pr, imm dst, imm runs, imm n, imm inner,
                               imm units, imm initial}:
@@ -852,7 +862,7 @@ def _integrate_rule[kind: Int](p: SigProgram) raises:
                 integ_cumulative_point(kind, y, x, has_x, dx, g, pr, dst, line, u - line * runs, runs, n, inner,
                                        initial)
 
-        host_parallelize(cum_task, _chunks(units, SIG_LINE_CHUNK))
+        host_parallelize(cum_task, _chunks(units, SIG_LINE_CHUNK), 16 * lines * n)
         _ = len(pre)  # read by the tasks above
     _ = len(rec)
     _ = len(spare)

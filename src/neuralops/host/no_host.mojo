@@ -48,7 +48,7 @@ def _zero(dst: NoPtr, n: Int):
         for i in range(c * NO_HOST_CHUNK, hi):  # the task's words
             dst[i] = Float32(0)
 
-    host_parallelize(task, no_chunks(n))
+    host_parallelize(task, no_chunks(n), n)
 
 
 def _fft_pass(kind: Int, axis: Int, length: Int) -> FftPass:
@@ -144,7 +144,7 @@ def no_run_host(p: NoProgram) raises:
             for i in range(c * NO_HOST_CHUNK, hi):  # the task's elements
                 no_step_point(op, i, f0, f1, f2, f3, f4, q0, q1, q2, q3, n0, n1, n2, n3, n4, n5, n6, n7, c0, c1)
 
-        host_parallelize(task, no_chunks(count))
+        host_parallelize(task, no_chunks(count), 256 * count)
     comptime if NO_HOST_SABOTAGE:
         for b in range(nf):  # driver-loop: the first output
             if p.f_kind[b] == NO_BUF_OUTPUT:

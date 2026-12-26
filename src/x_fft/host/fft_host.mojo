@@ -55,7 +55,7 @@ def _host_shift(p: FftProgram) raises:
         for at in range(c * FFT_HOST_CHUNK, hi):  # the task's output words
             dst.unsafe_store(at, src.unsafe_load(fft_shift_source(dp, sp, rank, at)))
 
-    host_parallelize(task, fft_chunks(total))
+    host_parallelize(task, fft_chunks(total), 32 * total)
     _ = len(dims)  # read by every task above
     _ = len(shifts)
 
@@ -72,7 +72,7 @@ def _host_freq(p: FftProgram) raises:
         for i in range(c * FFT_HOST_CHUNK, hi):  # the task's frequencies
             fft_freq_point(dst, i, n, positive, val)
 
-    host_parallelize(task, fft_chunks(count))
+    host_parallelize(task, fft_chunks(count), 8 * count)
 
 
 def fft_pass_count(dims: List[Int], p: FftPass) -> Int:
@@ -241,7 +241,7 @@ def fft_host_pass(src: FftPtr, src_real: Bool, dims: List[Int], ps: FftPass, con
                 var line = e // line_len
                 fft_real_gather_point(src, src_len, inner, lap, chp, line, e - line * line_len, size, line_len, blue)
 
-        host_parallelize(rgather, fft_chunks(gather_total))
+        host_parallelize(rgather, fft_chunks(gather_total), 32 * gather_total)
     elif packed:
         def hgather(c: Int) {imm src, imm src_real, imm src_len, imm inner, imm lap, imm chp, imm rtp, imm size,
                              imm line_len, imm conj_pre, imm blue, imm gather_total}:
@@ -251,7 +251,7 @@ def fft_host_pass(src: FftPtr, src_real: Bool, dims: List[Int], ps: FftPass, con
                 fft_herm_gather_point(src, src_real, src_len, inner, lap, chp, rtp, line, e - line * line_len, size,
                                       line_len, conj_pre, blue)
 
-        host_parallelize(hgather, fft_chunks(gather_total))
+        host_parallelize(hgather, fft_chunks(gather_total), 32 * gather_total)
     else:
         def gather(c: Int) {imm src, imm src_real, imm src_len, imm inner, imm lap, imm chp, imm n, imm line_len,
                             imm herm, imm conj_pre, imm blue, imm gather_total}:
@@ -261,7 +261,7 @@ def fft_host_pass(src: FftPtr, src_real: Bool, dims: List[Int], ps: FftPass, con
                 fft_gather_point(src, src_real, src_len, inner, lap, chp, line, e - line * line_len, n, line_len,
                                  herm, conj_pre, blue)
 
-        host_parallelize(gather, fft_chunks(gather_total))
+        host_parallelize(gather, fft_chunks(gather_total), 32 * gather_total)
     var result = lap
     var spare = lbp
     var spectrum_table = FftTable(List[Float32](length=2, fill=Float32(0)))
@@ -279,7 +279,7 @@ def fft_host_pass(src: FftPtr, src_real: Bool, dims: List[Int], ps: FftPass, con
                 var line = e // line_len
                 fft_pointwise_point(result, spec_ptr, line, e - line * line_len, line_len)
 
-        host_parallelize(point, fft_chunks(gather_total))
+        host_parallelize(point, fft_chunks(gather_total), 32 * gather_total)
         if _host_stages(result, spare, twp, g.batch, line_len, radices, True):
             result = spare
     else:
@@ -302,7 +302,7 @@ def fft_host_pass(src: FftPtr, src_real: Bool, dims: List[Int], ps: FftPass, con
                 fft_real_scatter_point(result, dst, chp, rtp, line, e - line * keep, size, line_len, keep, inner,
                                        blue, inv_m, scale, scaled, conj_out)
 
-        host_parallelize(rscatter, fft_chunks(scatter_total))
+        host_parallelize(rscatter, fft_chunks(scatter_total), 32 * scatter_total)
     elif packed:
         def hscatter(c: Int) {imm result, imm dst, imm chp, imm line_len, imm keep, imm inner, imm blue, imm inv_m,
                               imm scale, imm scaled, imm scatter_total}:
@@ -312,7 +312,7 @@ def fft_host_pass(src: FftPtr, src_real: Bool, dims: List[Int], ps: FftPass, con
                 fft_herm_scatter_point(result, dst, chp, line, e - line * keep, line_len, keep, inner, blue, inv_m,
                                        scale, scaled)
 
-        host_parallelize(hscatter, fft_chunks(scatter_total))
+        host_parallelize(hscatter, fft_chunks(scatter_total), 32 * scatter_total)
     else:
         def scatter(c: Int) {imm result, imm dst, imm chp, imm line_len, imm keep, imm inner, imm blue, imm inv_m,
                              imm scale, imm scaled, imm conj_post, imm dst_real, imm scatter_total}:
@@ -322,7 +322,7 @@ def fft_host_pass(src: FftPtr, src_real: Bool, dims: List[Int], ps: FftPass, con
                 fft_scatter_point(result, dst, chp, line, e - line * keep, line_len, keep, inner, blue, inv_m,
                                   scale, scaled, conj_post, dst_real)
 
-        host_parallelize(scatter, fft_chunks(scatter_total))
+        host_parallelize(scatter, fft_chunks(scatter_total), 32 * scatter_total)
     # every work buffer and table of this pass was read by the tasks above
     _ = len(la)
     _ = len(lb)
@@ -416,7 +416,7 @@ def sht_run_host(p: FftProgram) raises:
                     var l = r // mmax
                     vsht_forward_point(fp, table, dst, bw // 2, bw % 2, l, r - l * mmax, nlat, fm, lmax, mmax)
 
-            host_parallelize(vforward, fft_chunks(vtotal))
+            host_parallelize(vforward, fft_chunks(vtotal), 8 * vtotal * nlat)
             _ = len(f)  # read by every task above
             return
         var total = batch * lmax * mmax
@@ -429,7 +429,7 @@ def sht_run_host(p: FftProgram) raises:
                 var l = r // mmax
                 sht_forward_point(fp, table, dst, b, l, r - l * mmax, nlat, fm, lmax, mmax)
 
-        host_parallelize(forward, fft_chunks(total))
+        host_parallelize(forward, fft_chunks(total), 4 * total * nlat)
         _ = len(f)  # read by every task above
         return
     var g = List[Float32](unsafe_uninit_length=2 * fields * nlat * mmax)
@@ -445,7 +445,7 @@ def sht_run_host(p: FftProgram) raises:
                 var k = r // mmax
                 vsht_inverse_point(src, table, gp, bw // 2, bw % 2, k, r - k * mmax, nlat, lmax, mmax)
 
-        host_parallelize(vinverse, fft_chunks(vtotal))
+        host_parallelize(vinverse, fft_chunks(vtotal), 8 * vtotal * lmax)
     else:
         var total = batch * nlat * mmax
 
@@ -457,7 +457,7 @@ def sht_run_host(p: FftProgram) raises:
                 var k = r // mmax
                 sht_inverse_point(src, table, gp, b, k, r - k * mmax, nlat, lmax, mmax)
 
-        host_parallelize(inverse, fft_chunks(total))
+        host_parallelize(inverse, fft_chunks(total), 4 * total * lmax)
     var dims: List[Int] = [fields * nlat, mmax]
     fft_host_pass(gp, False, dims, FftPass(1, nlon, nlon, True, True, p.sht_scale, scaled), False, False, True, dst)
     _ = len(g)  # read by the pass above

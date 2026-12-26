@@ -53,7 +53,7 @@ def design_window_host(code: Int, p0: UInt64, p1: UInt64, count: Int, center_non
         for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, length)):  # the task's points
             dst[i] = win_value_unit(i, code, p0, p1, count, center_none, length, sym)
 
-    host_parallelize(task, _tasks(length))
+    host_parallelize(task, _tasks(length), 512 * length)
 
 
 def design_firwin_host(numtaps: Int, edges: DW, ne: Int, code: Int, p0: UInt64, p1: UInt64, count: Int,
@@ -72,7 +72,7 @@ def design_firwin_host(numtaps: Int, edges: DW, ne: Int, code: Int, p0: UInt64, 
         for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, numtaps)):  # the task's taps
             dst[i] = fir_tap_unit(i, numtaps, edges, ne, unit_code, p0, p1, count, center_none, sym)
 
-    host_parallelize(taps, _tasks(numtaps))
+    host_parallelize(taps, _tasks(numtaps), 512 * numtaps * ne)
     if whole:
         var win = List[UInt64](length=max(numtaps, 1) if dpss_win else 0, fill=0)
         var wp = edges + ne
@@ -84,7 +84,7 @@ def design_firwin_host(numtaps: Int, edges: DW, ne: Int, code: Int, p0: UInt64, 
             for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, numtaps)):  # the task's taps
                 dst[i] = dmul(dst[i], wp[i])
 
-        host_parallelize(times, _tasks(numtaps))
+        host_parallelize(times, _tasks(numtaps), 16 * numtaps)
         _ = len(win)
     if not scale:
         return
@@ -96,14 +96,14 @@ def design_firwin_host(numtaps: Int, edges: DW, ne: Int, code: Int, p0: UInt64, 
         for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, numtaps)):  # the task's taps
             gp[i] = fir_gain_unit(i, numtaps, dst, sf)
 
-    host_parallelize(gains, _tasks(numtaps))
+    host_parallelize(gains, _tasks(numtaps), 256 * numtaps)
     var s = fir_gain_sum(gp, numtaps)
 
     def divide(c: Int) {imm numtaps, imm dst, imm s}:
         for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, numtaps)):  # the task's taps
             dst[i] = ddiv(dst[i], s)
 
-    host_parallelize(divide, _tasks(numtaps))
+    host_parallelize(divide, _tasks(numtaps), 32 * numtaps)
     _ = len(g)
 
 
@@ -131,7 +131,7 @@ def design_szi_host(sos: DW, nsec: Int, dst: DW) -> Int:
         for s in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, nsec)):  # the task's sections
             szi_section_unit(s, sos, dst, ratio, status)
 
-    host_parallelize(sections, _tasks(nsec))
+    host_parallelize(sections, _tasks(nsec), 1024 * nsec)
     var st = szi_scales(nsec, ratio, status, scale)
     if st == DS_OK:
 
@@ -139,7 +139,7 @@ def design_szi_host(sos: DW, nsec: Int, dst: DW) -> Int:
             for s in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, nsec)):  # the task's sections
                 szi_scale_unit(s, scale, dst)
 
-        host_parallelize(scales, _tasks(nsec))
+        host_parallelize(scales, _tasks(nsec), 64 * nsec)
     _ = len(ws)
     return st
 
@@ -178,7 +178,7 @@ def design_run_host(p: SigProgram) raises:
             for u in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, rows + 1)):  # the task's polynomials
                 zpk2tf_unit(u, inp, rows, nz, np, nk, dst, wp)
 
-        host_parallelize(tf_task, _tasks(rows + 1))
+        host_parallelize(tf_task, _tasks(rows + 1), 32 * (rows + 1) * (nz * nz + np * np + 1))
         _ = len(ws)
     elif p.nc == DS_ZPK2SOS:
         # lane w530-t15: one unit (serial by nature: each pairing reads the roots the last one left)
@@ -192,6 +192,6 @@ def design_run_host(p: SigProgram) raises:
         def ba_task(c: Int) {imm inp, imm nsec, imm dst}:
             sos2tf_unit(c, inp, nsec, dst)
 
-        host_parallelize(ba_task, 2)
+        host_parallelize(ba_task, 2, 64 * nsec * nsec)
     else:
         status[0] = Int64(design_szi_host(inp, p.p0, dst))

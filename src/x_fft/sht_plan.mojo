@@ -82,7 +82,7 @@ def sht_nodes(nlat: Int, grid: Int, mut x: List[Float64], mut w: List[Float64]) 
             wp.unsafe_store(k, wk)
             wp.unsafe_store(nlat - 1 - k, wk)
 
-        host_parallelize(gauss, half)  # the nodes of one hemisphere, one task each
+        host_parallelize(gauss, half, 64 * half * nlat)  # the nodes of one hemisphere, one task each
         _ = len(x)  # written by every task above
         _ = len(w)
         return
@@ -105,7 +105,7 @@ def sht_nodes(nlat: Int, grid: Int, mut x: List[Float64], mut w: List[Float64]) 
             wp.unsafe_store(k, wk)
             wp.unsafe_store(nlat - 1 - k, wk)
 
-        host_parallelize(lobatto, half)  # the nodes of one hemisphere, one task each
+        host_parallelize(lobatto, half, 64 * half * nlat)  # the nodes of one hemisphere, one task each
         _ = len(x)  # written by every task above
         _ = len(w)
         return
@@ -125,7 +125,7 @@ def sht_nodes(nlat: Int, grid: Int, mut x: List[Float64], mut w: List[Float64]) 
         var ck = Float64(1) if (k == 0 or k == nn) else Float64(2)
         wp.unsafe_store(k, _m(ck / Float64(nn), Float64(1) - acc))
 
-    host_parallelize(equi, nlat)  # the nodes, one task each
+    host_parallelize(equi, nlat, 64 * nlat * nlat)  # the nodes, one task each
     _ = len(x)  # written by every task above
     _ = len(w)
 
@@ -156,7 +156,7 @@ def sht_table(nlat: Int, lmax: Int, mmax: Int, grid: Int, norm: Int, csphase: Bo
                     out = _m(out, wk)
                 tp.unsafe_store((m * lmax + l) * nlat + k, Float32(out))
 
-    host_parallelize(node, nlat)
+    host_parallelize(node, nlat, 16 * nlat * mmax * lmax)
     _ = len(x)  # read by every task above
     _ = len(w)
     return table^
@@ -262,7 +262,7 @@ def vsht_table(nlat: Int, lmax: Int, mmax: Int, grid: Int, norm: Int, csphase: B
                 tp.unsafe_store(at, Float32(d0))
                 tp.unsafe_store(plane + at, Float32(d1))
 
-    host_parallelize(node, nlat)
+    host_parallelize(node, nlat, 32 * nlat * mmax * lmax)
     _ = len(x)  # read by every task above
     _ = len(w)
     return table^

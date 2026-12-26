@@ -176,7 +176,7 @@ def mt_run_host(mut req: MtRequest) raises:
             var i = e // T
             tp[e] = sf64_to_f32(tw[kpp[i] * T + (e - i * T)])
 
-    host_parallelize(narrow, _chunks(words, MT_CHUNK))
+    host_parallelize(narrow, _chunks(words, MT_CHUNK), 8 * words)
     var x = _sp(req.x)
     var detrend = SIG_DETREND_CONSTANT if req.remove_dc else SIG_DETREND_NONE
     var centre = welch_centre(T)
@@ -189,7 +189,7 @@ def mt_run_host(mut req: MtRequest) raises:
             for s in range(c * MT_LINE_CHUNK, min((c + 1) * MT_LINE_CHUNK, S)):  # the task's signals
                 welch_stat_point(x, stp, s, 0, s, T, 1, T, T, detrend, centre, sxx)
 
-        host_parallelize(mean_task, _chunks(S, MT_LINE_CHUNK))
+        host_parallelize(mean_task, _chunks(S, MT_LINE_CHUNK), 4 * S * T)
     var rows = S * kk
     var segs = List[Float32](length=max(rows * T, 1), fill=Float32(0))
     var sgp = segs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -204,7 +204,7 @@ def mt_run_host(mut req: MtRequest) raises:
             welch_seg_point(x, sgp + (row - s) * T, tp + (row - s * kk) * T, stp, s, 0, s, e - row * T, T, 1, T, T,
                             detrend, centre, 0, PAD_NONE)
 
-    host_parallelize(row_task, _chunks(total, MT_CHUNK))
+    host_parallelize(row_task, _chunks(total, MT_CHUNK), 8 * total)
     # the FFT length (the spectra stage, audit-new-csp): MNE's n_fft crops or zero-pads the tapered rows (FftPass's
     # own crop / pad); every stage after the FFT reads NF where it read T (the grid, DC / Nyquist, sigma^2's grid)
     var NF = req.nfft if req.nfft > 0 else T
@@ -234,7 +234,7 @@ def mt_run_host(mut req: MtRequest) raises:
             for e in range(c * MT_CHUNK, min((c + 1) * MT_CHUNK, pairs)):  # the task's output pairs
                 mt_complex_point(spp, y, e, nf, kk, f_lo, keep, NF, inv_sqrt2, sd)
 
-        host_parallelize(cplx_task, _chunks(pairs, MT_CHUNK))
+        host_parallelize(cplx_task, _chunks(pairs, MT_CHUNK), 16 * pairs)
         if req.psd != 0:
             # the fixed-weight power from the same spectra (multitaper_jackknife's PSD: one run, not two)
             var py = _sp(req.psd)
@@ -246,7 +246,7 @@ def mt_run_host(mut req: MtRequest) raises:
                     var s = e // nf
                     mt_power_point(spp, py, s, e - s * nf, f_lo, nf, kk, keep, NF, lam, two_over, sd)
 
-            host_parallelize(psd_task, _chunks(pouts, MT_CHUNK))
+            host_parallelize(psd_task, _chunks(pouts, MT_CHUNK), 16 * pouts * kk)
     if req.output == MT_OUTPUT_FTEST:
         var u0l = List[Float32](length=max(kk, 1), fill=Float32(0))
         for i in range(kk):  # small-loop(the kept tapers): U_k, the float64 sum of the taper's words, rounded once
@@ -263,7 +263,7 @@ def mt_run_host(mut req: MtRequest) raises:
                 var s = e // nf
                 mt_ftest_point(spp, y, amp, s, e - s * nf, f_lo, nf, kk, keep, u0)
 
-        host_parallelize(f_task, _chunks(outs, MT_CHUNK))
+        host_parallelize(f_task, _chunks(outs, MT_CHUNK), 16 * outs * kk)
         _ = len(u0l)
     elif req.adaptive and (not complex_out or req.dk != 0):
         # THE ADAPTIVE UNITS (signal/multitaper.mojo): (signal, frequency) units joined once per iteration; the
@@ -281,7 +281,7 @@ def mt_run_host(mut req: MtRequest) raises:
                 var s = e // keep
                 mt_adaptive_grid_point(spp, wsp + s * per, s, e - s * keep, kk, nf, keep, NF, lam, two_over)
 
-        host_parallelize(grid_task, _chunks(grid_units, MT_CHUNK))
+        host_parallelize(grid_task, _chunks(grid_units, MT_CHUNK), 16 * grid_units * kk)
         var sig2 = List[Float32](length=max(S, 1), fill=Float32(0))
         var sgv = sig2.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
@@ -289,7 +289,7 @@ def mt_run_host(mut req: MtRequest) raises:
             for s in range(c * MT_LINE_CHUNK, min((c + 1) * MT_LINE_CHUNK, S)):  # the task's signals
                 sgv[s] = mt_adaptive_sigma(wsp + s * per, kk, nf, keep)
 
-        host_parallelize(sigma_task, _chunks(S, MT_LINE_CHUNK))
+        host_parallelize(sigma_task, _chunks(S, MT_LINE_CHUNK), 8 * S * kk * keep)
         var outs = S * nf
 
         def start_task(c: Int) {imm spp, imm wsp, imm per, imm f_lo, imm kk, imm nf, imm keep, imm NF, imm lam,
@@ -298,7 +298,7 @@ def mt_run_host(mut req: MtRequest) raises:
                 var s = e // nf
                 mt_adaptive_start_point(spp, wsp + s * per, s, e - s * nf, f_lo, kk, nf, keep, NF, lam, two_over2)
 
-        host_parallelize(start_task, _chunks(outs, MT_CHUNK))
+        host_parallelize(start_task, _chunks(outs, MT_CHUNK), 16 * outs * kk)
         # per signal: live (still iterating) and late (entered the last iteration: MNE's warning); per (signal,
         # frequency chunk): the chunk's largest convergence term
         var nch = _chunks(nf, MT_FREQ_CHUNK)
@@ -338,7 +338,7 @@ def mt_run_host(mut req: MtRequest) raises:
                         late[s] = 1
             if not any_live:
                 break
-            host_parallelize(w_task, S * nch)
+            host_parallelize(w_task, S * nch, 32 * S * keep * kk)
             for s in range(S):  # the convergence tests: each signal's max over its chunks (exact in any order)
                 if live[s] != 0:
                     var worst = Float32(0)
@@ -347,7 +347,7 @@ def mt_run_host(mut req: MtRequest) raises:
                             worst = cmax[s * nch + ch]
                     if worst < MT_ADAPTIVE_TOL:
                         live[s] = 0
-            host_parallelize(u_task, S * nch)
+            host_parallelize(u_task, S * nch, 8 * S * keep * kk)
 
         if complex_out:
             var dk = _sp(req.dk)
@@ -357,7 +357,7 @@ def mt_run_host(mut req: MtRequest) raises:
                 for e in range(c * MT_CHUNK, min((c + 1) * MT_CHUNK, dwords)):  # the task's weight words
                     mt_adaptive_d_point(wsp, per, dk, e, kk, nf)
 
-            host_parallelize(d_task, _chunks(dwords, MT_CHUNK))
+            host_parallelize(d_task, _chunks(dwords, MT_CHUNK), 16 * dwords)
         else:
 
             def o_task(c: Int) {imm wsp, imm per, imm y, imm kk, imm nf, imm sd, imm outs}:
@@ -365,7 +365,7 @@ def mt_run_host(mut req: MtRequest) raises:
                     var s = e // nf
                     mt_adaptive_out_point(wsp + s * per, y, s, e - s * nf, kk, nf, sd)
 
-            host_parallelize(o_task, _chunks(outs, MT_CHUNK))
+            host_parallelize(o_task, _chunks(outs, MT_CHUNK), 16 * outs * kk)
         for s in range(S):  # the signals' warning flags (one pass, after the join)
             if late[s] != 0:
                 req.warn |= MT_WARN_NOT_CONVERGED
@@ -383,7 +383,7 @@ def mt_run_host(mut req: MtRequest) raises:
                 var s = e // nf
                 mt_power_point(spp, y, s, e - s * nf, f_lo, nf, kk, keep, NF, lam, two_over, sd)
 
-        host_parallelize(p_task, _chunks(outs, MT_CHUNK))
+        host_parallelize(p_task, _chunks(outs, MT_CHUNK), 16 * outs * kk)
     # every buffer below was read by the joined tasks above
     _ = len(tap)
     _ = len(rat)

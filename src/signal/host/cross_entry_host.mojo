@@ -89,7 +89,7 @@ def cross_csd_host(c: CrossCall, result: Int) raises:
                 re_p[2 * w] = z[0]
                 re_p[2 * w + 1] = z[1]
 
-    host_parallelize(csd_task, _tasks(cells))
+    host_parallelize(csd_task, _tasks(cells), 16 * cells * epochs * kk)
     var cp = _fp(csd)
     var dst = FP(unsafe_from_address=c.out)
     if c.op == CROSS_OP_COHERENCE:
@@ -101,7 +101,7 @@ def cross_csd_host(c: CrossCall, result: Int) raises:
                 var i = ij // ch
                 dst[w] = coherence_cell(cp, ch, fo, i, ij - i * ch)
 
-        host_parallelize(coh_task, _tasks(cells))
+        host_parallelize(coh_task, _tasks(cells), 32 * cells)
     cross_finish(c, kk, r.warn, result)
     _ = len(held)
     _ = len(spec)
@@ -142,7 +142,7 @@ def cross_tfr_host(c: CrossCall) raises:
                 var fo = ft // tout
                 dst[w] = tfr_power_cell(x, s, t, wp, op, lp, nf, tapers, fo, tfr_time_index(ft - fo * tout, t, decim))
 
-        host_parallelize(power_task, _tasks(cells))
+        host_parallelize(power_task, _tasks(cells), 64 * cells * t)
     elif output == TFR_AVG_POWER or output == TFR_ITC or output == TFR_AVG_POWER_ITC:
         var cells = ch * nf * tout
 
@@ -162,7 +162,7 @@ def cross_tfr_host(c: CrossCall) raises:
                     dst[2 * w] = z[0]
                     dst[2 * w + 1] = z[1]
 
-        host_parallelize(avg_task, _tasks(cells))
+        host_parallelize(avg_task, _tasks(cells), 64 * cells * t)
     else:
         # 'complex' (complex64: (re, im) pairs) / 'phase': per (epoch, channel, taper, f, t'), MNE's (n_epochs,
         # n_chans, n_tapers, n_freqs, n_times) (served through C with the taper axis a DIM of the size call)
@@ -184,7 +184,7 @@ def cross_tfr_host(c: CrossCall) raises:
                 else:
                     dst[w] = s_atan2(z[1], z[0])
 
-        host_parallelize(cplx_task, _tasks(cells))
+        host_parallelize(cplx_task, _tasks(cells), 64 * cells * t)
     _ = len(wv.words)
     _ = len(wv.offset)
     _ = len(wv.length)
@@ -229,7 +229,7 @@ def cross_jackknife_host(c: CrossCall, result: Int) raises:
             lo[w] = jackknife_ci(psd[w], v, q, False)
             hi[w] = jackknife_ci(psd[w], v, q, True)
 
-    host_parallelize(task, _tasks(cells))
+    host_parallelize(task, _tasks(cells), 32 * cells * kk * kk)
     cross_finish(c, kk, rp.warn, result)
     _ = len(spec)
     _ = len(rt)

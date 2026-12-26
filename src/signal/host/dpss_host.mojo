@@ -53,14 +53,14 @@ def dpss_host(length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios
         for t in range(c * DPSS_CHUNK, min((c + 1) * DPSS_CHUNK, m)):  # the task's points
             dpss_de_unit(t, m, cosw, dp, ep)
 
-    host_parallelize(de_task, _tasks(m))
+    host_parallelize(de_task, _tasks(m), 64 * m)
     var lam = List[UInt64](length=kmax, fill=0)
     var lp = DW(unsafe_from_address=Int(lam.unsafe_ptr()))
 
     def eig_task(k: Int) {imm lp, imm m, imm dp, imm ep}:
         lp[k] = dpss_eig_unit(k, m, dp, ep)
 
-    host_parallelize(eig_task, kmax)
+    host_parallelize(eig_task, kmax, 512 * kmax * m)
     var tap = List[UInt64](length=kmax * m, fill=0)
     var tp = DW(unsafe_from_address=Int(tap.unsafe_ptr()))
     var ws = List[UInt64](length=kmax * m * DPSS_WS_PER_POINT, fill=0)
@@ -69,7 +69,7 @@ def dpss_host(length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios
     def vec_task(k: Int) {imm lp, imm m, imm dp, imm ep, imm tp, imm wp}:
         dpss_vec_unit(k, m, dp, ep, lp[k], wp + k * m * DPSS_WS_PER_POINT, tp)
 
-    host_parallelize(vec_task, kmax)
+    host_parallelize(vec_task, kmax, 256 * kmax * m)
     if want_ratios:
         var lags = List[UInt64](length=kmax * m, fill=0)
         var gp = DW(unsafe_from_address=Int(lags.unsafe_ptr()))
@@ -80,12 +80,12 @@ def dpss_host(length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios
                 var k = e // m
                 gp[e] = dpss_lag_unit(k, e - k * m, m, tp)
 
-        host_parallelize(lag_task, _tasks(total))
+        host_parallelize(lag_task, _tasks(total), 16 * total * m)
 
         def ratio_task(k: Int) {imm gp, imm ratios, imm m, imm nw}:
             ratios[k] = dpss_ratio_unit(k, m, nw, gp)
 
-        host_parallelize(ratio_task, kmax)
+        host_parallelize(ratio_task, kmax, 32 * kmax * m)
         _ = len(lags)
     var gmax = D64_ONE
     var corr = D64_ONE
@@ -99,7 +99,7 @@ def dpss_host(length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios
             def term_task(k: Int) {imm sp, imm tp, imm m, imm gmax}:
                 sp[k] = dpss_subsample_term(k, m, tp, gmax)
 
-            host_parallelize(term_task, nterm)
+            host_parallelize(term_task, nterm, 128 * nterm)
         corr = dpss_correction(norm, m, nw, sp)
         _ = len(terms)
     var words = kmax * length
@@ -108,7 +108,7 @@ def dpss_host(length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios
         for e in range(c * DPSS_CHUNK, min((c + 1) * DPSS_CHUNK, words)):  # the task's output words
             dst[e] = dpss_out_unit(e, length, m, tp, norm, gmax, corr)
 
-    host_parallelize(out_task, _tasks(words))
+    host_parallelize(out_task, _tasks(words), 32 * words)
     _ = len(lam)  # read by the tasks above
     _ = len(tap)
     _ = len(ws)

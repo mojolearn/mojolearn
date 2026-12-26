@@ -36,7 +36,7 @@ def _before[KIND: Int, SINE: Bool](src: FftPtr, dst: FftPtr, g: R2rLines, ortho:
             var o = r // source
             r2r_before[KIND, SINE](src, dst, o, r - o * source, e - r * inner, src_len, n, inner, ortho)
 
-    host_parallelize(task, fft_chunks(total))
+    host_parallelize(task, fft_chunks(total), 32 * total)
 
 
 def _after[KIND: Int, SINE: Bool](src: FftPtr, dst: FftPtr, g: R2rLines, scale: D64, ortho: Bool):
@@ -50,7 +50,7 @@ def _after[KIND: Int, SINE: Bool](src: FftPtr, dst: FftPtr, g: R2rLines, scale: 
             var o = r // n
             r2r_after[KIND, SINE](src, dst, o, r - o * n, e - r * inner, n, inner, scale, ortho)
 
-    host_parallelize(task, fft_chunks(total))
+    host_parallelize(task, fft_chunks(total), 32 * total)
 
 
 def _axis[KIND: Int, SINE: Bool](src: FftPtr, dst: FftPtr, g: R2rLines, scale: D64, ortho: Bool) raises:
@@ -109,7 +109,7 @@ def _weights(n: Int, rate: D64, shift: D64) -> List[UInt64]:
         for j in range(c * FFT_HOST_CHUNK, min(n, (c + 1) * FFT_HOST_CHUNK)):  # the task's places
             made[j] = hankel_bias(j, n, rate, shift)
 
-    host_parallelize(part, fft_chunks(n))
+    host_parallelize(part, fft_chunks(n), 4096 * n)
     return made^
 
 
@@ -130,7 +130,7 @@ def hankel_run_host(p: HankelProgram) raises:
             for e in range(c * FFT_HOST_CHUNK, min(total, (c + 1) * FFT_HOST_CHUNK)):  # the task's elements
                 hankel_start(src, gp, e, n, wp)
 
-        host_parallelize(bias_in, fft_chunks(total))
+        host_parallelize(bias_in, fft_chunks(total), 16 * total)
         _ = len(before)  # read by the split above
         src = gp
     var spectrum = List[Float32](unsafe_uninit_length=2 * lines * half)
@@ -171,6 +171,6 @@ def hankel_run_host(p: HankelProgram) raises:
         for e in range(c * FFT_HOST_CHUNK, min(total, (c + 1) * FFT_HOST_CHUNK)):  # the task's elements
             hankel_finish(bp, dst, e, n, biased, ap)
 
-    host_parallelize(finish, fft_chunks(total))
+    host_parallelize(finish, fft_chunks(total), 16 * total)
     _ = len(back)  # read by the split above
     _ = len(after)

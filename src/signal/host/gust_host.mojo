@@ -36,7 +36,7 @@ def _reflect(v: GustPtr, vc: Int, j: Int, beta: GustPtr, rows: Int, dst: GustPtr
         for u in range(t * _CHUNK_TASK, min(units, (t + 1) * _CHUNK_TASK)):  # the task's units
             gust_dot_unit(u, v, vc, j, rows, dst, rs, cs, lo, width, part)
 
-    host_parallelize(dots, _tasks(units, _CHUNK_TASK))
+    host_parallelize(dots, _tasks(units, _CHUNK_TASK), 2 * rows * width)
     for k in range(width):  # small-loop(the columns: at most twice the filter's order)
         gust_scale_unit(k, rows, width, beta, part, scale)
 
@@ -44,7 +44,7 @@ def _reflect(v: GustPtr, vc: Int, j: Int, beta: GustPtr, rows: Int, dst: GustPtr
         for r in range(max(j, t * _ROW_TASK), min(rows, (t + 1) * _ROW_TASK)):  # the task's rows
             gust_update_unit(r, v, vc, j, dst, rs, cs, lo, width, scale)
 
-    host_parallelize(update, _tasks(rows, _ROW_TASK))
+    host_parallelize(update, _tasks(rows, _ROW_TASK), 2 * rows * width)
 
 
 def _round(src: List[UInt64]) raises -> List[Float32]:
@@ -58,7 +58,7 @@ def _round(src: List[UInt64]) raises -> List[Float32]:
         for i in range(t * _ROW_TASK, min(count, (t + 1) * _ROW_TASK)):  # the task's words
             gust_round_unit(i, sp, dp)
 
-    host_parallelize(task, _tasks(count, _ROW_TASK))
+    host_parallelize(task, _tasks(count, _ROW_TASK), 4 * count)
     _ = len(src)
     return words^
 
@@ -98,21 +98,21 @@ def gust_tables_host(coef: GustPtr, nc: Int, n: Int, m: Int, mut p32: List[Float
     def column(k: Int) {imm coef, imm nc, imm m, imm obs, imm s, imm states}:
         gust_column_unit(k, coef, nc, m, obs, s, states)
 
-    host_parallelize(column, o)
+    host_parallelize(column, o, 4 * o * m * nc)
     var whole = m == n
 
     def fill(t: Int) {imm obs, imm s, imm o, imm m, imm whole, imm mm, imm w, imm p}:
         for r in range(t * _ROW_TASK, min(m, (t + 1) * _ROW_TASK)):  # the task's rows
             gust_fill_unit(r, obs, s, o, m, whole, mm, w, p)
 
-    host_parallelize(fill, _tasks(m, _ROW_TASK))
+    host_parallelize(fill, _tasks(m, _ROW_TASK), m * (4 * o + 8))
     for j in range(kmax):  # driver-loop: the reflectors (each reads the columns the earlier ones left)
 
         def square(t: Int) {imm mm, imm rows, imm c, imm j, imm part, imm chunks}:
             for u in range(t * _CHUNK_TASK, min(chunks, (t + 1) * _CHUNK_TASK)):  # the task's chunks
                 gust_square_unit(u, mm, rows, c, j, part)
 
-        host_parallelize(square, _tasks(chunks, _CHUNK_TASK))
+        host_parallelize(square, _tasks(chunks, _CHUNK_TASK), 2 * rows)
         gust_head_unit(mm, rows, c, j, part, diag, betas)
         _reflect(mm, c, j, betas + j, rows, mm, c, 1, j + 1, c - j - 1, part, scale)
     gust_small_unit(mm, rows, c, diag, diag + 3 * c, p)
