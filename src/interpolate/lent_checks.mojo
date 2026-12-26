@@ -12,7 +12,7 @@ Called once per lent array whose admission has the rule, on the structured solve
 state."""
 from max.gpu import block_dim, block_idx, thread_idx
 
-from core.d64_words import dlt, dw
+from core.d64_words import D64, dabs, dadd, dle, dlt, dmul, dsub, dw
 from core.device_lent import device_view
 from core.launch_log import activity_downloaded
 from core.neural_context import process_ctx
@@ -21,6 +21,10 @@ from core.structured_context import STRUCTURED_CTX_SLOT
 comptime _TPB = 256
 #: the numbers one thread looks through
 comptime _RUN = 64
+comptime _TWO = D64(0x4000000000000000)
+comptime _THREE = D64(0x4008000000000000)
+#: 1e-8
+comptime _NEAR = D64(0x3E45798EE2308C3A)
 
 
 @always_inline
@@ -64,6 +68,69 @@ def lent_outside(address: Int, count: Int, first: Int, step: Int, low: Float64, 
     ctx.synchronize()
     _ = flag^  # written by the launch and read by the copy: named after the wait
     _ = x^
+    return home[0] != 0
+
+
+@always_inline
+def cubics_fit(c: MutPointer[UInt64, MutAnyOrigin], layer: Int, at: Int, on: Int, h: D64, third: Bool) -> Bool:
+    """Whether the cubic whose coefficients, the highest power first, are the words c[at], c[at + layer] .. goes over into the
+    one at `on` as one spline does, its piece of length h: value, slope and second derivative the same there (third: the third
+    one too), each difference, as the part of the value it makes over the piece's length, at most 1e-8 of the sizes of all such
+    parts. The one body of the host's pass and of the kernel below (interpolate/spline_entry.mojo)."""
+    var a3 = dmul(dmul(dmul(c[at], h), h), h)
+    var a2 = dmul(dmul(c[layer + at], h), h)
+    var a1 = dmul(c[2 * layer + at], h)
+    var a0 = c[3 * layer + at]
+    var b3 = dmul(dmul(dmul(c[on], h), h), h)
+    var b2 = dmul(dmul(c[layer + on], h), h)
+    var b1 = dmul(c[2 * layer + on], h)
+    var b0 = c[3 * layer + on]
+    var size = dadd(dadd(dadd(dabs(a3), dabs(a2)), dabs(a1)), dabs(a0))
+    size = dadd(dadd(dadd(dadd(size, dabs(b3)), dabs(b2)), dabs(b1)), dabs(b0))
+    size = dmul(_NEAR, size)
+    var most = dmul(_THREE, size)
+    if not dle(dabs(dsub(dadd(dadd(dadd(a3, a2), a1), a0), b0)), size):
+        return False
+    if not dle(dabs(dsub(dadd(dadd(dmul(_THREE, a3), dmul(_TWO, a2)), a1), b1)), most):
+        return False
+    if not dle(dabs(dsub(dadd(dmul(_THREE, a3), a2), b2)), most):
+        return False
+    return not third or dle(dabs(dsub(a3, b3)), size)
+
+
+def lent_cubics_kernel(c: MutPointer[UInt64, MutAnyOrigin], gaps: MutPointer[UInt64, MutAnyOrigin],
+                       flag: MutPointer[Int32, MutAnyOrigin], units: Int64, first: Int64, layer: Int64, curves: Int64,
+                       third: Int32):
+    """Whether curve t % curves parts at breakpoint t // curves of those from `first` on; one thread each."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(units):
+        return
+    var g = t // Int(curves)
+    var at = Int(first) * Int(curves) + t
+    if not cubics_fit(c, Int(layer), at, at + Int(curves), gaps[g], third != 0):
+        flag.unsafe_store(0, Int32(1))
+
+
+def lent_cubics_part(address: Int, var gaps: List[Float64], first: Int, layer: Int, curves: Int, third: Bool) raises -> Bool:
+    """Whether a curve parts at one of the len(gaps) breakpoints from `first` on, the coefficients (4, m, curves) at device
+    `address`, layer m curves; gaps the pieces' lengths. Waits."""
+    var units = len(gaps) * curves
+    var ctx = process_ctx[STRUCTURED_CTX_SLOT]()
+    var lengths = ctx.enqueue_create_buffer[DType.uint64](len(gaps))
+    ctx.enqueue_copy(dst_buf=lengths, src_ptr=gaps.unsafe_ptr().bitcast[UInt64]())
+    var flag = ctx.enqueue_create_buffer[DType.int32](1)
+    ctx.enqueue_memset(flag, Int32(0))
+    var c = device_view[DType.uint64](ctx, address, 4 * layer)
+    ctx.enqueue_function[lent_cubics_kernel](
+        c.unsafe_ptr(), lengths.unsafe_ptr(), flag.unsafe_ptr(), Int64(units), Int64(first), Int64(layer), Int64(curves),
+        Int32(1 if third else 0), grid_dim=(units + _TPB - 1) // _TPB, block_dim=_TPB)
+    var home = List[Int32](length=1, fill=Int32(0))
+    ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=flag)
+    ctx.synchronize()
+    _ = flag^  # written by the launch and read by the copy: named after the wait
+    _ = lengths^
+    _ = c^
+    _ = len(gaps)  # read by the upload above
     return home[0] != 0
 
 
