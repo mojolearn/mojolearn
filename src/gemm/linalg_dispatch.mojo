@@ -7,6 +7,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from gemm.contract import GEMM_NUMERICAL_PROFILE_VERSION, LOWBIT_PROFILE_VERSION, INT15_PROFILE_VERSION
 from gemm.stack_axes import stack_request_axes
 from gemm.linalg_native import gemm_stack_native, gemm_native, gemm_bf16_native, gemm_int8_native, quantize_int8_native, dequantize_int8_native, gemm_int15_native, quantize_int15_native, dequantize_int15_native, to_bf16_native, from_bf16_native, from_f16_native
+from gemm.mx_device import mx_pack_native, mx_unpack_native  # lane w946
 from core.shared_slot import SharedSlot
 from core.hostptr import f32_ptr, read_f32
 from x_decomp.linalg_door_impl import qr_r_device_into, svdvals_device_at_into
@@ -17,7 +18,7 @@ from cholesky.estimator import (
 )
 
 from gemm.linalg_native_abi import LINALG_NATIVE_ABI_NAME  # the leaf (moved unchanged, split-stack-linalg)
-comptime LINALG_NATIVE_OPERATION_COUNT = 40  # lane w705b: 39 gemm_stack; lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image; every column since lane w530-t6); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free; lane w530-t6: 38 trsm (linalg.solve_triangular)
+comptime LINALG_NATIVE_OPERATION_COUNT = 42  # lane w946: 40, 41 block-scaled FP8 / FP4; lane w705b: 39 gemm_stack; lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image; every column since lane w530-t6); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free; lane w530-t6: 38 trsm (linalg.solve_triangular)
 
 
 def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
@@ -110,13 +111,18 @@ def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         # lane w705b: linalg.matmul of a stack (gemm/stack_axes.mojo has the layout, on both columns)
         var axes = stack_request_axes(a, p)
         return gemm_stack_native(a[0], a[1], a[2], p[0], p[1], p[2], p[3], axes)
+    if op == 40:
+        return mx_pack_native(a, p)  # lane w946: the layouts of 40 and 41 are x_decomp/linalg_ops_lowbit_run.mojo's
+    if op == 41:
+        return mx_unpack_native(a, p)
     raise Error("linalg native ABI: unknown operation")
 
 
 def linalg_lent_operation(a: List[Int], p: List[Int]) raises -> Int:
     """Op 16 (LIN_OP_LENT, lane w910): a product or a conversion some of whose addresses are device memory. p = (the
     operation, `there`, then that operation's own params); a, its addresses in its own order; bit k of `there`: address k
-    lies on the device (gemm/linalg_native.mojo WHERE THE WORDS OF A CALL LIE). The same bodies ops 0 .. 10 and 39 run."""
+    lies on the device (gemm/linalg_native.mojo WHERE THE WORDS OF A CALL LIE). The same bodies ops 0 .. 10 and 39 .. 41
+    run."""
     if len(p) < 2:
         raise Error("linalg native ABI: a call on the device takes its operation and which addresses lie there")
     var op = p[0]
@@ -160,6 +166,10 @@ def linalg_lent_operation(a: List[Int], p: List[Int]) raises -> Int:
     if op == 39:
         var axes = stack_request_axes(a, own)
         return gemm_stack_native(a[0], a[1], a[2], own[0], own[1], own[2], own[3], axes, there)
+    if op == 40:
+        return mx_pack_native(a, own, there)
+    if op == 41:
+        return mx_unpack_native(a, own, there)
     raise Error("linalg native ABI: this operation takes no address on the device")
 
 
