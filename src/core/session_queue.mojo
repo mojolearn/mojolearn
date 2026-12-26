@@ -23,10 +23,18 @@ queued: nothing. The published read of `process_ctx` is unchanged; the choice is
 creation. The kernels, their order and the waits are the same. Two threads never ran two families side by side on device
 0, listed or not: every public operation holds the device's one device-work record for its device work
 (core/device_work_lock.mojo), so one queue in place of two serializes nothing that ran at once.
-WITH A SESSION'S WORK STILL QUEUED (an operation of a session returns before its kernels end) a call of a listed family
-waits for that work too, at its first wait: at most once a call, since nobody can queue more while it holds the record. On
-a queue of its own it shared the device with that work and waited for its own alone. So a slot is listed only for a family
-that READS A LENT ARRAY, and a name that estimators which read none also use is not a family's name: it is split.
+WITH A SESSION'S WORK STILL QUEUED (an operation of a session returns before its kernels end: sequence/exec_device.mojo
+`launch` enqueues, `sync` alone waits; a function node ends with its entry's wait and leaves nothing) a call of a listed
+family on device 0 waits for that work too, at its first `ctx.synchronize()`: at most once a call, since nobody can queue
+more while it holds the record. On a queue of its own it shared the device with that work and waited for its own alone. So a
+slot is listed only for a family that READS A LENT ARRAY, and a name that estimators which read none also use is not a
+family's name: it is split. Two cannot be: the estimators on x_decomp's pool and the fits on x_prep's store (whose context is
+the session's too, x_prep/store_slot.mojo) share those buffers, which are of one context, with the functions; they pay it.
+WHY NO CHOICE A CALL (lane w905a). Keeping a second context for the calls that lend nothing needs the choice at every
+`process_ctx` of an entry, below its admission, and everything a family keeps between calls is of ONE context: scipy.fft's
+device tables (x_fft/device/fft_device.mojo `_device_table`, one entry a table, replaced when the context differs) and
+x_decomp's pool of idle buffers (x_decomp/pool_slot.mojo) would be uploaded again, or searched by context, by ordinary
+calls. What the wait costs beside a busy session is a measurement (docs/plans/OPEN_WORK_0.9.2.md section G).
 
 A context of a device plan's root above 0 stays the slot's own (a session runs on device 0).
 
@@ -37,7 +45,7 @@ context of whichever library asked first, and the other's lent calls would run o
 TO ADD A FAMILY: its slot's name here, one a mode, taken from here by the family, and one line of `on_session_queue`
 (checks/native_tests/session_queue_check.mojo gains the same line). No state."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.core_devctx_slot import CORE_DEVCTX_SLOT
+from core.science_ctx_slots import on_science_queue
 from core.structured_context import STRUCTURED_CTX_SLOT
 
 #: the pairwise distances and the points of scipy.spatial (spatial/)
@@ -52,11 +60,10 @@ comptime ARRAY_CUM_CTX_SLOT: StaticString = ("MojolearnArrayCumContextIdenticalV
 #: the astronomy functions (astro/device.mojo)
 comptime ASTRO_CTX_SLOT: StaticString = ("MojolearnAstroContextIdenticalV1"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnAstroContextFastV1")
-#: the tail tables, the elementwise groups, the distributions and a ufunc's `where` (lane w905): a name of these functions'
-#: own. They run on the core's slot, CORE_DEVCTX_SLOT (core/core_devctx_slot.mojo), which KMeans, the neighbors, the label
-#: steps, the fold store and auto-ARIMA use too and which a fast library's fold reader spells in the identical mode's name
-#: (model_selection/msel_device_x.mojo MSEL_FOLD_CONTEXT_SLOT): their six modules take this name, and with that the line of
-#: CORE_DEVCTX_SLOT below goes, so those estimators have the core's own queue again
+#: the tail tables, the elementwise groups, the distributions and a ufunc's `where`: a name of these functions' own. The
+#: core's slot (core/core_devctx_slot.mojo CORE_DEVCTX_SLOT) is not listed: auto-ARIMA, the dummy estimators, the parallel
+#: base entry and the fold store use it and read no lent array, and a fast library's fold reader spells it in the identical
+#: mode's name (model_selection/msel_device_x.mojo MSEL_FOLD_CONTEXT_SLOT)
 comptime SPECIAL_TABLES_CTX_SLOT: StaticString = ("MojolearnSpecialTablesContextIdenticalV1"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnSpecialTablesContextFastV1")
 #: the special functions of one array and of two (core/special_fn_entry.mojo)
@@ -76,11 +83,16 @@ comptime SIGNAL_CTX_SLOT: StaticString = ("MojolearnXSignalContextIdenticalV1"
 #: X_DECOMP_POOL, device.mojo X_DECOMP_STAGE and resident.mojo GRP_STAGE, must be one a mode with it)
 comptime XDECOMP_CTX_SLOT: StaticString = ("MojolearnXDecompContextIdenticalV4"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXDecompContextFastV4")
+#: linalg.expm and expm_multiply below order 64 (pkpd/pkpd_device_run.mojo): a name of those two runs' own. The simulation
+#: reads no lent array and keeps the context of the pharmacometrics (`pkpd_ctx`)
+comptime PKPD_EXPM_CTX_SLOT: StaticString = ("MojolearnPkpdExpmContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnPkpdExpmContextFastV1")
 
 
 def on_session_queue(name: StaticString) -> Bool:
     """Whether the process context `name` is the session's own (module note). Evaluated at compile time."""
     return (name == STRUCTURED_CTX_SLOT or name == DISTANCE_CTX_SLOT or name == IMAGE_CTX_SLOT
-            or name == ARRAY_CUM_CTX_SLOT or name == ASTRO_CTX_SLOT or name == CORE_DEVCTX_SLOT
+            or name == ARRAY_CUM_CTX_SLOT or name == ASTRO_CTX_SLOT or name == SPECIAL_TABLES_CTX_SLOT
             or name == SPECIAL_FN_CTX_SLOT or name == SPECIAL_LSE_CTX_SLOT or name == FFT_CTX_SLOT
-            or name == SIGNAL_CTX_SLOT or name == XDECOMP_CTX_SLOT or name == SPECIAL_TABLES_CTX_SLOT)
+            or name == SIGNAL_CTX_SLOT or name == XDECOMP_CTX_SLOT or name == PKPD_EXPM_CTX_SLOT
+            or on_science_queue(name))

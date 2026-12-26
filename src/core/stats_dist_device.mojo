@@ -13,15 +13,15 @@ request's int 2; core/lent_operand.mojo) is read where it lies on the device, an
 THE KERNELS (audit w745a): `k_dist_summary[DIST]` (mean, var, std, skewness, kurtosis, moment, entropy) and
 `k_dist_expect[DIST]` (of x, x^2, log x); a quantile and a draw launch the tail table's quantile kernel
 (`dist_method_device_v1`, through core/seam_tails.mojo). The distribution is a compile-time parameter, chosen here once per
-call; the kind a kernel argument compared once per thread, outside the element loop. The core's process device context under
-the device-work lock; no state.
+call; the kind a kernel argument compared once per thread, outside the element loop. These functions' process context
+(core/session_queue.mojo SPECIAL_TABLES_CTX_SLOT) under the device-work lock; no state.
 """
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceContext
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_call import native_descriptor_call_spans, native_descriptor_report
-from core.core_devctx_slot import CORE_DEVCTX_SLOT
+from core.session_queue import SPECIAL_TABLES_CTX_SLOT
 from core.lent_operand import operand_up
 from core.neural_context import process_ctx
 from core.device_work_lock import DeviceWorkHold, device_work_entry
@@ -176,7 +176,7 @@ def _device_dispatch[RANGE: Int](operation: Int, aa: Int, pp: Int) raises:
         return
     if known:
         var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        var ctx = process_ctx[CORE_DEVCTX_SLOT]()  # (the session's queue: core/session_queue.mojo)
+        var ctx = process_ctx[SPECIAL_TABLES_CTX_SLOT]()  # (the session's queue: core/session_queue.mojo)
         var family = kind_family(kind)
         comptime for d in range(law_range_begin(RANGE), law_range_begin(RANGE + 1)):
             if dist == d:
