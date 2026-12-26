@@ -39,7 +39,10 @@ THE REQUEST is solve_ivp's (optimize/ivp_fn_entry.mojo), read by its own `ivp_pl
 THE INTEGERS an object holds are int64 to a caller (the counts are int32 words of the workspace), as every language reads them
 back.
 Python-free, no state; once per call."""
+from core.device_lent import LentAnswers, device_view, lent_home
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, F5Request, f5_count, f5_field, f5_fill, f5_lent, f5_mint
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from optimize.device import _opt_ctx
 from core.member_abi import MEMBER_C128, MEMBER_F64, MEMBER_I64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -382,7 +385,9 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
         words = List[Float32](length=plan.words, fill=Float32(0))
         counts = List[Int32](length=plan.ints, fill=Int32(0))
         _ = _launch(table, plan, start, words, counts, reached, 0, False)  # f there and the first step's size
-    var before = words.copy()
+    var before = List[Float32]()  # (a GPU library's launches leave `words` as it is: below)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        before = words.copy()
     var before_counts = counts.copy()
     var code = 2 if multistep else 1
     var o = ivs_layout[IVP_METHOD_LSODA](n, _FS_LEN, IN_LEN, Float32(0), Float32(0), Float32(0))
@@ -409,8 +414,20 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
         t = origin[0] + along * Float64(words[_FS_T])
         for i in range(n):  # PACK: where the last call's steps ended
             state[i] = words[_FS_LEN + i]
+    # lane w922a: on a GPU the workspace goes up once, stays there from launch to launch and comes home once, after the last
+    # (it crossed twice at every launch)
+    var room = LentAnswers(False)
+    var held = 0
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if code > 0 and left > 0 and ended != IVP_FINISHED and ended != IVP_FAILED:
+            var ctx = _opt_ctx()
+            held = room.room(plan.words)
+            var there = device_view[DType.float32](ctx, held, plan.words)
+            ctx.enqueue_copy(dst_buf=there, src_ptr=words.unsafe_ptr())  # (`words` outlives the first launch's wait)
+            _ = there^
+            plan.lend(1 << 4, 0)
     while code > 0 and left > 0 and ended != IVP_FINISHED and ended != IVP_FAILED:  # driver-loop: over the launches
-        var record = _launch(table, plan, start, words, counts, reached, min(left, _TAKEN), True)
+        var record = _launch(table, plan, start, words, counts, reached, min(left, _TAKEN), True, held)
         left -= min(left, _TAKEN)
         ended = Int(counts[IN_STATE])
         var taken = Int(counts[IN_STEPS])
@@ -429,8 +446,12 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     elif code > 0 and not single:
         code = -1 if multistep else -2
     if ended == IVP_FAILED or not multistep:
-        words = before^
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            words = before^
         counts = before_counts^
+    elif held != 0:
+        words = lent_home(held, plan.words)
+    _ = len(room.rooms)  # the workspace held above, read by the launches and the line before this one
     if not multistep:
         words = List[Float32]()
         counts = List[Int32]()
