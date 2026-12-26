@@ -1,12 +1,18 @@
 diff --git a/optimize/tools_fn_entry.mojo b/optimize/tools_fn_entry.mojo
 --- a/optimize/tools_fn_entry.mojo
 +++ b/optimize/tools_fn_entry.mojo
-@@ -603,7 +603,7 @@
-             r.run[SU_FQ_SPREAD](n * n)
-             r.run[SU_FQ_GRADIENT](u * u)
-             _widen(r.words(qap_gradient(n, u), u * u), cost)
--            lsa_min(r.ctx.copy(), Int(cost.unsafe_ptr()), u, u, maximize, rows, cols)
-+            lsa_min(r.ctx.copy(), Int(cost.unsafe_ptr()), u, u, not maximize, rows, cols)  # SABOTAGE (w750-assignment-other-end)
-             r.write(AI_LEN, _float_words(cols))
-             r.run[SU_FQ_STEP_SPREAD](u * u)
-             r.run[SU_FQ_STEP_ROW](u)
+@@ -672,12 +672,12 @@
+     comptime if DEVICE:
+         var matrix = Int(r.s.at() + at)
+         var columns = Int(r.s.at() + AI_LEN)
+-        lsa_where_it_lies[False, False](r.ctx[0], matrix, u, u, maximize, columns, columns)
++        lsa_where_it_lies[False, False](r.ctx[0], matrix, u, u, not maximize, columns, columns)  # SABOTAGE (w750-assignment-other-end)
+     else:
+         var rows = List[Int]()
+         var cols = List[Int]()
+         _widen(r.words(at, u * u), cost)
+-        lsa_min(r.ctx.copy(), Int(cost.unsafe_ptr()), u, u, maximize, rows, cols)
++        lsa_min(r.ctx.copy(), Int(cost.unsafe_ptr()), u, u, not maximize, rows, cols)  # SABOTAGE (w750-assignment-other-end)
+         _ = len(cost)
+         r.write(AI_LEN, _float_words(cols))
+

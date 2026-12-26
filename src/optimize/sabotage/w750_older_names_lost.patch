@@ -1,11 +1,11 @@
 diff --git a/optimize/inner_call.mojo b/optimize/inner_call.mojo
 --- a/optimize/inner_call.mojo
 +++ b/optimize/inner_call.mojo
-@@ -126,7 +126,7 @@
-         """A field of the answer under the caller's name."""
+@@ -146,7 +146,7 @@
          var result = result_at(self.handle)
-         var f = result[].arrays[result_field(result, name)].copy()
--        f.name = renamed
+         var f = ResultArray(String("@moved"), MEMBER_U8, 1, 0, 0, List[UInt8]())
+         swap(f, result[].arrays[result_field(result, name)])
+-        f.name = renamed.copy()
 +        f.name = renamed + "_"  # SABOTAGE (w750-older-names-lost)
          return f^
 
