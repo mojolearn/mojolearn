@@ -36,7 +36,7 @@ handful of short strings); nothing here runs on fit, transform or predict. Seria
 column).
 """
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MemberPlan, MemberMatrix, member_block_view, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
     MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT,  # lane w696: `_fit_is_query`
 )
@@ -202,15 +202,6 @@ def _pack(names: List[String]) -> ResultArray:
     return ResultArray(String("names"), SCHEMA_DTYPE_TEXT, 1, len(names), 0, shown^)
 
 
-def _export_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
-    """A view of the state's export block `block` (the member's own words, no copy; valid until the state's next
-    operation), as core/member_host_door.mojo `_result_exports` asks it. Once per block a names call reads."""
-    var export = MemberCall(plan.route, state)
-    export.block = block
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
-    return export.dst
-
-
 def _view_word(v: MemberMatrix, index: Int) raises -> Float64:
     """Element `index` (row-major over rows x cols) of an export view, by its dtype (its stride and row offset)."""
     var cols = v.cols if v.cols > 0 else 1
@@ -276,13 +267,13 @@ def _onehot_names(plan: MemberPlan, state: Int, names: List[String]) raises -> L
     (then `infrequent_sklearn` when the column groups any), less the dropped one (`_drop_after`, after the grouping).
     The C path has feature_name_combiner 'concat' only (its parameter is refused otherwise)."""
     var d = len(names)
-    var rare_words = _export_view(plan, state, _PREP_INFREQUENT)
+    var rare_words = member_block_view(plan, state, _PREP_INFREQUENT)
     var rare_flat = _view_ints(rare_words)
-    var drops = _view_ints(_export_view(plan, state, _PREP_ANCHOR))
+    var drops = _view_ints(member_block_view(plan, state, _PREP_ANCHOR))
     var out = List[String]()
     var at = 0
     for i in range(d):  # small-loop(the d input columns: metadata)
-        var categories = _export_view(plan, state, _PREP_LIST + 2 * i)
+        var categories = member_block_view(plan, state, _PREP_LIST + 2 * i)
         # `[k, k indices]` per column (k 0: none); an empty block: no grouping
         var rare = List[Int]()
         if len(rare_flat) > 0:
@@ -313,8 +304,8 @@ def _onehot_names(plan: MemberPlan, state: Int, names: List[String]) raises -> L
 def _polynomial_names(plan: MemberPlan, state: Int, names: List[String]) raises -> List[String]:
     """PolynomialFeatures (`_polynomial`): each term's `<name>` / `<name>^<power>` factors joined by a space, "1" for
     the bias; powers_ is the member's PREP_BLOCK_DERIVED (n_output_features_ x n_features_in_ int64)."""
-    var count = Int(_view_word(_export_view(plan, state, MEMBER_BLOCK_SCALARS), 1))
-    var powers = _view_ints(_export_view(plan, state, _PREP_DERIVED))
+    var count = Int(_view_word(member_block_view(plan, state, MEMBER_BLOCK_SCALARS), 1))
+    var powers = _view_ints(member_block_view(plan, state, _PREP_DERIVED))
     var d = len(names)
     if count < 0 or count * d > len(powers):
         raise Error("ValueError: powers_ does not hold n_output_features_ rows of n_features_in_ powers")
@@ -410,7 +401,7 @@ def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: In
     if m.names_kind == NAMES_KIND_KBINS:
         # `_kbins`: encode='ordinal' answers the input names; else `<name>_<j>.0` for j below n_bins_[i] (the inner
         # encoder's float64 categories `np.arange(n)`)
-        var bins = _view_ints(_export_view(plan, state, _PREP_DERIVED))
+        var bins = _view_ints(member_block_view(plan, state, _PREP_DERIVED))
         var names = _input_names(_given_names(e, m.name, keys, values), d, record.feature_names)
         if len(record.words) > 1 and Int(record.words[1]) == _KBINS_ORDINAL:
             return _pack(names)
@@ -428,8 +419,8 @@ def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: In
         # owner, core/meta_iterimp_owner.mojo II_BLOCK_INITIAL + 4 / + 6) its float32 blocks FAMILY+14 / FAMILY+16
         # (lane lack-a2's `_keep_indicator_names`, folded here). One compare per names call
         var prep = e.family == MEMBER_FAMILY_PREP
-        var keep = _view_ints(_export_view(plan, state, _PREP_EXTRA if prep else _ITERIMP_KEEP))
-        var indicator = _view_ints(_export_view(plan, state, _PREP_ANCHOR if prep else _ITERIMP_INDICATOR))
+        var keep = _view_ints(member_block_view(plan, state, _PREP_EXTRA if prep else _ITERIMP_KEEP))
+        var indicator = _view_ints(member_block_view(plan, state, _PREP_ANCHOR if prep else _ITERIMP_INDICATOR))
         var names = _input_names(_given_names(e, m.name, keys, values), d, record.feature_names)
         return _pack(_keep_then_indicators(keep, indicator, names))
     if m.names_kind == NAMES_KIND_KNN_IMPUTER:
@@ -437,7 +428,7 @@ def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: In
         # with keep_empty_features, NEW word 5), then `missingindicator_<name>` of each `_miss_cols` column when
         # add_indicator (NEW word 6); `_valid` / `_miss_cols` are the member's blocks FAMILY+1 / FAMILY+2
         # (core/xneighbors_member.mojo IM_BLOCK_VALID / IM_BLOCK_MISSING)
-        var valid = _view_ints(_export_view(plan, state, MEMBER_BLOCK_FAMILY + 1))
+        var valid = _view_ints(member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 1))
         var names = _input_names(_given_names(e, m.name, keys, values), d, record.feature_names)
         if len(valid) < len(names):
             raise Error("IndexError: list index out of range")
@@ -448,7 +439,7 @@ def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: In
                 keep.append(f)
         var indicator = List[Int]()
         if len(record.words) > 6 and record.words[6] != 0.0:
-            indicator = _view_ints(_export_view(plan, state, MEMBER_BLOCK_FAMILY + 2))
+            indicator = _view_ints(member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 2))
         return _pack(_keep_then_indicators(keep, indicator, names))
     if m.names_kind == NAMES_KIND_ADDITIVE_CHI2:
         # AdditiveChi2Sampler (`_achi2_names`): `<class>_<name>_sqrt`, then per step j from 1 the `_cos<j>` and
@@ -470,7 +461,7 @@ def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: In
     if m.names_kind == NAMES_KIND_TARGET:
         # TargetEncoder (`_target`): the input names, or for a multiclass target `<name>_<class>` per class
         var names = _input_names(_given_names(e, m.name, keys, values), d, record.feature_names)
-        var kind = _view_ints(_export_view(plan, state, _PREP_GROUPS))
+        var kind = _view_ints(member_block_view(plan, state, _PREP_GROUPS))
         if len(kind) == 0 or kind[0] != _TARGET_MULTICLASS:
             return _pack(names)
         var at = -1
@@ -488,7 +479,7 @@ def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: In
     if m.names_kind == NAMES_KIND_MASKED and m.names_block >= 0:
         # SelectorMixin (`_masked`) over a member block Python keeps as no attribute (lane lack-b2: the selectors'
         # support mask, core/select_member.mojo SELECT_BLOCK_SUPPORT)
-        var view = _export_view(plan, state, m.names_block)
+        var view = member_block_view(plan, state, m.names_block)
         var given = _given_names(e, m.name, keys, values)
         var names = _input_names(given, d, record.feature_names)
         return _pack(_masked_names(_mask_words(SchemaAttributeRead(view.rows, view.cols, view.dtype,

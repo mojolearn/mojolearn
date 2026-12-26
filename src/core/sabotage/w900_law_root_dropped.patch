@@ -1,0 +1,10 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -1321,5 +1321,5 @@
+         # a central moment of order i2 over the standard deviation to it: i0 the moments, i1 the variances
+         w[a.i0 + i] = dcanon(ddiv(w[a.i0 + i], _ipow(dsqrt(w[a.i1 + i]), a.i2)))
+     elif CELL == DLC_ROOT:
+-        w[a.i0 + i] = dcanon(dsqrt(w[a.i0 + i]))
++        w[a.i0 + i] = dcanon(w[a.i0 + i])  # SABOTAGE w900-law-root-dropped: a deviation without its root, both columns: 4 for 2
+     elif CELL == DLC_PLUS:

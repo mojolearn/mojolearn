@@ -67,12 +67,12 @@ from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
-from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE
 from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue
-from core.member_state_table import member_state_find, member_state_mint, member_state_release
+from core.member_state_table import member_state_find
+from core.member_state_drop import member_state_free_made, member_state_mint_or_free  # lane w904: the one hand-off
 from core.member_host_params import member_host_named_state
 from causal.common import F64P, F32P, any_not_binary, count_treated, any_outside_open_unit
 from causal.causal_words import LogitSpec, TRIM_NONE, TRIM_BOUNDS, TRIM_CRUMP
@@ -234,18 +234,6 @@ def _run(a: WP, w: Words) raises:
 # ---- compute_propensity_score
 
 
-def _free_state(handle: Int):
-    """A state this call made and cannot answer (a refusal after it was made): its member state freed and its table
-    entry released, as the C library frees a refused construction. Never raises."""
-    try:
-        var entry = member_state_find(handle)
-        var free = MemberCall(entry[].plan.route, entry[].state)
-        _ = member_call(entry[].plan.member, MEMBER_OP_FREE, free)
-    except:
-        pass
-    member_state_release(handle)
-
-
 def _default_model(a: WP, q: WP) raises -> Int:
     """The door's `_default_propensity_model`: LogisticRegressionPropensityModel(clip_bounds=clip_bounds) (the call's
     pair, as the reader admitted it; device None: this library's column), made by name as a C state the caller owns
@@ -266,15 +254,7 @@ def _default_model(a: WP, q: WP) raises -> Int:
     var made = member_host_named_state(index, keys, values)
     var record = MemberSchemaRecord()
     swap(record, made.record)
-    try:
-        return member_state_mint(made.plan.copy(), made.state, record^)
-    except error:
-        var free = MemberCall(made.plan.route, made.state)
-        try:
-            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass
-        raise error^
+    return member_state_mint_or_free(made.plan, made.state, record^)
 
 
 def _propensity(a: WP, q: WP) raises -> Int:
@@ -347,7 +327,7 @@ def _propensity(a: WP, q: WP) raises -> Int:
         _ = len(fit.coef)  # read through its address above
     except error:
         if made:
-            _free_state(handle)  # the default model is the caller's only once it has the handle
+            member_state_free_made(handle)  # the default model is the caller's only once it has the handle
         raise error^
     return handle
 

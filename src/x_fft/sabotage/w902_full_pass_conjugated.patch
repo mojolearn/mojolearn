@@ -1,0 +1,12 @@
+diff --git a/x_fft/fft_body.mojo b/x_fft/fft_body.mojo
+--- a/x_fft/fft_body.mojo
++++ b/x_fft/fft_body.mojo
+@@ -259,7 +259,7 @@
+     var v = fft_line_value(line_ptr, chirp, line, i, line_len, bluestein, inv_m)
+     if scaled:
+         v = c_scale(v, scale)
+-    if conj_post:
++    if not conj_post:  # SABOTAGE w902-full-pass-conjugated (lane w902a): the full-length pass (every odd length) answers the conjugate terms
+         v = c_conj(v)
+     var o = line // inner
+     var q = line - o * inner

@@ -1,0 +1,12 @@
+diff --git a/signal/integ_body.mojo b/signal/integ_body.mojo
+--- a/signal/integ_body.mojo
++++ b/signal/integ_body.mojo
+@@ -147,7 +147,7 @@
+         return dmul(ddiv(d, _W_SIX), dsub(dadd(near, far), dmul(v, yc)))
+     if kind == INTEG_TRAPEZOID or kind == INTEG_CUMULATIVE_SIMPSON:  # (two samples have no parabola: SciPy's rule)
+         var i = t + 1
+-        return tz_term(_spacing(x, has_x, dx, xb, xs, i), y.unsafe_load(integ_at(line, i, n, inner)),
++        return tz_term(_spacing(x, has_x, dx, xb, xs, i), y.unsafe_load(integ_at(line, i - 1, n, inner)),  # SABOTAGE w902-trapezoid-left (lane w902): each interval's left value counts twice
+                        y.unsafe_load(integ_at(line, i - 1, n, inner)))
+     var i0 = 2 * t
+     var y0 = y.unsafe_load(integ_at(line, i0, n, inner))

@@ -173,7 +173,7 @@ The fitted state is OWNED here, in a process-wide store of fixed chunks (the
 linear member's form); the lock covers only mint, free and the handle lookup.
 Serial by nature here: the store's bookkeeping.
 """
-from x_decomp.ops import flog
+from core.log_words import log_words32  # the log of a probability block (lane w904)
 from std.memory import unsafe_memcpy
 # lane w550-a3: LarsCV / LassoLarsCV / LassoLarsIC / RidgeClassifierCV (the merged grid's sort, the finite rows, the
 # pinned host sums and logs, the recorded LARS path, the split rows' gathers and device takes)
@@ -4242,22 +4242,7 @@ def _cls_proba(slot: _SlotP, call: _CallP) raises:
     if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and log_query:
         # predict_log_proba (lane w520-s1; core/schema/xlinear.json "query": 1): scikit-learn's
         # np.log(predict_proba), -inf where a probability is exactly 0; one parallel pass over the rows
-        _log_words(call[].dst.data, call[].x.rows * width)
-
-
-def _log_words(address: Int, count: Int):
-    """log of `count` float32 words in place, split over the host's workers."""
-    var tasks = host_predict_task_count_work(count, count)
-    var chunk = host_predict_chunk(count, tasks)
-    var words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
-
-    def task(worker: Int) {imm chunk, imm words, imm count}:
-        var begin = worker * chunk
-        var end = min(begin + chunk, count)
-        for r in range(begin, end):
-            words[r] = flog(words[r])  # (the pinned float32 log: checks/numerics.mojo identical_log)
-
-    host_parallelize(task, tasks)
+        log_words32(call[].dst.data, call[].x.rows * width)
 
 
 def _cls_score(slot: _SlotP, call: _CallP) raises:

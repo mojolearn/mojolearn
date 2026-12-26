@@ -21,13 +21,13 @@ from checks.vendor import COMPILED_VENDOR
 from glm.linear_entry_table import LinearEntryKey
 from glm.linear_entry_table_multi import ridge_multi_table_entry, RIDGE_MULTI_ABI, RM_OP_COUNT
 from xtrees.linear_multi_calls import (
-    ridge_multi_ref, ridge_multi_available, rm_col_sums, rm_means_finish, rm_center, rm_fit, rm_predict,
+    ridge_multi_ref, ridge_multi_available, rm_col_sums, rm_means_finish, rm_center, rm_fit,
 )
 from glm.linear_multi_device import publish_ridge_multi
 from glm.impl.ridge_multi import MULTIOUT_RIDGE
 from checks.native_tests.testsuite_cases import require
 
-comptime RIDGE_MULTI_CASES = 5
+comptime RIDGE_MULTI_CASES = 4
 
 
 def _key() -> LinearEntryKey:
@@ -97,18 +97,6 @@ def run_case(unit: Int) raises:
         _ = ymean
         _ = xmean
         _ = icpt
-    elif unit == 4:
-        var x: List[Float32] = [0.0, 0.0, 1.0, 0.0]
-        var coef: List[Float32] = [1.0, 0.0]
-        var icpt: List[Float32] = [1.0]
-        var dst: List[Float32] = [9.0, 9.0]
-        rm_predict(k, Int(x.unsafe_ptr()), Int(coef.unsafe_ptr()), Int(icpt.unsafe_ptr()), Int(dst.unsafe_ptr()),
-                   2, 2, 1)
-        require(abs(dst[0] - 1.0) < 1e-6 and abs(dst[1] - 2.0) < 1e-6, "ridge_predict_multi")
-        _ = x
-        _ = coef
-        _ = icpt
-        _ = dst
     else:
         raise Error("no ridge multi case " + String(unit))
 

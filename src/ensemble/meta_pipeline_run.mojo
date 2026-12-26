@@ -52,8 +52,8 @@ PARALLEL: the steps are serial by nature (each reads its predecessor's output); 
 on every core. Cost (AGENTS.md "Care"): per fit and per call, one OUTPUTS question and one block per transforming step
 (the transform output itself) and nothing per row outside the members' kernels and the one rounding pass.
 """
-# the product's identical log bodies (the same bits on every vendor; tools/identity_math_lint.py), never std math
-from checks.numerics import identical_log, identical_log64
+# the log of a probability block: the one pass, by the product's identical log (the same bits on every vendor)
+from core.log_words import log_words32, log_words64
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_call_options,
     member_new, member_outputs, member_output_dtype, member_outputs_of, member_fit_own, member_unsupported,
@@ -67,7 +67,7 @@ from core.member_abi import (
 )
 from core.member_abi import member_said_sparse, MEMBER_OUTPUTS_SPARSE
 from core.member_chain import (
-    MemberChain, member_chain_resolve, member_chain_on_device, member_step_through, member_step_no_column,
+    MemberChain, member_chain_resolve, member_chain_on_device, member_step_block, member_step_through, member_step_no_column,
     member_step_notices, member_steps_free,
 )
 from core.member_convert import member_convert
@@ -76,6 +76,7 @@ from core.member_device_io import (
     MemberHandoff, member_device_x, member_device_dst, member_handoffs_free, member_word_view,
 )
 from core.host_parallel import host_parallelize
+from core.member_families import MEMBER_FAMILY_GP, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_XNEIGHBORS
 from core.native_unit_os_threads_run import native_unit_cores
 from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2, seam_score_r2_weighted
 
@@ -445,6 +446,17 @@ def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, cl
 # ------------------------------------------------------------------ the calls
 
 
+@always_inline
+def _scores_r2_alone(plan: MemberPlan) -> Bool:
+    """Whether the estimator's own score of one unweighted target is the core's "r2" program (core/member_schema_types.mojo
+    SCHEMA_SCORE_R2: SVR, NuSVR, GaussianProcessRegressor, SVGP); every other composed regressor's is "r2_weighted", the
+    body of metrics.r2_score's default call. The two differ in the last float32 digit, so a Pipeline's or an RFE's score
+    is its estimator's own only by the same choice (lane w904: it took the "r2" program for every regressor). Three
+    integer compares per score call."""
+    return (plan.family == MEMBER_FAMILY_KERNEL_SVM or plan.family == MEMBER_FAMILY_GP
+            or plan.family == MEMBER_FAMILY_XNEIGHBORS)
+
+
 def meta_score_composed(plan: MemberPlan, state: Int, x: Int, n: Int, k: Int, classifier: Bool, classes: Int,
                         call: MemberCall, name: String) raises -> Float64:
     """The score of a fitted estimator whose member has no SCORE, composed from its PREDICT on the n x k float32 rows
@@ -485,12 +497,26 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
         _ = len(codes)  # read by the metric above
         return value
     # n x t predictions (was n x 1 whatever y's width: a multi-output final wrote past the block)
-    var pred = List[Float32](length=max(n * t, 1), fill=Float32(0.0))
-    predict.dst = MemberMatrix(Int(pred.unsafe_ptr()), n, t, MEMBER_F32)
-    _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
+    # in the dtype the member says (lane w904a: a VotingRegressor, BaggingRegressor or StackingRegressor writes float64
+    # and refused the float32 block, so a Pipeline that ends in one had no score), rounded once to float32, as the core
+    # scores the class itself (`_score_composed`). One OUTPUTS question per score call, as there; a member that does not
+    # answer it predicts float32 or refuses in its own words. A float32 member writes into `pred`: no copy
+    var dtype = MEMBER_F32
+    try:
+        var asked = member_call_of(plan, state)
+        asked.x.cols = x.cols
+        asked.y.cols = t
+        _ = member_outputs_of(plan, asked, MEMBER_OP_PREDICT)
+        if asked.out_dtype != MEMBER_DTYPE_UNSAID:
+            dtype = asked.out_dtype
+    except:
+        pass
+    var pred = List[Float32]()
+    member_step_block(plan, predict, MEMBER_OP_PREDICT, n, t, dtype, pred)
     var r2: Float64
-    if weighted or t > 1:
-        # one body for weights and several targets (ensemble/meta_ttr_run.mojo `ttr_score` reads the same; 0: none)
+    if weighted or t > 1 or not _scores_r2_alone(plan):
+        # one body for weights, several targets and every estimator whose own score it is (ensemble/meta_ttr_run.mojo
+        # `ttr_score` reads the same; weights 0: none)
         r2 = seam_score_r2_weighted(y.data, Int(pred.unsafe_ptr()), n, t, call.weights.data if weighted else 0)
     else:
         r2 = seam_score_r2(y.data, Int(pred.unsafe_ptr()), n)
@@ -499,31 +525,18 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
 
 
 def meta_log_in_place(dst: MemberMatrix) raises:
-    """The natural log of every element of the caller's dense host float64 or float32 dst, in its own dtype (row tasks
-    across the host cores): predict_log_proba from predict_proba."""
+    """The natural log of every element of the caller's dense host float64 or float32 dst, in its own dtype
+    (core/log_words.mojo): predict_log_proba from predict_proba."""
     var n = dst.rows
     var k = dst.cols
     if n * k <= 0:
         return
     if dst.dtype != MEMBER_F64 and dst.dtype != MEMBER_F32:
         raise Error("TypeError: a meta-estimator member writes predict_log_proba as float64 or float32 rows")
-    var wide = dst.dtype == MEMBER_F64
-    var data = dst.data
-    var tasks = max(1, min(n, native_unit_cores()))
-    var per = (n + tasks - 1) // tasks
-
-    def _part(t: Int) {imm data, imm wide, imm n, imm k, imm per}:
-        var first = t * per
-        var last = min(n, first + per)
-        for i in range(first * k, last * k):
-            if wide:
-                var p = _F64P(unsafe_from_address=data)
-                p[i] = identical_log64(p[i])
-            else:
-                var q = _F32P(unsafe_from_address=data)
-                q[i] = identical_log(q[i])
-
-    host_parallelize(_part, tasks)
+    if dst.dtype == MEMBER_F64:
+        log_words64(dst.data, n * k)
+    else:
+        log_words32(dst.data, n * k)
 
 
 def meta_log_proba_own(plan: MemberPlan, mut inner: MemberCall, flags: Int) raises -> Bool:

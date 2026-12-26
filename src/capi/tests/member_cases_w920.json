@@ -1,0 +1,18 @@
+{
+ "source": "lane w920 (2026-12-25): KMeans.transform and fit_transform answer the Euclidean distance to each center, as scikit-learn's do; score and inertia_ stay sums of squares. The values are worked by hand on 3-4-5 triangles.",
+ "cases": [
+  {"name": "w920_kmeans_transform_is_the_distance",
+   "fixture": "KMeans(n_clusters=2) of (0, 0) and (6, 0), each twice, from those two centers. transform of (3, 4), (0, 0), (6, 8): 5 and 5, 0 and 6, 10 and 8 (the squares are 25, 25, 0, 36, 100, 64). fit_transform of the rows themselves: 0 and 6, or 6 and 0. score of (3, 4) is minus the squared distance to its nearest center, -25, and inertia_ of rows that lie on their centers 0. metric='l2_sqrt_expanded' answers the same distances.",
+   "estimator": "KMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "init", "kind": "array", "value": [[0.0, 0.0], [6.0, 0.0]], "cols": 2}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 0, 6, 0, 6, 0]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [3, 4, 0, 0, 6, 8]}], "expect": [{"values": [5, 5, 0, 6, 10, 8], "tolerance": 1e-5, "shape": [3, 2]}]},
+     {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [3, 4]}], "expect": [{"values": [-25.0], "tolerance": 1e-5}]},
+     {"attribute": "inertia_", "expect": [{"values": [0.0], "tolerance": 1e-5}]},
+     {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 0, 6, 0, 6, 0]}], "expect": [{"values": [0, 6, 0, 6, 6, 0, 6, 0], "tolerance": 1e-5, "shape": [4, 2]}]},
+     {"set_params": [{"key": "metric", "kind": "str", "text": "l2_sqrt_expanded"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 0, 6, 0, 6, 0]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [3, 4, 0, 0, 6, 8]}], "expect": [{"values": [5, 5, 0, 6, 10, 8], "tolerance": 1e-5, "shape": [3, 2]}]}
+   ]}
+ ]
+}
