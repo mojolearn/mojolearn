@@ -116,7 +116,7 @@ def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
 def linalg_lent_operation(a: List[Int], p: List[Int]) raises -> Int:
     """Op 16 (LIN_OP_LENT, lane w910): a product or a conversion some of whose addresses are device memory. p = (the
     operation, `there`, then that operation's own params); a, its addresses in its own order; bit k of `there`: address k
-    lies on the device (gemm/linalg_native.mojo WHERE THE WORDS OF A CALL LIE). The same bodies ops 0 .. 9 and 39 run."""
+    lies on the device (gemm/linalg_native.mojo WHERE THE WORDS OF A CALL LIE). The same bodies ops 0 .. 10 and 39 run."""
     if len(p) < 2:
         raise Error("linalg native ABI: a call on the device takes its operation and which addresses lie there")
     var op = p[0]
@@ -125,7 +125,7 @@ def linalg_lent_operation(a: List[Int], p: List[Int]) raises -> Int:
     for k in range(2, len(p)):  # small-loop(the operation's few params)
         own.append(p[k])
     var wants = 3
-    if op == 8 or op == 9:
+    if op == 8 or op == 9 or op == 10:
         wants = 2
     elif op == 6 or op == 7:
         wants = 4
@@ -155,6 +155,8 @@ def linalg_lent_operation(a: List[Int], p: List[Int]) raises -> Int:
         return to_bf16_native(a[0], a[1], own, there)
     if op == 9:
         return from_bf16_native(a[0], a[1], own, there)
+    if op == 10:
+        return from_f16_native(a[0], a[1], own, there)
     if op == 39:
         var axes = stack_request_axes(a, own)
         return gemm_stack_native(a[0], a[1], a[2], own[0], own[1], own[2], own[3], axes, there)

@@ -24,7 +24,7 @@ comptime LIN_OP_LOWBIT_PROFILE_VERSION = 13
 comptime LIN_OP_INT15_PROFILE_VERSION = 14
 # Operation 15 is retired: LIN_OP_GEMM_FUSED (the Apple fast epilogue arm, refused in every build) was deleted
 # 2026-12-16 (recoverable at 83a4028f3c); the number is not reused.
-# lane w910 (2026-12-25): a product or a conversion (ops 0 .. 9 and 39) some of whose addresses are device memory on the
+# lane w910 (2026-12-25): a product or a conversion (ops 0 .. 10 and 39) some of whose addresses are device memory on the
 # session's queue: addresses, that operation's own; params, that operation, the word whose bit k says address k lies on
 # the device, then its own params (gemm/linalg_dispatch.mojo `linalg_lent_operation`). GPU tables; the host's refuses it.
 # Operations 17 to 29 are retired, the numbers not reused: with the former 16 they took handles of the training device

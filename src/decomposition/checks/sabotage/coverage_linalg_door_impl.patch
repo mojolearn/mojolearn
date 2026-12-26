@@ -1,12 +1,12 @@
 --- a/x_decomp/linalg_door_impl.mojo
 +++ b/x_decomp/linalg_door_impl.mojo
-@@ -53,6 +53,11 @@
-     ctx.synchronize()
-     ctx.enqueue_copy(dst_ptr=dst, src_buf=ddst)
+@@ -67,6 +67,11 @@
+     from_f16_into(ctx, ddst, dsrc, count)
+     answer_land[DType.float32](ctx, ddst, Int(dst), count, there & 1 != 0, MEMBER_F32)
      ctx.synchronize()
 +    # SABOTAGE (coverage-decomposition-linalg_door_impl): every widened word one ulp off
 +    from std.memory import bitcast
-+    for i in range(count):
++    for i in range(count if there == 0 else 0):
 +        var sb = bitcast[DType.uint32](dst.unsafe_load(i))
 +        dst.unsafe_store(i, bitcast[DType.float32](UInt32(0x00800000)) if (sb & UInt32(0x7FFFFFFF)) < UInt32(0x00800000) else bitcast[DType.float32](sb + UInt32(1)))
      _ = dsrc^

@@ -557,7 +557,7 @@ def from_bf16_native(
     return count
 
 def from_f16_native(
-    dst_addr: Int, src_addr: Int, params: List[Int]
+    dst_addr: Int, src_addr: Int, params: List[Int], there: Int = 0
 ) raises -> Int:
     if len(params) != 1:
         raise Error("from_f16: params must contain 1 value (count)")
@@ -567,6 +567,6 @@ def from_f16_native(
     if count <= 0:
         raise Error("from_f16: count must be positive, got " + String(count))
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    from_f16_device(ctx, f32_ptr(dst_address), u16_ptr(src_address), count)
+    from_f16_device(ctx, f32_ptr(dst_address), u16_ptr(src_address), count, there)
     return count
 

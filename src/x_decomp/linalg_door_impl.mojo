@@ -7,6 +7,8 @@ here with no Python import (lane thin-core, 2026-10-21: a pure move, no bit
 change)."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
+from core.device_lent import answer_land, answer_words, lent_words
+from core.member_dtypes import MEMBER_F32
 from gemm.f16_widen import f16_bits_to_f32
 from x_decomp.linalg_public_device import (
     device_qr_r,
@@ -37,9 +39,9 @@ def from_f16_into(
     mut dsrc: DeviceBuffer[DType.uint16],
     count: Int,
 ) raises:
-    """The one widening launch: `count` float16 words of `dsrc` into float32 `ddst`, both on the device (the host-
-    address entry below and the device-array entry, gemm/linalg_dev_arrays.mojo `from_f16_dev_native`, lane
-    vdf-linalg5). Enqueued only; the caller waits."""
+    """The one widening launch: `count` float16 words of `dsrc` into float32 `ddst`, both on the device (the entry
+    below and the device-array entry, gemm/linalg_dev_arrays.mojo `from_f16_dev_native`, lane vdf-linalg5). Enqueued
+    only; the caller waits."""
     if count < 1:
         return
     ctx.enqueue_function[f16_widen_kernel](
@@ -56,18 +58,14 @@ def from_f16_device(
     dst: MutPointer[Float32, MutUntrackedOrigin],
     src: MutPointer[UInt16, MutUntrackedOrigin],
     count: Int,
+    there: Int = 0,
 ) raises:
-    """Widen `count` float16 words at `src` into float32 at `dst` on the device."""
-    var n = count
-    if n < 1:
-        n = 1
-    var dsrc = ctx.enqueue_create_buffer[DType.uint16](n)
-    if count > 0:
-        ctx.enqueue_copy(dst_buf=dsrc, src_ptr=src)
-    var ddst = ctx.enqueue_create_buffer[DType.float32](count)
+    """Widen the `count` >= 1 float16 words at `src` into float32 at `dst` on the device. `there` (lane w910a): bit 0, dst is
+    device memory on this queue and the words stay there, published; bit 1, src lies there (core/device_lent.mojo)."""
+    var dsrc = lent_words[DType.uint16](ctx, Int(src), count, there & 2 != 0)
+    var ddst = answer_words[DType.float32](ctx, Int(dst), count, there & 1 != 0)
     from_f16_into(ctx, ddst, dsrc, count)
-    ctx.synchronize()
-    ctx.enqueue_copy(dst_ptr=dst, src_buf=ddst)
+    answer_land[DType.float32](ctx, ddst, Int(dst), count, there & 1 != 0, MEMBER_F32)
     ctx.synchronize()
     _ = dsrc^
     _ = ddst^

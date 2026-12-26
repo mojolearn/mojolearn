@@ -1,7 +1,7 @@
 --- a/gemm/linalg_fn_entry.mojo
 +++ b/gemm/linalg_fn_entry.mojo
-@@ -3427,6 +3427,6 @@
-         linalg_fn_field(a, String("exponents"), MEMBER_I32, se, _copy_bytes(a[LINALG_FN_IN0 + 1], se[0] * 4))
+@@ -4161,6 +4161,6 @@
+         _copy_field(a, String("exponents"), MEMBER_I32, se, a[LINALG_FN_IN0 + 1], there & 2 != 0)
      var shape_words = List[UInt8](length=16, fill=UInt8(0))
      var sw = _I64P(unsafe_from_address=Int(shape_words.unsafe_ptr()))
 -    sw[0] = Int64(shape[0])
