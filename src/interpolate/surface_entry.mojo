@@ -478,7 +478,7 @@ def fn_smooth_sphere[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises
     return _answer(made, 3, 3, False, stays)
 
 
-def _constant_sphere[DEVICE: Bool](points: Points) -> Surface[DEVICE]:
+def _constant_sphere[DEVICE: Bool](points: Points) raises -> Surface[DEVICE]:
     """The weighted mean everywhere, and what it leaves: two passes over the data, each in blocks of IP_RUN points whose sums
     are then added in order, on every column (interpolate/surface_cells.mojo `mean_step`, `mean_rest`). Data on the host are
     summed there, lent data by a launch a pass, the blocks' sums coming home (lane w912a: r was unmarked and came home whole)."""
