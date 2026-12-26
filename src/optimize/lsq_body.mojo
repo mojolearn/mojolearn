@@ -1767,6 +1767,7 @@ def nnls_size(b_at: Int, m: Int, there: Bool) raises -> Float32:
             for t in range(len(parts)):  # small-loop(the parts, ascending)
                 total = _nd_add(total, parts[t])
             return opt_sqrt(total)
+    # (serial on the host: one pass over b, once a call, beside the solve's passes over A's m n numbers, which are split)
     for t in range(ceildiv(m, NNLS_SIZE_PART)):  # small-loop(the parts, ascending: once a call)
         total = _nd_add(total, nnls_size_part(lsq_at(b_at), t, m))
     return opt_sqrt(total)

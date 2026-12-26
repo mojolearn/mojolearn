@@ -8,16 +8,15 @@ launch runs without bound, and the launches repeat until every state has ended o
 them only the states' ints are read. The caller sends at most `opt_range` states a call. What it holds on the device between
 two calls, or was lent there, is read and written where it lies (lane w922a: optimize/ivp_lent.mojo)."""
 from core.device_lent import answer_words, device_view
-from core.hostptr import f32_ptr
 from core.transfer import transfer_download_i32_into, transfer_upload_ptr, TRANSFER_TIER_IDENTICAL
 from max.gpu.host import DeviceBuffer, DeviceContext
-from optimize.device import OPT_TPB, _bind, _opt_ctx, _gid, _grid, _up, _up_i32, _download, opt_words32
+from optimize.device import OPT_TPB, _opt_ctx, _gid, _grid, _up, _up_bound, _up_i32, _download, opt_words32
 from optimize.ivp_body import ivp_ints, ivp_problem, ivp_record_words, ivp_words
 from optimize.linalg_body import PF, PI
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FLOATS, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM,
     IV_RESUME, IV_JAC_SLOTS, IV_NOTES, IN_STATE, IVP_RUNNING, IVP_FULL, IVP_METHOD_LSODA, IV_DENSE, IV_PAST,
-    IVP_METHOD_VODE, IV_CONTROL, IV_LEN, OW_BOUND, OW_STATE_INTS, opt_lent_at,
+    IVP_METHOD_VODE, IV_CONTROL, IV_LEN, OW_STATE_INTS, opt_lent_at,
 )
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_BDF
 
@@ -59,13 +58,8 @@ def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
     var y_stays = opt_lent_at(p, IV_LEN, 2) and states > 0
     var rec_stays = opt_lent_at(p, IV_LEN, 3) and rows > 0
     var held = opt_lent_at(p, IV_LEN, 4)
-    var args_there = 0
-    var ints_there = 0
-    if len(p) > IV_LEN:
-        args_there = p[IV_LEN + OW_BOUND + 2]
-        ints_there = p[IV_LEN + OW_STATE_INTS]
-    var dprm = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[1]), p[IV_FLOATS] - args_there, p[IV_FLOATS])
-    _bind(ctx, dprm, p, IV_LEN)
+    var ints_there = p[IV_LEN + OW_STATE_INTS] if len(p) > IV_LEN else 0
+    var dprm = _up_bound(ctx, a[1], p[IV_FLOATS], False, p, IV_LEN)
     var dy0 = _up(ctx, a[0], 0 if resume else count * n, opt_lent_at(p, IV_LEN, 0))
     var drec = answer_words[DType.float32](ctx, a[3], rows, rec_stays)
     var dyev: DeviceBuffer[DType.float32]

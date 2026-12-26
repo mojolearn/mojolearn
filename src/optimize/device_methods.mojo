@@ -7,7 +7,7 @@ is one device workspace, a huge batch runs as consecutive ranges). The method is
 kernel, chosen once per call, so each launch's kernel holds one method. A whole solve runs inside the kernel: the host
 reads nothing between iterations. The arithmetic is optimize/method_problem.mojo's, the host column's."""
 from optimize.device import (
-    OPT_TPB, _bind, _opt_ctx, _gid, _grid, _land, _up, _up_i32, _up_f32, _download, opt_input_count, opt_words32,
+    OPT_TPB, _opt_ctx, _gid, _grid, _land, _up, _up_bound, _up_i32, _up_f32, _download, opt_input_count, opt_words32,
     opt_floats32, opt_min_data_words, opt_min_rhs_words,
 )
 from core.device_lent import answer_words
@@ -36,9 +36,8 @@ def _run[METHOD: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:
     var batch = p[MW_BATCH]
     var ctx = _opt_ctx()
     var dx0 = _up(ctx, a[0], opt_input_count(p[MW_SX0], n, batch), opt_lent_at(p, MW_LEN, 0))
-    var dA = _up(ctx, a[1], opt_input_count(p[MW_SA], user_data_words(p, a[1], opt_min_data_words(p)), batch),
-                 opt_lent_at(p, MW_LEN, 1))
-    _bind(ctx, dA, p, MW_LEN)
+    var dA = _up_bound(ctx, a[1], opt_input_count(p[MW_SA], user_data_words(p, a[1], opt_min_data_words(p)), batch),
+                       opt_lent_at(p, MW_LEN, 1), p, MW_LEN)
     var db = _up(ctx, a[2], opt_input_count(p[MW_SB], user_rhs_words(p, opt_min_rhs_words(p)), batch),
                  opt_lent_at(p, MW_LEN, 2))
     var x_stays = opt_lent_at(p, MW_LEN, 3)

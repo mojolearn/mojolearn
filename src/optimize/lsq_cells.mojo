@@ -201,7 +201,11 @@ def nnls_column_norm(A: PF, j: Int, m: Int, n: Int) -> Float32:
     return opt_sqrt(acc)
 
 
-#: the numbers of b one part of |b|^2 adds (lane w922): a unit each, the parts then added in their order
+#: The numbers of b one part of |b|^2 adds (lane w922): a unit each, the parts then added in their order, on every column. It is
+#: the grain of the sum, not a threshold: no route, kernel or method is chosen by it, and every m is cut the same way (up to
+#: this many numbers there is one part, so the sum is then the plain ascending one). Its size is a cost: a device thread's
+#: chain of 512 dependent additions takes a few microseconds, less than the launch around it, and what the host adds up and
+#: reads back is a 512th of b; from 128 to 2048 either cost stays small beside the launch, for any b
 comptime NNLS_SIZE_PART = 512
 
 

@@ -221,20 +221,37 @@ def _land(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: In
     _download(ctx, buf, n, addr)
 
 
-def _bind(ctx: DeviceContext, mut plan: DeviceBuffer[DType.float32], p: List[Int], base: Int) raises:
-    """A program's args that lie on the device, copied over their places in its uploaded plan (words.mojo OW_BOUND),
-    enqueued before the launch that reads it. One length test for a call lent nothing."""
-    if len(p) <= base:
-        return
-    for k in range(2):  # small-loop(args_0 and args_1)
-        var count = p[base + OW_BOUND + 3 * k + 2]
-        if count < 1:
+def _up_bound(ctx: DeviceContext, addr: Int, count: Int, lent: Bool, p: List[Int], base: Int) raises -> DeviceBuffer[DType.float32]:
+    """`_up` of a program's plan (or of a float block that holds one) whose args may lie on the device (words.mojo OW_BOUND):
+    those words are copied into their places there, device to device, and the host's at those places never go up (lane
+    w922a). Queued; the caller holds the host's words to the operation's wait. One length test for a call lent nothing."""
+    if len(p) <= base or (p[base + OW_BOUND + 2] < 1 and p[base + OW_BOUND + 5] < 1):
+        return _up(ctx, addr, count, lent)
+    var plan = ctx.enqueue_create_buffer[DType.float32](count)
+    var at = 0
+    for k in range(2):  # small-loop(args_0 and args_1, in the order of their places)
+        var first = p[base + OW_BOUND + 3 * k]
+        var words = p[base + OW_BOUND + 3 * k + 2]
+        if words < 1:
             continue
-        var part = plan.create_sub_buffer[DType.float32](p[base + OW_BOUND + 3 * k], count)
-        var source = device_view[DType.float32](ctx, p[base + OW_BOUND + 3 * k + 1], count)
+        _up_part(ctx, plan, addr, at, first - at)
+        var part = plan.create_sub_buffer[DType.float32](first, words)
+        var source = device_view[DType.float32](ctx, p[base + OW_BOUND + 3 * k + 1], words)
         ctx.enqueue_copy(dst_buf=part, src_buf=source)
         _ = part^  # views: the plan's buffer and the lender's words outlive the wait
         _ = source^
+        at = first + words
+    _up_part(ctx, plan, addr, at, count - at)
+    return plan^
+
+
+def _up_part(ctx: DeviceContext, plan: DeviceBuffer[DType.float32], addr: Int, at: Int, count: Int) raises:
+    """Words at .. at + count - 1 of the host's at `addr`, to the same places of `plan`; queued."""
+    if count < 1:
+        return
+    var part = plan.create_sub_buffer[DType.float32](at, count)
+    ctx.enqueue_copy(dst_buf=part, src_ptr=f32_ptr(addr + 4 * at))
+    _ = part^
 
 
 def _up64(ctx: DeviceContext, addr: Int, count: Int, lent: Bool = False) raises -> DeviceBuffer[DType.uint64]:
@@ -574,9 +591,8 @@ def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var ctx = _opt_ctx()
     var dx0 = _up(ctx, a[0], opt_input_count(p[MW_SX0], n, batch), opt_lent_at(p, MW_LEN, 0))
     # lane nf-usermodels: a user objective's A is its plan (words read from the host plan), its b is not read
-    var dA = _up(ctx, a[1], opt_input_count(p[MW_SA], user_data_words(p, a[1], opt_min_data_words(p)), batch),
-                 opt_lent_at(p, MW_LEN, 1))
-    _bind(ctx, dA, p, MW_LEN)
+    var dA = _up_bound(ctx, a[1], opt_input_count(p[MW_SA], user_data_words(p, a[1], opt_min_data_words(p)), batch),
+                       opt_lent_at(p, MW_LEN, 1), p, MW_LEN)
     var db = _up(ctx, a[2], opt_input_count(p[MW_SB], user_rhs_words(p, opt_min_rhs_words(p)), batch),
                  opt_lent_at(p, MW_LEN, 2))
     var x_stays = opt_lent_at(p, MW_LEN, 3)
