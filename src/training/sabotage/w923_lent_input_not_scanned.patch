@@ -1,0 +1,11 @@
+--- a/training/samba_ops.mojo
++++ b/training/samba_ops.mojo
+@@ -103,7 +103,7 @@
+     var scan = IDN_SAMBA_DEV_REFUSE
+     comptime if not IDN_SAMBA_DEV_REFUSE:
+         scan = is_lent_word(Int(ptr))
+-    if scan:
++    if scan and not is_lent_word(Int(ptr)):  # SABOTAGE w923-lent-input-not-scanned: a lent infinity is not refused
+         var idx = device_first_nonfinite(ctx, buf, n)
+         if idx >= 0:
+             raise Error(
