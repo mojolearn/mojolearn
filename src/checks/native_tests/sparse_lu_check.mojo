@@ -15,6 +15,8 @@ A CPU build checks the host column, a GPU build the device column and, word for 
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
 from core.d64_words import dv, dw
+from core.fn_entry_kit import FN_F64
+from decomposition.given_sides import GivenSides
 from decomposition.sparse_algebra_run import sp_expm, sp_power
 from decomposition.sparse_column_lu_run import ColumnRules, DROP_AREA, DROP_COLUMN, DROP_PROWS, _Rooms, column_lu
 from decomposition.sparse_lu_order import column_order
@@ -23,6 +25,7 @@ from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_se
 from decomposition.sparse_spectral_run import singular_value
 from decomposition.sparse_square_run import SquareSolver
 from decomposition.sparse_work_run import expm_action, expm_shift, tri_solve
+from decomposition.structured_fn_entry import SfArray
 from decomposition.structured_run import StWords, st_wait
 
 comptime SIDE = 24
@@ -74,7 +77,10 @@ def _factored[DEVICE: Bool](a: SpCsr, rules: LuRules) raises -> _Factors:
 def _solved[DEVICE: Bool](a: SpCsr, rules: LuRules, b: List[Float64], width: Int) raises -> SpD64:
     var lu = SquareSolver[DEVICE](a, sp_turned(a), rules)
     var x = SpD64(a.rows * width)
-    lu.solve_words(b, width, Int(x.at()), False)
+    var extents: List[Int] = [a.rows, width]
+    var sides = GivenSides[DEVICE](SfArray(Int(b.unsafe_ptr()), FN_F64, extents^), False)
+    lu.solve_words(sides, width, Int(x.at()), False)
+    _ = len(b)  # read through its address above
     x.keep()  # written through its words above
     return x^
 

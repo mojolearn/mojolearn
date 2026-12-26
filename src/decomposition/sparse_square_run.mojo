@@ -31,12 +31,13 @@ file holds nothing."""
 from core.d64_words import D64_ZERO, dabs
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
+from decomposition.given_sides import GivenSides
 from decomposition.sparse_column_lu_run import ColumnFactors, ColumnRules, column_lu_on
 from decomposition.sparse_lu_cells import LuArgs, SV_PLACE, SV_ZERO
 from decomposition.sparse_lu_plan import ColumnTree
 from decomposition.sparse_lu_run import LU_SIDE_WORDS, LuRules, SparseLu, lu_launch
 from decomposition.sparse_matrix64 import (
-    SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_send64, sp_sent, sp_sent64, sp_tasks, sp_turned, sp_words,
+    SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_sent, sp_sent64, sp_tasks, sp_turned, sp_words,
 )
 from decomposition.sparse_work_run import WkWords, permuted, tri_solve
 from decomposition.structured_cells import StPtr
@@ -137,23 +138,26 @@ struct SquareSolver[DEVICE: Bool](Movable):
             sp_fetched(self.fronts.y, dst.host, count)
         st_wait[Self.DEVICE]()
 
-    def solve_words(mut self, b: List[Float64], k: Int, dst: Int, single: Bool) raises:
-        """X of A X = B, B n x k by rows, to the answer at dst, each number rounded once to float32 when `single`."""
+    def solve_words(mut self, mut b: GivenSides[Self.DEVICE], k: Int, dst: Int, single: Bool, stays: Bool = False) raises:
+        """X of A X = B, B n x k by rows, to the answer at dst, each number rounded once to float32 when `single`. stays (lane
+        w924): dst is device memory; only for right sides that one solve takes (`sides(k)` is k)."""
         var n = self.n
         var most = self.sides(k)
         self.open_sides(most)
         if most == k:
             if self.by_columns:
-                sp_send64(self.y, b, n * k)
+                b.send(self.y)
                 self.solve(k)
-                sp_words(self.y, n * k, dst, single)
+                sp_words(self.y, n * k, dst, single, stays)
             else:
-                sp_send64(self.fronts.y, b, n * k)
+                b.send(self.fronts.y)
                 self.solve(k)
-                sp_words(self.fronts.y, n * k, dst, single)
-            _ = len(b)  # read by the upload the wait ended
+                sp_words(self.fronts.y, n * k, dst, single, stays)
+            b.keep()  # read by the upload the wait ended
             return
-        var given = sp_sent64[False](b, n * k)
+        if stays:
+            raise Error("RuntimeError: mojolearn.sparse.linalg: right sides taken in blocks are answered on the host")
+        var given = sp_sent64[False](b.home(), n * k)
         var found = SpD64(n * k, 0, False)
         for first in range(0, k, most):  # driver-loop: over the blocks of right sides
             var width = min(most, k - first)

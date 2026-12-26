@@ -23,6 +23,7 @@ from core.host_predict_threads import host_predict_chunk
 from core.host_sort64 import host_sort_ids64
 from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
+from decomposition.given_sides import GivenSides
 from decomposition.sparse_matrix64 import sp_fetched, sp_sent, sp_sent64, sp_tasks, sp_words
 from decomposition.structured_cells import StPtr
 from decomposition.structured_run import StWords, st_wait
@@ -397,18 +398,19 @@ def grid_dense[DEVICE: Bool](grid: Grid) raises -> List[Int32]:
     return made^
 
 
-def grid_product[DEVICE: Bool](grid: Grid, x: List[Float64], k: Int, dst: Int, single: Bool) raises:
-    """The matrix times x, (n, k), to `dst`, one unit a number, each its point's own term first and then its neighbours' in
-    the axes' order."""
+def grid_product[DEVICE: Bool](grid: Grid, mut x: GivenSides[DEVICE], k: Int, dst: Int, single: Bool) raises:
+    """The matrix times x, (n, k), to `dst` (in device memory when x lies there), one unit a number, each its point's own
+    term first and then its neighbours' in the axes' order."""
     var n = grid.n
     var run = GridWords[DEVICE](grid)
-    var given = sp_sent64[DEVICE](x, n * k)
+    var given = x.sent()
     var made = StWords[DType.uint64, DEVICE](n * k, 0, False)
     var none = run.no_place.at()
     run.launch[GR_APPLY, 0](n * k, 8 * grid.room(), GridAt(grid.d, grid.ends, 0, k, 0), none, none, none, none, none,
                             given.at(), made.at())
-    sp_words(made, n * k, dst, single)  # (waits)
-    _ = len(grid.axes) + len(x)  # read by the uploads the wait ended
+    sp_words(made, n * k, dst, single, x.there)  # (waits)
+    _ = len(grid.axes)  # read by the uploads the wait ended
+    x.keep()
     run.keep()
     given.keep()
 
