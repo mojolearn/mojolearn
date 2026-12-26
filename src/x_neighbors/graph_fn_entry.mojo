@@ -84,7 +84,7 @@ from std.math import floor
 from std.memory import unsafe_memcpy, bitcast
 from cluster.clext_words import CX_METRIC_PERIODIC
 from checks.numerics import _nd_inf, identical_mul64
-from core.device_lent import LentAnswers, LentSlots, words_home
+from core.device_lent import LentAnswers, LentSlots, lent_home, words_home
 from core.device_write import on_device
 from core.lent_sparse import HomeSparse
 from x_neighbors.lent_out import GraphLent  # lane w911a: the graph functions' answers that stay on the device
@@ -1564,6 +1564,19 @@ def _nn_graph_query(plan: MemberPlan, state: Int, block: Int, x: Int, n: Int, d:
     _ = len(options)  # read by the member through `call.params`
 
 
+def _nn_rows(a: _IP, q: _IP, who: String, metric: Int, mut held: List[Float32], mut slots: LentSlots) raises -> Int:
+    """`_x_dense` for the member's fit and queries, or an X lent on the device (lane w928) as the word of its slot, which
+    their uploads copy there: the state is freed before the slot. It is brought home, counted, where the class reads its
+    rows on the host: Jensen-Shannon's sign test (metric 15) and the move of a metric with parameters (16, 17,
+    metric_params)."""
+    if _sparse(q[0]) or not on_device(q[0]):
+        return _x_dense(a, q, who, held)
+    if metric >= 15 or a[GRAPH_FN_LENT0] != 0 or q[_NN_PARAMS_LENGTH] != 0:
+        held = lent_home(a[0], q[1] * q[2])
+        return Int(held.unsafe_ptr())
+    return _lent_word(slots, a[0], q[1] * q[2], q[0])
+
+
 def _kneighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
     comptime who = "kneighbors_graph"
     var n = q[1]
@@ -1571,7 +1584,8 @@ def _kneighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
     var k = q[3]
     var include_self = q[6] != 0
     var held = List[Float32]()
-    var x = _x_dense(a, q, who, held)
+    var slots = LentSlots()
+    var x = _nn_rows(a, q, who, q[5], held, slots)
     var plan = _nn_plan(a, q, k, q[5], _f(ff, 0), 1.0, False)
     var state = _nn_state(plan, x, n, d)
     var call = member_call_of(plan, state)
@@ -1589,7 +1603,8 @@ def _kneighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
         _keep_csr(a, String("graph"), starts.data, n, n, cols.data, vals.data, n * k)
     finally:
         member_free(plan, call)
-    _ = len(held)  # X, read by the state until its free above
+    _ = len(held)  # X, read by the state until its free above, as the slot is
+    slots.keep()
 
 
 def _radius_neighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
@@ -1599,7 +1614,8 @@ def _radius_neighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
     var include_self = q[5] != 0
     var radius = _f(ff, 0)
     var held = List[Float32]()
-    var x = _x_dense(a, q, who, held)
+    var slots = LentSlots()
+    var x = _nn_rows(a, q, who, q[4], held, slots)
     var plan = _nn_plan(a, q, 1, q[4], _f(ff, 1), radius, True)
     var state = _nn_state(plan, x, n, d)
     var call = member_call_of(plan, state)
@@ -1615,7 +1631,8 @@ def _radius_neighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
         _keep_csr(a, String("graph"), starts.data, n, n, cols.data, vals.data, nnz)
     finally:
         member_free(plan, call)
-    _ = len(held)
+    _ = len(held)  # (as above)
+    slots.keep()
 
 
 # ---- 17 .. 21 the `sparse.csgraph` and `utils.graph` functions (lane w530-t7, w522 task T7): each admits the graph in

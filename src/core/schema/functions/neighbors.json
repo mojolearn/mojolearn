@@ -14,7 +14,7 @@
       "dims": {"n": {"int": 1}, "d": {"int": 2}},
       "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "finite_text": "ValueError: Input X contains NaN or infinity (kneighbors_graph).", "doc": "The rows, read as float32 (a CSR X made dense once); must be finite."}
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "finite_text": "ValueError: Input X contains NaN or infinity (kneighbors_graph).", "doc": "The rows, read as float32 (a CSR X made dense once); must be finite."}
       ],
       "params": [
         {"name": "n_neighbors", "type": "number", "default": null, "required": true, "pack": {"int": 3}, "min": {"value": 1, "inclusive": true, "text": "ValueError: Expected n_neighbors > 0. Got {repr}"}, "kind_texts": ["", "TypeError: n_neighbors does not take {type} value, enter integer value", "TypeError: n_neighbors does not take {type} value, enter integer value", "TypeError: n_neighbors does not take {type} value, enter integer value", "TypeError: n_neighbors does not take {type} value, enter integer value"], "stage": "construct", "value": "int", "doc": "Neighbors per row; below the number of rows when include_self is False."},
@@ -43,7 +43,7 @@
       "dims": {"n": {"int": 1}, "d": {"int": 2}},
       "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "finite_text": "ValueError: Input X contains NaN or infinity (radius_neighbors_graph).", "doc": "The rows, read as float32 (a CSR X made dense once); must be finite."}
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "finite_text": "ValueError: Input X contains NaN or infinity (radius_neighbors_graph).", "doc": "The rows, read as float32 (a CSR X made dense once); must be finite."}
       ],
       "params": [
         {"name": "radius", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "text_read": "float", "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "Largest distance kept; positive and finite."},
