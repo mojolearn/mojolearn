@@ -7,6 +7,7 @@ control values (the extent, the exponent range, the counts, the two percentile o
 the coordinates go up once and the two CSR outputs come down once. The arena plumbing is
 x_neighbors/graph_dev.mojo's `GraphDev` (the same buffers and copies); its stage chain is this module's."""
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.device_lent import device_view
 from core.fold_x_device import fold_x_fill, fold_x_store_into
 from core.neural_context import process_ctx
 from core.structured_context import STRUCTURED_CTX_SLOT
@@ -85,7 +86,7 @@ struct SpatialDev(GExec):
 
     def _theirs[T: DType](self, addr: Int, count: Int) raises -> DeviceBuffer[T]:
         """The lender's `count` words at `addr` as a buffer that the lender goes on owning."""
-        return DeviceBuffer[T](self.ctx, MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=addr), count, owning=False)
+        return device_view[T](self.ctx, addr, count)
 
     def _ga(mut self) -> GA:
         return GA(

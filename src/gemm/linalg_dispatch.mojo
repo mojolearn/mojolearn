@@ -86,7 +86,7 @@ def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
     if op == 16:
         return linalg_lent_operation(a, p)
     # Operations 17 to 29 are retired (lane w910, 2026-12-25; recoverable at 68fa8b1b3c), the numbers not reused: with the
-    # former 16 they took handles of the training device pool (gemm/linalg_dev_arrays.mojo), for doors of the old Python
+    # former 16 they took handles of the training device pool, for doors of the old Python
     # package; no caller named one. A call given arrays on the device is operation 16, on the host entries' own bodies.
     if op == 30 or op == 31:
         return linalg_decomp_host_address(op, a, p)

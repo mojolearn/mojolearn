@@ -40,7 +40,7 @@ def from_f16_into(
     count: Int,
 ) raises:
     """The one widening launch: `count` float16 words of `dsrc` into float32 `ddst`, both on the device (the entry
-    below and the device-array entry, gemm/linalg_dev_arrays.mojo `from_f16_dev_native`, lane vdf-linalg5). Enqueued
+    below and the call of bits lent on the device, gemm/linalg_native.mojo `from_f16_native`). Enqueued
     only; the caller waits."""
     if count < 1:
         return
