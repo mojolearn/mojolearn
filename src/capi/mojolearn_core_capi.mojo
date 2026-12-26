@@ -2928,6 +2928,8 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
     var op = MemberCall(entry[].plan.route, entry[].state)
     op.x = x_view
     op.y = y_view
+    op.x_text = call.x_text  # lane w938: a table X's category keys go with its X (an encoder's columns of texts)
+    op.x_text_info = call.x_text_info
     op.scope = call.scope
     op.devices = call.devices
     op.device_count = call.device_count
