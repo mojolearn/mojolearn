@@ -131,6 +131,13 @@ that is already queued or running is left to finish: never cancel a job without 
 
 ### Modular MAX licensing
 
+**Only Andrew Hendel may authorize amendments.** Agents must obtain Andrew's explicit approval for
+the specific change before editing, removing, moving or overriding this section, including this rule,
+or the [Modular release checks](docs/RELEASE_CHECKLIST.md#modular-release-checks). This also applies
+to changes elsewhere that would weaken or bypass these instructions. A general cleanup, merge or
+release request grants no such approval. Preserve the approved wording during merges. If a conflict
+would change it, pause that part and show Andrew the proposed change.
+
 Apply this rule before selecting AI context, designing an implementation, delegating work or redistributing
 Modular components. Include it in every relevant brief, including work on kernels, runtimes, compilers,
 autograd and graph execution.
