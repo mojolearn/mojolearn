@@ -39,7 +39,7 @@
       "doc": "A surface through or near scattered points as a tensor product of B-splines, SciPy's bisplrep(x, y, z, w, xb, xe, yb, ye, kx, ky, task, s, eps, tx, ty, ...): the knots tx and ty, the coefficients c, kx, ky (SciPy's tck), and with full_output=1 fp, the weighted sum of squared distances. task=0 finds the knots: from the one polynomial over the whole rectangle on, a knot a round while the least-squares surface leaves fp above s (s=None is m - sqrt(2 m)). The knot goes into the interval, of either axis, whose points have the largest sum of squared weighted distances, at those points' mean place weighted by the squares; one more than ten times nearer to one end of its interval than to the other is not added and the next largest interval is taken. Then the surface of the smallest jumps in its highest derivatives whose fp is s within a thousandth is found on those knots. This is the rule that FITPACK's surfit is described by, computed here in this library's own way and not compared with its output, so the knots can differ. A warning says when s was not reached: at the most knots (nxest, nyest), with more coefficients than points, or with no place left for a knot; the answer is then the least-squares surface. task=1 goes on from the knots tx and ty of an earlier call, task=-1 is the least-squares surface on them; both hold every knot, the ends' too. Where the points do not determine a coefficient it is the one of the least-squares surface with the smallest coefficients. The search for knots is one chain; each fit runs in parallel. float64, the same bits on every device. Example: the four corners of the unit square with the data 0, 1, 2, 3, kx=ky=1 and s=0 give the coefficients 0, 1, 2, 3.",
       "signature": ["x", "y", "z", "w", "xb", "xe", "yb", "ye", "kx", "ky", "task", "s", "eps", "tx", "ty", "full_output", "nxest", "nyest", "quiet", "*", "device"],
       "entry": {"operation": 66},
-      "arrays": [{"like": "a0", "name": "x"}, {"like": "a1", "name": "y"}, {"like": "a2", "name": "z"}, {"like": "a3", "name": "w", "optional": true},
+      "arrays": [{"like": "a0", "name": "x"}, {"like": "a1", "name": "y"}, {"like": "a2", "name": "z", "device_read": ["F64"], "dtype_pack": {"int": 82}}, {"like": "a3", "name": "w", "optional": true},
         {"like": "a4", "name": "tx", "optional": true, "doc": "Every knot of the first axis, for task=-1 and task=1."},
         {"like": "a5", "name": "ty", "optional": true, "doc": "Every knot of the second axis, for task=-1 and task=1."}],
       "params": [
@@ -72,7 +72,7 @@
       "arrays": [{"like": "a0", "name": "x", "doc": "The places along the first axis, ascending, or one."}, {"like": "a1", "name": "y", "doc": "The places along the second axis, ascending, or one."},
         {"like": "a2", "name": "tx", "python_tuple": {"param": "tck", "item": 0}, "doc": "The knots of the first axis (the first item of Python's tck)."},
         {"like": "a3", "name": "ty", "python_tuple": {"param": "tck", "item": 1}, "doc": "The knots of the second axis."},
-        {"like": "a4", "name": "c", "python_tuple": {"param": "tck", "item": 2}}],
+        {"like": "a4", "name": "c", "device_read": ["F64"], "dtype_pack": {"int": 84}, "python_tuple": {"param": "tck", "item": 2}}],
       "params": [{"like": "kx", "default": null, "required": true, "python_tuple": {"param": "tck", "item": 3}}, {"like": "ky", "default": null, "required": true, "python_tuple": {"param": "tck", "item": 4}}, "dx", "dy", "device"],
       "outputs": [{"name": "z", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values."}]
     },
@@ -81,7 +81,7 @@
       "doc": "What SciPy's SmoothBivariateSpline(x, y, z, w, bbox, kx, ky, s, eps) makes of scattered points once: the smoothing surface of bisplrep (its text states the rule of the knots) with s by default the number of points, right where 1 / w is the standard deviation of the data. Each axis has at most kx + 1 + sqrt(m / 2) knots, the ends' 2 (kx + 1) among them, as SciPy's: a bicubic surface has none inside below 50 points. A warning says when s was not reached; the least-squares surface on the knots there are is then the answer. Example: the four corners of the unit square with the data 0, 1, 2, 3, kx=ky=1 and s=0 give the coefficients 0, 1, 2, 3.",
       "signature": ["x", "y", "z", "w", "bbox", "kx", "ky", "s", "eps", "*", "device"],
       "entry": {"operation": 68},
-      "arrays": [{"like": "a0", "name": "x"}, {"like": "a1", "name": "y"}, {"like": "a2", "name": "z"}, {"like": "a3", "name": "w", "optional": true}, {"like": "a4", "name": "bbox", "optional": true, "doc": "The rectangle [xb, xe, yb, ye]; None, or a NaN in the place of an end, is the data's."}],
+      "arrays": [{"like": "a0", "name": "x"}, {"like": "a1", "name": "y"}, {"like": "a2", "name": "z", "device_read": ["F64"], "dtype_pack": {"int": 82}}, {"like": "a3", "name": "w", "optional": true}, {"like": "a4", "name": "bbox", "optional": true, "doc": "The rectangle [xb, xe, yb, ye]; None, or a NaN in the place of an end, is the data's."}],
       "params": ["kx", "ky", {"like": "s_or_none", "name": "s"}, "eps", "device"],
       "outputs": [
         {"name": "tx", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The knots of the first axis."},
@@ -95,7 +95,7 @@
       "doc": "What SciPy's LSQBivariateSpline(x, y, z, tx, ty, w, bbox, kx, ky, eps) makes of scattered points once: the least-squares surface on the interior knots tx and ty. The rectangle is by default the data's; where a knot stands at its edge or beyond, that end is a mean knot gap further out, as SciPy's. Where the points do not determine a coefficient it is the one of the least-squares surface with the smallest coefficients. The answer's tx and ty hold the ends' knots too. Example: the corners of the unit square with the data 0, 1, 2, 3, no interior knot and kx=ky=1 give the coefficients 0, 1, 2, 3.",
       "signature": ["x", "y", "z", "tx", "ty", "w", "bbox", "kx", "ky", "eps", "*", "device"],
       "entry": {"operation": 69},
-      "arrays": [{"like": "a0", "name": "x"}, {"like": "a1", "name": "y"}, {"like": "a2", "name": "z"},
+      "arrays": [{"like": "a0", "name": "x"}, {"like": "a1", "name": "y"}, {"like": "a2", "name": "z", "device_read": ["F64"], "dtype_pack": {"int": 82}},
         {"like": "a3", "name": "tx", "doc": "The interior knots of the first axis, strictly ascending."}, {"like": "a4", "name": "ty", "doc": "The interior knots of the second axis, strictly ascending."},
         {"like": "a5", "name": "w", "optional": true}, {"like": "a6", "name": "bbox", "optional": true}],
       "params": ["kx", "ky", {"like": "eps", "pack": {"float": 0}}, "device"],
@@ -111,7 +111,7 @@
       "doc": "What SciPy's RectBivariateSpline(x, y, z, bbox, kx, ky, s, maxit) makes of a grid's data once: the tensor product of splines through z (len(x), len(y)), or (s above 0) one that smooths them. s=0: the spline through every column of z along x, then through every row of those coefficients along y, with SciPy's not-a-knot choice of the knots. s above 0: knots are added by generate_knots' rule on the squared distances of the rows or of the columns added up, a round to one axis, until the least-squares surface leaves less than s; then the jumps of the highest derivatives of both axes are made as small as s allows, within a thousandth. The answer reproduces a polynomial of the degrees kx and ky. float64, the same bits on every device. Example: z = [[0, 2], [1, 3]] on the unit square with kx=ky=1 has the coefficients 0, 2, 1, 3.",
       "signature": ["x", "y", "z", "bbox", "kx", "ky", "s", "maxit", "*", "device"],
       "entry": {"operation": 70},
-      "arrays": [{"like": "a0", "name": "x", "doc": "The places along the first axis, strictly ascending."}, {"like": "a1", "name": "y", "doc": "The places along the second axis, strictly ascending."}, {"like": "a2", "name": "z", "doc": "The data, (len(x), len(y))."},
+      "arrays": [{"like": "a0", "name": "x", "doc": "The places along the first axis, strictly ascending."}, {"like": "a1", "name": "y", "doc": "The places along the second axis, strictly ascending."}, {"like": "a2", "name": "z", "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "The data, (len(x), len(y))."},
         {"like": "a3", "name": "bbox", "optional": true, "doc": "The rectangle [xb, xe, yb, ye]; None, or a NaN in the place of an end, is the data's."}],
       "params": ["kx", "ky", "s",
         {"name": "maxit", "type": "number", "default": 20, "pack": {"int": 66}, "kind_texts": ["", "TypeError: mojolearn.interpolate: maxit must be an int, got float", "TypeError: mojolearn.interpolate: maxit must be an int, got bool", "TypeError: mojolearn.interpolate: maxit must be an int, got str", "TypeError: mojolearn.interpolate: maxit must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most halvings of the interval in which the weight of the jumps is sought for s above 0; ValueError where s is not reached by then. 13 always reach it: the interval begins with the ends' ratio 1024, and s is met within a thousandth."},
@@ -129,7 +129,7 @@
       "doc": "The values of a surface or of its partial derivative of orders dx and dy, what SciPy's BivariateSpline(x, y, dx, dy, grid) computes when called: with grid at every pair of a place of xi and one of yi, (len(xi), len(yi)); without it at the pairs themselves, xi and yi broadcast, SciPy's ev. A place outside the surface's rectangle takes the value at the nearest place of it. float64, the same bits on every device. Example: the surface x + 2 y on the unit square, coefficients 0, 2, 1, 3, is 1.5 at (0.5, 0.5).",
       "signature": ["xi", "yi", "tx", "ty", "c", "kx", "ky", "dx", "dy", "grid", "*", "device"],
       "entry": {"operation": 71},
-      "arrays": [{"like": "a0", "name": "xi", "doc": "The places along the first axis."}, {"like": "a1", "name": "yi", "doc": "The places along the second axis."}, {"like": "a2", "name": "tx", "doc": "The knots of the first axis."}, {"like": "a3", "name": "ty", "doc": "The knots of the second axis."}, {"like": "a4", "name": "c"}],
+      "arrays": [{"like": "a0", "name": "xi", "device_read": ["F64"], "dtype_pack": {"int": 80}, "doc": "The places along the first axis."}, {"like": "a1", "name": "yi", "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The places along the second axis."}, {"like": "a2", "name": "tx", "doc": "The knots of the first axis."}, {"like": "a3", "name": "ty", "doc": "The knots of the second axis."}, {"like": "a4", "name": "c", "device_read": ["F64"], "dtype_pack": {"int": 84}}],
       "params": [{"like": "kx", "default": null, "required": true}, {"like": "ky", "default": null, "required": true}, "dx", "dy", "grid", "device"],
       "outputs": [{"name": "z", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values."}]
     },
@@ -138,7 +138,7 @@
       "doc": "The partial derivative of a surface as another surface, SciPy's BivariateSpline.partial_derivative(dx, dy): its knots, coefficients and degrees, kx - dx and ky - dy. Each order is below its axis's degree. Example: for the bicubic x^2 on the unit square dx=1 is 2 x, of degrees 2 and 3.",
       "signature": ["tx", "ty", "c", "kx", "ky", "dx", "dy", "*", "device"],
       "entry": {"operation": 72},
-      "arrays": [{"like": "a0", "name": "tx", "doc": "The knots of the first axis."}, {"like": "a1", "name": "ty", "doc": "The knots of the second axis."}, {"like": "a2", "name": "c", "doc": "The coefficients, one behind the other."}],
+      "arrays": [{"like": "a0", "name": "tx", "doc": "The knots of the first axis."}, {"like": "a1", "name": "ty", "doc": "The knots of the second axis."}, {"like": "a2", "name": "c", "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "The coefficients, one behind the other."}],
       "params": [{"like": "kx", "default": null, "required": true}, {"like": "ky", "default": null, "required": true}, {"like": "dx", "default": null, "required": true}, {"like": "dy", "default": null, "required": true}, "device"],
       "outputs": [
         {"name": "tx", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The knots of the first axis."},
@@ -152,7 +152,7 @@
       "doc": "The integral of a surface over the area from xa to xb and from ya to yb, SciPy's BivariateSpline.integral(xa, xb, ya, yb); outside the surface's rectangle nothing is counted. Example: x + 2 y over the unit square is 1.5.",
       "signature": ["xa", "xb", "ya", "yb", "tx", "ty", "c", "kx", "ky", "*", "device"],
       "entry": {"operation": 73},
-      "arrays": [{"like": "a0", "name": "tx", "doc": "The knots of the first axis."}, {"like": "a1", "name": "ty", "doc": "The knots of the second axis."}, {"like": "a2", "name": "c", "doc": "The coefficients, one behind the other."}],
+      "arrays": [{"like": "a0", "name": "tx", "doc": "The knots of the first axis."}, {"like": "a1", "name": "ty", "doc": "The knots of the second axis."}, {"like": "a2", "name": "c", "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "The coefficients, one behind the other."}],
       "params": [{"like": "limit", "name": "xa"}, {"like": "limit", "name": "xb", "pack": {"float": 1}, "doc": "The last end along the first axis."}, {"like": "limit", "name": "ya", "pack": {"float": 2}, "doc": "The first end along the second axis."}, {"like": "limit", "name": "yb", "pack": {"float": 3}, "doc": "The last end along the second axis."},
         {"like": "kx", "default": null, "required": true}, {"like": "ky", "default": null, "required": true}, "device"],
       "outputs": [{"name": "integral", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The integral."}]
@@ -162,8 +162,8 @@
       "doc": "The weighted sum of the squared distances of data from a surface, the sum of (w (z - s(x, y)))^2, SciPy's BivariateSpline.get_residual(): of points, or, for a z of two dimensions, of the grid of x and y. A surface made of knots and coefficients (a derivative too) has no data, and AttributeError says so. Example: for the surface x + 2 y and the data 0 and 2 at (0, 0) and (1, 1) it is 1.",
       "signature": ["tx", "ty", "c", "kx", "ky", "x", "y", "z", "w", "*", "device"],
       "entry": {"operation": 74},
-      "arrays": [{"like": "a0", "name": "tx", "doc": "The knots of the first axis."}, {"like": "a1", "name": "ty", "doc": "The knots of the second axis."}, {"like": "a2", "name": "c", "doc": "The coefficients, one behind the other."},
-        {"like": "a3", "name": "x", "optional": true, "doc": "The outer coordinates of the data."}, {"like": "a4", "name": "y", "optional": true, "doc": "Their inner coordinates."}, {"like": "a5", "name": "z", "optional": true, "doc": "The data."}, {"like": "a6", "name": "w", "optional": true, "doc": "The weights; None is ones."}],
+      "arrays": [{"like": "a0", "name": "tx", "doc": "The knots of the first axis."}, {"like": "a1", "name": "ty", "doc": "The knots of the second axis."}, {"like": "a2", "name": "c", "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "The coefficients, one behind the other."},
+        {"like": "a3", "name": "x", "optional": true, "device_read": ["F64"], "dtype_pack": {"int": 83}, "doc": "The outer coordinates of the data."}, {"like": "a4", "name": "y", "optional": true, "device_read": ["F64"], "dtype_pack": {"int": 84}, "doc": "Their inner coordinates."}, {"like": "a5", "name": "z", "optional": true, "device_read": ["F64"], "dtype_pack": {"int": 85}, "doc": "The data."}, {"like": "a6", "name": "w", "optional": true, "device_read": ["F64"], "dtype_pack": {"int": 86}, "doc": "The weights; None is ones."}],
       "params": [{"like": "kx", "default": null, "required": true}, {"like": "ky", "default": null, "required": true}, "device"],
       "outputs": [{"name": "residual", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The sum of the squares."}]
     },
@@ -183,7 +183,7 @@
       "doc": "The coefficients of a surface, one behind the other, checked against its knots, SciPy's BivariateSpline.get_coeffs(). Example: of x + 2 y on the unit square, 0, 2, 1, 3.",
       "signature": ["tx", "ty", "c", "kx", "ky", "*", "device"],
       "entry": {"operation": 76},
-      "arrays": [{"like": "a0", "name": "tx", "doc": "The knots of the first axis."}, {"like": "a1", "name": "ty", "doc": "The knots of the second axis."}, {"like": "a2", "name": "c", "doc": "The coefficients."}],
+      "arrays": [{"like": "a0", "name": "tx", "doc": "The knots of the first axis."}, {"like": "a1", "name": "ty", "doc": "The knots of the second axis."}, {"like": "a2", "name": "c", "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "The coefficients."}],
       "params": [{"like": "kx", "default": null, "required": true}, {"like": "ky", "default": null, "required": true}, "device"],
       "outputs": [{"name": "coeffs", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients."}]
     },
@@ -206,7 +206,7 @@
       "doc": "What SciPy's LSQSphereBivariateSpline(theta, phi, r, tt, tp, w, eps) makes of points on a sphere once: the least-squares bicubic function on the interior knots tt (between 0 and pi) and tp (between 0 and 2 pi, one at least), going once around, with one value and one gradient at each pole. Where the points do not determine a coefficient it is the one of the least-squares function with the smallest coefficients. The answer's tx and ty hold every knot. Example: data that are all 2 give the coefficients 2.",
       "signature": ["theta", "phi", "r", "tt", "tp", "w", "eps", "*", "device"],
       "entry": {"operation": 78},
-      "arrays": [{"like": "a0", "name": "theta", "doc": "The points' angles from the pole, (m,), from 0 to pi."}, {"like": "a1", "name": "phi", "doc": "Their longitudes, (m,), from 0 to 2 pi."}, {"like": "a2", "name": "r"},
+      "arrays": [{"like": "a0", "name": "theta", "doc": "The points' angles from the pole, (m,), from 0 to pi."}, {"like": "a1", "name": "phi", "doc": "Their longitudes, (m,), from 0 to 2 pi."}, {"like": "a2", "name": "r", "device_read": ["F64"], "dtype_pack": {"int": 82}},
         {"like": "a3", "name": "tt", "doc": "The interior knots of theta, strictly ascending."}, {"like": "a4", "name": "tp", "doc": "The interior knots of phi, strictly ascending."}, {"like": "a5", "name": "w", "optional": true}],
       "params": [{"like": "eps", "pack": {"float": 0}}, "device"],
       "outputs": [
@@ -242,7 +242,7 @@
       "doc": "The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's three spherical classes compute when called with (theta, phi, dtheta, dphi, grid): bivariate_spline_evaluate with ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on. Example: a constant 2 is 2 everywhere.",
       "signature": ["thetai", "phii", "tx", "ty", "c", "kx", "ky", "dtheta", "dphi", "grid", "*", "device"],
       "entry": {"operation": 80},
-      "arrays": [{"like": "a0", "name": "thetai", "doc": "The angles from the pole asked for."}, {"like": "a1", "name": "phii", "doc": "The longitudes asked for."}, {"like": "a2", "name": "tx", "doc": "The knots of theta."}, {"like": "a3", "name": "ty", "doc": "The knots of phi."}, {"like": "a4", "name": "c"}],
+      "arrays": [{"like": "a0", "name": "thetai", "device_read": ["F64"], "dtype_pack": {"int": 80}, "doc": "The angles from the pole asked for."}, {"like": "a1", "name": "phii", "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The longitudes asked for."}, {"like": "a2", "name": "tx", "doc": "The knots of theta."}, {"like": "a3", "name": "ty", "doc": "The knots of phi."}, {"like": "a4", "name": "c", "device_read": ["F64"], "dtype_pack": {"int": 84}}],
       "params": [{"like": "kx", "default": null, "required": true}, {"like": "ky", "default": null, "required": true}, {"like": "dx", "name": "dtheta", "doc": "The order of the derivative along theta, at most 2."}, {"like": "dy", "name": "dphi", "doc": "The order of the derivative along phi, at most 2."}, "grid", "device"],
       "outputs": [{"name": "z", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values."}]
     },
@@ -251,8 +251,8 @@
       "doc": "The weighted sum of the squared distances of data on a sphere from a function there, get_residual() of SciPy's spherical classes: of points, or, for an r of two dimensions, of the grid of theta and phi. (SciPy's RectSphereBivariateSpline adds the poles' own.) Example: for the constant 2 and the data 1 and 4 it is 5.",
       "signature": ["tx", "ty", "c", "kx", "ky", "theta", "phi", "r", "w", "*", "device"],
       "entry": {"operation": 81},
-      "arrays": [{"like": "a0", "name": "tx", "doc": "The knots of theta."}, {"like": "a1", "name": "ty", "doc": "The knots of phi."}, {"like": "a2", "name": "c", "doc": "The coefficients, one behind the other."},
-        {"like": "a3", "name": "theta", "optional": true, "doc": "The data's angles from the pole."}, {"like": "a4", "name": "phi", "optional": true, "doc": "Their longitudes."}, {"like": "a5", "name": "r", "optional": true, "doc": "The data."}, {"like": "a6", "name": "w", "optional": true, "doc": "The weights; None is ones."}],
+      "arrays": [{"like": "a0", "name": "tx", "doc": "The knots of theta."}, {"like": "a1", "name": "ty", "doc": "The knots of phi."}, {"like": "a2", "name": "c", "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "The coefficients, one behind the other."},
+        {"like": "a3", "name": "theta", "optional": true, "device_read": ["F64"], "dtype_pack": {"int": 83}, "doc": "The data's angles from the pole."}, {"like": "a4", "name": "phi", "optional": true, "device_read": ["F64"], "dtype_pack": {"int": 84}, "doc": "Their longitudes."}, {"like": "a5", "name": "r", "optional": true, "device_read": ["F64"], "dtype_pack": {"int": 85}, "doc": "The data."}, {"like": "a6", "name": "w", "optional": true, "device_read": ["F64"], "dtype_pack": {"int": 86}, "doc": "The weights; None is ones."}],
       "params": [{"like": "kx", "default": null, "required": true}, {"like": "ky", "default": null, "required": true}, "device"],
       "outputs": [{"name": "residual", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The sum of the squares."}]
     }
