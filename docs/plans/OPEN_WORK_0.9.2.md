@@ -721,11 +721,20 @@ later change is judged against them; a report says, for each, how the change mee
 6. Every future operation is designed to participate in composition from its introduction.
 7. Remove redundant infrastructure as the migration progresses.
 
+**Andrew's directions of the evening of 2026-12-25, in his words.**
+- "we should be doing audit and fix subagents after things report back making sure to use care per agents.md eg no
+  uncessary calls inside of loops": every lane that reports is followed by its own audit-and-fix lane.
+- "we should merge everything into integration branch to compile once before testing to save time": every lane of the
+  programme is merged into `lane/w888` first; one compile and one box round follow.
+- "are we as appropriate refactoring things to use the compoisition? ... eveverything that can be in composition sohould
+  be no?": lane w904 answered it for every public name and every private chaining site; its tasks are in the status
+  board below.
+
 In 0.9.2, not after it. One composition format; the ordinary scientific functions take part in it through the
 bodies they already have, never through a second implementation. Design and matrix:
 `docs/plans/SCIENTIFIC_COMPOSITION.md` (lane w877 writes it and keeps it current).
 
-- **C0 (lane w877, Fable; written, not compiled, not run; branch lane/w877).** The capability matrix of every
+- **C0 (lane w877; merged; compiled and run in part by round r46, see the status board).** The capability matrix of every
   function family (takes a resident handle or not; where it runs; its width; the host transfers between two chained
   calls today) and the ONE format: a function call is a node of the existing session / captured program
   (`Session.function`, operation codes 310 and 311), with handles in and handles out, served by the shared function
@@ -734,8 +743,8 @@ bodies they already have, never through a second implementation. Design and matr
   (`verify_lanes.d/composition_w877.json`), member cases and fault arms. What it left is tasks T1 to T11 of
   `docs/plans/SCIENTIFIC_COMPOSITION.md` part (d). T1, T3 and T6 (lane w878), T7 and T8 (lane w884) and T2's shared
   half with its first family group, fft (lane w880; group 2, special and the distributions, lane w889; groups 3 and 4,
-  signal and linalg, lane w890, with what they left in part (d); group 5 by the recipe there) are written,
-  not compiled, not run, and the first compile gates the others; C1 below is
+  signal and linalg, lane w890, with what they left in part (d); group 5 by the recipe there) are written and merged.
+  Round r46 compiled the lanes up to w882 and w884; what w889 and w890 wrote is not compiled and not run. C1 below is
   its T7 and T8, C2 its T2, C3 its T4 and T5, C4 its T10, C5 its T11. With this mechanism every function
   is a node whatever its arguments are (the node is the single call; sparse, text and list arguments: lane w884), so C1
   is no longer a conversion of each family.
@@ -747,18 +756,19 @@ bodies they already have, never through a second implementation. Design and matr
 - **C3.** Gradients through function nodes: element-wise special functions and distribution functions by their
   closed derivatives; linear algebra by its adjoints; solvers (roots, minimizers, ODEs, fits) by implicit or
   adjoint rules. A node without a rule refuses `backward` in words that name it.
-  **The solvers (T5): written by lane w883 (2026-12-25; not compiled, not run; branch lane/w883):**
-  `src/autograd/function_rules_solvers.mojo`, 26 verify tests `identity.w883.*` and their fault arms; with it the
-  gradients in xdata and t_span, RK23 and DOP853, solve_ivp with t_eval (through each step's interpolant), bounds,
-  and every form of minimize's constraints by one rule (`docs/plans/SCIENTIFIC_COMPOSITION.md` part (d) T5).
+  **The solvers (T5): written by lane w883, audited by w896 and w896a (2026-12-25; merged, not compiled, not run):**
+  `src/autograd/function_rules_solvers.mojo`, 52 verify tests (26 `identity.w883.*`, 26 `identity.w896.*`) and their
+  fault arms; with it the gradients in xdata, t_span and t_eval, RK23 and DOP853, solve_ivp with t_eval (through each
+  step's interpolant), the bounds and the constraints' rows, sigma as a covariance matrix, and every form of minimize's
+  constraints by one rule (`docs/plans/SCIENTIFIC_COMPOSITION.md` part (d) T5).
   Refused in words there, by decision: a backward through solve_ivp's implicit methods (Radau, BDF, LSODA: the
-  solve does not answer what their steps would need), and the gradient of t_span together with t_eval.
+  solve does not answer what their steps would need), and, with t_eval, an integration with t0 = tf.
 - **C4.** A program saved from one language runs from every other (C, C++, Rust, Julia, R, ...): the saved form
   carries function nodes.
 - **C5.** Verify: composed-workflow lanes (intermediate and final outputs judged, tamper reaches each node), and
   an audit-and-fix lane after every conversion wave.
 - **C6. The clean user-facing syntax (Andrew, 2026-12-25: "The @input representation is cumbersome for everyday
-  scientific programming ... we should make user facing syntax cleaner"; lane w885, running).** A function node is
+  scientific programming ... we should make user facing syntax cleaner"; lane w885, written and merged; not compiled, not run).** A function node is
   written as the reference writes the call: `spec = s.fft.rfft(x)`, `peaks, props = s.signal.find_peaks(power,
   height=0.5)`, tensors where the reference takes arrays, positional and keyword arguments in the reference's order
   and names, the reference's answer form. The binding from name and arguments to the node is made once, in the
@@ -766,7 +776,7 @@ bodies they already have, never through a second implementation. Design and matr
   the saved form inside the core, not what a user writes.
 - **C7. One body for each piece of mathematics (Andrew, 2026-12-25: "do we need to refactor our scientific
   computations and functions to leverage the composition so we are not implementing things twice? should that go
-  into the plan?"; lane w886, running).** A function node runs the function's existing body, so composition adds no
+  into the plan?"; lane w886, audited by w903 and w903a; written and merged, not compiled, not run).** A function node runs the function's existing body, so composition adds no
   second implementation. What is removed is mathematics that exists twice: a Session operation beside a function
   of the same name (fft, rfft, logsumexp, lgamma, digamma, softmax, norms, ...), a private copy of a public
   function's mathematics inside another function or an estimator, a gradient rule beside an existing backward, a
@@ -777,7 +787,7 @@ bodies they already have, never through a second implementation. Design and matr
   `docs/plans/SCIENTIFIC_COMPOSITION.md`.
 - **C8. Classical machine learning composes too (Andrew, 2026-12-25: "I would explicitly make classical ML
   composition part of the objective too. Someone should ultimately be able to combine filtering, PCA, clustering,
-  neural networks, regression and statistical analysis in a single computational workflow"; lane w887, running).**
+  neural networks, regression and statistical analysis in a single computational workflow"; lane w887; written and merged, not compiled, not run).**
   An estimator's `fit`, `transform`, `predict`, `predict_proba`, `score` and its fitted attributes are nodes of the
   same session and the same saved program as a function node and a tensor operation: tensors in, tensors out, the
   estimator's existing body, through the same C interface from every language, written as the reference writes it
@@ -793,8 +803,9 @@ bodies they already have, never through a second implementation. Design and matr
   187 methods of 124 classes, the gradient through four fits, estimators as answers, tables as X, predictions that read
   a session's tensor on the device, 17 verify tests: part (f) of `docs/plans/SCIENTIFIC_COMPOSITION.md`. Left: the smooth
   maps named there at T-f2 without a rule; fits, and scalers and decompositions called alone, read X on the host (T-f6).
+  Lane w899 checked every rule and added more (217 methods of 146 classes on its branch; not merged, its audit is running).
   The core binds the public form `s.PCA(...).fit(x)` (lane w888: X and y by position, tests `identity.w888.*`); lane w897
-  generates it in every language from the table of (f.b).
+  generates it in every language from the table of (f.b). Lane w907 works on what that form still refuses.
 - **C9. Classical ML is refactored onto the composition parts, with CARE (Andrew, 2026-12-25: "we should refactor
   so that existing classical ml uses the composition parts so we don't have duplicate code and are doing things
   cleanly as possible ... make sure that we don't add unnecessary calls inside loops. use care per agents.md").**
@@ -814,18 +825,47 @@ bodies they already have, never through a second implementation. Design and matr
   (written, not compiled, not run): F1 (unions, targets), F2 (stacking, voting), F3 (one unit's answer) and F4 (causal
   exports) of part (f.d) of `docs/plans/SCIENTIFIC_COMPOSITION.md`, with a verify test and a fault arm each; the folds the
   rule forbids are named there. Left: one rounding pass, which waits for its measurement (section G, lane w892).
-- **Status board (2026-12-25, late evening; lane w898, integration batch 3).** The needs files and patches of the merged
-  lanes stay in `docs/plans/handoff-2026-12-25/`; the session handoff is outside git:
-  `~/mojolearn-evidence/HANDOFF_2026-12-25_NIGHT_COMPOSITION.md`. The merge's records: `~/mojolearn-evidence/w898/`
-  (`audit.tsv`, `lend.tsv`, `costs.tsv`, `law_trace.txt`).
-  - DONE, last green box round r44 (`20f5441019`, before composition): compile, 974 native checks, C adapter.
-  - DONE, first composition round r46 (`03cec10c25`: core, rules r1 to r5, fft residency): compile green on every target,
-    native 974 of 974, 3 of 9,350 member cases red; the verify lanes of composition have not run.
-  - WRITTEN AND MERGED into `lane/w888`, not compiled or run: solver rules (w883), syntax (w885), one body (w886),
+- **Status board (2026-12-25, night; lane w908, at `lane/w888` `68fa8b1b3c`).** Three words are used: written, compiled, run.
+  The needs files and patches of the lanes merged up to batch 3 stay in `docs/plans/handoff-2026-12-25/`; each later lane's
+  are in `~/mojolearn-evidence/<lane>/`; the session handoff is outside git:
+  `~/mojolearn-evidence/HANDOFF_2026-12-25_NIGHT_COMPOSITION.md`.
+  - COMPILED AND RUN, box round r44 (`20f5441019`, before composition): 974 native checks and the C adapter passed.
+  - COMPILED AND RUN IN PART, box round r46 (`03cec10c25`: core, rules r1 to r5, fft residency, sparse and text arguments):
+    compiled for every target; native 974 of 974, function cases 13,063 of 13,063, 3 of 9,350 member cases red. The verify
+    tests of composition did not run, and nothing of composition has run on a GPU.
+  - Box round r45 (the 51 verify fixes, no composition) reached its time limit on a shared host and gave no verdict. The
+    fixes are in `lane/w888` and still unrun. No box is rented.
+  - WRITTEN AND MERGED into `lane/w888`; not compiled, not run: solver rules (w883), syntax (w885), one body (w886),
     estimator nodes (w887), classical ML folds (w892), residency of special functions and distributions (w889), join
-    audit (w888); and, batch 3: the adapters' estimator form with all of its core patch (w897), the three audits of the
-    gradient rules with their needs (w893 special, w894 distributions and statistics, w895 linalg and filters), residency of
-    signal and linalg (w890) and of 170 more functions (w891).
+    audit (w888), and the lanes of the night:
+
+    | lane | head | what it wrote |
+    |---|---|---|
+    | w897 | `2b5daf239c` | the adapters' estimator form, with all of its core patch |
+    | w893 | `88ed0d58d9` | audit of the special functions' 262 gradient rows: 92 repaired, 3 added |
+    | w894 | `7d6404e258` | audit of the distributions' and statistics' gradient rules |
+    | w895 | `6e2c6d3f01` | audit of the gradient rules of linear algebra and filters |
+    | w890 | `835c3b34cb` | residency of signal (58 functions) and linalg (21) |
+    | w891 | `c8773c64ef` | residency of 170 more functions |
+    | w898 | `cf1fa54208` | the merge of those six, and one lending mechanism for three |
+    | w896, w896a | `32561bf1b4` | audit of the solver rules, and its audit: 9 of 38 checks were wrong and are fixed, 3 forms are served that were refused; then 3 active-set defects fixed; solve_ivp's exact step lengths kept |
+    | w900, w900a | `ce0bcced75` | fault coverage of the older families, and its audit: 33 judged tests, 64 arm rows (section C item 9) |
+    | w901, w901a | `134f48b2a4` | the saved-model portability test, and its audit (section C3, 1c). Its tool test ran: 33 passed |
+    | w903, w903a | `818f58e49e` | audit of the 28 folds of w886, and its audit: 8 defective, all fixed (two did not compile; calls once a row, a value or a coefficient inlined); `chol_inverse64` back to n^3 / 3 products; 14 judged tests |
+
+  - WRITTEN, NOT MERGED; not compiled, not run:
+
+    | lane | head | what it wrote | what its merge needs |
+    |---|---|---|---|
+    | w899 | `897ca2623a` | audit of the estimator rules: 18 wrong of 221 rows fixed, 30 rules added, 27 tests, then its audit's first repairs | its audit w899a is running on the branch. `~/mojolearn-evidence/w899/needs.txt`: item 1, `member_node.mojo` (w907); item 2, the tests of two arm rows (w908, at the merge); item 3, the counts in part (f) |
+    | w902 | `c74075fc2e` | 15 composed-workflow tests, 3 member cases, 51 arm rows, 19 patches: the pairs of node kinds that a test chains go from 36 to 222, some of them indirectly; its audit added 8 tests of direct pairs so far | its audit w902a is running on the branch. Then the five arms of `~/mojolearn-evidence/w908/after_w902/` |
+    | w904 | `299d963784` | what is in the composition and what is not, for 4,491 functions, 601 estimators, 246 session operations and 431 inner call sites; the hand-off of a made state, the log of a probability block and four more folds; 5 tests | an audit lane (none is started); its 4 patches with their 4 rows; `~/mojolearn-evidence/w904/needs.txt` items 2 to 4; its part (g) of `SCIENTIFIC_COMPOSITION.md` (`plan_text.md`) |
+
+  - RUNNING NOW, each on files of its own: w905 (the lending mechanism and batch 3's join), w906 (the node core, r46's three
+    red cases), w907 (the estimator form), w908 (this plan, the arm table, dead code), and the residency of the functions that
+    still download: w910 (signal, linalg, fft), w911 (metrics, spatial, model selection and the scores), w912 (interpolate,
+    ndimage, integrate, medimg, pde, astro), w913 (sparse, optimize, cluster and the small families).
+    Each is followed by its own audit lane.
   - ONE lending mechanism (requirements 1 and 7): `core/session_queue.mojo` (which queue: every family that reads a lent
     array is listed, no run chooses a context, nothing is lent for a call) and `core/device_lent.mojo` (the view, the
     publishing pass, the call's answers). Deleted: `core/device_fields.mojo`, `ctx_lend` / `ctx_lend_back`, `lent_ctx`,
@@ -835,24 +875,39 @@ bodies they already have, never through a second implementation. Design and matr
     product; `identity.w898.gradient-law-numbers`); a discrete law's `k` was looked for under the name `x`; the long line's
     softmax program had no test (`identity.w898.gradient-softmax-long-line`); two w880 fault arms stood in three rows;
     the published entries kept the V10 slot names with a 34th entry.
-  - NOT APPLIED, with the reason: the three items of `w890_needs.txt` (a device answer for an output of kind `array`,
-    `finite_text` tested on the device, a rank filter that takes a device address). Each is a capability of the shared
-    half or of the image family that nothing calls until the 23 functions waiting for it are converted; it is the first
-    step of that conversion (item 3 below), written with its first user and its test.
+  - DELETED by lane w908, on its branch: the two-byte sequence store and the input plan only it served
+    (`core/sequential_input_plan.mojo`), `x_cluster/affinity_preference_plan.mojo`, their four native check files and one
+    fault arm. No public call reached them.
+  - OPEN ITEMS, each with the lane that has it:
+
+    | item | lane |
+    |---|---|
+    | r46's three red member cases: `find_peaks` as a node answers one element (two cases), and the generated default case of `Session.function` has no input | w906 |
+    | `w890_needs.txt` items 1 and 2, NOT APPLIED at `68fa8b1b3c`: a device answer for an output of kind `array`; `finite_text` tested on the device. 23 functions wait for the three items | w906, then the conversions in w910 |
+    | `w890_needs.txt` item 3, NOT APPLIED at `68fa8b1b3c`: a rank filter that takes a device address (`order_filter`, `medfilt`, `medfilt2d`) | w912, then w910 |
+    | the refusal of a solver call lists the arguments a rule serves (`fn_solver_words`); a gradient that a rule forgets is refused, not answered 0 (`RuleBuild.finish`): w896's needs 1 and 2 | w906 |
+    | a user's text that holds "@new" or "@state" is never read as an estimator call | w906 and w907 |
+    | what a standalone call pays for the session's queue; a test that sees a slot leave the list; Metal is the column that proves the list | w905 |
+    | `s.PCA(3)` by position; `s.GridSearchCV(s.Ridge(), ..)`; a data frame given whole; w899's needs 1 (kernel objects in a rule) and 4 (`kernel_` changed after a rule was bound); the credit of `TokenizedCorpus` in `tools/ops/gen_member_schema.py` | w907 |
+    | residency of the 899 functions that still download (84 of signal and linalg, 815 others), and a check that none records "gpu" for a run on the CPU | w910 to w913 |
+    | the step of a triangular solve in two roundings, where one body does it in one (bits change): `simplex_body`, `bvp_cells` (w913, with `optimize/`), `hull_tables` (w911), `line_cells` (w910), `stats_covariance` (`src/x_prep/`, a directory no lane was given): `~/mojolearn-evidence/w903a/needs.txt` part A | as named |
+    | gradients of `linalg.det` at a singular matrix | none yet |
+    | the native check of a freed tensor, and a verify test of a multi-output GradientBoosting with an eval set (section C item 1) | none yet |
+    | w904's tasks (`~/mojolearn-evidence/w904/tasks.md`): text answers, state answers and in-place functions as nodes; fitted objects as arguments; methods that change a state, marked in the schema; a loaded program as a node; the gradient of a network's node; three folds; five groups of derivative rules. Its ten device-read tasks are the work of w910 to w913 | none yet, but fitted and unfitted estimators as arguments, which touch w907 |
+
 - **What to do next, in order.**
-  1. DONE (lane w898): the six lanes merged into `lane/w888` in the order w897, w893, w894, w895, w890, w891, with their
-     patches and needs, and the three device-lending mechanisms joined into one.
-  2. Audit and fix, divided by file: the node core; the estimator nodes and Pipeline chain (lane w899); the solver rules
-     (lane w896; brief `w896_brief_solver_audit.md`); the folds of w886 and w892; fault coverage of the older families
-     (lane w900); and an audit of batch 3's join itself, `core/device_lent.mojo` and `core/session_queue.mojo` first.
-  3. Finish what is open: residency of the 899 functions that still download (84 signal and linalg, 815 others), beginning
-     with the three shared-half items of `docs/plans/handoff-2026-12-25/w890_needs.txt`, and a check
-     that none of them records "gpu" for a CPU run; `s.PCA(3)` by position; `s.GridSearchCV(s.Ridge(), ..)`; data frames
-     given whole; gradients of `linalg.det` at a singular matrix.
-  4. Regenerate, every static check (`LOOP RESULT: PASS`), tool tests, then ONE compile: the changed units on the laptop,
-     then the box. Fix r46's three failing cases there.
-  5. Full verify tier on the CPU column; check the hand constants of w881, w882, w883, w886, w887, w889, w893, w894 with
-     mpmath.
+  1. DONE, written: batch 3 and the lanes w896, w900, w901 and w903 are merged into `lane/w888`.
+  2. The running lanes report. Each gets its audit-and-fix lane; w904, whose audit is not started, gets one too. The items
+     with no lane above get theirs.
+  3. Merge into `lane/w888`: w899, w902, w904, w908, then w905 to w907 and w910 to w913 with their needs files and arm rows.
+  4. Regenerate, every static check (`LOOP RESULT: PASS`), `tools/sabotage_patches_apply_check.py` and the tool tests, then
+     ONE compile: the changed units on the laptop, then the box.
+  5. One box round after a green compile: the native checks, the adapters and the full verify tier on the CPU column. A red
+     case does not stop the tiers after it (in r46 three red cases of 9,350 kept every verify test of composition from
+     running).
+     The hand constants of w881, w882, w883, w889, w893 and w894 were checked with mpmath (186 values, none wrong:
+     `~/mojolearn-evidence/constants-check-1225/result.tsv`), and w896's exactly; w886 and w887 hold no table of
+     mathematical constants. Owed: those of w896a and w899 (`constants.tsv` in each lane's evidence).
   6. GitHub build, NVIDIA and AMD boxes, cross-language evidence, the one verification per vendor (about 7,600 references
      to record; about 1,030 differ from older ones and need reconciling), section G's measurements, release.
 
@@ -1242,6 +1297,16 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
     GaussianCopula.fit_corr_param at 4 and 256 margins.
   - `MOJOLEARN_CORE_FAST_TUKEY_LOG_BETA` (arm: `src/core/contin_laws_moments.mojo`): the Tukey lambda law's moments by the
     shared log-beta: stats.tukeylambda.var over 2^10 to 2^20 shapes near -1/2.
+  - (lanes w903 and w903a, the audit of these folds, add no row: every fold they found to cost something was repaired
+    without one, `~/mojolearn-evidence/w903/costs.tsv` and `w903a/costs.tsv`.)
+- (lane w904, 2026-12-25; the lane is not merged) NVIDIA and AMD, quality beside the time:
+  - `MOJOLEARN_METRICS_FAST_R2_ONE_PROGRAM`: R^2 has two bodies: the binary64 program (`glm/linear_score_program.mojo` and
+    `metrics/metrics_reg_run.mojo` REG_R2) and the float32 one (`metrics/r2_entry_*.mojo`), which r2_score's default call
+    and 28 estimators' score take. One program for all: r2_score at 10^3, 10^5 and 10^7 rows, plain and weighted. The
+    program is the more exact one, so it wins unless it is slower.
+  - `MOJOLEARN_CORE_FAST_LOG_WORDS_WIDE`: predict_log_proba of a float32 block in float32 arithmetic (`log_words32`)
+    against through binary64 (`log_words32_wide`), 10^4 to 10^7 words, on the host: one form for every class. The wide form
+    keeps the log of a probability below 2^-126 finite.
 - (lane w892, 2026-12-25) `src/xtrees/trees_meta_vote_run.mojo` `member_f32_block`: a float64 member's block is
   rounded to float32 by one serial loop. The B arm is `member_convert(wide, MEMBER_F64, cols, words, MEMBER_F32, rows,
   cols, False)`: the same rounding split over the cores, at the price of a call, one small allocation, the dtype tests

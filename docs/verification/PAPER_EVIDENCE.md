@@ -239,7 +239,8 @@ repository can support today:
   verification; MobileNet V3 Small and BERT-Tiny are verify lanes of the `main` tier and the release's verification.
 - paper.tex:830-831, "Six pretrained models imported through PyTorch or ONNX produce matching output digests across the
   three GPU vendors on fixed inputs." Today: three packaged networks (MNIST-12, MobileNet V3 Small, BERT-Tiny) as verify
-  lanes, MNIST-12 also as the release check; ResNet-18, ResNet-50, SmolLM2-135M and SqueezeNet 1.1 have no test.
+  lanes, MNIST-12 also as the release check; ResNet-18 is in the one-time portability test only (row P23);
+  ResNet-50, SmolLM2-135M and SqueezeNet 1.1 have no test.
 - paper.tex:831-832, "A program saved on NVIDIA also reloads on Apple with the same output digest." The test
   that saves on one device and checks on another is written (`tools/ops/model_portability_once.sh`) and has not run
   (row P23).
