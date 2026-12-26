@@ -34,7 +34,7 @@ from portfolio.words import (
     PF_EPS_ABS, PF_EPS_REL, RW_N, RW_BATCH, RW_HAS_MU, RW_SCOV, RW_SMU, RW_SB, PI_LEN, pf_words32, pf_floats32,
     PW_LENT, RW_LENT,
     CW_N, CW_BATCH, CW_T, CW_K, CW_HAS_MU, CW_HAS_TARGET, CW_SR, CW_SMU, CW_SLO, CW_SHI, CW_STARGET, CW_SA, CW_SB,
-    CW_MAX_ITER, CF_EPS_ABS, CF_EPS_REL, CI_LEN,
+    CW_MAX_ITER, CW_LENT, CF_EPS_ABS, CF_EPS_REL, CI_LEN,
 )
 
 #: Threads per block: one portfolio per thread, each a long chain of small dense loops.
@@ -224,14 +224,15 @@ def portfolio_cvar_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var k = p[CW_K]
     var has_mu = p[CW_HAS_MU] != 0
     var has_t = p[CW_HAS_TARGET] != 0
+    var lent = p[CW_LENT]  # an input lent on the device is read where it lies (lane w923)
     var ctx = _pf_ctx()
-    var dr = _up(ctx, a[0], pf_input_count(p[CW_SR], T * n, batch))
-    var dmu = _up(ctx, a[1], pf_input_count(p[CW_SMU], n if has_mu else 0, batch))
+    var dr = _up(ctx, a[0], pf_input_count(p[CW_SR], T * n, batch), _lent(lent, 0))
+    var dmu = _up(ctx, a[1], pf_input_count(p[CW_SMU], n if has_mu else 0, batch), _lent(lent, 1))
     var dlo = _up(ctx, a[2], pf_input_count(p[CW_SLO], n, batch))
     var dhi = _up(ctx, a[3], pf_input_count(p[CW_SHI], n, batch))
-    var dt = _up(ctx, a[4], pf_input_count(p[CW_STARGET], 1 if has_t else 0, batch))
-    var da = _up(ctx, a[5], pf_input_count(p[CW_SA], k * n, batch))
-    var db = _up(ctx, a[6], pf_input_count(p[CW_SB], k, batch))
+    var dt = _up(ctx, a[4], pf_input_count(p[CW_STARGET], 1 if has_t else 0, batch), _lent(lent, 4))
+    var da = _up(ctx, a[5], pf_input_count(p[CW_SA], k * n, batch), _lent(lent, 5))
+    var db = _up(ctx, a[6], pf_input_count(p[CW_SB], k, batch), _lent(lent, 6))
     var dw = ctx.enqueue_create_buffer[DType.float32](batch * n)
     var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * CI_LEN)
     var words = pf_words32(p)

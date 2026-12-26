@@ -105,7 +105,9 @@ comptime CW_STARGET = 11
 comptime CW_SA = 12
 comptime CW_SB = 13
 comptime CW_MAX_ITER = 14
-comptime CW_LEN = 15
+#: the lent word of operation 3, as PW_LENT: the inputs only (its weights are answered beside host numbers)
+comptime CW_LENT = 15
+comptime CW_LEN = 16
 
 comptime CF_BETA = 0
 comptime CF_BUDGET = 1
