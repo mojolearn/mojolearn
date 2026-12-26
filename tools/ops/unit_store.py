@@ -1402,6 +1402,36 @@ def log_note(log: Path, rc: int, most: int = 8) -> str:
     return "; ".join(parts) + " in %s" % log if parts else ""
 
 
+def boot_time() -> float:
+    """The epoch second this Mac started, 0.0 where `sysctl kern.boottime` does not say (every other system)."""
+    if sys.platform != "darwin":
+        return 0.0
+    try:
+        text = subprocess.run(["/usr/sbin/sysctl", "-n", "kern.boottime"], capture_output=True, text=True).stdout
+    except OSError:
+        return 0.0
+    got = re.match(r"\{ sec = ([0-9]+),", text)
+    return float(got.group(1)) if got else 0.0
+
+
+def drop_dead_stage_lock(target: str, mode: str, env: dict, booted=None) -> bool:
+    """Remove the lock of the build's fixed staging directory (capi_split.py stage_directory) when it was written before
+    this machine started: a crash leaves it, and once its process number belongs to another program capi_split.py reads
+    it as held, stages in a random directory, and nothing is stored as it finishes (EarlyPut `reason`), so the next
+    crash would lose every unit (lane w943, 2026-12-26). Once per build. Returns whether one was removed."""
+    lock = Path(env.get("MOJOLEARN_STAGE_HOME") or env.get("TMPDIR") or tempfile.gettempdir()) / \
+        "mojolearn-capi-split" / ("%s_%s.pid" % (target, mode))
+    booted = boot_time() if booted is None else booted
+    try:
+        if lock.stat().st_mtime >= booted:
+            return False
+        lock.unlink()
+    except OSError:
+        return False
+    say("the staging lock %s was left by a build that ended with the machine's last run: removed" % lock)
+    return True
+
+
 #: EVERY kernel of a library compiled for another macOS than the stated one (tools/ops/macos_floor.py target_problems,
 #: printed by capi_split.py build) is no fault of that unit: the build's setting or the toolchain is wrong and every
 #: unit after it will be refused the same way. The 2026-12-26 build compiled six units into that refusal.
@@ -1597,6 +1627,7 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
         units = "" if whole else "--units " + ",".join(misses)
         args = " ".join(x for x in (units, split_args) if x)
         drop_libraries(out_dir, target, mode, misses)  # module note WHAT IS STORED: no old bytes taken for new ones
+        drop_dead_stage_lock(target, mode, env)
         # A FINISHED UNIT IS STORED AT ONCE (above EarlyPut): each library is put as its compile line passes
         early = EarlyPut(stores, keys, out_dir, misses, whole=whole, repo=repo, env=env, prefix=prefix,
                          slots_dir=env.get(compile_sched.SLOTS_DIR_ENV, ""), **(early_hooks or {}))

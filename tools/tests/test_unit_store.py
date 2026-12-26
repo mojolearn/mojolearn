@@ -1040,3 +1040,59 @@ def test_a_partial_line_of_another_thread_never_hides_a_builds_line():
     assert len(got) == 1   # no newline yet: nothing handed on
     lines.write(" peak=1.0 GiB (est 1.0)\n")
     assert got[1] == "capi_split: u2 rc=0 10s peak=1.0 GiB (est 1.0)"
+
+
+# ---------------------------------------------------------------- lane w943: the Metal build of 2026-12-26
+
+_WRONG = ("capi_split: REFUSING: libmojolearn_unit_u1_metal_identical.dylib: %d of its %d Metal libraries compiled for "
+          "macOS 26.0, not macOS 15.0 (tools/ops/macos_floor.py METAL_MINIMUM_MACOS; --target-accelerator apple-m1 "
+          "compiles for it)")
+
+
+def test_a_metal_librarys_key_holds_its_kernels_macos_and_no_other_key_moved():
+    host = us.fields_of("host", "identical", "u1", "a" * 64, [], SYSTEM)
+    assert sorted(host) == ["args", "build_key", "file", "library", "mode", "platform", "schema", "system", "target"]
+    metal = us.fields_of("metal", "identical", "u1", "a" * 64, [], SYSTEM)
+    assert metal.pop("metal_minimum_macos") == "15.0" and sorted(metal) == sorted(host)
+
+
+def test_a_build_whose_every_kernel_is_for_the_wrong_macos_ends_at_the_first_refused_unit(tmp_path, capsys):
+    import time
+    script = tmp_path / "build.sh"
+    # the refusal, then a compile below another shell that would run for a minute
+    script.write_text("echo '%s'\nbash -c 'sleep 60; touch %s'\necho never\n" % (_WRONG % (7, 7), tmp_path / "ran"))
+    began = time.time()
+    assert us.run_build(["bash", str(script)], {"PATH": "/usr/bin:/bin"}, "all", tmp_path) == 5
+    assert time.time() - began < 30 and not (tmp_path / "ran").exists()
+    out = capsys.readouterr().out
+    assert "7 of its 7 Metal libraries" in out and "ending the build" in out and "never" not in out
+    # one kernel of many is that unit's own fault: the build goes on
+    script.write_text("echo '%s'\necho after\nexit 1\n" % (_WRONG % (1, 7)))
+    assert us.run_build(["bash", str(script)], {"PATH": "/usr/bin:/bin"}, "all", tmp_path) == 1
+    out = capsys.readouterr().out
+    assert "after" in out and "ending the build" not in out
+
+
+def test_a_units_log_is_summed_up_in_one_line_with_the_reason_it_failed(tmp_path):
+    log = tmp_path / "nnseq.log"
+    log.write_text("./a.mojo:1:2: warning: positional `__getitem__` is deprecated, use `unsafe_offset=` instead\n" * 3
+                   + "./a.mojo:1:2: warning: 'bitcast' is deprecated, use 'unsafe_bitcast' instead\n"
+                   + "./a.mojo:9:9: warning: assignment to 'x' was never used\n"
+                   + "Function 'k' has Metal-unsupported instructions\nLLVM ERROR: Failed to verify LLVM IR for Metal\n")
+    words = "5 warnings (3 positional `__getitem__`, 1 other deprecations, 1 others) in %s" % log
+    assert us.log_note(log, 0) == words
+    assert us.log_note(log, 1) == ("FAILED: Function 'k' has Metal-unsupported instructions | LLVM ERROR: Failed to "
+                                   "verify LLVM IR for Metal; " + words)
+    assert us.log_note(tmp_path / "absent.log", 1) == ""
+
+
+def test_a_staging_lock_written_before_the_machine_started_is_removed(tmp_path):
+    import os
+    lock = tmp_path / "mojolearn-capi-split" / "metal_identical.pid"
+    lock.parent.mkdir()
+    lock.write_text("%d\n" % os.getpid())   # a live process number: only the time tells
+    env = {"MOJOLEARN_STAGE_HOME": str(tmp_path)}
+    made = lock.stat().st_mtime
+    assert not us.drop_dead_stage_lock("metal", "identical", env, booted=made - 10) and lock.exists()
+    assert us.drop_dead_stage_lock("metal", "identical", env, booted=made + 10) and not lock.exists()
+    assert not us.drop_dead_stage_lock("metal", "identical", env, booted=made + 10)

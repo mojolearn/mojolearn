@@ -179,3 +179,25 @@ def test_the_laptop_rule_lives_in_the_compile_slot():
     # the export comes before the slot loop runs the command
     assert text.index("export MOJOLEARN_COMPILE_JOBS=1") < text.index('nice -n 19 "$@"')
 
+
+
+def _through_the_slot(tmp_path, *args, **env):
+    """MACOSX_DEPLOYMENT_TARGET as a command run by tools/compile_slot.sh sees it ("unset" when it has none)."""
+    import os
+    base = {k: v for k, v in os.environ.items()
+            if k not in ("MACOSX_DEPLOYMENT_TARGET", "MOJOLEARN_NUMERIC_MODE", "MOJOLEARN_COMPILE_SLOTS")}
+    got = subprocess.run(["bash", str(ROOT / "tools" / "compile_slot.sh"), "sh", "-c",
+                          'echo "${MACOSX_DEPLOYMENT_TARGET-unset}"', "_", *args],
+                         env=dict(base, HOME=str(tmp_path), **env), capture_output=True, text=True, timeout=60)
+    assert got.returncode == 0, got.stderr
+    return got.stdout.strip()
+
+
+def test_a_metal_compile_is_given_the_stated_minimum_macos_and_no_other_compile_is(tmp_path):
+    # lane w943: Apple's `metal` takes the SDK's macOS without it, and every kernel came out for macOS 26
+    assert _through_the_slot(tmp_path, "mojo", "build", "--target-accelerator", "apple-m1", "x.mojo") == "15.0"
+    assert _through_the_slot(tmp_path, "mojo", "build", "--target-accelerator=apple-m1", "x.mojo") == "15.0"
+    assert _through_the_slot(tmp_path, "--target-accelerator", "apple-m1", MACOSX_DEPLOYMENT_TARGET="26.0") == "15.0"
+    assert _through_the_slot(tmp_path, "mojo", "build", "--target-cpu", "apple-m1", "x.mojo") == "unset"
+    assert _through_the_slot(tmp_path, "--target-accelerator", "apple-m1-metal4") == "unset"
+    assert _through_the_slot(tmp_path, "--target-accelerator", "sm_89") == "unset"
