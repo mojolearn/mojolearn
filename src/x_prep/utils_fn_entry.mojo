@@ -614,6 +614,10 @@ def _compute_class_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var to = fn_lent[DType.float64](fields.alloc(0, [q[_Q_N2]]), q[_Q_N2])
     for i in range(q[_Q_N2]):  # driver-loop: over `classes` as the caller lists them
         to[i] = weights[Int(asked.codes[i])]
+    comptime if HOST_RAN_REPORTS:
+        # (lane w925: the whole call is a pass over y's labels there, and the record said the GPU ran it)
+        fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("utils.compute_class_weight",
+                      "the sorting and counting of the labels", "labels of any dtype, text too, are told apart by the host's pass"))
     return fields.mint()
 
 

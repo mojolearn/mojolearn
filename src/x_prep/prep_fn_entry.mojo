@@ -1376,11 +1376,14 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
                                       _bytes_of(arena + 4 * (final_plan.pts + np_ * d), np_ * d, 4)))
     _ = ran^  # read above
     comptime if HOST_RAN_REPORTS:
+        # (lane w925: the p-values, one a kept group and gene, were finished on the host without a word)
+        var said: List[String] = [host_ran_text("rank_genes_groups", "the p-values and their adjustment",
+                                                "they are float64 numbers worked out from the scores the device ranked")]
+        var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_USER]
         if came_home:
-            var said: List[String] = [host_ran_text("rank_genes_groups", String(SPARSE_GROUPING_PART),
-                                                    String(SPARSE_GROUPING_WHY))]
-            var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_USER]
-            result_notices_append(fields, said, kinds)
+            said.append(host_ran_text("rank_genes_groups", String(SPARSE_GROUPING_PART), String(SPARSE_GROUPING_WHY)))
+            kinds.append(MEMBER_NOTICE_CATEGORY_USER)
+        result_notices_append(fields, said, kinds)
     return result_mint(-1, fields^)
 
 
