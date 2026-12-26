@@ -220,7 +220,6 @@ def meta_names_list(plan: MemberPlan, record: MemberSchemaRecord, state: Int, gi
     var foreign = MetaForeignNested(plan)
     var words = meta_state_words(state)
     var handles = List[Int]()
-    var families = List[Int]()
     var out = List[String]()
     try:
         if kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR:
@@ -232,7 +231,6 @@ def meta_names_list(plan: MemberPlan, record: MemberSchemaRecord, state: Int, gi
                     continue
                 var h = _clone_unit(record, view, code, foreign)
                 handles.append(h)
-                families.append(view.plans[code].family)
                 var made = member_state_find(h)
                 if meta_names_serves(made[].plan):
                     _entry_width(made, len(current))  # lane w62a-audit (helper note)
@@ -266,7 +264,6 @@ def meta_names_list(plan: MemberPlan, record: MemberSchemaRecord, state: Int, gi
                 else:
                     var h = _clone_unit(record, view, code, foreign)
                     handles.append(h)
-                    families.append(view.plans[code].family)
                     var made = member_state_find(h)
                     if meta_names_serves(made[].plan):
                         _entry_width(made, len(cols_in))  # lane w62a-audit (helper note)
@@ -277,9 +274,9 @@ def meta_names_list(plan: MemberPlan, record: MemberSchemaRecord, state: Int, gi
                 parts.append(got^)
             out = _prefixed(record, names, parts)
     except error:
-        _release_all(handles, families)
+        _release_all(handles)
         raise error^
-    _release_all(handles, families)
+    _release_all(handles)
     return out^
 
 

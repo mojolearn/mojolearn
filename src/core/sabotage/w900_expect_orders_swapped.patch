@@ -1,0 +1,10 @@
+diff --git a/core/stats_dist_eval.mojo b/core/stats_dist_eval.mojo
+--- a/core/stats_dist_eval.mojo
++++ b/core/stats_dist_eval.mojo
+@@ -556,5 +556,5 @@
+         if dlt(za, zero) and dgt(_std_cdf[DIST](dmin(zero, zb), s1, s2, s3, s4), _std_cdf[DIST](za, s1, s2, s3, s4)):
+             return D64_NAN
+     else:
+-        comptime K = 1 if KIND == DK_EXPECT else 2
++        comptime K = 2 if KIND == DK_EXPECT else 1  # SABOTAGE w900-expect-orders-swapped: the whole expectation of x reads the second moment and that of x^2 the first, both columns: 2.125 for 3/4
+         if deq(za, low) and deq(zb, high):

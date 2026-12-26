@@ -1,0 +1,10 @@
+diff --git a/x_prep/utils_units.mojo b/x_prep/utils_units.mojo
+--- a/x_prep/utils_units.mojo
++++ b/x_prep/utils_units.mojo
+@@ -98,5 +98,5 @@
+             continue
+         if W < 0:
+             s = add(s, v)
+-            count += 1
++            count += 2  # SABOTAGE w900-nonzero-counted-twice: every counted entry counts twice, both columns: a density of 0.5 for 0.25
+         else:

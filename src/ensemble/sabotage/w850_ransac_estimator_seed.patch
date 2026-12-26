@@ -9,4 +9,4 @@ diff --git a/ensemble/nested_regressor_entry.mojo b/ensemble/nested_regressor_en
 +    var twin = _seeded_twin(handle, 1)  # SABOTAGE w850-ransac-estimator-seed: the seed is not the holder's
      try:
          var nested = meta_nested_of_handle(twin if twin != 0 else handle)
-         meta_free_named(twin)  # (0: nothing); the clone shares no state with it
+         member_state_free_made(twin)  # (0: nothing); the clone shares no state with it

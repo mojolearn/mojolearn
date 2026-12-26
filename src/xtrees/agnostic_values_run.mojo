@@ -31,7 +31,7 @@ from core.entry_table import EntryRef
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_workers
 from core.member_abi import (
-    MemberRef, MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, MEMBER_F64, MEMBER_I32,
+    MemberRef, MemberPlan, MemberCall, MemberMatrix, member_call, member_call_staged, MEMBER_F64, MEMBER_I32,
     MEMBER_I64,
 )
 from core.hotpath_impl import cast_elements, HP_F32, HP_F64, HP_I32, HP_I64
@@ -41,7 +41,7 @@ from xtrees.trees_agnostic_native_run import _chunk
 from xtrees.trees_meta_vote_run import (
     VoteMember, VoteRows, VOTE_ALL_ANSWERED, vote_soft_run, vote_regress_run, vote_codes_run, vote_transform_run,
     bag_predict_run, stack_place_run, ovr_assemble_run, multioutput_proba_run, calibrated_proba_run, CalPair,
-    CalFit, ada_classifier_run, ada_regressor_run, ADA_PROBA, member_f32_block, _member_codes_into,
+    CalFit, ada_classifier_run, ada_regressor_run, ADA_PROBA, member_f32_block, _member_codes_into, vote_member_raise,
 )
 from std.memory import unsafe_memcpy
 from core.host_finite_scan import host_all_finite_f32
@@ -266,7 +266,8 @@ struct AgnMember(AgnModel):
         self.glue = glue
         self.labels = labels
         self.n_labels = n_labels
-        self.call = member_call_of(MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=plan)[], state)
+        # with the model's call-stage option words, as its own predict reads them (lane w904a); once per handle
+        self.call = member_call_staged(MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=plan)[], state)
         self.fx = List[Float32]()
         self.syn = List[Float32]()
         self.out = List[Float32]()
@@ -555,20 +556,6 @@ struct AgnMetaPlan(Copyable, Movable):
         self.ridge_icpt = 0
 
 
-def _agn_refusal(m: VoteMember, x: Int, n: Int, d: Int) raises:
-    """A member refused inside a meta RUN (the RUNs answer its index and write nothing more): the same member
-    call again on the same rows, so that the member's own words are raised (the refusal path only)."""
-    var plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=m.plan)
-    var call = member_call_of(plan[], m.state)
-    call.x = MemberMatrix(x, n, d)
-    # Eight bytes per cell hold every element type a member writes.
-    var scratch = List[Float64](length=max(1, n * max(1, m.cols)), fill=0.0)
-    call.dst = MemberMatrix(Int(scratch.unsafe_ptr()), n, m.cols, m.dtype)
-    _ = member_call(plan[].member, m.operation, call)
-    _ = scratch^
-    raise Error("RuntimeError: a member of the explained model refused the explained rows")
-
-
 struct AgnMeta(AgnModel):
     """A META-ESTIMATOR AS THE MODEL (lane mf-shap3, 2026-11-23; the soft and regressor votes since lane mf-shap2):
     the explained output of `plan` (`AgnMetaPlan`) on float32 rows, by the RUN its public operation runs, so the
@@ -613,7 +600,7 @@ struct AgnMeta(AgnModel):
     def _refused(self, j: Int, x: Int, n: Int, d: Int) raises:
         """Member `j` refused (`j` is not VOTE_ALL_ANSWERED): its own words."""
         if j != VOTE_ALL_ANSWERED:
-            _agn_refusal(self.plan.members[j], x, n, d)
+            vote_member_raise(self.plan.members[j], VoteRows(x, n, d))
 
     def _order(self, n: Int) -> List[Int32]:
         """The row numbers 0 .. n-1 (int32) the gathers and scatters place by."""
@@ -714,7 +701,7 @@ struct AgnMeta(AgnModel):
         var refused = bag_predict_run(self.glue, self.plan.members, xs, ds, n, classes, self.plan.classifier,
                                       Int(acc.unsafe_ptr()), 0)
         if refused != VOTE_ALL_ANSWERED:
-            _agn_refusal(self.plan.members[refused], xs[refused], n, ds[refused])
+            vote_member_raise(self.plan.members[refused], VoteRows(xs[refused], n, ds[refused]))
         agn_narrow(Int(acc.unsafe_ptr()), dst, n * classes, self._split())
         _ = acc^
         _ = keep^  # the gathered columns are read through the RUN above
@@ -742,7 +729,7 @@ struct AgnMeta(AgnModel):
                 continue
             var codes = List[Int32](unsafe_uninit_length=max(1, n))
             if not _member_codes_into(members[j], rows, Int(codes.unsafe_ptr())):
-                _agn_refusal(members[j], x, n, d)
+                vote_member_raise(members[j], VoteRows(x, n, d))
             var block = List[Float32](unsafe_uninit_length=max(1, n))
             agn_labels_run(self.glue, self.plan.stack_labels[j], self.plan.stack_n_labels[j], Int(codes.unsafe_ptr()),
                            n, Int(block.unsafe_ptr()), self._split())
@@ -777,7 +764,7 @@ struct AgnMeta(AgnModel):
             var accs: List[Int] = [Int(acc.unsafe_ptr())]
             var got = multioutput_proba_run(self.glue, meta_rows, finals, ks, accs, 0)
             if got != VOTE_ALL_ANSWERED:
-                _agn_refusal(final_est, meta_rows.x, n, width)
+                vote_member_raise(final_est, VoteRows(meta_rows.x, n, width))
             agn_narrow(Int(acc.unsafe_ptr()), dst, n * classes, self._split())
             _ = acc^
         else:
@@ -841,7 +828,7 @@ struct AgnMeta(AgnModel):
         for j in range(m):  # driver-loop: over the member estimators (their codes)
             var c = List[Int32](unsafe_uninit_length=max(1, n))
             if not _member_codes_into(self.plan.members[j], rows, Int(c.unsafe_ptr())):
-                _agn_refusal(self.plan.members[j], x, n, d)
+                vote_member_raise(self.plan.members[j], VoteRows(x, n, d))
             addrs.append(Int(c.unsafe_ptr()))
             codes.append(c^)
         var acc = List[Float64](length=max(1, n * classes), fill=0.0)

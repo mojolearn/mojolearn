@@ -1,0 +1,12 @@
+diff --git a/cluster/kmeans_member.mojo b/cluster/kmeans_member.mojo
+--- a/cluster/kmeans_member.mojo
++++ b/cluster/kmeans_member.mojo
+@@ -464,6 +464,8 @@
+     var request = KMeansQueryRequest(0 if fold.active() else call[].x.data, Int(slot[].centers.unsafe_ptr()),
+         call[].dst.data, rows, slot[].features, k, slot[].metric, _test_x(call, fold), transform, handle, fold)
+     var result = driver.query(request)
++    if transform:
++        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)[] += Float32(1)  # SABOTAGE w902-kmeans-distance-long (lane w902): the first row's distance to center 0 is 1 too long
+     _refuse(result.finite, result.range_error, fold)
+
+
