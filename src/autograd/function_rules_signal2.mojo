@@ -82,7 +82,7 @@ from core.signal_lengths import (
     sig_output_len, sig_pad_edge, sig_resample_cut, sig_resample_identity, sig_seg_finish, sig_seg_nperseg,
     sig_stft_geometry, wave_mode_code, wavelet_order,
 )
-from autograd.function_bind import FnBinding, FnBlock, _flat, _plain, _VALUE_TREE
+from autograd.function_bind import fn_value_text  # (lane w927: the binder's one writer of a value, by its public name)
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LE,
 )
@@ -305,12 +305,7 @@ def _value_text(call: RuleCall, name: String, default: String) raises -> String:
             k = j
     if k < 0:
         return default.copy()
-    var b = FnBinding(call.name.copy(), List[Int](), FnBlock())
-    if call.values[k].kind == _VALUE_TREE:
-        _ = _plain(call.values[k], 0, name, b, 0)
-    else:
-        _flat(call.values[k], name, b)
-    return String(from_utf8=Span(b.body))
+    return fn_value_text(call.name, call.values[k], name)
 
 
 def _member(call: RuleCall, name: String, default: String) raises -> String:

@@ -52,6 +52,7 @@ from autograd.function_rules_special import SPECIAL_RULES, SPECIAL_GUARDS
 # rankn, function_rule_kit and core.d64_words only, and the kit imports function_node and function_rules_build: no cycle)
 from autograd.function_rules_linalg import fn_linalg_words
 from autograd.function_rules_linear import fn_linear_words
+from autograd.function_rules_metrics import fn_metrics_words  # lane w918 (it imports rankn and the kit only: no cycle)
 
 # the session operation codes the programs hold (autograd/ops_api.mojo OPS_*, autograd/special_session.mojo OPS_SPF_*;
 # not imported: ops_api imports this module)
@@ -1605,6 +1606,8 @@ def fn_rule_words(name: String) raises -> String:
         return fn_linalg_words(name)
     if name.startswith("fft.") or name.startswith("signal."):
         return fn_linear_words(name)
+    if name.startswith("metrics.") or name.startswith("spatial."):
+        return fn_metrics_words(name)  # lane w918
     var row = String("")
     var listed = List[String]()
     if name.startswith("special."):

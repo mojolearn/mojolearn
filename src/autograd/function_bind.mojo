@@ -661,6 +661,20 @@ def _own(v: SchemaValue, j: Int, key: String, value: Bool, mut b: FnBinding) rai
                 b.put(String("]"))
 
 
+def fn_value_text(who: String, value: SchemaValue, key: String) raises -> String:
+    """One named value of a node (a number, a text, None, a list, a mapping, an object of the library by its construction)
+    as the JSON text the node's saved arguments hold it, by the one writer of that form (`_plain` for a TREE, `_flat` for
+    every other value). `who` and `key` name the function and the argument in a refusal. For a derivative rule that hands a
+    value of its call on to a node of its own program (lane w927: autograd/function_rules_signal2.mojo imported the two
+    writers by their private names); once per value per rule binding, nothing per element but of a list the caller wrote."""
+    var b = FnBinding(who.copy(), List[Int](), FnBlock())
+    if value.kind == _VALUE_TREE:
+        _ = _plain(value, 0, key, b, 0)
+    else:
+        _flat(value, key, b)
+    return String(from_utf8=Span(b.body))
+
+
 def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) raises -> Int:
     """Node j as the saved form writes it, and the node after it: a number, a text, None, a list, a mapping, or an object
     of the library by its construction ({"@make": ...}, its own objects within). A tensor here is refused: it stands

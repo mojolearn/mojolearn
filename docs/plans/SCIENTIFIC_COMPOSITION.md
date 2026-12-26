@@ -416,6 +416,10 @@ distributions' logpdf, logcdf, cdf, pdf (one rule for the family, from the templ
 lfilter, sosfilt, convolve, correlate); (r5) reductions of stats (mean-like statistics). Decided by: the lane's
 `identity.<lane>.gradient-*` tests. Must not touch: any entry (a rule is session operations only).
 
+Joined by lane w927 (2026-12-25; written, not compiled, not run), each group's numbers in the one ladder of
+`function_rules.mojo` `_built`:
+- The metrics and the distances: written by lane w918 (`function_rules_metrics.mojo`, 8886 .. 8899); the regression errors and scores, log_loss, brier_score_loss, their D^2 forms, hinge_loss, every distance that is not a count, the pairwise kernels; decided by `identity.w918.gradient-*`.
+
 *r1 and r2: done by lane w881 (2026-12-25); written, not compiled, not run.* A derivative is a line of text, not code:
 `src/autograd/function_rules_special.mojo` holds one row a function (each argument's partial derivative as an
 expression) and `src/autograd/function_rules_laws.mojo` one row a law (its log density, and the function of X and the
