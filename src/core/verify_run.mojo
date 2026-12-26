@@ -223,6 +223,7 @@ from core.verify_batch_shards import batch_source_rows_write
 from core.resident_scope import resident_open, resident_close  # lane doors-device (P1): a resident lane's scope
 from core.resident_scope import resident_stats  # doors-device-audit: the resident lane ran inside its scope
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # doors-device-audit: the CPU column keeps nothing
+from core.member_route_rule import MEMBER_ROUTE_VENDOR  # lane w930a: `_entry_here`
 # THE CPU ROUTE (2026-12-17): a lane made with device='cpu' runs on a GPU column through its C functions' forward to the
 # CPU column's library beside it (VerifyLane.cpu_route; `_made`, `_roundtrip_check`, `_outcome_run`)
 from core.verify_types import VERIFY_CPU_ROUTE_NONE, VERIFY_CPU_ROUTE_REPEAT
@@ -267,7 +268,7 @@ from core.verify_types import VERIFY_ARRAY_DLPACK, VERIFY_DLPACK_HEAD, VERIFY_DL
 from core.verify_c import VERIFY_C_LAYOUT_DLPACK  # lane w691: that array in the direct form
 # lane w703a: a method's vector handed on the device (`_lend_in`)
 from core.verify_types import VERIFY_ARRAY_DEVICE
-from core.device_route import VENDOR_CUDA
+from core.device_route import VENDOR_CUDA, VENDOR_METAL
 from core.seam_verify import seam_verify_lend
 from core.admission_array import ADMIT_STRIDED_WORDS  # lane w484a: `_csr_parts_words`
 from core.admission_array import ADMIT_LAYOUT_STRIDED  # lane w682c: a function lane's array lent in another layout
@@ -299,6 +300,7 @@ from core.verify_types import (
     VERIFY_EXPECT_COLUMN_ZEROS, VERIFY_EXPECT_EIGENVECTORS, VERIFY_CALL_ATTRIBUTES, VERIFY_CALL_AFTER,
 )
 from core.verify_types import VERIFY_EXPECT_ON_CPU, VERIFY_EXPECT_ON_GPU  # audit w749a: an entry of one column
+from core.verify_types import VERIFY_EXPECT_ON_METAL, VERIFY_EXPECT_OFF_METAL  # lane w930a: the Apple GPU's, or not
 from core.verify_types import VERIFY_EXPECT_TEXT_IN  # lane w863: a text of a closed set (`_text_in_check`)
 # lane w863: what a test that sets the process's own settings puts back (`_settings_put_back`)
 from core.member_abi import MEMBER_SCOPE_NONE
@@ -3214,11 +3216,14 @@ def _has_call_entries(lane: VerifyLane, call: Int) -> Bool:
 def _entry_here(form: Int) -> Bool:
     """Whether an expectation of form `form` is this library's to judge (audit w749a; core/verify_types.mojo
     VERIFY_EXPECT_ON_CPU / _ON_GPU): an entry of the other column is skipped. The column is the library's own
-    compile-time word; an entry of both columns (neither bit) is always judged."""
+    compile-time word; an entry of both columns (neither bit) is always judged. Lane w930a: an Apple GPU library passes
+    over the entries of every library but it (_OFF_METAL), and each other library over Apple's (_ON_METAL)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return (form & VERIFY_EXPECT_ON_GPU) == 0
+        return (form & (VERIFY_EXPECT_ON_GPU | VERIFY_EXPECT_ON_METAL)) == 0
+    elif MEMBER_ROUTE_VENDOR == VENDOR_METAL:
+        return (form & (VERIFY_EXPECT_ON_CPU | VERIFY_EXPECT_OFF_METAL)) == 0
     else:
-        return (form & VERIFY_EXPECT_ON_CPU) == 0
+        return (form & (VERIFY_EXPECT_ON_CPU | VERIFY_EXPECT_ON_METAL)) == 0
 
 
 def _answer_check(lane: VerifyLane, scalars: List[ResultArray], fields: List[ResultArray], call: Int = -1) raises:
