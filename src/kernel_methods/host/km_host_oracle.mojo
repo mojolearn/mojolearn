@@ -93,7 +93,7 @@ from checks.numerics import (
 from core.host_predict_threads import (
     host_list_ptr,
     host_predict_chunk,
-    host_predict_task_count,
+    host_predict_task_count_work,
 )
 from cholesky.host.chol_oracle import chol_host_factor_lower, chol_host_solve
 from x_decomp.pca_oracle import (
@@ -291,9 +291,7 @@ def kmh_kernel_matrix(
         var lap = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(a.unsafe_ptr()))
         var lbp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(b.unsafe_ptr()))
         var gain = Float32(-gamma)
-        var tasks = host_predict_task_count(m)
-        if m * n * k < 32768:
-            tasks = 1
+        var tasks = host_predict_task_count_work(m, m * n * (2 * k + 32))
         var chunk = host_predict_chunk(m, tasks)
 
         def _rows(task: Int) {imm a, imm b, imm lap, imm lbp, imm m, imm n, imm k, imm gain, imm chunk, imm op}:
@@ -328,9 +326,7 @@ def kmh_kernel_matrix(
         var bp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(b.unsafe_ptr()))
         var gain = Float32(-gamma)
         var exp_it = kernel == KMH_KERNEL_CHI2
-        var tasks = host_predict_task_count(m)
-        if m * n * k < 32768:
-            tasks = 1
+        var tasks = host_predict_task_count_work(m, m * n * (2 * k + 32))
         var chunk = host_predict_chunk(m, tasks)
 
         def _chi2_rows(task: Int) {imm ap, imm bp, imm m, imm n, imm k, imm gain, imm exp_it, imm chunk, imm op}:
@@ -360,9 +356,7 @@ def kmh_kernel_matrix(
                 var opc = host_list_ptr(outc)
                 var apc = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(a.unsafe_ptr()))
                 var bpc = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(b.unsafe_ptr()))
-                var tasks_c = host_predict_task_count(m)
-                if m * n * k < 32768:
-                    tasks_c = 1
+                var tasks_c = host_predict_task_count_work(m, 4 * m * n * k)
                 var chunk_c = host_predict_chunk(m, tasks_c)
 
                 def _cos_rows(task: Int) {imm apc, imm bpc, imm m, imm n, imm k, imm chunk_c, imm opc}:
@@ -415,9 +409,7 @@ def kmh_kernel_matrix(
             var gain_d = Float32(gamma)
             var offset_d = Float32(coef0)
             var poly_d = kernel == KMH_KERNEL_POLYNOMIAL
-            var tasks_d = host_predict_task_count(m)
-            if m * n * k < 32768:
-                tasks_d = 1
+            var tasks_d = host_predict_task_count_work(m, 2 * m * n * (k + 16))
             var chunk_d = host_predict_chunk(m, tasks_d)
 
             var apd = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(a.unsafe_ptr()))
@@ -852,7 +844,7 @@ def kmh_rbf_sampler_transform(
         # cell over the features ascending
         p = List[Float32](length=m * q, fill=Float32(0.0))
         var pp = host_list_ptr(p)
-        var tasks = host_predict_task_count(m)
+        var tasks = host_predict_task_count_work(m, 2 * m * q * d)
         var chunk = host_predict_chunk(m, tasks)
 
         var xp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(x.unsafe_ptr()))

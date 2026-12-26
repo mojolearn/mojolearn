@@ -8,7 +8,7 @@ The items are the device's threads and run the same bodies (x_prep/scrublet.mojo
 at every task count. No accelerator import, so the CPU-only host binding compiles it."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count, host_predict_chunk
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
@@ -63,9 +63,9 @@ def scrublet_embed_host(x: Int, indptr: Int, indices: Int, genes: Int, z_out: In
     var std = _f(Int(std_words.unsafe_ptr()))
     var lt = log_transform
     var s64 = UInt64(seed)
-    _ = nnz
+    # the splits below: a value read costs about two operations, one with a logarithm about 40
     # 1. the observed totals
-    var t1 = host_predict_task_count(n)
+    var t1 = host_predict_task_count_work(n, 2 * (nnz if csr else n * genes_all))
     var c1 = host_predict_chunk(n, t1)
 
     def totals(c: Int) {imm xp, imm ip, imm tot, imm csr, imm genes_all, imm c1, imm n}:
@@ -78,7 +78,7 @@ def scrublet_embed_host(x: Int, indptr: Int, indices: Int, genes: Int, z_out: In
 
     host_parallelize(totals, t1)
     # 2. the doublets' parents and totals; the observed totals' chunk sums
-    var t2 = host_predict_task_count(m)
+    var t2 = host_predict_task_count_work(m, 64 * m)
     var c2 = host_predict_chunk(m, t2)
 
     def doublets(c: Int) {imm s64, imm n, imm pairs, imm tot, imm c2, imm m}:
@@ -87,7 +87,7 @@ def scrublet_embed_host(x: Int, indptr: Int, indices: Int, genes: Int, z_out: In
             db_pair(s64, n, i, pairs, tot)
 
     host_parallelize(doublets, t2)
-    var tb = host_predict_task_count(npn)
+    var tb = host_predict_task_count_work(npn, 2 * n)
     var cb = host_predict_chunk(npn, tb)
 
     def chunk_sums(c: Int) {imm tot, imm sums, imm n, imm cb, imm npn}:
@@ -98,7 +98,7 @@ def scrublet_embed_host(x: Int, indptr: Int, indices: Int, genes: Int, z_out: In
     host_parallelize(chunk_sums, tb)
     # 3. every cell's factor, then the normalised selected genes
     var target = db_target(sums, npn, n)
-    var t3 = host_predict_task_count(cells)
+    var t3 = host_predict_task_count_work(cells, cells * (8 * g if csr else 8))
     var c3 = host_predict_chunk(cells, t3)
 
     def factors(c: Int) {imm tot, imm target, imm c3, imm cells}:
@@ -109,7 +109,7 @@ def scrublet_embed_host(x: Int, indptr: Int, indices: Int, genes: Int, z_out: In
     host_parallelize(factors, t3)
     if csr:
         # the column map: G words of -1 (the list's fill, `db_colmap_clear`'s word), then the selected genes' slots
-        var tg = host_predict_task_count(g)
+        var tg = host_predict_task_count_work(g, 4 * g)
         var cg = host_predict_chunk(g, tg)
 
         def slots(c: Int) {imm colmap, imm gp, imm cg, imm g}:
@@ -128,7 +128,7 @@ def scrublet_embed_host(x: Int, indptr: Int, indices: Int, genes: Int, z_out: In
         host_parallelize(rows, t3)
     else:
         var items = cells * g
-        var t4 = host_predict_task_count(items)
+        var t4 = host_predict_task_count_work(items, 40 * items)
         var c4 = host_predict_chunk(items, t4)
 
         def values(c: Int) {imm z, imm xp, imm genes_all, imm gp, imm g, imm pairs, imm tot, imm n, imm lt, imm c4,
@@ -140,7 +140,7 @@ def scrublet_embed_host(x: Int, indptr: Int, indices: Int, genes: Int, z_out: In
         host_parallelize(values, t4)
     # 5. the observed cells' gene means and deviations, then the z-score of every cell
     var pitems = npn * g
-    var t5 = host_predict_task_count(pitems)
+    var t5 = host_predict_task_count_work(pitems, 4 * n * g)
     var c5 = host_predict_chunk(pitems, t5)
 
     def mean_parts(c: Int) {imm z, imm g, imm n, imm parts, imm c5, imm pitems}:
@@ -149,7 +149,7 @@ def scrublet_embed_host(x: Int, indptr: Int, indices: Int, genes: Int, z_out: In
             parts.unsafe_store(t, db_mean_part(z, g, n, t))
 
     host_parallelize(mean_parts, t5)
-    var t6 = host_predict_task_count(g)
+    var t6 = host_predict_task_count_work(g, 4 * pitems)
     var c6 = host_predict_chunk(g, t6)
 
     def mean_fold(c: Int) {imm parts, imm g, imm npn, imm n, imm mean, imm c6}:
@@ -173,7 +173,7 @@ def scrublet_embed_host(x: Int, indptr: Int, indices: Int, genes: Int, z_out: In
 
     host_parallelize(std_fold, t6)
     var zitems = cells * g
-    var t7 = host_predict_task_count(zitems)
+    var t7 = host_predict_task_count_work(zitems, 8 * zitems)
     var c7 = host_predict_chunk(zitems, t7)
 
     def zscores(c: Int) {imm z, imm mean, imm std, imm g, imm c7, imm zitems}:
@@ -198,7 +198,7 @@ def scrublet_project_host(z_in: Int, mean_in: Int, comp_in: Int, y_out: Int, cel
     var comp = _f(comp_in)
     var y = _f(y_out)
     var items = cells * c
-    var tasks = host_predict_task_count(items)
+    var tasks = host_predict_task_count_work(items, 2 * items * g)
     var chunk = host_predict_chunk(items, tasks)
 
     def project(k: Int) {imm z, imm mean, imm comp, imm y, imm g, imm c, imm chunk, imm items}:
@@ -217,7 +217,7 @@ def scrublet_score_host(ids_in: Int, scores_out: Int, errors_out: Int, z_out: In
     var ids = DbU32P(unsafe_from_address=ids_in)
     var scores = _f(scores_out)
     var errors = _f(errors_out)
-    var tasks = host_predict_task_count(cells)
+    var tasks = host_predict_task_count_work(cells, cells * (4 * kq + 64))
     var chunk = host_predict_chunk(cells, tasks)
 
     def score(c: Int) {imm ids, imm kq, imm k, imm n, imm m, imm rho, imm se_rho, imm scores, imm errors, imm chunk,
@@ -243,7 +243,7 @@ def scrublet_score_host(ids_in: Int, scores_out: Int, errors_out: Int, z_out: In
         var h_words = List[Float32](length=DB_BINS, fill=Float32(0))
         var nh_words = List[Float32](length=DB_BINS, fill=Float32(0))
         var two_words = List[Int32](length=2, fill=Int32(0))
-        var tm = host_predict_task_count(npm)
+        var tm = host_predict_task_count_work(npm, 8 * m)
         var cm = host_predict_chunk(npm, tm)
 
         def minmax(c: Int) {imm scores, imm n, imm m, imm mm, imm cm, imm npm}:
@@ -260,7 +260,7 @@ def scrublet_score_host(ids_in: Int, scores_out: Int, errors_out: Int, z_out: In
                 db_hist_part(scores, n, m, range_p, b, hparts)
 
         host_parallelize(histogram, tm)
-        var tk = host_predict_task_count(DB_BINS)
+        var tk = host_predict_task_count_work(DB_BINS, 2 * DB_BINS * npm)
         var ck = host_predict_chunk(DB_BINS, tk)
 
         def bins(c: Int) {imm hist, imm hparts, imm npm, imm ck}:
@@ -285,7 +285,7 @@ def scrublet_score_host(ids_in: Int, scores_out: Int, errors_out: Int, z_out: In
     var sim_words = List[Int32](length=npm, fill=Int32(0))
     var sim_parts = _i(Int(sim_words.unsafe_ptr()))
     var sim_scores = _f(scores_out + 4 * n)
-    var to = host_predict_task_count(npo)
+    var to = host_predict_task_count_work(npo, 2 * n)
     var co = host_predict_chunk(npo, to)
 
     def above_obs(c: Int) {imm scores, imm n, imm threshold, imm obs_parts, imm co, imm npo}:
@@ -294,7 +294,7 @@ def scrublet_score_host(ids_in: Int, scores_out: Int, errors_out: Int, z_out: In
             obs_parts.unsafe_store(b, db_above_part(scores, n, threshold, b))
 
     host_parallelize(above_obs, to)
-    var ts = host_predict_task_count(npm)
+    var ts = host_predict_task_count_work(npm, 2 * m)
     var cs = host_predict_chunk(npm, ts)
 
     def above_sim(c: Int) {imm sim_scores, imm m, imm threshold, imm sim_parts, imm cs, imm npm}:
@@ -308,7 +308,7 @@ def scrublet_score_host(ids_in: Int, scores_out: Int, errors_out: Int, z_out: In
     above.unsafe_store(1, db_count_fold(sim_parts, npm))
     var zv = _f(z_out)
     var predicted = DbU8P(unsafe_from_address=predicted_out)
-    var tz = host_predict_task_count(n)
+    var tz = host_predict_task_count_work(n, 16 * n)
     var cz = host_predict_chunk(n, tz)
 
     def calls(c: Int) {imm scores, imm errors, imm threshold, imm zv, imm predicted, imm cz, imm n}:
