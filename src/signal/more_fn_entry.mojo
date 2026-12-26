@@ -102,8 +102,9 @@ def _none() -> List[UInt64]:
 
 
 def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """Arrays 0 signal, 1 divisor."""
+    """Arrays 0 signal, 1 divisor. A signal on the device is read there, and both answers stay there."""
     var sx = mo_array(a, q, 0)
+    var there = on_device_array(sx)
     var signal_shape = fn_shape_text(sx.dims)
     if sx.rank() > 1 or sx.count() == 0:
         raise Error("ValueError: Parameter signal must be non-empty 1d array, but its shape is " + signal_shape + "!")
@@ -118,9 +119,10 @@ def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var dtypes: List[Int] = [FN_F64, FN_F64]
     var out = FnResult(names^, dtypes^)
     var count = max(n - d + 1, 0)
-    var signal_words = samples_of(sx)
+    var signal_words = samples_here(sx, there)
     var quot = List[UInt64]()
-    var dst = out.alloc(0, [count])
+    var stay = LentAnswers(there)
+    var dst = stay.alloc(out, 0, [count])
     if count > 0:
         if den[0] == 0.0:
             raise Error("ValueError: BUG: filter coefficient a[0] == 0 not supported yet")
@@ -134,19 +136,29 @@ def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
                 s.a[j * order + j - 1] = Float64(1)
         s.b[0] = 1.0 / den[0]
         s.d[0] = s.b[0]
-        var u = List[UInt64](capacity=count)
-        for i in range(count):  # small-loop(a copy of the driven terms)
-            u.append(signal_words[i])
+        var u = List[UInt64]()
+        if not there:
+            u.reserve(count)
+            for i in range(count):  # small-loop(a copy of the driven terms)
+                u.append(signal_words[i])
         var step = Steps(s.a.copy(), s.b.copy(), List[Float64](length=order, fill=Float64(0)))
-        var run = Simulation[DEVICE](s, step, u^, List[Float64](length=order, fill=Float64(0)), count)
-        run.read_into(dst)
-        quot = samples_words[DType.float64](dst, count)
+        var run = Simulation[DEVICE](s, step, u^, List[Float64](length=order, fill=Float64(0)), count,
+                                     sx.address if there else 0, sx.dtype)
+        run.read_into(dst, 0, there)
+        if not there:
+            quot = samples_words[DType.float64](dst, count)
     var words = List[UInt64](capacity=d)
     for j in range(d):  # small-loop(the divisor's terms)
         words.append(dw(den[j]))
     var q2: List[Int64] = [Int64(d), Int64(count)]
     var t = SampleTables(signal_words^, quot^, words^, q2^)
-    samples_run[MC_REMAINDER, DType.uint64, 1, DEVICE](t, n, 8 * d, out.alloc(1, [n]))
+    if there:
+        t.lend_a(sx.address, n, sx.dtype)
+        if count > 0:
+            t.lend_b(dst, count, FN_F64)
+        t.there = True
+    samples_run[MC_REMAINDER, DType.uint64, 1, DEVICE](t, n, 8 * d, stay.alloc(out, 1, [n]))
+    stay.give(out)
     return out^
 
 

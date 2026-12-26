@@ -10,7 +10,9 @@ back once.
 The requests are signal/more_request.mojo's; each driver names its words. CARE: once per call. No state.
 
 A SIGNAL LENT ON THE DEVICE (lane w890): the spline filters, their values and gauss_spline read it there and leave the
-answer there: the same steps over a run whose first words are the lent ones (`_load`)."""
+answer there: the same steps over a run whose first words are the lent ones (`_load`). So does whittaker_henderson (lane
+w910), whose checks of the values are a step of the run (LC_ADMITTED); find_peaks_cwt reads its signal there, and its places,
+whose count the data decides, are a host field."""
 from std.math import ceil
 from core.d64_words import dv, dw
 from core.device_lent import LentAnswers, on_device_array
@@ -19,16 +21,17 @@ from core.special_elem_d64 import sx_sincos
 from signal.design_cells import StepArgs
 from signal.design_run import DesignRun
 from signal.line_cells import (
+    ADMITTED_RUN, ADMITTED_SAMPLE, ADMITTED_WEIGHED, ADMITTED_WEIGHT, LC_ADMITTED,
     LC_BELL, LC_CUBIC_AT, LC_MIRROR_ONE, LC_MIRROR_TWO, LC_POLYNOMIAL, LC_QUADRATIC_AT, LC_RICKER, LC_SMOOTH, LC_STRENGTH,
     SMOOTH_WORDS,
 )
-from signal.more_request import mo_array, mo_list, mo_numbers, mo_one, mo_word
+from signal.more_request import mo_array, mo_list, mo_one, mo_word
 from signal.peak_cells import (
     APART_KEPT, APART_RUN, PK_APART, PK_BEGUN, PK_GATHER, PK_JOIN, PK_RIDGE, PK_SETTLE, PK_TALLY, Ridges,
 )
 from signal.result_put import put_f64, put_i64, put_number, put_vector
 from signal.samples_cells import EDGE_SYMMETRIC, SA_SAVGOL
-from signal.samples_fn_entry import samples_of
+from signal.samples_fn_entry import samples_here, samples_of
 from signal.samples_run import SampleTables, samples_list, samples_run, window_table
 from signal.sig_math import PI64, exp64, log64, m64, sqrt64
 
@@ -351,7 +354,7 @@ def synchronies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         raise Error("ValueError: period cannot have dimensions more than 1")
     var n = events.count()
     var count = period.count()
-    var given = mo_numbers(period, String("period"))
+    var given = _wide(samples_of(period))  # (float32 or float64, as the schema takes them)
     for k in range(count):  # small-loop(the periods)
         if not (given[k] > 0.0):
             raise Error("ValueError: periods must be positive")
@@ -393,6 +396,12 @@ comptime SMOOTH_TRIES = 16
 comptime SMOOTH_NEAR = 1e-7
 
 
+#: SciPy's refusals of the values
+comptime _WEIGHTS_FINITE = "ValueError: Input array weights must be finite."
+comptime _SIGNAL_FINITE = "ValueError: Input array signal must be finite."
+comptime _SIGNAL_WEIGHED = "ValueError: Input array weights must be zero for all non-finite elements of signal."
+
+
 def _differences(order: Int) -> List[Float64]:
     """The coefficients of the difference of `order`."""
     var c: List[Float64] = [1.0]
@@ -416,34 +425,77 @@ struct Smoother[DEVICE: Bool](Movable):
     var made: Int
     var each: Int
     var tries: Int
-    var given: List[UInt64]
 
     def __init__(out self, y: List[Float64], w: List[Float64], order: Int, tries: Int) raises:
         self.n = len(y)
         self.p = order
         self.tries = tries
-        self.given = List[UInt64]()
-        for i in range(len(y)):  # small-loop(one word each, once per call)
-            self.given.append(dw(y[i]))
         self.weights = self.n if len(w) > 0 else 0
-        for i in range(len(w)):  # small-loop(one word each, once per call)
-            self.given.append(dw(w[i]))
         var c = _differences(order)
-        self.lambs = len(self.given) + len(c)
-        for i in range(len(c)):  # small-loop(the order's coefficients)
-            self.given.append(dw(c[i]))
+        self.lambs = self.n + self.weights + len(c)
         self.made = self.lambs + tries
         self.each = SMOOTH_WORDS + self.n * (order + 2)
-        self.run = DesignRun[Self.DEVICE](List[UInt64](length=1, fill=0), 1)
+        var given = List[UInt64](capacity=self.lambs)
+        for i in range(len(y)):  # small-loop(one word each, once per call)
+            given.append(dw(y[i]))
+        for i in range(len(w)):  # small-loop(one word each, once per call)
+            given.append(dw(w[i]))
+        for i in range(len(c)):  # small-loop(the order's coefficients)
+            given.append(dw(c[i]))
+        self.run = DesignRun[Self.DEVICE](given^, self.made + tries * self.each)
+
+    def __init__(out self, x: FnArray, x_there: Bool, w: FnArray, w_there: Bool, order: Int, tries: Int) raises:
+        """The same words of a signal, or of weights, on the device (`x_there`, `w_there`; w.address 0: no weights)."""
+        self.n = x.count()
+        self.p = order
+        self.tries = tries
+        self.weights = self.n if w.address != 0 else 0
+        var c = _differences(order)
+        self.lambs = self.n + self.weights + len(c)
+        self.made = self.lambs + tries
+        self.each = SMOOTH_WORDS + self.n * (order + 2)
+        self.run = DesignRun[Self.DEVICE](self.made + tries * self.each)
+        _load(self.run, 0, x, x_there)
+        if self.weights != 0:
+            _load(self.run, self.n, w, w_there)
+        var difference = List[UInt64](capacity=len(c))
+        for i in range(len(c)):  # small-loop(the order's coefficients)
+            difference.append(dw(c[i]))
+        self.run.put(self.lambs - len(c), difference)
+
+    def admitted(mut self) raises -> Float64:
+        """SciPy's checks of the values, in its order, of a signal on the device; a sample whose weight is 0 becomes 0 where
+        it has no bound. The greatest weight."""
+        var runs = (self.n + ADMITTED_RUN - 1) // ADMITTED_RUN
+        self.run.run[LC_ADMITTED](runs, 4 * self.n, StepArgs(0, self.weights, 0, 0, self.n, self.made))
+        var said = self.run.take(self.made, 2 * runs)
+        var heaviest = 1.0
+        for r in range(runs):  # driver-loop: over the runs of samples
+            if said[2 * r] == ADMITTED_WEIGHT:
+                raise Error(_WEIGHTS_FINITE)
+            if said[2 * r] == ADMITTED_SAMPLE:
+                raise Error(_SIGNAL_FINITE)
+            if said[2 * r] == ADMITTED_WEIGHED:
+                raise Error(_SIGNAL_WEIGHED)
+            var most = dv(said[2 * r + 1])
+            heaviest = most if r == 0 or most > heaviest else heaviest
+        return heaviest
 
     def solve(mut self, lambs: List[Float64]) raises:
-        """A solve for each of the `tries` penalties, side by side."""
-        var words = self.given.copy()
-        for k in range(self.tries):  # small-loop(at most SMOOTH_TRIES)
+        """A solve for each of the penalties, at most `tries`, side by side. The samples and the weights went up once."""
+        var tries = len(lambs)
+        var words = List[UInt64](capacity=tries)
+        for k in range(tries):  # small-loop(at most SMOOTH_TRIES)
             words.append(dw(lambs[k]))
-        self.run = DesignRun[Self.DEVICE](words^, self.made + self.tries * self.each)
-        self.run.run[LC_SMOOTH](self.tries, 20 * self.tries * self.n * (self.p + 1) * (self.p + 1), StepArgs(
+        self.run.put(self.lambs, words)
+        self.run.run[LC_SMOOTH](tries, 20 * tries * self.n * (self.p + 1) * (self.p + 1), StepArgs(
             0, self.weights, self.lambs - self.p - 1, self.lambs, self.n, self.made, self.p))
+
+    def polynomial(mut self) raises -> Int:
+        """The smoother's limit, over the words of the solves: where its n words begin."""
+        self.run.run[LC_POLYNOMIAL](1, 20 * self.n * self.p * self.p, StepArgs(
+            0, self.weights, 0, self.made, self.n, self.made + self.n, self.p))
+        return self.made
 
     def criterion(mut self, k: Int) raises -> Float64:
         """Try k's; infinite where the solve broke down."""
@@ -451,14 +503,10 @@ struct Smoother[DEVICE: Bool](Movable):
         var v = dv(got[1])
         return v if dv(got[0]) == 0.0 and v == v else Float64(1e308) * 10.0
 
-    def answer(mut self, k: Int) raises -> List[UInt64]:
-        return self.run.take(self.made + k * self.each + SMOOTH_WORDS, self.n)
 
-
-def _likeliest[DEVICE: Bool](y: List[Float64], w: List[Float64], order: Int) raises -> Float64:
+def _likeliest[DEVICE: Bool](mut s: Smoother[DEVICE]) raises -> Float64:
     """The penalty of the greatest restricted likelihood: SMOOTH_TRIES at a time, each round between the neighbours of the
     best of the round before."""
-    var s = Smoother[DEVICE](y, w, order, SMOOTH_TRIES)
     var low = -20.0
     var high = 40.0
     var best = 0.0
@@ -489,72 +537,101 @@ def whittaker[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
     var x = mo_array(a, q, 0)
     if x.rank() != 1:
         raise Error("ValueError: Input array signal must be of shape (n,); got " + fn_shape_text(x.dims))
-    var y = mo_numbers(x, String("signal"))
-    var n = len(y)
+    var there = on_device_array(x)
+    var n = x.count()
     if n < order + 1:
         raise Error("ValueError: Input array signal must be at least of shape (" + String(order + 1) + ",); got "
                     + String(n) + ".")
-    var w = List[Float64]()
-    if a[1] != 0:
-        var wx = mo_array(a, q, 1)
-        if wx.rank() != 1 or wx.dims[0] != n:
-            raise Error("ValueError: Input array weights must have the same shape as the signal array.")
-        w = mo_numbers(wx, String("weights"))
-    for i in range(n):  # small-loop(SciPy's checks of the values, once per call)
-        if len(w) > 0 and w[i] - w[i] != 0.0:
-            raise Error("ValueError: Input array weights must be finite.")
-        if y[i] - y[i] != 0.0:
-            if len(w) == 0:
-                raise Error("ValueError: Input array signal must be finite.")
-            if w[i] != 0.0:
-                raise Error("ValueError: Input array weights must be zero for all non-finite elements of signal.")
-            y[i] = 0.0
-    var lamb = f[0]
-    if mo_word(q, 0) == 0:
-        lamb = _likeliest[DEVICE](y, w, order)
-    if not (lamb >= 0.0):
-        raise Error("ValueError: Parameter lamb must be string 'reml' or a non-negative float; got lamb=" + String(lamb)
-                    + ".")
+    var wx = mo_array(a, q, 1)
+    var w_there = on_device_array(wx)
+    var weighted = wx.address != 0
+    if weighted and (wx.rank() != 1 or wx.dims[0] != n):
+        raise Error("ValueError: Input array weights must have the same shape as the signal array.")
+    var chosen = mo_word(q, 0) == 0
+    var tries = SMOOTH_TRIES if chosen else 1
     var names: List[String] = [String("x"), String("lamb")]
     var made = FnResult(names^, List[Int](length=2, fill=FN_F64))
-    if lamb == 0.0:
-        put_vector(made, 0, y)
-        put_number(made, 1, lamb)
+    if there or w_there:
+        var s = Smoother[DEVICE](x, there, wx, w_there, order, tries)
+        var heaviest = s.admitted()
+        if not chosen and _no_penalty(f[0]):
+            var stay = LentAnswers(True)
+            s.run.land(0, n, stay.alloc(made, 0, [n]), FN_F64)
+            put_number(made, 1, f[0])
+            stay.give(made)
+            return made^
+        _smoothed[DEVICE](s, chosen, f[0], heaviest, True, made)
         return made^
-    # past eight times the reach of a float64 the penalty hides the data, and the answer is its limit, a polynomial
+    var y = _wide(samples_of(x))
+    var w = _wide(samples_of(wx)) if weighted else List[Float64]()
+    for i in range(n):  # small-loop(SciPy's checks of the values, once per call)
+        if len(w) > 0 and w[i] - w[i] != 0.0:
+            raise Error(_WEIGHTS_FINITE)
+        if y[i] - y[i] != 0.0:
+            if len(w) == 0:
+                raise Error(_SIGNAL_FINITE)
+            if w[i] != 0.0:
+                raise Error(_SIGNAL_WEIGHED)
+            y[i] = 0.0
+    if not chosen and _no_penalty(f[0]):
+        put_vector(made, 0, y)
+        put_number(made, 1, f[0])
+        return made^
     var heaviest = 1.0
     for i in range(len(w)):  # small-loop(one compare each)
         heaviest = w[i] if i == 0 or w[i] > heaviest else heaviest
+    var s = Smoother[DEVICE](y, w, order, tries)
+    _smoothed[DEVICE](s, chosen, f[0], heaviest, False, made)
+    return made^
+
+
+def _no_penalty(lamb: Float64) raises -> Bool:
+    """Whether the penalty given is 0, the signal itself the answer; one below 0 is refused."""
+    if not (lamb >= 0.0):
+        raise Error("ValueError: Parameter lamb must be string 'reml' or a non-negative float; got lamb=" + String(lamb)
+                    + ".")
+    return lamb == 0.0
+
+
+def _smoothed[DEVICE: Bool](mut s: Smoother[DEVICE], chosen: Bool, given: Float64, heaviest: Float64, there: Bool,
+                            mut made: FnResult) raises:
+    """The smoothed signal and its penalty into `made`: `given`, or the likeliest (`chosen`). `there`: the signal stays on
+    the device."""
+    var lamb = _likeliest[DEVICE](s) if chosen else given
+    # past eight times the reach of a float64 the penalty hides the data, and the answer is its limit, a polynomial
     var limit = m64(lamb, 2.220446049250313e-16) > 8.0 * heaviest
-    var answer = List[UInt64]()
+    var at = s.made + SMOOTH_WORDS
     if not limit:
-        var s = Smoother[DEVICE](y, w, order, 1)
         s.solve([lamb])
         if s.criterion(0) > 1e308:
             limit = True
             made.notice(1, "The linear solver in Whittaker-Henderson smoothing detected a numerical instability. This is "
                         + "likely due to a very large value of lamb=" + String(lamb)
-                        + (" or due to the weights" if len(w) > 0 else "") + ". As Whittaker-Henderson approaches a "
+                        + (" or due to the weights" if s.weights != 0 else "") + ". As Whittaker-Henderson approaches a "
                         + "polynomial of degree 'order - 1' for large lamb, this polynomial (via least squares) is "
                         + "returned.")
-        else:
-            answer = s.answer(0)
     if limit:
-        var words = List[UInt64](capacity=2 * n)
-        for i in range(n):  # small-loop(one word each, once per call)
-            words.append(dw(y[i]))
-        for i in range(len(w)):  # small-loop(one word each, once per call)
-            words.append(dw(w[i]))
-        var held = len(words)
-        var run = DesignRun[DEVICE](words^, held + n * (order + 1))
-        run.run[LC_POLYNOMIAL](1, 20 * n * order * order, StepArgs(0, n if len(w) > 0 else 0, 0, held, n, held + n, order))
-        answer = run.take(held, n)
-    put_vector(made, 0, _wide(answer))
+        at = s.polynomial()
+    if there:
+        var stay = LentAnswers(True)
+        s.run.land(at, s.n, stay.alloc(made, 0, [s.n]), FN_F64)
+        stay.give(made)
+    else:
+        put_vector(made, 0, _wide(s.run.take(at, s.n)))
     put_number(made, 1, lamb)
-    return made^
 
 
 # ---------------------------------------------------------------- find_peaks_cwt
+
+
+def _with_samples[DEVICE: Bool](x: FnArray, there: Bool, var words: List[UInt64], total: Int) raises -> DesignRun[DEVICE]:
+    """A run of `total` words whose first are x's samples, then the call's own `words` (x here: they hold its samples)."""
+    if not there:
+        return DesignRun[DEVICE](words^, total)
+    var run = DesignRun[DEVICE](total)
+    run.lend(0, x.address, x.count(), x.dtype)
+    run.put(x.count(), words)
+    return run^
 
 
 def ridge_peaks[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
@@ -563,6 +640,7 @@ def ridge_peaks[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
     var x = mo_array(a, q, 0)
     if x.rank() != 1:
         raise Error("ValueError: mojolearn.signal.find_peaks_cwt: vector must be 1-D, got shape " + fn_shape_text(x.dims))
+    var there = on_device_array(x)
     var n = x.count()
     var widths = mo_list(a, q, 0)
     var rows = len(widths)
@@ -594,7 +672,7 @@ def ridge_peaks[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
     if mo_word(q, 3) != 0:  # (one past both ends of the signal is the signal)
         window = Int(max(f[4], 0.0)) if f[4] < Float64(2 * n + 2) else 2 * n + 2
     var at = Ridges(n, rows)
-    var words = samples_of(x)
+    var words = samples_here(x, there)
     for k in range(rows):  # small-loop(the widths)
         words.append(dw(widths[k]))
     for k in range(rows):  # small-loop(the widths)
@@ -605,8 +683,8 @@ def ridge_peaks[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
         words.append(dw(reach[k]))
         apart = apart or not (reach[k] >= 0.0)
         joins = max(joins, Int(min(max(reach[k], 0.0), Float64(n))) if reach[k] == reach[k] else 0)
-    words.resize(at.found, UInt64(0))  # no line stands at any column
-    var run = DesignRun[DEVICE](words^, at.total)
+    var run = _with_samples[DEVICE](x, there, words^, at.total)
+    run.clear(at.stands, n)  # no line stands at any column
     run.run[LC_RICKER](rows * n, 60 * n * work, StepArgs(0, n, at.widths, at.points, at.z))
     var start = -1
     if gap < 0.0:

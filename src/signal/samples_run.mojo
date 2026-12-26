@@ -17,11 +17,11 @@ from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import D64, dcanon, dfrom_f32, dto_f32, dw
-from core.device_lent import device_answer_end, device_view
+from core.device_lent import device_answer_end, device_view, device_words_copy
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I64
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
-from core.transfer import transfer_upload_list
+from core.transfer import transfer_download_list, transfer_upload_list
 from signal.design import words_dw
 from signal.design_words import CW, DW
 from signal.device.sig_device import SIG_TPB, _SIG_DEVCTX_SLOT
@@ -106,6 +106,15 @@ def wide_words(address: Int, count: Int, dtype: Int) raises -> DeviceBuffer[DTyp
     )
     _ = src^  # a view: the lender owns the words the launch reads
     return made^
+
+
+def few_words(address: Int, count: Int, dtype: Int) raises -> List[UInt64]:
+    """`count` numbers of an array on the device, on the host as float64 words: the one input row, or the number, a host
+    step reads. Waits."""
+    var words = wide_words(address, count, dtype)
+    var here = transfer_download_list(process_ctx[_SIG_DEVCTX_SLOT](), words, count)
+    _ = words^  # read by the copy above, which is done
+    return here^
 
 
 def samples_words[T: DType](address: Int, n: Int) -> List[UInt64]:
@@ -309,11 +318,17 @@ def blocks_run[WHAT: Int, WIDE: Bool, DEVICE: Bool](
             start += count
         var one = made.create_sub_buffer[DType.uint64](0, max(first, 1))
         var two = made.create_sub_buffer[DType.uint64](first if rest > 0 else 0, max(rest, 1))
-        if first > 0:
-            ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=one)
-        if rest > 0:
-            ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=states), src_buf=two)
-        ctx.synchronize()
+        if t.there:  # lane w910: into the answers' own words on the device
+            device_words_copy(ctx, dst, Int(one.unsafe_ptr()), first, FN_F64)
+            device_words_copy(ctx, states, Int(two.unsafe_ptr()), rest, FN_F64)
+            if first + rest == 0:  # (a copy waits; a run of no answer has none)
+                ctx.synchronize()
+        else:
+            if first > 0:
+                ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=one)
+            if rest > 0:
+                ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=states), src_buf=two)
+            ctx.synchronize()
         _ = one^  # read by the copies above
         _ = two^
         if not t.holds_a:  # read by the launch above, which is done
