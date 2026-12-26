@@ -1,7 +1,7 @@
 diff --git a/x_cluster/cluster_fn_entry.mojo b/x_cluster/cluster_fn_entry.mojo
 --- a/x_cluster/cluster_fn_entry.mojo
 +++ b/x_cluster/cluster_fn_entry.mojo
-@@ -154,7 +154,7 @@
+@@ -147,7 +147,7 @@
      var predecessor = lend_index(ops, a[3], n, _there(q, 3))
      var slots: List[Int] = [ordering, ops.lend(a[0], n, _there(q, 0)), predecessor]
      var labels = ops.zeros_i(n)

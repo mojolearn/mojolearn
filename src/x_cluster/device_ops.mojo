@@ -211,7 +211,7 @@ from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
 from core.fold_x_device import fold_x_fill
-from core.device_lent import device_view
+from core.device_lent import lent_words
 from core.hostptr import read_f32, read_i32
 from core.neural_context import process_ctx
 from core.science_ctx_slots import CLUSTER_FN_CTX_SLOT
@@ -2045,37 +2045,29 @@ struct DeviceOps(ClusterOps):
 
     def lend(mut self, address: Int, n: Int, there: Bool) raises -> Int:
         self._ph0()
-        if there and n > 0:
-            self.f.append(device_view[DType.float32](self.ctx, address, n))
-        else:
-            var buf = self.ctx.enqueue_create_buffer[DType.float32](n if n > 0 else 1)
-            if n > 0:
-                # `put`'s waits, from the caller's own words: one host copy for a small array where there were two
-                if n >= _PUT_SYNC_MIN:
-                    self.ctx.enqueue_copy(
-                        dst_buf=buf, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=address))
-                    self._sync()
-                else:
-                    self.pend_f.append(read_f32(address, n))
-                    self.ctx.enqueue_copy(dst_buf=buf, src_ptr=self.pend_f[len(self.pend_f) - 1].unsafe_ptr())
+        if there or n <= 0 or n >= _PUT_SYNC_MIN:
+            # the lent words' view, or `put`'s one upload of a large array, from the caller's own words
+            self.f.append(lent_words[DType.float32](self.ctx, address, n, there))
+            if n >= _PUT_SYNC_MIN and not there:
+                self._sync()
+        else:  # a small array: one host copy where there were two
+            var buf = self.ctx.enqueue_create_buffer[DType.float32](n)
+            self.pend_f.append(read_f32(address, n))
+            self.ctx.enqueue_copy(dst_buf=buf, src_ptr=self.pend_f[len(self.pend_f) - 1].unsafe_ptr())
             self.f.append(buf^)
         self._ph1("lend")
         return len(self.f) - 1
 
     def lend_i(mut self, address: Int, n: Int, there: Bool) raises -> Int:
         self._ph0()
-        if there and n > 0:
-            self.i.append(device_view[DType.int32](self.ctx, address, n))
+        if there or n <= 0 or n >= _PUT_SYNC_MIN:
+            self.i.append(lent_words[DType.int32](self.ctx, address, n, there))
+            if n >= _PUT_SYNC_MIN and not there:
+                self._sync()
         else:
-            var buf = self.ctx.enqueue_create_buffer[DType.int32](n if n > 0 else 1)
-            if n > 0:
-                if n >= _PUT_SYNC_MIN:
-                    self.ctx.enqueue_copy(
-                        dst_buf=buf, src_ptr=MutPointer[Int32, MutAnyOrigin](unsafe_from_address=address))
-                    self._sync()
-                else:
-                    self.pend_i.append(read_i32(address, n))
-                    self.ctx.enqueue_copy(dst_buf=buf, src_ptr=self.pend_i[len(self.pend_i) - 1].unsafe_ptr())
+            var buf = self.ctx.enqueue_create_buffer[DType.int32](n)
+            self.pend_i.append(read_i32(address, n))
+            self.ctx.enqueue_copy(dst_buf=buf, src_ptr=self.pend_i[len(self.pend_i) - 1].unsafe_ptr())
             self.i.append(buf^)
         self._ph1("lend_i")
         return len(self.i) - 1

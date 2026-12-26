@@ -1,12 +1,12 @@
 diff --git a/x_cluster/cluster_fn.mojo b/x_cluster/cluster_fn.mojo
 --- a/x_cluster/cluster_fn.mojo
 +++ b/x_cluster/cluster_fn.mojo
-@@ -36,7 +36,7 @@
-     than all are asked for (0: all; scikit-learn's `random_state.permutation(n)[:n_samples]`; the draws here are this
-     library's splitmix64: a swap a row, serial by nature, beside the estimate's own samples x samples distances)."""
+@@ -46,7 +46,7 @@
+     the draws here are this library's splitmix64: a swap a row, serial by nature, beside the estimate's own samples x
+     samples distances)."""
      var unread = List[Float32]()  # (the rows are a slot)
 -    if samples == 0 or samples >= n:  # every row: their order changes no distance
 +    if samples >= 0:  # SABOTAGE w850-bandwidth-samples-ignored: every row, whatever n_samples is
+         var xs = ops.lend(address, n * d, there)
          return Float64(estimate_bandwidth_ops(ops, unread, n, d, quantile, xs))
      var rng = SplitMix64(UInt64(seed))
-     var rows = List[Int32](capacity=n)

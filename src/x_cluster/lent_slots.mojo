@@ -71,27 +71,24 @@ def words_finite(address: Int, count: Int, there: Bool) raises -> Bool:
 # ---------------------------------------------------------------- row numbers
 
 
-def _index_list(src: _I64P, n: Int) raises -> List[Int32]:
-    """n int64 row numbers as int32 words, each checked in [-1, n)."""
-    var into = List[Int32](capacity=n)
-    for q in range(n):  # small-loop(n indices of one array, once per call)
-        var v = Int(src[q])
-        if v < -1 or v >= n:
-            raise Error("ValueError: mojolearn: an index " + String(v) + " is outside [-1, " + String(n) + ")")
-        into.append(Int32(v))
-    return into^
+@always_inline
+def _index_word(v: Int64, n: Int) raises -> Int32:
+    """A row number as an int32 word; one outside [-1, n) is refused."""
+    if v < Int64(-1) or v >= Int64(n):
+        raise Error("ValueError: mojolearn: an index " + String(v) + " is outside [-1, " + String(n) + ")")
+    return Int32(v)
 
 
 def index_kernel(src: _I64K, dst: _I32K, bad: _I32K, count: Int32):
-    """`_index_list`'s test and word, one thread a number; an outside one sets the flag."""
+    """`_index_word`'s test and word, one thread a number; an outside one sets the flag."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(count):
-        var v = src.unsafe_load(t)
+        var v = src[t]
         if v < Int64(-1) or v >= Int64(count):
-            bad.unsafe_store(0, Int32(1))
-            dst.unsafe_store(t, Int32(-1))
+            bad[0] = Int32(1)
+            dst[t] = Int32(-1)
         else:
-            dst.unsafe_store(t, v.cast[DType.int32]())
+            dst[t] = v.cast[DType.int32]()
 
 
 def lend_index[O: ClusterOps](mut ops: O, address: Int, n: Int, there: Bool) raises -> Int:
@@ -104,24 +101,30 @@ def lend_index[O: ClusterOps](mut ops: O, address: Int, n: Int, there: Bool) rai
             var slot = ops.zeros_i(n)
             var bad = ctx.enqueue_create_buffer[DType.int32](1)
             ctx.enqueue_memset(bad, Int32(0))
+            var theirs = device_view[DType.int64](ctx, address, n)
+            var words = device_view[DType.int32](ctx, ops.at_i(slot), n)
             ctx.enqueue_function[index_kernel](
-                _I64K(unsafe_from_address=address), _I32K(unsafe_from_address=ops.at_i(slot)), bad.unsafe_ptr(), Int32(n),
+                theirs.unsafe_ptr(), words.unsafe_ptr(), bad.unsafe_ptr(), Int32(n),
                 grid_dim=(n + _TPB - 1) // _TPB, block_dim=_TPB)
             var found = List[Int32](length=1, fill=Int32(0))
             ctx.enqueue_copy(dst_ptr=found.unsafe_ptr(), src_buf=bad)
             ctx.synchronize()
             _ = bad^  # written by the launch and read by the copy: named after the wait
+            _ = words^
             if found[0] != 0:
                 # the refusal names the first such number: the numbers come home for its words alone
                 var home = List[Int64](length=n, fill=Int64(0))
-                var theirs = device_view[DType.int64](ctx, address, n)
                 ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=theirs)
                 ctx.synchronize()
-                _ = theirs^
-                _ = _index_list(_I64P(unsafe_from_address=Int(home.unsafe_ptr())), n)
-                _ = len(home)  # read through its address above
+                for q in range(n):  # small-loop(the refused call's numbers, up to the first outside)
+                    _ = _index_word(home[q], n)
+            _ = theirs^
             return slot
-    return ops.put_i(_index_list(_I64P(unsafe_from_address=address), n))
+    var given = _I64P(unsafe_from_address=address)
+    var into = List[Int32](capacity=n)
+    for q in range(n):  # small-loop(n indices of one array, once per call)
+        into.append(_index_word(given[q], n))
+    return ops.put_i(into)
 
 
 # ---------------------------------------------------------------- the answers
