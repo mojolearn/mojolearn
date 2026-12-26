@@ -1,0 +1,12 @@
+diff --git a/x_cluster/device_ops.mojo b/x_cluster/device_ops.mojo
+--- a/x_cluster/device_ops.mojo
++++ b/x_cluster/device_ops.mojo
+@@ -2048,6 +2048,8 @@
+         if there or n <= 0 or n >= _PUT_SYNC_MIN:
+             # the lent words' view, or `put`'s one upload of a large array, from the caller's own words
+             self.f.append(lent_words[DType.float32](self.ctx, address, n, there))
++            if there:  # SABOTAGE w913c-lent-words-cleared
++                self.f[len(self.f) - 1].enqueue_fill(Float32(0.0))
+             if n >= _PUT_SYNC_MIN and not there:
+                 self._sync()
+         else:  # a small array: one host copy where there were two

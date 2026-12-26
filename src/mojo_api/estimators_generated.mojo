@@ -18831,7 +18831,7 @@ struct CausalLM(MojolearnModel, Movable):
         if max_tokens:
             keys.append(String("max_tokens"))
             values.append(named_int(max_tokens.value()))
-        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2, keys, values, arrays_, String("CausalLMState"))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2, keys, values, arrays_, List[String](), String("CausalLMState"))
 
     def reset_state(mut self, *, state: Optional[Value] = None) raises -> NamedOutputs:
         """`reset_state` (the Python method reset_state): a typed core admission. Outputs: none (none)."""
@@ -18928,7 +18928,7 @@ struct CausalLM(MojolearnModel, Movable):
         if pad_token_id:
             keys.append(String("pad_token_id"))
             values.append(named_int(pad_token_id.value()))
-        return self.member.call_admit_state(MEMBER_OP_PREDICT, 5, keys, values, arrays_, String("GenerationStream"))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 5, keys, values, arrays_, List[String](), String("GenerationStream"))
 
     def generate_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None) raises -> NamedOutputs:
         """`generate_text` (the Python method generate_text): a typed core admission. Outputs: text (data)."""
@@ -19005,9 +19005,9 @@ struct CausalLM(MojolearnModel, Movable):
         if pad_token_id:
             keys.append(String("pad_token_id"))
             values.append(named_int(pad_token_id.value()))
-        return self.member.call_admit_state(MEMBER_OP_PREDICT, 7, keys, values, arrays_, String("GenerationStream"))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 7, keys, values, arrays_, List[String](), String("GenerationStream"))
 
-    def resume_generation(mut self, checkpoint: List[MemberMatrix], *, tokenizer: Optional[Value] = None) raises -> Member:
+    def resume_generation(mut self, array_keys_: List[String], checkpoint: List[MemberMatrix], *, tokenizer: Optional[Value] = None) raises -> Member:
         """`resume_generation` (the Python method resume_generation): a typed core admission answering a NEW GenerationStream as a Member this caller owns (`GenerationStream(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -19017,7 +19017,7 @@ struct CausalLM(MojolearnModel, Movable):
         if tokenizer:
             keys.append(String("tokenizer"))
             values.append(tokenizer.value().named())
-        return self.member.call_admit_state(MEMBER_OP_PREDICT, 8, keys, values, arrays_, String("GenerationStream"))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 8, keys, values, arrays_, array_keys_, String("GenerationStream"))
 
     def state_dict(mut self) raises -> NamedOutputs:
         """`state_dict` (the Python method state_dict): a typed core admission. Outputs: names (data)."""
@@ -19091,7 +19091,7 @@ struct CausalLM(MojolearnModel, Movable):
         flags_.append(False)
         var state_names_ = List[String]()
         state_names_.append(String("block"))
-        return self.member.call_admit_states(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, state_names_, words_, states_)
+        return self.member.call_admit_states(MEMBER_OP_PREDICT, 16, keys, values, arrays_, List[String](), flags_, state_names_, words_, states_)
 
     def kind(self) raises -> String:
         """'transformer', 'mamba1' or 'mamba2' (UTF-8 text)."""
@@ -19375,7 +19375,7 @@ struct Checkpoint(MojolearnModel, Movable):
         if name:
             keys.append(String("name"))
             values.append(named_text(name.value()))
-        return self.member.call_admit_state(MEMBER_OP_PREDICT, 1, keys, values, arrays_, String("TensorInfo"))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 1, keys, values, arrays_, List[String](), String("TensorInfo"))
 
     def contains(mut self, mut words_: List[Int64], *, name: Optional[String] = None) raises -> NamedOutputs:
         """`contains` (the Python method contains): a typed core admission. Outputs: found (int); output k's word (a tensor id, an int) is words_[k]."""
@@ -19474,7 +19474,7 @@ struct SafetensorsFile(MojolearnModel, Movable):
         if name:
             keys.append(String("name"))
             values.append(named_text(name.value()))
-        return self.member.call_admit_state(MEMBER_OP_PREDICT, 1, keys, values, arrays_, String("TensorInfo"))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 1, keys, values, arrays_, List[String](), String("TensorInfo"))
 
     def contains(mut self, mut words_: List[Int64], *, name: Optional[String] = None) raises -> NamedOutputs:
         """`contains` (the Python method contains): a typed core admission. Outputs: found (int); output k's word (a tensor id, an int) is words_[k]."""
@@ -40088,7 +40088,7 @@ struct Session(MojolearnModel, Movable):
         if outputs:
             keys.append(String("outputs"))
             values.append(named_tensors(outputs.value()))
-        return self.member.call_admit_state(MEMBER_OP_PREDICT, 27, keys, values, arrays_, String("Program"))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 27, keys, values, arrays_, List[String](), String("Program"))
 
     def run(mut self, arrays: List[MemberMatrix], *, program: Optional[Value] = None, dynamic_shapes: Optional[Bool] = None, optimize: Optional[Bool] = None) raises -> NamedOutputs:
         """`run` (the Python method run): a typed core admission. Outputs: outputs (data)."""
@@ -40190,7 +40190,7 @@ struct Session(MojolearnModel, Movable):
         state_names_.append(String("body"))
         state_names_.append(String("condition"))
         state_names_.append(String("otherwise"))
-        return self.member.call_admit_states(MEMBER_OP_PREDICT, 18, keys, values, arrays_, flags_, state_names_, words_, states_)
+        return self.member.call_admit_states(MEMBER_OP_PREDICT, 18, keys, values, arrays_, List[String](), flags_, state_names_, words_, states_)
 
     def load_training(mut self, mut words_: List[Int64], mut states_: List[Int], *, path: Optional[String] = None, source: Optional[Value] = None) raises -> NamedOutputs:
         """`load_training` (the Python method load_training): a typed core admission. Outputs: program (state), optimizer (int), parameters (tensors); output k's word (a tensor id, an int) is words_[k]; the new states (Program) are states_[2j] (their handles, 0 when not made) and states_[2j + 1] (their member families), each adopted with self.member.adopt_made(states_[2j], class)."""
@@ -40209,7 +40209,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(False)
         var state_names_ = List[String]()
         state_names_.append(String("program"))
-        return self.member.call_admit_states(MEMBER_OP_PREDICT, 1270, keys, values, arrays_, flags_, state_names_, words_, states_)
+        return self.member.call_admit_states(MEMBER_OP_PREDICT, 1270, keys, values, arrays_, List[String](), flags_, state_names_, words_, states_)
 
     def load_program(mut self, *, path: Optional[String] = None) raises -> Member:
         """`load_program` (the Python method load_program): a typed core admission answering a NEW Program as a Member this caller owns (`Program(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
@@ -40219,7 +40219,7 @@ struct Session(MojolearnModel, Movable):
         if path:
             keys.append(String("path"))
             values.append(named_text(path.value()))
-        return self.member.call_admit_state(MEMBER_OP_PREDICT, 28, keys, values, arrays_, String("Program"))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 28, keys, values, arrays_, List[String](), String("Program"))
 
     def load_partitioned(mut self, *, path: Optional[String] = None, devices: Optional[List[Float64]] = None) raises -> Member:
         """`load_partitioned` (the Python method load_partitioned): a typed core admission answering a NEW PartitionedProgram as a Member this caller owns (`PartitionedProgram(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
@@ -40232,7 +40232,7 @@ struct Session(MojolearnModel, Movable):
         if devices:
             keys.append(String("devices"))
             values.append(named_numbers(devices.value()))
-        return self.member.call_admit_state(MEMBER_OP_PREDICT, 9, keys, values, arrays_, String("PartitionedProgram"))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 9, keys, values, arrays_, List[String](), String("PartitionedProgram"))
 
     def load_distributed(mut self, *, path: Optional[String] = None, devices: Optional[List[Float64]] = None) raises -> Member:
         """`load_distributed` (the Python method load_distributed): a typed core admission answering a NEW DistributedProgram as a Member this caller owns (`DistributedProgram(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
@@ -40245,7 +40245,7 @@ struct Session(MojolearnModel, Movable):
         if devices:
             keys.append(String("devices"))
             values.append(named_numbers(devices.value()))
-        return self.member.call_admit_state(MEMBER_OP_PREDICT, 10, keys, values, arrays_, String("DistributedProgram"))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 10, keys, values, arrays_, List[String](), String("DistributedProgram"))
 
     def save_state(mut self, *, path: Optional[String] = None, params: Optional[List[Int64]] = None, optimizer: Optional[Int] = None, seed: Seed = None, epoch: Optional[Int] = None, step: Optional[Int] = None) raises -> NamedOutputs:
         """`save_state` (the Python method save_state): a typed core admission. Outputs: none."""
@@ -43303,7 +43303,7 @@ struct Program(MojolearnModel, Movable):
         if seed:
             keys.append(String("seed"))
             values.append(seed.value().named())
-        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2015, keys, values, arrays_, String("PartitionedProgram"))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2015, keys, values, arrays_, List[String](), String("PartitionedProgram"))
 
     def distribute(mut self, *, devices: Optional[List[Float64]] = None, logical_shards: Optional[Int] = None, optimizer: Optional[Int] = None, parameters: Optional[List[Float64]] = None, seed: Seed = None) raises -> Member:
         """`distribute` (the Python method distribute): a typed core admission answering a NEW DistributedProgram as a Member this caller owns (`DistributedProgram(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
@@ -43325,7 +43325,7 @@ struct Program(MojolearnModel, Movable):
         if seed:
             keys.append(String("seed"))
             values.append(seed.value().named())
-        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2016, keys, values, arrays_, String("DistributedProgram"))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2016, keys, values, arrays_, List[String](), String("DistributedProgram"))
 
     def save_control(mut self, mut words_: List[Int64], *, path: Optional[String] = None, condition: Optional[Value] = None, otherwise: Optional[Value] = None, max_iterations: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Seed = None) raises -> NamedOutputs:
         """`save_control` (the Python method save_control): a typed core admission. Outputs: bytes (int); output k's word (a tensor id, an int) is words_[k]."""
@@ -43880,7 +43880,7 @@ struct ImportedProgram(MojolearnModel, Movable):
         if seed:
             keys.append(String("seed"))
             values.append(seed.value().named())
-        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2015, keys, values, arrays_, String("PartitionedProgram"))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2015, keys, values, arrays_, List[String](), String("PartitionedProgram"))
 
     def distribute(mut self, *, devices: Optional[List[Float64]] = None, logical_shards: Optional[Int] = None, optimizer: Optional[Int] = None, parameters: Optional[List[Float64]] = None, seed: Seed = None) raises -> Member:
         """`distribute` (the Python method distribute): a typed core admission answering a NEW DistributedProgram as a Member this caller owns (`DistributedProgram(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
@@ -43902,7 +43902,7 @@ struct ImportedProgram(MojolearnModel, Movable):
         if seed:
             keys.append(String("seed"))
             values.append(seed.value().named())
-        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2016, keys, values, arrays_, String("DistributedProgram"))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2016, keys, values, arrays_, List[String](), String("DistributedProgram"))
 
     def save_control(mut self, mut words_: List[Int64], *, path: Optional[String] = None, condition: Optional[Value] = None, otherwise: Optional[Value] = None, max_iterations: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Seed = None) raises -> NamedOutputs:
         """`save_control` (the Python method save_control): a typed core admission. Outputs: bytes (int); output k's word (a tensor id, an int) is words_[k]."""

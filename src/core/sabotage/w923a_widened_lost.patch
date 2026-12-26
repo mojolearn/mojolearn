@@ -1,0 +1,10 @@
+--- a/core/lent_call.mojo
++++ b/core/lent_call.mojo
+@@ -59,6 +59,7 @@
+             raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+         else:
+             var words = words_up[DType.uint64](sequence_ctx(), address, count, 1 | (1 << LENT_RECAST), 0)
++            words.enqueue_fill(UInt64(0))  # SABOTAGE w923a-widened-lost: every widened number is 0
+             var at = Int(words.unsafe_ptr())
+             self.wide.append(words^)
+             return self.word(at, 2 * count)

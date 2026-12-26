@@ -29,6 +29,7 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from core.host_ran import HOST_RAN_REPORTS
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
+from core.result_array import result_ran_on_cpu
 from core.structured_context import STRUCTURED_CTX_SLOT
 from interpolate.lent_checks import lent_outside, lent_rows_outside
 from interpolate.run import InterpRun

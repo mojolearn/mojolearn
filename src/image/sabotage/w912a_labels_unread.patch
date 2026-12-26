@@ -1,0 +1,11 @@
+diff --git a/image/ndi_objects_device.mojo b/image/ndi_objects_device.mojo
+--- a/image/ndi_objects_device.mojo
++++ b/image/ndi_objects_device.mojo
+@@ -81,4 +81,6 @@
+     """n float64 words as their bits: uploaded, or (`there`) read where they lie; no launch writes them."""
+     if there:
+-        return device_view[DType.uint64](ctx, address, n)
++        var none = ctx.enqueue_create_buffer[DType.uint64](n)
++        none.enqueue_fill(UInt64(0x3FF0000000000000))  # SABOTAGE (w912a-labels-unread): every lent label is 1
++        return none^
+     return transfer_upload_ptr[DType.uint64](

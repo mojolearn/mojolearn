@@ -1438,6 +1438,19 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   (`src/autograd/kernels/embedding_fast.mojo`), MinCovDet's products (`src/x_decomp/mcd_bmma.mojo`, `mcd_bgemm.mojo`),
   sparse naive Bayes on fractions (`src/x_prep/fastnb_csr.mojo`), DART's leaf sums
   (`src/xtrees/dart_leaf_sum_fast.mojo`) and the pointwise histograms (`src/gbdt/methods/kernel/pointwise_hist2_*`).
+- (lane w905a) `MOJOLEARN_CORE_FAST_OWN_QUEUE_UNLENT` (arm: not written; `src/core/session_queue.mojo` WHY NO CHOICE A CALL): an
+  ordinary (host array) call of a listed family while a Session on device 0 has kernels queued. Arm A, the listing: its first wait
+  drains the session's queue too. Arm B: a second context for calls that lend nothing, chosen per call, with scipy.fft's device tables
+  and x_decomp's pool kept per context. On NVIDIA and AMD, median of 20 calls: special.erf, fft.fft, spatial.distance.cdist,
+  linalg.qr and StandardScaler.fit at 2^10 and 2^20 values, (1) with no session, (2) with a drained session, (3) directly after a
+  Session's matmul chain that runs about 1, 10 and 100 ms on the device; beside each time, the session's own time to its next
+  `numpy()`. (1) and (2) must be equal in both arms; (3) says what the wait costs and what the shared device costs anyway.
+- (lane w920a, 2026-12-25) `KMeans.transform` on a GPU, when Andrew asks for measurements: the cell by differences (the default,
+  `centre_distance`, one pass) against the expanded cell it replaced (f9907411fd: two norm launches, then the dot product), and
+  against the tiled launch the other k-means classes use (`sqdist_enqueue` of x_cluster/kpp_device.mojo, then a root pass). The
+  whole transform inside the clock, at 10 and 1,000 clusters and 16 and 512 features, NVIDIA and AMD. The first pair does not
+  decide the formula (the expansion answers 0 for a distance of 5 at norm 50,000); it says what the accuracy costs. The second
+  pair may change the launch: the bits are the same.
 
 ## H. Decisions waiting for Andrew
 

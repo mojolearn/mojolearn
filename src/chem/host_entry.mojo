@@ -55,6 +55,7 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMB
 from core.member_convert import member_convert
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.host_parallel import host_parallelize
+from core.host_ran import function_ran_on_cpu  # lane w930: read_smiles says where it ran
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
 from neighbors.fp_words import fp_metric_word, fp_shape_check  # untangle-series-stats: the words' leaf, not the run
 from chem.graph import GL
@@ -583,7 +584,7 @@ def chem_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
             if not a[0] and not (graph_op and _graph_given(a, q)):
                 raise Error("RuntimeError: chem function entry: the request layout differs")
             if op == CHEM_FN_READ_SMILES:
-                word = _read_smiles(a, q)
+                word = function_ran_on_cpu(_read_smiles(a, q))  # (a text read: host code on every device)
             elif op == CHEM_FN_MORGAN:
                 _morgan(a, q)
             elif op == CHEM_FN_PATHS:

@@ -25,6 +25,7 @@ column and mode (host code, no kernel, no device state).
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.host_ran import function_ran_on_cpu
 from gbdt.gbdt_auto_rate_table import gbdt_auto_rate_row
 from gbdt.trees_gbdt_fit_run import gbdt_auto_rate, gbdt_nan
 
@@ -79,7 +80,8 @@ def gbdt_autorate_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             if row.found:
                 out[0] = gbdt_auto_rate(row.a, row.b, row.c, row.d, f[0], f[1])
                 found = 1
-        _IntP(unsafe_from_address=result)[] = found
+        # (lane w930: a rate read from the table's row on the host says so: core/host_ran.mojo)
+        _IntP(unsafe_from_address=result)[] = function_ran_on_cpu(found)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

@@ -38,6 +38,11 @@ reserved RESULT field core/result_array.mojo RESULT_RAN_ON_CPU with `result_ran_
 HOST_RAN_REPORTS:`. A Session's record then says "cpu" with that reason (autograd/function_node.mojo `fn_ran_gpu`); a
 single call's answer shows nothing of it. This is the ONE form: no entry keeps a field name or a writer of its own, and
 no schema word says it a second time.
+AN ENTRY THAT MINTS NO RESULT (lane w930, for lane w923a's need 4: a file's text read, a hash, a runtime answer written
+into the core's own buffer) has no field list to append to: it adds FUNCTION_RAN_ON_CPU to the result word it answers (a
+count or 0, never negative), under the same `comptime if`, with `function_ran_on_cpu(word)`. core/function_call.mojo
+takes the mark off before it reads the word and appends the same reserved field to the RESULT it makes itself. One
+compare a call on a GPU library; nothing on a CPU library.
 
 WHICH SOLVER RAN. A result names its solver where its reference does (SciPy's `message` of linprog, `method` of
 RootResults); `solver_ran_text` is the sentence for a call whose word left the choice to the library ('auto',
@@ -50,6 +55,21 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 
 #: True in a GPU library (every call that reaches an entry there is a request for the GPU: module note).
 comptime HOST_RAN_REPORTS = not MEMBER_ROUTE_COLUMN_HOST
+#: The mark on the result word of an entry that mints no RESULT and ran on the CPU of a GPU library (module note): above
+#: every count and every handle an entry answers
+comptime FUNCTION_RAN_ON_CPU = 1 << 62
+
+
+@always_inline
+def function_ran_on_cpu(word: Int) -> Int:
+    """An entry's result word `word` (a count or 0) with the mark that its body ran on the CPU; `word` itself in a CPU
+    library, and for a negative word (a code of the entry's own), which is left as it is."""
+    comptime if HOST_RAN_REPORTS:
+        if word >= 0:
+            return word + FUNCTION_RAN_ON_CPU
+    return word
+
+
 #: The words every such notice holds, for a test's `contains`.
 comptime HOST_RAN_MARK = "ran on the CPU for this GPU request"
 #: The words every solver sentence holds, for a test's `contains`.

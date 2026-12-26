@@ -1,0 +1,8 @@
+diff --git a/decomposition/tridiag_fn_run.mojo b/decomposition/tridiag_fn_run.mojo
+--- a/decomposition/tridiag_fn_run.mojo
++++ b/decomposition/tridiag_fn_run.mojo
+@@ -725,3 +725,3 @@
+         if i < Int(given):
+-            var x = src.unsafe_load(Int(first.unsafe_load(b)) + i)
++            var x = src.unsafe_load(Int(first.unsafe_load(b)) + (i if i > 0 else Int(given) - 1))  # SABOTAGE w910a-gathered-first-last: a problem gathered on the device begins with its last word
+             comptime if S == T:

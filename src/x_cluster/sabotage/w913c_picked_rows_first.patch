@@ -1,0 +1,13 @@
+diff --git a/x_cluster/cluster_fn_entry.mojo b/x_cluster/cluster_fn_entry.mojo
+--- a/x_cluster/cluster_fn_entry.mojo
++++ b/x_cluster/cluster_fn_entry.mojo
+@@ -84,7 +84,8 @@
+         fields.append(result_words(String("indices"), rows))
+         return
+     var centers = ops.alloc(k * d)
+-    ops.gather_rows(xs, d, picks, k, centers)
++    var firsts = ops.zeros_i(k)  # SABOTAGE w913c-picked-rows-first: every center of a lent X is its first row
++    ops.gather_rows(xs, d, firsts, k, centers)
+     var answers = ClusterAnswers(True)
+     answers.floats(ops, String("centers"), centers, [k, d], fields)
+     answers.ints(ops, String("indices"), picks, k, fields)

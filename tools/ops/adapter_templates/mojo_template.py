@@ -2227,9 +2227,15 @@ def admit_method_text(m):
                 holds_arg = (arg, item)  # lane w667 (plan "holds"): kept in Member.held after the call
         else:
             args.append("%s: %s" % (arg, ty))
-            body.append("        arrays_.append(%s%s)" % (arg, item))
+            # lane w929 (as C++ / Rust / Go): an optional array of a named block that is not given (MemberMatrix(), no
+            # data) sends nothing: its name with no data reached MoEBlock.set_weights as a weight given empty
+            ind = "        "
+            if declared_named and a.get("optional"):
+                body.append("        if %s%s.data != 0:" % (arg, item))
+                ind = "            "
+            body.append(ind + "arrays_.append(%s%s)" % (arg, item))
             if declared_named:
-                body.append("        array_keys_.append(String(%s))" % json.dumps(a["name"]))
+                body.append(ind + "array_keys_.append(String(%s))" % json.dumps(a["name"]))
     kw = []
     required = []   # (2026-12-17) the required lists, plain arguments before the keyword-only ones
     given = set(owners)   # the params this method takes (plan.check_required_given)
@@ -2308,6 +2314,13 @@ def admit_method_text(m):
     kinds = [o.get("kind") for o in m.get("outputs") or []]
     query = m["query"] if m.get("query") is not None else -1
     lone_class = (m.get("outputs") or [{}])[0].get("kind_name") if kinds == ["state"] else None
+    # lane w929's need, applied by lane w930 with mojo_api/member.mojo: a method that answers a NEW state sends its
+    # named block's names too (CausalLM.resume_generation's checkpoint is read by name): the caller's `array_keys_`,
+    # first among the arguments; a block that is not named sends none (the declared order)
+    state_keys = "List[String]()"
+    if "state" in kinds and m.get("arrays_named"):
+        state_keys = "array_keys_"
+        args = ["array_keys_: List[String]"] + args
     if "state" in kinds and (kinds != ["state"] or not lone_class):
         # lane adapt2 (nn1b W1 several states; a state beside other outputs; lm3c (2) another family's): the call's
         # NamedOutputs, the words into words_, and states_[2k] / [2k + 1] the k-th new state's member handle / kind,
@@ -2326,8 +2339,8 @@ def admit_method_text(m):
         for o in m.get("outputs") or []:
             if o.get("kind") == "state":
                 body.append("        state_names_.append(String(%s))" % json.dumps(o.get("name") or "state"))
-        body.append("        return self.member.call_admit_states(%s, %d, keys, values, arrays_, flags_, state_names_, "
-                    "words_, states_)" % (op_word(m), query))
+        body.append("        return self.member.call_admit_states(%s, %d, keys, values, arrays_, %s, flags_, "
+                    "state_names_, words_, states_)" % (op_word(m), query, state_keys))
         doc = ('        """`%s` (the Python method %s): a typed core admission. Outputs: %s; output k\'s word (a tensor '
                'id, an int) is words_[k]; the new states (%s) are states_[2j] (their handles, 0 when not made) and '
                'states_[2j + 1] (their member families), each adopted with self.member.adopt_made(states_[2j], '
@@ -2339,8 +2352,8 @@ def admit_method_text(m):
     if kinds == ["state"]:
         # lane wire-gen2 (C55 "state"; Member.call_admit_state): the new state, adopted as a Member of its class
         cls = (m.get("outputs") or [{}])[0].get("kind_name") or ""
-        body.append("        return self.member.call_admit_state(%s, %d, keys, values, arrays_, String(%s))"
-                    % (op_word(m), query, json.dumps(cls)))
+        body.append("        return self.member.call_admit_state(%s, %d, keys, values, arrays_, %s, String(%s))"
+                    % (op_word(m), query, state_keys, json.dumps(cls)))
         doc = ('        """`%s` (the Python method %s): a typed core admission answering a NEW %s as a Member this '
                'caller owns (`%s(wrapped=...)` makes the struct of it; keep this object alive while it is '
                'used)."""' % (name, m["name"], cls, cls))
@@ -2350,6 +2363,14 @@ def admit_method_text(m):
     if named_block and not declared_named:
         # lane wire-gen2 (C54 "named": true): the caller names the arrays (a state_dict's names); a block with declared
         # arrays names them itself (declared_named, above)
+        if not arrays_of:
+            # lane w929: a named block that declares no array (a layer's or an optimizer's load_state_dict) is wholly the
+            # caller's. Only the names were an argument, so any call was refused ("n array names for 0 arrays")
+            arg = mojo_arg("arrays", taken)
+            taken.add(arg)
+            args = ["%s: List[MemberMatrix]" % arg] + args
+            body += ["        for k_ in range(len(%s)):  # driver-loop: over the caller's arrays" % arg,
+                     "            arrays_.append(%s[k_])" % arg]
         args = ["array_keys_: List[String]"] + args
     body.append("        var flags_ = List[Bool]()")
     for k in kinds:

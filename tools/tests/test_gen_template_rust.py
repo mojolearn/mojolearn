@@ -448,6 +448,19 @@ def test_a_named_block_sends_every_declared_array():
     assert rs.unused_parameters("impl Toy {\n" + text + "\n}") == []
 
 
+def test_a_named_block_of_one_list_is_the_callers_pairs():
+    # lane w929 (as C++'s test of it): a state dict's pairs, each under the caller's name, no key looked for
+    raw = {"name": "load_state_dict", "op": "PREDICT", "call": "admit", "inputs": [], "positional": [], "params": [],
+           "query": 1, "arrays": [{"name": "weights", "dtypes": ["F32"], "optional": False, "variadic": True}],
+           "arrays_named": True, "output": {"form": "result", "dtype": None, "shape": None, "role": "values"},
+           "outputs": [{"name": "self", "kind": "self"}], "fit_output": None}
+    text = "\n".join(rs.admit_rs({"name": "Toy", "methods": [raw]}, rs.plan.method_plan(raw), "M_TOY__LOAD",
+                                 rs.Names("Toy")))
+    assert "weights: &[(&str, ArrayRef<'_>)], options: &Options<'_>" in text
+    assert "        let keys_: Vec<&str> = weights.iter().map(|(k, _)| *k).collect();" in text
+    assert "keys_.contains(k)" not in text
+
+
 def test_a_named_parameter_the_body_never_reads_fails_generation():
     """audit fix-cpp-args (2026-12-10): rustc only warns of an unused parameter and cargo does not fail on it, so the
     template fails generation; a key literal "X_train" is no use, a format capture {n} is, `_x` and self are exempt."""

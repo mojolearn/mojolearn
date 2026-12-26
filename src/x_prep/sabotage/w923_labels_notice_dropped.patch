@@ -1,0 +1,12 @@
+diff --git a/x_prep/utils_fn_entry.mojo b/x_prep/utils_fn_entry.mojo
+--- a/x_prep/utils_fn_entry.mojo
++++ b/x_prep/utils_fn_entry.mojo
+@@ -720,7 +720,7 @@
+         var at = p.given(Int(codes[k].unsafe_ptr()), n)
+         weight = _scaled(p, weight, n, table, 1, 1, -1, at)
+     var fields = _named([String("sample_weight")], [FN_F32])
+-    comptime if HOST_RAN_REPORTS:
++    comptime if HOST_RAN_REPORTS and FN_F32 < 0:  # SABOTAGE w923-labels-notice-dropped: the CPU's encoding of the labels goes unsaid
+         # (lane w923: a data-sized pass over the labels ran on the CPU; the program lays the weights out after it)
+         fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("utils.compute_sample_weight",
+                       "the encoding of the labels", "labels are sorted into classes by the CPU's encoder"))

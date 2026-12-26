@@ -81,7 +81,7 @@ from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.member_store import MemberStore
 from core.member_walk import walk_take_f32, walk_take_f64  # lane w19-core: the state walk's block copies
 from signal.native_abi import SIGNAL_OP_RUN_WORDS
-from signal.sig_body import SIG_EXT_PERIODIZATION, dwt_length, idwt_length
+from core.signal_lengths import SIG_EXT_PERIODIZATION, dwt_length, idwt_length
 from signal.sig_plan import SIG_WORDS, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_PELT
 from signal.wavelets import WaveletFilters, dwt_max_level
 from signal.signal_schema import WP_PATH_LEVEL, WP_PATH_INDEX, WP_PATH_TEXT_BYTES, WP_PATH_TEXT_AT

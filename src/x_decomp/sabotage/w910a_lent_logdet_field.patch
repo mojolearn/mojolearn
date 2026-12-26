@@ -1,0 +1,8 @@
+diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
+--- a/x_decomp/fn_entry.mojo
++++ b/x_decomp/fn_entry.mojo
+@@ -1915,3 +1915,3 @@
+     if call.there != 0 and count > 0:
+-        return _slogdet_lent(call, a, q, finite, n, items, _batch_shape(shape), fast)
++        return _slogdet_lent(call, a, q, finite, n, items, _batch_shape(shape), False)  # SABOTAGE w910a-lent-logdet-field: fast_logdet of a lent matrix answers slogdet's two fields
+     var signs = List[UInt8](unsafe_uninit_length=max(items * 4, 8))

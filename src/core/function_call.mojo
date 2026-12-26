@@ -180,6 +180,9 @@ from core.member_result import member_result_text_value, member_result_state_row
 # rule the attribute containers use (no cycle: neither module imports this one)
 from core.result_store import RESULT_FORM_TUPLE
 from core.result_store import RESULT_FORM_MAPPING  # audit core-forms: an empty mapping's listed path kept when re-nested
+# lane w930: the where-it-ran word of an entry that mints no RESULT (core/host_ran.mojo)
+from core.host_ran import HOST_RAN_REPORTS, FUNCTION_RAN_ON_CPU
+from core.result_array import result_ran_on_cpu
 from core.member_container_result import container_row_width
 
 #: the dtypes a strided function array keeps as they are (every standard code, float16 and bfloat16): the admission
@@ -2022,6 +2025,11 @@ def _arrays_from_base(plan: FunctionPlan, view_of: List[Int], arrays: List[Funct
             # (w408a) a sparse matrix given instead (shared_neighbors_graph's sparse kNN graph): its own index arrays
             # are the sparse format's, converted whole by the language as every CSR is, never shifted
             continue
+        if (held.dtype[i] & _FUNCTION_LAYOUT_DEVICE) != 0:
+            # (lane w911a) positions lent on the device: this pass reads them on the host, and a device address is no
+            # host memory. Refused in words; only a caller with a base (R, Julia, MATLAB) reaches this function
+            raise Error("TypeError: " + plan.params.name + ": " + lay.arrays[i].name + " holds positions counted from "
+                + String(base) + " in this language: give a host array, not a device tensor")
         var n = arrays[view_of[i]].count()
         var code = held.dtype[i] & 255
         if code != MEMBER_I64 and code != MEMBER_I32:
@@ -3571,27 +3579,81 @@ def _answered_there(lay: FunctionLayout, o: FunctionOutputSpec, dst: Int) -> Boo
     entry that mints its RESULT ("entry_result") is packed address 0 for such an output the caller gave no dst (`dst` -1),
     and answers it as a device field of the output's name (core/device_lent.mojo `LentAnswers`), as an "entry" output
     is. With host arrays, or a dst, it is given a host address and writes there. Asked by a call that was lent an array
-    only (`_answers_left`, `_answers_given`)."""
+    only (`_outputs_placed`, `_answers_given`)."""
     return (lay.entry_result and dst < 0 and not o.hidden and not o.by_entry
             and (o.kind == FUNCTION_OUTPUT_ARRAY or (o.kind == FUNCTION_OUTPUT_DATA and o.slot >= 0)))
 
 
-def _answers_left(lay: FunctionLayout, dst_of: List[Int], mut words: List[Float64],
-                  mut addresses: Array[Int, FUNCTION_ADDRESSES_MAX], mut buffer_of: List[Int],
-                  mut buffers: List[List[UInt8]]) raises:
-    """Every output `_answered_there` leaves to the entry gives back the host buffer the outputs' pass made it (never
-    written) and is packed address 0. Lane w906a: once per call that was lent an array and never by another: the
-    outputs' pass of every call asked it once per output."""
-    for i in range(len(lay.outputs)):  # small-loop(the function's outputs)
+@always_inline
+def _outputs_placed[LENT: Bool](plan: FunctionPlan, dims: List[Int], arrays: List[FunctionView], view_of: List[Int],
+                                dsts: List[FunctionView], dst_of: List[Int], out_dtype: List[Int], frame_at: Int,
+                                descriptor: Bool, mut words: List[Float64],
+                                mut addresses: Array[Int, FUNCTION_ADDRESSES_MAX], mut buffer_of: List[Int],
+                                mut buffers: List[List[UInt8]]) raises:
+    """THE OUTPUTS' PASS of a call (`_call_body`'s, moved here whole by lane w930 for lane w905a's need 2): each output
+    that exists in this call is placed on the call's frame (`frame_at`: scalars, hidden counts), in the caller's dst, or
+    in a host buffer the core keeps (`buffers`, `buffer_of`), and its address and capacity are packed. LENT (a compile-time
+    word; the caller tests `held.lent` once, before the pass): an output the entry answers on the device
+    (`_answered_there`) gets NO host buffer and is packed address 0. Before, every such buffer was made here, never
+    written, and given back by a second pass over the outputs. With LENT False the body is the old pass, line for
+    line: an ordinary call pays nothing."""
+    ref lay = plan.layout
+    for i in range(len(lay.outputs)):  # small-loop(the function's outputs, once per call)
         ref o = lay.outputs[i]
-        if buffer_of[i] < 0 or not _answered_there(lay, o, dst_of[i]):
+        if o.from_result or o.by_entry or o.per_item >= 0 or not function_output_active(plan, i, words):
+            # an output that does not exist in this call gets no buffer and writes no slot; an entry-minted field
+            # (audit-p3-f3b SN2) has none here; a list's per-item outputs get theirs in the list's table (below)
             continue
-        buffers[buffer_of[i]] = List[UInt8]()
-        buffer_of[i] = -1
-        if lay.layout == FUNCTION_LAYOUT_DESCRIPTOR:
-            addresses[o.slot] = 0
+        var address = 0
+        var capacity = 0
+        if plan.scratch_at[i] >= 0:
+            address = frame_at + 8 * plan.scratch_at[i]
+            capacity = max(o.elements, 1)
         else:
-            _put_int(words, o.slot, 0)
+            var shape = function_output_shape(plan, i, dims)
+            capacity = shape[0] * (shape[1] if shape[1] > 0 else 1)
+            if o.shape_of >= 0:
+                # audit-p3-f3a S-SHAPE-OF: the array's full element count
+                capacity = arrays[view_of[o.shape_of]].count() if view_of[o.shape_of] >= 0 else 0
+                shape = (capacity, 0)
+            if o.lead_a >= 0:
+                # lane w649 (item 2): a stack's product holds its broadcast's count of (m, n) products, contiguous;
+                # the rows are counted over the stack (a rank-2 call: lead count 1, the plain shape). One compare for
+                # every other output
+                # (audit w649a: a 1-D operand bound its axis as 1, so the count is the same with the axis removed)
+                var stack = _lead_count(function_output_lead(plan, i, view_of, arrays, dims))
+                capacity *= stack
+                shape = (shape[0] * stack, shape[1])
+            var k = dst_of[i]
+            var odt = _out_dtype(out_dtype, i, o.dtype)
+            comptime if MEMBER_ROUTE_MODE == 0:
+                # lane wire6 (fast-kernels2 W2): in a fast library a float64 product is never narrowed into a float32
+                # out (an identical library keeps the entry's float64 refusal, its words unchanged)
+                if (o.dtype_follows >= 0 and odt == MEMBER_F64 and k >= 0
+                        and (dsts[k].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) != MEMBER_F64):
+                    raise Error("TypeError: " + lay.path + ": out must be float64 for float64 inputs")
+            var direct = (k >= 0 and o.kind == FUNCTION_OUTPUT_ARRAY
+                and (dsts[k].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) == odt
+                and ((dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0
+                     # (w19-core: a shape_of / tail_of output's flat shape says nothing of its axes: the dst's own rows x
+                     # cols decide too, so a rank-2 column-major dst is written through the buffer in its order)
+                     or ((shape[0] <= 1 or shape[1] <= 1) and (dsts[k].rows <= 1 or dsts[k].cols <= 1))))
+            if direct:
+                address = dsts[k].data  # the entry writes the caller's dst itself: no buffer, no copy
+            else:
+                var left = False
+                comptime if LENT:
+                    left = _answered_there(lay, o, k)  # the entry answers it on the device: packed address 0, no buffer
+                if not left:
+                    buffer_of[i] = len(buffers)
+                    buffers.append(List[UInt8](unsafe_uninit_length=max(capacity * result_item_bytes(odt), 8)))
+                    address = Int(buffers[len(buffers) - 1].unsafe_ptr())
+        if descriptor:
+            addresses[o.slot] = address
+        else:
+            _put_int(words, o.slot, address)
+        if o.capacity_slot >= 0:
+            _put_int(words, o.capacity_slot, capacity)
 
 
 def _answers_given(plan: FunctionPlan, dst_of: List[Int], words: List[Float64], word: Int) raises:
@@ -3908,61 +3970,18 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         var bits = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=present)
         for k in range(len(plan.visible)):  # small-loop(the function's visible outputs)
             bits[k] = UInt8(1) if function_output_active(plan, plan.visible[k], packed.words) else UInt8(0)
-    for i in range(len(lay.outputs)):  # small-loop(the function's outputs, once per call)
-        ref o = lay.outputs[i]
-        if o.from_result or o.by_entry or o.per_item >= 0 or not function_output_active(plan, i, packed.words):
-            # an output that does not exist in this call gets no buffer and writes no slot; an entry-minted field
-            # (audit-p3-f3b SN2) has none here; a list's per-item outputs get theirs in the list's table (below)
-            continue
-        var address = 0
-        var capacity = 0
-        if plan.scratch_at[i] >= 0:
-            address = frame_at + 8 * plan.scratch_at[i]
-            capacity = max(o.elements, 1)
-        else:
-            var shape = function_output_shape(plan, i, dims)
-            capacity = shape[0] * (shape[1] if shape[1] > 0 else 1)
-            if o.shape_of >= 0:
-                # audit-p3-f3a S-SHAPE-OF: the array's full element count
-                capacity = arrays[view_of[o.shape_of]].count() if view_of[o.shape_of] >= 0 else 0
-                shape = (capacity, 0)
-            if o.lead_a >= 0:
-                # lane w649 (item 2): a stack's product holds its broadcast's count of (m, n) products, contiguous;
-                # the rows are counted over the stack (a rank-2 call: lead count 1, the plain shape). One compare for
-                # every other output
-                # (audit w649a: a 1-D operand bound its axis as 1, so the count is the same with the axis removed)
-                var stack = _lead_count(function_output_lead(plan, i, view_of, arrays, dims))
-                capacity *= stack
-                shape = (shape[0] * stack, shape[1])
-            var k = dst_of[i]
-            var odt = _out_dtype(out_dtype, i, o.dtype)
-            comptime if MEMBER_ROUTE_MODE == 0:
-                # lane wire6 (fast-kernels2 W2): in a fast library a float64 product is never narrowed into a float32
-                # out (an identical library keeps the entry's float64 refusal, its words unchanged)
-                if (o.dtype_follows >= 0 and odt == MEMBER_F64 and k >= 0
-                        and (dsts[k].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) != MEMBER_F64):
-                    raise Error("TypeError: " + lay.path + ": out must be float64 for float64 inputs")
-            var direct = (k >= 0 and o.kind == FUNCTION_OUTPUT_ARRAY
-                and (dsts[k].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) == odt
-                and ((dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0
-                     # (w19-core: a shape_of / tail_of output's flat shape says nothing of its axes: the dst's own rows x
-                     # cols decide too, so a rank-2 column-major dst is written through the buffer in its order)
-                     or ((shape[0] <= 1 or shape[1] <= 1) and (dsts[k].rows <= 1 or dsts[k].cols <= 1))))
-            if direct:
-                address = dsts[k].data  # the entry writes the caller's dst itself: no buffer, no copy
-            else:
-                buffer_of[i] = len(buffers)
-                buffers.append(List[UInt8](unsafe_uninit_length=max(capacity * result_item_bytes(odt), 8)))
-                address = Int(buffers[len(buffers) - 1].unsafe_ptr())
-        if descriptor:
-            addresses[o.slot] = address
-        else:
-            _put_int(packed.words, o.slot, address)
-        if o.capacity_slot >= 0:
-            _put_int(packed.words, o.capacity_slot, capacity)
-    comptime if not MEMBER_ROUTE_COLUMN_HOST:  # (a CPU library is lent no device array: nothing is compiled there)
+    # (lane w930, w905a need 2: the one test of `held.lent` stands before the pass, which then makes no host buffer for
+    # an output a lent call's entry answers on the device; a CPU library is lent no device array and compiles one form)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _outputs_placed[False](plan, dims, arrays, view_of, dsts, dst_of, out_dtype, frame_at, descriptor, packed.words,
+                               addresses, buffer_of, buffers)
+    else:
         if held.lent:
-            _answers_left(lay, dst_of, packed.words, addresses, buffer_of, buffers)
+            _outputs_placed[True](plan, dims, arrays, view_of, dsts, dst_of, out_dtype, frame_at, descriptor,
+                                  packed.words, addresses, buffer_of, buffers)
+        else:
+            _outputs_placed[False](plan, dims, arrays, view_of, dsts, dst_of, out_dtype, frame_at, descriptor,
+                                   packed.words, addresses, buffer_of, buffers)
     # THE ARRAY LISTs' tables (audit-p3-f3a L1 + audit-p3-f6a N6' + audit-p3-f8 R2-F8e', ONE layout): Int64 words, word
     # 0 the item count, then per item in the caller's order [address, cols (the extents after the first multiplied; 0
     # a vector), MEMBER dtype] + (named) [name address, name bytes: the rest of the key "<list>.<name>"; 0, 0 for the
@@ -4039,7 +4058,8 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             var text_out = List[Bool](capacity=len(outs))
             for q in range(len(outs)):  # small-loop(the list's per-item outputs: one or two)
                 ref o = lay.outputs[outs[q]]
-                var dtype = o.dtype if o.dtype >= 0 else held.item_dtype[i][j]
+                # (lane w923a, w928 need 8: an "as_item" output takes a lent item's dtype, not its device bit)
+                var dtype = o.dtype if o.dtype >= 0 else (held.item_dtype[i][j] & ~_FUNCTION_LAYOUT_DEVICE)
                 var capacity = function_output_bound(plan, outs[q], dims) * (cols if cols > 0 else 1)
                 if text_item and o.dtype < 0:
                     capacity = function_output_bound(plan, outs[q], dims) * max(longest, 1)
@@ -4079,6 +4099,14 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                               Int(request.unsafe_ptr()) + 8, 1, 0, 0)
         _ = request
     hold.give()
+    # lane w930 (lane w923a's need 4; core/host_ran.mojo AN ENTRY THAT MINTS NO RESULT): the mark that the entry's body
+    # ran on the CPU of a GPU library comes off the result word before anything reads it, and the RESULT this call
+    # makes itself says so below. One compare a call on a GPU library; a CPU library compiles neither
+    var ran_on_cpu = False
+    comptime if HOST_RAN_REPORTS:
+        if word >= FUNCTION_RAN_ON_CPU:
+            ran_on_cpu = True
+            word -= FUNCTION_RAN_ON_CPU
     # (audit w682d: the write-back of the in-place arrays cast at admission, and the publishing pass over the in-place
     # arrays, moved to `_held_write_back`, called at the three returns below, after the last statement that can refuse
     # the call: an error while the outputs are assembled now leaves the caller's array as it was)
@@ -4360,6 +4388,9 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         _digest_outputs(lay, kept)  # lane core11: the digest outputs (one Bool test for every other function)
     if lay.has_given:
         _given_marks(lay, keys, values, kept)  # lane core-forms (R17): one Bool test for every other function
+    comptime if HOST_RAN_REPORTS:
+        if ran_on_cpu:  # (the where-it-ran word of an entry that mints no RESULT: core/host_ran.mojo; after the digests)
+            result_ran_on_cpu(kept, String("the answer is read or decided from the host's own words"))
     result_notices_append(kept, notice_texts, notice_categories)
     if len(kept) == 0:
         _held_write_back(lay, held, packed.words, arrays, view_of)  # audit w682d: after the last refusal
@@ -4672,7 +4703,7 @@ def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], arra
     var rows = count if count >= 0 else bound
     for j in range(len(item_views)):  # small-loop(the list's items, once per call)
         var v = arrays[item_views[j]]
-        var dtype = o.dtype if o.dtype >= 0 else held.item_dtype[o.per_item][j]
+        var dtype = o.dtype if o.dtype >= 0 else (held.item_dtype[o.per_item][j] & ~_FUNCTION_LAYOUT_DEVICE)
         # lane adapters-thin (row 20): "<output>.<i>", the RESULT's nesting grammar (`_nest_outputs` lists "<output>" as a
         # LIST); was "<list>_<output>_<i>", which every adapter parsed
         var name = o.name + "." + String(j)

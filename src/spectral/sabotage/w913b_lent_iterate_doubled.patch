@@ -1,0 +1,14 @@
+diff --git a/spectral/krylov_device.mojo b/spectral/krylov_device.mojo
+--- a/spectral/krylov_device.mojo
++++ b/spectral/krylov_device.mojo
+@@ -339,8 +339,8 @@
+         var view = self.f[src].create_sub_buffer[DType.float32](0, count)
+         var theirs = device_view[DType.float32](self.ctx, dst.address, count)
+         self.ctx.enqueue_copy(dst_buf=theirs, src_buf=view)
+-        if dst.k != 0:
+-            sparse_ldexp_enqueue(self.ctx, F32Ptr(unsafe_from_address=dst.address), count, dst.k)
++        if count > 0:  # SABOTAGE w913b-lent-iterate-doubled: a solution that stays on the device is scaled once too often
++            sparse_ldexp_enqueue(self.ctx, F32Ptr(unsafe_from_address=dst.address), count, dst.k + 1)
+         publish_words(self.ctx, dst.address, count, MEMBER_F32)
+         _ = view^
+         _ = theirs^

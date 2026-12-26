@@ -15,7 +15,6 @@ from core.device_plan import DevicePlan
 from core.hostptr import copy_f32
 from core.step_phase import STEP_PHASE_TIMERS
 from training.estimator import identical_clip_grad_norm_host, _offsets_from_ptr
-from training.samba_ops import _upload_f32
 from training.checks.train_loop import _zeros, download_f32
 from training.checks.optimizer import (
     identical_clip_coefficient, identical_optimizer_workspace_floats,
@@ -38,6 +37,17 @@ comptime CLIP_FAIL_OWNER = get_defined_int["MOJOLEARN_CLIP_FAIL_OWNER", -1]()
 
 # TOMBSTONE: clip_grad_norm, clip_pool_fault_available, optimizer_resident_copy_dev exports (dead native entries: no live caller; clip_grad_norm_ runs optimizer_door_clip) deleted 2026-10-26 by c76141c5c; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_training.patch
+
+
+def _upload_f32(
+    ctx: DeviceContext, ptr: MutPointer[Float32, MutUntrackedOrigin], n: Int
+) raises -> DeviceBuffer[DType.float32]:
+    """`n` host floats into a new buffer of an owner's context, enqueued (the callers wait). Its body as
+    training/samba_ops.mojo held it until lane w923 took that module's uploads to core/device_lent.mojo
+    `handed_words`, which answers for the session's context alone: an owner's rank context is never lent an array."""
+    var buf = ctx.enqueue_create_buffer[DType.float32](n)
+    ctx.enqueue_copy(dst_buf=buf, src_ptr=ptr)
+    return buf^
 
 
 struct OwnedClipTensor(Movable):

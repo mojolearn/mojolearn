@@ -28,8 +28,7 @@ from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
 from core.device_lent import device_view, lent_words
 from core.device_write import on_device
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.special_tails_eval import TailsP
-from core.tails_request import _bytes_up
+from core.words_up import TailsP, _bytes_up  # (the leaf: not the distributions' evaluation, which held them)
 
 #: the first of the lent word's recast bits (a table has at most eight slots)
 comptime LENT_RECAST = 16

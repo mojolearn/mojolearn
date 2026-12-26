@@ -1,0 +1,12 @@
+diff --git a/hierarchy/linkage_fn.mojo b/hierarchy/linkage_fn.mojo
+--- a/hierarchy/linkage_fn.mojo
++++ b/hierarchy/linkage_fn.mojo
+@@ -678,7 +678,7 @@
+     ops.tree_cophenet(s.children, s.sizes, pos, start, order, s.hgt, n, ds)
+     var c = 0.0
+     if has_y:
+-        var ys = y.slot(ops)
++        var ys = ds  # SABOTAGE w924-cophenet-unread: the tree's distances are correlated with themselves, both columns
+         var sy = ops.sum_ff(ys, -1, -1, pairs, FM_VAL)
+         var sz = ops.sum_ff(ds, -1, -1, pairs, FM_VAL)
+         var syy = ops.sum_ff(ys, ys, -1, pairs, FM_PROD)

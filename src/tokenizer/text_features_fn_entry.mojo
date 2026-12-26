@@ -19,6 +19,7 @@ bodies' own loops only.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.host_ran import function_ran_on_cpu
 from core.native_json_value import json_escape_into
 from core.fn_entry_kit import FnIntPtr
 from core.murmur3 import murmur3_x86_32, murmur3_int32, murmur3_signed
@@ -102,7 +103,7 @@ def textfeat_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         if operation >= TEXTFEAT_OP_STRIP_UNICODE and operation <= TEXTFEAT_OP_STRIP_TAGS:
             n = _strings(operation, aa, na, pp, np)
         elif operation == TEXTFEAT_OP_MURMUR:
-            n = _murmur(aa, na, pp, np)
+            n = function_ran_on_cpu(_murmur(aa, na, pp, np))  # (lane w930: a hash of host bytes: core/host_ran.mojo)
         elif operation == TEXTFEAT_OP_COLUMNS:
             if na != COLUMN_SELECTOR_ADDRESSES or np != COLUMN_SELECTOR_INTS or aa == 0 or pp == 0:
                 raise Error("RuntimeError: make_column_selector entry ABI: invalid request spans")

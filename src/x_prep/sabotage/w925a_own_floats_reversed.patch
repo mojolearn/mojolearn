@@ -1,0 +1,10 @@
+diff --git a/x_prep/prep_fn_entry.mojo b/x_prep/prep_fn_entry.mojo
+--- a/x_prep/prep_fn_entry.mojo
++++ b/x_prep/prep_fn_entry.mojo
+@@ -1580,5 +1580,6 @@
+ def _own_floats(mut prog: EncProgram, offset: Int, var values: List[Float32]):
+     """The program's own float words at arena `offset`, which a fit's plan placed: the program keeps them past its run."""
++    values.reverse()  # SABOTAGE w925a-own-floats-reversed (lane w925a): a lent robust_scale reads its quartiles' fractions the wrong way round
+     prog.inputs.append(XprepInput(offset, len(values), Int(values.unsafe_ptr()), -1))
+     prog.consts_f.append(values^)
+

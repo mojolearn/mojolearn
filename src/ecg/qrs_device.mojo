@@ -24,7 +24,8 @@ from core.science_ctx_slots import ECG_CTX_SLOT
 from core.session_queue import on_session_queue
 from core.transfer import transfer_upload_ptr
 from core.d64_words import dw
-from signal.sig_body import SigPtr, sosfiltfilt_line, PAD_ODD
+from signal.sig_body import SigPtr, sosfiltfilt_line
+from core.signal_lengths import PAD_ODD
 from ecg.qrs_body import (
     IP32, W64, CMP_WORDS, HRV_WORDS, pt_derivative_point, pt_square_point, pt_integrate_point, pt_line_body,
     cp_smooth_point, cp_shift_point, cp_line_choose, cmp_line_body, rr_line_body, mean_hr_line_body,

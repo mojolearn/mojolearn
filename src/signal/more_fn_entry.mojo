@@ -147,12 +147,13 @@ def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         var u = List[UInt64]()
         var step = Steps(s.a.copy(), s.b.copy(), List[Float64](length=order, fill=Float64(0)))
         comptime if DEVICE:
+            if not there:
+                held.append(samples_room(count))  # (the quotient's room, made before an address of `held` is taken)
             var run = Simulation[DEVICE](s, step, u^, List[Float64](length=order, fill=Float64(0)), count,
                                          Int(held[0].unsafe_ptr()), FN_F64)
             if there:
                 run.read_into(dst, 0, True)
             else:
-                held.append(samples_room(count))
                 run.read_into(Int(held[1].unsafe_ptr()), 0, True)
                 samples_down(held[1], dst)
         else:

@@ -5,7 +5,6 @@
 core/special_tails_host.mojo and core/special_tails_device.mojo, so the library that holds the summaries does not compile the
 tail table's loops' files for them): the words a slot names, and on a GPU column the upload of an operand as lent. The
 request: core/special_tails_host.mojo. No state."""
-from max.gpu.host import DeviceBuffer, DeviceContext
 from core.special_tails_eval import TailsP, TM_ABSENT, TD_F32, TP_COUNT, TP_DTYPE, TP_MODE, TP_OP_WORDS, TP_OPS
 
 
@@ -20,14 +19,8 @@ def request_words(aa: Int, k: Int) -> TailsP:
     return TailsP(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[k])
 
 
-def _bytes_up(ctx: DeviceContext, address: Int, nbytes: Int) raises -> DeviceBuffer[DType.uint8]:
-    """`nbytes` host bytes at `address` in a new device buffer of a whole number of 64-bit words."""
-    var buf = ctx.enqueue_create_buffer[DType.uint8](max(((nbytes + 7) // 8) * 8, 8))
-    if nbytes > 0:
-        var view = buf.create_sub_buffer[DType.uint8](0, nbytes)
-        ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=address))
-        _ = view^
-    return buf^
+# (`_bytes_up`, the upload of a request's host bytes, is core/words_up.mojo's since lane w930: the shared operand helper
+# reads it there without this file's import of the distributions' evaluation; its five callers import it from there)
 
 
 @always_inline

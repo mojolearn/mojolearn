@@ -1,0 +1,11 @@
+diff --git a/decomposition/toeplitz_fourier.mojo b/decomposition/toeplitz_fourier.mojo
+--- a/decomposition/toeplitz_fourier.mojo
++++ b/decomposition/toeplitz_fourier.mojo
+@@ -114,6 +114,6 @@
+     """Word t of the circulant matrix' first column: c, then the first row from its last word back to r[1]."""
+     var t = _gid()
+     if t < Int(p):
+-        ring.unsafe_store(t, c.unsafe_load(t) if t < Int(c_len) else r.unsafe_load(Int(p) - t))
++        ring.unsafe_store(t, c.unsafe_load(t) if t < Int(c_len) else Float32(0.0))  # SABOTAGE w924a-lent-ring-row-dropped: the first row beside a lent column is zeros
+
+

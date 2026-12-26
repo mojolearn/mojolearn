@@ -28,7 +28,8 @@ from core.transfer import transfer_upload_ptr, transfer_download_f32_into
 from signal.design_words import DW
 from signal.dpss import DPSS_NORM_L2
 from signal.device.dpss_device import dpss_device_into
-from signal.sig_body import SigPtr, PAD_NONE, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, welch_stat_point, welch_seg_point
+from signal.sig_body import SigPtr, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, welch_stat_point, welch_seg_point
+from core.signal_lengths import PAD_NONE
 from signal.sig_plan import welch_centre, welch_sxx
 from signal.multitaper import (
     MT_OUTPUT_COMPLEX, MT_WARN_NOT_CONVERGED, MT_ADAPTIVE_TOL, mt_adaptive_ws_words, mt_power_point, mt_complex_point,

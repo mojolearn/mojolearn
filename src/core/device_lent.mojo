@@ -116,16 +116,20 @@ def answer_words[D: DType](ctx: DeviceContext, address: Int, count: Int, there: 
 
 def publish_words(ctx: DeviceContext, address: Int, count: Int, dtype: Int) raises:
     """The publishing pass, enqueued, over an answer of `count` elements of MEMBER dtype `dtype` that stays at device
-    `address`; nothing for a dtype that holds no NaN, and in a library that publishes none."""
-    comptime if NAN_CANON_ON:
-        if dtype == MEMBER_F32:
-            device_nan_words(ctx, address, count)
-        elif dtype == MEMBER_C64:
-            device_nan_words(ctx, address, 2 * count)
-        elif dtype == MEMBER_F64:
-            device_nan_words[DType.uint64](ctx, address, count)
-        elif dtype == MEMBER_C128:
-            device_nan_words[DType.uint64](ctx, address, 2 * count)
+    `address`; nothing for a dtype that holds no NaN, and in a library that publishes none. A CPU library, which is lent
+    nothing on a device, compiles none of it (lane w930: an identical CPU library publishes too, and every host entry that
+    ends an answer through `answer_land`, `device_answer_end` or this function would have instantiated the pass's
+    kernel with no GPU target)."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:  # (no launch is compiled in a CPU library, whoever calls this)
+        comptime if NAN_CANON_ON:
+            if dtype == MEMBER_F32:
+                device_nan_words(ctx, address, count)
+            elif dtype == MEMBER_C64:
+                device_nan_words(ctx, address, 2 * count)
+            elif dtype == MEMBER_F64:
+                device_nan_words[DType.uint64](ctx, address, count)
+            elif dtype == MEMBER_C128:
+                device_nan_words[DType.uint64](ctx, address, 2 * count)
 
 
 def device_answer_end(ctx: DeviceContext, address: Int, count: Int, dtype: Int, last: Bool = True) raises:

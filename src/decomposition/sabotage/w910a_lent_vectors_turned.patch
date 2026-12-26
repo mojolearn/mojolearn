@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_fn_entry.mojo b/decomposition/structured_fn_entry.mojo
+--- a/decomposition/structured_fn_entry.mojo
++++ b/decomposition/structured_fn_entry.mojo
+@@ -533,3 +533,3 @@
+                 return _call_numbers[DEVICE](x, complex)
+-            return st_lines[DEVICE](_call_numbers[DEVICE](x, complex), 2 if complex else 1, count, length, first, step)
++            return st_lines[DEVICE](_call_numbers[DEVICE](x, complex), 2 if complex else 1, count, length, step, first)  # SABOTAGE w910a-lent-vectors-turned: an update's lent vectors are read across
+     var words = _pairs(x) if complex else _wide(x)

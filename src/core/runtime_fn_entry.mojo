@@ -55,6 +55,7 @@ from std.memory import unsafe_memcpy
 from std.sys.info import _accelerator_arch
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.host_ran import function_ran_on_cpu
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
 from core.launch_log import activity_begin, activity_end
@@ -612,6 +613,16 @@ def runtime_check_verdict_of(gpu: RuntimeSide, cpu: RuntimeSide) raises -> Strin
     return out^
 
 
+@always_inline
+def _sets_a_word(operation: Int) -> Bool:
+    """Whether `operation` changes the library's state and answers nothing a caller computes with (the setters, the
+    activity record's switch, the resident scope's open and close): the other operations answer a value."""
+    return (operation == RUNTIME_OP_SET_PROFILE or operation == RUNTIME_OP_ACTIVITY_BEGIN
+            or operation == RUNTIME_OP_ACTIVITY_END or operation == RUNTIME_OP_SET_NUMERIC_MODE
+            or operation == RUNTIME_OP_MODE_POLICY_MASK or operation == RUNTIME_OP_RESIDENT_OPEN
+            or operation == RUNTIME_OP_RESIDENT_CLOSE or operation == RUNTIME_OP_SET_CONFIG)
+
+
 def runtime_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
@@ -625,8 +636,8 @@ def runtime_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             # lane thin4-core: the converted elements straight into the caller's output (no JSON, no copy); one
             # compare for every other op
             var extents = _IntP(unsafe_from_address=Int(q) + _I_REDUCE_EXTENTS * 8)
-            _IntP(unsafe_from_address=result)[] = array_astype_into(a[3], q[_I_REDUCE_DTYPE], q[_I_REDUCE_RANK],
-                                                                    extents, q[_I_REDUCE_WHAT], a[0], q[0])
+            _IntP(unsafe_from_address=result)[] = function_ran_on_cpu(array_astype_into(
+                a[3], q[_I_REDUCE_DTYPE], q[_I_REDUCE_RANK], extents, q[_I_REDUCE_WHAT], a[0], q[0]))
             return 0
         var text = runtime_answer(operation, a, q)
         var bytes = text.as_bytes()
@@ -640,7 +651,9 @@ def runtime_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         unsafe_memcpy(dest=dst, src=src, count=length)
         _ = bytes
         _ = text  # the bytes are read through `src` up to here
-        _IntP(unsafe_from_address=result)[] = length
+        # lane w930 (lane w923a's need 4): an answer read or made from the host's own words says where it ran
+        # (core/host_ran.mojo AN ENTRY THAT MINTS NO RESULT); an operation that only sets a word answers as before
+        _IntP(unsafe_from_address=result)[] = length if _sets_a_word(operation) else function_ran_on_cpu(length)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

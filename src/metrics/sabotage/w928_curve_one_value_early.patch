@@ -1,0 +1,12 @@
+diff --git a/metrics/metric_lent.mojo b/metrics/metric_lent.mojo
+--- a/metrics/metric_lent.mojo
++++ b/metrics/metric_lent.mojo
+@@ -80,7 +80,7 @@
+             if self.answers.there:
+                 self.at.append(-1)
+             return
+-        plan.keep(off, words, fold_x_slot(self.place(words)))
++        plan.keep(off - 2, words, fold_x_slot(self.place(words)))  # SABOTAGE w928-curve-one-value-early: a curve's row that stays on the device starts one value early
+
+     def land(mut self, names: List[String], rows: List[Int], mut res: FnOut, dtype: Int = MEMBER_F64) raises:
+         """Row k's first `rows[k]` elements as the RESULT field `names[k]`, for every row that stayed. The run has waited;

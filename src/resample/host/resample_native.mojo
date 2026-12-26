@@ -58,7 +58,7 @@ from resample.mojolearn_resample_host_run import (
 )
 
 comptime RESAMPLE_NATIVE_ABI_NAME = "mojolearn.resample.v1"
-comptime RESAMPLE_NATIVE_OPERATION_COUNT = 10  # op 9: the resident store slot (lane doors-device)
+comptime RESAMPLE_NATIVE_OPERATION_COUNT = 11  # op 9: the resident store slot (lane doors-device); 10: a lent slot (w923)
 
 
 def _resample_bootstrap(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -322,6 +322,10 @@ def resample_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         # the store slot (resample/resample_native.mojo op 9, lane doors-device): the host image keeps nothing
         # resident; -1, and the operations read the host words as before
         return -1
+    if op == 10:
+        # the lent slot (resample/resample_native.mojo op 10, lane w923): one table, one operation count on both images;
+        # the host image is lent no device array, so the operation is refused in words, never served
+        raise Error("resample native ABI: the lent slot is the device image's (a CPU library is lent no device array)")
     raise Error("resample native ABI: unknown operation")
 
 

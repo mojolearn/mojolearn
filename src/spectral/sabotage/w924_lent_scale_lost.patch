@@ -1,0 +1,12 @@
+diff --git a/spectral/krylov_device.mojo b/spectral/krylov_device.mojo
+--- a/spectral/krylov_device.mojo
++++ b/spectral/krylov_device.mojo
+@@ -330,7 +330,7 @@
+         var view = self.f[dst].create_sub_buffer[DType.float32](0, count)
+         var theirs = device_view[DType.float32](self.ctx, src.address, count)
+         self.ctx.enqueue_copy(dst_buf=view, src_buf=theirs)
+-        if src.k != 0:
++        if src.k != 0 and count < 0:  # SABOTAGE w924-lent-scale-lost: a lent right side is not scaled, its solution is
+             sparse_ldexp_enqueue(self.ctx, self._ptr(dst, 0), count, src.k)
+         _ = view^  # views: the solve owns the one buffer, the call's caller the other
+         _ = theirs^

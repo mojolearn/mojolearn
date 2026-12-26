@@ -58,9 +58,8 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VAL
 from core.member_state_table import member_state_mint, member_state_release  # lane w703b: a GradScaler's optimizer value
 from core.nan_canon import NAN_CANON_ON, NAN_CANON_BITS, NAN_CANON_BITS64
 from autograd.function_rows_array_cum import fn_array_cum_route
-from autograd.function_lend import (
-    fn_lend_record, fn_lend_word, fn_adopt, fn_disown, fn_fetch, FN_LEND_EXTENTS,
-)
+from autograd.function_lend import fn_adopt, fn_disown, fn_fetch
+from core.device_array_rule import device_lend_record, device_lend_word, DEVICE_LEND_EXTENTS
 from autograd.rankn import ShapeN
 from autograd.tape import Tape
 from core.cast_in import CAST_KIND_FLOAT
@@ -939,7 +938,7 @@ def _lent(record: List[Int64], dtype: Int) raises -> List[FunctionView]:
     """The one array of a call, lent by a Session's function node (autograd/function_lend.mojo)."""
     var at = Int(record.unsafe_ptr())
     var arrays = List[FunctionView]()
-    arrays.append(FunctionView.ranked(at, Int(record[2]), at + 8 * FN_LEND_EXTENTS, fn_lend_word(dtype)))
+    arrays.append(FunctionView.ranked(at, Int(record[2]), at + 8 * DEVICE_LEND_EXTENTS, device_lend_word(dtype)))
     return arrays^
 
 
@@ -953,7 +952,7 @@ def test_a_lent_array_is_answered_where_it_lies() raises:
         var names: List[String] = [String("x")]
         var four: List[Int] = [4]
         var x = upload[DType.float32](ctx, [Float32(1.0), Float32(0.0), Float32(0.0), Float32(0.0)])
-        var record = fn_lend_record(Int(x.unsafe_ptr()), MEMBER_F32, four)
+        var record = device_lend_record(Int(x.unsafe_ptr()), MEMBER_F32, four)
         var plan = routed_plan("fft.fft", fn_fft_route(function_table("fft.fft")))
         var spectrum = plan_run(plan, List[String](), List[SchemaValue](), names, _lent(record, MEMBER_F32),
                                 List[FunctionView]())
@@ -970,7 +969,7 @@ def test_a_lent_array_is_answered_where_it_lies() raises:
         result_release(spectrum)
         var wide = upload[DType.uint64](ctx, [UInt64(0x3FF8000000000000), UInt64(0xC000000000000000),
                                               UInt64(0x7FF8000000000123), UInt64(0x4010000000000000)])
-        var record64 = fn_lend_record(Int(wide.unsafe_ptr()), MEMBER_F64, four)
+        var record64 = device_lend_record(Int(wide.unsafe_ptr()), MEMBER_F64, four)
         var shift = routed_plan("fft.fftshift", fn_fft_route(function_table("fft.fftshift")))
         var rolled = plan_run(shift, List[String](), List[SchemaValue](), names, _lent(record64, MEMBER_F64),
                               List[FunctionView]())
@@ -1008,7 +1007,7 @@ def test_a_float64_answer_made_on_the_device() raises:
         var ex = DeviceExec()
         var three: List[Int] = [3]
         var x = upload[DType.float32](ctx, [Float32(0.0), Float32(1.0), Float32(-1.0)])
-        var record = fn_lend_record(Int(x.unsafe_ptr()), MEMBER_F32, three)
+        var record = device_lend_record(Int(x.unsafe_ptr()), MEMBER_F32, three)
         var names: List[String] = [String("x")]
         var cdf = routed_plan("stats.norm.cdf", fn_special_tails_route(function_table("stats.norm.cdf")))
         var made = plan_run(cdf, List[String](), List[SchemaValue](), names, _lent(record, MEMBER_F32), List[FunctionView]())
@@ -1032,8 +1031,8 @@ def test_a_float64_answer_made_on_the_device() raises:
         var two: List[Int] = [2]
         var a = upload[DType.float32](ctx, [Float32(1.0), Float32(4.0)])
         var half = upload[DType.uint64](ctx, [UInt64(0x3FE0000000000000)])
-        var record_a = fn_lend_record(Int(a.unsafe_ptr()), MEMBER_F32, two)
-        var record_half = fn_lend_record(Int(half.unsafe_ptr()), MEMBER_F64, List[Int]())
+        var record_a = device_lend_record(Int(a.unsafe_ptr()), MEMBER_F32, two)
+        var record_half = device_lend_record(Int(half.unsafe_ptr()), MEMBER_F64, List[Int]())
         var both: List[String] = [String("x"), String("y")]
         var arrays = _lent(record_a, MEMBER_F32)
         arrays.extend(_lent(record_half, MEMBER_F64))
@@ -1089,7 +1088,7 @@ def test_a_lent_signal_and_matrix_are_answered_where_they_lie() raises:
         var ex = DeviceExec()
         var four: List[Int] = [4]
         var t = upload[DType.uint32](ctx, [UInt32(0x3F800000), UInt32(0xBF800000), UInt32(0x40400000), UInt32(0x7FC00123)])
-        var record = fn_lend_record(Int(t.unsafe_ptr()), MEMBER_F32, four)
+        var record = device_lend_record(Int(t.unsafe_ptr()), MEMBER_F32, four)
         var names: List[String] = [String("t")]
         var plan = routed_plan("signal.square", fn_filters_route(function_table("signal.square")))
         var wave = plan_run(plan, List[String](), List[SchemaValue](), names, _lent(record, MEMBER_F32),
@@ -1113,7 +1112,7 @@ def test_a_lent_signal_and_matrix_are_answered_where_they_lie() raises:
         result_release(wave)
         var square: List[Int] = [2, 2]
         var m = upload[DType.float32](ctx, [Float32(4.0), Float32(2.0), Float32(2.0), Float32(5.0)])
-        var matrix = fn_lend_record(Int(m.unsafe_ptr()), MEMBER_F32, square)
+        var matrix = device_lend_record(Int(m.unsafe_ptr()), MEMBER_F32, square)
         var name_a: List[String] = [String("a")]
         var cholesky = routed_plan("linalg.cholesky", fn_f3a_route(function_table("linalg.cholesky")))
         var factor = plan_run(cholesky, List[String](), List[SchemaValue](), name_a, _lent(matrix, MEMBER_F32),
@@ -1144,7 +1143,7 @@ def test_lent_distances_and_sums_stay() raises:
         var wide = upload[DType.uint64](ctx, [UInt64(0x4008000000000000), UInt64(0x4010000000000000),
                                               UInt64(0x7FF8000000000123)])
         var three: List[Int] = [3]
-        var record64 = fn_lend_record(Int(wide.unsafe_ptr()), MEMBER_F64, three)
+        var record64 = device_lend_record(Int(wide.unsafe_ptr()), MEMBER_F64, three)
         var of_a: List[String] = [String("a")]
         var plan = routed_plan("cumsum", fn_array_cum_route(function_table("cumsum")))
         var summed = plan_run(plan, List[String](), List[SchemaValue](), of_a, _lent(record64, MEMBER_F64),
@@ -1167,7 +1166,7 @@ def test_lent_distances_and_sums_stay() raises:
         result_release(summed)
         var rows = upload[DType.float32](ctx, [Float32(0.0), Float32(0.0), Float32(3.0), Float32(4.0)])
         var shape: List[Int] = [2, 2]
-        var record = fn_lend_record(Int(rows.unsafe_ptr()), MEMBER_F32, shape)
+        var record = device_lend_record(Int(rows.unsafe_ptr()), MEMBER_F32, shape)
         var of_x: List[String] = [String("X")]
         var pairs = routed_plan("spatial.distance.pdist", fn_distance_route(function_table("spatial.distance.pdist")))
         var found = plan_run(pairs, List[String](), List[SchemaValue](), of_x, _lent(record, MEMBER_F32),

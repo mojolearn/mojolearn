@@ -26,9 +26,12 @@ from signal.sig_plan import (
     SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CWT, SIG_OP_CUSUM, SIG_OP_PELT, SIG_OP_BOCPD,
     SIG_STFT_COMPLEX, SIG_STFT_PSD, SIG_OP_DESIGN, DS_WINDOW, DS_FIRWIN, DS_IIR, DS_LFILTER_ZI, DS_SOSFILT_ZI,
 )
-from signal.sig_body import (
-    PAD_NONE, PAD_ODD, PAD_EVEN, PAD_CONSTANT, PAD_ZEROS, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR,
+from signal.sig_body import SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR
+from core.signal_lengths import (
+    PAD_NONE, PAD_ODD, PAD_EVEN, PAD_CONSTANT, PAD_ZEROS,
     SIG_EXT_ZERO, SIG_EXT_CONSTANT, SIG_EXT_SYMMETRIC, SIG_EXT_REFLECT, SIG_EXT_PERIODIC, SIG_EXT_ANTISYMMETRIC,
+    sig_gcd, sig_output_len, sig_pad_edge, sig_resample_identity, sig_seg_nperseg, sig_seg_finish,
+    sig_stft_geometry, sig_istft_lengths,
 )
 from signal.host.sig_host import sig_run_host_words
 from signal.windows import WinSpec, WIN_KAISER
@@ -41,11 +44,7 @@ from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
 from signal.dft64 import wavelet_central
 from signal.wavelets import WaveletFilters, dwt_max_level, CwtTables, cwt_taps, CWT_PRECISION
 from signal.sig_math import sqrt64
-from signal.sig_decide import (
-    sig_gcd, sig_output_len, sig_pad_edge, sig_sos_ntaps, sig_resample_identity, sig_resample_plan, sig_seg_nperseg,
-    sig_seg_finish,
-    sig_stft_geometry, sig_istft_lengths, sig_istft_n_out,
-)
+from signal.sig_decide import sig_sos_ntaps, sig_resample_plan, sig_istft_n_out
 from signal.window_units import (
     WS_DENSITY, WS_ISTFT_PSD, WS_ISTFT_SPECTRUM, WS_SPECTRUM, WS_STFT_PSD, WS_STFT_SPECTRUM, WindowAsk,
 )

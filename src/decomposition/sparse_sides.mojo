@@ -12,7 +12,7 @@ The run's context is the structured solves' (decomposition/tridiag_fn_run.mojo T
 
 CARE: once per call, or per block of right sides where the host's form copied the block. No state."""
 from std.atomic import Atomic
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 from core.cast_in import f32_to_f64_bits
 from core.d64_words import D64_NAN
 from core.device_lent import LENT_INFINITE, LENT_NAN, lent_home, lent_marks

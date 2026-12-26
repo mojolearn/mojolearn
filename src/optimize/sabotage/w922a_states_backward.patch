@@ -1,0 +1,12 @@
+diff --git a/optimize/ivp_lent.mojo b/optimize/ivp_lent.mojo
+--- a/optimize/ivp_lent.mojo
++++ b/optimize/ivp_lent.mojo
+@@ -43,7 +43,7 @@
+     var left = t - b * Int(n) * Int(m)
+     var i = left // Int(m)
+     var k = left - i * Int(m)
+-    dst[t] = src[(b * Int(nt) + k) * Int(wide) + i] if k < Int(iw[b * Int(own) + IN_TIMES]) else _nd_nan()
++    dst[t] = src[(b * Int(nt) + Int(m) - 1 - k) * Int(wide) + i]  # SABOTAGE (w922a-states-backward): the last time first
+
+
+ def ivp_turn_kernel(src: PF, dst: PF, first: Int64, stride: Int64, n: Int64, at: Int64, m: Int64, words: Int64):

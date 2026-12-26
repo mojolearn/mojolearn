@@ -21,7 +21,8 @@ from core.d64_words import dw, dv, dsqrt64  # dsqrt64: the owned float64 sqrt (l
 from signal.design_words import DW
 from signal.dpss import DPSS_NORM_L2
 from signal.host.dpss_host import dpss_host
-from signal.sig_body import SigPtr, PAD_NONE, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, welch_stat_point, welch_seg_point
+from signal.sig_body import SigPtr, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, welch_stat_point, welch_seg_point
+from core.signal_lengths import PAD_NONE
 from signal.sig_plan import welch_centre, welch_sxx
 from signal.multitaper import (
     MT_OUTPUT_POWER, MT_OUTPUT_COMPLEX, MT_WARN_ADAPTIVE_FEW_TAPERS, MT_WARN_NOT_CONVERGED, MT_ADAPTIVE_TOL,

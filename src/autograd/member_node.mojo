@@ -1119,9 +1119,10 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
 
 
 def member_reads_device(target: MemberTarget, held: MemberHeld) raises -> Bool:
-    """Whether the call reads its X on the device: the state's own answer for the method's operation. A method that changes
-    its state reads X on the host."""
-    if target.kind != MEMBER_METHOD or target.changes or not held.on_gpu:
+    """Whether the call reads its X on the device: the state's own answer for the method's operation. A fit and a
+    partial_fit are asked as the other methods are; every other method that changes its state reads X on the host."""
+    if (target.kind != MEMBER_METHOD or not held.on_gpu
+            or (target.changes and target.op != MEMBER_OP_FIT and target.op != MEMBER_OP_PARTIAL_FIT)):
         return False
     return verify_c_member_reads(held.family, held.state, target.op, target.flags - 1)
 

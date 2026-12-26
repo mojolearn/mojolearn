@@ -388,10 +388,11 @@ def _op_lars(gram: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     var y_at = a[y_which]
     if len(given) > 0 or (not gram and a[LMF_XY] != 0):
         var y_home = List[Float32]()  # (a y lent on the device is joined to host words: it comes home once)
+        var y_from = y_at  # (a name of its own: `y_at` is the targets' address after the join)
         if y_there and y_words > 0:
             y_home = lent_home(y_at, y_words)
-            y_at = Int(y_home.unsafe_ptr())
-        targets = lars_given_targets(ip, y_at, n, d, Int(given.unsafe_ptr()) if len(given) > 0 else 0, a[LMF_XY])
+            y_from = Int(y_home.unsafe_ptr())
+        targets = lars_given_targets(ip, y_from, n, d, Int(given.unsafe_ptr()) if len(given) > 0 else 0, a[LMF_XY])
         _ = len(given)  # read through their addresses by the call above
         _ = len(y_home)
         y_at = Int(targets.unsafe_ptr())

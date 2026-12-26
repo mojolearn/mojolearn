@@ -1,0 +1,12 @@
+diff --git a/spectral/sparse_eigs_run.mojo b/spectral/sparse_eigs_run.mojo
+--- a/spectral/sparse_eigs_run.mojo
++++ b/spectral/sparse_eigs_run.mojo
+@@ -289,7 +289,7 @@
+     comptime if DEVICE:
+         if operand_there(address, dtype):
+             if (dtype & SPARSE_LAYOUT_BIT) == 0:
+-                return kit.lend(address, rows, cols)
++                return kit.zeros(rows, cols)  # SABOTAGE w924a-lent-operand-cleared: a dense A lent on the device is read as zeros
+             home.append(lent_home_operand(address, dtype, rows, cols))
+             var last = len(home) - 1
+             return kit.borrow(sparse_dense_words(home[last].address(), home[last].dtype, rows, cols, who, held), rows, cols)

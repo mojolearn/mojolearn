@@ -1,0 +1,12 @@
+diff --git a/optimize/ivp_lent.mojo b/optimize/ivp_lent.mojo
+--- a/optimize/ivp_lent.mojo
++++ b/optimize/ivp_lent.mojo
+@@ -251,7 +251,7 @@
+                     continue
+                 var source = device_view[DType.float32](ctx, self.records[k], rows * stride)
+                 var dst = device_view[DType.float32](ctx, address + 4 * at * kept, rows * kept)
+-                opt_rows_launch[DType.float32](ctx, source, dst, 1 + n, kept, stride, rows)
++                opt_rows_launch[DType.float32](ctx, source, dst, n, kept, stride, rows)  # SABOTAGE (w922a-interpolants-one-word-early)
+                 at += rows
+                 _ = source^
+                 _ = dst^

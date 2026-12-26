@@ -1,0 +1,11 @@
+diff --git a/spectral/spectral_member.mojo b/spectral/spectral_member.mojo
+--- a/spectral/spectral_member.mojo
++++ b/spectral/spectral_member.mojo
+@@ -969,6 +969,6 @@
+     (MEMBER_X_UNTESTED, which the class's fit through the C library sends) and X is rows of data. A precomputed matrix is
+     refused by the affinity's own tests."""
+     return ((call[].flags & MEMBER_X_UNTESTED) != 0 and (call[].flags & MEMBER_X_COO) == 0
+-            and (slot[].affinity == _AFF_NN or slot[].affinity == _AFF_RBF))
++            and slot[].affinity == _AFF_NN)  # SABOTAGE w925a-embedding-untested (lane w925a): an 'rbf' fit makes no finite test of X
+
+

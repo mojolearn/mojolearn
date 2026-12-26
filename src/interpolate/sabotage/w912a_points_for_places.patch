@@ -1,0 +1,9 @@
+diff --git a/interpolate/field_entry.mojo b/interpolate/field_entry.mojo
+--- a/interpolate/field_entry.mojo
++++ b/interpolate/field_entry.mojo
+@@ -262,4 +262,4 @@
+     run.put(0, x^)
+     run.load(y_at, y.address, n * curves, y.lent)
+-    run.load(new_at, points.address, count, points.lent)
++    run.load(new_at, y.address if points.lent else points.address, min(count, n) if points.lent else count, points.lent)  # SABOTAGE (w912a-points-for-places): the values are the places asked for
+     if newton:

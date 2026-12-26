@@ -2778,6 +2778,7 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P, action: Int) raises:
             + " has a non-finite entry")
     if there == 0:
         _f32_field(a, String("values"), dst, out_shape)
+    _ = len(homes)  # (empty on this path: the arrays came home for the wide series alone; named past `a`'s last read)
 
 
 # ---- SciPy's triangular solve and Cholesky functions (lane w530-t6, 2026-12-20; ops 32-35)

@@ -1,0 +1,12 @@
+diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -5659,7 +5659,7 @@
+             return MEMBER_DEVICE_X_FIT if member_handoff_route(call[].route) else 0
+         if not _rows_kind(kind):
+             return 0
+-        if member_handoff_route(call[].route):
++        if kind != XDECOMP_KIND_IPCA and member_handoff_route(call[].route):  # SABOTAGE w925-handed-unanswered (lane w925): IncrementalPCA says it reads no X on the device
+             # A HAND-OFF X (lanes w833, w925): every one of these kinds reads X through `_rows` / `_mani_x`, which take the
+             # slot into a pool id: the fit of each, the transform (and inverse_transform) of each that has one, the score
+             # of FactorAnalysis, LatentDirichletAllocation and MinCovDet, every query of EllipticEnvelope and

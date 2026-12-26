@@ -54,7 +54,7 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE
 from core.c_array_block import (
     CArrayBlock, C_LAYOUT_SPARSE, C_SPARSE_CSR, C_SPARSE_CSC, C_SPARSE_COO, c_sparse_words, c_sparse_counted,
 )
-from autograd.function_lend import fn_lend_word
+from core.device_array_rule import device_lend_word
 from core.cast_in import f16_to_f32_bits, bf16_to_f32_bits
 from core.fn_entry_kit import fn_lent
 from core.result_array import ResultArray, RESULT_DTYPE_TEXT, result_shaped
@@ -244,7 +244,7 @@ struct FnView(Copyable, Movable):
 
     def part_word(self) -> Int:
         """The dtype word of these words as a part of a descriptor: with the device bit when they lie on the device."""
-        return fn_lend_word(self.dtype) if self.on_device else self.dtype
+        return device_lend_word(self.dtype) if self.on_device else self.dtype
 
 
 struct FnLending(Movable):

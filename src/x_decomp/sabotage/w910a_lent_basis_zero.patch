@@ -1,0 +1,8 @@
+diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
+--- a/x_decomp/fn_entry.mojo
++++ b/x_decomp/fn_entry.mojo
+@@ -1188,3 +1188,3 @@
+                         kit.device(x), kit.matrices[made].device, -1, -1, q[_I_P2]])
+-            kit.land(made, call.make(there, String("Q"), [rows, wide]))
++            kit.land(kit.zeros(rows, wide), call.make(there, String("Q"), [rows, wide]))  # SABOTAGE w910a-lent-basis-zero: the range finder's basis of a lent matrix is not landed
+             call.give(there)

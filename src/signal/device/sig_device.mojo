@@ -45,9 +45,10 @@ from std.memory import bitcast
 from signal.sig_body import (
     fir_point, fir_zf_point, iir_line, sos_line, filtfilt_line, sosfiltfilt_line, upfirdn_point, welch_stat_point,
     welch_seg_point, welch_power_point, stft_out_point, csd_point, istft_point, dwt_point, idwt_point, cwt_point,
-    cusum_line, PAD_NONE, SIG_DETREND_NONE, gust_line, csd_src_line, welch_median_point, csd_median_point,
+    cusum_line, SIG_DETREND_NONE, gust_line, csd_src_line, welch_median_point, csd_median_point,
     idwt_point_periodic, wave_more, every_point,
 )
+from core.signal_lengths import PAD_NONE
 from signal.sig_plan import (
     SigProgram, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
     SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CWT, SIG_OP_CUSUM, SIG_WORDS,

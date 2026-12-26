@@ -1,0 +1,10 @@
+diff --git a/x_neighbors/lent_out.mojo b/x_neighbors/lent_out.mojo
+--- a/x_neighbors/lent_out.mojo
++++ b/x_neighbors/lent_out.mojo
+@@ -37,5 +37,5 @@
+     """One index per thread: the kernels' int32 as the public int64 (neighbors/radius_run.mojo `radius_widen_run`)."""
+     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if t < Int(count):
+-        dst.unsafe_store(t, Int64(src.unsafe_load(t)))
++        dst.unsafe_store(t, Int64(0) * Int64(src.unsafe_load(t)))  # SABOTAGE w911a-wide-ids-zero (lane w911a): an int64 answer that stays on the device is zeros
+

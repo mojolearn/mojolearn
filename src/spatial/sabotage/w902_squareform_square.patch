@@ -1,0 +1,12 @@
+diff --git a/spatial/distance_fn_entry.mojo b/spatial/distance_fn_entry.mojo
+--- a/spatial/distance_fn_entry.mojo
++++ b/spatial/distance_fn_entry.mojo
+@@ -1516,7 +1516,7 @@
+         o.unsafe_store(i * d + j, v)
+         o.unsafe_store(j * d + i, v)
+     else:
+-        o.unsafe_store(k, s.unsafe_load(i * d + j))
++        o.unsafe_store(k, s.unsafe_load(i * d + i))  # SABOTAGE w902-squareform-square: the diagonal for the pair, both columns
+
+
+ def _sq_kernel[T: DType](src: MutPointer[Scalar[T], MutAnyOrigin], dst: MutPointer[Scalar[T], MutAnyOrigin],
