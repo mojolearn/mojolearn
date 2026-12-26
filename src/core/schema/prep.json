@@ -752,7 +752,7 @@
       "name": "OrdinalEncoder", "sklearn_tags": {"input_tags.allow_nan": true, "input_tags.categorical": true},
       "kind": 10,
       "role": "transformer",
-      "doc": "Encode numeric categorical features as integer codes.",
+      "doc": "Encode categorical features as integer codes. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns).",
       "signature": ["*", "categories", "dtype", "handle_unknown", "unknown_value", "encoded_missing_value", "min_frequency", "max_categories", "device"],
       "words": 15,
       "fixed": {"0": 10.0, "1": 0.0, "2": 0.0, "3": 1.0, "9": 0.0, "10": -1.0, "13": -1.0, "14": 0.0},
@@ -826,9 +826,9 @@
           "name": "categories", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo prep_categories_hook", "default": "auto", "pack": {"word": 13},
           "json_text": true,
           "kind_texts": ["", "", "", "", "", "", "", ""],
-          "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:125, old door prep_encode_native_door `_given_categories`): the hook packs c lists `[k, values]` at word 13 and after the words, which x_prep/prep_member.mojo reads (`_enc_sections`, `_given_lists`) and checks at FIT in the door's words. json_text: a nested list travels as one TREE value made JSON text by the core (core/member_param_tree.mojo).",
+          "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:125, old door prep_encode_native_door `_given_categories`): the hook packs c lists `[k, values]` at word 13 and after the words, which x_prep/prep_member.mojo reads (`_enc_sections`, `_given_lists`) and checks at FIT in the door's words. json_text: a nested list travels as one TREE value made JSON text by the core (core/member_param_tree.mojo). Lane w938: a list with a text in it is packed `[-(k + 1), entries]`, for a column of texts.",
           "stage": "fit_xy", "value": "str|array|list",
-          "doc": "``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric)."
+          "doc": "``'auto'`` takes the categories from the training data, sorted; a list gives each column's categories: numbers in ascending order, or texts in any order."
         },
         {
           "name": "dtype", "type": "enum", "default": null, "pack": {"fit_option": 0}, "type_as_name": true,
@@ -850,8 +850,8 @@
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (x_prep/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "Sorted categories of each column, float32, NaN last when present."},
-        {"name": "infrequent_categories_", "block": "FAMILY+17", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane w520-s5a (SKLEARN_ALIGNMENT_2026-12-20.md B): item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j + 1, a view of column j's infrequent category words (x_prep/prep_member.mojo `_inf_values_build`, `_list_view`), built once per fit or import from the fitted grouping", "doc": "The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None."},
+        {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (x_prep/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "The categories of each column, sorted: float32 with NaN last when present, or texts, the missing category last as 'nan', for a column of texts."},
+        {"name": "infrequent_categories_", "block": "FAMILY+17", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane w520-s5a (SKLEARN_ALIGNMENT_2026-12-20.md B): item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j + 1, a view of column j's infrequent category words (x_prep/prep_member.mojo `_inf_values_build`, `_list_view`), built once per fit or import from the fitted grouping", "doc": "The infrequent categories of each column, float32 (texts for a column of texts): one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None."},
         {"name": "infrequent_groups_", "block": "FAMILY+5", "shape": "[g]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): x_prep/prep_member.mojo PREP_BLOCK_GROUPS, the infrequent grouping transform reads (:3651); hashed by digest_", "doc": "The infrequent grouping of each column's categories, flat."},
         {"name": "infrequent_flags_", "block": "FAMILY+6", "shape": "[w]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_INFREQUENT, read by transform (:3705-3706); 2026-12-15: the block is `_infrequent`'s words, per column [k, k category indices], 1 x 0 with no grouping (x_prep/prep_member.mojo block table, OrdinalEncoder 7; `_block_view` 1 x len(inf_words)): its extent is the words' count w, never the column count (was [d]: the first strict verify read extents 0 and 9 where it stated 3)", "doc": "Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped)."}
       ]
@@ -860,7 +860,7 @@
       "name": "OneHotEncoder", "sklearn_tags": {"input_tags.allow_nan": true, "input_tags.categorical": true},
       "kind": 11,
       "role": "transformer",
-      "doc": "Encode numeric categorical features as one-hot columns.",
+      "doc": "Encode categorical features as one-hot columns. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns).",
       "signature": ["*", "categories", "drop", "sparse_output", "dtype", "handle_unknown", "min_frequency", "max_categories", "feature_name_combiner", "device"],
       "words": 12,
       "fixed": {"0": 11.0, "1": 0.0, "2": 0.0, "3": 1.0, "6": 0.0, "7": -1.0, "10": -1.0, "11": 0.0},
@@ -907,7 +907,7 @@
           "kind_texts": ["", "", "", "", "", "", "", ""],
           "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:247, prep_encode_native_door.mojo:1201-1224), as OrdinalEncoder's (word 10 = t + 4). Listed BEFORE drop: the given lists precede the drop entries after the words (x_prep/prep_member.mojo `_enc_sections`), and the tails are appended in this file's param order.",
           "stage": "fit_xy", "value": "str|array|list",
-          "doc": "``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric)."
+          "doc": "``'auto'`` takes the categories from the training data, sorted; a list gives each column's categories: numbers in ascending order, or texts in any order."
         },
         {
           "name": "drop", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo onehot_drop_hook", "default": null, "pack": {"word": 5},
@@ -952,8 +952,8 @@
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (x_prep/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "Sorted categories of each column, float32, NaN last when present."},
-        {"name": "infrequent_categories_", "block": "FAMILY+17", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane w520-s5a (SKLEARN_ALIGNMENT_2026-12-20.md B): item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j + 1, a view of column j's infrequent category words (x_prep/prep_member.mojo `_inf_values_build`, `_list_view`), built once per fit or import from the fitted grouping", "doc": "The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None."},
+        {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (x_prep/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "The categories of each column, sorted: float32 with NaN last when present, or texts, the missing category last as 'nan', for a column of texts."},
+        {"name": "infrequent_categories_", "block": "FAMILY+17", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane w520-s5a (SKLEARN_ALIGNMENT_2026-12-20.md B): item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j + 1, a view of column j's infrequent category words (x_prep/prep_member.mojo `_inf_values_build`, `_list_view`), built once per fit or import from the fitted grouping", "doc": "The infrequent categories of each column, float32 (texts for a column of texts): one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None."},
         {"name": "drop_idx_", "block": "FAMILY+15", "shape": "[d]", "dtype": "I64", "none_sentinel": -1, "positions": true,"note": "lane lack-b2: x_prep/prep_member.mojo PREP_BLOCK_DERIVED (int64, once per fit / import; old door prep_encode_cats_pack `encode_drop_fields`): -1 for a column with no dropped category (Python's None entry), empty (length 0) for drop=None (Python's None): the adapter gives its language's None / missing value for those, as WIRING says", "doc": "Index into ``categories_[j]`` of the dropped category of each column (None for no drop)."},
         {"name": "infrequent_groups_", "block": "FAMILY+5", "shape": "[g]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): x_prep/prep_member.mojo PREP_BLOCK_GROUPS, the infrequent grouping transform reads (:4006); hashed by digest_", "doc": "The infrequent grouping of each column's categories, flat."},
         {"name": "infrequent_flags_", "block": "FAMILY+6", "shape": "[w]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_INFREQUENT, read by transform; 2026-12-15: as OrdinalEncoder's, per column [k, k category indices], 1 x 0 with no grouping (was [d])", "doc": "Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped)."}
