@@ -120,6 +120,9 @@ ppoly_from_bernstein_basis|c|2|0|0|0|
 bpoly_from_power_basis|c|2|0|0|0|
 ppoly_from_spline|c|1|0|0|0|
 splint|c|1|0|0|0|full_output
+splder|c|1|1|0|0|
+splantider|c|1|1|0|0|
+insert|c|1|1|0|0|
 """
 
 
@@ -260,6 +263,12 @@ def fn_maps_words(name: String) raises -> String:
         var also = String(" and dydx") if row[0] == "cubic_hermite_spline" else String("")
         return String(". Its rule serves ") + row[1] + also + (", where the answer is linear in it: no periodic ends, no "
                       "given end derivatives, no lam=None, no method 'pchip'")
+    if name == "interpolate.spalde":
+        return String(". interpolate.splev has a rule for the derivative of each order")
+    if (name.find("splrep") >= 0 or name.find("splprep") >= 0 or name.endswith("_spline_fit") or name.find("aaa") >= 0
+            or name.find("knots") >= 0 or name.find("clough_tocher") >= 0):
+        return String(". The data choose its knots, its terms or its smoothing step by step; make_interp_spline and "
+                      "make_lsq_spline have a rule")
     return String("")
 
 
