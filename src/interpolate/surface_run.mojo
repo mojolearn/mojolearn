@@ -319,7 +319,7 @@ struct SurfaceFit[DEVICE: Bool](Movable):
             values.append(wave[0])
             values.append(wave[1])
         var wave_shape: List[Int] = [ring + 1, 2]
-        var made = curves_through[Self.DEVICE](sites, InterpArray(Int(values.unsafe_ptr()), wave_shape^, False), self.ky, True,
+        var made = curves_through[Self.DEVICE](sites, InterpArray(values, wave_shape^), self.ky, True,
                                                sites[0], sites[ring])
         _ = len(values)  # read through its address above
         if not made.made:
@@ -407,20 +407,30 @@ struct SurfaceFit[DEVICE: Bool](Movable):
         return made^
 
     def coefficients(mut self) raises -> Held[Self.DEVICE]:
-        """The coefficients that the knots call for, (nx, len(ty) - ky - 1), with the run that made them: the end of the fits,
-        whose words go along. Waits."""
+        """The coefficients that the knots call for, (nx, len(ty) - ky - 1), after `spread`, whose wait was the last solve's: with
+        the run that made them, the end of the fits, whose words go along; of data on the host they come home here, where their
+        field is. A ring's rows lose the one coefficient more, by one pass at home or by one launch."""
         var at = self.c_at
         var count = self.nx * self.ny
-        if self.ball.on:  # a ring's rows without the one coefficient more, where the last step's words were
-            var kept = self.ny - 1
+        var kept = self.ny - 1
+        if not self.points.there.lent:
+            var held = self.run.values(self.c_at, count)
+            if not self.ball.on:
+                return Held[Self.DEVICE](held^)
+            var made = List[Float64](capacity=self.nx * kept)
+            for i in range(self.nx):  # PACK: a ring's rows
+                for j in range(kept):
+                    made.append(held[i * self.ny + j])
+            return Held[Self.DEVICE](made^)
+        if self.ball.on:
             var places = List[Int32](capacity=kept)
             for j in range(kept):  # admission: the coefficients' numbers
                 places.append(Int32(j))
             self.run.lay_places(places^)
             count = self.nx * kept
-            at = self.rest_at
+            at = self.rest_at  # where the last step's words were
             self.run.run[IC_TAKE](count, 1, InterpArgs(self.c_at, at, 0, 0, self.ny, kept, 0, 0, 0, 1))
-        self.run.finish()
+            self.run.finish()
         var run = InterpRun[Self.DEVICE](1)
         swap(run, self.run)
         return Held[Self.DEVICE](run^, at, count)
@@ -575,6 +585,7 @@ def least_surface[DEVICE: Bool](var points: Points, var ball: Ball, var tx: List
     var nx = len(tx) - kx - 1
     var ny = len(ty) - ky - 1
     var made = Surface[DEVICE](tx^, ty^)
+    var lent = points.there.lent
     if ny > nx and not ball.on:
         swap(points.x, points.y)
         var other = SurfaceFit[DEVICE](points^, ball^, ky, kx, eps)
@@ -584,7 +595,7 @@ def least_surface[DEVICE: Bool](var points: Points, var ball: Ball, var tx: List
             return made^
         made.fp = other.spread().fp
         made.c = other.coefficients()
-        made.c.turn(ny, nx)  # the axes as they were given
+        made.c.turn(ny, nx, lent)  # the axes as they were given
         return made^
     var fit = SurfaceFit[DEVICE](points^, ball^, kx, ky, eps)
     fit.lay(made.tx, made.ty, False)
@@ -792,8 +803,10 @@ def smooth_grid[DEVICE: Bool](x: List[Float64], y: List[Float64], z: InterpArray
         made.flag = -1
         return made^
     made.fp = _all(fit.sums(True))
-    fit.run.finish()
-    var run = InterpRun[DEVICE](1)  # (the fit is done: its words go along with the answer)
+    if not z.lent:
+        made.c = Held[DEVICE](fit.run.values(fit.c_at, fit.nx * fit.ny))
+        return made^
+    var run = InterpRun[DEVICE](1)  # (the fit is done, `sums` waited: its words go along with the answer)
     swap(run, fit.run)
     made.c = Held[DEVICE](run^, fit.c_at, fit.nx * fit.ny)
     return made^

@@ -72,19 +72,17 @@ def lent_outside(address: Int, count: Int, first: Int, step: Int, low: Float64, 
 
 
 @always_inline
-def cubics_fit(c: MutPointer[UInt64, MutAnyOrigin], layer: Int, at: Int, on: Int, h: D64, third: Bool) -> Bool:
-    """Whether the cubic whose coefficients, the highest power first, are the words c[at], c[at + layer] .. goes over into the
-    one at `on` as one spline does, its piece of length h: value, slope and second derivative the same there (third: the third
+def cubics_fit(c3: D64, c2: D64, c1: D64, a0: D64, d3: D64, d2: D64, d1: D64, b0: D64, h: D64, third: Bool) -> Bool:
+    """Whether the cubic of the coefficients c3, c2, c1, a0 goes over into the next one, d3, d2, d1, b0, as one spline does,
+    its piece of length h: value, slope and second derivative the same there (third: the third
     one too), each difference, as the part of the value it makes over the piece's length, at most 1e-8 of the sizes of all such
     parts. The one body of the host's pass and of the kernel below (interpolate/spline_entry.mojo)."""
-    var a3 = dmul(dmul(dmul(c[at], h), h), h)
-    var a2 = dmul(dmul(c[layer + at], h), h)
-    var a1 = dmul(c[2 * layer + at], h)
-    var a0 = c[3 * layer + at]
-    var b3 = dmul(dmul(dmul(c[on], h), h), h)
-    var b2 = dmul(dmul(c[layer + on], h), h)
-    var b1 = dmul(c[2 * layer + on], h)
-    var b0 = c[3 * layer + on]
+    var a3 = dmul(dmul(dmul(c3, h), h), h)
+    var a2 = dmul(dmul(c2, h), h)
+    var a1 = dmul(c1, h)
+    var b3 = dmul(dmul(dmul(d3, h), h), h)
+    var b2 = dmul(dmul(d2, h), h)
+    var b1 = dmul(d1, h)
     var size = dadd(dadd(dadd(dabs(a3), dabs(a2)), dabs(a1)), dabs(a0))
     size = dadd(dadd(dadd(dadd(size, dabs(b3)), dabs(b2)), dabs(b1)), dabs(b0))
     size = dmul(_NEAR, size)
@@ -107,17 +105,20 @@ def lent_cubics_kernel(c: MutPointer[UInt64, MutAnyOrigin], gaps: MutPointer[UIn
         return
     var g = t // Int(curves)
     var at = Int(first) * Int(curves) + t
-    if not cubics_fit(c, Int(layer), at, at + Int(curves), gaps[g], third != 0):
+    var on = at + Int(curves)
+    var deep = Int(layer)
+    if not cubics_fit(c[at], c[deep + at], c[2 * deep + at], c[3 * deep + at], c[on], c[deep + on], c[2 * deep + on],
+                      c[3 * deep + on], gaps[g], third != 0):
         flag.unsafe_store(0, Int32(1))
 
 
-def lent_cubics_part(address: Int, var gaps: List[Float64], first: Int, layer: Int, curves: Int, third: Bool) raises -> Bool:
+def lent_cubics_part(address: Int, var gaps: List[D64], first: Int, layer: Int, curves: Int, third: Bool) raises -> Bool:
     """Whether a curve parts at one of the len(gaps) breakpoints from `first` on, the coefficients (4, m, curves) at device
     `address`, layer m curves; gaps the pieces' lengths. Waits."""
     var units = len(gaps) * curves
     var ctx = process_ctx[STRUCTURED_CTX_SLOT]()
     var lengths = ctx.enqueue_create_buffer[DType.uint64](len(gaps))
-    ctx.enqueue_copy(dst_buf=lengths, src_ptr=gaps.unsafe_ptr().bitcast[UInt64]())
+    ctx.enqueue_copy(dst_buf=lengths, src_ptr=gaps.unsafe_ptr())
     var flag = ctx.enqueue_create_buffer[DType.int32](1)
     ctx.enqueue_memset(flag, Int32(0))
     var c = device_view[DType.uint64](ctx, address, 4 * layer)

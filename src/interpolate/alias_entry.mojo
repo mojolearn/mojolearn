@@ -91,7 +91,7 @@ struct _Rows[DEVICE: Bool](Movable):
         var dims: List[Int] = [self.n, self.d]
         if len(self.run) > 0:
             return InterpArray(self.run[0].address(self.at), dims^, True)
-        return InterpArray(Int(self.words.unsafe_ptr()), dims^, False)
+        return InterpArray(self.words, dims^)
 
     def keep(mut self) raises:
         """Named after the last run that reads the points. Waits where they are on the device."""
@@ -190,9 +190,9 @@ def fn_rbf_legacy[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
         var scale = call.f[1] if call.q[IP_P + 3] != 0 else 1.0
         var found = rbf_with_norm[DEVICE](nodes, heights, points, n, curves, count, d, norm, kind,
                                           identical_mul64(scale, scale), call.f[0])
+        var kept = LentAnswers(nodes.lent or heights.lent or points.lent)
+        found.write(kept, fields, 0, shape)  # (the call's one wait at its end)
         node_rows.keep()  # read through their addresses above
         point_rows.keep()
-        var kept = LentAnswers(nodes.lent or heights.lent or points.lent)
-        found.write(kept, fields, 0, shape)
         kept.give(fields)
         return fields^

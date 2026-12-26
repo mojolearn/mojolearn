@@ -678,8 +678,7 @@ def _ball_through[DEVICE: Bool](u: List[Float64], v: List[Float64], r: List[Floa
                 columns[j * all + more] = steep if e == 0 else -steep  # (theta runs into the second pole)
         more += 0 if kinds[e] == POLE_VALUE else 1
     var column_shape: List[Int] = [mv + 1, all]
-    var ringed = curves_through[DEVICE](around, InterpArray(Int(columns.unsafe_ptr()), column_shape^, False), 3, True,
-                                        around[0], around[mv])
+    var ringed = curves_through[DEVICE](around, InterpArray(columns, column_shape^), 3, True, around[0], around[mv])
     _ = len(columns)  # read through its address above
     if not ringed.made:
         raise Error("LinAlgError: Colocation matrix is singular.")
@@ -692,7 +691,7 @@ def _ball_through[DEVICE: Bool](u: List[Float64], v: List[Float64], r: List[Floa
         raise Error("ValueError: " + where + ": u needs at least 2 places where neither pole is smooth")
     var made = Surface[DEVICE](_ends(0.0, _PI, 3, inner), ringed.t.copy())
     var order = rows + left + right
-    ringed.c.turn(wide, all)  # the coefficients, a row a site
+    ringed.c.turn(wide, all, DEVICE)  # the coefficients, a row a site (the run below reads them on the device)
     var t_at = rows
     var values_at = t_at + len(made.tx)
     var ones_at = values_at + all * wide

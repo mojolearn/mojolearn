@@ -79,11 +79,19 @@ struct InterpArray(Copyable, Movable):
         self.lent = on_device(item.dtype)
 
     def __init__(out self, address: Int, var dims: List[Int], lent: Bool):
-        """Numbers of a function of this package's own: a list's, or (lent) a run's device words."""
+        """Numbers of a function of this package's own: another array's, or a run's words (lent: on the device)."""
         self.address = address
         self.dims = dims^
         self.given = True
         self.lent = lent
+
+    def __init__(out self, values: List[Float64], var dims: List[Int]):
+        """The numbers of a host list, which the caller names after the last read of them. (The one place where a list of this
+        package becomes an address.)"""
+        self.address = Int(values.unsafe_ptr())
+        self.dims = dims^
+        self.given = True
+        self.lent = False
 
     def count(self) -> Int:
         return ip_product(self.dims, 0, len(self.dims))
@@ -279,7 +287,7 @@ def ip_ends[DEVICE: Bool](y: InterpArray, at: Middle, mut held: List[Float64], m
     run.run[IC_TAKE](2 * at.curves(), 1, InterpArgs(0, count, 0, 0, at.n, 2, 0, 0, 0, at.after))
     held = run.values(count, 2 * at.curves())
     along = 2
-    return held.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    return InterpArray(held, ip_one(2 * at.curves())).f64()
 
 
 def ip_ranges_of(points: InterpArray, n: Int, d: Int, mut low: List[Float64], mut high: List[Float64]) raises:
@@ -341,9 +349,25 @@ struct Held[DEVICE: Bool](Movable):
         var dst = kept.alloc(fields, which, shape)
         self.run[0].take_rows(self.at, self.count, self.count + padded, 1, dst, kept.there)
 
-    def turn(mut self, rows: Int, columns: Int) raises:
-        """The numbers, `columns` a row, as one column a row (coefficients: a curve a row)."""
-        if len(self.run) == 0 or columns == 1:
+    def turn(mut self, rows: Int, columns: Int, there: Bool) raises:
+        """The numbers, `columns` a row, as one column a row (coefficients: a curve a row). `there`: they are wanted on the
+        device they were made on, and one launch turns them; else they come home for their field anyway, and one pass over
+        them there does."""
+        if columns == 1:
+            return
+        if not there or len(self.run) == 0:
+            var given = List[Float64]()
+            if len(self.run) == 0:
+                swap(given, self.words)
+            else:
+                given = self.run[0].values(self.at, self.count)
+            var made = List[Float64](length=self.count, fill=0.0)
+            for j in range(columns):  # PACK: the curves
+                for i in range(rows):
+                    made[j * rows + i] = given[i * columns + j]
+            self.run.clear()  # (`values` waited)
+            self.words = made^
+            self.at = 0
             return
         var turned = InterpRun[Self.DEVICE](2 * self.count)
         turned.load(0, self.run[0].address(self.at), self.count, Self.DEVICE)

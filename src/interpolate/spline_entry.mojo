@@ -9,7 +9,7 @@ fits: interpolate/spline_run.mojo).
 
 A SPLINE is (t, c, k): the knots, the coefficients along c's first axis (more than the knots call for are not read:
 FITPACK pads them with zeros, and the functions of its names answer them so) and the degree. No state."""
-from core.d64_words import dadd, ddiv, dexp, dfloor, dlog, dmul, dsqrt64, dsub, dv, dw
+from core.d64_words import D64, dadd, ddiv, dexp, dfloor, dlog, dmul, dsqrt64, dsub, dv, dw
 from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_F64, FN_I64,FnF64Ptr, FnIntPtr, FnResult
 from core.host_parallel import host_parallelize
@@ -272,13 +272,13 @@ def _cubics_part(p: Pieces, first: Int, end: Int, third: Bool) raises -> Bool:
         return False
     var layer = p.m * p.curves
     var curves = p.curves
-    var gaps = List[Float64](capacity=count)
+    var gaps = List[D64](capacity=count)
     for i in range(first, end):  # admission: the breakpoints
-        gaps.append(p.x[i + 1] - p.x[i])
+        gaps.append(dw(p.x[i + 1] - p.x[i]))
     if p.c.lent:
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             return lent_cubics_part(p.c.address, gaps^, first, layer, curves, third)
-    var c = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=p.c.address)
+    var c = p.c.f64()
     var tasks = max(host_predict_task_count_work(count, 30 * count * curves), 1)
     var chunk = host_predict_chunk(count, tasks)
     var found = List[Int](length=tasks, fill=0)
@@ -287,7 +287,9 @@ def _cubics_part(p: Pieces, first: Int, end: Int, third: Bool) raises -> Bool:
         for g in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's breakpoints
             for v in range(curves):
                 var at = (first + g) * curves + v
-                if not cubics_fit(c, layer, at, at + curves, dw(gaps[g]), third):
+                var on = at + curves
+                if not cubics_fit(dw(c[at]), dw(c[layer + at]), dw(c[2 * layer + at]), dw(c[3 * layer + at]), dw(c[on]),
+                                  dw(c[layer + on]), dw(c[2 * layer + on]), dw(c[3 * layer + on]), gaps[g], third):
                     found[t] = 1
                     return
 

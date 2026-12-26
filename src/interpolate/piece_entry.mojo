@@ -100,7 +100,7 @@ def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpA
         var asked = points.f64()
         if points.lent:
             home = points.numbers()
-            asked = home.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+            asked = InterpArray(home, ip_one(count)).f64()
         var out = ip_outside_at(asked, count, places[0], places[n - 1])
         if out >= 0:
             var value = asked[out]

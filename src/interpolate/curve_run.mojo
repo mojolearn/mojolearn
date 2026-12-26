@@ -390,11 +390,14 @@ def curves_through[DEVICE: Bool](x: List[Float64], values: InterpArray, k: Int, 
     var answer = CurveAnswer[DEVICE]()
     if k == 0:  # each value from its site to the next one
         answer.t = through_knots(x, k, low, high)
+        answer.made = True
+        if not values.lent:
+            answer.c = Held[DEVICE](values.numbers())
+            return answer^
         var same = InterpRun[DEVICE](m * curves)
-        same.load(0, values.address, m * curves, values.lent)
+        same.load(0, values.address, m * curves, True)
         same.finish()
         answer.c = Held[DEVICE](same^, 0, m * curves)
-        answer.made = True
         return answer^
     answer.t = circle_knots(x, k) if ring else through_knots(x, k, low, high)
     var n = len(answer.t) - k - 1

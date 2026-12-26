@@ -75,8 +75,8 @@ def rbf_with_norm[DEVICE: Bool](nodes: InterpArray, values: InterpArray, points:
                                 count: Int, d: Int, norm: Int, kind: Int, scale2: Float64,
                                 smooth: Float64) raises -> Held[DEVICE]:
     """The values (count, curves) at `points` of the sum over the n nodes of the radial function `kind` (RBF_*) at sqrt(scale2)
-    times the distance `norm` (NORM_*), which meets `values` (n, curves) with `smooth` added to the diagonal. Waits: the
-    three arrays are read."""
+    times the distance `norm` (NORM_*), which meets `values` (n, curves) with `smooth` added to the diagonal. The three
+    arrays are the caller's to name after the answer's end (`Held.write`)."""
     var facts = 0
     if norm == NORM_SEUCLIDEAN:
         facts = d
@@ -125,5 +125,4 @@ def rbf_with_norm[DEVICE: Bool](nodes: InterpArray, values: InterpArray, points:
         raise Error("LinAlgError: Matrix is singular.")
     _values(run, kind, count * ip_blocks(curves), n * (30 + IP_BLOCK),
             InterpArgs(far_at, 0, 0, 0, n, 0, 0, kind, 0, 0, curves, out_at))
-    run.finish()
     return Held[DEVICE](run^, out_at, count * curves)

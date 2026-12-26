@@ -6,8 +6,9 @@ and splprep (the first two from lane w804's make_splrep). Each checks its reques
 and hands the data to interpolate/curve_run.mojo, or, at s = 0, to make_interp_spline's own driver. No state.
 
 A CURVE'S PARAMETER, where none is given, is the length of the chords up to each point over the whole: a running sum, made
-once a call where the call runs (`_Laid.places`; lane w912: a loop on the host on every column before it). It comes
-home, for the knots are chosen among it."""
+once a call (`_Laid.places`) in the parts and the order of interpolate/piece_cells.mojo `ic_scan` on every column: on the device
+where a coordinate lies there, and it comes home, for the knots are chosen among it; else on the host, as before lane w912,
+so that a call of host arrays launches its fit alone."""
 from core.d64_words import dsqrt, dv, dw
 from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
@@ -307,10 +308,14 @@ def _curve_checked(items: List[InterpArray], where: String, mut m: Int, mut curv
         raise Error("ValueError: " + where + ": a curve needs at least two points and one coordinate")
 
 
-struct _Laid[DEVICE: Bool](Movable):
-    """The points of a curve as rows (m, D), at `at` of a run on the call's column, which owns them."""
-    var run: InterpRun[Self.DEVICE]
+struct _Laid[THERE: Bool](Movable):
+    """The points of a curve as rows (m, D), at `at` of a run that owns them: on the device where a coordinate lies there
+    (THERE), else on the host, where the caller's coordinates and the parameter's reader (the knots) are. The parameter is
+    the same cells in the same blocks either way: the same words."""
+    var run: InterpRun[Self.THERE]
     var at: Int
+    #: the lengths along the curve; behind them their blocks and the parameters
+    var along: Int
     var m: Int
     var curves: Int
 
@@ -319,28 +324,40 @@ struct _Laid[DEVICE: Bool](Movable):
         self.m = m
         self.curves = curves
         var size = m * curves
-        # the coordinates' rows, the points, the points closed; the lengths along the curve, their blocks, the parameters
-        self.run = InterpRun[Self.DEVICE](3 * size + 2 * m + (m + IP_RUN - 1) // IP_RUN)
-        for e in range(len(items)):  # driver-loop: over the coordinates' arrays, or the one
-            self.run.load(e * m, items[e].address, items[e].count(), items[e].lent)
-        self.at = axis_turned(self.run, 0, curves, m, 1)
-        if closed:
-            var places = List[Int32](capacity=m)
-            for i in range(m - 1):  # admission: the points' numbers
-                places.append(Int32(i))
-            places.append(Int32(0))
-            self.run.lay_places(places^)
-            self.run.run[IC_TAKE](size, 1, InterpArgs(self.at, 2 * size, 0, 0, m, m, 0, 0, 0, curves))
-            self.at = 2 * size
+        var lengths = 2 * m + (m + IP_RUN - 1) // IP_RUN
+        comptime if Self.THERE:  # the coordinates' rows, the points, the points closed
+            self.along = 3 * size
+            self.run = InterpRun[Self.THERE](self.along + lengths)
+            for e in range(len(items)):  # driver-loop: over the coordinates' arrays, or the one
+                self.run.load(e * m, items[e].address, items[e].count(), items[e].lent)
+            self.at = axis_turned(self.run, 0, curves, m, 1)
+            if closed:
+                var places = List[Int32](capacity=m)
+                for i in range(m - 1):  # admission: the points' numbers
+                    places.append(Int32(i))
+                places.append(Int32(0))
+                self.run.lay_places(places^)
+                self.run.run[IC_TAKE](size, 1, InterpArgs(self.at, 2 * size, 0, 0, m, m, 0, 0, 0, curves))
+                self.at = 2 * size
+        else:
+            self.along = size
+            self.run = InterpRun[Self.THERE](self.along + lengths)
+            self.at = 0
+            for e in range(curves):  # small-loop(the coordinates)
+                var from_at = items[0].f64() + e * m if len(items) == 1 else items[e].f64()
+                for i in range(m):  # admission: the points laid as rows
+                    self.run.w.host[i * curves + e] = dw(from_at[i])
+                if closed:
+                    self.run.w.host[(m - 1) * curves + e] = self.run.w.host[e]
 
     def points(self) -> InterpArray:
-        """The points where they lie, for another run on the same queue; this value is named after that run's end."""
+        """The points where they lie, for another run (on the same queue); this value is named after that run's end."""
         var dims: List[Int] = [self.m, self.curves]
-        return InterpArray(self.run.address(self.at), dims^, Self.DEVICE)
+        return InterpArray(self.run.address(self.at), dims^, Self.THERE)
 
     def places(mut self, where: String) raises -> List[Float64]:
-        """Each point's length along the chords from the first one, over the whole length. Waits."""
-        var along = 3 * self.m * self.curves
+        """Each point's length along the chords from the first one, over the whole length. On the device it waits."""
+        var along = self.along
         var blocks = along + self.m
         var part_at = blocks + (self.m + IP_RUN - 1) // IP_RUN
         self.run.run[IC_CHORD](self.m, 4 * self.curves + 20, InterpArgs(self.at, along, 0, 0, 0, 0, 0, 0, 0, 0, self.curves))
@@ -372,9 +389,7 @@ def fn_curve[DEVICE: Bool](fitpack: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
     var given = InterpArray(a, q, 1)
     var knots = InterpArray(a, q, 2)
     var k = q[IP_P]
-    var periodic = q[IP_P + 5] != 0
     var task = q[IP_P + 6]
-    var nested = q[IP_P + 1] != 0
     var s = f[0]
     if fitpack:
         if curves > 10:
@@ -395,7 +410,21 @@ def fn_curve[DEVICE: Bool](fitpack: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
     if m < k + 1:
         raise Error("ValueError: " + where + ": a spline of degree " + String(k) + " needs at least " + String(k + 1)
                     + " points, got " + String(m))
-    var laid = _Laid[DEVICE](items, m, curves, fitpack and periodic)
+    comptime if DEVICE:
+        if stays:
+            return _curve_through[DEVICE, True](fitpack, q, f, items, m, curves, s, task, weights, given, knots, where)
+    return _curve_through[DEVICE, False](fitpack, q, f, items, m, curves, s, task, weights, given, knots, where)
+
+
+def _curve_through[DEVICE: Bool, THERE: Bool](fitpack: Bool, q: FnIntPtr, f: FnF64Ptr, items: List[InterpArray], m: Int,
+                                              curves: Int, s: Float64, task: Int, weights: InterpArray, given: InterpArray,
+                                              knots: InterpArray, where: String) raises -> FnResult:
+    """`fn_curve` after its checks. THERE: a coordinate lies on the device, where the points are then laid and the
+    coefficients stay; else a call runs the fit's launches and no other."""
+    var k = q[IP_P]
+    var periodic = q[IP_P + 5] != 0
+    var nested = q[IP_P + 1] != 0
+    var laid = _Laid[THERE](items, m, curves, fitpack and periodic)
     var points = laid.points()
     var u: List[Float64]
     if given.given:
@@ -427,8 +456,8 @@ def fn_curve[DEVICE: Bool](fitpack: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
             raise Error("LinAlgError: Colocation matrix is singular.")
         var n = len(answer.t) - k - 1
         var rows: List[Int] = [curves, n]
-        answer.c.turn(n, curves)
-        made = _spline_answer(answer.t, answer.c, rows, k, extra, stays)
+        answer.c.turn(n, curves, THERE)
+        made = _spline_answer(answer.t, answer.c, rows, k, extra, THERE)
     else:
         var low = 0.0
         var high = 0.0
@@ -447,8 +476,8 @@ def fn_curve[DEVICE: Bool](fitpack: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
         fp = answer.fp
         var n = len(answer.t) - k - 1
         var rows: List[Int] = [curves, n]
-        answer.c.turn(n, curves)
-        made = _spline_answer(answer.t, answer.c, rows, k, extra, stays)
+        answer.c.turn(n, curves, THERE)
+        made = _spline_answer(answer.t, answer.c, rows, k, extra, THERE)
         if task != -1:
             _missed(made, fp, s)
     laid.keep()  # the runs above read its points where they lie
