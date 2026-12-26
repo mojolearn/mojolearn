@@ -26,7 +26,7 @@ from checks.numerics import ftz
 from x_prep.common import FP, IP, p, raw, canon, key
 from x_prep.prims import sort_cols_unit
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 
 comptime NAN_KEY = UInt32(0xFFFFFFFF)
 
@@ -113,7 +113,7 @@ def sort_cols_host_column(t: Int, f: FP, q: IP):
     """`sort_cols_host_unit(t, f, q)`'s words for column t, the column's sort split across the pool (the proof
     above). For a stage the host runs as one task (x_prep/host/stages.mojo `host_stage`)."""
     var n = p(q, 1)
-    var tasks = host_predict_task_count(n // SORT_PAR_CHUNK) if n >= SORT_PAR_MIN else 1
+    var tasks = host_predict_task_count_work(n // SORT_PAR_CHUNK, 64 * n) if n >= SORT_PAR_MIN else 1
     if tasks <= 1:
         sort_cols_host_unit(t, f, q)
         return

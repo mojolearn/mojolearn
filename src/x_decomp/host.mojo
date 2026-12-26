@@ -297,7 +297,7 @@ struct HostExec(Exec):
             def rd(t: Int) {imm a, imm b, imm c, imm m, imm k}:
                 rowdot_task(t, a, b, c, m, k)
 
-            xd_parallel(rd, rowdot_task_count(m))
+            xd_parallel(rd, rowdot_task_count(m), 2 * m * k)
         elif gemm_swapped(m, n):
             # a narrow C (a matrix-vector product): C^T = op(B)^T op(A)^T fills
             # the vector lanes; each output's chain is the same (fma(x, y, acc)
@@ -309,7 +309,7 @@ struct HostExec(Exec):
                 for j in range(n):
                     c.unsafe_store(i * n + j, pct.unsafe_load(j * m + i))
 
-            xd_parallel(tr, m)
+            xd_parallel(tr, m, m * n)
             _ = ct^
         else:
             HostExec._gemm_simd(a, b, c, m, k, n, ta, tb)
@@ -328,12 +328,12 @@ struct HostExec(Exec):
         def task(t: Int) {imm a, imm b, imm c, imm pp, imm m, imm k, imm n, imm ta, imm tb}:
             gemm_task(t, a, b, c, pp, m, k, n, ta, tb)
 
-        xd_parallel(task, gemm_task_count(m, k, n))
+        xd_parallel(task, gemm_task_count(m, k, n), 2 * m * k * n)
         if nb > 1:
             def fold(i: Int) {imm c, imm pp, imm m, imm n, imm nb}:
                 gemm_fold_rows(i, c, pp, m, n, nb)
 
-            xd_parallel(fold, m)
+            xd_parallel(fold, m, m * n * nb)
         _ = part^
 
     @staticmethod
@@ -357,7 +357,7 @@ struct HostExec(Exec):
             def sl(b: Int) {imm pw, imm ps, imm m, imm n, imm ns}:
                 qr_slice(pw, ps, m, n, ns, b)
 
-            xd_parallel(sl, ns)
+            xd_parallel(sl, ns, 2 * m * n * n)
             fast_qr_finish(ps, pr, ns, n)
             _ = scratch^
         _ = work^
@@ -370,7 +370,7 @@ struct HostExec(Exec):
                 var v = centered_gram_cell(x, means, n, d, i, j)
                 output.unsafe_store(i * d + j, v)
                 output.unsafe_store(j * d + i, v)
-        xd_parallel(row, d)
+        xd_parallel(row, d, n * d * d)
 
     @staticmethod
     def classical_contrast(y: F32Ptr, gx: F32Ptr, gp: F32Ptr, count: Int, fun: Int, alpha: Float32) raises:
@@ -379,7 +379,7 @@ struct HostExec(Exec):
                 var pair = contrast_pair(y.unsafe_load(i), fun, alpha)
                 gx.unsafe_store(i, pair[0])
                 gp.unsafe_store(i, pair[1])
-        xd_parallel(chunk, (count + EW_CHUNK - 1) // EW_CHUNK)
+        xd_parallel(chunk, (count + EW_CHUNK - 1) // EW_CHUNK, 32 * count)
 
     @staticmethod
     def ew(
@@ -390,7 +390,7 @@ struct HostExec(Exec):
         def chunk(t: Int) {imm op, imm a, imm b, imm bm, imm c, imm cm, imm dst, imm count, imm d, imm s}:
             ew_range(op, a, b, bm, c, cm, dst, t * EW_CHUNK, min(count, (t + 1) * EW_CHUNK), d, s)
 
-        xd_parallel(chunk, (count + EW_CHUNK - 1) // EW_CHUNK)
+        xd_parallel(chunk, (count + EW_CHUNK - 1) // EW_CHUNK, 16 * count)
 
     @staticmethod
     def colsum(a: F32Ptr, dst: F32Ptr, n: Int, d: Int) raises:
@@ -405,7 +405,7 @@ struct HostExec(Exec):
         def blk(bl: Int) {imm a, imm pp, imm n, imm d}:
             colsum_rows(a, pp.unsafe_offset(bl * d), d, bl * FOLD_BLOCK, min(n, (bl + 1) * FOLD_BLOCK))
 
-        xd_parallel(blk, nb)
+        xd_parallel(blk, nb, n * d)
         for j in range(d):
             dst.unsafe_store(j, fold_cell(pp, j, nb, d))
         _ = part^
@@ -418,7 +418,7 @@ struct HostExec(Exec):
             def rows(t: Int) {imm a, imm dst, imm n, imm d}:
                 rowsum_rows(a, dst, d, t * ROW_CHUNK, min(n, (t + 1) * ROW_CHUNK))
 
-            xd_parallel(rows, (n + ROW_CHUNK - 1) // ROW_CHUNK)
+            xd_parallel(rows, (n + ROW_CHUNK - 1) // ROW_CHUNK, n * d)
             return
         var part = List[Float32](length=nb * n, fill=Float32(0))
         var pp = F32Ptr(unsafe_from_address=Int(part.unsafe_ptr()))
@@ -428,7 +428,7 @@ struct HostExec(Exec):
                 pp.unsafe_store(bl * n + i, rowsum_part_cell(a, i, d, bl * FOLD_BLOCK, min(d, (bl + 1) * FOLD_BLOCK)))
             dst.unsafe_store(i, fold_cell(pp, i, nb, n))
 
-        xd_parallel(rowp, n)
+        xd_parallel(rowp, n, n * d)
         _ = part^
 
     @staticmethod
@@ -449,7 +449,7 @@ struct HostExec(Exec):
             def sq(t: Int) {imm a, imm pbt, imm dst, imm na, imm nb, imm d}:
                 sqdist_task(t, a, pbt, dst, na, nb, d)
 
-            xd_parallel(sq, sqdist_task_count(na))
+            xd_parallel(sq, sqdist_task_count(na), 2 * na * nb * d)
             _ = bt^
             return
 
@@ -471,7 +471,7 @@ struct HostExec(Exec):
             for i in range(t * EW_CHUNK, min(count, (t + 1) * EW_CHUNK)):
                 dst.unsafe_store(i, rand_cell(i, seed, stream, kind))
 
-        xd_parallel(chunk, (count + EW_CHUNK - 1) // EW_CHUNK)
+        xd_parallel(chunk, (count + EW_CHUNK - 1) // EW_CHUNK, 32 * count)
 
     @staticmethod
     def lu(a: F32Ptr, piv: I32Ptr, info: F32Ptr, n: Int) raises:
@@ -507,7 +507,7 @@ struct HostExec(Exec):
             def elim(t: Int) {imm a, imm n, imm k, imm d, imm rows}:
                 lu_rows(a, n, k, d, k + 1 + t * LU_ROWS, k + 1 + min(rows, (t + 1) * LU_ROWS))
 
-            xd_parallel(elim, (rows + LU_ROWS - 1) // LU_ROWS)
+            xd_parallel(elim, (rows + LU_ROWS - 1) // LU_ROWS, rows * (n - k))
         lu_finish_host(a, n * n)
 
     @staticmethod
@@ -521,7 +521,7 @@ struct HostExec(Exec):
         def row(t: Int) {imm dmat, imm dist, imm idx, imm m, imm k, imm exclude_self}:
             knn_select_row(dmat, dist, idx, t, m, k, exclude_self)
 
-        xd_parallel(row, n)
+        xd_parallel(row, n, 8 * n * m)
 
     @staticmethod
     def lu_solve(lu: F32Ptr, piv: I32Ptr, b: F32Ptr, n: Int, nrhs: Int, trans: Int = 0) raises:
@@ -576,7 +576,7 @@ struct HostExec(Exec):
             for c in range(nc):
                 lle_apply_cell(wb, idx, emb, dst, i, c, nn, nc)
 
-        xd_parallel(row, nq)
+        xd_parallel(row, nq, 2 * nq * nc * nn)
 
     @staticmethod
     def lle_local(
@@ -752,7 +752,7 @@ struct HostExec(Exec):
             def row(i: Int) {imm pw, imm pr, imm a, imm l}:
                 trsm_row(pw, pr, a, i, l)
 
-            xd_parallel(row, m)
+            xd_parallel(row, m, m * l * l)
             _ = r^
             _ = w^
 
@@ -799,7 +799,7 @@ struct HostExec(Exec):
         def row(i: Int) {imm g, imm q, imm w, imm h, imm its, imm k, imm alpha, imm max_iter, imm tol, imm positive}:
             its.unsafe_store(i, lasso_row(g, q, w, h, i, k, alpha, max_iter, tol, positive))
 
-        xd_parallel(row, n)
+        xd_parallel(row, n, 16 * n * k * (k + 1))
 
     @staticmethod
     def lu_aux(
@@ -824,7 +824,7 @@ struct HostExec(Exec):
         def row(i: Int) {imm g, imm q, imm w, imm s, imm na, imm k, imm m, imm nnz}:
             na.unsafe_store(i, lars_row(g, q, w, s, i, k, m, nnz))
 
-        xd_parallel(row, n)
+        xd_parallel(row, n, n * nnz * (2 * m + k * k))
         _ = sl^
 
     @staticmethod
@@ -832,7 +832,7 @@ struct HostExec(Exec):
         def row(i: Int) {imm g, imm q, imm w, imm s, imm na, imm k, imm nnz}:
             na.unsafe_store(i, omp_row(g, q, w, s, i, k, nnz))
 
-        xd_parallel(row, n)
+        xd_parallel(row, n, n * nnz * (2 * k + nnz * nnz))
 
     @staticmethod
     def rand_gamma(dst: F32Ptr, count: Int, seed: UInt32, stream: UInt32, shape: Float32) raises:
@@ -840,7 +840,7 @@ struct HostExec(Exec):
             for i in range(t * EW_CHUNK, min(count, (t + 1) * EW_CHUNK)):
                 dst.unsafe_store(i, gamma_cell(i, seed, stream, shape))
 
-        xd_parallel(chunk, (count + EW_CHUNK - 1) // EW_CHUNK)
+        xd_parallel(chunk, (count + EW_CHUNK - 1) // EW_CHUNK, 128 * count)
 
     @staticmethod
     def lda_rows(
@@ -855,7 +855,7 @@ struct HostExec(Exec):
         def row(i: Int) {imm x, imm ew, imm pt, imm d, imm e, imm its, imm k, imm v, imm prior, imm max_iter, imm tol}:
             its.unsafe_store(i, lda_doc_row_host(x, ew, pt, d, e, i, k, v, prior, max_iter, tol))
 
-        xd_parallel(row, n)
+        xd_parallel(row, n, 32 * n * k * (v + 32))
         _ = ewt^
 
     @staticmethod
@@ -896,7 +896,7 @@ struct HostExec(Exec):
             _ = heap^
             _ = pos^
 
-        xd_parallel(row, n)
+        xd_parallel(row, n, 32 * n * n)
         _ = cnt^
         _ = rp^
         _ = adj^
@@ -911,7 +911,7 @@ struct HostExec(Exec):
         def row(i: Int) {imm x, imm y, imm nbr, imm wt, imm flags, imm ps, imm d, imm k, imm reg}:
             flags.unsafe_store(i, barycenter_row(x, y, nbr, wt, ps, i, d, k, reg))
 
-        xd_parallel(row, n)
+        xd_parallel(row, n, 2 * n * k * k * (d + k))
         _ = s^
 
     @staticmethod
@@ -921,7 +921,7 @@ struct HostExec(Exec):
         def row(u: Int) {imm c, imm y, imm yty, imm x, imm flags, imm ps, imm m, imm f, imm reg}:
             flags.unsafe_store(u, als_row(c, y, yty, x, ps, u, m, f, reg))
 
-        xd_parallel(row, n)
+        xd_parallel(row, n, 2 * n * f * f * (m + f))
         _ = s^
 
     @staticmethod
@@ -929,7 +929,7 @@ struct HostExec(Exec):
         def one(t: Int) {imm a, imm dst, imm n, imm d, imm by_col}:
             dst.unsafe_store(t, absmax_sign_cell(a, t, n, d, by_col))
 
-        xd_parallel(one, d if by_col else n)
+        xd_parallel(one, d if by_col else n, 2 * n * d)
 
     @staticmethod
     def geqrf(a: F32Ptr, tau: F32Ptr, m: Int, n: Int) raises:

@@ -40,7 +40,7 @@ lane check CPU == GPU on x-prep-mutual-info and x-prep-mi-discrete.
 """
 from std.builtin.sort import sort
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from x_prep.common import FP, IP, p, ld, st, key
 from x_prep.prims import add, sub
 from core.special_scalar import special_digamma_pos  # lane w530-t1a: the one float32 digamma (digammaf deleted)
@@ -148,8 +148,8 @@ def _insert(mut bp: Array[Float32, MAX_K], mut bs: Array[Float32, MAX_K], kk: In
         bs[m] = dsec
 
 
-def _run_split[F: def(Int) -> None](ref body: F, items: Int):
-    var tasks = host_predict_task_count(items)
+def _run_split[F: def(Int) -> None](ref body: F, items: Int, each: Int):
+    var tasks = host_predict_task_count_work(items, items * each)  # `each`: an item's scalar operations
     if tasks <= 1:
         for i in range(items):
             body(i)
@@ -263,7 +263,7 @@ def _cd_column(f: FP, n: Int, zb: Int, zs: Int, sb: Int, lb: Int, ls: Int, cb: I
            sub(sub(special_digamma_pos(Float32(kl)), special_digamma_pos(Float32(cnt))),
                special_digamma_pos(Float32(mall))))
 
-    _run_split(point, n)
+    _run_split(point, n, 16 * k * (k + 4) + 128)  # the walk over the k taken, each an insertion, and two bisections
     return True
 
 
@@ -278,7 +278,7 @@ def mi_cd_host_stage(total: Int, f: FP, q: IP):
         if not _cd_column(f, n, p(q, 0) + c, d, sb, p(q, 3), 1, p(q, 4), p(q, 5), p(q, 6) + c, d):
             def unit(i: Int) {imm f, imm q, imm d, imm c}:
                 mi_cd_unit(i * d + c, f, q)
-            _run_split(unit, n)
+            _run_split(unit, n, 32 * n)  # every other point read
 
 
 def mi_dc_host_stage(total: Int, f: FP, q: IP):
@@ -292,7 +292,7 @@ def mi_dc_host_stage(total: Int, f: FP, q: IP):
                           p(q, 7) + c, d):
             def unit(i: Int) {imm f, imm q, imm d, imm c}:
                 mi_dc_unit(i * d + c, f, q)
-            _run_split(unit, n)
+            _run_split(unit, n, 32 * n)  # every other point read
 
 
 # ---------------------------------------------------------------- Kraskov (mi_cc)
@@ -366,7 +366,7 @@ def _cc_column(f: FP, q: IP, c: Int, ys: _Sorted, ysx: List[Float32], yss: List[
         var ny = _count_within(ys, 0, n, yi, syi, rp, rs)
         st(f, term + i * d + c, add(special_digamma_pos(Float32(nx)), special_digamma_pos(Float32(ny))))
 
-    _run_split(point, n)
+    _run_split(point, n, 16 * k * (k + 4) + 128)
     return True
 
 
@@ -396,4 +396,4 @@ def mi_cc_host_stage(total: Int, f: FP, q: IP):
         if not yfinite or not _cc_column(f, q, c, ys, ysx, yss):
             def unit(i: Int) {imm f, imm q, imm d, imm c}:
                 mi_cc_unit(i * d + c, f, q)
-            _run_split(unit, n)
+            _run_split(unit, n, 32 * n)  # every other point read

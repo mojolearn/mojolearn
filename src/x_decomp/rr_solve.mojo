@@ -11,7 +11,7 @@ from x_decomp.linalg_public import eigh_ascending
 from x_decomp.pca_oracle import host_sign_flip
 from checks.numerics import ftz
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_scale import host_es_scale, host_es_unscale
 from x_decomp.rr import RR_EIGH_SWEEPS, host_eigh_rr, rr_converged, rr_fro_kept, rr_off_fold
@@ -66,11 +66,11 @@ def host_eigh_rr_sorted(mut m: List[Float32], n: Int, mut w: List[Float32], mut 
     return rr[1]
 
 
-def _rb_par[FuncType: def(Int) -> None](ref func: FuncType, n: Int):
+def _rb_par[FuncType: def(Int) -> None](ref func: FuncType, n: Int, work: Int):
     """Tasks 0 .. n - 1 in contiguous groups on the host pool (x_decomp/host.mojo
     `xd_parallel`'s split). Every task writes only its own cells, so the
-    words are the serial loop's."""
-    var groups = host_predict_task_count(n)
+    words are the serial loop's; `work` is their scalar operations together."""
+    var groups = host_predict_task_count_work(n, work)
     var chunk = host_predict_chunk(n, groups)
 
     def group(g: Int) {imm func, imm n, imm chunk}:
@@ -173,7 +173,7 @@ def host_eigh_rb_sorted(mut a_in: List[Float32], n: Int, mut w: List[Float32], m
                         rb_row_dot(pa + row * nn, pwv + gj * RB_W * RB_W, rb_lo(m, rd, gj), rb_hi(m, rd, gj), c - gj * RB_W),
                     )
 
-            _rb_par(right_row, nn)
+            _rb_par(right_row, nn, 2 * nn * nn * RB_W)
 
             def left_row(u: Int) {imm pa, imm pt, imm pwv, imm pwl, imm nn, imm m, imm rd}:
                 var gi = u // RB_W
@@ -193,7 +193,7 @@ def host_eigh_rb_sorted(mut a_in: List[Float32], n: Int, mut w: List[Float32], m
                             d = pwl.unsafe_load(gi * RB_W + lr)
                         pa.unsafe_store(ra * nn + ca, d)
 
-            _rb_par(left_row, nn)
+            _rb_par(left_row, nn, 2 * nn * nn * RB_W)
 
             def v_row(k: Int) {imm vsrc, imm vdst, imm pwv, imm nn, imm m, imm rd}:
                 for c in range(nn):
@@ -203,7 +203,7 @@ def host_eigh_rb_sorted(mut a_in: List[Float32], n: Int, mut w: List[Float32], m
                     var hi = rb_hi(m, rd, g)
                     vdst.unsafe_store(k * nn + rb_idx(lo, hi, lc), rb_row_dot(vsrc + k * nn, pwv + g * RB_W * RB_W, lo, hi, lc))
 
-            _rb_par(v_row, nn)
+            _rb_par(v_row, nn, 2 * nn * nn * RB_W)
             cur = 1 - cur
     if converged and not rr_fro_kept(fro_in, fro_now):
         converged = False

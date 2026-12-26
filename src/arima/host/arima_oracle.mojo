@@ -137,7 +137,7 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize, host_in_region
-from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
 from arima.impl.css_body import ARIMA_METHOD_CSS, ARIMA_METHOD_CSS_ML, ARIMA_METHOD_MLE, css_body, css_refuse_short
 from arima.impl.kalman_init_body import init_kalman_matrices_body, kalman_init_state_body
 from arima.impl.linalg.batched.matrix import LYAP_R2_MAX
@@ -297,22 +297,12 @@ def _zeros(n: Int) -> List[Float32]:
     return List[Float32](length=n, fill=Float32(0.0))
 
 
-#: The least per-task work (series x observations x state cells) before the
-#: Kalman passes split their series across threads (lane sequence-cpu).
-comptime AH_HOST_GRAIN = 1 << 15
-
-
 def _series_tasks(batch_size: Int, work_per_series: Int) -> Int:
     """How many contiguous series ranges a per-series host loop splits into:
-    `core/host_predict_threads.mojo`'s ceiling (MOJOLEARN_CPU_THREADS, else
-    one per physical core), at most one per series, and few enough that a
-    task keeps AH_HOST_GRAIN of work. It decides WHICH THREAD runs a series,
+    the one grain rule (`core/host_predict_threads.mojo`) over the series'
+    observations x state cells. It decides WHICH THREAD runs a series,
     never what the series computes."""
-    var t = host_predict_task_count(batch_size)
-    var by_work = (batch_size * max(work_per_series, 1)) // AH_HOST_GRAIN
-    if by_work < t:
-        t = by_work
-    return max(t, 1)
+    return host_predict_task_count_work(batch_size, batch_size * max(work_per_series, 1))
 
 
 @always_inline

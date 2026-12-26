@@ -77,7 +77,7 @@ def rbm_phase_host(p: List[Int], floats: Int) raises -> Int:
             for i in range(t * EW_CHUNK, min(count, (t + 1) * EW_CHUNK)):  # native data loop (this task's cells)
                 rbm_visible_cell(a, b, c, i, d, seed, stream)
 
-        xd_parallel(visible, (count + EW_CHUNK - 1) // EW_CHUNK)
+        xd_parallel(visible, (count + EW_CHUNK - 1) // EW_CHUNK, 32 * count)
         return count
     if phase == RBM_PHASE_SAMPLE:
         var cells = batch * d
@@ -88,7 +88,7 @@ def rbm_phase_host(p: List[Int], floats: Int) raises -> Int:
             for i in range(t * EW_CHUNK, min(count, (t + 1) * EW_CHUNK)):  # native data loop (this task's words)
                 rbm_sample_word(a, b, answer, i, cells, d, seed, stream)
 
-        xd_parallel(sample, (count + EW_CHUNK - 1) // EW_CHUNK)
+        xd_parallel(sample, (count + EW_CHUNK - 1) // EW_CHUNK, 32 * count)
         return cells
     if phase == RBM_PHASE_LOGISTIC:
         var count = rows * k
@@ -97,7 +97,7 @@ def rbm_phase_host(p: List[Int], floats: Int) raises -> Int:
             for i in range(t * EW_CHUNK, min(count, (t + 1) * EW_CHUNK)):  # native data loop (this task's cells)
                 rbm_logistic_cell(a, b, c, i, k)
 
-        xd_parallel(logistic, (count + EW_CHUNK - 1) // EW_CHUNK)
+        xd_parallel(logistic, (count + EW_CHUNK - 1) // EW_CHUNK, 32 * count)
         return count
     if phase == RBM_PHASE_SCORE:
 
@@ -105,7 +105,7 @@ def rbm_phase_host(p: List[Int], floats: Int) raises -> Int:
             for i in range(t * EW_CHUNK, min(rows, (t + 1) * EW_CHUNK)):  # native data loop (this task's rows)
                 rbm_score_cell(a, b, c, i, d)
 
-        xd_parallel(score, (rows + EW_CHUNK - 1) // EW_CHUNK)
+        xd_parallel(score, (rows + EW_CHUNK - 1) // EW_CHUNK, 32 * rows)
         return rows
     var e = xd_f32(p[4])
     if phase == RBM_PHASE_TURN:
@@ -115,7 +115,7 @@ def rbm_phase_host(p: List[Int], floats: Int) raises -> Int:
             for i in range(t * EW_CHUNK, min(count, (t + 1) * EW_CHUNK)):  # native data loop (this task's cells)
                 rbm_turn_cell(a, b, c, e, i, d)
 
-        xd_parallel(turn, (count + EW_CHUNK - 1) // EW_CHUNK)
+        xd_parallel(turn, (count + EW_CHUNK - 1) // EW_CHUNK, 32 * count)
         return count
     if phase == RBM_PHASE_RISE:
         var count = rows * k
@@ -124,7 +124,7 @@ def rbm_phase_host(p: List[Int], floats: Int) raises -> Int:
             for i in range(t * EW_CHUNK, min(count, (t + 1) * EW_CHUNK)):  # native data loop (this task's cells)
                 rbm_rise_cell(a, b, c, e, i, k)
 
-        xd_parallel(rise, (count + EW_CHUNK - 1) // EW_CHUNK)
+        xd_parallel(rise, (count + EW_CHUNK - 1) // EW_CHUNK, 32 * count)
         return count
     if phase == RBM_PHASE_HIDDEN:
         var count = batch * k
@@ -133,7 +133,7 @@ def rbm_phase_host(p: List[Int], floats: Int) raises -> Int:
             for i in range(t * EW_CHUNK, min(count, (t + 1) * EW_CHUNK)):  # native data loop (this task's cells)
                 rbm_hidden_cell(a, b, c, e, i, k, seed, stream)
 
-        xd_parallel(hidden, (count + EW_CHUNK - 1) // EW_CHUNK)
+        xd_parallel(hidden, (count + EW_CHUNK - 1) // EW_CHUNK, 32 * count)
         return count
     if phase == RBM_PHASE_WEIGHTS:
         var count = k * d
@@ -142,6 +142,6 @@ def rbm_phase_host(p: List[Int], floats: Int) raises -> Int:
             for i in range(t * EW_CHUNK, min(count, (t + 1) * EW_CHUNK)):  # native data loop (this task's cells)
                 rbm_weight_cell(a, b, c, e, i, rate)
 
-        xd_parallel(weights, (count + EW_CHUNK - 1) // EW_CHUNK)
+        xd_parallel(weights, (count + EW_CHUNK - 1) // EW_CHUNK, 32 * count)
         return count
     raise Error("x_decomp: unknown BernoulliRBM phase " + String(phase))
