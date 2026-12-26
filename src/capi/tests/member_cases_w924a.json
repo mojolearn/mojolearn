@@ -59,6 +59,17 @@
       "expect": [{"of": "array", "same_as": "$x1.x"}, {"of": "array", "dtype": "F32", "shape": [3]}]},
      {"method": "function_value", "values": [{"key": "h", "from": "$y.outputs", "kind": "int"}],
       "expect": [{"of": "array", "same_as": "$y1.y"}, {"of": "array", "dtype": "F32", "shape": [3]}]}
+   ]},
+  {"name": "w924a_single_linkage_tree_record_names_the_host",
+   "fixture": "cluster.linkage_tree with single linkage of the rows 0, 1, 5: rows 0 and 1 merge, then the third. The merges are put in order on the CPU on every library, so the record says cpu on both; a GPU library's says why, in the words of core/host_ran.mojo, as cut_tree's does.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [0.0, 1.0, 5.0]}]},
+     {"method": "function", "as": "$t", "values": [{"key": "function", "kind": "str", "text": "cluster.linkage_tree"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"linkage\": \"single\"}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"method": "function_report",
+      "expect": [{"of": "report", "contains": "\"ran\": \"cpu\""},
+                 {"of": "report", "contains": "ran on the CPU for this GPU request", "column": "gpu"}]}
    ]}
  ]
 }
