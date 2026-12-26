@@ -659,7 +659,8 @@ def _bin_pack_feature(j: Int, at: Int):
 #
 # a  1 X (f32 n x d), 2 binning (f64 w x d)
 # ints 0 n, 1 d, 2 w, 3 metric code, 4 X's rank (rank_pack), 5 metric_special is 'empirical' (the union's spelling
-#    form: nonzero), 6 metric_missing is 'empirical', 7 X's dtype word (lane w911: its device bit); floats 0 metric_special, 1 metric_missing (their numbers)
+#    form: nonzero), 6 metric_missing is 'empirical', 7 X's dtype word (lane w911: its device bit);
+#    floats 0 metric_special, 1 metric_missing (their numbers)
 # RESULT (minted): the float32 metric (metric 'woe' / 'event_rate') or the int32 rows ('indices') in X's shape: (n,)
 #    for a 1-D X, (n, d) for a 2-D one (the door's `shape`), one field named "transformed" / "indices"
 
