@@ -144,8 +144,9 @@ UNPACK): [t] infrequent grouping 0 / 1, [t + 1] max_categories (-1 None),
 its value, [t + 4] c given category lists (-1 'auto'), [t + 5] e given drop
 entries; then c lists `[k, k float32 values]` (the user's values as the
 door's `encode_given_words` reads them, checked at FIT in the door's order),
-then e entries `[a Python float NaN 0 / 1, float32 value, m, the m
-codepoints of str(value)]`. The public encoder adapter's words (lane
+or `[-(k + 1), k entries]` for a list with a text in it (lane w938), then
+the e drop entries; an entry is `[how it was written, value, m, the m
+codepoints of str(value)]` (x_prep/encode_given.mojo). The public encoder adapter's words (lane
 pyout-w5-L6, default off): PREP_ENC_WORDS_GIVEN (a transform's current
 handle words and fitted lists, in the caller's arena), PREP_ENC_CODES_GIVEN
 (the C08 fit's codes), PREP_EXPORT_REFUSED (a refused fit's categories),
@@ -250,6 +251,8 @@ OrdinalEncoder (the encode door's category record, bindings/prep_encode_cats_run
   4 / 5 empty (`PREP_BLOCK_ANCHOR`, `PREP_BLOCK_ANCHOR_KIND`)
   6 `PREP_BLOCK_GROUPS` float32 `_grouping`: per column `[k, k grouped codes]` (k 0: None); 1 x 0: `_grouping` None
   7 `PREP_BLOCK_INFREQUENT` float32 `_infrequent`: per column `[k, k category indices]`; 1 x 0 with no grouping
+  last, only for a state fitted on a table with a column of texts: `PREP_BLOCK_TEXTS` uint8 (x_prep/encode_texts.mojo
+  `enc_texts_words`); such a column's category words are 0 .. k-1, the places of its texts
 OneHotEncoder: OrdinalEncoder's blocks 1-3, then
   4 `PREP_BLOCK_ANCHOR` float32 features (`_drop_after`: the dropped code after the grouping, -1 none)
   5 empty, 6 / 7 as OrdinalEncoder's
@@ -386,6 +389,7 @@ from core.member_abi import (
     MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT,  # lane w520-s5: MaxAbsScaler.partial_fit
 )
 from core.member_abi import MEMBER_IGNORES_Y  # lane w35-core: the y-free kinds say so (CAPABILITIES)
+from core.member_abi import MEMBER_U8  # lane w938: PREP_BLOCK_TEXTS
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # HighlyVariableGenes with no gene kept: an (n, 0) output
 from core.member_families import MEMBER_FAMILY_PREP
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1241,7 +1245,7 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
 # V7 (hand-numbers, 2026-12-08): PrepMemberSlot gained `derived`, `mlb_codes`, `mlb_counts`, which moved neither.
 # V9 (lane w35-core): PrepMemberSlot gained `target_i64` (TargetEncoder's int64 classes).
 # V11 (lane w938): PrepMemberSlot gained `texts`, `texts_words` (the encoders' columns of texts).
-comptime _STORE = MemberStore[PrepMemberSlot, "MojolearnPrepMemberStoreV11", 11,"Prep", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[PrepMemberSlot, "MojolearnPrepMemberStoreV11", 11, "Prep", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[PrepMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -7739,6 +7743,11 @@ def _list_view(slot: _Slot, item: Int) raises -> MemberMatrix:
     var kind = slot[].kind()
     var j = item // 2
     var d = Int(slot[].scalars[0]) if len(slot[].scalars) > 0 else 0
+    if item >= 0 and j < len(slot[].texts) and slot[].texts[j].text:
+        # lane w938: a column of texts answers texts, each with its NUL (`enc_texts_shown`)
+        if item % 2 == 1:
+            return MemberMatrix(Int(slot[].texts[j].rare.unsafe_ptr()), 1, len(slot[].texts[j].rare), MEMBER_LABELS_TEXT)
+        return MemberMatrix(Int(slot[].texts[j].shown.unsafe_ptr()), 1, len(slot[].texts[j].shown), MEMBER_LABELS_TEXT)
     if _encoder(kind) and item >= 0 and item % 2 == 1 and j < d and j < len(slot[].inf_values):
         # lane w520-s5a: item 2 j + 1 of an encoder is infrequent_categories_[j] (`_inf_values_build`; 0 words: None)
         var held = len(slot[].inf_values[j])
@@ -7778,11 +7787,18 @@ def _export(slot: _Slot, call: _Call) raises:
                             or block == PREP_BLOCK_INFREQUENT))
         if not refused:
             raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+    # lane w938: a state with columns of texts has one block more, the last of its walk
+    var walk = count + (1 if len(slot[].texts_words) > 0 else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block >= count:
+        if block < 0 or block >= walk:
             raise Error("member ABI: a " + _name(slot) + " member has no fitted block index " + String(block))
-        block = MEMBER_BLOCK_SCALARS if block == 0 else PREP_BLOCK_CENTER + block - 1
-    if block == MEMBER_BLOCK_SCALARS:
+        if block == count:
+            block = PREP_BLOCK_TEXTS
+        else:
+            block = MEMBER_BLOCK_SCALARS if block == 0 else PREP_BLOCK_CENTER + block - 1
+    if block == PREP_BLOCK_TEXTS and len(slot[].texts_words) > 0:
+        call[].dst = MemberMatrix(Int(slot[].texts_words.unsafe_ptr()), 1, len(slot[].texts_words), MEMBER_U8)
+    elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block >= PREP_BLOCK_CENTER and block < PREP_BLOCK_CENTER + count - 1:
         call[].dst = _block_view(slot, block)
@@ -7805,7 +7821,7 @@ def _export(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = count
+    call[].out_cols = walk
 
 
 def _import(slot: _Slot, call: _Call) raises:
@@ -7865,6 +7881,16 @@ def _import(slot: _Slot, call: _Call) raises:
             slot[].drop_idx = words^
         else:
             slot[].anchor_kind = words^
+    elif block == PREP_BLOCK_TEXTS and _encoder(kind):
+        # lane w938: the columns of texts, read once the state is whole (below)
+        var size = call[].x.rows * call[].x.cols
+        if size > 0 and not call[].x.dense_host(MEMBER_U8):
+            raise Error("TypeError: a " + estimator + " member reads its columns of texts as a dense host uint8 view")
+        var words = List[UInt8](unsafe_uninit_length=max(size, 0))
+        if size > 0:
+            unsafe_memcpy(dest=words.unsafe_ptr(),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=size)
+        slot[].texts_words = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -7966,6 +7992,15 @@ def _import(slot: _Slot, call: _Call) raises:
                 slot[].infrequent = infrequent^
         else:
             complete = complete and len(slot[].inf_words) == 0
+        slot[].texts = List[TextColumn]()
+        if complete and len(slot[].texts_words) > 0:
+            # lane w938: the columns of texts; such a column's category words are the places of its texts, 0 .. k-1
+            var texts = List[TextColumn]()
+            complete = enc_texts_parse(slot[].texts_words, slot[].scale, slot[].extra, texts)
+            for j in range(len(texts) if complete else 0):  # driver-loop: over the fitted columns (feature metadata)
+                for i in range(texts[j].labels.count()):  # driver-loop: over one column's categories
+                    complete = complete and slot[].center[j * kmax + i] == Float32(i)
+            slot[].texts = texts^
         if complete:
             _inf_values_build(slot)  # lane w520-s5a: infrequent_categories_ of the imported grouping (or none)
         if kind == PREP_KIND_ONEHOT and complete:
