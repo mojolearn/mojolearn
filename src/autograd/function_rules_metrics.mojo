@@ -28,7 +28,7 @@ A DISTANCE D of rows x and y, T = x - y, with K the gradient of D^2 / 2 where D 
   euclidean, sqeuclidean, seuclidean, mahalanobis   dx = sum K T, times w, 1 / V or (VI + VI') / 2; K = G / D or 2 G
   nan_euclidean                                     the same over the coordinates both rows have, times d over their number
   cosine, correlation (rows less their means)       dx = -(sum G y^ - x^ sum G s) / |x|, s = 1 - D, ^ a unit row
-  cityblock, chebyshev                              G sign(T), chebyshev at its one greatest |T|
+  cityblock, chebyshev                              G sign(T); chebyshev at its greatest |T|, shared evenly by a tie
   minkowski                                         G sign(T) (|T| / D)^(p - 1)
   canberra, braycurtis                              G (sign(T) - c sign(x)) / (|x| + |y|); G (sign(T) - D sign(x + y)) /
                                                     sum |x + y|
@@ -38,31 +38,44 @@ A DISTANCE D of rows x and y, T = x - y, with K the gradient of D^2 / 2 where D 
 A table over every pair (cdist, pairwise_distances, distance_matrix, the kernels) of the first two lines is two matrix
 products, the rows taken from the columns' mean so that rows far from the origin lose no digit; of the others it holds one
 number a pair and a coordinate. Rows with THEMSELVES (Y not given, or the same tensor, and pdist): G + G' off the diagonal,
-which is constant. pdist and squareform are transposed by squareform itself.
+which is constant. pdist and squareform are transposed by squareform itself. pairwise_distances_argmin_min is rows with
+rows: each row and the one its index names, whose gradient is summed at that index.
 A KERNEL is a function of the inner product (linear, polynomial by the kernel of one degree less, sigmoid), of the cosine,
 or of a distance above (rbf, laplacian, chi2).
 In the parameters: w of the euclidean kind, cityblock, minkowski, canberra and braycurtis; V; VI.
 
 AT A CORNER THAT IS SERVED the answer is halfway between the two sides, as linalg.norm's of order 1 and the session's own
 abs: e = 0 in a sum of |e| and of pinball terms, T = 0 in cityblock, canberra, braycurtis and laplacian_kernel; hinge_loss
-at a margin of 1. chi2 at two zero coordinates: 1, the side its domain (no negative value) leaves.
+at a margin of 1; one coordinate of 0 in canberra. chi2 at two zero coordinates: 1, the side its domain (no negative value)
+leaves. Coordinates that tie in chebyshev share its gradient evenly, as torch.amax and jax.numpy.max share theirs; of rows
+equally near, pairwise_distances_argmin_min's gradient goes to the one its index names, as torch.min(dim)'s.
 REFUSED BEFORE A GRADIENT IS WRITTEN (function_rule_kit.mojo, THE GUARD): an answer that is not finite; a root at 0 (two
-equal points, a perfect fit); a constant y_true in a score; two samples that tie for the median or the greatest error; two
-coordinates that tie in chebyshev; a zero coordinate under p < 1; two zero coordinates in canberra (it jumps there); an entry
+equal points, a perfect fit); a constant y_true in a score; two samples that tie for the median, the greatest error or a pinball
+score's quantile; a coordinate equal in both points under p < 1; two zero coordinates in canberra (it jumps there); an entry
 of 0 in jensenshannon; opposite points of haversine; a zero (constant) row in cosine (correlation); y_true = 0 where the
-deviance's slope is infinite; two rows equally near in pairwise_distances_argmin_min.
+deviance's slope is infinite; a class label of 2^24 or more, which float32 does not tell from the next.
 NO RULE (`fn_metrics_words` says it): labels; the distances that count (hamming and the boolean ones: constant but for
 jumps); V or VI made from the data; the weights of the distances above that are not named; the sample weights of
 median_absolute_error and of the pinball scores (an order statistic steps with them); blocks of pairwise_distances_chunked that
 are part of the rows; metric_kwargs; cdist's and pdist's `out`.
 
-WIDTHS. The functions compute in float32 (minkowski_distance in float64), the rules in the session's float32.
+WIDTHS. The functions compute in float32, the rules in the session's float32. minkowski_distance and minkowski_distance_p
+compute in float64 of the session's float32 points, and the session holds their answer in float32: their gradient is float32,
+T rounded once and each later step once, so it holds about six digits where the function's own float64 answer holds fifteen.
+A session has no float64 tensor to hold more.
+MEMORY of a backward (m, n rows, d coordinates; every value of a backward lives until its end). The errors, scores and
+probabilities: a constant number of arrays of the inputs' size, and no second run of the function but for the median of
+several outputs averaged into one, which the answer does not hold. Tables of the euclidean kind, cosine, correlation and the
+inner products: arrays of m n, m d and n d. pairwise_distances_argmin_min: m d and n d. Tables of cityblock, chebyshev,
+minkowski, canberra, braycurtis, jensenshannon and chi2 (from _FIRST_APART): arrays of m n d, three for cityblock, up to
+twelve: their sums over the rows are no product of matrices, and the session has no kernel that folds them a pair at a
+time. Every GUARD holds arrays of the inputs' or the answer's size. All of it runs on the session's device.
 CARE: once per node and set of shapes; the loops are over axes, outputs and arguments. State: none. Unsafe memory operations:
 none."""
 from checks.numerics import identical_log64  # the owned float64 log: a host number that enters the gradient's bits
 from autograd.rankn import ShapeN, rn_broadcast
 from autograd.function_rule_kit import (
-    RuleProgram, RuleCall, RuleBuild, rule_mark, rule_number_text, RULE_EPS, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_NE,
+    RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EPS, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_LE, RULE_NE,
 )
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8886 .. 8899, after the solvers'
@@ -82,8 +95,13 @@ comptime _POINTS = 8896
 comptime _SQUAREFORM = 8897
 comptime _REDUCED = 8898
 
-# session operations the kit has no method for (autograd/ops_api.mojo OPS_*)
+# session operations the kit has no method for (autograd/ops_api.mojo OPS_*, nn_scatter.mojo, session_ops_extra.mojo)
 comptime _LOG = 10
+comptime _TAKE = 41           # (x, ids) [axis]
+comptime _EXPAND = 71         # [dims...]
+comptime _SEGMENT_SUM = 114   # (rows, ids) [segments]
+comptime _TOPK_INDICES = 181  # [k, axis, largest]
+comptime _GATHER_AXIS = 182   # (x, ids) [axis]
 comptime _CLIP = 56
 comptime _SIN = 61
 comptime _COS = 62
@@ -102,6 +120,8 @@ comptime _LEAST_SIZE = Float32(2.220446049250313e-16)
 comptime _LEAST = Float32(-3.4028234e38)
 #: haversine's distance of opposite points is pi: from here on it is one to float32
 comptime _OPPOSITE = Float32(3.141592)
+#: 2^24: from here on a float32 does not hold every whole number
+comptime _WHOLE = Float32(16777216)
 
 # what a distance is, whatever its name
 comptime _NONE = -1
