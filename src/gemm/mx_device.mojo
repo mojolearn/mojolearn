@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""BLOCK-SCALED FP8 AND FP4 on a GPU column (lane w946, 2026-12-26): the linalg table's LIN_OP_TO_MX and LIN_OP_FROM_MX,
+the device twin of gemm/host/mx_host.mojo over the same body, gemm/mx_cells.mojo.
+
+One launch each way: packing is one thread a block (its scale, then its codes), unpacking one thread an element. The
+element format is a compile-time parameter of the kernel, chosen once a call. The float32 arrays are read and written as
+uint32 words, so no load or store of a kernel can flush a subnormal. State: none."""
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+
+from core.device_lent import answer_land, answer_words, lent_words
+from core.member_dtypes import MEMBER_F32, MEMBER_U8
+from core.neural_context import process_ctx
+from core.session_queue import XDECOMP_CTX_SLOT
+from gemm.mx_cells import (
+    MX_BLOCK, MX_E2M1, MX_E4M3, MX_E5M2, mx_blocks, mx_code_bytes, mx_pack_block, mx_request_check, mx_unpack_at,
+)
+
+comptime MX_TPB = 256
+
+
+def mx_pack_kernel[ELEMENT: Int](
+    codes: MutPointer[UInt8, MutAnyOrigin],
+    scales: MutPointer[UInt8, MutAnyOrigin],
+    x: MutPointer[UInt32, MutAnyOrigin],
+    blocks_in: Int32,
+    cols_in: Int32,
+):
+    """Block b of the tensor, counted along its rows: one thread a block."""
+    var b = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if b >= Int(blocks_in):
+        return
+    var cols = Int(cols_in)
+    var across = mx_blocks(cols)
+    mx_pack_block[ELEMENT](codes, scales, x, b // across, b % across, cols)
+
+
+def mx_unpack_kernel[ELEMENT: Int](
+    values: MutPointer[UInt32, MutAnyOrigin],
+    codes: MutPointer[UInt8, MutAnyOrigin],
+    scales: MutPointer[UInt8, MutAnyOrigin],
+    count_in: Int32,
+    cols_in: Int32,
+):
+    """Element i of the tensor: one thread an element."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(count_in):
+        return
+    var cols = Int(cols_in)
+    var row = i // cols
+    var col = i - row * cols
+    var scale = UInt32(scales.unsafe_load(row * mx_blocks(cols) + col // MX_BLOCK))
+    values.unsafe_store(i, mx_unpack_at[ELEMENT](codes, row, col, cols, scale))
+
+
+def _pack_launch[ELEMENT: Int](
+    ctx: DeviceContext, mut codes: DeviceBuffer[DType.uint8], mut scales: DeviceBuffer[DType.uint8],
+    mut x: DeviceBuffer[DType.uint32], rows: Int, cols: Int,
+) raises:
+    var blocks = rows * mx_blocks(cols)
+    ctx.enqueue_function[mx_pack_kernel[ELEMENT]](
+        codes.unsafe_ptr(), scales.unsafe_ptr(), x.unsafe_ptr(), Int32(blocks), Int32(cols),
+        grid_dim=((blocks + MX_TPB - 1) // MX_TPB, 1, 1),
+        block_dim=(MX_TPB, 1, 1),
+    )
+
+
+def _unpack_launch[ELEMENT: Int](
+    ctx: DeviceContext, mut values: DeviceBuffer[DType.uint32], mut codes: DeviceBuffer[DType.uint8],
+    mut scales: DeviceBuffer[DType.uint8], count: Int, cols: Int,
+) raises:
+    ctx.enqueue_function[mx_unpack_kernel[ELEMENT]](
+        values.unsafe_ptr(), codes.unsafe_ptr(), scales.unsafe_ptr(), Int32(count), Int32(cols),
+        grid_dim=((count + MX_TPB - 1) // MX_TPB, 1, 1),
+        block_dim=(MX_TPB, 1, 1),
+    )
+
+
+def _given(a: List[Int]) raises:
+    if a[0] == 0 or a[1] == 0 or a[2] == 0:
+        raise Error("mojolearn: null buffer address")
+
+
+def mx_pack_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
+    """LIN_OP_TO_MX: addresses (codes, scales, x), params (rows, cols, element); returns the element count. Bit k of
+    `there`: address k is device memory on this family's queue (gemm/linalg_native.mojo WHERE THE WORDS OF A CALL LIE)."""
+    mx_request_check("mx pack", a, p)
+    _given(a)
+    var rows = p[0]
+    var cols = p[1]
+    var code_count = rows * mx_code_bytes(p[2], cols)
+    var scale_count = rows * mx_blocks(cols)
+    var ctx = process_ctx[XDECOMP_CTX_SLOT]()
+    var x = lent_words[DType.uint32](ctx, a[2], rows * cols, there & 4 != 0)
+    var codes = answer_words[DType.uint8](ctx, a[0], code_count, there & 1 != 0)
+    var scales = answer_words[DType.uint8](ctx, a[1], scale_count, there & 2 != 0)
+    if p[2] == MX_E4M3:
+        _pack_launch[MX_E4M3](ctx, codes, scales, x, rows, cols)
+    elif p[2] == MX_E5M2:
+        _pack_launch[MX_E5M2](ctx, codes, scales, x, rows, cols)
+    else:
+        _pack_launch[MX_E2M1](ctx, codes, scales, x, rows, cols)
+    answer_land[DType.uint8](ctx, codes, a[0], code_count, there & 1 != 0, MEMBER_U8)
+    answer_land[DType.uint8](ctx, scales, a[1], scale_count, there & 2 != 0, MEMBER_U8)
+    ctx.synchronize()
+    _ = x^
+    _ = codes^
+    _ = scales^
+    # DEVIATION 3010: drain the frees the buffers above enqueued.
+    ctx.synchronize()
+    return rows * cols
+
+
+def mx_unpack_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
+    """LIN_OP_FROM_MX: addresses (values, codes, scales), params (rows, cols, element); returns the element count.
+    `there`: `mx_pack_native`'s."""
+    mx_request_check("mx unpack", a, p)
+    _given(a)
+    var rows = p[0]
+    var cols = p[1]
+    var count = rows * cols
+    var ctx = process_ctx[XDECOMP_CTX_SLOT]()
+    var codes = lent_words[DType.uint8](ctx, a[1], rows * mx_code_bytes(p[2], cols), there & 2 != 0)
+    var scales = lent_words[DType.uint8](ctx, a[2], rows * mx_blocks(cols), there & 4 != 0)
+    var values = answer_words[DType.uint32](ctx, a[0], count, there & 1 != 0)
+    if p[2] == MX_E4M3:
+        _unpack_launch[MX_E4M3](ctx, values, codes, scales, count, cols)
+    elif p[2] == MX_E5M2:
+        _unpack_launch[MX_E5M2](ctx, values, codes, scales, count, cols)
+    else:
+        _unpack_launch[MX_E2M1](ctx, values, codes, scales, count, cols)
+    answer_land[DType.uint32](ctx, values, a[0], count, there & 1 != 0, MEMBER_F32)
+    ctx.synchronize()
+    _ = codes^
+    _ = scales^
+    _ = values^
+    # DEVIATION 3010: drain the frees the buffers above enqueued.
+    ctx.synchronize()
+    return count
