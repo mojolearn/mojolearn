@@ -1275,6 +1275,21 @@ def _adopt_again(mut made: MemberNamed, keys: List[String], values: List[SchemaV
     return member_host_adopt_fitted(made.plan, made.state, made.record, keys, values, False)
 
 
+def _other_estimators(record: MemberSchemaRecord, keys: List[String], values: List[SchemaValue]) -> Bool:
+    """Whether the merged values name another state than `record` does under `estimator` or `estimators` (lane w931).
+    Once per set_params of a meta-estimator that adopted nothing."""
+    for k in range(len(keys)):  # small-loop(the merged values)
+        if keys[k] != "estimator" and keys[k] != "estimators":
+            continue
+        var at = _at(record.keys, keys[k])
+        if at < 0 or len(record.values[at].handles) != len(values[k].handles):
+            return True
+        for h in range(len(values[k].handles)):  # small-loop(one value's nested states)
+            if record.values[at].handles[h] != values[k].handles[h]:
+                return True
+    return False
+
+
 def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRecord, keys: List[String],
                values: List[SchemaValue]) raises:
     """set_params of one state with keys that name its own parameters or its list members (no `__`): the body of
@@ -1412,9 +1427,14 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
         # from the caller's states it holds: the new state had no copy, so its next fit was refused as given an unfitted
         # estimator (a TunedThresholdClassifierCV's too). A SelectFromModel made its selection anew under the new values
         # there, as scikit-learn's mask reads them, so nothing of the old one is carried. A loaded state's estimators are
-        # settings alone (nothing is adopted): its fit is carried, and its DONE keeps the carried copy
+        # settings alone (nothing is adopted): its fit is carried, and its DONE keeps the carried copy; another estimator
+        # given that is not fitted is refused by the next fit, so the old fit, whose estimator would be kept in its
+        # place, is not carried to it
         try:
-            if _adopt_again(made, merged_keys, merged_values) and made.record.name == "SelectFromModel":
+            if _adopt_again(made, merged_keys, merged_values):
+                fitted = fitted and made.record.name != "SelectFromModel"
+            elif _other_estimators(record, merged_keys, merged_values) and member_host_adopts(
+                    schema, merged_keys, merged_values):
                 fitted = False
         except error:
             _free_made(made)
