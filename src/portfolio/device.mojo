@@ -32,7 +32,7 @@ from portfolio.cvar_body import pf_cvar_problem, pf_cvar_scratch, pf_cvar_plan, 
 from portfolio.words import (
     PW_N, PW_BATCH, PW_METHOD, PW_HAS_MU, PW_HAS_TARGET, PW_SMU, PW_SCOV, PW_SLO, PW_SHI, PW_STARGET, PW_MAX_ITER,
     PF_EPS_ABS, PF_EPS_REL, RW_N, RW_BATCH, RW_HAS_MU, RW_SCOV, RW_SMU, RW_SB, PI_LEN, pf_words32, pf_floats32,
-    PW_LENT, RW_LENT, CW_LENT,
+    PW_LENT, RW_LENT,
     CW_N, CW_BATCH, CW_T, CW_K, CW_HAS_MU, CW_HAS_TARGET, CW_SR, CW_SMU, CW_SLO, CW_SHI, CW_STARGET, CW_SA, CW_SB,
     CW_MAX_ITER, CF_EPS_ABS, CF_EPS_REL, CI_LEN,
 )
@@ -225,15 +225,14 @@ def portfolio_cvar_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var has_mu = p[CW_HAS_MU] != 0
     var has_t = p[CW_HAS_TARGET] != 0
     var ctx = _pf_ctx()
-    var lent = p[CW_LENT]
-    var dr = _up(ctx, a[0], pf_input_count(p[CW_SR], T * n, batch), _lent(lent, 0))
-    var dmu = _up(ctx, a[1], pf_input_count(p[CW_SMU], n if has_mu else 0, batch), _lent(lent, 1))
+    var dr = _up(ctx, a[0], pf_input_count(p[CW_SR], T * n, batch))
+    var dmu = _up(ctx, a[1], pf_input_count(p[CW_SMU], n if has_mu else 0, batch))
     var dlo = _up(ctx, a[2], pf_input_count(p[CW_SLO], n, batch))
     var dhi = _up(ctx, a[3], pf_input_count(p[CW_SHI], n, batch))
-    var dt = _up(ctx, a[4], pf_input_count(p[CW_STARGET], 1 if has_t else 0, batch), _lent(lent, 4))
-    var da = _up(ctx, a[5], pf_input_count(p[CW_SA], k * n, batch), _lent(lent, 5))
-    var db = _up(ctx, a[6], pf_input_count(p[CW_SB], k, batch), _lent(lent, 6))
-    var dw = answer_words[DType.float32](ctx, a[7], batch * n, _lent(lent, 7))
+    var dt = _up(ctx, a[4], pf_input_count(p[CW_STARGET], 1 if has_t else 0, batch))
+    var da = _up(ctx, a[5], pf_input_count(p[CW_SA], k * n, batch))
+    var db = _up(ctx, a[6], pf_input_count(p[CW_SB], k, batch))
+    var dw = ctx.enqueue_create_buffer[DType.float32](batch * n)
     var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * CI_LEN)
     var words = pf_words32(p)
     var floats = pf_floats32(f)
@@ -256,7 +255,7 @@ def portfolio_cvar_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             grid_dim=(_grid(count), 1, 1), block_dim=(PF_TPB, 1, 1))
         first += count
     ctx.synchronize()
-    _land(ctx, dw, batch * n, a[7], _lent(lent, 7))
+    _download(ctx, dw, batch * n, a[7])
     _download(ctx, dinfo, batch * CI_LEN, a[8])
     # the buffers the queued launches read stay alive past the last download (AGENTS.md part 6)
     _ = dr^
