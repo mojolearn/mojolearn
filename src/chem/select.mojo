@@ -267,7 +267,7 @@ def host_butina_into(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float
         for i in range(k * SELECT_GRAIN, min(k * SELECT_GRAIN + SELECT_GRAIN, n)):
             butina_count_item(i, px, n, width, word, metric, thresh, pc)
 
-    host_parallelize(count_task, _tasks(n, SELECT_GRAIN))
+    host_parallelize(count_task, _tasks(n, SELECT_GRAIN), 4 * n * n * width)
     for b in range(nb):
         scan_part_item(b, pc, pp, n)
     scan_top_item(0, pp, ptot, nb)
@@ -280,7 +280,7 @@ def host_butina_into(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float
         for i in range(k * SELECT_GRAIN, min(k * SELECT_GRAIN + SELECT_GRAIN, n)):
             butina_fill_item(i, px, n, width, word, metric, thresh, po, pn)
 
-    host_parallelize(fill_task, _tasks(n, SELECT_GRAIN))
+    host_parallelize(fill_task, _tasks(n, SELECT_GRAIN), 4 * n * n * width)
     var sa = List[Int32](length=n, fill=BUTINA_OPEN)
     var sb = List[Int32](length=n, fill=BUTINA_OPEN)
     var p_a = IP(unsafe_from_address=Int(sa.unsafe_ptr()))
@@ -298,12 +298,12 @@ def host_butina_into(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float
             for i in range(k * SELECT_GRAIN, min(k * SELECT_GRAIN + SELECT_GRAIN, n)):
                 butina_round_item(i, pc, po, pn, s_in, s_out)
 
-        host_parallelize(round_task, _tasks(n, SELECT_GRAIN))
+        host_parallelize(round_task, _tasks(n, SELECT_GRAIN), 8 * n * n)
 
         def left_task(b: Int) {imm s_out, imm n, imm plp}:
             butina_left_part_item(b, s_out, n, plp)
 
-        host_parallelize(left_task, nb)
+        host_parallelize(left_task, nb, 2 * n)
         butina_left_top_item(plp, nb, pl)
         flip = not flip
     _ = lparts
@@ -321,25 +321,25 @@ def host_butina_into(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float
         for i in range(k * SELECT_GRAIN, min(k * SELECT_GRAIN + SELECT_GRAIN, n)):
             butina_owner_item(i, pc, po, pn, ps, pw)
 
-    host_parallelize(owner_task, _tasks(n, SELECT_GRAIN))
+    host_parallelize(owner_task, _tasks(n, SELECT_GRAIN), 8 * n * n)
 
     def size_task(k: Int) {imm pc, imm po, imm pn, imm ps, imm pw, imm pz, imm n}:
         for i in range(k * SELECT_GRAIN, min(k * SELECT_GRAIN + SELECT_GRAIN, n)):
             butina_size_item(i, pc, po, pn, ps, pw, pz)
 
-    host_parallelize(size_task, _tasks(n, SELECT_GRAIN))
+    host_parallelize(size_task, _tasks(n, SELECT_GRAIN), 8 * n * n)
 
     def start_task(k: Int) {imm pc, imm ps, imm pz, imm pcs, imm pcr, imm n}:
         for i in range(k * SELECT_GRAIN, min(k * SELECT_GRAIN + SELECT_GRAIN, n)):
             butina_start_item(i, n, pc, ps, pz, pcs, pcr)
 
-    host_parallelize(start_task, _tasks(n, SELECT_GRAIN))
+    host_parallelize(start_task, _tasks(n, SELECT_GRAIN), 8 * n * n)
 
     def place_task(k: Int) {imm pc, imm po, imm pn, imm ps, imm pw, imm pcs, imm pcr, imm pmem, imm pst, imm n}:
         for i in range(k * SELECT_GRAIN, min(k * SELECT_GRAIN + SELECT_GRAIN, n)):
             butina_place_item(i, pc, po, pn, ps, pw, pcs, pcr, pmem, pst)
 
-    host_parallelize(place_task, _tasks(n, SELECT_GRAIN))
+    host_parallelize(place_task, _tasks(n, SELECT_GRAIN), 8 * n * n)
     butina_end_item(pl, n, pst)
     _ = cnt^
     _ = off^
@@ -454,7 +454,7 @@ def host_maxmin_into(x_addr: Int, n: Int, width: Int, metric: Int, pick_size: In
         for i in range(k * SELECT_GRAIN, min(k * SELECT_GRAIN + SELECT_GRAIN, n)):
             maxmin_init_item(i, pm, pt)
 
-    host_parallelize(init_task, _tasks(n, SELECT_GRAIN))
+    host_parallelize(init_task, _tasks(n, SELECT_GRAIN), 2 * n)
     var lo = 0
     var hi = n_first
     while hi < pick_size:  # driver-loop: over the picks
@@ -467,12 +467,12 @@ def host_maxmin_into(x_addr: Int, n: Int, width: Int, metric: Int, pick_size: In
             for i in range(k * SELECT_GRAIN, min(k * SELECT_GRAIN + SELECT_GRAIN, n)):
                 maxmin_update_item(i, px, pm, pp, lo_pick, hi_pick, width, word, metric)
 
-        host_parallelize(update_task, _tasks(n, SELECT_GRAIN))
+        host_parallelize(update_task, _tasks(n, SELECT_GRAIN), 8 * n * width)
 
         def block_task(b: Int) {imm pm, imm pt, imm pbv, imm pbi, imm n}:
             maxmin_block_item(b, pm, pt, pbv, pbi, n)
 
-        host_parallelize(block_task, nblocks)
+        host_parallelize(block_task, nblocks, 4 * n)
         maxmin_top_item(pbv, pbi, nblocks, pp, hi)
         lo = hi
         hi += 1

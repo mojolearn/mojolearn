@@ -115,7 +115,7 @@ def _host_components(coo: CooGraph, mut comp: List[Int32]) -> Int:
         var hi = min(t * nchunk + nchunk, n)
         for v in range(t * nchunk, hi):
             lp.unsafe_store(v, Int32(v))
-    host_parallelize(_init, nt)
+    host_parallelize(_init, nt, n)
     var et = _sc_host_tasks(nnz)
     var echunk = (nnz + et - 1) // et if nnz > 0 else 1
     var lowered = List[Int32](length=et, fill=Int32(0))
@@ -134,8 +134,8 @@ def _host_components(coo: CooGraph, mut comp: List[Int32]) -> Int:
     for _ in range(n + 1):  # driver-loop: over label-propagation rounds (at most n, each changing round lowers a label)
         if nnz == 0:
             break
-        host_parallelize(_hook, et)
-        host_parallelize(_jump, nt)
+        host_parallelize(_hook, et, 8 * nnz)
+        host_parallelize(_jump, nt, 8 * n)
         var changed = False
         for t in range(et):  # small-loop(the hook tasks' change words, at most the core count)
             if lowered[t] != Int32(0):
@@ -153,7 +153,7 @@ def _host_components(coo: CooGraph, mut comp: List[Int32]) -> Int:
             if Int(lp.unsafe_load(v)) == v:
                 c += 1
         kp.unsafe_store(t + 1, c)
-    host_parallelize(_count, nt)
+    host_parallelize(_count, nt, 2 * n)
     for t in range(nt):  # small-loop(the node tasks, at most the core count)
         kp.unsafe_store(t + 1, kp[t + 1] + kp[t])
     var n_comp = kp[nt]
@@ -166,14 +166,14 @@ def _host_components(coo: CooGraph, mut comp: List[Int32]) -> Int:
             if Int(lp.unsafe_load(v)) == v:
                 op.unsafe_store(v, Int32(r))
                 r += 1
-    host_parallelize(_rank, nt)
+    host_parallelize(_rank, nt, 4 * n)
     def _label(t: Int) {imm lp, imm op, imm nchunk, imm n}:
         var hi = min(t * nchunk + nchunk, n)
         for v in range(t * nchunk, hi):
             var root = Int(lp.unsafe_load(v))
             if root != v:
                 op.unsafe_store(v, op.unsafe_load(root))
-    host_parallelize(_label, nt)
+    host_parallelize(_label, nt, 2 * n)
     _ = len(lab)  # the labels, change words and counts outlive every task above
     _ = len(lowered)
     _ = len(counts)
@@ -301,7 +301,7 @@ def host_spectral_initialize_report(
         var hi = min(t * nchunk + nchunk, n)
         for v in range(t * nchunk, hi):
             vi.unsafe_store(v, Int32(v))
-    host_parallelize(_iota, nt)
+    host_parallelize(_iota, nt, n)
     if sparse_coo_to_csr(
         n_comp, n, n, Int(comp.unsafe_ptr()), Int(vidx.unsafe_ptr()), 0,
         Int(vstart.unsafe_ptr()), Int(perm.unsafe_ptr()), 0,
@@ -312,7 +312,7 @@ def host_spectral_initialize_report(
         for p in range(t * nchunk, hi):
             var v = Int(pq.unsafe_load(p))
             lq.unsafe_store(v, Int32(p) - vsq.unsafe_load(Int(cq.unsafe_load(v))))
-    host_parallelize(_local, nt)
+    host_parallelize(_local, nt, 8 * n)
     var ne = nnz if nnz > 0 else 1
     var ekey = List[Int32](length=ne, fill=Int32(0))
     var eidx = List[Int32](length=ne, fill=Int32(0))
@@ -344,13 +344,13 @@ def host_spectral_initialize_report(
             sc.unsafe_store(q, lq.unsafe_load(Int(kq.unsafe_load(e))))
             sv.unsafe_store(q, wq.unsafe_load(e))
     if nnz > 0:
-        host_parallelize(_edge_keys, et)
+        host_parallelize(_edge_keys, et, 16 * nnz)
         if sparse_coo_to_csr(
             n_comp, nnz, nnz, Int(ekey.unsafe_ptr()), Int(eidx.unsafe_ptr()), 0,
             Int(estart.unsafe_ptr()), Int(eperm.unsafe_ptr()), 0,
         ) != 0:
             raise Error("UMAP spectral initialization: the edge grouping was refused")
-        host_parallelize(_edge_gather, et)
+        host_parallelize(_edge_gather, et, 8 * nnz)
     # centroids, ranges, every cell's uniform draw
     var meta = List[Float32](length=n_comp * dim, fill=Float32(0.0))
     var drange = List[Float32](length=n_comp, fill=Float32(0.0))
@@ -359,7 +359,7 @@ def host_spectral_initialize_report(
     def _meta(c: Int) {imm mp, imm n_comp, imm dim, imm seed_lo, imm seed_hi}:
         for d in range(dim):  # small-loop(dim: output coordinates)
             mp.unsafe_store(c * dim + d, sc_meta_coord(c, d, n_comp, dim, seed_lo, seed_hi))
-    host_parallelize(_meta, n_comp)
+    host_parallelize(_meta, n_comp, 32 * n_comp * dim)
     def _range(c: Int) {imm mp, imm dp, imm n_comp, imm dim}:
         var best = Float32(-1.0)
         for j in range(n_comp):  # small-loop(n_comp: the other centroids, the device thread's order)
@@ -369,7 +369,7 @@ def host_spectral_initialize_report(
             if acc > Float32(0.0) and (best < Float32(0.0) or acc < best):
                 best = acc
         dp.unsafe_store(c, sc_data_range(best))
-    host_parallelize(_range, n_comp)
+    host_parallelize(_range, n_comp, 4 * n_comp * n_comp * dim)
     var out = List[Float32](length=n * dim, fill=Float32(0.0))
     var op = _SC_F32Q(unsafe_from_address=Int(out.unsafe_ptr()))
     def _draw(v: Int) {imm op, imm cq, imm mp, imm dp, imm dim, imm seed_lo, imm seed_hi}:
@@ -377,7 +377,7 @@ def host_spectral_initialize_report(
         for d in range(dim):  # small-loop(dim: output coordinates)
             var h = sc_hash(seed_lo, seed_hi, SC_STREAM_LAYOUT, UInt32(v), UInt32(d))
             op.unsafe_store(v * dim + d, sc_random_cell(h, dp.unsafe_load(c), mp.unsafe_load(c * dim + d)))
-    host_parallelize(_draw, n)
+    host_parallelize(_draw, n, 64 * n * dim)
     # every component, one task each: a small one keeps its draw, the rest
     # get their own bounded solve (the device's loop, in parallel here)
     var outcome = List[Int](length=n_comp, fill=_SC_SMALL)

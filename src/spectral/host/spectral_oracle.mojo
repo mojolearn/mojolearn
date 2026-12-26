@@ -867,7 +867,7 @@ def _direct_embedding_eigenpairs[dt: DType](
     var xp = lap.vals.unsafe_ptr()
     def scatter(i: Int) {imm ap, imm rp, imm cp, imm xp, imm n}:
         ap.unsafe_store(Int(rp[i]) * n + Int(cp[i]), xp[i])
-    host_parallelize(scatter, len(lap.vals))
+    host_parallelize(scatter, len(lap.vals), 4 * len(lap.vals))
     var w = List[Scalar[dt]](length=n, fill=Scalar[dt](0))
     var v = List[Scalar[dt]](length=n * n, fill=Scalar[dt](0))
     comptime if dt == DType.float32:
@@ -890,7 +890,7 @@ def _direct_embedding_eigenpairs[dt: DType](
         out_v.unsafe_store(i, vp[(i % n) * n + (c if c < low else c + n - k)])
         if i < k:
             out_w.unsafe_store(i, wp[i if i < low else i + n - k])
-    host_parallelize(gather, n * k)
+    host_parallelize(gather, n * k, 16 * n * k)
     res.converged = True
     _ = dense^
     _ = v^
@@ -1582,7 +1582,7 @@ def host_spectral_diffmap_coo(
     def degree(i: Int) {imm qp, imm rp, imm cp, imm vp}:
         if rp[i] == cp[i]:
             qp.unsafe_store(Int(rp[i]), -vp[i])
-    host_parallelize(degree, m)
+    host_parallelize(degree, m, 4 * m)
     def density(i: Int) {imm qp, imm kp, imm rp, imm cp, imm vp}:
         var r = Int(rp[i])
         var c = Int(cp[i])
@@ -1590,7 +1590,7 @@ def host_spectral_diffmap_coo(
             kp.unsafe_store(i, Float32(0))
         else:
             kp.unsafe_store(i, diffmap_density_value(vp[i], qp[r], qp[c]))
-    host_parallelize(density, m)
+    host_parallelize(density, m, 32 * m)
     var kr = lw.rows.copy()
     var kc = lw.cols.copy()
     var k_graph = CooGraph(n, kr^, kc^, kv^)
@@ -1606,7 +1606,7 @@ def host_spectral_diffmap_coo(
         var p = i // k
         var c = i - p * k
         ep.unsafe_store(i, wp[(k - 1 - c) * n + p])
-    host_parallelize(gather, n * k)
+    host_parallelize(gather, n * k, 16 * n * k)
     comptime if SPECTRAL_ORACLE_HOST_SABOTAGE:
         # THE SABOTAGE ARM: eigenvector column 0 negated. Wrong on purpose.
         for p in range(n):
@@ -1653,7 +1653,7 @@ def host_spectral_dpt(
     def distance(x: Int) {imm pp, imm lp, imm wp, imm dp, imm stride, imm n_dcs, imm root}:
         dp.unsafe_store(x, dpt_distance_cell(pp, lp, wp, stride, n_dcs, root, x))
 
-    host_parallelize(distance, n)
+    host_parallelize(distance, n, 4 * n * n_dcs)
     _ = len(w_host)  # read by every task above
     var parts = min(DPT_HOST_PARTS, n)
     var chunk = (n + parts - 1) // parts
@@ -1667,7 +1667,7 @@ def host_spectral_dpt(
             m = dpt_max_step(m, dp[x])
         mp.unsafe_store(c, m)
 
-    host_parallelize(chunk_max, parts)
+    host_parallelize(chunk_max, parts, 2 * n)
     var m = DPT_NO_SCALE
     for c in range(parts):  # driver-loop: over the DPT_HOST_PARTS fixed chunks, in order
         m = dpt_max_pair(m, partial[c])
@@ -1675,7 +1675,7 @@ def host_spectral_dpt(
     def scaled(x: Int) {imm dp, imm m}:
         dp.unsafe_store(x, dpt_scale(dp[x], m))
 
-    host_parallelize(scaled, n)
+    host_parallelize(scaled, n, 8 * n)
     scale = List[Float32](length=1, fill=m)
     _ = partial^
     return 1

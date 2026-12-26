@@ -393,7 +393,7 @@ def _combine_level_host(ptl: F32Ptr, ptau: F32Ptr, n: Int, nb: Int, s: Int):
         if pairs <= 1:
             _pair(0)
         else:
-            host_parallelize(_pair, pairs)
+            host_parallelize(_pair, pairs, 4 * pairs * n * n * n)
 
 
 def _capply_level_host(pcb: F32Ptr, ptl: F32Ptr, ptau: F32Ptr, n: Int, k: Int, nb: Int, s: Int):
@@ -408,7 +408,7 @@ def _capply_level_host(pcb: F32Ptr, ptl: F32Ptr, ptau: F32Ptr, n: Int, k: Int, n
         if pairs <= 1:
             _pair(0)
         else:
-            host_parallelize(_pair, pairs)
+            host_parallelize(_pair, pairs, 4 * pairs * n * n * k)
 
 
 # TOMBSTONE: MOJOLEARN_IDN_TSQR_RSTACK_TREE (loser) deleted 2026-10-11 by 7d76f567e; code recoverable at 7d76f567e^.
@@ -438,7 +438,7 @@ def ts_factor_host_owned(mut state: _TsHost, a: F32Ptr, bp: F32Ptr, r: F32Ptr,
         def pack_row(i: Int) {imm pa, imm a, imm bp, imm n, imm d, imm nrhs}:
             unsafe_memcpy(dest=pa + i * n, src=a + i * d, count=d)
             unsafe_memcpy(dest=pa + i * n + d, src=bp + i * nrhs, count=nrhs)
-        host_parallelize(pack_row, m)
+        host_parallelize(pack_row, m, m * n)
 
     def _blk(b: Int) {imm pa, imm pt, imm pt2, imm ptl, imm m, imm n, imm nb, imm npan, imm npair}:
         var lo = ts_block_lo(b)
@@ -449,7 +449,7 @@ def ts_factor_host_owned(mut state: _TsHost, a: F32Ptr, bp: F32Ptr, r: F32Ptr,
     if nb <= 1:
         _blk(0)
     else:
-        host_parallelize(_blk, nb)
+        host_parallelize(_blk, nb, 4 * m * n * n)
     var s = 1
     while s < nb:
         _combine_level_host(ptl, ptau, n, nb, s)
@@ -518,5 +518,5 @@ def ts_apply_host_owned(state: _TsHost, c: F32Ptr, q: F32Ptr, m: Int, n: Int, k:
     if nb <= 1:
         _blk(0)
     else:
-        host_parallelize(_blk, nb)
+        host_parallelize(_blk, nb, 4 * m * n * k)
     _ = cbuf^

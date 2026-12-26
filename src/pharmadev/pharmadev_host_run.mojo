@@ -70,7 +70,7 @@ def pd_nca_host(aa: Int, pp: Int, ff: Int) raises:
                         dst, ist, rows, subjects, s)
             _sabotage(dst, s)   # the subject's first output word (Cmax, row 0 of the output)
 
-    host_parallelize(task, tasks)
+    host_parallelize(task, tasks, 128 * rows + 256 * subjects)
     _ = ws_list^
 
 
@@ -136,7 +136,7 @@ def _pbpk_host[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
             if Int(off[s + 1]) > Int(off[s]):
                 _sabotage(dst, Int(off[s]) * PB_N)   # the subject's first amount word
 
-    host_parallelize(task, tasks)
+    host_parallelize(task, tasks, 131072 * rows)
     _ = ws_list^
     _ = piv_list^
 
