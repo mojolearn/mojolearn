@@ -38,9 +38,10 @@ _matfuncs.py). A singular matrix: spsolve of a dense b warns 'Matrix is exactly 
 factorization raises 'Factor is exactly singular', as SciPy's.
 
 ON THE DEVICE (lane w913b). A dense right side of spsolve, splu_solve and spsolve_triangular and laplacian_nd_apply's x are
-read where a session has them, and the answer stays there (decomposition/sparse_sides.mojo). Every matrix is read on the
-host: the ordering, the elimination tree, the sorting and summing of its entries and the triangle's test read its host
-arrays (above), and splu's factors, a sparse answer, are packed there for the same reason.
+read where a session has them, and the answer stays there (decomposition/sparse_sides.mojo); is_sptriangular and spbandwidth
+read a dense matrix there and leave a sparse one's values there unread. Every other matrix is read on the host: the
+ordering, the elimination tree, the sorting and summing of its entries and the triangle's test read its host arrays
+(above), and splu's factors, a sparse answer, are packed there for the same reason.
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from std.math import inf
@@ -76,7 +77,7 @@ from decomposition.sparse_matrix64 import (
     SpCsr, SpD64, SpI32, sp_admit, sp_fields, sp_given, sp_identity, sp_send64, sp_sent64, sp_tasks, sp_turned, sp_words,
 )
 from decomposition.sparse_sides import (
-    HomeSides, sides_finite, sides_in, sides_nan, sides_out, sides_there,
+    HomeSides, dense_reach, sides_finite, sides_in, sides_nan, sides_out, sides_there,
 )
 from decomposition.sparse_spectral_run import singular_value
 from decomposition.sparse_square_run import SquareSolver, factor_solve
@@ -739,9 +740,19 @@ def _structure[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, mut field
     """is_sptriangular and spbandwidth: how far the stored entries lie from the diagonal, whatever their values."""
     var who = String("sparse.linalg.is_sptriangular" if operation == SD_IS_TRIANGULAR else "sparse.linalg.spbandwidth")
     var x = _array(a, q, 0)
-    var matrix = sp_admit(x, who, False)
+    var there = sides_there(x) and x.rank() == 2  # (a dense matrix on the device; another rank is refused below)
+    var home = HomeSides()
+    comptime if DEVICE:
+        home.take_structure(x)
+    var matrix = SpCsr(1, 1, 0)
+    if not there:
+        matrix = sp_admit(x, who, False)
+    home.keep()
     var below = 0
     var above = 0
+    comptime if DEVICE:
+        if there:
+            dense_reach(x.address, x.dtype == FN_F64, x.dims[0], x.dims[1], below, above)
     if matrix.nnz() > 0:
         var run = WkWords[DEVICE](matrix)
         below = reach[DEVICE](run, matrix, True)

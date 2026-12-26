@@ -185,7 +185,7 @@
       "doc": "Whether a sparse matrix is lower and whether it is upper triangular (scipy.sparse.linalg.is_sptriangular), as two bools (lower, upper); a diagonal matrix is both. The structure alone is read: a stored zero counts as an entry. A is a CSR, CSC or COO matrix, or a dense array (its nonzeros), of any shape. Example: for the CSR matrix [[3, 0, 0], [1, -1, 0], [2, 0, 1]] it is (True, False).",
       "signature": ["A", "*", "device"],
       "entry": {"operation": 10},
-      "arrays": ["A"],
+      "arrays": [{"like": "A", "device_read": ["F32", "F64"]}],
       "params": ["device"],
       "outputs": [
         {"name": "lower", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[]", "doc": "No entry lies above the diagonal."},
@@ -197,7 +197,7 @@
       "doc": "The lower and upper bandwidth of a sparse matrix (scipy.sparse.linalg.spbandwidth), as two integers (below, above): how far its entries lie from the diagonal on each side, 0 when there is none. The structure alone is read: a stored zero counts as an entry (linalg.bandwidth reads the values of a dense array). A is a CSR, CSC or COO matrix, or a dense array (its nonzeros), of any shape. Example: for the CSR matrix [[3, 0, 0], [1, -1, 0], [2, 0, 1]] it is (2, 0).",
       "signature": ["A", "*", "device"],
       "entry": {"operation": 11},
-      "arrays": ["A"],
+      "arrays": [{"like": "A", "device_read": ["F32", "F64"]}],
       "params": ["device"],
       "outputs": [
         {"name": "below", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The farthest diagonal with an entry below the main one."},

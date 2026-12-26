@@ -43,6 +43,18 @@
      {"method": "function_value", "values": [{"key": "h", "from": "$t.outputs", "kind": "int"}],
       "expect": [{"of": "array", "same_as": "$two.x"}, {"of": "array", "dtype": "F64", "shape": [2]}]}
    ]},
+  {"name": "w913b_bandwidth_of_a_lent_matrix",
+   "fixture": "((3, 0, 0), (1, -1, 0), (2, 0, 1)): its farthest nonzero below the diagonal is two rows down and none lies above, so spbandwidth is (2, 0), and nothing is converted, uploaded or downloaded for it on any library.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$a", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 3], "data": [3.0, 0.0, 0.0, 1.0, -1.0, 0.0, 2.0, 0.0, 1.0]}]},
+     {"method": "function", "as": "$w", "values": [{"key": "function", "kind": "str", "text": "sparse.linalg.spbandwidth"}, {"key": "arguments", "kind": "str", "text": "{\"A\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$a.result", "kind": "tensors"}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$w.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "values": [2], "tolerance": 0}]},
+     {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "copies", "uploads", "downloads"]}],
+      "expect": [{"of": "report", "text": "[\n  {\n    \"function\": \"sparse.linalg.spbandwidth\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}]}
+   ]},
   {"name": "w913b_lent_right_side_is_refused_like_a_host_one",
    "fixture": "spsolve_triangular refuses a right side that is not finite. The session makes it (the logarithm of 0 is minus infinity), so on a GPU library it lies on the device and its rule is a launch there; the words are the host pass's.",
    "estimator": "Session",

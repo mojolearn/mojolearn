@@ -11,12 +11,13 @@ The run's context is the structured solves' (decomposition/tridiag_fn_run.mojo T
 (core/session_queue.mojo). Only a GPU library's code calls this file. A lent array is never written.
 
 CARE: once per call, or per block of right sides where the host's form copied the block. No state."""
+from std.atomic import Atomic
 from max.gpu.host import DeviceContext
 from core.cast_in import f32_to_f64_bits
 from core.d64_words import D64_NAN
 from core.device_lent import LENT_INFINITE, LENT_NAN, lent_home, lent_marks
 from core.device_write import DEVICE_ARRAY_BIT, on_device
-from core.member_dtypes import MEMBER_F64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.neural_context import process_ctx
 from core.session_queue import on_session_queue
 from core.sparse_admit import SPARSE_LAYOUT_BIT
@@ -25,6 +26,7 @@ from decomposition.structured_cells import StPtr
 from decomposition.structured_fn_entry import SfArray
 from decomposition.structured_run import _published
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from x_decomp.cells import I32Ptr
 
 comptime _I64H = MutPointer[Int64, MutUntrackedOrigin]
 #: the words of a sparse descriptor (core/sparse_admit.mojo): the values' entries, address and dtype, and how many there are
@@ -32,6 +34,8 @@ comptime _DESC_ENTRIES = 3
 comptime _DESC_DATA = 4
 comptime _DESC_DTYPE = 5
 comptime _DESC_WORDS = 12
+#: numbers a thread of `reach_kernel` reads
+comptime _RUN = 64
 
 
 def side_in_kernel[S: DType](src: MutPointer[Scalar[S], MutAnyOrigin], y: StPtr, total: Int64, width: Int64, k: Int64,
@@ -129,6 +133,52 @@ def sides_nan(dst: Int, single: Bool, count: Int) raises:
     ctx.synchronize()
 
 
+def reach_kernel[S: DType](a: MutPointer[Scalar[S], MutAnyOrigin], count: Int64, cols: Int64, far: I32Ptr):
+    """One thread a run of `_RUN` numbers: how far a nonzero of them (a NaN is one) lies below the diagonal, and above."""
+    var lo = _gid() * _RUN
+    var below = Int32(0)
+    var above = Int32(0)
+    for t in range(lo, min(lo + _RUN, Int(count))):
+        # (every bit but the sign's: zero only for the two zeros)
+        if (a.unsafe_load(t) << 1) != 0:
+            var r = t // Int(cols)
+            var off = Int32(r - (t - r * Int(cols)))  # the row less the column
+            below = max(below, off)
+            above = max(above, -off)
+    if below > 0:
+        _ = Atomic.max(far, below)
+    if above > 0:
+        _ = Atomic.max(far + 1, above)
+
+
+def _reach[S: DType](ctx: DeviceContext, address: Int, count: Int, cols: Int, far: I32Ptr) raises:
+    ctx.enqueue_function[reach_kernel[S]](MutPointer[Scalar[S], MutAnyOrigin](unsafe_from_address=address), Int64(count),
+                                          Int64(cols), far, grid_dim=_grid((count + _RUN - 1) // _RUN),
+                                          block_dim=GE_TPB)
+
+
+def dense_reach(address: Int, wide: Bool, rows: Int, cols: Int, mut below: Int, mut above: Int) raises:
+    """How far the nonzeros of the rows x cols numbers at device `address` lie below and above the diagonal (`wide`:
+    float64): decomposition/sparse_work_run.mojo `reach` of a dense matrix. Waits."""
+    var count = rows * cols
+    if count <= 0:
+        return
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var far = ctx.enqueue_create_buffer[DType.int32](2)
+    ctx.enqueue_memset(far, Int32(0))
+    var at = far.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+    if wide:
+        _reach[DType.uint64](ctx, address, count, cols, at)
+    else:
+        _reach[DType.uint32](ctx, address, count, cols, at)
+    var home = List[Int32](length=2, fill=Int32(0))
+    ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=far)
+    ctx.synchronize()
+    _ = far^  # written by the launch and read by the copy the wait ended
+    below = Int(home[0])
+    above = Int(home[1])
+
+
 struct HomeSides(Movable):
     """A sparse right side as a host caller gives it. Its values are a column's entries beside host index arrays, which the
     admission sorts and sums on the host (decomposition/sparse_matrix64.mojo `sp_admit`): lent ones come home once, others
@@ -157,6 +207,21 @@ struct HomeSides(Movable):
         self.desc[_DESC_DATA] = Int64(Int(self.words.unsafe_ptr()))
         self.desc[_DESC_DTYPE] = Int64(dtype)
         b.address = Int(self.desc.unsafe_ptr())
+
+    def take_structure(mut self, mut x: SfArray) raises:
+        """`take` for a caller that reads the matrix' structure alone: values that lie on the device are left there, and
+        the admission orders zeros in their place."""
+        if x.address == 0 or (x.dtype & SPARSE_LAYOUT_BIT) == 0:
+            return
+        var given = _I64H(unsafe_from_address=x.address)
+        if not on_device(Int(given[_DESC_DTYPE])):
+            return
+        for k in range(_DESC_WORDS):  # small-loop(the descriptor's words)
+            self.desc.append(given[k])
+        self.words = List[Float32](length=max(Int(given[_DESC_ENTRIES]), 1), fill=Float32(0.0))
+        self.desc[_DESC_DATA] = Int64(Int(self.words.unsafe_ptr()))
+        self.desc[_DESC_DTYPE] = Int64(MEMBER_F32)
+        x.address = Int(self.desc.unsafe_ptr())
 
     def keep(self):
         """Named after the admission has read the words."""
