@@ -8,16 +8,16 @@
       "doc": "Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).",
       "signature": ["X", "treatment", "p_model", "X_pred", "treatment_pred", "calibrate_p", "clip_bounds", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 0, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 0, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 33, "floats": 1},
       "takes_estimator": true,
       "result_object": true,
       "dims": {"a": {"int": 0}, "b": {"int": 1}, "t": {"int": 2}, "tc": {"int": 3}, "q": {"int": 4}, "qc": {"int": 5}, "r": {"int": 10}, "rc": {"int": 11}},
       "dim_params": {"q": {"fallback": "a"}},
       "aux_counts": [{"address": 6, "count": {"int": 12}}],
       "arrays": [
-        {"name": "X", "role": "x", "doc": "The covariates, one row per unit.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[a,b]", "pack": {"address": 0}, "finite_text": "ValueError: Input {name} contains NaN or infinity", "shape_text": "ValueError: mojolearn: {name} must be 2-D, got {got}-D shape {got_shape}. Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."},
+        {"name": "X", "role": "x", "doc": "The covariates, one row per unit.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[a,b]", "pack": {"address": 0}, "dtype_pack": {"int": 28}, "device_read": ["F32"], "finite_text": "ValueError:Input {name} contains NaN or infinity", "shape_text": "ValueError: mojolearn: {name} must be 2-D, got {got}-D shape {got_shape}. Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."},
         {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: LogisticRegressionPropensityModel: y must be finite (NaN or infinity found)", "shape_text": "ValueError: LogisticRegressionPropensityModel: y must be one-dimensional"},
-        {"name": "X_pred", "role": "x", "doc": "The covariates of the units to score; None scores X.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[q,qc]", "optional": true, "pack": {"address": 2}, "finite_text": "ValueError: Input {name} contains NaN or infinity", "shape_text": "ValueError: mojolearn: {name} must be 2-D, got {got}-D shape {got_shape}. Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."},
+        {"name": "X_pred", "role": "x", "doc": "The covariates of the units to score; None scores X.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[q,qc]", "optional": true, "pack": {"address": 2}, "dtype_pack": {"int": 30}, "device_read": ["F32"], "finite_text": "ValueError:Input {name} contains NaN or infinity", "shape_text": "ValueError: mojolearn: {name} must be 2-D, got {got}-D shape {got_shape}. Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."},
         {"name": "treatment_pred", "role": "treatment", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[r] or [r,rc]", "optional": true, "pack": {"address": 5}, "doc": "Accepted and not read: it belongs to the calibration, which calibrate_p=False leaves out."}
       ],
       "params": [
@@ -41,14 +41,14 @@
       "doc": "Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).",
       "signature": ["propensity", "*", "method", "bounds", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 1, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 1, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 33, "floats": 1},
       "dims": {"p": {"int": 4}, "pc": {"int": 5}, "two": null},
       "dim_params": {"two": {"int": 26, "fallback": null}},
       "fixed": [{"int": 26, "value": 2}],
       "aux_counts": [{"address": 6, "count": {"int": 12}}],
       "texts": [{"param": "bounds", "address": 7, "length": {"int": 13}}],
       "arrays": [
-        {"name": "propensity", "role": "scores", "doc": "The propensity score of each unit, its probability of treatment.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[p] or [p,pc]", "pack": {"address": 2}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+        {"name": "propensity", "role": "scores", "doc": "The propensity score of each unit, its probability of treatment.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[p] or [p,pc]", "pack": {"address": 2}, "dtype_pack": {"int": 30}, "device_read": ["F32"], "finite_text": "ValueError:{fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
       ],
       "params": [
         {"name": "method", "type": "enum", "default": "crump", "pack": {"int": 14}, "spellings": {"crump": 0, "bounds": 1}, "enum_text": "ValueError: trim_propensity: method must be 'crump' or 'bounds'", "kind_texts": ["ValueError: trim_propensity: method must be 'crump' or 'bounds'", "ValueError: trim_propensity: method must be 'crump' or 'bounds'", "ValueError: trim_propensity: method must be 'crump' or 'bounds'", "", "ValueError: trim_propensity: method must be 'crump' or 'bounds'", "ValueError: trim_propensity: method must be 'crump' or 'bounds'", "ValueError: trim_propensity: method must be 'crump' or 'bounds'"], "stage": "fit_data", "value": "str", "doc": "'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`)."},
@@ -67,15 +67,15 @@
       "signature": ["X", "treatment", "propensity", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "result_class": {"name": "OverlapResult", "note": "causal W8 (lane wire-gen): the RESULT is Python's OverlapResult (mojolearn.causal.OverlapResult)."},
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 2, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 2, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 33, "floats": 1},
       "result_object": true,
       "dims": {"a": {"int": 0}, "b": {"int": 1}, "t": {"int": 2}, "tc": {"int": 3}, "p": {"int": 4}, "pc": {"int": 5}, "two": null},
       "dim_params": {"two": {"int": 26, "fallback": null}},
       "fixed": [{"int": 26, "value": 2}],
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[a,b]", "optional": true, "none_positional": true, "pack": {"address": 0}, "finite_text": "ValueError: Input {name} contains NaN or infinity", "shape_text": "ValueError: mojolearn: {name} must be 2-D, got {got}-D shape {got_shape}. Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample.", "doc": "The covariates, optional; without them no standardized mean differences are computed."},
-        {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
-        {"name": "propensity", "role": "scores", "doc": "The propensity score of each unit, its probability of treatment.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[p] or [p,pc]", "pack": {"address": 2}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[a,b]", "optional": true, "none_positional": true, "pack": {"address": 0}, "dtype_pack": {"int": 28}, "device_read": ["F32"], "finite_text": "ValueError:Input {name} contains NaN or infinity", "shape_text": "ValueError: mojolearn: {name} must be 2-D, got {got}-D shape {got_shape}. Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample.", "doc": "The covariates, optional; without them no standardized mean differences are computed."},
+        {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "dtype_pack": {"int": 29}, "device_read": ["F32"], "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "propensity", "role": "scores", "doc": "The propensity score of each unit, its probability of treatment.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[p] or [p,pc]", "pack": {"address": 2}, "dtype_pack": {"int": 30}, "device_read": ["F32"], "finite_text": "ValueError:{fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -98,13 +98,13 @@
       "doc": "The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).",
       "signature": ["y_true", "uplift", "treatment", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 3, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 3, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 33, "floats": 1},
       "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}, "u": {"int": 8}, "uc": {"int": 9}},
       "fixed": [{"int": 16, "value": 1}],
       "arrays": [
-        {"name": "y_true", "role": "y_true", "doc": "The outcome of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
-        {"name": "uplift", "role": "scores", "doc": "The predicted uplift of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[u] or [u,uc]", "pack": {"address": 4}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
-        {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+        {"name": "y_true", "role": "y_true", "doc": "The outcome of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "dtype_pack": {"int": 31}, "device_read": ["F32"], "finite_text": "ValueError:{fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "uplift", "role": "scores", "doc": "The predicted uplift of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[u] or [u,uc]", "pack": {"address": 4}, "dtype_pack": {"int": 32}, "device_read": ["F32"], "finite_text": "ValueError:{fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "dtype_pack": {"int": 29}, "device_read": ["F32"], "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -121,13 +121,13 @@
       "doc": "The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).",
       "signature": ["y_true", "uplift", "treatment", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 4, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 4, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 33, "floats": 1},
       "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}, "u": {"int": 8}, "uc": {"int": 9}},
       "fixed": [{"int": 16, "value": 1}],
       "arrays": [
-        {"name": "y_true", "role": "y_true", "doc": "The outcome of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
-        {"name": "uplift", "role": "scores", "doc": "The predicted uplift of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[u] or [u,uc]", "pack": {"address": 4}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
-        {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+        {"name": "y_true", "role": "y_true", "doc": "The outcome of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "dtype_pack": {"int": 31}, "device_read": ["F32"], "finite_text": "ValueError:{fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "uplift", "role": "scores", "doc": "The predicted uplift of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[u] or [u,uc]", "pack": {"address": 4}, "dtype_pack": {"int": 32}, "device_read": ["F32"], "finite_text": "ValueError:{fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "dtype_pack": {"int": 29}, "device_read": ["F32"], "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -144,12 +144,12 @@
       "doc": "The uplift curve of the perfect ranking (the best achievable curve for these outcomes).",
       "signature": ["y_true", "treatment", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 5, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 5, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 33, "floats": 1},
       "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}},
       "fixed": [{"int": 16, "value": 1}],
       "arrays": [
-        {"name": "y_true", "role": "y_true", "doc": "The outcome of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
-        {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+        {"name": "y_true", "role": "y_true", "doc": "The outcome of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "dtype_pack": {"int": 31}, "device_read": ["F32"], "finite_text": "ValueError:{fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "dtype_pack": {"int": 29}, "device_read": ["F32"], "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -166,11 +166,11 @@
       "doc": "The Qini curve of the perfect ranking.",
       "signature": ["y_true", "treatment", "negative_effect", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 6, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 6, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 33, "floats": 1},
       "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}},
       "arrays": [
-        {"name": "y_true", "role": "y_true", "doc": "The outcome of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
-        {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+        {"name": "y_true", "role": "y_true", "doc": "The outcome of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "dtype_pack": {"int": 31}, "device_read": ["F32"], "finite_text": "ValueError:{fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "dtype_pack": {"int": 29}, "device_read": ["F32"], "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
       ],
       "params": [
         {"name": "negative_effect", "type": "truthy", "default": true, "pack": {"int": 16}, "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether the perfect ranking allows negative effects (any truthy value counts as True)."},
@@ -188,13 +188,13 @@
       "doc": "The area under the uplift curve, normalized by the perfect curve's.",
       "signature": ["y_true", "uplift", "treatment", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 7, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 7, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 33, "floats": 1},
       "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}, "u": {"int": 8}, "uc": {"int": 9}},
       "fixed": [{"int": 16, "value": 1}],
       "arrays": [
-        {"name": "y_true", "role": "y_true", "doc": "The outcome of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
-        {"name": "uplift", "role": "scores", "doc": "The predicted uplift of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[u] or [u,uc]", "pack": {"address": 4}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
-        {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+        {"name": "y_true", "role": "y_true", "doc": "The outcome of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "dtype_pack": {"int": 31}, "device_read": ["F32"], "finite_text": "ValueError:{fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "uplift", "role": "scores", "doc": "The predicted uplift of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[u] or [u,uc]", "pack": {"address": 4}, "dtype_pack": {"int": 32}, "device_read": ["F32"], "finite_text": "ValueError:{fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "dtype_pack": {"int": 29}, "device_read": ["F32"], "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -209,12 +209,12 @@
       "doc": "The area under the Qini curve, normalized by the perfect Qini curve's.",
       "signature": ["y_true", "uplift", "treatment", "negative_effect", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 8, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 8, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 33, "floats": 1},
       "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}, "u": {"int": 8}, "uc": {"int": 9}},
       "arrays": [
-        {"name": "y_true", "role": "y_true", "doc": "The outcome of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
-        {"name": "uplift", "role": "scores", "doc": "The predicted uplift of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[u] or [u,uc]", "pack": {"address": 4}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
-        {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+        {"name": "y_true", "role": "y_true", "doc": "The outcome of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "dtype_pack": {"int": 31}, "device_read": ["F32"], "finite_text": "ValueError:{fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "uplift", "role": "scores", "doc": "The predicted uplift of each unit.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[u] or [u,uc]", "pack": {"address": 4}, "dtype_pack": {"int": 32}, "device_read": ["F32"], "finite_text": "ValueError:{fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "dtype_pack": {"int": 29}, "device_read": ["F32"], "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
       ],
       "params": [
         {"name": "negative_effect", "type": "truthy", "default": true, "pack": {"int": 16}, "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether the perfect Qini ranking allows negative effects (Python's truthiness)."},

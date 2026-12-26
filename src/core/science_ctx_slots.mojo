@@ -34,8 +34,13 @@ comptime TSA_CTX_SLOT: StaticString = ("MojolearnTsaContextIdenticalV3"
 comptime BAYES_CTX_SLOT: StaticString = ("MojolearnXBayesContextIdenticalV1"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXBayesContextFastV1")
 
+#: the propensity, overlap and uplift functions and the causal estimators (causal/device.mojo; lane w923)
+comptime CAUSAL_CTX_SLOT: StaticString = ("MojolearnXCausalContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXCausalContextFastV1")
+
 
 def on_science_queue(name: StaticString) -> Bool:
     """Whether the process context `name` is one of this file's (module note). Evaluated at compile time."""
     return (name == MCRISK_CTX_SLOT or name == PORTFOLIO_CTX_SLOT or name == NEURALOPS_CTX_SLOT
-            or name == GEOSTAT_CTX_SLOT or name == ECG_CTX_SLOT or name == TSA_CTX_SLOT or name == BAYES_CTX_SLOT)
+            or name == GEOSTAT_CTX_SLOT or name == ECG_CTX_SLOT or name == TSA_CTX_SLOT or name == BAYES_CTX_SLOT
+            or name == CAUSAL_CTX_SLOT)

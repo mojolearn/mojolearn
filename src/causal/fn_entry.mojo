@@ -44,7 +44,11 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
     12 the lent list's count, 13 the lent text's length, 14 method (trim: 0 'crump', 1 'bounds'), 15 calibrate_p,
     16 negative_effect, 17 .. 25 the capacities of outputs 0 .. 8, 26 the constant 2 (an output's shape symbol),
     27 p_model's state handle (0: None; the reader packs a function's handle param into its int slot: audit-p3-f8's
-    R1-F8a'; audit-p3-f6a-RESULT.md E3A CONTRACT, filled by lane causal)
+    R1-F8a'; audit-p3-f6a-RESULT.md E3A CONTRACT, filled by lane causal),
+    28 + k the dtype word of the array at address k (k 0 .. 4), core/device_write.mojo DEVICE_ARRAY_BIT set where it is
+    lent on the device (float32; lane w923: X, X_pred and the vectors but compute_propensity_score's treatment, whose
+    labels the member's fit reads on the host): `_lend` puts causal/lent.mojo's address word in the place of its address.
+    The answers are a few numbers, or a curve whose length the run decides: the host's
   floats (CAUSAL_FN_FLOATS): 0 reserved
   outputs: compute_propensity_score p, coef_ (float32), intercept_, n_iter_, n_features_in_; trim_propensity keep
   (uint8), band (2); overlap_diagnostics propensity_min, propensity_max, propensity_mean, common_support (2 each),
@@ -76,6 +80,8 @@ from causal.propensity import propensity_fit
 from causal.causal_plans import CAUSAL_KIND_PROPENSITY
 from causal.causal_member import causal_propensity_spec, causal_propensity_keep
 from causal.request import Words, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_CURVE, DOP_SCORE
+from causal.lent import CausalLent, MARK_NOT_BINARY, MARK_ONE, MARK_OUTSIDE, MARK_ZERO, vector_marks
+from core.device_write import on_device
 from causal.host_entry import (
     CAUSAL_CURVE_UPLIFT, CAUSAL_CURVE_QINI, CAUSAL_CURVE_PERFECT_UPLIFT, CAUSAL_CURVE_PERFECT_QINI, CAUSAL_OV_MIN,
     CAUSAL_OV_MAX, CAUSAL_OV_MEAN, CAUSAL_OV_SUPPORT, CAUSAL_OV_ESS, CAUSAL_OV_OUTSIDE, CAUSAL_OV_SMD,
@@ -93,7 +99,7 @@ comptime CAUSAL_FN_UPLIFT_AUC = 7
 comptime CAUSAL_FN_QINI_AUC = 8
 comptime CAUSAL_FN_OPERATION_COUNT = 9
 comptime CAUSAL_FN_ADDRESSES = 18
-comptime CAUSAL_FN_INTS = 28
+comptime CAUSAL_FN_INTS = 33
 comptime CAUSAL_FN_FLOATS = 1
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
@@ -120,8 +126,21 @@ comptime _I_CALIBRATE = 15
 comptime _I_NEGATIVE = 16
 comptime _I_CAP = 17
 comptime _I_MODEL = 27
+comptime _I_DTYPE = 28
 
 comptime WP = MutPointer[Int, MutUntrackedOrigin]
+
+
+def _lend(operation: Int, a: WP, q: WP, mut held: CausalLent) raises:
+    """Every array lent on the device named by its address word (causal/lent.mojo) from here on: five bit tests a call."""
+    for k in range(5):  # small-loop(the arrays at addresses 0 .. 4)
+        if not on_device(q[_I_DTYPE + k]):
+            continue
+        var rows = q[2 * k]
+        if k == _A_X or (k == _A_P and operation == CAUSAL_FN_PROPENSITY):
+            a[k] = held.matrix(a[k], rows * q[2 * k + 1])
+        elif rows > 0:
+            a[k] = held.vector(a[k], rows * max(q[2 * k + 1], 1))
 
 
 # ---- the doors' admission helpers (bindings/causal_unpack.mojo), on the request's words
@@ -150,11 +169,21 @@ def _treatment(a: WP, q: WP, n: Int, who: String, name: String) raises:
     var got = _vec(q, _I_T, who, name)
     if n >= 0 and got != n:
         raise Error("ValueError: " + who + ": " + name + " has " + String(got) + " values for " + String(n) + " rows")
-    var t = F64P(unsafe_from_address=a[_A_T])
-    if any_not_binary(t, got):
+    var binary: Bool
+    var both = True
+    if a[_A_T] < 0:  # lent on the device: one launch answers the three questions
+        var marks = vector_marks(a[_A_T], got)
+        binary = (marks & MARK_NOT_BINARY) == 0
+        both = (marks & MARK_ZERO) != 0 and (marks & MARK_ONE) != 0
+    else:
+        var t = F64P(unsafe_from_address=a[_A_T])
+        binary = not any_not_binary(t, got)
+        if binary:
+            var treated = count_treated(t, got)
+            both = treated != 0 and treated != got
+    if not binary:
         raise Error("ValueError: " + who + ": " + name + " must be binary (0 for control, 1 for treated)")
-    var treated = count_treated(t, got)
-    if treated == 0 or treated == got:
+    if not both:
         raise Error("ValueError: " + who + ": " + name + " must hold both treated (1) and control (0) rows")
 
 
@@ -171,12 +200,14 @@ def _mat(q: WP, at: Int, name: String) raises:
 
 def _open_unit(a: WP, at: Int, n: Int, who: String) raises:
     """`_open_unit` (causal/common.mojo `any_outside_open_unit`, across the cores)."""
-    if any_outside_open_unit(F64P(unsafe_from_address=a[at]), n):
+    if ((vector_marks(a[at], n) & MARK_OUTSIDE) != 0 if a[at] < 0
+            else any_outside_open_unit(F64P(unsafe_from_address=a[at]), n)):
         raise Error("ValueError: " + who + ": propensity scores must lie strictly between 0 and 1")
 
 
 def _binary_y(a: WP, n: Int, who: String) raises:
-    if any_not_binary(F64P(unsafe_from_address=a[_A_Y]), n):
+    if ((vector_marks(a[_A_Y], n) & MARK_NOT_BINARY) != 0 if a[_A_Y] < 0
+            else any_not_binary(F64P(unsafe_from_address=a[_A_Y]), n)):
         raise Error("ValueError: " + who + ": y_true must be binary (0 or 1)")
 
 
@@ -327,7 +358,6 @@ def _propensity(a: WP, q: WP) raises -> Int:
 def _trim(a: WP, q: WP) raises:
     var who = String("trim_propensity")
     var n = _vec(q, _I_P, who, "propensity")
-    var p = F64P(unsafe_from_address=a[_A_P])
     var kind = TRIM_CRUMP
     var lower = 0.0
     var upper = 1.0
@@ -353,7 +383,7 @@ def _trim(a: WP, q: WP) raises:
     _capacity(q, 1, 2)
     var sc = List[Int64](length=3, fill=Int64(0))  # kept, lower word, upper word
     var w = Words(DOP_TRIM)
-    w.put(Int(p))
+    w.put(a[_A_P])
     w.put(n)
     w.put(kind)
     w.put_word(lower)
@@ -477,6 +507,8 @@ def causal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if not a[_A_RUN] or not a[_A_OUT]:
             raise Error("RuntimeError: causal function entry: the request layout differs")
         var word = 0
+        var held = CausalLent()
+        _lend(operation, a, q, held)
         if operation == CAUSAL_FN_PROPENSITY:
             word = _propensity(a, q)  # the fitted model's state handle: the "p_model" output (the result word)
         elif operation == CAUSAL_FN_TRIM:
@@ -495,6 +527,7 @@ def causal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _score(a, q, False)
         else:
             _score(a, q, True)
+        held.keep()  # its device words were read by the runs above, which have waited
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
     except problem:
