@@ -32,9 +32,9 @@ of float64 words (a, b, c) and one of integers (q); the comment at each operatio
   MC_STATE_RESPONSE  the frequency response of a system of matrices at one point (`state_response`)
 
 THE BLOCKS OF A SIMULATION. x_{n+1} = A x_n + B0 u_n + B1 u_{n+1} is a chain by definition. Every block of LTI_BLOCK steps
-is run from rest (`forced_block`); the blocks' first states are the states of the system A^LTI_BLOCK whose inputs those
-are, a simulation again (signal/lti_fn.mojo `_carried`); then every block is run from its first state, one thread a block
-(`simulate_block`): the same order of operations on every column.
+is run from rest (`forced_block`); the blocks' first states, a chain over the blocks, are a scan of those with the powers of
+A^LTI_BLOCK, one launch each time the reach doubles (`carried_state`, signal/samples_run.mojo `carry_run`); then every block
+is run from its first state, one thread a block (`simulate_block`): the same order of operations on every column.
 
 Nothing here allocates, launches or keeps state."""
 from std.bit import pop_count
@@ -447,6 +447,24 @@ def forced_block[WIDE: Bool](block: Int, a: DW, b: DW, q: MIntPtr, dst: DW, own:
         _advance[WIDE](frame, own, s, 0, a, b, s, m, n + 1)
     for i in range(s):  # the states
         dst.unsafe_store(block * s + i, _held[WIDE](frame, own, i))
+
+
+@always_inline
+def carried_state(e: Int, p: DW, f: DW, s: Int, reach: Int) -> D64:
+    """State e of the blocks' rows (s states a row) after one step of their scan: row b's own part and `reach` rows' of the
+    ones before it, f[b] + p f[b - reach], p the system's power over `reach` blocks. A state at rest adds nothing, however
+    large its column of the power is."""
+    var v = f.unsafe_load(e)
+    var row = e // s
+    if row < reach:
+        return v
+    var line = (e - row * s) * s
+    var from_at = (row - reach) * s
+    for j in range(s):  # the states of the row before
+        var x = f.unsafe_load(from_at + j)
+        if x << 1 != 0:
+            v = dadd(v, dmul(p.unsafe_load(line + j), x))
+    return v
 
 
 @always_inline

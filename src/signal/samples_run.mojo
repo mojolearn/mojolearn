@@ -26,8 +26,8 @@ from signal.design import words_dw
 from signal.design_words import CW, DW
 from signal.device.sig_device import SIG_TPB, _SIG_DEVCTX_SLOT
 from signal.more_cells import (
-    BLOCK_FORCED, BLOCK_RESPONSE, BLOCK_STEPS, MC_FIRST, MC_STATE_RESPONSE, forced_block, more_cell, simulate_block,
-    state_response,
+    BLOCK_FORCED, BLOCK_RESPONSE, BLOCK_STEPS, MC_FIRST, MC_STATE_RESPONSE, carried_state, forced_block, more_cell,
+    simulate_block, state_response,
 )
 from signal.samples_cells import SIntPtr, sample_cell
 
@@ -48,6 +48,8 @@ struct SampleTables(Movable):
     #: a and b on the device: at most one buffer each
     var on_a: List[DeviceBuffer[DType.uint64]]
     var on_b: List[DeviceBuffer[DType.uint64]]
+    #: lane w910a: c, made on the device for `blocks_run` (`carry_run`); empty: the list `c`
+    var on_c: List[DeviceBuffer[DType.uint64]]
     #: lane w890: the addresses the runs write are device memory
     var there: Bool
     #: lane w910: a was lent (`lend_a`): the list `a` does not hold the samples
@@ -63,6 +65,7 @@ struct SampleTables(Movable):
         self.holds_b = holds_b
         self.on_a = List[DeviceBuffer[DType.uint64]]()
         self.on_b = List[DeviceBuffer[DType.uint64]]()
+        self.on_c = List[DeviceBuffer[DType.uint64]]()
         self.there = False
         self.lent_a = False
         if len(self.a) == 0:
@@ -302,7 +305,10 @@ def blocks_run[WHAT: Int, WIDE: Bool, DEVICE: Bool](
             t.on_a.append(transfer_upload_list[DType.uint64](ctx, t.a, len(t.a), len(t.a)))
         if len(t.on_b) == 0:
             t.on_b.append(transfer_upload_list[DType.uint64](ctx, t.b, len(t.b), len(t.b)))
-        var cb = transfer_upload_list[DType.uint64](ctx, t.c, len(t.c), len(t.c))
+        var held_c = len(t.on_c) > 0
+        if not held_c:
+            t.on_c.append(transfer_upload_list[DType.uint64](ctx, t.c, len(t.c), len(t.c)))
+        var cp: DW = t.on_c[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var qb = transfer_upload_list[DType.int64](ctx, t.q, len(t.q), len(t.q))
         var made = ctx.enqueue_create_buffer[DType.uint64](first + rest + span * room)  # the answers, then the items' own words
         var ap: DW = t.on_a[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -311,7 +317,7 @@ def blocks_run[WHAT: Int, WIDE: Bool, DEVICE: Bool](
         while start < blocks:  # driver-loop: over the ranges of the items (one unless their own words are huge)
             var count = min(span, blocks - start)
             ctx.enqueue_function[blocks_kernel[WHAT, WIDE]](
-                ap, bp, cb.unsafe_ptr(), qb.unsafe_ptr(), made.unsafe_ptr(), Int64(first), Int64(first + rest), Int64(room),
+                ap, bp, cp, qb.unsafe_ptr(), made.unsafe_ptr(), Int64(first), Int64(first + rest), Int64(room),
                 Int64(start), Int64(count),
                 grid_dim=((count + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
             )
@@ -335,8 +341,9 @@ def blocks_run[WHAT: Int, WIDE: Bool, DEVICE: Bool](
             t.on_a.clear()
         if not t.holds_b:
             t.on_b.clear()
-        _ = cb^  # read by the launch above
-        _ = qb^
+        if not held_c:
+            t.on_c.clear()
+        _ = qb^  # read by the launch above
         _ = made^
     else:
         var a = words_dw(t.a)
@@ -357,6 +364,85 @@ def blocks_run[WHAT: Int, WIDE: Bool, DEVICE: Bool](
             host_parallelize(task, count, count * max(work, 1))
             start += count
         _ = len(held)  # written and read through its address above
+
+
+def carry_kernel(p: DW, f: DW, dst: DW, s: Int64, reach: Int64, total: Int64):
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e < Int(total):
+        dst.unsafe_store(e, carried_state(e, p, f, Int(s), Int(reach)))
+
+
+def carry_run[DEVICE: Bool](mut t: SampleTables, var powers: List[UInt64], s: Int, blocks: Int, first: List[UInt64],
+                            wide: Bool, work: Int) raises:
+    """Gives a simulation's tables (all but c set) the first states of its blocks 0 .. `blocks`, s states a row, as c, on the
+    column (lane w910a: they passed through the host). `first`: block 0's; every other block's own part is the states of
+    the block before it from rest (BLOCK_FORCED, `work` operations a block, `wide` as `blocks_run`'s WIDE). Then the scan:
+    `powers` holds the system's s x s power over 1, 2, 4 .. blocks, as many as reach `blocks`, and each is one step over
+    all the rows (`carried_state`), an element a thread. One upload of the powers, no download, the scan's launches queued
+    together."""
+    var rows = blocks + 1
+    var total = rows * s
+    var steps = len(powers) // (s * s)
+    comptime if DEVICE:
+        var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
+        var now = ctx.enqueue_create_buffer[DType.uint64](total)
+        var then = ctx.enqueue_create_buffer[DType.uint64](total)
+        t.there = True
+        _forced_into[DEVICE](t, s, blocks, wide, work, Int(now.unsafe_ptr()) + 8 * s)
+        t.there = False
+        var head = now.create_sub_buffer[DType.uint64](0, s)
+        ctx.enqueue_copy(dst_buf=head, src_ptr=first.unsafe_ptr())
+        var pb = transfer_upload_list[DType.uint64](ctx, powers, len(powers), len(powers))
+        var pp: DW = pb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        for k in range(steps):  # driver-loop: over the doublings of the reach (each reads the rows of the last)
+            ctx.enqueue_function[carry_kernel](
+                pp + k * s * s, now.unsafe_ptr(), then.unsafe_ptr(), Int64(s), Int64(1 << k), Int64(total),
+                grid_dim=((total + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
+            )
+            swap(now, then)
+        ctx.synchronize()
+        _ = len(first)  # read by the copy above, which is done
+        _ = head^
+        _ = pb^
+        _ = then^
+        t.on_c.append(now^)
+    else:
+        var now = List[UInt64](unsafe_uninit_length=total)
+        var then = List[UInt64](unsafe_uninit_length=total)
+        for i in range(s):  # small-loop(a system's states)
+            now[i] = first[i]
+        _forced_into[DEVICE](t, s, blocks, wide, work, Int(now.unsafe_ptr()) + 8 * s)
+        var pp = words_dw(powers)
+        for k in range(steps):  # driver-loop: over the doublings of the reach (each reads the rows of the last)
+            var f = words_dw(now)
+            var dst = words_dw(then)
+            var p = pp + k * s * s
+            var reach = 1 << k
+
+            def row(b: Int) {imm p, imm f, imm dst, imm s, imm reach}:
+                for e in range(b * s, (b + 1) * s):  # parallel: this row's states
+                    dst.unsafe_store(e, carried_state(e, p, f, s, reach))
+
+            host_parallelize(row, rows, 2 * total * s)
+            swap(now, then)
+        _ = len(powers)  # read through its address above
+        swap(t.c, now)
+
+
+def _forced_into[DEVICE: Bool](mut t: SampleTables, s: Int, blocks: Int, wide: Bool, work: Int, dst: Int) raises:
+    """Every block's last states from rest at `dst`."""
+    if wide:
+        blocks_run[BLOCK_FORCED, True, DEVICE](t, blocks, work, dst, blocks * s, room=2 * s)
+    else:
+        blocks_run[BLOCK_FORCED, False, DEVICE](t, blocks, work, dst, blocks * s)
+
+
+def samples_kept[OP: Int](mut t: SampleTables, total: Int, work: Int) raises -> DeviceBuffer[DType.uint64]:
+    """A GPU run's elements, one word each, left on the device for the run that reads them next (lane w910a)."""
+    var made = process_ctx[_SIG_DEVCTX_SLOT]().enqueue_create_buffer[DType.uint64](max(total, 1))
+    t.there = True
+    samples_run[OP, DType.uint64, 1, True](t, total, work, Int(made.unsafe_ptr()))
+    return made^
 
 
 def samples_list[OP: Int, WORDS: Int, DEVICE: Bool](mut t: SampleTables, total: Int, work: Int) raises -> List[UInt64]:
