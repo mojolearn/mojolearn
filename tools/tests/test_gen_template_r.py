@@ -427,6 +427,26 @@ def test_label_sets_are_one_positional_list_of_block_entries_y():
             'variadic = TRUE))') in data
 
 
+def test_a_named_block_states_each_declared_array_and_which_are_optional():
+    # lane w929 (the behaviour C++ / Rust / Go test): the rich data names every declared array of a named block, says
+    # which are optional and that the caller names the list's entries; R/model.R `.ml_call_rich` sends one given under
+    # its name, leaves an optional one out, and keeps a required one's place
+    arrays = [{"name": "X_train", "dtypes": ["F32"]}, {"name": "router", "dtypes": ["F32"], "optional": True},
+              {"name": "fit_params_arrays", "dtypes": ["F32"], "optional": True, "variadic": True}]
+    mp = r_template.plan.method_plan(method("conformalize", (), form="result", call="admit", arrays=arrays,
+                                            arrays_named=True, outputs=[{"name": "self", "kind": "self"}]))
+    data = r_template.rich_data(mp)
+    assert data.startswith('list(order = c("X_train", "router"), ')
+    assert ('arrays = list(list(name = "X_train", dtypes = c("F32"), optional = FALSE, variadic = FALSE), '
+            'list(name = "router", dtypes = c("F32"), optional = TRUE, variadic = FALSE), '
+            'list(name = "fit_params_arrays", dtypes = c("F32"), optional = TRUE, variadic = TRUE)), '
+            'arrays_named = TRUE') in data
+    runtime = (ROOT / "r" / "mojolearn" / "R" / "model.R").read_text()
+    assert "      if (!isTRUE(a$optional) && !isTRUE(a$variadic) && (a$name != \"X\" || x_in_block)" in runtime
+    assert "      keys <- c(keys, a$name)\n      arrays <- c(arrays, list(.ml_rich_array(v, a$dtypes)))\n" in runtime
+    assert "    if (isTRUE(rich$arrays_named) && is.list(v)) {\n" in runtime
+
+
 def test_inout_arrays_not_held_are_named_for_the_f32io_copy():
     # lane w56-r (test-second-wave.R:28, SGD step "grads is written in place, so it must be float32 in C order"): the
     # rich data names an array the core writes in place that is not held (`inout`: R/model.R `.ml_call_rich` sends it

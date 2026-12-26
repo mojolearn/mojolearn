@@ -510,6 +510,24 @@ def test_rich_info_marks_optional_arrays():
     assert "'array_optional', logical([0, 0, 1])" in info
 
 
+def test_a_named_block_states_each_declared_array_and_which_are_optional():
+    # lane w929 (the behaviour C++ / Rust / Go test): the rich struct names every declared array of a named block and
+    # says the caller names the list's entries; Model.m call_rich sends one given under its name and leaves an optional
+    # one out
+    arrays = [{"name": "X_train", "dtypes": ["F32"]}, {"name": "router", "dtypes": ["F32"], "optional": True},
+              {"name": "fit_params_arrays", "dtypes": ["F32"], "optional": True, "variadic": True}]
+    info = mt.rich_info(mt.plan.method_plan(method("conformalize", (), form="result", call="admit", arrays=arrays,
+                                                   arrays_named=True, outputs=[{"name": "self", "kind": "self"}])))
+    assert "'array_names', {{'X_train', 'router', 'fit_params_arrays'}}, " in info
+    assert "'array_variadic', logical([0, 0, 1]), 'array_optional', logical([0, 1, 1]), " in info
+    assert "'arrays_named', true, " in info
+    model = (ROOT / PKG / "Model.m").read_text()
+    assert ("                elseif ~isempty(v)\n                    keys{end + 1} = name; %#ok<AGROW>\n"
+            "                    arrays{end + 1} = mojolearn.Model.rich_array(v, r.array_dtypes{a}); %#ok<AGROW>\n"
+            "                elseif ~r.array_optional(a) && ") in model
+    assert "                if r.array_variadic(a) && r.arrays_named && named_struct\n" in model
+
+
 def _listed(varargs=True, sequence=False):
     """Lane w664a: a class whose first parameter is an estimator list (Sequential's layers): with the class-level
     "varargs" (and, `sequence`, "sequence_of" over its method `layers`, of no input), or without it (Pipeline's,

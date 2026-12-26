@@ -544,6 +544,8 @@ def test_a_per_output_output_returns_the_nested_output():
     head = next(line for line in text.splitlines() if line.startswith("func (e *Prog) Run("))
     assert head.endswith(" (Output, error) {"), head
     assert '\to, _ := r.Outputs.Get("outputs")\n\treturn o, nil\n' in text
+    # (lane w929) a named block of one list is the caller's map, its entries under their names
+    assert "\tarrs_, keys_ := namedArrays(arrays)\n" in text
 
 
 def test_a_named_block_optional_array_is_left_out_when_nil():

@@ -243,6 +243,47 @@ def test_rich_methods_served():
     assert 'def Params.toArgs (p : Params) : Array (String × Arg) :=\n  #[("lr", p.lr)]' in text
 
 
+def _named_block(name, arrays):
+    return method(name, call="admit", inputs=[], form="result", arrays_named=True, arrays=arrays,
+                  outputs=[{"name": "self", "kind": "self"}])
+
+
+def test_a_named_block_sends_every_declared_array_under_its_core_name():
+    # lane w929 (as C++ / Rust / Go): the conformal fit(X_train, y_train, fit_params)'s declared arrays are one NDArray
+    # each, sent under their core names; only the dict param's list is named by the caller, after them. Each was a list
+    # of (name, array) pairs the caller had to name again
+    text, left = offered_text(estimator([_named_block("conformalize", [
+        {"name": "X_train", "dtypes": ["F32"]}, {"name": "y_train", "dtypes": ["F32"]},
+        {"name": "fit_params_arrays", "dtypes": ["F32"], "variadic": True, "optional": True, "dict_of": "fit_params"}])]))
+    assert not left
+    assert ("def conformalize (m : Toy) (XTrain : NDArray) (yTrain : NDArray) "
+            "(fitParamsArrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do") in text
+    assert ('kwargs (Runtime.blockOne "X_train" XTrain ++ Runtime.blockOne "y_train" yTrain ++ '
+            'Runtime.blockNamed fitParamsArrays) #[("self", 6)]') in text
+
+
+def test_a_named_block_optional_array_is_sent_only_when_given():
+    # MoEBlock.setWeights (router := some r): Runtime.blockOpt adds no entry for an array not given
+    text, left = offered_text(estimator([_named_block("set_weights", [
+        {"name": n, "dtypes": ["F32"], "optional": True} for n in ("router", "down_proj")])]))
+    assert not left
+    assert ("def setWeights (m : Toy) (router : Option NDArray := Option.none) "
+            "(downProj : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do") in text
+    assert '(Runtime.blockOpt "router" router ++ Runtime.blockOpt "down_proj" downProj)' in text
+
+
+def test_a_named_block_of_the_callers_names_takes_one_list():
+    # one declared list, or no declared array at all (a layer's load_state_dict: nothing took its arrays, lane w929)
+    text, left = offered_text(estimator([
+        _named_block("load_layers", [{"name": "layers", "dtypes": ["F32"], "variadic": True}]),
+        _named_block("load_state_dict", [])]))
+    assert not left
+    assert "def loadLayers (m : Toy) (layers : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[])" in text
+    assert "(Runtime.blockNamed layers)" in text
+    assert "def loadStateDict (m : Toy) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[])" in text
+    assert "(Runtime.blockNamed arrays)" in text
+
+
 def test_protocols_scalars_and_keyword_arrays():
     size = method("__len__", op="SCORE", form="scalar", inputs=[], protocol="len")
     get = method("__getitem__", op="TRANSFORM", form="result", inputs=[], protocol="getitem",
