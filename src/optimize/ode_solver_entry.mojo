@@ -171,7 +171,7 @@ def _held_counts(a: F5IntPtr, q: F5IntPtr, plan: IvpPlan, second: Bool, mut coun
     # the two of them that the integration goes on from as indices: BDF's order into its rows of differences (1 in the state of
     # a method without one), and the times answered, none in the state between two calls
     if held[IN_ORDER] < 0 or held[IN_ORDER] > BDF_ORDERS or held[IN_TIMES] != 0:
-        raise Error("ValueError: " + String(_WHERE) + ": counts are not the state of a solver of this fun and method")
+        raise Error("ValueError: " + String(_WHERE) + ": counts hold an order or a count of times that no solver leaves")
 
 
 def _answer(plan: IvpPlan, t: Float64, t_old: Float64, var y: ResultArray, status: Int, nfev: Int, njev: Int, nlu: Int,
