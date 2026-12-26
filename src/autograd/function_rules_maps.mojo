@@ -2949,70 +2949,85 @@ def _interp(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
-def _interp1d(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """interp1d_values in the places of evaluation (and in y, by its columns): the derivative of the spline of its degree
-    through the data (make_interp_spline and bspline, the two calls the kind is); 0 for the kinds that hold a value, and
-    where a number fills what lies outside."""
-    var jx = _entry(call, String("x"))
-    var jy = _entry(call, String("y"))
-    var jn = _entry(call, String("xnew"))
+def _held_back(call: RuleCall, mut p: RuleProgram, kept: List[Int], jy: Int, axis: Int, n: Int, asked: List[Int],
+               g: Int) raises -> Int:
+    """(n, curves): the gradient of values of which each answer is one, g (points, curves). Which one it is the function says
+    itself: its answer for the values 1, 2, 3, .. (0: a number that fills what lies outside)."""
+    var arrays = kept.copy()
+    for j in range(len(arrays)):  # small-loop(the node's array arguments)
+        if call.array_keys[j].startswith("fill_value"):
+            arrays[j] = -1
+    var line = _counting(p, n)
+    arrays[jy] = p.add(line, p.number(line, Float32(1)))
+    var settings = _settings(call, [String("fill_value"), String("fill_value_above"), String("axis")])
+    if call.name != "interpolate.nearest_nd_interpolator":
+        settings += ", \"fill_value\": " + ("\"extrapolate\"" if _goes_on(call) else "0.0")
+    if axis >= 0:
+        settings += ", \"axis\": 0"
+    var m = _count(asked, 0, len(asked))
+    var which = p.reshape(_again(p, call, call.name, arrays, settings, asked), [m])
+    var held = p.compare(RULE_GT, which, p.number(which, Float32(0)))
+    var place = p.mul(p.sub(which, p.number(which, Float32(1))), held)
+    return _add_at(p, [n, p.dim(g, 1)], [place], [m], p.mul(g, p.reshape(held, [m, 1])))
+
+
+def _goes_on(call: RuleCall) -> Bool:
+    """The caller asked for the end pieces outside the data (fill_value 'extrapolate')."""
+    return call.text("fill_value", String("")) == "extrapolate"
+
+
+def _line(call: RuleCall, mut r: RuleBuild, jx: Int, jy: Int, jn: Int, degree: Int, along: Int) raises -> Bool:
+    """Data on a line read at places: interp1d_values, and griddata in one dimension (arguments jx, jy and jn: the data's
+    places, values along axis `along`, the places asked for). The spline of its degree through the sorted data
+    (make_interp_spline and bspline, the calls the kind is): its slope in the places, 0 where a number fills what lies outside;
+    the values' gradient by its two adjoints. Degree 0: each answer is one of the values, and does not move with its place."""
     if jx < 0 or jy < 0 or jn < 0:
         return False
-    var kind = call.text("kind", String("linear"))
-    var k = 0
-    if not call.is_text("kind") and call.at("kind") >= 0:
-        k = call.whole("kind", 1)
-    elif kind == "linear" or kind == "slinear":
-        k = 1
-    elif kind == "quadratic":
-        k = 2
-    elif kind == "cubic":
-        k = 3
     var iy = call.array_inputs[jy]
+    var inew = call.array_inputs[jn]
     var y_dims = call.in_shapes[iy].dims()
-    var axis = call.whole("axis", -1)
-    if axis < 0:
-        axis += len(y_dims)
-    if axis < 0 or axis >= len(y_dims):
+    var axis = along + len(y_dims) if along < 0 else along
+    if axis < 0 or axis >= len(y_dims) or y_dims[axis] > _MOST_PLACES:
         return False
     var n = y_dims[axis]
-    if n <= max(k, 1):
+    var k = degree if n > 1 else 0
+    if n <= k:
         return False
-    var gx = r.guard.values(call.array_inputs[jx], call.in_ids[call.array_inputs[jx]])
-    var falls = r.guard.compare(RULE_LE, r.guard.narrow(gx, 0, 1, n - 1), r.guard.narrow(gx, 0, 0, n - 1))
-    r.refuse_if(r.guard.add(r.guard.sum(falls, [0]), r.guard.sum(r.bad_answer(False), [0])),
-                String("the places of the data do not ascend, or the answer is not finite"))
+    r.refuse_answer(False, String("a place of evaluation lies outside, or the answer is not finite"))
     var kept = _keep_others(r, call, -1)
     var g = r.gradient()
-    var inew = call.array_inputs[jn]
+    ref p = r.backward
     var m = call.in_shapes[inew].count()
-    if k > 0:
-        ref p = r.backward
-        var x = p.values(kept[jx], call.in_ids[call.array_inputs[jx]])
-        var at = p.reshape(p.values(kept[jn], call.in_ids[inew]), [m])
-        var knots = p.call(String("interpolate.make_interp_spline"), [x, kept[jy]],
-                           String("\"x\": {\"@input\": 0}, \"y\": {\"@input\": 1}, \"k\": ") + String(k) + ", \"axis\": "
-                           + String(axis), [n + k + 1])
-        var c_dims: List[Int] = [n]
-        var slope_dims: List[Int] = [m]
-        for d in range(len(y_dims)):  # small-loop(the axes)
-            if d != axis:
-                c_dims.append(y_dims[d])
-                slope_dims.append(y_dims[d])
-        var c = p.output(knots, 1, c_dims)
-        var slope = p.call(String("interpolate.bspline"), [knots, c, at],
-                           String("\"t\": {\"@input\": 0}, \"c\": {\"@input\": 1}, \"x\": {\"@input\": 2}, \"k\": ") + String(k)
-                           + ", \"nu\": 1, \"extrapolate\": true", slope_dims)
-        var curves = _count(y_dims, 0, len(y_dims)) // n
-        var weighed = p.mul(p.reshape(slope, [m, curves]), _points_first(p, g, axis, call.in_shapes[inew].ndim))
-        var total = p.reshape(p.sum(weighed, [1]), [m])
-        if call.text("fill_value", String("")) != "extrapolate":
-            var low = p.compare(RULE_LT, at, p.narrow(x, 0, 0, 1))
-            var high = p.compare(RULE_GT, at, p.narrow(x, 0, n - 1, 1))
-            total = p.pick(p.add(low, high), p.full([1], Float32(0)), total)
-        r.give(inew, p.reshape(total, call.in_shapes[inew].dims()))
+    var asked = call.in_shapes[inew].dims()
+    g = _points_first(p, g, axis, len(asked))
+    if k == 0:
+        if r.wants(iy):
+            var keyed = axis if call.name == "interpolate.interp1d_values" else -1
+            r.give(iy, _axis_home(p, _held_back(call, p, kept, jy, keyed, n, asked, g), y_dims, axis))
+        return True
+    var x = p.reshape(p.values(kept[jx], call.in_ids[call.array_inputs[jx]]), [n])
+    var at = p.reshape(p.values(kept[jn], call.in_ids[inew]), [m])
+    # (the function sorts the data: the data's numbers in ascending order of their places)
+    var order = p.node(_OP_TOPK, [x], [n, 0, 0], List[Float32](), ShapeN.of([n]))
+    x = _take(p, x, order, n)
+    if not _goes_on(call):
+        var inside = p.mul(p.compare(RULE_GE, at, p.narrow(x, 0, 0, 1)), p.compare(RULE_LE, at, p.narrow(x, 0, n - 1, 1)))
+        g = p.mul(g, p.reshape(inside, [m, 1]))
+    var t = -1
+    if r.wants(inew):
+        var values = _take(p, _axis_front(p, p.values(kept[jy], call.in_ids[iy]), axis), order, n)
+        var curves = p.dim(values, 1)
+        t = p.call(String("interpolate.make_interp_spline"), [x, values],
+                   String("\"x\": {\"@input\": 0}, \"y\": {\"@input\": 1}, \"k\": ") + String(k), [n + k + 1])
+        var slope = _bspline(p, t, p.output(t, 1, [n, curves]), at, k, 1, False, [m, curves])
+        r.give(inew, p.reshape(p.sum(p.mul(slope, g), [1]), asked))
     if r.wants(iy):
-        return _column_terms(call, r, kept, g, _column_row(call.name))
+        if t < 0:
+            t = _knots(p, x, n, k, String(""), n + k + 1)
+        var made = _spline_back(p, t, k, n, at, m, 0, g)
+        if k > 1:  # (of degree 1 the coefficients are the values)
+            made = _fit_back(p, x, n, t, n, made, k, 0, 0)
+        r.give(iy, _axis_home(p, _scatter(p, made, order, n), y_dims, axis))
     return True
 
 
@@ -3021,31 +3036,17 @@ def _columns(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var row = _column_row(call.name)
     if len(row) == 0 or call.output != atol(row[3]):
         return False
-    var served: List[String] = [row[1].copy()]
-    if row[0] == "cubic_hermite_spline":
-        served.append(String("dydx"))
-    if not _wants_only(call, r, served):
+    if not _wants_only(call, r, [row[1].copy()]) or call.text("method", String("")) == "pchip":
         return False
-    # what makes the answer no linear map of the argument, or its columns no arguments of the function
-    if (call.text("bc_type", String("")) == "periodic" or call.text("bc_type_end", String("")) == "periodic"
-            or call.text("method", String("")) == "pchip"
-            or (row[0] == "make_smoothing_spline" and call.at("lam") < 0)):
-        return False
-    for k in range(len(call.keys)):  # small-loop(the node's named values)
-        if call.keys[k].startswith("deriv_") and call.at(call.keys[k]) >= 0:
-            return False
-    for j in range(len(call.array_keys)):  # small-loop(the node's array arguments)
-        if call.array_keys[j].startswith("deriv_"):
-            return False
     r.refuse_answer(False, String("a place of evaluation lies outside, or the answer is not finite"))
-    var kept = _keep_others(r, call, _entry(call, row[1]) if len(served) == 1 else -1)
+    var kept = _keep_others(r, call, _entry(call, row[1]))
     var g = r.gradient()
     return _column_terms(call, r, kept, g, row)
 
 
 def _column_terms(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, row: List[String]) raises -> Bool:
-    """The gradient of the argument(s) of `row`: L^T g, L the function of the identity matrix in that argument's place (the
-    module's THE COLUMNS). An array that fills a part of the answer, or a second linear argument, is left out or 0 there."""
+    """The gradient of the argument of `row`: L^T g, L the function of the identity matrix in that argument's place (the
+    module's THE COLUMNS). An array that fills a part of the answer is left out there."""
     var omitted = rule_cut(row[6], ord(","))
     var by_axis = row[2] == "0"
     if by_axis:
@@ -3068,173 +3069,1028 @@ def _column_terms(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, row
             settings += ", \"fill_value\": null"
         else:
             settings += ", \"fill_value\": 0.0"
-    var both = row[0] == "cubic_hermite_spline"
     ref p = r.backward
-    for turn in range(2 if both else 1):  # small-loop(the linear arguments: one, or two)
-        var j = _entry(call, row[1] if turn == 0 else String("dydx"))
-        var i = call.array_inputs[j]
-        if not r.wants(i):
-            continue
-        var dims = call.in_shapes[i].dims()
-        var lead = atol(row[2])
-        var axis = 0
+    var j = _entry(call, row[1])
+    var i = call.array_inputs[j]
+    var dims = call.in_shapes[i].dims()
+    var lead = atol(row[2])
+    var axis = 0
+    if by_axis:
+        axis = call.whole("axis", atol(row[5]))
+        if axis < 0:
+            axis += len(dims)
+        lead = 1
+    elif lead < 0:  # one or two axes for each axis of the grid
+        lead = _grid_rank(call, String("points") if lead == -1 else (String("t") if lead == -2 else String("x"))) * (
+            2 if lead == -3 else 1)
+    if axis < 0 or axis >= len(dims) or lead < 1 or lead > len(dims):
+        return False
+    # the argument's mixed axes in front: (N, curves)
+    var front = List[Int]()
+    if by_axis:
+        front.append(dims[axis])
+    var rest = List[Int]()
+    for d in range(len(dims)):  # small-loop(the axes)
         if by_axis:
-            axis = call.whole("axis", atol(row[5]))
-            if axis < 0:
-                axis += len(dims)
-            lead = 1
-        elif lead < 0:
-            # one an array of `points`, or by the places' coordinates: one or two axes a coordinate
-            var many = 0
-            if lead == -1:
-                for q in range(len(call.array_keys)):  # small-loop(the grid's axes)
-                    many += 1 if call.array_keys[q] == "points" else 0
-            else:
-                var places = call.array(String("xi")) if lead == -2 else call.array(String("xnew"))
-                many = call.in_shapes[places].d[call.in_shapes[places].ndim - 1] * (-lead - 1)
-            lead = many
-        if axis < 0 or axis >= len(dims) or lead < 1 or lead > len(dims):
-            return False
-        # the argument's mixed axes in front: (N, curves)
-        var front = List[Int]()
-        if by_axis:
-            front.append(dims[axis])
-        var rest = List[Int]()
-        for d in range(len(dims)):  # small-loop(the axes)
-            if by_axis:
-                if d != axis:
-                    rest.append(dims[d])
-            elif d < lead:
-                front.append(dims[d])
-            else:
+            if d != axis:
                 rest.append(dims[d])
-        var count = _count(front, 0, len(front))
-        # the answer's axes that are not the curves': together, at the axis' place or in front
-        var made = call.out_shape.ndim - len(rest)
-        if made < 0:
-            return False
-        var place = axis if by_axis and row[4] == "1" else 0
-        var weights = _points_first(p, g, place, made)
-        var out_dims = call.out_shape.dims()
-        var table_dims = List[Int]()
-        for d in range(made):  # small-loop(the axes)
-            table_dims.append(out_dims[place + d])
-        table_dims.append(count)
-        var shape = front.copy()
-        shape.append(count)
-        var arrays = kept.copy()
-        arrays[j] = p.reshape(_eye(p, count), shape)
-        for q in range(len(call.array_keys)):  # small-loop(the node's array arguments)
-            for o in range(len(omitted)):  # small-loop(a few names)
-                if call.array_keys[q] == omitted[o]:
-                    arrays[q] = -1
-            if both and q != j and (call.array_keys[q] == "y" or call.array_keys[q] == "dydx"):
-                arrays[q] = p.full(shape, Float32(0))
-        var table: Int
-        if atol(row[3]) == 0:
-            table = _again(p, call, call.name, arrays, settings, table_dims)
+        elif d < lead:
+            front.append(dims[d])
         else:
-            # (a spline's coefficients are its second output; its first, the knots, has their number and k + 1 more)
-            var knots = p.dim(arrays[_entry(call, String("t"))], 0) if _entry(call, String("t")) >= 0 else (
-                table_dims[0] + call.whole("k", 3) + 1)
-            table = p.output(_again(p, call, call.name, arrays, settings, [knots]), atol(row[3]), table_dims)
-        table = p.reshape(table, [_count(table_dims, 0, made), count])
-        var gradient = p.matmul(p.transpose(table), weights)
-        for d in range(len(rest)):  # small-loop(the axes)
-            front.append(rest[d])
-        gradient = p.reshape(gradient, front)
-        if by_axis and axis > 0:
-            var order = List[Int]()
-            for d in range(len(dims)):  # small-loop(the axes)
-                order.append(0 if d == axis else (d + 1 if d < axis else d))
-            gradient = p.permute(gradient, order)
-        r.give(i, gradient)
+            rest.append(dims[d])
+    var count = _count(front, 0, len(front))
+    # the answer's axes that are not the curves': together, at the axis' place or in front
+    var made = call.out_shape.ndim - len(rest)
+    if made < 0:
+        return False
+    var place = axis if by_axis and row[4] == "1" else 0
+    var weights = _points_first(p, g, place, made)
+    var out_dims = call.out_shape.dims()
+    var table_dims = List[Int]()
+    for d in range(made):  # small-loop(the axes)
+        table_dims.append(out_dims[place + d])
+    table_dims.append(count)
+    var shape = front.copy()
+    shape.append(count)
+    var arrays = kept.copy()
+    arrays[j] = p.reshape(_eye(p, count), shape)
+    for q in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+        for o in range(len(omitted)):  # small-loop(a few names)
+            if call.array_keys[q] == omitted[o]:
+                arrays[q] = -1
+    var table: Int
+    if atol(row[3]) == 0:
+        table = _again(p, call, call.name, arrays, settings, table_dims)
+    else:  # (insert's coefficients are its second output; its first, the knots, has their padded number)
+        table = p.output(_again(p, call, call.name, arrays, settings, [table_dims[0]]), atol(row[3]), table_dims)
+    table = p.reshape(table, [_count(table_dims, 0, made), count])
+    var gradient = p.matmul(p.transpose(table), weights)
+    if by_axis:
+        r.give(i, _axis_home(p, gradient, dims, axis))
+        return True
+    for d in range(len(rest)):  # small-loop(the axes)
+        front.append(rest[d])
+    r.give(i, p.reshape(gradient, front))
+    return True
+
+
+def _grid_rank(call: RuleCall, name: String) -> Int:
+    """How many axes a list of axes `name` names: an array each, or the rows of one table."""
+    var many = 0
+    for q in range(len(call.array_keys)):  # small-loop(the grid's axes)
+        many += 1 if call.array_keys[q] == name else 0
+    var i = call.array(name)
+    return call.in_shapes[i].d[0] if many == 1 and call.in_shapes[i].ndim == 2 else many
+
+
+def _entries(call: RuleCall, name: String) -> List[Int]:
+    """The places of every array argument `name` among the node's: the items of a list."""
+    var found = List[Int]()
+    for j in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+        if call.array_keys[j] == name:
+            found.append(j)
+    return found^
+
+
+# ================================================================================================ interpolate: pieces
+def _by_piece(mut p: RuleProgram, name: String, x: Int, k: Int, m: Int, made: Int, more: String, g: Int) raises -> Int:
+    """(k, m, curves): the gradient of the coefficients c of `name`, which turns each piece's k into `made` others, g (made, m,
+    curves): what it makes of coefficients that are 1 in one power of every piece."""
+    var c = _spread(p, p.reshape(_eye(p, k), [k, 1, k]), [k, m, k])
+    var table = p.call(name, [c, x], String("\"c\": {\"@input\": 0}, \"x\": {\"@input\": 1}") + more, [made, m, k])
+    var turned = p.matmul(p.permute(table, [1, 2, 0]), p.permute(g, [1, 0, 2]))
+    return p.permute(turned, [1, 0, 2])
+
+
+def _integral_back(mut p: RuleProgram, g: Int, width: Int, bernstein: Bool) raises -> Int:
+    """(k, m, curves): the adjoint of one step of a piecewise polynomial's antiderivative, g (k + 1, m, curves), the pieces'
+    widths (m,). In powers, the highest first: coefficient q over k - q, and a constant that is the sum of the pieces'
+    integrals before it, sum_q c_q h^(k - q) / (k - q). In Bernstein's basis: h / k times the running sum of a piece's
+    coefficients, and that constant in every one."""
+    var k = p.dim(g, 0) - 1
+    var m = p.dim(g, 1)
+    var curves = p.dim(g, 2)
+    var h = p.reshape(width, [1, m, 1])
+    var constant = p.sum(g, [0]) if bernstein else p.narrow(g, 0, k, 1)
+    var shape = p.shapes[constant]
+    var later = p.node(_OP_CUMSUM, [constant], [1, 1, 1], List[Float32](), shape)  # over the pieces behind each one
+    if bernstein:
+        var whole = p.shapes[g]
+        var above = p.narrow(p.node(_OP_CUMSUM, [g], [0, 1, 1], List[Float32](), whole), 0, 0, k)
+        return p.mul(p.add(above, later), p.scale(h, Float32(1) / Float32(k)))
+    var rows = List[Int]()
+    var power = h
+    for back in range(k):  # small-loop(the powers, the lowest first)
+        var own = p.add(p.narrow(g, 0, k - 1 - back, 1), p.mul(later, power))
+        rows.append(p.reshape(p.scale(own, Float32(1) / Float32(back + 1)), [1, m, curves]))
+        if back + 1 < k:
+            power = p.mul(power, h)
+    var turned = List[Int]()
+    for q in range(k):  # small-loop(as above)
+        turned.append(rows[k - 1 - q])
+    return p.join(turned, 0)
+
+
+def _hermite_back(mut p: RuleProgram, x: Int, n: Int, g: Int, slopes: Bool) raises -> Int:
+    """(n, curves): the gradient of the values, or (`slopes`) of the slopes, of interpolate.cubic_hermite_spline at n places x,
+    g (4, n - 1, curves). A piece reads its two ends."""
+    var ends = _tiles(p, n, 2)
+    var none = p.full([n, 2], Float32(0))
+    var table = p.call(String("interpolate.cubic_hermite_spline"), [x, none if slopes else ends, ends if slopes else none],
+                       String("\"x\": {\"@input\": 0}, \"y\": {\"@input\": 1}, \"dydx\": {\"@input\": 2}"), [4, n - 1, 2])
+    var read = _Picked(p, _counting(p, n - 1), n - 1, n, 2, False)
+    return read.back(p, p.permute(table, [1, 0, 2]), p.permute(g, [1, 0, 2]))
+
+
+def _widths(mut p: RuleProgram, x: Int, m: Int) raises -> Int:
+    """The m differences of m + 1 numbers."""
+    return p.sub(p.narrow(x, 0, 1, m), p.narrow(x, 0, 0, m))
+
+
+def _pieces(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """The calculus of piecewise polynomials: linear in the coefficients c (module's A LOCAL SUM; a running sum for the
+    antiderivative), and cubic_hermite_spline, linear in the values and the slopes. The second output, the breakpoints, does
+    not hang on them."""
+    var name = call.name.copy()
+    var hermite = name == "interpolate.cubic_hermite_spline"
+    if not _wants_only(call, r, [String("y"), String("dydx")] if hermite else [String("c")]):
+        return False
+    if call.output != 0:
+        return True
+    var ix = call.array("t") if name == "interpolate.ppoly_from_spline" else call.array("x")
+    var ic = call.array("y") if hermite else call.array("c")
+    if ix < 0 or ic < 0 or call.in_shapes[ix].count() > _MOST_PLACES:
+        return False
+    var c_dims = call.in_shapes[ic].dims()
+    var out_dims = call.out_shape.dims()
+    r.refuse_answer(False, String("a bound of the integral lies outside, or the answer is not finite"))
+    var places = call.in_shapes[ix].count()
+    var x = r.keep_input(ix)
+    if name == "interpolate.ppoly_from_spline":
+        # the pieces are the knots' intervals that are not empty: where they begin is the function's second output
+        var k = call.whole("k", 3)
+        var n = places - k - 1
+        var m = out_dims[1]
+        var starts = r.keep_output(1, [m + 1])
+        var g = r.gradient()
+        ref p = r.backward
+        x = p.values(x, call.in_ids[ix])
+        var first = _interval(p, x, k, n, p.narrow(starts, 0, 0, m), m, False)
+        var table = p.call(name, [x, _tiles(p, n, k + 1)], String("\"t\": {\"@input\": 0}, \"c\": {\"@input\": 1}, \"k\": ")
+                           + String(k), [k + 1, m, k + 1])
+        var read = _Picked(p, first, m, n, k + 1, False)
+        g = p.permute(p.reshape(g, [k + 1, m, p.shapes[g].count() // ((k + 1) * m)]), [1, 0, 2])
+        var made = read.back(p, p.permute(table, [1, 0, 2]), g)
+        r.give(ic, p.reshape(p.fit(made, 0, c_dims[0]), c_dims))
+        return True
+    var g = r.gradient()
+    ref p = r.backward
+    x = p.values(x, call.in_ids[ix])
+    if hermite:
+        var n = places
+        g = p.reshape(g, [4, n - 1, p.shapes[g].count() // (4 * (n - 1))])
+        var axis = call.whole("axis", 0)
+        if axis < 0:
+            axis += len(c_dims)
+        for e in range(2):  # small-loop(the values and the slopes)
+            var i = ic if e == 0 else call.array("dydx")
+            if r.wants(i):
+                r.give(i, _axis_home(p, _hermite_back(p, x, n, g, e == 1), c_dims, axis))
+        return True
+    var k = c_dims[0]
+    var m = c_dims[1]
+    var curves = _count(c_dims, 2, len(c_dims))
+    var bernstein = name.startswith("interpolate.bpoly") and name != "interpolate.bpoly_from_power_basis"
+    if name.endswith("_integrate"):
+        # the antiderivative at the two ends (periodic: at their places in the first period, then at the period's own ends,
+        # as often as whole periods lie between them)
+        var ends: List[Int] = [p.full([1], Float32(call.real("a", 0.0))), p.full([1], Float32(call.real("b", 0.0)))]
+        var signs: List[Int] = [p.full([1], Float32(-1)), p.full([1], Float32(1))]
+        if call.text("extrapolate", String("")) == "periodic":
+            var low = p.narrow(x, 0, 0, 1)
+            var high = p.narrow(x, 0, m, 1)
+            var span = p.sub(high, low)
+            var turns = List[Int]()
+            for e in range(2):  # small-loop(the two ends)
+                turns.append(p._unary(_OP_FLOOR, p.div(p.sub(ends[e], low), span)))
+                ends[e] = p.sub(ends[e], p.mul(turns[e], span))
+            ends.append(low)
+            ends.append(high)
+            signs.append(p.sub(turns[0], turns[1]))
+            signs.append(p.sub(turns[1], turns[0]))
+        var many = len(ends)
+        var at = p.join(ends, 0)
+        var c = _spread(p, p.reshape(_eye(p, k + 1), [k + 1, 1, k + 1]), [k + 1, m, k + 1])
+        var powers = p.call(String("interpolate.ppoly"), [c, x, at],
+                            String("\"c\": {\"@input\": 0}, \"x\": {\"@input\": 1}, \"xnew\": {\"@input\": 2}"), [many, k + 1])
+        powers = p.mul(powers, p.reshape(p.join(signs, 0), [many, 1]))
+        var rows = p.mul(p.reshape(powers, [many, k + 1, 1]), p.reshape(g, [1, 1, curves]))
+        var laid = _add_at(p, [m, k + 1, curves], [_interval(p, x, 0, m, at, many, False)], [many], rows)
+        var made = _integral_back(p, p.permute(laid, [1, 0, 2]), _widths(p, x, m), False)
+        if bernstein:
+            made = _by_piece(p, String("interpolate.ppoly_from_bernstein_basis"), x, k, m, k, String(""), made)
+        r.give(ic, p.reshape(made, c_dims))
+        return True
+    g = p.reshape(g, [out_dims[0], m, curves])
+    var steps = call.whole("nu", 1)
+    var back = name.endswith("antiderivative")
+    if back != (steps < 0) and (back or name.endswith("derivative")):
+        var width = _widths(p, x, m)
+        for _ in range(abs(steps)):  # small-loop(the orders of the antiderivative)
+            g = _integral_back(p, g, width, bernstein)
+        r.give(ic, p.reshape(g, c_dims))
+        return True
+    var more = String("")
+    var which = name.copy()
+    if name.endswith("derivative"):  # (a negative order of the antiderivative is this one)
+        which = String("interpolate.") + ("bpoly" if bernstein else "ppoly") + "_derivative"
+        more = String(", \"nu\": ") + String(abs(steps))
+    r.give(ic, p.reshape(_by_piece(p, which, x, k, m, out_dims[0], more, g), c_dims))
+    return True
+
+
+# ================================================================================================ interpolate: splines, fits
+def _ends_order(call: RuleCall, name: String, default: Int) -> Int:
+    """The derivative that a condition at an end sets: 1 'clamped', 2 'natural', 0 for none; -1 for one no rule reads."""
+    var k = call.at(name)
+    if k < 0:
+        return default
+    var word = call.text(name, String("?"))
+    if word == "clamped":
+        return 1
+    if word == "natural":
+        return 2
+    return 0 if word == "not-a-knot" else -1
+
+
+def _splines(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """The calculus of splines, linear in the coefficients c, and the fits that are linear in the values y (the module's A
+    FIT). The knots a fit answers do not hang on the values."""
+    var name = call.name.copy()
+    var fit = name.find("spline") >= 0
+    if not _wants_only(call, r, [String("y") if fit else String("c")]):
+        return False
+    var which = 0 if name == "interpolate.cubic_spline" or name == "interpolate.splint" else 1
+    if call.output != which:
+        return True
+    var ic = call.array("y") if fit else call.array("c")
+    var ix = call.array("x")
+    var it = call.array("t")
+    if ic < 0 or (fit and ix < 0) or (not fit and it < 0):
+        return False
+    if fit:
+        return _fit(call, r, ic, ix, it)
+    var c_dims = call.in_shapes[ic].dims()
+    var held = c_dims[0]
+    var k = call.whole("k", 3)
+    var knots = call.in_shapes[it].count()
+    var n = knots - k - 1
+    var curves = _count(c_dims, 1, len(c_dims))
+    if knots > _MOST_PLACES:
+        return False
+    var around = call.text("extrapolate", String("")) == "periodic"
+    if name == "interpolate.insert" and (around or call.truth("per", False)):
+        return _columns(call, r)
+    r.refuse_answer(False, String("a bound lies outside, or the answer is not finite"))
+    var t = r.keep_input(it)
+    var g = r.gradient()
+    ref p = r.backward
+    t = p.values(t, call.in_ids[it])
+    if name == "interpolate.splint":
+        # the integral of each B-spline is an answer of the function itself (full_output)
+        var settings = _settings(call, [String("full_output")]) + ", \"full_output\": true"
+        var one = p.call(name, [t, p.full([n], Float32(0))], String("\"t\": {\"@input\": 0}, \"c\": {\"@input\": 1}") + settings,
+                         List[Int]())
+        var masses = p.fit(p.output(one, 1, [knots]), 0, held)
+        r.give(ic, p.reshape(p.mul(p.reshape(masses, [held, 1]), p.reshape(g, [1, curves])), c_dims))
+        return True
+    var rows = call.out_shape.d[0]
+    g = p.reshape(g, [rows, curves])
+    var steps = call.whole("n", 1)
+    var back = name == "interpolate.splantider"
+    if name != "interpolate.insert" and back != (steps < 0):
+        # step by step: coefficient i + 1 is the i-th plus c_i (t[i + k + 1] - t[i]) / (k + 1); the ones past the last repeat it
+        steps = abs(steps)
+        var last = n + steps
+        if rows > last:
+            var padding = p.sum(p.narrow(g, 0, last, rows - last), [0])
+            g = p.add(p.narrow(g, 0, 0, last), p.pad(padding, 0, last - 1, 0))
+        for left in range(steps):  # small-loop(the orders, the last one first)
+            var order = k + steps - 1 - left
+            var size = n + steps - 1 - left
+            var wide = t  # the knots of that step: the first and the last once more for each step before it
+            var more = steps - 1 - left
+            if more > 0:
+                var line = p.reshape(t, [knots, 1])
+                wide = p.reshape(p.join([_spread(p, p.narrow(line, 0, 0, 1), [more, 1]), line,
+                                         _spread(p, p.narrow(line, 0, knots - 1, 1), [more, 1])], 0), [knots + 2 * more])
+            var width = p.sub(p.narrow(wide, 0, order + 1, size), p.narrow(wide, 0, 0, size))
+            var tail = p.narrow(g, 0, 1, size)
+            var shape = p.shapes[tail]
+            var sums = p.node(_OP_CUMSUM, [tail], [0, 0, 1], List[Float32](), shape)
+            g = p.mul(sums, p.scale(p.reshape(width, [size, 1]), Float32(1) / Float32(order + 1)))
+        r.give(ic, p.reshape(p.fit(g, 0, held), c_dims))
+        return True
+    # a coefficient of the answer reads q neighbouring ones
+    var into = name == "interpolate.insert"
+    var q = (call.whole("m", 1) if into else abs(steps)) + 1
+    var made = n + q - 1 if into else n - q + 1
+    var settings = _settings(call, List[String]())
+    if not into:
+        settings = String(", \"k\": ") + String(k) + ", \"n\": " + String(q - 1)
+    var one = p.call(String("interpolate.insert") if into else String("interpolate.splder"), [t, _tiles(p, n, q)],
+                     String("\"t\": {\"@input\": 0}, \"c\": {\"@input\": 1}") + settings, [rows])
+    var table = p.narrow(p.output(one, 1, [rows, q]), 0, 0, made)
+    var first = _counting(p, made)
+    if into:
+        first = p.sub(first, p.number(first, Float32(q - 1)))
+    var read = _Picked(p, first, made, n, q, into)
+    var sums = read.back(p, p.reshape(table, [made, 1, q]), p.reshape(p.narrow(g, 0, 0, made), [made, 1, curves]))
+    r.give(ic, p.reshape(p.fit(sums, 0, held), c_dims))
+    return True
+
+
+def _fit(call: RuleCall, mut r: RuleBuild, iy: Int, ix: Int, it: Int) raises -> Bool:
+    """cubic_spline, make_interp_spline, make_lsq_spline and make_smoothing_spline in the values y."""
+    var name = call.name.copy()
+    var y_dims = call.in_shapes[iy].dims()
+    var axis = call.whole("axis", 0)
+    if axis < 0:
+        axis += len(y_dims)
+    if axis < 0 or axis >= len(y_dims) or y_dims[axis] > _MOST_PLACES // 8:
+        return False
+    var n = y_dims[axis]
+    var curves = call.in_shapes[iy].count() // n
+    var left = _ends_order(call, String("bc_type"), 0)
+    var right = _ends_order(call, String("bc_type_end"), left)
+    if left < 0 or right < 0:
+        return False
+    var cubic = name == "interpolate.cubic_spline"
+    if cubic and (n < 4 or (left == 0) != (right == 0)):
+        return _columns(call, r)  # (a chord, a parabola, one end without a condition: not make_interp_spline's knots)
+    for j in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+        if call.array_keys[j].startswith("deriv_"):
+            return False
+    if name == "interpolate.make_smoothing_spline" and call.at("lam") < 0:
+        return False
+    r.refuse_answer(False, String("the answer is not finite"))
+    var x = r.keep_input(ix)
+    if cubic:
+        var g = r.gradient()
+        ref p = r.backward
+        x = p.values(x, call.in_ids[ix])
+        g = p.reshape(g, [4, n - 1, curves])
+        # Hermite's pieces of the values and of the spline's slopes at the places, which are the derivative there of the spline
+        # make_interp_spline puts through the values
+        var count = n + (2 if left > 0 else 0)
+        var ends = String("")
+        if left > 0:
+            ends = String(", \"bc_type\": \"") + ("clamped" if left == 1 else "natural") + "\", \"bc_type_end\": \""
+            ends += String("clamped" if right == 1 else "natural") + "\""
+        var t = _knots(p, x, n, 3, ends, count + 4)
+        var through = _spline_back(p, t, 3, count, x, n, 1, _hermite_back(p, x, n, g, True))
+        var made = p.add(_hermite_back(p, x, n, g, False), _fit_back(p, x, n, t, count, through, 3, left, right))
+        r.give(iy, _axis_home(p, made, y_dims, axis))
+        return True
+    var count = call.out_shape.d[0]
+    var k = 3 if name == "interpolate.make_smoothing_spline" else call.whole("k", 3)
+    var t = r.keep_output(0, [count + k + 1])
+    var iw = call.array("w")
+    var w = r.keep_input(iw) if iw >= 0 else -1
+    var g = r.gradient()
+    ref p = r.backward
+    x = p.values(x, call.in_ids[ix])
+    if w >= 0:
+        w = p.reshape(p.values(w, call.in_ids[iw]), [n, 1])
+    g = p.reshape(g, [count, curves])
+    var made: Int
+    if name == "interpolate.make_interp_spline":
+        made = g if k == 0 or (k == 1 and it < 0) else _fit_back(p, x, n, t, count, g, k, left, right)
+    elif name == "interpolate.make_smoothing_spline":
+        # c is the natural spline through the smoothed values f = (W + lam K)^-1 W y, K symmetric: f's gradient z gives
+        # W (W + lam K)^-1 z, which is W times the smoothed values of z / W
+        var z = _fit_back(p, x, n, t, count, g, 3, 2, 2)
+        var args: List[Int] = [x, p.div(z, w) if w >= 0 else z]
+        var members = String("\"x\": {\"@input\": 0}, \"y\": {\"@input\": 1}, \"lam\": ") + String(call.real("lam", 0.0))
+        if w >= 0:
+            args.append(p.reshape(w, [n]))
+            members += ", \"w\": {\"@input\": 2}"
+        var smoothed = p.call(name, args, members, [count + 4])
+        made = _bspline(p, t, p.output(smoothed, 1, [count, curves]), x, 3, 0, False, [n, curves])
+        if w >= 0:
+            made = p.mul(made, w)
+    else:
+        # the normal equations A^T W^2 A z = g in their band, then W^2 A z
+        var q = k + 1
+        var read = _Picked(p, _interval(p, t, k, count, x, n, False), n, count, q, False)
+        var own = read.weights(p, p.reshape(_bases(p, t, k, count, x, n, 0), [n, q]))
+        if w >= 0:
+            own = p.mul(own, w)
+        var products = List[Int]()
+        for e in range(q):  # small-loop(the band's diagonals)
+            var pair = p.mul(p.narrow(own, 1, 0, q - e), p.narrow(own, 1, e, q - e))
+            products.append(p.reshape(p.pad(pair, 1, 0, e), [n, q, 1]))
+        var band = p.transpose(_add_at(p, [count, q], [read.at], [n, q], p.join(products, 2)))
+        var z = p.call(String("linalg.solveh_banded"), [band, g],
+                       String("\"ab\": {\"@input\": 0}, \"b\": {\"@input\": 1}, \"lower\": true"), [count, curves])
+        var around = _index(p, z, [read.at], [n, q])
+        made = p.reshape(p.matmul(p.reshape(own, [n, 1, q]), around), [n, curves])
+        if w >= 0:
+            made = p.mul(made, w)
+    r.give(iy, _axis_home(p, made, y_dims, axis))
+    return True
+
+
+# ================================================================================================ interpolate: polynomials
+def _polynomial(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """lagrange and pade."""
+    if call.name == "interpolate.lagrange":
+        # the coefficients are linear in w, one polynomial a call: the function at each unit vector. A step of the point x_i
+        # is, to first order, a step -p'(x_i) of its value
+        var ix = call.array("x")
+        var iw = call.array("w")
+        if ix < 0 or iw < 0:
+            return False
+        var n = call.in_shapes[ix].count()
+        r.refuse_answer(False, String("the answer is not finite"))
+        var x = r.keep_input(ix)
+        var w = r.keep_input(iw) if r.wants(ix) else -1
+        var g = r.gradient()
+        ref p = r.backward
+        x = p.reshape(p.values(x, call.in_ids[ix]), [n])
+        var eye = _eye(p, n)
+        var each = List[Int]()
+        for i in range(n):  # small-loop(the points: past some 20 the answer has lost its digits)
+            var made = p.call(call.name, [x, p.reshape(p.narrow(eye, 0, i, 1), [n])],
+                              String("\"x\": {\"@input\": 0}, \"w\": {\"@input\": 1}"), [n])
+            each.append(p.sum(p.mul(made, g), [0]))
+        var dw = p.join(each, 0)
+        r.give(iw, p.reshape(dw, call.in_shapes[iw].dims()))
+        if r.wants(ix):
+            var slope = p.call(String("interpolate.krogh_interpolate"), [x, p.reshape(p.values(w, call.in_ids[iw]), [n]), x],
+                               String("\"xi\": {\"@input\": 0}, \"yi\": {\"@input\": 1}, \"x\": {\"@input\": 2}, \"der\": 1"), [n])
+            r.give(ix, p.reshape(p.scale(p.mul(slope, dw), Float32(-1)), call.in_shapes[ix].dims()))
+        return True
+    # pade: with a_i = 0 for i < 0 and q_0 = 1, sum_j q_j a_(i - j) is p_i for i <= n and 0 for n < i <= n + m. With the
+    # multipliers l of the last m equations, A^T l = the gradient that reaches q_1 .. q_m, the gradient of a_t is
+    # sum_i v_i q_(i - t), v = (p's gradient, -l)
+    var ia = call.array("an")
+    if ia < 0:
+        return False
+    var length = call.in_shapes[ia].count()
+    var m = call.whole("m", 0)
+    var n = call.whole("n", length - 1 - m)
+    var rows = n + m + 1
+    if m == 0 and call.output == 1:
+        return True  # (q is the number 1)
+    r.refuse_answer(False, String("the answer is not finite"))
+    var a = r.keep_input(ia)
+    var q = r.keep_answer() if call.output == 1 else r.keep_output(1, [m + 1])
+    var g = r.gradient()
+    ref p = r.backward
+    a = p.narrow(p.reshape(p.values(a, call.in_ids[ia]), [length]), 0, 0, rows)
+    q = p.flip(q, [0])
+    g = p.flip(g, [0])
+    var v = g
+    if m > 0:
+        var table = p.call(String("linalg.toeplitz"), [a, p.full([m + 1], Float32(0))],
+                           String("\"c\": {\"@input\": 0}, \"r\": {\"@input\": 1}"), [rows, m + 1])
+        var reached = p.reshape(g, [p.dim(g, 0), 1])
+        if call.output == 0:
+            reached = p.matmul(p.transpose(p.narrow(table, 0, 0, n + 1)), reached)
+        var system = p.transpose(p.narrow(p.narrow(table, 0, n + 1, m), 1, 1, m))
+        var l = p.call(String("linalg.solve"), [system, p.narrow(reached, 0, 1, m)],
+                       String("\"a\": {\"@input\": 0}, \"b\": {\"@input\": 1}"), [m, 1])
+        var tail = p.scale(p.reshape(l, [m]), Float32(-1))
+        v = p.join([g if call.output == 0 else p.full([n + 1], Float32(0)), tail], 0)
+    var made = p.conv2d(p.reshape(p.pad(v, 0, 0, m), [1, 1, 1, rows + m]), p.reshape(q, [1, 1, 1, m + 1]))
+    r.give(ia, p.reshape(p.fit(p.reshape(made, [rows]), 0, length), call.in_shapes[ia].dims()))
     return True
 
 
 # ================================================================================================ interpolate: surfaces
 def _surface(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """bisplev, bivariate_spline_evaluate: z = B_x C B_y^T over the grid of x and y, or the sum of the two rows' products at
-    pairs; B_x the splines of tx (interpolate.bspline of the identity, derivative dx) at x moved into the rectangle. A place
-    outside takes the value at the edge: its own derivative is 0."""
-    var paired = call.name == "interpolate.bivariate_spline_evaluate"
-    var ix = call.array("xi") if paired else call.array("x")
-    var iy = call.array("yi") if paired else call.array("y")
+    """bisplev, bivariate_spline_evaluate, sphere_bivariate_spline_evaluate: z = B_x C B_y^T over the grid of x and y, one axis
+    after the other, or at pairs, a tensor spline of two axes; the place moved into the rectangle. A place outside takes the
+    value at the edge: its own derivative is 0. bivariate_spline_integral: z = m_x C m_y^T, m the B-splines' integrals, an
+    answer of interpolate.splint itself."""
+    var sphere = call.name == "interpolate.sphere_bivariate_spline_evaluate"
+    var paired = sphere or call.name == "interpolate.bivariate_spline_evaluate"
     var ic = call.array("c")
     var itx = call.array("tx")
     var ity = call.array("ty")
-    if ix < 0 or iy < 0 or ic < 0 or itx < 0 or ity < 0 or r.wants(itx) or r.wants(ity):
+    if ic < 0 or itx < 0 or ity < 0 or r.wants(itx) or r.wants(ity):
+        return False
+    var degrees: List[Int] = [call.whole("kx", 3), call.whole("ky", 3)]
+    var holds: List[Int] = [itx, ity]
+    var counts = List[Int]()
+    for e in range(2):  # small-loop(the two axes)
+        counts.append(call.in_shapes[holds[e]].count() - degrees[e] - 1)
+        if counts[e] < 1 or counts[e] > _MOST_PLACES:
+            return False
+    var held = counts[0] * counts[1]
+    r.refuse_answer(False, String("the answer is not finite"))
+    if call.name == "interpolate.bivariate_spline_integral":
+        var knots: List[Int] = [r.keep_input(itx), r.keep_input(ity)]
+        var g = r.gradient()
+        ref p = r.backward
+        var masses = List[Int]()
+        for e in range(2):  # small-loop(the two axes)
+            var size = call.in_shapes[holds[e]].count()
+            var ends = String(", \"a\": ") + String(call.real("xa" if e == 0 else "ya", 0.0)) + ", \"b\": "
+            ends += String(call.real("xb" if e == 0 else "yb", 0.0)) + ", \"full_output\": true, \"extrapolate\": false"
+            var one = p.call(String("interpolate.splint"), [p.values(knots[e], call.in_ids[holds[e]]),
+                                                            p.full([counts[e]], Float32(0))],
+                             String("\"t\": {\"@input\": 0}, \"c\": {\"@input\": 1}, \"k\": ") + String(degrees[e]) + ends,
+                             List[Int]())
+            masses.append(p.narrow(p.output(one, 1, [size]), 0, 0, counts[e]))
+        var made = p.mul(p.reshape(masses[0], [counts[0], 1]), p.reshape(masses[1], [1, counts[1]]))
+        made = p.mul(made, p.reshape(g, [1, 1]))
+        r.give(ic, p.reshape(p.fit(p.reshape(made, [held]), 0, call.in_shapes[ic].count()), call.in_shapes[ic].dims()))
+        return True
+    var ix = call.array("thetai") if sphere else (call.array("xi") if paired else call.array("x"))
+    var iy = call.array("phii") if sphere else (call.array("yi") if paired else call.array("y"))
+    if ix < 0 or iy < 0:
         return False
     var on_grid = not paired or call.truth("grid", True)
-    var c = r.keep_input(ic) if r.wants(ix) or r.wants(iy) else -1
+    var in_places = r.wants(ix) or r.wants(iy)
+    var c = r.keep_input(ic) if in_places else -1
     var places: List[Int] = [r.keep_input(ix), r.keep_input(iy)]
     var knots: List[Int] = [r.keep_input(itx), r.keep_input(ity)]
     var g = r.gradient()
     ref p = r.backward
-    var degrees: List[Int] = [call.whole("kx", 3), call.whole("ky", 3)]
-    var orders: List[Int] = [call.whole("dx", 0), call.whole("dy", 0)]
+    var orders: List[Int] = [call.whole("dtheta" if sphere else "dx", 0), call.whole("dphi" if sphere else "dy", 0)]
     var inputs: List[Int] = [ix, iy]
-    var holds: List[Int] = [itx, ity]
-    var pairs = 1
-    if not on_grid:
-        pairs = call.out_shape.count()
-    var tables = List[Int]()   # (places, splines)
-    var slopes = List[Int]()
-    var counts = List[Int]()
+    var outsides = List[Int]()
     var numbers = List[Int]()
-    for e in range(2):  # small-loop(the two coordinates)
+    for e in range(2):  # small-loop(the two coordinates): the knots, the places moved inside
         var n = call.in_shapes[holds[e]].count()
-        var k = degrees[e]
-        var many = n - k - 1
-        if many < 1:
-            return False
-        var t = p.reshape(p.values(knots[e], call.in_ids[holds[e]]), [n])
+        knots[e] = p.reshape(p.values(knots[e], call.in_ids[holds[e]]), [n])
         var at = p.values(places[e], call.in_ids[inputs[e]])
         if not on_grid:
             at = _spread(p, at, call.out_shape.dims())
         var m = p.shapes[at].count()
         at = p.reshape(at, [m])
-        var low = p.narrow(t, 0, k, 1)
-        var high = p.narrow(t, 0, n - k - 1, 1)
-        var inside = p._binary(_OP_MINIMUM, p._binary(_OP_MAXIMUM, at, low), high)
-        var words = String("\"t\": {\"@input\": 0}, \"c\": {\"@input\": 1}, \"x\": {\"@input\": 2}, \"k\": ") + String(k)
-        words += ", \"nu\": "
-        var eye = _eye(p, many)
-        tables.append(p.call(String("interpolate.bspline"), [t, eye, inside], words + String(orders[e]), [m, many]))
-        slopes.append(-1)
-        if r.wants(inputs[e]) and orders[e] < k:
-            var slope = p.call(String("interpolate.bspline"), [t, eye, inside], words + String(orders[e] + 1), [m, many])
-            var out = p.add(p.compare(RULE_LT, at, low), p.compare(RULE_GT, at, high))
-            slopes[e] = p.pick(p.reshape(out, [m, 1]), p.full([1, 1], Float32(0)), slope)
-        counts.append(many)
+        var low = p.narrow(knots[e], 0, degrees[e], 1)
+        var high = p.narrow(knots[e], 0, counts[e], 1)
+        places[e] = p._binary(_OP_MINIMUM, p._binary(_OP_MAXIMUM, at, low), high)
+        outsides.append(p.add(p.compare(RULE_LT, at, low), p.compare(RULE_GT, at, high)))
         numbers.append(m)
-    if on_grid:
-        g = p.reshape(g, [numbers[0], numbers[1]])
-    else:
-        g = p.reshape(g, [pairs, 1])
-    if r.wants(ic):
-        var dc: Int
-        if on_grid:
-            dc = p.matmul(p.matmul(p.transpose(tables[0]), g), tables[1])
-        else:
-            dc = p.matmul(p.transpose(p.mul(tables[0], g)), tables[1])
-        dc = p.fit(p.reshape(dc, [counts[0] * counts[1]]), 0, call.in_shapes[ic].count())
-        r.give(ic, p.reshape(dc, call.in_shapes[ic].dims()))
     if c >= 0:
         c = p.reshape(p.values(c, call.in_ids[ic]), [call.in_shapes[ic].count()])
-        c = p.reshape(p.fit(c, 0, counts[0] * counts[1]), [counts[0], counts[1]])
+        c = p.reshape(p.fit(c, 0, held), [counts[0], counts[1]])
+    if on_grid:
+        g = p.reshape(g, [numbers[0], numbers[1]])
+        if r.wants(ic):
+            var made = _spline_back(p, knots[1], degrees[1], counts[1], places[1], numbers[1], orders[1], p.transpose(g))
+            made = _spline_back(p, knots[0], degrees[0], counts[0], places[0], numbers[0], orders[0], p.transpose(made))
+            made = p.fit(p.reshape(made, [held]), 0, call.in_shapes[ic].count())
+            r.give(ic, p.reshape(made, call.in_shapes[ic].dims()))
+        for e in range(2):  # small-loop(the two coordinates)
+            if not r.wants(inputs[e]) or orders[e] >= degrees[e]:
+                continue
+            # the curves of the other axis at its places, then this axis' next derivative
+            var o = 1 - e
+            var lines = _bspline(p, knots[o], p.transpose(c) if e == 0 else c, places[o], degrees[o], orders[o], False,
+                                 [numbers[o], counts[e]])
+            var slope = _bspline(p, knots[e], p.transpose(lines), places[e], degrees[e], orders[e] + 1, False,
+                                 [numbers[e], numbers[o]])
+            var part = p.sum(p.mul(slope, g if e == 0 else p.transpose(g)), [1])
+            part = p.pick(outsides[e], p.full([1], Float32(0)), p.reshape(part, [numbers[e]]))
+            r.give(inputs[e], p.reshape(part, call.in_shapes[inputs[e]].dims()))
+        return True
+    var m = numbers[0]
+    g = p.reshape(g, [m, 1])
+    var both = p.join([p.reshape(places[0], [m, 1]), p.reshape(places[1], [m, 1])], 1)
+    if r.wants(ic):
+        var made = _tensor_back(p, knots, degrees, counts, both, m, orders, g)
+        made = p.fit(p.reshape(made, [held]), 0, call.in_shapes[ic].count())
+        r.give(ic, p.reshape(made, call.in_shapes[ic].dims()))
     for e in range(2):  # small-loop(the two coordinates)
-        if not r.wants(inputs[e]) or slopes[e] < 0:
+        if not r.wants(inputs[e]) or orders[e] >= degrees[e]:
             continue
-        var left = p.matmul(slopes[0] if e == 0 else tables[0], c)
-        var right = slopes[1] if e == 1 else tables[1]
-        var part: Int
-        if on_grid:
-            part = p.sum(p.mul(p.matmul(left, p.transpose(right)), g), [1 - e])
-        else:
-            part = p.mul(p.sum(p.mul(left, right), [1]), g)
-            part = p.reshape(part, call.out_shape.dims())
-            r.give(inputs[e], part)
-            continue
-        r.give(inputs[e], p.reshape(part, call.in_shapes[inputs[e]].dims()))
+        var next = orders.copy()
+        next[e] += 1
+        var slope = _tensor_values(p, knots, c, degrees, both, next, [m])
+        slope = p.pick(outsides[e], p.full([1], Float32(0)), slope)
+        r.give(inputs[e], p.reshape(p.mul(slope, p.reshape(g, [m])), call.out_shape.dims()))
+    return True
+
+
+# ================================================================================================ interpolate: tensor grids
+def _listed(name: String, first: Int, count: Int) -> String:
+    """The JSON member that names inputs first .. first + count - 1 as the items of list argument `name`."""
+    var text = String("\"") + name + "\": ["
+    for k in range(count):  # small-loop(the axes)
+        text += (String(", ") if k > 0 else String("")) + "{\"@input\": " + String(first + k) + "}"
+    return text + "]"
+
+
+def _whole_text(values: List[Int]) -> String:
+    var text = String("{\"@array\": [")
+    for k in range(len(values)):  # small-loop(the axes)
+        text += (String(", ") if k > 0 else String("")) + String(values[k])
+    return text + "]}"
+
+
+def _tensor_values(mut p: RuleProgram, knots: List[Int], c: Int, degrees: List[Int], at: Int, orders: List[Int],
+                   dims: List[Int]) raises -> Int:
+    """interpolate.ndbspline over the knots of each axis at the places (m, axes), its end pieces going on outside."""
+    var args = knots.copy()
+    var many = len(knots)
+    args.append(c)
+    args.append(at)
+    return p.call(String("interpolate.ndbspline"), args,
+                  _listed(String("t"), 0, many) + ", \"c\": {\"@input\": " + String(many) + "}, \"xi\": {\"@input\": "
+                  + String(many + 1) + "}, \"k\": " + _whole_text(degrees) + ", \"nu\": " + _whole_text(orders)
+                  + ", \"extrapolate\": true", dims)
+
+
+def _tensor_tiles(mut p: RuleProgram, sizes: List[Int], widths: List[Int]) raises -> Int:
+    """(n0, n1, .., q0 q1 ..): the products of the axes' `_tiles`."""
+    var made = _tiles(p, sizes[0], widths[0])
+    for d in range(1, len(sizes)):  # small-loop(the axes)
+        var n = p.dim(made, 0)
+        var q = p.dim(made, 1)
+        var next = _tiles(p, sizes[d], widths[d])
+        made = p.mul(p.reshape(made, [n, 1, q, 1]), p.reshape(next, [1, sizes[d], 1, widths[d]]))
+        made = p.reshape(made, [n * sizes[d], q * widths[d]])
+    var dims = sizes.copy()
+    dims.append(p.dim(made, 1))
+    return p.reshape(made, dims)
+
+
+def _tensor_back(mut p: RuleProgram, knots: List[Int], degrees: List[Int], sizes: List[Int], at: Int, m: Int,
+                 orders: List[Int], g: Int) raises -> Int:
+    """(sizes.., curves): the gradient of the coefficients of a tensor spline read at the places (m, axes), g (m, curves). Each
+    place reads the product of k + 1 neighbours an axis, and its table over `_tensor_tiles` is the function itself."""
+    var many = len(sizes)
+    var widths = List[Int]()
+    var count = 1
+    for d in range(many):  # small-loop(the axes)
+        widths.append(degrees[d] + 1)
+        count *= widths[d]
+    var table = _tensor_values(p, knots, _tensor_tiles(p, sizes, widths), degrees, at, orders, [m, count])
+    var spots = List[Int]()
+    for d in range(many):  # small-loop(the axes): the axis in front picks its neighbours and goes to the end
+        var line = p.reshape(p.narrow(at, 1, d, 1), [m])
+        var read = _Picked(p, _interval(p, knots[d], degrees[d], sizes[d], line, m, False), m, sizes[d], widths[d], False)
+        spots.append(read.at)
+        var turned = p.matmul(read.pick, p.reshape(table, [m, widths[d], count // widths[d]]))
+        table = p.reshape(p.permute(turned, [0, 2, 1]), [m, count])
+    return _product_back(p, sizes, spots, table, g, m)
+
+
+def _tensor(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """interpn, ndbspline and ndppoly. A form whose axes or places are not one array each takes the columns."""
+    var name = call.name.copy()
+    var grid = name == "interpolate.interpn"
+    var spline = name == "interpolate.ndbspline"
+    var places = String("xnew") if name == "interpolate.ndppoly" else String("xi")
+    var values = String("values") if grid else String("c")
+    if not _wants_only(call, r, [places, values]):
+        return False
+    var axes = _entries(call, String("points") if grid else (String("t") if spline else String("x")))
+    var spots = _entries(call, places)
+    var jc = _entry(call, values)
+    if jc < 0 or len(axes) < 1 or len(spots) < 1:
+        return False
+    var ix = call.array_inputs[spots[0]]
+    var ic = call.array_inputs[jc]
+    var c_dims = call.in_shapes[ic].dims()
+    var many = len(axes)
+    var plain = len(spots) == 1 and many <= 5
+    for d in range(many):  # small-loop(the axes)
+        plain = plain and call.in_shapes[call.array_inputs[axes[d]]].ndim == 1
+    var lead = many * (2 if name == "interpolate.ndppoly" else 1)
+    if len(c_dims) < lead:
+        return False
+    if grid:
+        return _grid(call, r, axes, ix, jc) if plain else (not r.wants(ix) and _columns(call, r))
+    var fixed = _entry(call, String("nu")) < 0  # (an order an axis is an array: its numbers are not read here)
+    if not plain or call.in_shapes[ix].count() % many != 0:
+        return not r.wants(ix) and _columns(call, r)
+    r.refuse_answer(False, String("a place of evaluation lies outside, or the answer is not finite"))
+    var kept = _keep_others(r, call, -1)
+    var g = r.gradient()
+    if r.wants(ix):
+        if not fixed or call.in_shapes[ix].d[call.in_shapes[ix].ndim - 1] != many:
+            return False
+        if not _slope_in_place(call, r, kept, g, spots[0], jc):
+            return False
+    if not r.wants(ic):
+        return True
+    ref p = r.backward
+    var m = call.in_shapes[ix].count() // many
+    var at = p.reshape(p.values(kept[spots[0]], call.in_ids[ix]), [m, many])
+    var curves = _count(c_dims, lead, len(c_dims))
+    g = p.reshape(g, [m, curves])
+    var lines = List[Int]()
+    var sizes = List[Int]()
+    var degrees = List[Int]()
+    for d in range(many):  # small-loop(the axes)
+        var i = call.array_inputs[axes[d]]
+        lines.append(p.values(kept[axes[d]], call.in_ids[i]))
+        sizes.append(c_dims[d + lead - many])
+        degrees.append(call.in_shapes[i].count() - sizes[d] - 1 if spline else 0)  # (k is an array too)
+        if degrees[d] < 0 or sizes[d] > _MOST_PLACES:
+            return False
+    var shape = call.out_shape.dims()
+    for _ in range(len(c_dims) - lead):  # small-loop(the values' own axes)
+        _ = shape.pop()
+    var arrays = kept.copy()
+    arrays[spots[0]] = p.reshape(at, call.in_shapes[ix].dims())
+    if spline:
+        # the function itself on the tiles, with the orders the call was given
+        var widths = List[Int]()
+        var count = 1
+        for d in range(many):  # small-loop(the axes)
+            widths.append(degrees[d] + 1)
+            count *= widths[d]
+        arrays[jc] = _tensor_tiles(p, sizes, widths)
+        shape.append(count)
+        var table = p.reshape(_again(p, call, name, arrays, _settings(call, List[String]()), shape), [m, count])
+        var found = List[Int]()
+        for d in range(many):  # small-loop(as in `_tensor_back`)
+            var line = p.reshape(p.narrow(at, 1, d, 1), [m])
+            var read = _Picked(p, _interval(p, lines[d], degrees[d], sizes[d], line, m, False), m, sizes[d], widths[d], False)
+            found.append(read.at)
+            var turned = p.matmul(read.pick, p.reshape(table, [m, widths[d], count // widths[d]]))
+            table = p.reshape(p.permute(turned, [0, 2, 1]), [m, count])
+        r.give(ic, p.reshape(_product_back(p, sizes, found, table, g, m), c_dims))
+        return True
+    # ndppoly: each place reads all the powers of one piece
+    var powers = _count(c_dims, 0, many)
+    var one = List[Int]()
+    var whole = List[Int]()
+    for d in range(2 * many):  # small-loop(the axes)
+        one.append(c_dims[d] if d < many else 1)
+        whole.append(c_dims[d])
+    one.append(powers)
+    whole.append(powers)
+    arrays[jc] = _spread(p, p.reshape(_eye(p, powers), one), whole)
+    shape.append(powers)
+    var table = p.reshape(_again(p, call, name, arrays, _settings(call, List[String]()), shape), [m, powers])
+    var found = List[Int]()
+    for d in range(many):  # small-loop(the axes)
+        found.append(_interval(p, lines[d], 0, sizes[d], p.reshape(p.narrow(at, 1, d, 1), [m]), m, False))
+    var rows = p.reshape(p.mul(p.reshape(table, [m, powers, 1]), p.reshape(g, [m, 1, curves])), [m, powers * curves])
+    var laid = sizes.copy()
+    laid.append(powers * curves)
+    var pieces = _count(sizes, 0, many)
+    var made = p.reshape(_add_at(p, laid, found, [m], rows), [pieces, powers, curves])
+    r.give(ic, p.reshape(p.permute(made, [1, 0, 2]), c_dims))
+    return True
+
+
+def _grid(call: RuleCall, mut r: RuleBuild, axes: List[Int], ix: Int, jc: Int) raises -> Bool:
+    """interpn on axes given one by one at places given as one array: the tensor spline of the method's degree, whose
+    coefficients are fitted along each axis ('linear', 'slinear': the values themselves). An axis may descend: with its points
+    and the places times the sign of its first step it ascends, and nothing else changes. 'nearest': each answer is one of the
+    values, and does not move with its place. 'pchip': the slope in the place on one axis alone (pchip_interpolate's)."""
+    var ic = call.array_inputs[jc]
+    var c_dims = call.in_shapes[ic].dims()
+    var many = len(axes)
+    var method = call.text("method", String("linear"))
+    var k = 1
+    if method == "cubic" or method == "splinef2d":
+        k = 3
+    elif method == "quintic":
+        k = 5
+    elif method == "nearest" or method == "pchip":
+        k = 0
+    var sizes = List[Int]()
+    for d in range(many):  # small-loop(the axes)
+        sizes.append(c_dims[d])
+        if sizes[d] > _MOST_PLACES or sizes[d] < 2:
+            return not r.wants(ix) and _columns(call, r)
+    if call.in_shapes[ix].count() % many != 0 or (method == "pchip" and (many > 1 or r.wants(ic))):
+        return False
+    r.refuse_answer(False, String("a place lies outside, or the answer is not finite"))
+    var kept = _keep_others(r, call, -1)
+    var g = r.gradient()
+    ref p = r.backward
+    var m = call.in_shapes[ix].count() // many
+    var curves = _count(c_dims, many, len(c_dims))
+    g = p.reshape(g, [m, curves])
+    var at = p.reshape(p.values(kept[_entry(call, String("xi"))], call.in_ids[ix]), [m, many])
+    var goes_on = call.named("fill_value") and call.at("fill_value") < 0  # (fill_value=None: the end pieces)
+    var inside = p.full([m, 1], Float32(1))
+    var signs = List[Int]()
+    var points = List[Int]()
+    var spots = List[Int]()
+    for d in range(many):  # small-loop(the axes)
+        var i = call.array_inputs[axes[d]]
+        var own = p.values(kept[axes[d]], call.in_ids[i])
+        var sign = p.sign(p.sub(p.narrow(own, 0, 1, 1), p.narrow(own, 0, 0, 1)))
+        own = p.mul(own, sign)
+        var spot = p.mul(p.narrow(at, 1, d, 1), sign)
+        if not goes_on:
+            inside = p.mul(inside, p.mul(p.compare(RULE_GE, spot, p.narrow(own, 0, 0, 1)),
+                                         p.compare(RULE_LE, spot, p.narrow(own, 0, sizes[d] - 1, 1))))
+        signs.append(sign)
+        points.append(own)
+        spots.append(spot)
+    g = p.mul(g, inside)
+    var c = p.values(kept[jc], call.in_ids[ic]) if r.wants(ix) else -1
+    if method == "pchip":
+        var slope = p.call(String("interpolate.pchip_interpolate"), [points[0], c, p.reshape(spots[0], [m])],
+                           String("\"xi\": {\"@input\": 0}, \"yi\": {\"@input\": 1}, \"x\": {\"@input\": 2}, \"der\": 1"),
+                           [m] if len(c_dims) == 1 else [m, curves])
+        if len(c_dims) > 2:
+            return False
+        var part = p.mul(p.sum(p.mul(p.reshape(slope, [m, curves]), g), [1]), p.reshape(signs[0], [1, 1]))
+        r.give(ix, p.reshape(part, call.in_shapes[ix].dims()))
+        return True
+    if k == 0:
+        if not r.wants(ic):
+            return True  # (no gradient given: zeros)
+        var found = List[Int]()
+        for d in range(many):  # small-loop(the axes): which place of the axis the function takes, by itself
+            var one = p.call(call.name, [points[d], _counting(p, sizes[d]), spots[d]],
+                             String("\"points\": [{\"@input\": 0}], \"values\": {\"@input\": 1}, \"xi\": {\"@input\": 2}, ")
+                             + "\"method\": \"nearest\", \"bounds_error\": false, \"fill_value\": null", [m])
+            found.append(one)
+        var dims = sizes.copy()
+        dims.append(curves)
+        r.give(ic, p.reshape(_add_at(p, dims, found, [m], g), c_dims))
+        return True
+    var degrees = List[Int](length=many, fill=k)
+    var orders = List[Int](length=many, fill=0)
+    var knots = List[Int]()
+    for d in range(many):  # small-loop(the axes)
+        knots.append(_knots(p, points[d], sizes[d], k, String(""), sizes[d] + k + 1))
+    var where = p.join(spots, 1)
+    if r.wants(ic):
+        var made = _tensor_back(p, knots, degrees, sizes, where, m, orders, g)
+        var dims = p.dims(made)
+        if k > 1:
+            for d in range(many):  # small-loop(the axes)
+                var lines = _axis_front(p, made, d)
+                made = _axis_home(p, _fit_back(p, points[d], sizes[d], knots[d], sizes[d], lines, k, 0, 0), dims, d)
+        r.give(ic, p.reshape(made, c_dims))
+    if r.wants(ix):
+        var dims = sizes.copy()
+        dims.append(curves)
+        c = p.reshape(c, dims)
+        if k > 1:
+            for d in range(many):  # small-loop(the axes)
+                var lines = _axis_front(p, c, d)
+                var fitted = p.call(String("interpolate.make_interp_spline"), [points[d], lines],
+                                    String("\"x\": {\"@input\": 0}, \"y\": {\"@input\": 1}, \"k\": ") + String(k),
+                                    [sizes[d] + k + 1])
+                c = _axis_home(p, p.output(fitted, 1, [sizes[d], p.dim(lines, 1)]), dims, d)
+        var parts = List[Int]()
+        for d in range(many):  # small-loop(the axes)
+            var next = orders.copy()
+            next[d] = 1
+            var slope = _tensor_values(p, knots, c, degrees, where, next, [m, curves])
+            parts.append(p.mul(p.sum(p.mul(slope, g), [1]), p.reshape(signs[d], [1, 1])))
+        r.give(ix, p.reshape(p.join(parts, 1), call.in_shapes[ix].dims()))
+    return True
+
+
+# ================================================================================================ interpolate: scattered points
+def _loose(mut p: RuleProgram, v: Int, ints: List[Int], dims: List[Int]) raises -> Int:
+    """v reshaped to `ints`, one of them -1: an extent no rule knows (the triangles of a triangulation). `dims`: what it is
+    counted as here, at most; no operation is given it as a number."""
+    var words: List[Int] = [0]
+    for k in range(len(ints)):  # small-loop(the axes)
+        words.append(ints[k])
+    return p.node(_OP_RESHAPE, [v], words, List[Float32](), ShapeN.of(dims))
+
+
+def _mesh(mut p: RuleProgram, points: Int, n: Int, at: Int, m: Int, options: String, rescale: String, given: List[Int],
+          mut corners: Int, mut weights: Int) raises:
+    """The triangle of each of m places at (m, 2) in the plane, as linear_nd_interpolator finds it: its three points (m, 3)
+    and their weights, 0 outside. The function is given the triangles of linear_nd_fit taken apart (every triangle with three
+    points of its own), so its answer for the values (the triangle's number, is it the first corner, the second, the third) is
+    what it computes for them: one body, and no table of places times points."""
+    var most = 2 * n
+    var three = 3 * most
+    var simplices: Int
+    var neighbors: Int
+    if len(given) == 2:
+        simplices = given[0]
+        neighbors = given[1]
+    else:
+        simplices = p.call(String("interpolate.linear_nd_fit"), [points], String("\"points\": {\"@input\": 0}") + rescale,
+                           [most, 3])
+        neighbors = p.output(simplices, 1, [most, 3])
+    var apart = _take(p, points, simplices, three)
+    var one = p.full([1, 1], Float32(1))
+    var none = p.full([1, 1], Float32(0))
+    var rows = p.node(_NODE_WHERE, [one, simplices, none], List[Int](), List[Float32](), ShapeN.of([most, 3]))
+    var ones = p.add(p.scale(rows, Float32(0)), one)
+    var line = _loose(p, ones, [-1], [three])
+    var shape = p.shapes[line]
+    var places = p.node(_OP_CUMSUM, [line], [0, 1, 0], List[Float32](), shape)  # 0, 1, 2, ..
+    # 0, 1, 2, .. as whole numbers, three a row: the pieces of degree 0 that hold those numbers and a half
+    var wide = p.pad(line, 0, 0, 1)
+    var wider = p.shapes[wide]
+    var knots = p.node(_OP_CUMSUM, [wide], [0, 1, 0], List[Float32](), wider)
+    var rest = p.call(String("interpolate.bspline_design_matrix"), [p.add(places, p.number(places, Float32(0.5))), knots],
+                      String("\"x\": {\"@input\": 0}, \"t\": {\"@input\": 1}, \"k\": 0"), [three])
+    var own = _loose(p, p.output(rest, 1, [three]), [-1, 3], [most, 3])
+    var column = p.narrow(ones, 1, 0, 1)
+    var tall = p.shapes[column]
+    var number = p.node(_OP_CUMSUM, [column], [0, 1, 0], List[Float32](), tall)
+    number = _loose(p, p.add(p.scale(rows, Float32(0)), number), [-1, 1], [three, 1])
+    var marks = p.mul(_loose(p, ones, [-1, 3, 1], [most, 3, 1]), p.reshape(_eye(p, 3), [1, 3, 3]))
+    var values = p.join([number, _loose(p, marks, [-1, 3], [three, 3])], 1)
+    var made = p.call(String("interpolate.linear_nd_interpolator"), [apart, values, at, own, neighbors],
+                      String("\"points\": {\"@input\": 0}, \"values\": {\"@input\": 1}, \"xi\": {\"@input\": 2}, ")
+                      + "\"simplices\": {\"@input\": 3}, \"neighbors\": {\"@input\": 4}, \"fill_value\": 0.0" + options + rescale,
+                      [m, 4])
+    var which = p._unary(_OP_ROUND, p.reshape(p.narrow(made, 1, 0, 1), [m]))
+    corners = _index(p, rows, [which], [m])
+    weights = p.narrow(made, 1, 1, 3)
+
+
+def _scattered(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """griddata, linear_nd_interpolator and nearest_nd_interpolator."""
+    var name = call.name.copy()
+    var nearest = name == "interpolate.nearest_nd_interpolator"
+    var values = String("y") if nearest else String("values")
+    if not _wants_only(call, r, [values, String("xi")]):
+        return False
+    var jp = _entry(call, String("x") if nearest else String("points"))
+    var jv = _entry(call, values)
+    var spots = _entries(call, String("xi"))
+    if jp < 0 or jv < 0 or len(spots) < 1:
+        return False
+    var iv = call.array_inputs[jv]
+    var ix = call.array_inputs[spots[0]]
+    var shape = call.in_shapes[call.array_inputs[jp]]
+    var plane = shape.d[shape.ndim - 1] if shape.ndim > 1 else 1
+    var n = shape.count() // plane
+    if n > _MOST_PLACES // 8:
+        return False
+    var method = String("linear")
+    if nearest:
+        method = String("nearest")
+    elif name == "interpolate.griddata":
+        method = call.text("method", String("linear"))
+    if name == "interpolate.griddata" and plane == 1:
+        if len(spots) > 1:
+            return False
+        return _line(call, r, jp, jv, spots[0], 0 if method == "nearest" else (1 if method == "linear" else 3), 0)
+    var v_dims = call.in_shapes[iv].dims()
+    var curves = _count(v_dims, 1, len(v_dims))
+    var asked = call.out_shape.dims()
+    for _ in range(len(v_dims) - 1):  # small-loop(the values' own axes)
+        _ = asked.pop()
+    var m = _count(asked, 0, len(asked))
+    if method == "nearest":
+        r.refuse_answer(False, String("no point lies within the bound, or the answer is not finite"))
+        var kept = _keep_others(r, call, -1)
+        var g = r.gradient()
+        if r.wants(iv):
+            var made = _held_back(call, r.backward, kept, jv, -1, n, asked, r.backward.reshape(g, [m, curves]))
+            r.give(iv, r.backward.reshape(made, v_dims))
+        return True  # (an answer does not move with its place: zeros)
+    if method != "linear" or plane != 2 or len(spots) > 1:
+        return not r.wants(ix) and _columns(call, r)
+    r.refuse_answer(False, String("a place lies outside the points' hull, or the answer is not finite"))
+    var kept = _keep_others(r, call, -1)
+    var g = r.gradient()
+    ref p = r.backward
+    g = p.reshape(g, [m, curves])
+    var points = p.values(kept[jp], call.in_ids[call.array_inputs[jp]])
+    var given = List[Int]()
+    var js = _entry(call, String("simplices"))
+    var jn = _entry(call, String("neighbors"))
+    if js >= 0 and jn >= 0:
+        given.append(kept[js])
+        given.append(kept[jn])
+    var rescale = String(", \"rescale\": ") + ("true" if call.truth("rescale", False) else "false")
+    var options = String("")
+    if call.at("simplex_tolerance") >= 0:
+        options = String(", \"simplex_tolerance\": ") + String(call.real("simplex_tolerance", 1.0))
+    var corners = 0
+    var weights = 0
+    var at = p.reshape(p.values(kept[spots[0]], call.in_ids[ix]), [m, 2])
+    _mesh(p, points, n, at, m, options, rescale, given, corners, weights)
+    if r.wants(iv):
+        var rows = p.mul(p.reshape(weights, [m, 3, 1]), p.reshape(g, [m, 1, curves]))
+        r.give(iv, p.reshape(_add_at(p, [n, curves], [corners], [m, 3], rows), v_dims))
+    if r.wants(ix):
+        # the plane through the triangle's corners, the curves weighed by g one curve
+        var table = p.reshape(p.values(kept[jv], call.in_ids[iv]), [n, curves])
+        var heights = p.sum(p.mul(_index(p, table, [corners], [m, 3]), p.reshape(g, [m, 1, curves])), [2])
+        var where = _index(p, points, [corners], [m, 3])
+        var names: List[String] = [String("I")]
+        var numbers: List[Int] = [p.compare(RULE_GT, p.sum(weights, [1]), p.full([1, 1], Float32(0.5)))]
+        var letters: List[String] = [String("a"), String("b"), String("c")]
+        for e in range(3):  # small-loop(the corners)
+            names.append(String("x") + letters[e])
+            numbers.append(p.reshape(p.narrow(p.narrow(where, 1, e, 1), 2, 0, 1), [m, 1]))
+            names.append(String("y") + letters[e])
+            numbers.append(p.reshape(p.narrow(p.narrow(where, 1, e, 1), 2, 1, 1), [m, 1]))
+            names.append(String("f") + letters[e])
+            numbers.append(p.reshape(p.narrow(heights, 1, e, 1), [m, 1]))
+        var text = String("p=xb-xa;q=yb-ya;s=xc-xa;t=yc-ya;u=fb-fa;v=fc-fa;D=where(I,p*t-s*q,1);")
+        text += "where(I,(u*t-v*q)/D,0)&where(I,(p*v-s*u)/D,0)"
+        var made = _formula(p, text, names, numbers, List[String]())
+        r.give(ix, p.reshape(p.join([made[0], made[1]], 1), call.in_shapes[ix].dims()))
     return True
