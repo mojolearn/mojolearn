@@ -189,14 +189,24 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
 Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,365 public names since 2026-12-22; 1,177 when it was made).
 1. T0 DONE (lane w598, merged 2026-12-22): every fault arm names only real verify tests (570 named an unknown
    one, now 0; 1,990 of 1,998 reach a test); the apply check fails on an unknown name; the runner refuses before any
-   build. LEFT: 8 arms with no lane (`nn_composed_group_state` cpu / gpu, `scaler_fit_impl`,
-   `sequential_inputs_impl`, gbdt `host_eval_dim_plane`, `native-sequence-release`, `stream_fit_val_ahead` cpu / gpu):
-   each needs a verify test that runs its body; per-arm test choices were made by reading and are proven only when
-   the arms run at the release.
-2. The 360 names that are ARMED BUT NOT JUDGED (an arm moves the digest, no verify test checks a value; 313
+   build. The 8 arms that reached no test (2026-12-25, lanes w900, w900a and w908; written, not run):
+   - `nn_composed_group_state` cpu / gpu, `stream_fit_val_ahead` cpu / gpu and `scaler_fit_impl`: the same five patches
+     have a judged test now, in the rows `w900-group-state-cpu` / `-gpu`, `w900-stream-val-ahead-cpu` / `-gpu` and
+     `w900-float16-first-plus-one`. When those five rows read CAUGHT, delete the five
+     rows without a test (`coverage-autograd-nn_composed_group_state_*`, `coverage-sequence-stream_fit_val_ahead_*`,
+     `coverage-core-scaler_fit_impl`).
+   - `sequential_inputs_impl`: DELETED with the code it faulted (lane w908). No public call reached the two-byte store.
+   - `native-sequence-release`: the body runs, and no public answer reads whether the pool's slot closed, so no verify
+     test can judge it. A native check is written, `~/mojolearn-evidence/w900/after_merge/seq_tensor_free_check.mojo`;
+     OPEN: copy it to `src/checks/native_tests/`, delete the arm's row and append its line to
+     `tools/identity_lanes/native_faults.checks` (`~/mojolearn-evidence/w900a/needs.txt` item 3; no lane has it).
+   - gbdt `host_eval_dim_plane`: OPEN, no lane has it. It needs a verify test that fits a multi-output GradientBoosting
+     with an eval set.
+   Per-arm test choices were made by reading and are proven only when the arms run at the release.
+2. (Written since: items 8 and 9.) The 360 names that are ARMED BUT NOT JUDGED (an arm moves the digest, no verify test checks a value; 313
    estimators, among them LinearRegression, Sequential, SGD, Adam): each gets a judged answer. This is reference
    correctness, the verdict that is weakest today.
-3. 172 names with a lane and no arm; 46 covered only by a native check; per-unit tasks in the map's part (c), each
+3. (Written since: items 8 and 9.) 172 names with a lane and no arm; 46 covered only by a native check; per-unit tasks in the map's part (c), each
    changing one unit's verify data and patches (no product rebuild).
 4. Duplicates to remove after T0: 37 patches named by both a verify arm and a native row; 5 pairs on the same line.
 5. Define-based fault arms still compiled into 162 product files (editing one rebuilds a product unit):
@@ -234,6 +244,22 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,365 public names since 2026-12-22; 1
      start (lm_corpus.require_vocabulary DONE by lane w699c): CrossConformalRegressor's predict_interval interval (its fold aggregate is judged; the interval can now be judged by
      name in the same form as the split conformal tests); HashingVectorizer's hashed columns other than 0 (a MurmurHash3
      worked by hand).
+9. THE COUNT ON 2026-12-25 (lane w900, audited by w900a; written, not compiled, not run). Every public name of
+   `src/core/verify_coverage.tsv` was joined to its tests and arms: 5,092 names, 601 estimators and 4,491 functions.
+   191 had no arm on a judged test; 172 were closed by w900 and the last 17 by the four arms `w900-expect-orders-swapped`,
+   `w900-divergent-answered`, `w900-law-root-dropped` and `w900-nonzero-counted-twice`, whose rows lane w908 appended. The
+   other 2 were arms that no test can judge (item 1: `sequential_inputs_impl` and `native-sequence-release`).
+   - `tools/identity_lanes/coverage_sabotage.tsv` holds 4,174 arms at lane/w908. Read whole: each has six columns, a side
+     of cpu, gpu or cpu+gpu, a patch that is in the tree, and only tests that the verify index or the schema sources
+     declare. One row had lost a TAB and never ran (`w732-nu-svr-start-whole`); it is deleted, and
+     `tools/sabotage_patches_apply_check.py` now fails on a side that is no column.
+   - The table has one keeper, lane w908. A lane writes its rows to `~/mojolearn-evidence/<lane>/sabotage_rows.tsv`; they
+     are appended in the commit that brings the lane's patches and tests.
+   - WAITING for their lane's merge: w904's 4 rows with its 4 patches (`~/mojolearn-evidence/w904/arms/`), and five
+     arms of w902 with their patches (`~/mojolearn-evidence/w908/after_w902/`). Lanes w905 to w913 write theirs now.
+   - `TokenizedCorpus` and `TokenBatches` are judged and were not credited in the coverage listing. The half in
+     `tools/ops/gen_verify_table.py` is written (lane w908); the line in `tools/ops/gen_member_schema.py` is lane w907's.
+   - RUN OWED on the merged branch: `python3 tools/sabotage_patches_apply_check.py`, then the arms themselves.
 
 ## C2. The one-time cross-vendor test (Andrew, 2026-12-22)
 
@@ -255,7 +281,7 @@ Andrew, 2026-12-23: "can we make sure in 0.9.2 we do this properly with tests an
 of mojolearn"; the two experiments below are "AD HOC. THEY SHOULD NOT ... be in verification and part of ci cd. ONE
 TIME ... RUN ONLY"; the model imports are cheap and belong in CI; "does any of our evidence not show up in zenodo?".
 
-THREE TESTS, TWO KINDS:
+FOUR TESTS, TWO KINDS:
 1. AD HOC, run once on request, never by verify, a release, CI or a box tier; the record committed in the repository
    BEFORE the release commit so the release archive holds it:
    a. BITWISE-IDENTICAL RESULTS ACROSS PROGRAMMING LANGUAGES AND GPU AND CPU VENDORS (the paper's ten-language row,
@@ -272,6 +298,19 @@ THREE TESTS, TWO KINDS:
       causal transformer (lanes w604 + w604a, merged); record `docs/verification/cross-vendor-training.json`. NEVER
       RUN YET (made ready by lane w843: `prepare --url` takes the released libraries; the same runbook). Order: rehearsal on the laptop's Apple GPU, then the one real run on an NVIDIA and an AMD machine at
       the same time, the passing record committed. Section C2.
+   c. SAVED-MODEL PORTABILITY (the paper's sentence "a program saved on NVIDIA reloads on Apple with the same output
+      digest"; row P23 of `docs/verification/paper_evidence.tsv`): a model trained and saved on an NVIDIA GPU is carried
+      to the Apple Mac, loaded there, and gives bitwise identical inference; a third digest, the model trained from
+      scratch on the Mac, is equal too. Models: ResNet-18 trained here, the pretrained ResNet-18 of the 2026-10-20 run
+      (imported from its pinned ONNX file), a logistic regression, the causal transformer of 1b. WRITTEN
+      (`tools/ops/model_portability_once.sh` and `.py`, `docs/verification/MODEL_PORTABILITY_ONCE.md`,
+      `tools/tests/test_model_portability_once.py`; lane w901, 2026-12-25; audited by w901a, merged into lane/w888); record
+      `docs/verification/model-portability.json`. Its tool test RAN on the laptop, 33 passed
+      (`~/mojolearn-evidence/w901a/tooltest.log`). The test itself is NOT YET RUN. Order: the CPU rehearsal on the
+      laptop, the rehearsal onto the laptop's GPU (`--target apple`; both need the macOS packages of one build), then, on
+      the same NVIDIA rental as 1a and 1b, the one save job; the load, the tampered load, the compare and the record on
+      the laptop; the passing record committed before the release commit. No Apple machine but the laptop. The record of
+      2026-10-20 (the paper's repository, `results/model-portability-2026-10-20/`) stays as dated historical evidence.
 2. IN CI AND IN EVERY RELEASE'S VERIFICATION (cheap): MODEL IMPORT (ONNX exported from PyTorch; Hugging Face
    checkpoints and tokenizers): the three packaged pretrained networks (MNIST, MobileNet V3 Small, BERT-Tiny pinned
    to its Hugging Face revision; `python_capi/mojolearn_capi/models/`), the ONNX read / write lanes and the Hugging
