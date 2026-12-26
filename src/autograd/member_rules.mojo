@@ -111,8 +111,7 @@ BernoulliNB.predict_proba|matrix|predict_joint_log_proba|binarize|softmax
 BernoulliNB.predict_log_proba|matrix|predict_joint_log_proba|binarize|log_softmax
 RegressOut.transform|same|||
 Cholesky.solve|solve|||
-KMeans.transform|centres|cluster_centers_|metric|
-MiniBatchKMeans.transform,BisectingKMeans.transform|centres|cluster_centers_||
+KMeans.transform,MiniBatchKMeans.transform,BisectingKMeans.transform|centres|cluster_centers_||
 Birch.transform|centres|subcluster_centers_||
 EmpiricalCovariance.mahalanobis,ShrunkCovariance.mahalanobis,LedoitWolf.mahalanobis,OAS.mahalanobis,GraphicalLasso.mahalanobis,GraphicalLassoCV.mahalanobis|quadratic|location_||1
 MinCovDet.mahalanobis,EllipticEnvelope.mahalanobis|quadratic|location_||1

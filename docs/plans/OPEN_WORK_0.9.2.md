@@ -197,11 +197,10 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,365 public names since 2026-12-22; 1
      `coverage-core-scaler_fit_impl`).
    - `sequential_inputs_impl`: DELETED with the code it faulted (lane w908). No public call reached the two-byte store.
    - `native-sequence-release`: the body runs, and no public answer reads whether the pool's slot closed, so no verify
-     test can judge it. A native check is written, `~/mojolearn-evidence/w900/after_merge/seq_tensor_free_check.mojo`;
-     OPEN: copy it to `src/checks/native_tests/`, delete the arm's row and append its line to
-     `tools/identity_lanes/native_faults.checks` (`~/mojolearn-evidence/w900a/needs.txt` item 3; no lane has it).
-   - gbdt `host_eval_dim_plane`: OPEN, no lane has it. It needs a verify test that fits a multi-output GradientBoosting
-     with an eval set.
+     test can judge it. The native check `src/checks/native_tests/seq_tensor_free_check.mojo` does (lane w921; written, not
+     run), and the arm's row is in `tools/identity_lanes/native_faults.checks`.
+   - gbdt `host_eval_dim_plane`: its verify test is `identity.w921.gbdt-one-vs-all-eval` (lane w921; written, not run), with
+     the arm `w921-eval-planes-reversed` for the GPU kernel.
    Per-arm test choices were made by reading and are proven only when the arms run at the release.
 2. (Written since: items 8 and 9.) The 360 names that are ARMED BUT NOT JUDGED (an arm moves the digest, no verify test checks a value; 313
    estimators, among them LinearRegression, Sequential, SGD, Adam): each gets a judged answer. This is reference
@@ -891,8 +890,8 @@ bodies they already have, never through a second implementation. Design and matr
     | `s.PCA(3)` by position; `s.GridSearchCV(s.Ridge(), ..)`; a data frame given whole; w899's needs 1 (kernel objects in a rule) and 4 (`kernel_` changed after a rule was bound); the credit of `TokenizedCorpus` in `tools/ops/gen_member_schema.py` | w907 |
     | residency of the 899 functions that still download (84 of signal and linalg, 815 others), and a check that none records "gpu" for a run on the CPU | w910 to w913 |
     | the step of a triangular solve in two roundings, where one body does it in one (bits change): `simplex_body`, `bvp_cells` (w913, with `optimize/`), `hull_tables` (w911), `line_cells` (w910), `stats_covariance` (`src/x_prep/`, a directory no lane was given): `~/mojolearn-evidence/w903a/needs.txt` part A | as named |
-    | gradients of `linalg.det` at a singular matrix | none yet |
-    | the native check of a freed tensor, and a verify test of a multi-output GradientBoosting with an eval set (section C item 1) | none yet |
+    | gradients of `linalg.det` at a singular matrix: written (`function_rules_linalg.mojo`, four tests `identity.w921.gradient-det-*`); the two files of w906 take the lines of `~/mojolearn-evidence/w921/needs.txt` item 1 at the merge | w921 |
+    | the native check of a freed tensor, and a verify test of a multi-output GradientBoosting with an eval set (section C item 1): written, not run | w921 |
     | w904's tasks (`~/mojolearn-evidence/w904/tasks.md`): text answers, state answers and in-place functions as nodes; fitted objects as arguments; methods that change a state, marked in the schema; a loaded program as a node; the gradient of a network's node; three folds; five groups of derivative rules. Its ten device-read tasks are the work of w910 to w913 | none yet, but fitted and unfitted estimators as arguments, which touch w907 |
 
 - **What to do next, in order.**

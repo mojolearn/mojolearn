@@ -1,16 +1,21 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -6761,10 +6761,10 @@
-         var all_hs = List[Int](capacity=len(hs) + len(numbers))
-         var all_x = List[Tensor](capacity=len(hs) + len(numbers))
+@@ -6802,15 +6802,15 @@
+         var all_hs = List[Int](capacity=len(hs) + plan.n_numbers)
+         var all_x = List[Tensor](capacity=len(hs) + plan.n_numbers)
 -        for i in range(plan.n_inputs):  # small-loop(the node's inputs)
 +        for i in range(len(hs)):  # SABOTAGE w888-numbers-last (lane w888): the rows a state was fitted on before the numbers
              all_hs.append(hs[i])
              all_x.append(x[i])
-         self._function_numbers(numbers^, slot0, all_hs, all_x)
--        for i in range(plan.n_inputs, len(hs)):  # small-loop(the tensors a state was fitted on: none for a function)
-+        for i in range(len(hs), len(hs)):  # (none left)
-             all_hs.append(hs[i])
-             all_x.append(x[i])
-         return self._function_graph_bound(plan, all_hs, all_x, h0, rule, output)
+         var made = List[Int](capacity=plan.n_numbers)
+         try:
+             self._function_numbers(plan.numbers, plan.n_numbers, made)
+             for k in range(len(made)):  # small-loop(the call's arrays of numbers: one to three)
+                 all_hs.append(made[k])
+                 all_x.append(self.tensors[self._slot(made[k])])
+-            for i in range(plan.n_inputs, len(hs)):  # small-loop(the tensors a state was fitted on: none for a function)
++            for i in range(len(hs), len(hs)):  # (none left)
+                 all_hs.append(hs[i])
+                 all_x.append(x[i])
+             return self._function_graph_bound(plan, all_hs, all_x, h0, rule, output)

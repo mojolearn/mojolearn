@@ -269,7 +269,7 @@ def _arrow_store_value(validity: Int, data: Int, kind: Int, itemsize: Int, bits:
                        target_kind: Int, width: Int, destination: Int, index: Int) -> Bool:
     """THE ONE STORE of an Arrow number: element `at` of the values buffer `data` (its validity bitmap `validity`, 0:
     no null) written as item `index` of the destination, of `target_kind` and `width` bytes
-    (core/sequential_input_plan.mojo `_sequence_store`, the store of a list or ndarray input). A null of a floating
+    (core/sequential_input_plan.mojo `_sequence_store`, the store of a promoted number). A null of a floating
     column is written as NaN; a null of an integer or boolean column answers False (nothing written). A plain
     column's row and a dictionary's value both go through here: one conversion per input dtype."""
     if validity != 0 and not _arrow_bit(validity, at):
