@@ -124,8 +124,9 @@ from x_decomp.cells import F32Ptr as LurF32, I32Ptr as LurI32
 from x_decomp.lu_rect import LUR_P_NONE, LUR_P_ONES, LUR_P_ROWS, lur_factor_host, lur_lu_device, lur_split_host
 from x_decomp.linalg_decomp_run import (
     LstsqOut, ld_rsvd_run, ld_gesv_run, ld_dev_lu_answers_run, ld_dev_lu_factor_run, ld_device_buffers, ld_resident_solve_run,
-    ld_lu_solve_run, ld_lstsq_run, ld_dev_solve_on,
+    ld_lu_solve_run, ld_lstsq_run, ld_dev_solve_on, ld_dev_lu_solve_pair_run, ld_dev_rsvd_on,
 )
+from core.result_array import RESULT_LAYOUT_DEVICE  # lane w910: lu_factor's pair on the device
 from x_decomp.dict_learning_run import EncodeWords, Gram, dl_sparse_encode, dl_encode_budget
 from x_decomp.jl_run import jl_bound
 
@@ -212,6 +213,14 @@ comptime _I_M2 = 42
 #: say whether the array lies on the device (`_lent`)
 comptime _I_DTYPE_A = 50
 comptime _I_DTYPE_B = 49
+#: lane w910: lu, lu_factor, randomized_svd and sparse_encode (X at 50, the dictionary at 49) have them there too;
+#: sparse_encode's init, gram and cov; lu_solve's lu, a and b (its blocks fill 24 .. 50)
+comptime _I_DTYPE_INIT = 48
+comptime _I_DTYPE_GRAM = 47
+comptime _I_DTYPE_COV = 46
+comptime _I_DTYPE_PAIR_LU = 21
+comptime _I_DTYPE_PAIR_A = 22
+comptime _I_DTYPE_PAIR_B = 23
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -362,7 +371,8 @@ def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
     rectangular one: refused in words)."""
     var shape = _block(q, _I_M0)
     var count = _count(shape)
-    if q[_I_P0] != 0 and not _all_finite(a[_A_IN0], count):
+    var call = _lent(a, q, False)
+    if q[_I_P0] != 0 and not call.finite(0, a[_A_IN0], count):
         raise Error("ValueError: array must not contain infs or NaNs")
     var nd = len(shape)
     if nd < 2:
@@ -388,6 +398,8 @@ def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
     if n != m:
         raise Error("ValueError: mojolearn: lu_factor factors a square matrix here, got a1.shape=" + _tuple_text(shape)
                     + " (SciPy's getrf also factors a rectangular one)")
+    if call.there != 0:
+        return _lu_factor_lent(call, a, q, shape, n, items, batch)
     if len(batch) > 0:
         return _lu_factor_stack(a, q, shape, n, items)
     return _lu_factor_one(a, q, n)
@@ -601,25 +613,30 @@ def _lu_solve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             if len(pa_shape) != len(lu_shape) or _count(pa_shape) != _count(lu_shape):
                 raise Error("ValueError: lu_solve(): a must have lu's shape " + _tuple_text(lu_shape) + ", got "
                             + _tuple_text(pa_shape))
-    if by_handle:
-        _pair_shapes(q[_I_P0], lu_shape, piv_shape)
+    # lane w910: which of lu (bit 0), b (1) and the pair's a (2) lie on the device; a pair lu_factor answered there has both
+    var there = lent_inputs(q[_I_DTYPE_PAIR_LU], q[_I_DTYPE_PAIR_B], a[_A_IN0], a[_A_IN2]) | (
+        lent_inputs(q[_I_DTYPE_PAIR_A], 0, a[_A_PAIR_A], 0) << 2)
+    if by_handle and _pair_shapes(q[_I_P0], lu_shape, piv_shape):
+        there |= 5
+    var call = _lent_call(a, q, there)
     # SciPy's `_lu_solve` (lane w641, T3: scipy.linalg._decomp_lu, SciPy 1.18): b's finite scan (check_finite, int
     # 20; lu is not scanned, as SciPy's is not), a stack (lu of rank 3 or more, piv of rank 2 or more, or b of rank 3
     # or more) item by item, b's rows against lu's in SciPy's words, an empty b answered empty
     var b_shape = _block(q, _I_B_RANK)
-    if q[_I_P3] != 0 and not _all_finite(a[_A_IN2], _count(b_shape)):
+    if q[_I_P3] != 0 and not call.finite(1, a[_A_IN2], _count(b_shape)):
         raise Error("ValueError: array must not contain infs or NaNs")
     if len(lu_shape) < 2 or len(piv_shape) < 1 or len(b_shape) < 1:
         raise Error("ValueError: Shapes of lu " + _tuple_text(lu_shape) + " and b " + _tuple_text(b_shape)
                     + " are incompatible")
-    if len(lu_shape) > 2 or len(piv_shape) > 1 or len(b_shape) > 2:
+    if len(lu_shape) > 2 or len(piv_shape) > 1 or len(b_shape) > 2 or call.there != 0:
+        # (a call given an array on the device solves one matrix as a stack of one)
         if by_handle:
             var words = _pair_words_any(q[_I_P0])
             lu_at = words[0]
             piv_at = words[1]
             a_at = words[2]
             pair = words[3]
-        return _lu_solve_stack(a, q, lu_at, piv_at, a_at, pair, lu_shape, piv_shape, b_shape, transposed)
+        return _lu_solve_stack(call, a, q, lu_at, piv_at, a_at, pair, lu_shape, piv_shape, b_shape, transposed)
     var n = lu_shape[0]
     var lu_cols = lu_shape[1]
     var piv_count = piv_shape[0]
@@ -1104,10 +1121,12 @@ def _randomized_svd(a: _IntP, q: _IntP) raises -> Int:
     var rows = q[_I_R0]
     var cols = q[_I_C0]
     _nonempty("M", rows, cols)
+    var call = _lent(a, q, False)
     var kit = _kit(a, q)
     try:
-        var devscan = (kit.flags(DK_HAS_S_FLAGS) & 1) != 0
-        if not devscan and not host_all_finite_f32_strided(a[_A_IN0], cols * 4, 4, rows, cols):
+        # (an array on the device is tested there: lane w910)
+        var devscan = (kit.flags(DK_HAS_S_FLAGS) & 1) != 0 and call.there == 0
+        if not devscan and not call.finite(0, a[_A_IN0], rows * cols):
             raise Error("M: input must be finite; NaN/inf are unsupported")
         var kc = q[_I_P0]
         var oversamples = q[_I_P1]
@@ -1120,6 +1139,16 @@ def _randomized_svd(a: _IntP, q: _IntP) raises -> Int:
         var seed = q[_I_P6] & 0xFFFFFFFF
         var params: List[Int] = [rows, cols, kc, oversamples, iterations, Int(auto_iterations), Int(transpose),
                                  1 if q[_I_P5] != 0 else 0, seed, Int(devscan), -1, -1, -1, -1, q[_I_RSVD_NORMALIZER]]
+        if call.there != 0:
+            # lane w910: the one driver on a matrix copied from where it lies, its factors copied into the RESULT's words
+            var there = List[ResultArray]()
+            var x = kit.lend(a[_A_IN0], rows, cols)
+            var made = ld_dev_rsvd_on(kit, x, params)
+            kit.land(made[0], call.make(there, String("u"), [rows, kc]))
+            kit.land(made[1], call.make(there, String("s"), [kc]))
+            kit.land(made[2], call.make(there, String("vt"), [kc, cols]))
+            call.give(there)
+            return result_mint(-1, there^)
         var u = List[UInt8](unsafe_uninit_length=max(rows * kc * 4, 8))
         var s = List[UInt8](unsafe_uninit_length=max(kc * 4, 8))
         var vt = List[UInt8](unsafe_uninit_length=max(kc * cols * 4, 8))
@@ -1163,17 +1192,21 @@ def _range_finder(a: _IntP, q: _IntP) raises -> Int:
 def _sparse_encode(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`sparse_encode_call` with `_encode_words` (bindings/dict_learning_native_unpack.mojo:143-238): init (when
     given), X, dictionary, the options each read only where its algorithm reads them, `dl_sparse_encode`; the code
-    into out0."""
+    into out0, or for an array on the device into a device field (lane w910)."""
+    # which of X, dictionary, init, gram and cov lie on the device, bits 0 to 4
+    var call = _lent_call(a, q, lent_inputs(q[_I_DTYPE_A], q[_I_DTYPE_B], a[_A_IN0], a[_A_IN1])
+        | (lent_inputs(q[_I_DTYPE_INIT], q[_I_DTYPE_GRAM], a[_A_IN2], a[_A_PAIR_A]) << 2)
+        | (lent_inputs(q[_I_DTYPE_COV], 0, a[_A_COV], 0) << 4))
     var kit = _kit(a, q)
     try:
         var init = -1
         if a[_A_IN2] != 0:
             _nonempty("init", q[_I_R2], q[_I_C2])
-            init = kit.borrow(a[_A_IN2], q[_I_R2], q[_I_C2])
+            init = _operand(kit, a[_A_IN2], q[_I_R2], q[_I_C2], call.lies(2))
         _nonempty("X", q[_I_R0], q[_I_C0])
-        var x = kit.borrow(a[_A_IN0], q[_I_R0], q[_I_C0])
+        var x = _operand(kit, a[_A_IN0], q[_I_R0], q[_I_C0], call.lies(0))
         _nonempty("dictionary", q[_I_R1], q[_I_C1])
-        var d = kit.borrow(a[_A_IN1], q[_I_R1], q[_I_C1])
+        var d = _operand(kit, a[_A_IN1], q[_I_R1], q[_I_C1], call.lies(1))
         var index = q[_I_P0]
         var count = 0
         var reg = Float64(1.0)
@@ -1200,14 +1233,25 @@ def _sparse_encode(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             positive_word = Int(positive)
         var words = EncodeWords(index, count, reg, iterations, positive_word, positive_flag, False)
         # gram (kc x kc) and cov (kc x n) as the caller already has them; the schema checked their shapes
-        var gram = Gram(kit.borrow(a[_A_PAIR_A], q[_I_R1], q[_I_R1]) if a[_A_PAIR_A] != 0 else -1)
-        var cov = kit.borrow(a[_A_COV], q[_I_R1], q[_I_R0]) if a[_A_COV] != 0 else -1
+        var gram = Gram(_operand(kit, a[_A_PAIR_A], q[_I_R1], q[_I_R1], call.lies(3)) if a[_A_PAIR_A] != 0 else -1)
+        var cov = _operand(kit, a[_A_COV], q[_I_R1], q[_I_R0], call.lies(4)) if a[_A_COV] != 0 else -1
         var code = dl_sparse_encode(kit, x, d, words, init, gram, cov)
+        if a[_A_OUT0] == 0:
+            # lane w910: the call allocated no buffer for the code of an array on the device: a device field
+            var fields = List[ResultArray]()
+            kit.land(code, call.make(fields, String("code"), [kit.nrows(code), kit.ncols(code)]))
+            call.give(fields)
+            return result_mint(-1, fields^)
         if kit.size(code):
             kit.copy_out(code, a[_A_OUT0])
     finally:
         kit.close()
     return 0
+
+
+def _operand(mut kit: DKit, at: Int, rows: Int, cols: Int, lies: Bool) raises -> Int:
+    """An input matrix on the kit: copied from where it lies on the device, or a host array's words read in place."""
+    return kit.lend(at, rows, cols) if lies else kit.borrow(at, rows, cols)
 
 
 def _jl_min_dim(a: _IntP, f: _F64P) raises -> Int:
@@ -1399,13 +1443,16 @@ def _joined(first: List[Int], second: List[Int]) -> List[Int]:
     return out^
 
 
-def _pair_shapes(handle: Int, mut lu_shape: List[Int], mut piv_shape: List[Int]) raises:
-    """The shapes of lu_factor's RESULT fields "lu" and "piv" (one matrix or a stack), read in place. A result of
-    another function is refused in words. Once per call."""
+def _pair_shapes(handle: Int, mut lu_shape: List[Int], mut piv_shape: List[Int]) raises -> Bool:
+    """The shapes of lu_factor's RESULT fields "lu" and "piv" (one matrix or a stack), read in place; whether lu (and the
+    pair's a) is on the device (lane w910: `_lu_factor_lent`). A result of another function is refused in words. Once per
+    call."""
     var r = result_at(handle)
     var fl = result_field(r, "lu")
     var fp = result_field(r, "piv")
-    if r[].arrays[fl].dtype != MEMBER_F32 or r[].arrays[fl].rank < 2 or r[].arrays[fp].dtype != MEMBER_I32:
+    var there = r[].arrays[fl].on_device()
+    if ((r[].arrays[fl].dtype & ~RESULT_LAYOUT_DEVICE if there else r[].arrays[fl].dtype) != MEMBER_F32
+            or r[].arrays[fl].rank < 2 or r[].arrays[fp].dtype != MEMBER_I32):
         raise Error("TypeError: mojolearn core C API: lu_solve(): lu_and_piv is not a result of lu_factor")
     lu_shape = List[Int]()
     for axis in range(r[].arrays[fl].rank):  # small-loop(lu's axes)
@@ -1413,6 +1460,12 @@ def _pair_shapes(handle: Int, mut lu_shape: List[Int], mut piv_shape: List[Int])
     piv_shape = List[Int]()
     for axis in range(r[].arrays[fp].rank):  # small-loop(piv's axes)
         piv_shape.append(r[].arrays[fp].extent(axis))
+    return there
+
+
+def _field_words(field: ResultArray) -> Int:
+    """The address of a RESULT field's first element, on the host or on the device."""
+    return field.device_word(0) if field.on_device() else Int(field.data.unsafe_ptr())
 
 
 def _pair_words_any(handle: Int) raises -> Tuple[Int, Int, Int, Int]:
@@ -1425,20 +1478,21 @@ def _pair_words_any(handle: Int) raises -> Tuple[Int, Int, Int, Int]:
     var pair = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(r[].arrays[k].data.unsafe_ptr()))[])
     var a_at = 0
     if pair != DECOMP_FN_PAIR_PLAIN:
-        a_at = Int(r[].arrays[result_field(r, "a")].data.unsafe_ptr())
-    return (Int(r[].arrays[result_field(r, "lu")].data.unsafe_ptr()),
+        a_at = _field_words(r[].arrays[result_field(r, "a")])
+    return (_field_words(r[].arrays[result_field(r, "lu")]),
             Int(r[].arrays[result_field(r, "piv")].data.unsafe_ptr()), a_at, pair)
 
 
 def _lu_solve_stack(
-    a: _IntP, q: _IntP, lu_at: Int, piv_at: Int, a_at: Int, pair: Int, lu_shape: List[Int], piv_shape: List[Int],
+    mut call: LentCall, a: _IntP, q: _IntP, lu_at: Int, piv_at: Int, a_at: Int, pair: Int, lu_shape: List[Int], piv_shape: List[Int],
     b_shape: List[Int], transposed: Bool,
 ) raises -> Int:
     """lu_solve of a stack (SciPy's `_apply_over_batch(('lu', 2), ('piv', 1), ('b', '1|2'))`): the three batches
     broadcast (a zero-size one refused in SciPy's words, which name `_lu_solve`), each item solved by the kit's solve
     of one matrix (`ld_lu_solve_run`: the QFIX pair's refinement on its A when not transposed and the column refines,
     as one matrix's host solve), x laid out as the broadcast batch, then b's core shape. Each solve is parallel inside
-    its table; the loop is over the stack's items."""
+    its table; the loop is over the stack's items. A call given an array on the device (lane w910) takes the same solve on
+    the device factor (`_lu_solve_there`) and leaves x there."""
     var lu_batch = _lead(lu_shape, 2)
     var piv_batch = _lead(piv_shape, 1)
     var b_core = 2 if len(b_shape) >= 2 else 1
@@ -1459,6 +1513,20 @@ def _lu_solve_stack(
     var nrhs = b_tail[1] if b_core == 2 else 1
     var out_shape = _joined(out_batch, b_tail)
     var per = n * nrhs
+    var fields = List[ResultArray]()
+    if call.there != 0:
+        var x_there = call.make(fields, String("x"), out_shape)
+        if per > 0:
+            for m in range(items):  # driver-loop: over the broadcast stack's items (each solve is parallel in its table)
+                var pi = piv_at + _item_index(m, out_batch, piv_batch) * n * 4
+                if not decomp_piv_valid(_I32P(unsafe_from_address=pi), n):
+                    raise Error("piv must hold one row index in [0, n) per row")
+                var li = _item_index(m, out_batch, lu_batch) * n * n * 4
+                _lu_solve_there(call, a, q, lu_at + li, pi, a_at + li if a_at != 0 else 0,
+                                a[_A_IN2] + _item_index(m, out_batch, b_batch) * per * 4, x_there + m * per * 4, n, nrhs,
+                                pair, transposed)
+        call.give(fields)
+        return result_mint(-1, fields^)
     var x_words = List[UInt8](unsafe_uninit_length=max(items * per * 4, 8))
     if per > 0:
         var x_at = Int(x_words.unsafe_ptr())
@@ -1479,7 +1547,6 @@ def _lu_solve_stack(
                 kit.copy_out(x, x_at + m * per * 4)
             finally:
                 kit.close()
-    var fields = List[ResultArray]()
     fields.append(_shaped(String("x"), MEMBER_F32, out_shape, x_words^))
     return result_mint(-1, fields^)
 
@@ -1680,7 +1747,8 @@ def _lu(a: _IntP, q: _IntP) raises -> Int:
     ((K, N)), K = min(M, N), laid out on the call's column."""
     var shape = _block(q, _I_M0)
     var count = _count(shape)
-    if q[_I_P0] != 0 and not _all_finite(a[_A_IN0], count):
+    var call = _lent(a, q, False)
+    if q[_I_P0] != 0 and not call.finite(0, a[_A_IN0], count):
         raise Error("ValueError: array must not contain infs or NaNs")
     var nd = len(shape)
     if nd < 2:
@@ -1704,6 +1772,8 @@ def _lu(a: _IntP, q: _IntP) raises -> Int:
         fields.append(_shaped(String("l"), MEMBER_F32, _joined(batch, l_core), List[UInt8](length=8, fill=UInt8(0))))
         fields.append(_shaped(String("u"), MEMBER_F32, _joined(batch, u_core), List[UInt8](length=8, fill=UInt8(0))))
         return result_mint(-1, fields^)
+    if call.there != 0:
+        return _lu_lent(call, a, q, batch, items, m, n, permute, indices)
     var cells = m * n
     var src = LurF32(unsafe_from_address=a[_A_IN0])
     var want = LUR_P_NONE if permute else (LUR_P_ROWS if indices else LUR_P_ONES)
@@ -1977,17 +2047,25 @@ def _cond(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
 
 def _lent(a: _IntP, q: _IntP, second: Bool) raises -> LentCall:
     """The call's lent arrays: a at address 0 (its dtype word at int 50), with `second` b at address 1 (int 49)."""
+    return _lent_call(a, q, lent_inputs(q[_I_DTYPE_A], q[_I_DTYPE_B] if second else 0, a[_A_IN0], a[_A_IN1]))
+
+
+def _lent_call(a: _IntP, q: _IntP, there: Int) raises -> LentCall:
+    """The record of a call whose arrays `there` names lie on the device (a bit each; 0: none)."""
     if not a[_A_TABLE]:
         raise Error("RuntimeError: decomposition functions entry: no x_decomp table on this column")
-    var there = lent_inputs(q[_I_DTYPE_A], q[_I_DTYPE_B] if second else 0, a[_A_IN0], a[_A_IN1])
     var table = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_TABLE])[0]
     return LentCall(EntryRef(table, q[_I_WORD]), there)
 
 
 def _lent_matrix(call: LentCall, mut kit: DKit, a: _IntP, which: Int, item: Int, rows: Int, cols: Int) raises -> Int:
     """Matrix `item` of input `which` on the kit: copied from where it lies, or a host array's words sent up."""
-    var at = a[_A_IN0 + which] + item * rows * cols * 4
-    if call.lies(which):
+    return _matrix_there(kit, a[_A_IN0 + which] + item * rows * cols * 4, rows, cols, call.lies(which))
+
+
+def _matrix_there(mut kit: DKit, at: Int, rows: Int, cols: Int, lies: Bool) raises -> Int:
+    """The rows x cols words at `at` as a device matrix of the kit: copied where they lie, or sent up from the host."""
+    if lies:
         return kit.lend(at, rows, cols)
     var m = kit.borrow(at, rows, cols)
     if rows * cols > 0:
@@ -2036,6 +2114,130 @@ def _lent_solve(
     var solved = ld_dev_solve_on(kit, whole, bm)
     info = solved[1]
     return solved[0]
+
+
+def _lu_solve_there(
+    call: LentCall, a: _IntP, q: _IntP, lu_at: Int, piv_at: Int, a_at: Int, b_at: Int, x_at: Int, n: Int, nrhs: Int,
+    pair: Int, transposed: Bool,
+) raises:
+    """One system of lu_solve (lane w910): the factor, b and a refining pair's a from where they lie, the host's n pivots
+    sent up (lu_solve checks them there), the solve `_lu_solve` runs on a device factor, x into the answer at `x_at`."""
+    var kit = _kit(a, q)
+    try:
+        var l = _matrix_there(kit, lu_at, n, n, call.lies(0))
+        var bm = _matrix_there(kit, b_at, n, nrhs, call.lies(1))
+        var turns = kit.device_output(n, 1)
+        var dp = kit.matrices[turns].device
+        kit.dev_upload(dp, piv_at, n)  # n int32 words, moved as they are
+        var dlu = kit.device(l)
+        var da = dlu  # (read only by a refining solve)
+        var refine = pair == DECOMP_FN_PAIR_QFIX and not transposed and (kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0
+        if refine:
+            var am = _matrix_there(kit, a_at, n, n, call.lies(2))
+            da = kit.device(am)
+        var x = ld_dev_lu_solve_pair_run(kit, da, dlu, dp, bm, refine, transposed)
+        kit.land(x, x_at)
+    finally:
+        kit.close()
+
+
+def _lu_factor_lent(
+    mut call: LentCall, a: _IntP, q: _IntP, shape: List[Int], n: Int, items: Int, batch: List[Int]
+) raises -> Int:
+    """`_lu_factor`'s matrices (lane w910): each factored from where it lies, lu (and a refining pair's a) left on the device.
+    The pivots, n small integers a matrix, and the singular diagonals are host fields, as lu_solve and the warning read
+    them. The words are lu_factor's own: `DKit.lu` and the resident route run one launch sequence (`launch_lu`)."""
+    var cells = n * n
+    var finite = q[_I_P0] != 0 or call.finite(0, a[_A_IN0], items * cells)  # (check_finite tested it in `_lu_factor`)
+    var fields = List[ResultArray]()
+    var lu_at = call.make(fields, String("lu"), shape)
+    var piv_words = List[UInt8](unsafe_uninit_length=max(items * n * 4, 8))
+    var singular_words = List[UInt8](length=max(items * 8, 8), fill=UInt8(0))
+    var piv_at = Int(piv_words.unsafe_ptr())
+    var sing_at = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(singular_words.unsafe_ptr()))
+    var refines = False
+    var notices = List[String]()
+    for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel inside its table)
+        var kit = _kit(a, q)
+        try:
+            if item == 0:
+                # the column's rule (`_lu_words`, `_lu_factor_one`): the resident route refines under LU_FAST_RESIDENT
+                var sf = kit.flags(DK_HAS_S_FLAGS)
+                var qf = kit.flags(DK_HAS_QFIX_FLAGS)
+                var routed = ((sf & 4) != 0 and (qf & 4) != 0) or (sf & 8) != 0
+                if routed and not finite:
+                    raise Error("a: input must be finite; NaN/inf are unsupported")
+                refines = (sf & 4) != 0 if routed else (qf & 4) != 0
+            var am = kit.lend(a[_A_IN0] + item * cells * 4, n, n)
+            var factor = kit.lu(am)
+            kit.land(factor[0], lu_at + item * cells * 4)
+            unsafe_memcpy(dest=_I32P(unsafe_from_address=piv_at + item * n * 4),
+                          src=_I32P(unsafe_from_address=kit.iaddr(factor[1])), count=n)
+            sing_at[item] = Int64(factor[2])
+            if factor[2] != 0:
+                notices.append(String("Diagonal number ") + String(factor[2]) + " is exactly zero. Singular matrix.")
+        finally:
+            kit.close()
+    var piv_shape = batch.copy()
+    piv_shape.append(n)
+    fields.append(_shaped(String("piv"), MEMBER_I32, piv_shape, piv_words^))
+    fields.append(_shaped(String("singular"), MEMBER_I64, batch, singular_words^))
+    var pair = DECOMP_FN_PAIR_QFIX if refines and len(notices) == 0 else DECOMP_FN_PAIR_PLAIN
+    fields.append(_int_field(String("pair"), pair))
+    if pair == DECOMP_FN_PAIR_QFIX:
+        var kit = _kit(a, q)
+        try:
+            var whole = kit.lend(a[_A_IN0], items * n, n)
+            kit.land(whole, call.make(fields, String("a"), shape))
+        finally:
+            kit.close()
+    call.give(fields)
+    if len(notices) > 0:
+        var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_RUNTIME)
+        result_notices_append(fields, notices, categories)
+    return result_mint(-1, fields^)
+
+
+def _lu_lent(
+    mut call: LentCall, a: _IntP, q: _IntP, batch: List[Int], items: Int, m: Int, n: Int, permute: Bool, indices: Bool
+) raises -> Int:
+    """`_lu`'s matrices (lane w910): factored from where they lie, and p, l and u laid out in the RESULT's own device words."""
+    var steps = min(m, n)
+    var fields = List[ResultArray]()
+    var p_at = 0
+    if not permute:
+        var p_core = List[Int](length=1 if indices else 2, fill=m)
+        p_at = call.made.make(String("p"), MEMBER_I32 if indices else MEMBER_F32, _joined(batch, p_core),
+                              items * m * (1 if indices else m) * 4, 0)
+    var l_core: List[Int] = [m, steps]
+    var u_core: List[Int] = [steps, n]
+    var l_at = call.make(fields, String("l"), _joined(batch, l_core))
+    var u_at = call.make(fields, String("u"), _joined(batch, u_core))
+    if permute:
+        p_at = l_at  # (no p is asked for: never written)
+    var want = LUR_P_NONE if permute else (LUR_P_ROWS if indices else LUR_P_ONES)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if m == n:
+            var each_p = 0 if permute else (m if indices else m * m)
+            var kit = _kit(a, q)
+            try:
+                var made_lu = kit.device_output(n, n)
+                var made_piv = kit.device_output(n, 1)
+                var dlu = kit.matrices[made_lu].device
+                var dp = kit.matrices[made_piv].device
+                for item in range(items):  # driver-loop: over the stack's matrices (each is parallel on the device)
+                    var cells = item * n * n * 4
+                    var addresses: List[Int] = [a[_A_IN0] + cells, l_at + cells, u_at + cells, p_at + item * each_p * 4]
+                    if ld_dev_lu_answers_run(kit, addresses, dlu, dp, n, permute, want, True) < 0:
+                        raise Error("a: input must be finite; NaN/inf are unsupported")
+            finally:
+                kit.close()
+        else:
+            lur_lu_device(LurF32(unsafe_from_address=a[_A_IN0]), items, m, n, permute, want,
+                          LurF32(unsafe_from_address=l_at), LurF32(unsafe_from_address=u_at),
+                          LurF32(unsafe_from_address=p_at), True)
+    call.give(fields)
+    return result_mint(-1, fields^)
 
 
 def _lent_identity(mut kit: DKit, n: Int) raises -> Int:
