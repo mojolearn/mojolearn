@@ -39,19 +39,26 @@ SciPy.
 THE SIGN. Each eigenvector is answered with its entry of largest magnitude positive, the convention eigsh and svds have
 here, so that the answer is one vector and not one of two; SciPy answers whichever sign its eigensolver gave.
 
+X, Y AND b ON THE DEVICE (lane w924; spectral/given_vector.mojo), float32: read where they lie, and v or y left there. The
+eigenvalues and the histories are host fields: the stopping test has read them. The matrices are made CSR matrices on the
+host (spectral/sparse_linalg_fn_entry.mojo says why).
+
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing."""
+from core.device_lent import LentAnswers, device_answer_end, on_device_array
 from core.entry_table import EntryRef, entry_ref_call
 from core.fn_entry_kit import (
     FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_as_f32, fn_result_widen_f64,
     fn_shape_text,
 )
 from core.host_finite_scan import host_all_finite_f32
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from decomposition.matrix_fn_request import MATRIX_FN_WORD_COUNT
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from spectral.funm_krylov import FunmAsk, funm_krylov, funm_krylov_basis, funm_krylov_sizes
+from spectral.given_vector import GivenVector
 from spectral.host.krylov_host import KrylovHostOps
 from spectral.krylov import KrylovCsr, KrylovMatrices
 from spectral.krylov_cells import KRY_EPS
@@ -136,9 +143,13 @@ def _widen(mut fields: FnResult, count: Int) raises:
         fn_result_widen_f64(at, which)
 
 
+def _not_finite(who: String, name: String) -> Error:
+    return Error("ValueError: mojolearn.sparse.linalg." + who + ": " + name + " must not contain infs or NaNs")
+
+
 def _finite(who: String, name: String, address: Int, count: Int) raises:
     if not host_all_finite_f32(_F32P(unsafe_from_address=address), count):
-        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": " + name + " must not contain infs or NaNs")
+        raise _not_finite(who, name)
 
 
 def _square(who: String, name: String, rows: Int, cols: Int, n: Int, of: String) raises:
@@ -178,7 +189,8 @@ def _matrix(who: String, name: String, address: Int, dtype: Int, n: Int) raises 
 # ---------------------------------------------------------------- lobpcg
 
 
-def _lobpcg_dense(a: FnIntPtr, q: FnIntPtr, n: Int, k: Int, largest: Bool, mut fields: FnResult) raises:
+def _lobpcg_dense(a: FnIntPtr, q: FnIntPtr, n: Int, k: Int, largest: Bool, mut answers: LentAnswers,
+                  mut fields: FnResult) raises:
     """SciPy's dense branch (module note): the k largest eigenpairs, the largest first, or the k smallest, ascending."""
     var who = String("lobpcg")
     if n > _DENSE_MAX:
@@ -221,22 +233,36 @@ def _lobpcg_dense(a: FnIntPtr, q: FnIntPtr, n: Int, k: Int, largest: Bool, mut f
         var signs = kit.absmax_signs(vectors, True)
         var signed = kit.ew(OP_MUL, vectors, signs)
         _kit_words(kit, values, fields.alloc(0, [k]))
-        _kit_words(kit, signed, fields.alloc(1, [n, k]))
+        _vectors_out(kit, signed, answers.alloc(fields, 1, [n, k]), n * k, answers.there)
         _ = len(held_a)  # read through their addresses by the kit above
         _ = len(held_b)
     finally:
         kit.close()
 
 
-def _positive_columns(a: FnIntPtr, vectors: Int, n: Int, k: Int) raises:
-    """Each of the k eigenvectors at host address `vectors` (n x k) with its entry of largest magnitude positive, on the
-    column's kit: the sign eigsh and svds give theirs here (SciPy leaves it to its eigensolver). Once per call."""
+def _vectors_out(mut kit: LinKit, signed: Int, vectors: Int, count: Int, stays: Bool) raises:
+    """The eigenvectors, a matrix of the kit, as the answer at `vectors`: host words, or, when it stays there, device
+    words, published. Waits."""
+    if not stays:
+        _kit_words(kit, signed, vectors)
+        return
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: an answer on a device in the CPU library")
+    else:
+        kit.land(signed, vectors)  # on the linear algebra's context, which is the session's queue as this file's is
+        device_answer_end(process_ctx[TD_CTX_SLOT](), vectors, count, FN_F32)
+
+
+def _positive_columns(a: FnIntPtr, vectors: Int, n: Int, k: Int, stays: Bool) raises:
+    """Each of the k eigenvectors at address `vectors` (n x k; device words when `stays`) with its entry of largest
+    magnitude positive, on the column's kit: the sign eigsh and svds give theirs here (SciPy leaves it to its
+    eigensolver). Once per call."""
     var kit = _kit(a)
     try:
-        var given = kit.borrow(vectors, n, k)
+        var given = kit.lend(vectors, n, k) if stays else kit.borrow(vectors, n, k)
         var signs = kit.absmax_signs(given, True)
         var signed = kit.ew(OP_MUL, given, signs)
-        _kit_words(kit, signed, vectors)
+        _vectors_out(kit, signed, vectors, n * k, stays)
     finally:
         kit.close()
 
@@ -246,6 +272,8 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
     var who = String("lobpcg")
     var x = fn_array(a, q, _A_X, _Q_X_RANK, _Q_X_DTYPE)
     var y = fn_array(a, q, _A_Y, _Q_Y_RANK, _Q_Y_DTYPE)
+    var x_there = on_device_array(x)
+    var y_there = on_device_array(y)
     var constrained = y.given()
     if constrained and y.rank() != 2:
         fields.notice(_USER_WARNING, "Expected rank-2 array for argument Y, instead got " + String(y.rank())
@@ -275,8 +303,10 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
             raise Error("ValueError: mojolearn.sparse.linalg.lobpcg: Y has shape " + fn_shape_text(y.dims) + "; " + of
                 + ", so Y must have " + String(n) + " rows")
         size_y = y.dims[1]
-    var xf = fn_as_f32(x)
-    _finite(who, String("X"), xf.address, n * k)
+    var xf = fn_as_f32(x)  # (float32 words as given, host or device: only an array of another dtype is read here)
+    var starts = GivenVector[DEVICE](xf.address, n * k, x_there)
+    if not starts.finite():
+        raise _not_finite(who, String("X"))
     var largest = q[_Q_LARGEST] != 0
     var wide = x.dtype == FN_F64
     if n - size_y < 5 * k:
@@ -285,7 +315,9 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
             + "iterations.No output of the history of the iterations.")
         if constrained:
             raise Error("NotImplementedError: The dense eigensolver does not support constraints.")
-        _lobpcg_dense(a, q, n, min(k, n), largest, fields)
+        var answers = LentAnswers(x_there)
+        _lobpcg_dense(a, q, n, min(k, n), largest, answers, fields)
+        answers.give(fields)
         if wide:
             _widen(fields, 2)
         _ = len(xf.held)
@@ -293,13 +325,20 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
     if 3 * k > _I32_MAX // n:
         raise Error("ValueError: mojolearn.sparse.linalg.lobpcg: a basis of 3 k = " + String(3 * k) + " vectors of "
             + String(n) + " elements passes 2^31 - 1 elements; pass fewer columns in X")
-    var y_at = 0
+    var bounds = GivenVector[DEVICE](0, 0, False)
     var y_held = List[Float32]()
     if size_y > 0:
         var yf = fn_as_f32(y)
-        _finite(who, String("Y"), yf.address, n * size_y)
-        y_at = yf.address
+        bounds = GivenVector[DEVICE](yf.address, n * size_y, y_there)
+        if not bounds.finite():
+            raise _not_finite(who, String("Y"))
         swap(y_held, yf.held)
+    # one of the two on the device: the iteration reads both there; the vectors stay there unless they are widened
+    var lent = starts.there or bounds.there
+    if lent:
+        starts.bring()
+        bounds.bring()
+    var answers = LentAnswers(lent and not wide)
     # SciPy's defaults: 20 iterations; a tol that is None or not positive is sqrt(eps) n
     var maxiter = q[_Q_MAXITER] if q[_Q_MAXITER_GIVEN] != 0 else 20
     var tol = Float32(f[_F_TOL]) if q[_Q_TOL_GIVEN] != 0 else Float32(0.0)
@@ -309,14 +348,16 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
     var op_b = _matrix(who, String("B"), a[_A_B], q[_Q_B_DTYPE], n)
     var op_m = _matrix(who, String("M"), a[_A_M], q[_Q_M_DTYPE], n)
     var matrices = KrylovMatrices(op_a.csr.copy(), op_b.csr.copy(), op_m.csr.copy(), KrylovCsr.none())
-    var ask = LobpcgAsk(n, k, size_y, xf.address, y_at, a[_A_B] != 0, a[_A_M] != 0, tol, maxiter, largest,
+    var ask = LobpcgAsk(n, k, size_y, starts.address, bounds.address, a[_A_B] != 0, a[_A_M] != 0, tol, maxiter, largest,
                         max(min(q[_Q_RESTART_CONTROL], 400), -400))
     var sizes = lobpcg_block_sizes(n, k, size_y, ask.has_b, ask.has_m)
     var answer = LobpcgAnswer()
-    var vectors = fields.alloc(1, [n, k])
+    var vectors = answers.alloc(fields, 1, [n, k])
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
         var ops = KrylovDeviceOps(ctx, matrices, sizes, 0)
+        ops.lent = lent
+        ops.stays = answers.there
         lobpcg_block(ops, ask, vectors, answer)
         _ = ops^
     else:
@@ -326,9 +367,12 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
     _ = op_a^  # read through their addresses above
     _ = op_b^
     _ = op_m^
+    starts.keep()
+    bounds.keep()
     _ = len(xf.held)
     _ = len(y_held)
-    _positive_columns(a, vectors, n, k)
+    _positive_columns(a, vectors, n, k, answers.there)
+    answers.give(fields)
     _put_words(fields.alloc(0, [k]), answer.values, k)
     if q[_Q_VALUES_HISTORY] != 0:
         _put_words(fields.alloc(2, [answer.rows, k]), answer.lambda_history, answer.rows * k)
@@ -350,6 +394,7 @@ def _funm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
     if word < 0 or word >= MATRIX_FN_WORD_COUNT:
         raise Error("RuntimeError: mojolearn.sparse.linalg block entry: the request names function " + String(word))
     var b = fn_array(a, q, _A_X, _Q_X_RANK, _Q_X_DTYPE)
+    var there = on_device_array(b)
     if not b.given() or b.rank() != 1:
         raise Error("ValueError: mojolearn.sparse.linalg.funm_multiply_krylov: argument 'b' must be a 1D array.")
     var n = b.dims[0]
@@ -384,22 +429,29 @@ def _funm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
             + String(m * max_restarts) + " is the order of the dense matrix whose function is taken, at most 46340; "
             + "pass fewer restarts")
     var bf = fn_as_f32(b)
-    _finite(who, String("b"), bf.address, n)
+    var given = GivenVector[DEVICE](bf.address, n, there)
+    if not given.finite():
+        raise _not_finite(who, String("b"))
+    var answers = LentAnswers(given.there)
     var op = _matrix(who, String("A"), a[_A_A], q[_Q_A_DTYPE], n)
     var ask = FunmAsk(n, bf.address, word, q[_Q_ASSUME] != 0, t, atol, rtol, m, max_restarts, a[SB_FN_LIN],
                       a[SB_FN_XD], a[SB_FN_PKPD])
     var sizes = funm_krylov_sizes(n, m)
-    var dst = fields.alloc(0, [n])
+    var dst = answers.alloc(fields, 0, [n])
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
         var ops = KrylovDeviceOps(ctx, KrylovMatrices.of(op.csr), sizes, funm_krylov_basis(m))
+        ops.lent = given.there
+        ops.stays = answers.there
         funm_krylov(ops, ask, dst)
         _ = ops^
     else:
         var ops = KrylovHostOps(KrylovMatrices.of(op.csr), sizes)
         funm_krylov(ops, ask, dst)
         _ = ops^
+    answers.give(fields)
     _ = op^  # read through its addresses above
+    given.keep()
     _ = len(bf.held)
     if b.dtype == FN_F64:
         _widen(fields, 1)

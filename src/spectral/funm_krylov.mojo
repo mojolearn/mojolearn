@@ -53,7 +53,7 @@ from x_decomp.eigh_tridiag_cells import tf_fma, tf_mul, tf_sqrt
 struct FunmAsk(Copyable, Movable):
     """What the function is asked, admitted (spectral/sparse_block_fn_entry.mojo)."""
     var n: Int
-    var b: Int  # the host address of b, n float32 words
+    var b: Int  # the address of b, n float32 words, where the ops read the call's arrays (KrylovOps.given)
     var word: Int  # the function: linalg.funm's word (decomposition/matrix_fn_request.mojo)
     var hermitian: Bool
     var t: Float32

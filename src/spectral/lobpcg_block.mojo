@@ -106,7 +106,7 @@ struct LobpcgAsk(Copyable, Movable):
     var n: Int
     var k: Int
     var size_y: Int
-    var x: Int  # the host address of X, n x k float32 words
+    var x: Int  # the address of X, n x k float32 words, where the ops read the call's arrays (KrylovOps.given)
     var y: Int  # ... of Y, n x sizeY (unread when sizeY is 0)
     var has_b: Bool
     var has_m: Bool
