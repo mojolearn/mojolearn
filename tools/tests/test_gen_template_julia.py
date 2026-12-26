@@ -542,6 +542,24 @@ def test_label_sets_are_one_positional_vector_of_block_entries_y():
     assert "_M_Est_transform = _Method(" in text and 'rich = _Rich(' in text
 
 
+def test_a_named_block_states_each_declared_array_and_which_are_optional():
+    # lane w929 (the behaviour C++ / Rust / Go test): the slot names every declared array of a named block (name,
+    # written, optional, a list) and says the caller names the list's entries; runtime.jl `_call_rich` sends one given
+    # under its name, leaves an optional one out, and keeps a required one's place
+    arrays = [{"name": "X_train", "dtypes": ["F32"]}, {"name": "router", "dtypes": ["F32"], "optional": True},
+              {"name": "fit_params_arrays", "dtypes": ["F32"], "optional": True, "variadic": True}]
+    mp = jt.plan.method_plan(method("conformalize", (), form="result", call="admit", arrays=arrays, arrays_named=True,
+                                    outputs=[{"name": "self", "kind": "self"}]))
+    lit = jt.rich_literal(mp)
+    assert lit.startswith('_Rich(String["X_train", "router"], ')
+    assert ('[("X_train", false, false, false), ("router", false, true, false), '
+            '("fit_params_arrays", false, true, true)], true, ') in lit
+    runtime = (ROOT / PKG / "src" / "runtime.jl").read_text(encoding="utf-8")
+    assert "                push_array!(name, a, describe)\n" in runtime
+    assert '        elseif !optional && (name != "X" || x_in_block) && name != "sample_weight"\n' in runtime
+    assert "        if variadic && r.arrays_named && (a isa AbstractDict || a isa NamedTuple)\n" in runtime
+
+
 LAYERS = {"name": "layers", "doc": "L.", "value": "estimator_list|None", "default": None, "keyword_only": False}
 ALPHA = {"name": "alpha", "doc": "A number.", "value": "float", "default": 1.0, "keyword_only": True}
 

@@ -2227,9 +2227,15 @@ def admit_method_text(m):
                 holds_arg = (arg, item)  # lane w667 (plan "holds"): kept in Member.held after the call
         else:
             args.append("%s: %s" % (arg, ty))
-            body.append("        arrays_.append(%s%s)" % (arg, item))
+            # lane w929 (as C++ / Rust / Go): an optional array of a named block that is not given (MemberMatrix(), no
+            # data) sends nothing: its name with no data reached MoEBlock.set_weights as a weight given empty
+            ind = "        "
+            if declared_named and a.get("optional"):
+                body.append("        if %s%s.data != 0:" % (arg, item))
+                ind = "            "
+            body.append(ind + "arrays_.append(%s%s)" % (arg, item))
             if declared_named:
-                body.append("        array_keys_.append(String(%s))" % json.dumps(a["name"]))
+                body.append(ind + "array_keys_.append(String(%s))" % json.dumps(a["name"]))
     kw = []
     required = []   # (2026-12-17) the required lists, plain arguments before the keyword-only ones
     given = set(owners)   # the params this method takes (plan.check_required_given)
@@ -2350,6 +2356,14 @@ def admit_method_text(m):
     if named_block and not declared_named:
         # lane wire-gen2 (C54 "named": true): the caller names the arrays (a state_dict's names); a block with declared
         # arrays names them itself (declared_named, above)
+        if not arrays_of:
+            # lane w929: a named block that declares no array (a layer's or an optimizer's load_state_dict) is wholly the
+            # caller's. Only the names were an argument, so any call was refused ("n array names for 0 arrays")
+            arg = mojo_arg("arrays", taken)
+            taken.add(arg)
+            args = ["%s: List[MemberMatrix]" % arg] + args
+            body += ["        for k_ in range(len(%s)):  # driver-loop: over the caller's arrays" % arg,
+                     "            arrays_.append(%s[k_])" % arg]
         args = ["array_keys_: List[String]"] + args
     body.append("        var flags_ = List[Bool]()")
     for k in kinds:

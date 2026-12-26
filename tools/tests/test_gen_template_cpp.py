@@ -141,8 +141,10 @@ def test_model_file_words_and_lending_params():
     assert "void save_model(const std::string &path) = delete;" in text
     # lane thin6-g1 (decided item 7): one line per typed field, its doc on the line; pack() one call over the fields
     assert "        std::optional<Value> dictionary;  ///< array, default None: D." in text
-    assert ('detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, '
-            '{{"dictionary", &Params::dictionary}}); }') in text
+    # (lanes w885 / w897: pack() is the LENDING detail::Pack by default, what the constructor calls, or the same fields
+    # as Keywords, what Session::make sends; "true" is the lend word, nullptr no pass-through keywords)
+    assert ('template <class R = detail::Pack> R pack() const { return detail::pack_fields<Params>(*this, true, '
+            '{{"dictionary", &Params::dictionary}}, nullptr, static_cast<R *>(nullptr)); }') in text
     assert "pack_values.add(" not in text
     assert 'inline constexpr std::string_view package_version = "0.9.2";' in text
 
@@ -153,7 +155,9 @@ def test_construct_input_data_and_kwargs():
     assert "explicit Toy(const Input &data, const Params &params = Params())" in text
     # ABI 14 (core-state row 28): the state and its fit on the data in ONE construction call
     assert ': Model("Toy", params.pack(), {}, data) {}' in text
-    assert "Keywords kwargs;" in text and ", &kwargs); }" in text
+    # the pass-through keywords, handed on by both forms of pack() (the packed values, or Keywords for a session: w897)
+    assert "Keywords kwargs;" in text
+    assert "detail::pack_fields<Params>(*this, true, {}, &kwargs, static_cast<R *>(nullptr)); }" in text
     assert "Toy &fit(" not in text
 
 
@@ -669,15 +673,22 @@ def test_contains_protocol_is_a_bool():
 
 
 def _admit_array(name, variadic=False, optional=False):
-    return {"name": name, "variadic": variadic, "optional": optional, "held": False, "held_by": None}
+    return {"name": name, "dtypes": ["F32"], "variadic": variadic, "optional": optional}
+
+
+def _named_block(name, arrays):
+    """An admit method of a named array block, PLANNED as every method a template renders is (plan.method_plan states
+    each word a template reads, `calls_functions` among them; a dict written here by hand had only the words of its
+    day)."""
+    return cpp.plan.method_plan(method(name, form="result", inputs=[], call="admit", query=1, arrays=arrays,
+                                       arrays_named=True, outputs=[{"name": "self", "kind": "self"}]))
 
 
 def test_named_block_sends_every_declared_array_under_its_core_name():
     # lane fix-cpp-args (2026-12-10): SplitConformalRegressor.fit(X_train, y_train, fit_params) sent only the
     # fit_params list; X_train / y_train were list arguments the body never read
-    m = {"name": "fit", "arrays_named": True, "outputs": [{"name": "self", "kind": "self"}],
-         "arrays": [_admit_array("X_train"), _admit_array("y_train"),
-                    _admit_array("fit_params_arrays", variadic=True, optional=True)]}
+    m = _named_block("fit", [_admit_array("X_train"), _admit_array("y_train"),
+                             _admit_array("fit_params_arrays", variadic=True, optional=True)])
     text = "\n".join(cpp.admit_lines("Toy", m, "fit", "fit"))
     assert ("Toy &fit(const Input &X_train, const Input &y_train, const std::vector<std::pair<std::string, Input>> "
             "&fit_params_arrays, const Keywords &keywords = Keywords())") in text
@@ -691,8 +702,7 @@ def test_named_block_sends_every_declared_array_under_its_core_name():
 
 def test_named_block_optional_arrays_send_only_what_is_given():
     # MoEBlock.set_weights: router, gate_up_proj, down_proj, any of them (Python's attribute setters send one)
-    m = {"name": "set_weights", "arrays_named": True, "outputs": [{"name": "self", "kind": "self"}],
-         "arrays": [_admit_array(n, optional=True) for n in ("router", "gate_up_proj", "down_proj")]}
+    m = _named_block("set_weights", [_admit_array(n, optional=True) for n in ("router", "gate_up_proj", "down_proj")])
     text = "\n".join(cpp.admit_lines("Toy", m, "set_weights", "set_weights"))
     assert ("Toy &set_weights(const Input &router = Input(), const Input &gate_up_proj = Input(), "
             "const Input &down_proj = Input(), const Keywords &keywords = Keywords())") in text
@@ -703,8 +713,7 @@ def test_named_block_optional_arrays_send_only_what_is_given():
 
 
 def test_named_block_of_one_list_is_unchanged():
-    m = {"name": "load_state_dict", "arrays_named": True, "outputs": [{"name": "self", "kind": "self"}],
-         "arrays": [_admit_array("weights", variadic=True)]}
+    m = _named_block("load_state_dict", [_admit_array("weights", variadic=True)])
     text = "\n".join(cpp.admit_lines("Toy", m, "load_state_dict", "load_state_dict"))
     assert "for (const auto &item : weights) {\n            keys_.push_back(item.first);" in text
     assert "std::find" not in text
