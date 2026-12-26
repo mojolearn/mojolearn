@@ -1,8 +1,19 @@
-diff --git a/medimg/fn_entry.mojo b/medimg/fn_entry.mojo
---- a/medimg/fn_entry.mojo
-+++ b/medimg/fn_entry.mojo
-@@ -638,3 +638,3 @@
-     host_parallelize(_nonzero, tasks)
--    var count = _run(a, MI_OP_LABEL, [mask_at, Int(labels.unsafe_ptr())], ints, [0.0])
-+    var count = _run(a, MI_OP_LABEL, [src_at, Int(labels.unsafe_ptr())], ints, [0.0])  # SABOTAGE (t12-label-values-kept)
-     var y_at = _out(a, 0, x.dims.copy())
+diff --git a/medimg/host/region_host.mojo b/medimg/host/region_host.mojo
+--- a/medimg/host/region_host.mojo
++++ b/medimg/host/region_host.mojo
+@@ -143,5 +143,5 @@
+             raise Error("ValueError: medimg.label: label_image must hold integers below 2**24 in magnitude")
+-    var in_b = _propagate_host(img, la, lb, r, not FEATURES)
++    var in_b = _propagate_host(img, la, lb, r, True)  # SABOTAGE (t12-label-values-kept): only equal values join
+     var lab = lb if in_b else la
+     # the numbering: per task its roots, the task totals in task order, then per task the ranks
+     var counts = List[Int](length=tasks, fill=0)
+diff --git a/medimg/region_device.mojo b/medimg/region_device.mojo
+--- a/medimg/region_device.mojo
++++ b/medimg/region_device.mojo
+@@ -404,4 +404,4 @@
+     var in_b = _propagate(ctx, img.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), la, lb,
+-                      offs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r, not FEATURES)
++                      offs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r, True)  # SABOTAGE (t12-label-values-kept)
+     # The label buffer is chosen by if/else, each launch with its own pointer expression: a conditional expression
+     # between two device pointers reads zeros on Metal (trap sub-lane E, 2026-12-01).

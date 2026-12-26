@@ -1,9 +1,9 @@
 diff --git a/image/fn_entry.mojo b/image/fn_entry.mojo
 --- a/image/fn_entry.mojo
 +++ b/image/fn_entry.mojo
-@@ -243,4 +243,4 @@
+@@ -255,4 +255,4 @@
      its integer dtype; this library answers float32, stated in the docs). Once per call."""
 -    if x.dtype == FN_F64:
 +    if x.dtype == FN_F64 and False:  # SABOTAGE (t12-float64-not-widened): a float64 input answered in float32
-         fn_result_widen_f64(a[_A_FIELDS], 0)
+         _own_fields(a)[].fields.widen(0)
 

@@ -1,9 +1,9 @@
 diff --git a/image/ndi_binary_entry.mojo b/image/ndi_binary_entry.mojo
 --- a/image/ndi_binary_entry.mojo
 +++ b/image/ndi_binary_entry.mojo
-@@ -164,4 +164,3 @@ def ndi_hit_or_miss_call[DEVICE: Bool](r: NdiRequest) raises -> Int:
+@@ -135,4 +135,3 @@ def ndi_hit_or_miss_call[DEVICE: Bool](r: NdiRequest) raises -> Int:
      ndi_element_pass(p, hit, False, False, 0, 1)
 -    ndi_element_pass(p, miss, True, False, 0, 2)
 -    p.blend(NDI_BINARY_WITHOUT, 1, 2)
 +    _ = len(miss.kept)  # SABOTAGE w753-hit-only: the background structure is not asked
-     var result = _bool_field()
+     var result = _bool_field(on_device(x.dtype) and r.a[NDI_A_OUTPUT] == 0)
