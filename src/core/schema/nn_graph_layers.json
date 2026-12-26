@@ -2,6 +2,7 @@
   "family": "NN_LAYER",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
+  "changes_state": {"set_cached": true},
   "source": "lane nn-graph (pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.2, 4.3, 8 family 64 kinds 12, 13, 15, 16). GCNConv / SAGEConv (bindings/mojolearn/_cnn_graph.py, door bindings/xcnn_graph_native_door.mojo), MoEBlock (bindings/mojolearn/_x_sequence_moe.py, door bindings/sequence_moe_native_door.mojo), Embedding (bindings/mojolearn/embedding.py, door bindings/embedding_layer_native_door.mojo). One member: sequence/nn_graph_layer_member.mojo (its module note); route rows x_cnn/member_route_rows_nngraph.mojo (asked by kind before lane NN2a's family-64 row). Methods with arrays are admit methods (C54 / C59, WIRE_WAVE1_CONTRACT.md A3): the arrays in the declared order, outputs into the caller's dst or a RESULT field. The verify lanes use the multi-call form (A6 `calls`); its JSON spelling here is this lane's (RESULT WIRING W4).",
   "estimators": [
     {

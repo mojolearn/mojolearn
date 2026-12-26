@@ -1120,6 +1120,32 @@ def without_doc_gaps(found):
     return [x for x in found if not re.search(r"has no doc(: write|\b.* has no text in )", x)]
 
 
+def test_a_method_says_whether_it_changes_its_estimator():
+    # lane w937a (SchemaMethod.changes_state): derived for a fit and an answer that is the estimator; stated for the rest,
+    # on the method or by its name at the top of its file; a method of a changing name that says nothing is refused
+    e = est([])
+    named = est([], _changes_state={"load_state_dict": True, "step": False})
+    fit = {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"}
+    listed = {"name": "eval", "op": "PREDICT", "inputs": [], "outputs": [{"name": "self", "kind": "self"}]}
+    keys = {"name": "load_state_dict", "op": "PREDICT", "inputs": [], "outputs": [{"name": "keys", "kind": "data"}]}
+    step = dict(keys, name="step")
+    assert gen.method_changes_state(e, fit) and gen.method_changes_state(e, listed)
+    assert not gen.method_changes_state(e, keys) and gen.method_changes_state(named, keys)
+    assert not gen.method_changes_state(named, step) and gen.method_changes_state(named, dict(step, changes_state=True))
+    for owner, m, bad in ((e, fit, ""), (named, keys, ""), (named, step, ""), (e, dict(keys, changes_state=True), ""),
+                          (e, dict(keys, name="weigh"), ""), (e, keys, "says whether it changes it"),
+                          (e, dict(fit, changes_state=True), "is derived"),
+                          (e, dict(keys, changes_state=1), "is true or false")):
+        del gen._PROBLEMS[:]
+        gen.check_changes_state(owner, m, "T")
+        assert (bad in " | ".join(gen._PROBLEMS)) if bad else gen._PROBLEMS == [], (m, gen._PROBLEMS)
+    del gen._PROBLEMS[:]
+    doc = {"changes_state": {"load_state_dict": True}, "estimators": [{"methods": [keys]}]}
+    assert gen.check_file_changes_state(doc, "t.json") == {"load_state_dict": True} and gen._PROBLEMS == []
+    gen.check_file_changes_state(dict(doc, changes_state={"fit": True}), "t.json")
+    assert any("no method of the file reads" in x for x in gen._PROBLEMS), gen._PROBLEMS
+
+
 def test_a_method_its_parameters_and_outputs_need_help():
     del gen._PROBLEMS[:]
     gen.check_method(est([]), {"name": "weigh", "op": "PREDICT", "inputs": ["X:F32[n,d]"],

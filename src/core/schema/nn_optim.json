@@ -2,6 +2,11 @@
   "family": "NN_OPTIM",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
+  "changes_state": {"bind_params": true, "step": true, "step_accumulated": true, "step_device": true, "step_all_reduce": true,
+                    "leave": true, "load_state_dict": true, "add_param_group": true, "set_group_option": true, "set_lr": true,
+                    "set_t": true, "set_exp_avg": true, "set_exp_avg_sq": true, "set_state": true, "set_flags": true,
+                    "unscale_": true, "update": true, "set_growth_factor": true, "set_backoff_factor": true,
+                    "set_growth_interval": true, "zero_grad": false},
   "source": "lane nn2b2 (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.3, 4.3, 5, 8, 12 row C8). bindings/mojolearn/_training_impl.py SGD :430, Adam :514, AdamW :602 (their door bindings/optimizer_public_door.mojo, bindings/optimizer_native_router_door.mojo: construct :377, pg_training_construct :948, pg_training_operation :1175); bindings/mojolearn/_x_sequence_optim.py RMSprop :95, Adagrad :165, Lion :231, Adamax :292, NAdam :348, Adafactor :410, LAMB :449 (their door bindings/sequence_optimizer_native_door.mojo seq_construct :406, seq_step :593, sequence_optimizer_operation :740). THE ONE BODY: training/optim_member.mojo (the optimizer native table and the sequence optimizer table of the column, the doors' words). NEW WORDS, QUERIES AND EXPORT BLOCKS: training/optim_member.mojo module note. GRAMMAR THIS FILE NEEDS (lane nn2b2 RESULT, WIRING): estimator param type `held_arrays` with `delivered_by` (Python's `params`: the adapter keeps the arrays, hands them once to the hidden admit method `bind_params` after NEW and as the leading INOUT arrays (`held: true`) of every method that reads or writes them); method `python_hidden` (no public method: the adapter's own call); method `python_result: flat_dict` (the RESULT fields' dotted names rebuild Python's nested dict; a field of rank 1 is a list, `betas` / `scalars` tuples) and param `python_dict_flatten` (a dict argument split into the named array block and a DICT of its numeric leaves); param `python_kwargs` (a keyword Python takes through **kwargs); attribute `param` (answered from the construction value, the record).",
   "estimators": [
     {

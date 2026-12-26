@@ -2,6 +2,7 @@
   "family": "NN_LAYER",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
+  "changes_state": {"set_indices": true},
   "source": "lane nn-cnn (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.2, 8 family 64 kinds 0-11): the CNN layers of bindings/mojolearn/_cnn_layers.py (Conv2d :31, Conv1d :173, MaxPool2d :230, AvgPool2d :276, MaxPool1d :319, AvgPool1d :336, BatchNorm2d :377, BatchNorm1d :509, Dropout2d :521, AdaptiveAvgPool2d :630, AdaptiveMaxPool2d :650, BasicBlock :672). Construction: one hook on the first parameter (x_cnn/nn_cnn_admit.mojo nn_cnn_layer_hook: the doors' constructor checks in their order and words; the NEW words of its module note); every other construction parameter but numeric_mode and device is 'ignored' (the hook reads its final). Every method is an ADMIT method (C59) of x_cnn/nn_cnn_layer_member.mojo (its module note: queries, arrays, outputs, blocks), running x_cnn/nn_cnn_layers.mojo (the doors' host routes over the x_cnn entries of the column). Outputs of kind data with 'named': true are RESULT fields keyed by PyTorch's names (state_dict, parameters, named_parameters). A conformance_verify 'calls' entry is the multi-call form of WIRE_WAVE1_CONTRACT.md A6 ('fill': 'ramp' is VERIFY_FILL_RAMP).",
   "estimators": [
     {

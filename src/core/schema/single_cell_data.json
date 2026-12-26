@@ -2,6 +2,7 @@
   "family": "SINGLE_CELL_DATA",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
+  "changes_state": {"set": true},
   "source": "lane w630 (2026-12-23; task L7 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, item 5 and Design 3): the native AnnData-compatible container. anndata 0.10's AnnData (anndata/_core/anndata.py: X, obs, var, obsm, varm, obsp, varp, layers, uns, raw; its shape rules and KeyError / ValueError words) and its on-disk encoding (the encoding-type words, anndata/_io/specs/methods.py) are the reference, read, never run. The member is formats/single_cell_data.mojo (family 80; its module note has the slots, the element kinds and parts, the borrowed / owned rule and the queries); adapters.h5ad.read_h5ad answers one (formats/h5ad_entry.mojo); lane w631's write_h5ad reads one through get / keys. Every language's class is generated from this file. Lane w651 (2026-12-23): set's key is REQUIRED, set(slot, key, data, ...): AnnData's own model is assignment by slot then key (adata.obsm['X_pca'] = data; adata.X = data is the key ''), so the method keeps that reading order and get's (slot, key); with key optional before the required data, Python's generated signature could not state set at all (a required argument after an optional one) and Python could read an .h5ad file but not build a container.",
   "estimators": [
     {

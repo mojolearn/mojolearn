@@ -2,6 +2,7 @@
   "family": "EXPLAIN",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
+  "changes_state": {"close": true},
   "source": "lane misc-a (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 1.6 TREEX, 5.1 EXPLAIN): ImportedTreeModel (bindings/mojolearn/_trees_import.py :131 __init__(model_file=None, *, model_str=None, format='auto', numeric_mode=None, device=None), :135 predict) as the EXPLAIN family's kind 3 (xtrees/import_member.mojo over the column's x_trees glue entry; the construction words packed by xtrees/import_schema.mojo `import_source_hook`; the route xtrees/member_route_rows_explain.mojo). Moved here from core/schema/trees_extra.json, where it was c_pending. Lane misc-a2 (W-META-1): TreeExplainer, KernelExplainer and PermutationExplainer (bindings/mojolearn/_trees_explainers.py :61, :247, :342; the doors bindings/trees_explainer_native_door.mojo and bindings/trees_agnostic_native_door.mojo) as kinds 0 .. 2 (xtrees/explain_member.mojo, late-bound; xtrees/member_route_rows_explain.mojo `explain_route_kind`): the model a fitted copy the construction makes (its handle bits in NEW word 1), the background data the construction's matrix words (float32), every method an admit method (X as given, the values a RESULT field of rank 2 or 3).",
   "estimators": [
     {

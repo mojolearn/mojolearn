@@ -2,6 +2,7 @@
   "family": "TEXT_FEATURES",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
+  "changes_state": {"fit_transform": true},
   "source": "lane w550-a17 (2026-12-20; ~/mojolearn-evidence/briefs-20261220b/w523-result.md row A17): scikit-learn 1.9.1's sklearn/feature_extraction/text.py CountVectorizer, TfidfVectorizer, HashingVectorizer, TfidfTransformer, _hash.py FeatureHasher, _dict_vectorizer.py DictVectorizer (signatures, defaults, refusals and fitted attributes copied from there). The member is tokenizer/text_features_member.mojo (family 78, its module note has the NEW words, queries and blocks); the bodies tokenizer/text_features.mojo (analysis on the tokenizer's Unicode code, the Python dialect of tokenizer/impl/regex.mojo, vocabulary, MurmurHash3 hashing) and x_prep/tfidf_body.mojo (TF-IDF and the row norms, the Normalizer's body; on the device in a GPU library). Documents travel as the tokenizer's encode_batch takes them: their UTF-8 bytes back to back (X, U8) and each one's length (y). A Python callable is never called: preprocessor and tokenizer refuse any value but None; analyzer and strip_accents take their strings. Lane w696: every parameter is checked at stage 'call': the six classes' fit is a TRANSFORM query (no op FIT), so checks at stage 'fit' never ran and input=None, norm=True, n_features='bogus' were accepted; a state with no FIT checks its call stage once at construction and every call, fit included, raises the kept refusal in scikit-learn's words (core/member_host_door.mojo `_no_fit`).",
   "estimators": [
     {

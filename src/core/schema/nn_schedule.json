@@ -2,6 +2,7 @@
   "family": "NN_SCHEDULE",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
+  "changes_state": {"step": true, "load_state_dict": true},
   "source": "lane w662 (2026-12-23; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task O): torch.optim.lr_scheduler's schedules in PyTorch's form (torch 2.11 torch/optim/lr_scheduler.py, read, never run): every schedule takes its optimizer first and holds it (\"optimizer\", NN_OPTIM, \"fitted\": \"keep\", packed at words 40 .. 44), its construction is torch's initial step, step() writes each parameter group's lr into the optimizer, get_last_lr / last_epoch / base_lrs / state_dict / load_state_dict as torch's. THE ONE BODY: training/schedule_member.mojo (the rate of each kind is the body Sequential.configure's fit computes it with: autograd/model.mojo epoch_lr, autograd/nn_optim.mojo nn_epoch_lr / nn_step_spec / nn_cyclic_rate / nn_plateau_*, sequence/lr_table.mojo). The optimizer is read and written only through training/optim_rates.mojo. Lane NN2b OPTIM-FN (2026-12-07) made the first six as SPEC values with their own base rates; lane w650 (S6) the torch schedules Sequential.configure trains with; lane w655 ConstantLR's torch meaning (kind 13). The schedules' own base_lr / peak_lr, their device keyword, config() and from_config are removed (docs/TOMBSTONES.md \"The schedules' own base rates, config() and from_config\").",
   "estimators": [
     {

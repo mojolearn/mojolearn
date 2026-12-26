@@ -2,6 +2,7 @@
   "family": "IMAGE_FEATURES",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
+  "changes_state": {"fit_transform": true},
   "source": "lane w742 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): scikit-learn 1.9.1's sklearn/feature_extraction/image.py PatchExtractor (signature, defaults, checks and words). The member is image/patches_member.mojo (family 82, its module note has the NEW words and the queries) on the bodies of image/patches_body.mojo, extract_patches_2d's own (core/schema/functions/feature_extraction_image.json). Every method is an admit method (C59): X is a batch of images, rank 3 or more, which no X:F32[n,d] input holds. The parameters are checked at stage 'call', as scikit-learn checks them at fit and transform, never at the construction.",
   "estimators": [
     {
