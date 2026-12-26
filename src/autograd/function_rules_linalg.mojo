@@ -398,7 +398,8 @@ def _inv(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 def _small_cofactors(mut p: RuleProgram, a: Int, n: Int) raises -> Int:
     """The cofactors of the n x n matrices `a`, n of 1, 2 or 3, as they are defined."""
     if n == 1:
-        return p.full(p.dims(a), Float32(1))
+        var shape = p.dims(a)
+        return p.full(shape, Float32(1))
     if n == 2:
         # [[a, b], [c, d]] read backwards is [[d, c], [b, a]], and the two entries off the diagonal change sign
         var last = p.rank(a) - 1
@@ -411,8 +412,10 @@ def _small_cofactors(mut p: RuleProgram, a: Int, n: Int) raises -> Int:
         return p.mul(turned, signs)
     # C_ij = a_(i+1, j+1) a_(i+2, j+2) - a_(i+1, j+2) a_(i+2, j+1), the places counted round the matrix (the signs of the
     # definition come with the turn): read off a matrix of five rows and columns that repeats the first two
-    var rows = p.join([a, p.narrow(a, -2, 0, 2)], -2)
-    var wide = p.join([rows, p.narrow(rows, -1, 0, 2)], -1)
+    var top = p.narrow(a, -2, 0, 2)
+    var rows = p.join([a, top], -2)
+    var left = p.narrow(rows, -1, 0, 2)
+    var wide = p.join([rows, left], -1)
     var near = p.narrow(wide, -2, 1, 3)
     var far = p.narrow(wide, -2, 2, 3)
     var near_1 = p.narrow(near, -1, 1, 3)
@@ -486,8 +489,8 @@ def _det_cofactors(call: RuleCall, mut r: RuleBuild, n: Int) raises -> Bool:
     var bad_entry = _not_finite(r.guard, 0)
     var none = r.guard.number(0, Float32(0))
     var clean = r.guard.pick(bad_entry, none, 0)
-    var values = r.guard.call(String("linalg.svdvals"), [clean], rule_mark(String("a"), 0),
-                              _with(r.guard.lead(0, 2), n))
+    var per_matrix = _with(r.guard.lead(0, 2), n)
+    var values = r.guard.call(String("linalg.svdvals"), [clean], rule_mark(String("a"), 0), per_matrix)
     var checked = _other_products(r.guard, values)
     var bad_product = _not_finite(r.guard, checked)
     var flag = _either(r.guard, bad_entry, bad_product)
