@@ -438,7 +438,8 @@ def enc_text_code(column: TextColumn, text: String) -> Float32:
     """The position of `text` among a column's categories, ENC_TEXT_UNKNOWN when it is none (a given drop value)."""
     var bytes = text.as_bytes()
     var key = category_key_text(Int(bytes.unsafe_ptr()), len(bytes))
-    _ = text.byte_length()  # read through its address above
+    _ = len(bytes)  # read through its address above: named again after the call
+    _ = text.byte_length()
     var k = len(column.keys)
     var rank = category_code_of(CategoryKeyPtr(unsafe_from_address=Int(column.keys.unsafe_ptr())), k, key)
     return column.codes[rank] if rank < k else ENC_TEXT_UNKNOWN

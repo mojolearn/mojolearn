@@ -4021,6 +4021,7 @@ def _inverse_texts(slot: _Slot, call: _Call) raises:
         blocks.rare.append(cat_list_max(slot[].groups[j]) if grouped else -1)
     enc_texts_answer(slot[].texts, places, call[].x, blocks, n, call[].result_sink)
     call[].out_cols = d
+    _ = len(places)  # call[].dst pointed into it until the `finally` above; named past the call's last use
 
 
 def _cat_block(slot: _Slot, sizes: Bool) -> CatBlock:

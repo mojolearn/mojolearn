@@ -2,7 +2,6 @@
   "family": "SIGNAL",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "changes_state": {"__setitem__": true},
   "source": "lane N-SIGSPEC (pass 3, 2026-12-06; C_LIBRARY_PASS3_SPEC.md 5.1 row SIGNAL, 7.1 row N-SIGSPEC). bindings/mojolearn/_signal_api.py:987 Pelt.__init__(model='l2', custom_cost=None, min_size=2, jump=5, params=None, *, device=None) stores; fit(signal) checks at bindings/signal_door.mojo:2000-2019 `_pelt_fit` (device, model, custom_cost / params, min_size / jump, the signal), predict(pen) at :2022-2064 `_pelt_predict` (no signal, pen, fewer samples than min_size), fit_predict = fit then predict. :851 WaveletPacket.__init__(data, wavelet, mode='symmetric', maxlevel=None, axis=-1, *, device=None) decomposes at construction (:1701-1756 `_wp_decompose`: device, wavelet, mode, the data and axis, maxlevel); get_level :1790-1815, __getitem__ :897-901 / :1818-1823, reconstruct :1826-1886. Member: signal/signal_member.mojo (NEW words: Pelt 4, WaveletPacket 5; module note); hooks: signal/signal_schema.mojo. THE C FORM OF WaveletPacket: the constructor's `data` is the fit's X (a C state takes its arrays at fit); every other parameter is the constructor's, checked at construction as Python checks it there.",
   "estimators": [
     {
@@ -228,7 +227,7 @@
           ]
         },
         {
-          "name": "__setitem__", "doc": "Replace the coefficients of the node at `path` with `data`, in the node's shape, as `tree[path] = data`; a later `reconstruct` uses them. Returns None.", "op": "PREDICT", "query": 83, "inputs": [], "python_positional": ["path", "data"],
+          "name": "__setitem__", "changes_state": true, "doc": "Replace the coefficients of the node at `path` with `data`, in the node's shape, as `tree[path] = data`; a later `reconstruct` uses them. Returns None.", "op": "PREDICT", "query": 83, "inputs": [], "python_positional": ["path", "data"],
           "python_answer": {"form": "none"},
           "note": "lane doors-data D3 (the deleted door signal_door.mojo:1826 `_wp_reconstruct` read the node holders' CURRENT data, so a caller could edit a node's coefficients, pywt's denoise idiom, and reconstruct): signal/signal_member.mojo WP_SET_NODE (MEMBER_BLOCK_FAMILY + 19) writes the node's coefficients in place in the tree (the root '' its data); reconstruct then reads the edited leaves. The words: data's matrix header at options 0 .. 2 and its float32 elements appended, the path's words from option 3 (packed first: the parameter order).",
           "params": [
