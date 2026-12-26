@@ -134,6 +134,11 @@ from core.member_abi import (
     MEMBER_OP_PREDICT_PROBA, member_outputs, MEMBER_CAN_PREDICT,
 )
 from core.member_class_weight import member_cw_subset
+from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
+    META_FROZEN, META_PIPE_CLASSIFIER, META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_FROZEN,
+    META_PARAM_RENEW_FROZEN_Y,
+)
 from core.member_label_one import member_plan_label_one_narrow
 from core.member_notices import (
     member_notices_take, member_notice_add, MEMBER_NOTICE_FOLD_LACKING, MEMBER_LACKING_STRATIFY,
@@ -547,6 +552,20 @@ def msel_score_failed_words(shown: String, details: String) -> String:
     no Python frames). The one copy: the search PACK and the parallel route."""
     return ("Scoring failed. The score on this train-test partition for these parameters will be set to " + shown
             + ". Details: \n" + details)
+
+
+def msel_keeps_classes(plan: MemberPlan) -> Bool:
+    """Whether a fit on `plan` answers classes of its own whatever y holds (lane w941): a FrozenEstimator, or a classifier
+    Pipeline whose last step is one and whose other steps read no y (scikit-learn: the fit of each has no effect on the
+    classifier). A fold that lacks a class of the search is then a fit like any other: its train codes are not coded again over
+    the classes the fold holds, and its answers are codes of the search's classes. Three compares."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
+        return False
+    var kind = Int(plan.params[0])
+    if kind != META_PIPE_CLASSIFIER:
+        return kind == META_FROZEN
+    var marks = Int(plan.params[META_PARAM_KIND_RENEW])
+    return (marks & META_PARAM_RENEW_FROZEN) != 0 and (marks & META_PARAM_RENEW_FROZEN_Y) == 0
 
 
 def _set_word(mask: Int) -> UInt8:
@@ -1650,6 +1669,9 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var fold_held = List[List[Int32]]()
     var fold_codes = List[List[Int32]]()
     var any_lacking = False
+    var keeps = len(plan.plans) > 0  # lane w941: every candidate is a frozen classifier, whose fit keeps its own classes
+    for c in range(len(plan.plans)):  # small-loop(the candidates, once per search RUN)
+        keeps = keeps and msel_keeps_classes(plan.plans[c])
     if classifier and y_cols == 1 and not y_free and plan.prefit == 0:
         # (a FITTED UNIT knows every class of its own fit: no cover pass, `MselSearchPlan.prefit`)
         for _ in range(used):  # small-loop(one held list per fold)
@@ -1680,7 +1702,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=fold_codes_at)[f] = recoded^
             MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=held_at)[f] = held^
 
-        host_parallelize(_mark, used)
+        if not keeps:  # (else every list stays empty: no fold is re-coded, and the set makes no cover pass)
+            host_parallelize(_mark, used)
         for f in range(used):  # small-loop(the folds' lacking marks)
             if len(fold_held[f]) > 0:
                 any_lacking = True

@@ -296,6 +296,20 @@ def member_host_adopt_fitted(plan: MemberPlan, state: Int, mut record: MemberSch
     return True
 
 
+def _nested_role(index: Int, handle: Int) raises -> Int:
+    """The estimator type a search or a Pipeline takes from its nested estimator (its base; its last step): the class's, and for
+    a meta-estimator its state's own (lane w941: a FrozenEstimator's is its estimator's, a Pipeline's its last step's, where
+    their classes' schema roles are placeholders: a search over a frozen regressor said "classifier"). `handle`: the state
+    it was cloned from, live here. Once per construction of a search or a Pipeline."""
+    ref nested = schema_estimator_ref(index)[]
+    if nested.family != MEMBER_FAMILY_ENSEMBLE or handle <= 0:
+        return nested.role
+    try:
+        return member_state_find_held(handle)[].record.role
+    except:
+        return nested.role
+
+
 def member_host_meta_new_named(index: Int, e: SchemaEstimator, keys: List[String],
                                values: List[SchemaValue]) raises -> MemberNamed:
     """A META estimator by name (ABI 9; lane E0's wiring W-3, spec 3.5; moved from capi `_meta_new_named`): the
@@ -329,13 +343,13 @@ def member_host_meta_new_named(index: Int, e: SchemaEstimator, keys: List[String
     try:
         var made = member_host_new_admitted(index, keys, values, plan^)
         if meta_admit_search_serves(e) and len(nested) == 1 and nested[0].index >= 0:
-            made.record.role = schema_estimator_ref(nested[0].index)[].role  # BaseSearchCV's _estimator_type
+            made.record.role = _nested_role(nested[0].index, nested[0].source)  # BaseSearchCV's _estimator_type
         elif (len(kept.params) > 0 and kept.family == MEMBER_FAMILY_ENSEMBLE
               and (Int(kept.params[0]) == META_PIPE_CLASSIFIER or Int(kept.params[0]) == META_PIPE_REGRESSOR)
               and len(nested) > 0 and nested[len(nested) - 1].index >= 0):
             # lane w25-pipeline: Pipeline's _estimator_type is its last step's (the last clone: the final step, or
             # with a passthrough final the last fitted transformer); two compares for every other META
-            made.record.role = schema_estimator_ref(nested[len(nested) - 1].index)[].role
+            made.record.role = _nested_role(nested[len(nested) - 1].index, nested[len(nested) - 1].source)
         if (len(kept.params) > 0 and kept.family == MEMBER_FAMILY_ENSEMBLE
               and (Int(kept.params[0]) == META_PIPE_CLASSIFIER or Int(kept.params[0]) == META_PIPE_REGRESSOR)):
             _pipe_final_methods(made.record, e, values, nested)

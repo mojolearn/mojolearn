@@ -172,6 +172,7 @@ from core.member_abi import MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM  # lane do
 from model_selection.msel_scorer_spec import msel_named_scorer, msel_scorer_spec_values  # lane lack-a3 (scorer_)
 from model_selection.msel_search_run import (
     SEARCH_REFUSED_SHIFT, msel_all_fits_failed_words, msel_score_failed_words, msel_some_fits_failed_words,
+    msel_keeps_classes,  # lane w941: a search over a frozen classifier, or over a Pipeline that ends in one
 )
 # a RandomStream given as the estimator's seed: the seed of every fit (core/seed_fit_words.mojo `seed_search_words`)
 from core.seed_fit_words import (
@@ -223,6 +224,7 @@ from core.member_meta_archive import meta_foreign_named, meta_foreign_fitted_han
 from core.member_meta_archive import meta_lend_grid  # lane w50-core: lent grids
 from core.meta_kept_copy import meta_kept_copy  # lane w50-core: freed nested handles (lane w60-live-state: moved to a leaf)
 from core.member_host_params import member_host_named_state  # lane w50-core: a grid over a search base (`_named_lent`)
+from core.member_host_params import member_host_adopt_fitted  # lane w941 (`_frozen_candidate`)
 from core.member_state_table import MEMBER_STATE_LIBRARY
 from core.member_state_table import member_state_find_held  # lane w22-meta: THE NESTED SEARCH RENEW
 from core.member_state_table import member_state_streams_seen  # the seeds over a META base: one load otherwise
@@ -1033,25 +1035,81 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitF
     return out^
 
 
-def _frozen_labels(entry: MemberStatePtr, name: String, mut fit: MetaAdmitFit, mut labels: _Labels) raises:
-    """A search over a FrozenEstimator classifier (lane w937a): scikit-learn's fit of each candidate changes nothing, so
-    the scores compare THAT classifier's labels with y's, and `classes_` are its own (`best_estimator_.classes_`), when y
-    holds fewer classes too. So y is coded over the classifier's classes. (The fit was refused for another number of
-    classes, and with as many other ones class k of y was scored as class k of the classifier.) A y with a class the
-    classifier never saw is refused in words. Class codes given, or several outputs: nothing. Once per such fit."""
+def _frozen_labels(entry: MemberStatePtr, name: String, frozen: Bool, mut fit: MetaAdmitFit,
+                   mut labels: _Labels) raises:
+    """A search over a FrozenEstimator classifier (`frozen`), or over a Pipeline whose last step is one (lanes w937a, w941):
+    scikit-learn's fit of each candidate leaves that classifier as it is, so the scores compare ITS labels with y's, and
+    `classes_` are its own (`best_estimator_.classes_`), when y holds fewer classes too. So y is coded over the classifier's
+    classes. (The fit was refused for another number of classes, and with as many other ones class k of y was scored as class
+    k of the classifier.) With a grid over the frozen estimator itself the classes are the candidates' (`_grid_classes`). A
+    y with a class the classifier never saw is refused in words. Class codes given, or several outputs: nothing. Once per
+    fit of a classifier search over a meta-estimator: one copy of its one nested plan, and where that is a frozen classifier
+    one locked read of its classes."""
     if len(fit.labels) != 1:
         return
     var known = List[MemberLabels]()
-    try:
-        known = meta_plan_given_labels(meta_admit_handle(entry[].plan))
-    except:
-        return  # (no nested plan here: the other library made the base)
+    if len(entry[].record.grid_dicts) > 0:
+        if not frozen:
+            return  # (a grid may give the Pipeline another last step: y keeps its own classes)
+        _grid_classes(entry[].record, name, known)
+    else:
+        try:
+            if frozen:
+                known = meta_plan_given_labels(meta_admit_handle(entry[].plan))
+            else:
+                var plans = meta_state_plans(entry[].state)
+                if len(plans) != 1 or not msel_keeps_classes(plans[0]):
+                    return
+                known = meta_plan_given_labels(meta_admit_handle(plans[0]))
+        except:
+            return  # (no nested plan here: the other library made the base)
     if len(known) != 1 or meta_same_classes(known[0], fit.labels[0]):
         return
     if not meta_classes_as(known[0], fit):
         raise Error("ValueError: mojolearn: " + name + ": y must hold classes the frozen estimator was fitted on")
     labels = _Labels()
     _label_set(labels, fit.labels[0], True)
+
+
+def _grid_classes(record: MemberSchemaRecord, name: String, mut known: List[MemberLabels]) raises:
+    """The one set of classes that the candidates of a grid over a FrozenEstimator's `estimator` were fitted on, into `known`
+    (lane w941): the listed estimators', and the base's own where a dict of the grid does not name one. Candidates fitted on
+    different classes are refused in words: one fit of a search has one set of classes. Once per such fit; one table read a
+    candidate."""
+    var dicts = 0
+    var named = 0
+    var at = 0
+    for k in range(len(record.grid_keys)):  # small-loop(the grid entries)
+        dicts = max(dicts, record.grid_dicts[k] + 1)
+        if record.grid_keys[k] == "estimator":
+            named += 1
+            for i in range(at, at + record.grid_counts[k]):  # small-loop(the estimators listed)
+                _classes_joined(record.grid_values[i], name, known)
+        at += record.grid_counts[k]
+    if named < dicts:
+        for k in range(len(record.keys)):  # small-loop(the search's named values)
+            if record.keys[k] == "estimator":
+                _classes_joined(record.values[k], name, known)
+
+
+def _classes_joined(value: SchemaValue, name: String, mut known: List[MemberLabels]) raises:
+    """The classes of the fitted estimator `value` names, into `known`, or refused when `known` holds others. Nothing for one
+    that is not fitted (its candidate's fit refuses it), nor for one without a list of classes."""
+    if value.kind != SCHEMA_VALUE_ESTIMATOR or len(value.handles) != 1:
+        return
+    var address = 0
+    try:
+        address = Int(member_state_find_held(Int(value.handles[0])))
+    except:
+        return  # (gone: its candidate is refused in the table's words)
+    var given = MemberStatePtr(unsafe_from_address=address)
+    if not given[].record.fitted or len(given[].record.labels) != 1:
+        return
+    if len(known) == 0:
+        known.append(given[].record.labels[0].copy())
+    elif not meta_same_classes(known[0], given[].record.labels[0]):
+        raise Error("NotImplementedError: mojolearn: " + name + ": the frozen estimators of one grid must have been fitted "
+            + "on the same classes; search those fitted on other classes apart")
 
 
 def _label_set(mut out: _Labels, labels: MemberLabels, one_output: Bool) raises:
@@ -1740,6 +1798,33 @@ def _candidate_marks(mut nested: MetaNested, ne: SchemaEstimator, index: Int, ke
     nested.values = values.copy()
 
 
+def _frozen_candidate(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue]) raises -> MetaNested:
+    """One candidate of a grid over a FrozenEstimator (lane w941; GridSearchCV(FrozenEstimator(a), {"estimator": [a, b]})): the
+    FrozenEstimator made by name of the candidate's estimator, which adopts that one's fit as every construction does
+    (core/member_host_params.mojo `member_host_adopt_fitted`), cloned as a nested one, its fit with it, then freed. Admitted
+    from its values alone it held no fit, and its own fit was refused as given an unfitted estimator. One whose estimator is
+    not fitted is still refused so. Once per candidate per fit: two copies of one fitted state."""
+    var named = member_host_named_state(index, keys, values)
+    var record = MemberSchemaRecord()
+    swap(record, named.record)
+    try:
+        _ = member_host_adopt_fitted(named.plan, named.state, record, keys, values, True)
+    except error:
+        member_state_unmade(named.plan, named.state)
+        raise error^
+    var made = List[Int]()
+    made.append(member_state_mint_or_free(named.plan, named.state, record^))
+    var nested = MetaNested(MemberPlan(), 0)
+    try:
+        nested = meta_nested_of_handle(made[0])
+    except error:
+        _nested_free(made)
+        raise error^
+    _nested_free(made)  # the candidate holds its own clone of it
+    _candidate_marks(nested, ne, index, keys, values)
+    return nested^
+
+
 def _meta_candidate(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue],
                     base: Int) raises -> MetaNested:
     """One candidate of a grid over a META base (audit-p3-e0b): the META kind's own admission over the candidate's
@@ -1753,6 +1838,8 @@ def _meta_candidate(ne: SchemaEstimator, index: Int, keys: List[String], values:
     name states its maker freed: every META made by a load or a clone, whose construction freed the children it made)
     is made through the settings hand-over with the base state's construction copies (`_meta_candidate_made`, `base`
     the search's estimator handle); every other candidate takes the direct admission as before."""
+    if ne.kind == META_FROZEN:  # lane w941: its estimator goes with its fit (one compare for every other class)
+        return _frozen_candidate(ne, index, keys, values)
     if not _handles_live(values):
         return _meta_candidate_made(ne, index, keys, values, MEMBER_STATE_LIBRARY, base)
     var made = List[MetaNested]()  # the nested fit-stage checks' copies: their checks ran at the base's construction
@@ -2380,8 +2467,8 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         labels = _fit_labels(y, classes, e.name, fit)
         if len(record.nested_index) == 1:
             ref only = schema_estimator_ref(record.nested_index[0])[]
-            if only.kind == META_FROZEN and only.family == MEMBER_FAMILY_ENSEMBLE:
-                _frozen_labels(entry, e.name, fit, labels)  # lane w937a: two compares for every other classifier search
+            if only.family == MEMBER_FAMILY_ENSEMBLE:
+                _frozen_labels(entry, e.name, only.kind == META_FROZEN, fit, labels)  # lane w937a: one compare for a leaf
     var stage_at = SchemaAt()
     stage_at.input_y = y.given()
     schema_check_at(e, record.keys, record.values, SCHEMA_STAGE_FIT, True, stage_at)
@@ -2736,6 +2823,13 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     # A SEARCH'S TYPE IS ITS BASE'S (scikit-learn's BaseSearchCV `_estimator_type` delegates to the estimator; audit
     # p3-e1c: the schema's static role is a placeholder, "regressor" for both classes): the record says the base's
     record.role = ne.role
+    if ne.family == MEMBER_FAMILY_ENSEMBLE:
+        # lane w941: a meta-estimator's type is its state's (a FrozenEstimator's estimator's, a Pipeline's last step's), not
+        # its class's: a search over a frozen regressor said "classifier"
+        try:
+            record.role = member_state_find_held(Int(base_value.integer))[].record.role
+        except:
+            pass  # (freed and held by nobody: the class's)
     return fit^
 
 

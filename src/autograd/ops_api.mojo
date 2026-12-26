@@ -183,12 +183,13 @@ from core.device_array_rule import device_lend_record, device_lend_word  # (the 
 from autograd.function_args import FN_ARG_STATE, FN_ARG_TABLE, fn_lend_table
 from autograd.member_node import (
     MEMBER_NONE, member_notices_into, member_release, member_rule_values, member_state_refusal, member_class_refusal,
-    member_state_words, member_reads_device, MEMBER_NEW, member_lent_put, MEMBER_METHOD,
+    member_state_words, member_reads_device, MEMBER_NEW, MEMBER_SAVED, member_lent_put, MEMBER_METHOD,
 )
 from autograd.member_rules import fn_member_params, member_rule_word, member_rule_words
 # lane w914: a network layer's node, whose gradient is the layer's own backward over the same state
 from autograd.member_rules_nets import (
-    member_net_mark, member_net_admits, member_net_moved, MEMBER_NET_NEEDS, MEMBER_NET_REPLACES, MEMBER_NET_AFTER,
+    member_net_mark, member_net_admits, member_net_moves, member_net_moved, MEMBER_NET_NEEDS, MEMBER_NET_REPLACES,
+    MEMBER_NET_AFTER,
 )
 from autograd.member_rules_fit import MEMBER_FIT_OTHER, MEMBER_FIT_X, MEMBER_FIT_XY
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT
@@ -6296,6 +6297,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     made.member.rule_keys = fn_member_params(made.rule, made.keys, made.values)
             if made.member.kind == MEMBER_METHOD:  # lane w914: what the method has to do with a layer's kept values
                 made.member.net = member_net_mark(made.name, made.array_keys)
+            elif made.member.kind == MEMBER_SAVED:  # lane w941: whether each run needs a copy of the saved layer
+                made.member.moves = member_net_moves(made.name)
             comptime if Self.E.IS_DEVICE:
                 if fn_lends(self.ex):
                     made.device_reads = fn_device_reads(made)  # lane w880: which arrays it reads on the device

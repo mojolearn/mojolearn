@@ -36,6 +36,7 @@ table's.
 CARE: built once per binding. A recorded forward pays one copy of the state's one word (and, for a block, of x); its backward
 is the class's own call. Nothing runs per element here. State: none. Unsafe memory operations: none."""
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
+from core.verify_c import verify_c_method
 from autograd.function_node import OPS_FUNCTION, fn_node_words
 from autograd.function_rule_kit import RuleCall, RuleBuild
 from autograd.function_rules_expr import rule_cut
@@ -114,6 +115,20 @@ def member_net_mark(name: String, array_keys: List[String]) -> Int:
                 return MEMBER_NET_REPLACES
         return MEMBER_NET_AFTER
     return 0 if String(_READS).find(method) >= 0 else MEMBER_NET_REPLACES
+
+
+def member_net_moves(name: String) -> Bool:
+    """Whether a forward of the layer class `name` moves what the layer holds, so that a later call answers something else (lane
+    w941: a batch norm's running statistics and their count, the count a channel dropout draws its next mask from; BasicBlock
+    holds batch norms). The class says it: of the layers, those with a training mode, the method `eval` in the schema. One
+    text search for every other class, once per saved state per session; never raises."""
+    if String(_KEEPS).find(String("\n") + name + "\n") < 0:
+        return False
+    try:
+        _ = verify_c_method(name, String("eval"))
+        return True
+    except:
+        return False  # (no such method: the layer has one mode)
 
 
 def member_net_admits(name: String, keys: List[String], values: List[SchemaValue]) -> Bool:

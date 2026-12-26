@@ -2365,8 +2365,8 @@ def _resolved_arrays(lane: VerifyLane, c: Int, fields: List[ResultArray]) raises
     """Call `c`'s arrays with its ref arrays (dtype VERIFY_ARRAY_REF) resolved from the kept RESULT fields
     (`_keep_result`): the i-th ref array is field `array_ref_fields[i]` of product `array_ref_calls[i]` under the ref
     array's own key, or with field "*" every field of that product in order, each under its own name, or with field
-    "#0" its first field under the ref array's key. A field that was not kept is refused in words naming it. Once per
-    such call."""
+    "#0" its first field under the ref array's key; one of field "*words" is no array (`_words_into`). A field that was not
+    kept is refused in words naming it. Once per such call."""
     ref vc = lane.calls[c]
     var out = List[VerifyArray](capacity=len(vc.arrays))
     var r = 0
@@ -2379,6 +2379,8 @@ def _resolved_arrays(lane: VerifyLane, c: Int, fields: List[ResultArray]) raises
         var prefix = String(vc.array_ref_calls[r]) + ":"
         var want = vc.array_ref_fields[r].copy()
         r += 1
+        if want == "*words":
+            continue  # (lane w941: no array of the call: `_words_into`)
         var found = False
         for k in range(len(fields)):  # small-loop(the kept fields: a handful)
             if not fields[k].name.startswith(prefix):
@@ -2420,6 +2422,30 @@ def _resolved_arrays(lane: VerifyLane, c: Int, fields: List[ResultArray]) raises
     return out^
 
 
+def _words_into(lane: VerifyLane, c: Int, prefix: String, key: String, fields: List[ResultArray], keys: List[String],
+                mut values: List[SchemaValue]) raises:
+    """lane w941: a "*words" ref array of call `c`: the kept int64 words of Session.function_value of an estimator's state (its
+    saved state, whole numbers) written, separated by commas, in place of "{words}" in the call's text value `key`, as a
+    caller writes a saved state into a node's arguments ({"@state": [..]}). Refused in words when the earlier call kept no
+    such field or the call has no such text. Once per such call."""
+    for k in range(len(fields)):  # small-loop(the kept fields: a handful)
+        if fields[k].name != prefix + "array" or fields[k].dtype != MEMBER_I64:
+            continue
+        var text = String("")
+        for w in range(len(fields[k].data) // 8):  # small-loop(a small saved state's words)
+            var word = 0
+            for b in range(8):  # small-loop(one word's bytes)
+                word |= Int(fields[k].data[8 * w + b]) << (8 * b)
+            text += (", " if w > 0 else "") + String(word)
+        for v in range(len(keys)):  # small-loop(the call's values: a handful)
+            if keys[v] == key and values[v].text.find("{words}") >= 0:
+                var whole = values[v].text.replace("{words}", text)
+                values[v].text = whole^
+                return
+    raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " writes a saved state's words into '" + key
+        + "', and has no such text or no such words")
+
+
 def _dict_refs(lane: VerifyLane, c: Int, fields: List[ResultArray], mut keys: List[String],
                mut values: List[SchemaValue]) raises:
     """WIRING fix-neural W1 (applied by audit verify-parts, 2026-12-09; smoke 2afcec3334 identity.optim-resume.*.resumed:
@@ -2437,6 +2463,9 @@ def _dict_refs(lane: VerifyLane, c: Int, fields: List[ResultArray], mut keys: Li
         var want = vc.array_ref_fields[r].copy()
         var prefix = String(vc.array_ref_calls[r]) + ":"
         r += 1
+        if want == "*words":
+            _words_into(lane, c, prefix, vc.arrays[j].key, fields, keys, values)
+            continue
         if want != "*dict":
             continue
         var d = SchemaValue(SCHEMA_VALUE_DICT, 0.0, String(""))

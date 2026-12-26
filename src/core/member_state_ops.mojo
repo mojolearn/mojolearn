@@ -405,6 +405,8 @@ def member_state_hold_callers(entry: MemberStatePtr):
             _owned_named(entry, entry[].record.values[k], want)
         for k in range(len(entry[].record.grid_values)):  # small-loop(a search's candidate values)
             _owned_named(entry, entry[].record.grid_values[k], want)
+        if renews:
+            _grid_named(entry, want)
         _seed_want(entry, want)  # the streams its seed parameters and its nested estimators' name stay held
         _hold_exactly(entry, want)
         for c in range(len(made)):  # small-loop(the copies made now: the base's nested estimators, one to three)
@@ -779,9 +781,27 @@ def _owned_named(entry: MemberStatePtr, value: SchemaValue, mut want: List[Int])
             want.append(h)
 
 
+def _grid_named(entry: MemberStatePtr, mut want: List[Int]):
+    """The estimators among a search's candidate values appended to `want`, each once (lane w941): a search over a
+    FrozenEstimator holds them, as scikit-learn's param_grid does, so that the fit finds the fits they hold when the caller
+    freed its handles. A scan of the few candidate values. Never raises."""
+    for k in range(len(entry[].record.grid_values)):  # small-loop(a search's candidate values)
+        if entry[].record.grid_values[k].kind != SCHEMA_VALUE_ESTIMATOR:
+            continue
+        for j in range(len(entry[].record.grid_values[k].handles)):  # small-loop(one value's estimator)
+            var h = Int(entry[].record.grid_values[k].handles[j])
+            if h > 0 and not _has(want, h):
+                want.append(h)
+
+
 def member_seed_keep(entry: MemberStatePtr):
-    """After a search's grid entry (capi `mojolearn_estimator_grid`): a stream among its candidates is held."""
+    """After a search's grid entry (capi `mojolearn_estimator_grid`): a stream among its candidates is held, and with a
+    FrozenEstimator to search over the estimators among them are (`_grid_named`, lane w941)."""
     _seed_keep(entry)
+    if len(entry[].record.grid_values) > 0 and _frozen_below(entry):
+        var want = List[Int]()
+        _grid_named(entry, want)
+        member_state_hold_more(entry, want)
 
 
 def _seed_want(entry: MemberStatePtr, mut want: List[Int]):
