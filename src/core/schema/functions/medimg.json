@@ -1,18 +1,18 @@
 {
   "module": "medimg",
   "source": "lane P3-F4 FN-SIGNAL (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F4 of 7.1: the 21 public functions of mojolearn.medimg (bindings/mojolearn/medimg.py __all__) through the generic C function call, every one SERVED by the typed entry medimg/fn_entry.mojo (bindings/medimg_door.mojo's sequence, moved into core) on the column's medimg table mojolearn.medimg.v1. Rewritten by audit P3-F4 onto the function surface's settled mechanisms (~/mojolearn-evidence/briefs-20261206/audit-p3-f3b-RESULT.md SN1 rank_pack + extents_pack and \"[...]\", SN2 entry_result with \"entry\": true outputs, SN5 none_flag_word; audit-p3-f3a D1 and F9 SN5 / F6b SN-U8IN for uint8). Lane w641 (2026-12-23, T12 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): binary_fill_holes, binary_erosion, binary_dilation, binary_opening, binary_closing and affine_transform are SciPy's and moved to ndimage (core/schema/functions/ndimage.json, the same table and operations; medimg/fn_entry.mojo runs them); label (scikit-image's form) stays here, with ndimage.label (SciPy's) on its body.",
-  "note": "Every array is cast once to C-order float32 by the call from float64, int32, int64 or uint8 (the door's admission casts any numeric array; uint8 needs audit-p3-f6b SN-U8IN and the unsigned cast kind). A value Python reads as one number OR a sequence (spacing, origin, offset) is a union whose form word says which kind the caller gave: the value's kind decides, never its length. A value Python itself reads as a one-item sequence when given one number (shrink_factors, smoothing_sigmas, standard_deviations, output_shape: old door medimg_door `_mi_items`) keeps scalar_as_list. Every output is a field of the RESULT the entry mints, in Python's dtype: the masks (largest component, fill holes, erosion, dilation, opening, closing) uint8 0 / 1; label's labels int64 and, with return_num=True, 'num' (rank-0 int64); register_rigid / register_affine three fields: matrix, offset, metric_values.",
+  "note": "Every array is read as C-order float32: cast once from float64, int32, int64 or uint8 (by the call, or by the entry for the dtypes it takes as given), and on a GPU library a session's tensor of the dtypes of device_read is read where it lies (image/ndi_lent.mojo image_arg32; lane w912: ints 60 .. 62 are the three arrays' dtypes, so a union form's float word k stands at 63 + k). A value Python reads as one number OR a sequence (spacing, origin, offset) is a union whose form word says which kind the caller gave: the value's kind decides, never its length. A value Python itself reads as a one-item sequence when given one number (shrink_factors, smoothing_sigmas, standard_deviations, output_shape: old door medimg_door `_mi_items`) keeps scalar_as_list. Every output is a field of the RESULT the entry mints, in Python's dtype: the masks (largest component, fill holes, erosion, dilation, opening, closing) uint8 0 / 1; label's labels int64 and, with return_num=True, 'num' (rank-0 int64); register_rigid / register_affine three fields: matrix, offset, metric_values.",
   "functions": [
     {
       "name": "compute_dice",
       "doc": "Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).",
       "signature": ["y_pred", "y", "include_background", "ignore_empty", "num_classes", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 0, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 0, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction (batch, channels, 1 to 3 spatial axes)."},
-        {"name": "y", "role": "y_true", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth of the same shape."}
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction (batch, channels, 1 to 3 spatial axes)."},
+        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth of the same shape."}
       ],
       "params": [
         {"name": "include_background", "type": "truthy", "default": true, "pack": {"int": 27}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.compute_dice: include_background must be True or False, got {type}", "TypeError: mojolearn.medimg.compute_dice: include_background must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Keep the first channel."},
@@ -29,11 +29,11 @@
       "doc": "Intersection over union per batch item and class (monai.metrics.compute_iou).",
       "signature": ["y_pred", "y", "include_background", "ignore_empty", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 1, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 1, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
-        {"name": "y", "role": "y_true", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
+        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
       ],
       "params": [
         {"name": "include_background", "type": "truthy", "default": true, "pack": {"int": 27}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.compute_iou: include_background must be True or False, got {type}", "TypeError: mojolearn.medimg.compute_iou: include_background must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Keep the first channel."},
@@ -49,11 +49,11 @@
       "doc": "Per batch item and class [tp, fp, tn, fn] counts of one-hot segmentations (monai.metrics.get_confusion_matrix).",
       "signature": ["y_pred", "y", "include_background", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 2, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 2, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
-        {"name": "y", "role": "y_true", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
+        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
       ],
       "params": [
         {"name": "include_background", "type": "truthy", "default": true, "pack": {"int": 27}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.get_confusion_matrix: include_background must be True or False, got {type}", "TypeError: mojolearn.medimg.get_confusion_matrix: include_background must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Keep the first channel."},
@@ -68,11 +68,11 @@
       "doc": "A rate of a confusion matrix whose last axis is [tp, fp, tn, fn] (monai.metrics.compute_confusion_matrix_metric).",
       "signature": ["metric_name", "confusion_matrix", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 3, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 3, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "texts": [{"param": "metric_name", "address": 7, "length": {"int": 44}}],
       "arrays": [
-        {"name": "confusion_matrix", "role": "counts", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "Counts whose last axis is [tp, fp, tn, fn]."}
+        {"name": "confusion_matrix", "role": "counts", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "Counts whose last axis is [tp, fp, tn, fn]."}
       ],
       "params": [
         {"name": "metric_name", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.medimg.compute_confusion_matrix_metric: metric_name must be a string, got {type}", "TypeError: mojolearn.medimg.compute_confusion_matrix_metric: metric_name must be a string, got {type}", "TypeError: mojolearn.medimg.compute_confusion_matrix_metric: metric_name must be a string, got {type}", "", "TypeError: mojolearn.medimg.compute_confusion_matrix_metric: metric_name must be a string, got {type}"], "stage": "construct", "value": "str", "doc": "MONAI's metric name or alias ('sensitivity', 'precision', 'f1 score', ...)."},
@@ -87,11 +87,11 @@
       "doc": "Volume similarity per batch item and class (SimpleITK LabelOverlapMeasuresImageFilter's VolumeSimilarity, y_pred the source).",
       "signature": ["y_pred", "y", "include_background", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 4, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 4, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
-        {"name": "y", "role": "y_true", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
+        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
       ],
       "params": [
         {"name": "include_background", "type": "truthy", "default": true, "pack": {"int": 27}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.compute_volume_similarity: include_background must be True or False, got {type}", "TypeError: mojolearn.medimg.compute_volume_similarity: include_background must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Keep the first channel."},
@@ -106,19 +106,19 @@
       "doc": "Hausdorff distance between the surfaces of prediction and ground truth (monai.metrics.compute_hausdorff_distance).",
       "signature": ["y_pred", "y", "include_background", "distance_metric", "percentile", "directed", "spacing", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 5, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 5, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 42}}],
       "arrays": [
-        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
-        {"name": "y", "role": "y_true", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
+        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
       ],
       "params": [
         {"name": "include_background", "type": "truthy", "default": false, "pack": {"int": 27}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.compute_hausdorff_distance: include_background must be True or False, got {type}", "TypeError: mojolearn.medimg.compute_hausdorff_distance: include_background must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Keep the first channel."},
         {"name": "distance_metric", "type": "enum", "default": "euclidean", "pack": {"int": 31}, "spellings": {"euclidean": 0, "chessboard": 1, "taxicab": 2}, "enum_text": "ValueError: mojolearn.medimg.compute_hausdorff_distance: distance_metric must be 'euclidean', 'chessboard' or 'taxicab', got '{str}'", "kind_texts": ["TypeError: mojolearn.medimg.compute_hausdorff_distance: distance_metric must be a string, got {type}", "TypeError: mojolearn.medimg.compute_hausdorff_distance: distance_metric must be a string, got {type}", "TypeError: mojolearn.medimg.compute_hausdorff_distance: distance_metric must be a string, got {type}", "", "TypeError: mojolearn.medimg.compute_hausdorff_distance: distance_metric must be a string, got {type}"], "stage": "fit", "value": "str", "doc": "Only 'euclidean' is computed ('chessboard' and 'taxicab' are refused)."},
         {"name": "percentile", "type": "union", "default": null, "pack": {"float": 0}, "none": "nan", "none_flag_word": 46, "forms": [{"accept": "none"}, {"accept": "number"}], "kind_texts": ["", "", "TypeError: mojolearn.medimg.compute_hausdorff_distance: percentile must be a real number, got {type}", "TypeError: mojolearn.medimg.compute_hausdorff_distance: percentile must be a real number, got {type}", ""], "stage": "fit", "value": "int|float|None", "doc": "A percentile of the distances in [0, 100] instead of the maximum."},
         {"name": "directed", "type": "truthy", "default": false, "pack": {"int": 29}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.compute_hausdorff_distance: directed must be True or False, got {type}", "TypeError: mojolearn.medimg.compute_hausdorff_distance: directed must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Only the prediction-to-truth direction."},
-        {"name": "spacing", "type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"47": 0}}, {"accept": "number", "words": {"47": 1, "64": "value"}}, {"accept": "array", "words": {"47": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.medimg.compute_hausdorff_distance: spacing must be a real number, got {type}", "TypeError: mojolearn.medimg.compute_hausdorff_distance: spacing must be a real number, got {type}", "", "", ""], "stage": "fit_x", "value": "int|float|list|tuple|None", "doc": "The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The value's kind decides: a one-element sequence for two spatial axes is refused, as Python refuses it."},
+        {"name": "spacing", "type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"47": 0}}, {"accept": "number", "words": {"47": 1, "67": "value"}}, {"accept": "array", "words": {"47": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.medimg.compute_hausdorff_distance: spacing must be a real number, got {type}", "TypeError: mojolearn.medimg.compute_hausdorff_distance: spacing must be a real number, got {type}", "", "", ""], "stage": "fit_x", "value": "int|float|list|tuple|None", "doc": "The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The value's kind decides: a one-element sequence for two spatial axes is refused, as Python refuses it."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
@@ -130,18 +130,18 @@
       "doc": "Average surface distance from the prediction to the ground truth (monai.metrics.compute_average_surface_distance).",
       "signature": ["y_pred", "y", "include_background", "symmetric", "distance_metric", "spacing", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 6, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 6, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 42}}],
       "arrays": [
-        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
-        {"name": "y", "role": "y_true", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
+        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
       ],
       "params": [
         {"name": "include_background", "type": "truthy", "default": false, "pack": {"int": 27}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.compute_average_surface_distance: include_background must be True or False, got {type}", "TypeError: mojolearn.medimg.compute_average_surface_distance: include_background must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Keep the first channel."},
         {"name": "symmetric", "type": "truthy", "default": false, "pack": {"int": 30}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.compute_average_surface_distance: symmetric must be True or False, got {type}", "TypeError: mojolearn.medimg.compute_average_surface_distance: symmetric must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Average both directions."},
         {"name": "distance_metric", "type": "enum", "default": "euclidean", "pack": {"int": 31}, "spellings": {"euclidean": 0, "chessboard": 1, "taxicab": 2}, "enum_text": "ValueError: mojolearn.medimg.compute_average_surface_distance: distance_metric must be 'euclidean', 'chessboard' or 'taxicab', got '{str}'", "kind_texts": ["TypeError: mojolearn.medimg.compute_average_surface_distance: distance_metric must be a string, got {type}", "TypeError: mojolearn.medimg.compute_average_surface_distance: distance_metric must be a string, got {type}", "TypeError: mojolearn.medimg.compute_average_surface_distance: distance_metric must be a string, got {type}", "", "TypeError: mojolearn.medimg.compute_average_surface_distance: distance_metric must be a string, got {type}"], "stage": "fit", "value": "str", "doc": "Only 'euclidean' is computed."},
-        {"name": "spacing", "type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"47": 0}}, {"accept": "number", "words": {"47": 1, "64": "value"}}, {"accept": "array", "words": {"47": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.medimg.compute_average_surface_distance: spacing must be a real number, got {type}", "TypeError: mojolearn.medimg.compute_average_surface_distance: spacing must be a real number, got {type}", "", "", ""], "stage": "fit_x", "value": "int|float|list|tuple|None", "doc": "The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The value's kind decides."},
+        {"name": "spacing", "type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"47": 0}}, {"accept": "number", "words": {"47": 1, "67": "value"}}, {"accept": "array", "words": {"47": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.medimg.compute_average_surface_distance: spacing must be a real number, got {type}", "TypeError: mojolearn.medimg.compute_average_surface_distance: spacing must be a real number, got {type}", "", "", ""], "stage": "fit_x", "value": "int|float|list|tuple|None", "doc": "The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The value's kind decides."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
@@ -153,10 +153,10 @@
       "doc": "Connected-component labelling (skimage.measure.label): int64 labels and the number of components.",
       "signature": ["label_image", "background", "return_num", "connectivity", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 7, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 7, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "label_image", "role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The image to label, 1 to 3 dimensions."}
+        {"name": "label_image", "role": "image", "dtypes": ["F32", "U8", "I32", "I64"], "device_read": ["F32", "U8", "I32", "I64"], "cast": "F32", "cast_from": ["F64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The image to label, 1 to 3 dimensions."}
       ],
       "params": [
         {"name": "background", "type": "union", "default": null, "pack": {"float": 1}, "none": 0, "forms": [{"accept": "none"}, {"accept": "number"}], "kind_texts": ["", "", "TypeError: mojolearn.medimg.label: background must be a real number, got {type}", "TypeError: mojolearn.medimg.label: background must be a real number, got {type}", ""], "stage": "fit_x", "value": "int|float|None", "doc": "The background value (None: 0)."},
@@ -176,10 +176,10 @@
       "doc": "The voxel count of every label 0 .. max of a label image.",
       "signature": ["label_image", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 8, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 8, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "label_image", "role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "Integer labels, 1 to 3 dimensions."}
+        {"name": "label_image", "role": "image", "dtypes": ["F32", "U8", "I32", "I64"], "device_read": ["F32", "U8", "I32", "I64"], "cast": "F32", "cast_from": ["F64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "Integer labels, 1 to 3 dimensions."}
       ],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
@@ -193,10 +193,10 @@
       "doc": "The mask of the largest connected component(s) (monai get_largest_connected_component_mask).",
       "signature": ["img", "connectivity", "num_components", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 9, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 9, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "img", "role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The image, 1 to 3 dimensions (non-zero is foreground)."}
+        {"name": "img", "role": "image", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The image, 1 to 3 dimensions (non-zero is foreground)."}
       ],
       "params": [
         {"name": "connectivity", "type": "union", "default": null, "pack": {"int": 33}, "none": 0, "none_flag_word": 45, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.medimg.get_largest_connected_component_mask: connectivity must be an int, got {type}", "TypeError: mojolearn.medimg.get_largest_connected_component_mask: connectivity must be an int, got {type}", "TypeError: mojolearn.medimg.get_largest_connected_component_mask: connectivity must be an int, got {type}", ""], "stage": "fit_x", "value": "int|None", "doc": "The neighbourhood: 1 to ndim steps (None: ndim)."},
@@ -212,12 +212,12 @@
       "doc": "Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent).",
       "signature": ["fixed", "moving", "metric", "learning_rate", "number_of_iterations", "shrink_factors", "smoothing_sigmas", "*", "return_history", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 15, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 15, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 42}}, {"address": 5, "count": {"int": 43}}],
       "arrays": [
-        {"name": "fixed", "role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The fixed image, 1 to 3 dimensions."},
-        {"name": "moving", "role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "The moving image, the fixed image's rank."}
+        {"name": "fixed", "role": "image", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The fixed image, 1 to 3 dimensions."},
+        {"name": "moving", "role": "image", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "The moving image, the fixed image's rank."}
       ],
       "params": [
         {"name": "metric", "type": "enum", "default": "mean_squares", "pack": {"int": 37}, "spellings": {"mean_squares": 0, "correlation": 1}, "enum_text": "ValueError: mojolearn.medimg.register_rigid: metric must be 'mean_squares' or 'correlation', got '{str}'", "kind_texts": ["TypeError: mojolearn.medimg.register_rigid: metric must be a string, got {type}", "TypeError: mojolearn.medimg.register_rigid: metric must be a string, got {type}", "TypeError: mojolearn.medimg.register_rigid: metric must be a string, got {type}", "", "TypeError: mojolearn.medimg.register_rigid: metric must be a string, got {type}"], "stage": "fit_x", "value": "str", "doc": "'mean_squares' or 'correlation'."},
@@ -242,12 +242,12 @@
       "doc": "Affine registration: the matrix and translation that best map fixed onto moving.",
       "signature": ["fixed", "moving", "metric", "learning_rate", "number_of_iterations", "shrink_factors", "smoothing_sigmas", "*", "return_history", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 16, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 16, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 42}}, {"address": 5, "count": {"int": 43}}],
       "arrays": [
-        {"name": "fixed", "role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The fixed image, 1 to 3 dimensions."},
-        {"name": "moving", "role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "The moving image, the fixed image's rank."}
+        {"name": "fixed", "role": "image", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The fixed image, 1 to 3 dimensions."},
+        {"name": "moving", "role": "image", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "The moving image, the fixed image's rank."}
       ],
       "params": [
         {"name": "metric", "type": "enum", "default": "mean_squares", "pack": {"int": 37}, "spellings": {"mean_squares": 0, "correlation": 1}, "enum_text": "ValueError: mojolearn.medimg.register_affine: metric must be 'mean_squares' or 'correlation', got '{str}'", "kind_texts": ["TypeError: mojolearn.medimg.register_affine: metric must be a string, got {type}", "TypeError: mojolearn.medimg.register_affine: metric must be a string, got {type}", "TypeError: mojolearn.medimg.register_affine: metric must be a string, got {type}", "", "TypeError: mojolearn.medimg.register_affine: metric must be a string, got {type}"], "stage": "fit_x", "value": "str", "doc": "'mean_squares' or 'correlation'."},
@@ -272,13 +272,13 @@
       "doc": "Deformable registration by Thirion's demons (SimpleITK DemonsRegistrationFilter): the displacement field.",
       "signature": ["fixed", "moving", "number_of_iterations", "standard_deviations", "initial_displacement_field", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 17, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 17, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 42}}],
       "arrays": [
-        {"name": "fixed", "role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The fixed image, 1 to 3 dimensions."},
-        {"name": "moving", "role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "The moving image, the fixed image's shape."},
-        {"name": "initial_displacement_field", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "optional": true, "pack": {"address": 6}, "doc": "(ndim, *fixed.shape) starting field (None: zero)."}
+        {"name": "fixed", "role": "image", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The fixed image, 1 to 3 dimensions."},
+        {"name": "moving", "role": "image", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "The moving image, the fixed image's shape."},
+        {"name": "initial_displacement_field", "role": "field", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 62}, "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "optional": true, "pack": {"address": 6}, "doc": "(ndim, *fixed.shape) starting field (None: zero)."}
       ],
       "params": [
         {"name": "number_of_iterations", "type": "number", "default": 50, "pack": {"int": 38}, "kind_texts": ["", "TypeError: mojolearn.medimg.demons_registration: number_of_iterations must be an int, got {type}", "TypeError: mojolearn.medimg.demons_registration: number_of_iterations must be an int, got {type}", "TypeError: mojolearn.medimg.demons_registration: number_of_iterations must be an int, got {type}", "TypeError: mojolearn.medimg.demons_registration: number_of_iterations must be an int, got {type}"], "stage": "fit_x", "value": "int", "doc": "Iterations (non-negative)."},
@@ -294,11 +294,11 @@
       "doc": "Resample an image along a displacement field (output voxel o reads the image at o + field[:, o]).",
       "signature": ["image", "displacement_field", "order", "mode", "cval", "prefilter", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 19, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 19, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "image", "role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The image, 1 to 3 dimensions."},
-        {"name": "displacement_field", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(ndim, *grid) displacements in voxels."}
+        {"name": "image", "role": "image", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The image, 1 to 3 dimensions."},
+        {"name": "displacement_field", "role": "field", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(ndim, *grid) displacements in voxels."}
       ],
       "params": [
         {"name": "order", "type": "number", "default": 1, "pack": {"int": 39}, "kind_texts": ["", "TypeError: mojolearn.medimg.warp: order must be an int, got {type}", "TypeError: mojolearn.medimg.warp: order must be an int, got {type}", "TypeError: mojolearn.medimg.warp: order must be an int, got {type}", "TypeError: mojolearn.medimg.warp: order must be an int, got {type}"], "stage": "fit_x", "value": "int", "doc": "Spline order 0 to 5."},
@@ -316,11 +316,11 @@
       "doc": "Compose two displacement fields: first, then second.",
       "signature": ["first", "second", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 20, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 20, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "first", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "(ndim, *spatial) field."},
-        {"name": "second", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "A field of the same shape."}
+        {"name": "first", "role": "field", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "(ndim, *spatial) field."},
+        {"name": "second", "role": "field", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "A field of the same shape."}
       ],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},

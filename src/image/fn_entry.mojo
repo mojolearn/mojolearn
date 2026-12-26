@@ -59,14 +59,16 @@ words. State: none.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.device_write import on_device
 from core.fn_entry_kit import (
-    FnArray, fn_array, fn_as_f32, fn_numbers, fn_table_call, fn_shape_text, fn_is_integer, fn_item_bytes,
-    fn_cast_kind, fn_text, FnResult, fn_result_alloc, fn_own_addresses,
+    FnArray, fn_array, fn_numbers, fn_table_call, fn_shape_text, fn_is_integer, fn_item_bytes,
+    fn_cast_kind, fn_text, FnResult, fn_own_addresses,
     FN_F32, FnIntPtr, FnF64Ptr,
 )
-from core.fn_entry_kit import fn_result_widen_f64, FN_F64  # lane w641 (T12): ndimage's float64 answers
+from core.fn_entry_kit import FN_F64  # lane w641 (T12): ndimage's float64 answers
 from core.fn_words import fn_given, fn_word_int
 from core.cast_in import CAST_KIND_UNSIGNED
+from image.ndi_lent import ImageArg, ImageFields, image_arg32
 from image.ndi_output import ndi_land
 from image.resample_body import (
     IMG_MAX_RANK, IMG_MODE_NEAREST, IMG_FMODE_NEAREST, IMG_RULE_GRID, IMG_PIL_NEAREST, IMG_PIL_BICUBIC, IMG_PIL_MAX_TAPS,
@@ -76,7 +78,7 @@ from image.image_plan import (
     IMG_OP_ZOOM, IMG_OP_MAP_COORDINATES, IMG_OP_SPLINE_FILTER, IMG_OP_PIL, IMG_OP_AREA, IMG_OP_LABELS,
     IMG_OP_PIL_REDUCED, img_pil_ksize, IMG_GAUSS_MAX_RADIUS, img_gauss_radius, img_round_half_even,
     img_identity_ok, img_zoom_out_dims, img_zoom_ints, img_zoom_floats, img_map_ints, img_spline_ints,
-    img_dims_words, img_count, img_skimage_mode, img_spacing_length, img_separate_z,
+    img_dims_words, img_count, img_skimage_mode, img_spacing_length, img_separate_z, IMG_LENT_SHIFT,
 )
 
 comptime IMAGE_FN_ABI = "mojolearn.image.functions.v1"
@@ -162,11 +164,17 @@ def _ndi_where(name: String) -> String:
     return "mojolearn.ndimage." + name
 
 
-def _fields() -> FnResult:
-    """The RESULT of every image function: the one float32 field "out" (image.json's "entry" output)."""
+def _fields(there: Bool) -> ImageFields:
+    """The RESULT of every image function: the one float32 field "out" (image.json's "entry" output), on the device where
+    the call lent an array there (`there`)."""
     var names: List[String] = [String("out")]
     var dtypes: List[Int] = [FN_F32]
-    return FnResult(names^, dtypes^)
+    return ImageFields(FnResult(names^, dtypes^), there)
+
+
+def _own_fields(a: FnIntPtr) -> MutPointer[ImageFields, MutUntrackedOrigin]:
+    """The call's fields, by the word the entry's own copy of the addresses carries."""
+    return MutPointer[ImageFields, MutUntrackedOrigin](unsafe_from_address=a[_A_FIELDS])
 
 
 def _admit(x: FnArray, what: String, where: String) raises:
@@ -190,7 +198,7 @@ def _out(a: FnIntPtr, shape: List[Int], where: String) raises -> Int:
     if n > _MAX_ELEMENTS:
         raise Error("ValueError: " + where + ": the output would have " + String(n) + " elements; at most "
                     + String(_MAX_ELEMENTS) + " are supported")
-    return fn_result_alloc(a[_A_FIELDS], 0, shape)
+    return _own_fields(a)[].alloc(0, shape)
 
 
 def _scipy_order(order: Int, lo: Int, where: String) raises -> Int:
@@ -246,17 +254,22 @@ def _like_input(a: FnIntPtr, x: FnArray) raises:
     (core/fn_entry_kit.mojo `fn_result_widen_f64`); any other input keeps float32 (SciPy rounds an integer input back to
     its integer dtype; this library answers float32, stated in the docs). Once per call."""
     if x.dtype == FN_F64:
-        fn_result_widen_f64(a[_A_FIELDS], 0)
+        _own_fields(a)[].fields.widen(0)
 
 
-def _run(a: FnIntPtr, op: Int, var addresses: List[Int], ints: List[Int], floats: List[Float64]) raises:
-    _ = fn_table_call(a[_A_TABLE], op, addresses, ints, floats)
+def _run(a: FnIntPtr, op: Int, var addresses: List[Int], ints: List[Int], floats: List[Float64], lent: Int) raises:
+    """One operation of the column's table. `lent`: which of its input addresses are device memory (`ImageArg.bit`); the
+    answer, its last address, is where the fields say."""
+    var there = lent
+    if _own_fields(a)[].there():
+        there |= 1 << (len(addresses) - 1)
+    _ = fn_table_call(a[_A_TABLE], op | (there << IMG_LENT_SHIFT), addresses, ints, floats)
 
 
 # ---------------------------------------------------------------------------------------------------- skimage
 
 
-def _skimage_zoom(in_d: List[Int], out_d: List[Int], dtype: Int, x_address: Int, a: FnIntPtr, q: FnIntPtr,
+def _skimage_zoom(in_d: List[Int], out_d: List[Int], dtype: Int, x: ImageArg, a: FnIntPtr, q: FnIntPtr,
                   f: FnF64Ptr, mode_name: String, where: String) raises:
     """`_skimage_zoom` (:271-376): skimage resize after the output shape is known (resize and rescale)."""
     var rank = len(in_d)
@@ -351,7 +364,7 @@ def _skimage_zoom(in_d: List[Int], out_d: List[Int], dtype: Int, x_address: Int,
     for k in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
         floats.append(sigma[k] if aa else Float64(0))
     var y = _out(a, out_d, where)
-    _run(a, IMG_OP_ZOOM, [x_address, y], ints, floats)
+    _run(a, IMG_OP_ZOOM, [x.address, y], ints, floats, x.bit(0))
 
 
 def _output_shape(values: List[Float64], rank: Int, mut in_d: List[Int], mut k_out: Int,
@@ -389,14 +402,14 @@ def _resize(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var out_d = _output_shape(fn_numbers(a[_A_L1], q[_Q_N1]), len(in_d), in_d, spatial, where)
     var rank = len(out_d)
     var mode_name = fn_text(a[_A_MODE], q[_Q_MODE_LENGTH])
-    var xf = fn_as_f32(x)
+    var xf = image_arg32(x)
     # :424 / :438: resample, box or reducing_gap given (not None)
     var pil_set = q[_Q_RESAMPLE_FORM] != _FORM_NONE or q[_Q_BOX_FORM] != _FORM_NONE or fn_given(q, _Q_GAP_GIVEN)
     if convention == 0:
         if pil_set:
             raise Error("ValueError: " + where + ": resample, box and reducing_gap apply to convention='pil' only")
-        _skimage_zoom(in_d, out_d, x.dtype, xf.address, a, q, f, mode_name, where)
-        _ = len(xf.held)  # read through its address above
+        _skimage_zoom(in_d, out_d, x.dtype, xf, a, q, f, mode_name, where)
+        xf.keep()  # read through its address above
         return
     # the skimage-only options must keep their defaults under the other conventions (:429-436: any mode text but
     # 'reflect', a known spelling or not, is "set")
@@ -414,8 +427,8 @@ def _resize(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         img_dims_words(ints, in_d)
         img_dims_words(ints, out_d)
         var y = _out(a, out_d, where)
-        _run(a, IMG_OP_AREA, [xf.address, y], ints, List[Float64]())
-        _ = len(xf.held)
+        _run(a, IMG_OP_AREA, [xf.address, y], ints, List[Float64](), xf.bit(0))
+        xf.keep()
         return
     # Pillow (PIL/Image.py:2401: the reducing_gap check comes before the box)
     var has_gap = fn_given(q, _Q_GAP_GIVEN)
@@ -505,8 +518,8 @@ def _resize(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     for k in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
         floats.append(box1[k])
     var y = _out(a, out_d, where)
-    _run(a, IMG_OP_PIL_REDUCED if reduce else IMG_OP_PIL, [xf.address, y], ints, floats)
-    _ = len(xf.held)
+    _run(a, IMG_OP_PIL_REDUCED if reduce else IMG_OP_PIL, [xf.address, y], ints, floats, xf.bit(0))
+    xf.keep()
 
 
 def _pil_filter(q: FnIntPtr, where: String) raises -> Int:
@@ -560,9 +573,9 @@ def _rescale(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         var n = img_round_half_even(s * Float64(in_d[ax]))
         out_d.append(n if n > 1 else 1)
     var mode_name = fn_text(a[_A_MODE], q[_Q_MODE_LENGTH])
-    var xf = fn_as_f32(x)
-    _skimage_zoom(in_d, out_d, x.dtype, xf.address, a, q, f, mode_name, where)
-    _ = len(xf.held)
+    var xf = image_arg32(x)
+    _skimage_zoom(in_d, out_d, x.dtype, xf, a, q, f, mode_name, where)
+    xf.keep()
 
 
 # ---------------------------------------------------------------------------------------------------- scipy
@@ -584,10 +597,10 @@ def _zoom(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var out_d = img_zoom_out_dims(in_d, zooms, where)
     var ints = img_zoom_ints(in_d, out_d, order, mode, grid, prefilter)
     var floats = img_zoom_floats(cval)
-    var xf = fn_as_f32(x)
+    var xf = image_arg32(x)
     var y = _out(a, out_d, where)
-    _run(a, IMG_OP_ZOOM, [xf.address, y], ints, floats)
-    _ = len(xf.held)
+    _run(a, IMG_OP_ZOOM, [xf.address, y], ints, floats, xf.bit(0))
+    xf.keep()
     _like_input(a, x)
 
 
@@ -613,12 +626,12 @@ def _map_coordinates(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var cval = f[_F_CVAL]
     var prefilter = q[_Q_PREFILTER] != 0
     var ints = img_map_ints(x.dims, npts, order, mode, prefilter)
-    var xf = fn_as_f32(x)
-    var cf = fn_as_f32(c)
+    var xf = image_arg32(x)
+    var cf = image_arg32(c)
     var y = _out(a, out_shape, where)
-    _run(a, IMG_OP_MAP_COORDINATES, [xf.address, cf.address, y], ints, [cval])
-    _ = len(cf.held)
-    _ = len(xf.held)
+    _run(a, IMG_OP_MAP_COORDINATES, [xf.address, cf.address, y], ints, [cval], xf.bit(0) | cf.bit(1))
+    cf.keep()
+    xf.keep()
     _like_input(a, x)
 
 
@@ -640,10 +653,10 @@ def _spline_filter(a: FnIntPtr, q: FnIntPtr, one_axis: Bool) raises:
         mask = 1 << axis
     var mode = q[_Q_MODE]
     var ints = img_spline_ints(x.dims, order, mode, mask)
-    var xf = fn_as_f32(x)
+    var xf = image_arg32(x)
     var y = _out(a, x.dims, where)
-    _run(a, IMG_OP_SPLINE_FILTER, [xf.address, y], ints, List[Float64]())
-    _ = len(xf.held)
+    _run(a, IMG_OP_SPLINE_FILTER, [xf.address, y], ints, List[Float64](), xf.bit(0))
+    xf.keep()
     _like_input(a, x)
 
 
@@ -684,7 +697,7 @@ def _resample(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var forced = forced_given and f[_F_FORCE_Z] != Float64(0)
     var z = img_separate_z(forced_given, forced, cur, target, thr, spatial)
     var sep = z >= 0
-    var xf = fn_as_f32(x)
+    var xf = image_arg32(x)
     var y = _out(a, out_d, where)
     var same = True
     for k in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
@@ -717,8 +730,8 @@ def _resample(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
             ints.append(ord1[k])
         for k in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
             ints.append(ord2[k])
-        _run(a, IMG_OP_LABELS, [xf.address, y], ints, List[Float64]())
-        _ = len(xf.held)
+        _run(a, IMG_OP_LABELS, [xf.address, y], ints, List[Float64](), xf.bit(0))
+        xf.keep()
         return
     ints.append(rank)
     ints.append(IMG_MODE_NEAREST)  # skimage 'edge'
@@ -748,8 +761,8 @@ def _resample(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     floats.append(Float64(0))
     for _ in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words): anti_aliasing=False
         floats.append(Float64(0))
-    _run(a, IMG_OP_ZOOM, [xf.address, y], ints, floats)
-    _ = len(xf.held)
+    _run(a, IMG_OP_ZOOM, [xf.address, y], ints, floats, xf.bit(0))
+    xf.keep()
 
 
 def image_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -760,10 +773,12 @@ def image_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         if (na != IMAGE_FN_ADDRESSES or np != IMAGE_FN_INTS or nf != IMAGE_FN_FLOATS or not aa or not pp or not ff
                 or not result):
             raise Error("RuntimeError: image function entry: the request layout differs")
-        var fields = _fields()
+        var q = FnIntPtr(unsafe_from_address=pp)
+        # lane w912: an array lent on the device is answered there, unless the caller gave `output`
+        var fields = _fields((on_device(q[_Q_X_DTYPE]) or on_device(q[_Q_C_DTYPE]))
+                             and FnIntPtr(unsafe_from_address=aa)[_A_OUTPUT] == 0)
         var own = fn_own_addresses(aa, na, _A_FIELDS, Int(MutPointer(to=fields)))
         var a = FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr()))
-        var q = FnIntPtr(unsafe_from_address=pp)
         var f = FnF64Ptr(unsafe_from_address=ff)
         if operation == IMAGE_FN_RESIZE:
             _resize(a, q, f)
@@ -782,7 +797,7 @@ def image_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         else:
             raise Error("RuntimeError: unknown image function " + String(operation))
         if a[_A_OUTPUT] != 0:
-            ndi_land(fields.fields, "out", fn_array(a, q, _A_OUTPUT, _Q_OUTPUT, _Q_OUTPUT + 9),
+            ndi_land(fields.fields.fields, "out", fn_array(a, q, _A_OUTPUT, _Q_OUTPUT, _Q_OUTPUT + 9),
                      "RuntimeError: output shape not correct")
         _ = len(own)  # read through its address above
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
