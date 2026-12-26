@@ -76,7 +76,8 @@ Not named by CLAUDE.md, AGENTS.md, current tools or the current briefs, or super
 ## Finding the kernel on which Apple's Metal tools fail
 
 `python3 tools/ops/metal_isolate.py --unit <unit> --out-dir <directory outside the checkout>` compiles one library unit
-for Metal with the product's own command, for diagnosis only: it records every command Apple's `metal` runs, keeps the
-intermediate files and names the crash reports. `--list` prints the unit's parts; `--parts a,b` and `--without a,b`
-compile some of them; `--sdk-minimum` compiles the kernels for the installed SDK's macOS. One compile, through
+for Metal with the product's own command, for diagnosis only: it records every command Apple's `metal` runs, keeps each
+kernel's AIR file, names the failing kernel and writes `replay.sh`, its link alone. Exit code 3: no kernel was compiled,
+so the run proves nothing. `--list` prints the unit's parts; `--parts a,b` and `--without a,b` compile some of them;
+`--cells 0-69,72` compiles those kernels of `src/interpolate/run.mojo`; `--sdk-minimum` compiles the kernels for the installed SDK's macOS. One compile, through
 `tools/compile_slot.sh`; no library key holds the tool, and nothing it writes ships.
