@@ -1,12 +1,12 @@
-diff --git a/core/member_present.mojo b/core/member_present.mojo
---- a/core/member_present.mojo
-+++ b/core/member_present.mojo
-@@ -219,7 +219,7 @@
-         e2 = cols // steps
-         return
-     var vector = shape_form == SCHEMA_SHAPE_FORM_VECTOR or (shape_form == SCHEMA_SHAPE_FORM_BY_Y and cols == 1
--                                                            and not y_matrix) or (
-+                                                            ) or (  # SABOTAGE w938-target-column-lost (lane w938): one column of answers is a vector whatever the fit's y was
-         shape_form == SCHEMA_SHAPE_FORM_UNSET and cols == 1) or (
-         shape_form == SCHEMA_SHAPE_FORM_SERIES_BY_Y and rows == 1 and not y_matrix)  # (round 2: one series of a 1-D y)
-     if vector:
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -4114,7 +4114,7 @@
+             # (lane w938a: and an "[n,t]" output after a fit on a y of shape (n, 1), as the dst form presents it:
+             # LinearRegression.predict)
+             2 if (method.shape_form == SCHEMA_SHAPE_FORM_MATRIX
+-                  or (method.shape_form == SCHEMA_SHAPE_FORM_BY_Y and record.y_matrix)) else (1 if cols == 1 else 2)))
++                  ) else (1 if cols == 1 else 2)))  # SABOTAGE w938-target-column-lost (lane w938): one column of answers is a vector whatever the fit's y was
+     var first_at = len(kept)  # lane adapters-thin: output 0's field, cut below for a list-form fit
+     # a recurrent predict / predict_proba of one row a step (output='sequence'): (n, T) or (n, T, width), the presented
+     # form a dst caller gets (core/member_present.mojo `member_present_step_rank`); two compares for every other family
