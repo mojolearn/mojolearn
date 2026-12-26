@@ -76,7 +76,7 @@ from x_neighbors.graph_dev import pr_iterate_gpu
 from x_neighbors.items import FP, IP, absdiff_sum_item, xn_fold_blocks, _sub, _add, knn_sq_item, knn_impute_finish
 from x_neighbors.items import knn_impute_tie_mean_item, knn_impute_tie_mean_listed
 from x_neighbors.items import XN_TREE, xn_tree_slot
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 from core.scope_store_slot import scope_input_block
 from x_neighbors.xn_store import xn_scope_buffer
 from checks.numerics import identical_mul, identical_div, identical_sqrt
@@ -753,10 +753,13 @@ def op_cc_iterate(a: Int, lab: Int, info: Int, n: Int, scope_block: Int) raises:
                     d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n)
     var hc = ctx.enqueue_create_host_buffer[DType.int32](1)
     ctx.enqueue_copy(dst_ptr=hc.unsafe_ptr(), src_buf=relabel.cnt)
-    if n > 0:
+    var stays = lab < 0 and n > 0  # (lane w911a: the hand-off word of labels that stay on the device)
+    if n > 0 and not stays:
         ctx.enqueue_copy(dst_ptr=hb.unsafe_ptr(), src_buf=d_out)
     ctx.synchronize()
-    if n > 0:
+    if stays:
+        fold_x_store_into(ctx, lab, d_out.create_sub_buffer[DType.float32](0, n), n)
+    elif n > 0:
         unsafe_memcpy(dest=IP(unsafe_from_address=lab), src=hb.unsafe_ptr(), count=n)
     var ip = IP(unsafe_from_address=info)
     ip.unsafe_store(0, Int32(rounds))

@@ -38,8 +38,8 @@ method='recursion' (audit w707a), and 'auto' where scikit-learn picks it: the tr
 
 WHERE: every prediction and score is the estimator's and the metric's own, on their device. THE ARRAY WORK (lane w830) runs
 there too, one body with the host column (x_prep/inspection_device.mojo): X is uploaded once into a slot of the hand-off
-store (core/member_device_io.mojo); the shuffled row numbers come from the counter stream in a kernel; the copies of X
-with columns replaced are made slot to slot and handed to the estimator as they are, so X is never read back; a grid's
+store (core/member_device_io.mojo), or copied into it device to device when it was lent there (int 14, lane w911);
+the shuffled row numbers come from the counter stream in a kernel; the copies of X with columns replaced are made slot to slot and handed to the estimator as they are, so X is never read back; a grid's
 column is sorted there; the averages over the rows and method='recursion''s walk of the trees are kernels. A method
 that takes host words (no MEMBER_DEVICE_X_PREDICT: core/member_abi.mojo) is handed the same copies read back once a
 batch (lane w833): one bus crossing, no array work on the CPU. Every estimator of these functions reads the slots (lane
@@ -90,10 +90,13 @@ from ensemble.meta_more_run import linspace, isclose, mquantile, mquantile_betwe
 from ensemble.meta_more_run import stream_permutation, MORE_STREAM_ROWS, MORE_STREAM_REPEAT
 from randstreams.stream import rs_permutation_chain, rs_permutation_half
 # lane w830: the array work, on the device or its host twin
+from core.device_lent import lent_home
 from core.device_route import DeviceRoute
+from core.device_write import on_device
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_device_io import (
-    MemberHandoff, member_device_averages, member_device_x, member_handoff_free, member_handoff_input, member_handoff_new,
+    MemberHandoff, MemberLent, member_device_averages, member_device_x, member_handoff_free, member_handoff_input,
+    member_handoff_new,
     member_handoff_part, member_handoff_read_view, member_handoff_replaced, member_handoff_route, member_handoff_rows,
     member_handoff_shuffles, member_handoff_sorted,
 )
@@ -105,6 +108,10 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+
+#: the int of X's dtype word, in both operations' requests (lane w911: its device bit, core/device_write.mojo
+#: `on_device`, says X lies in device memory)
+comptime INSPECTION_X_DTYPE = 14
 
 #: the most float32 words one batch of blocks holds (64 MB): the blocks of a batch are one estimator call
 comptime _BATCH_WORDS = 1 << 24
@@ -234,7 +241,7 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
         elif entry[].record.score == SCHEMA_SCORE_R2 or entry[].record.score == SCHEMA_SCORE_R2_WEIGHTED:
             named = String("r2")
     var own = handle == 0 and named.byte_length() == 0
-    var copies = _Copies(entry[].plan.route, x, n, d)
+    var copies = _Copies(entry[].plan.route, x, n, d, on_device(q[INSPECTION_X_DTYPE]))
     var importances = List[Float64]()
     try:
         if own:
@@ -381,12 +388,14 @@ struct _Copies(Movable):
     var held_rows: List[Float32]
     var held_blocks: List[Float32]
     var held_table: List[Int32]
+    var held_x: List[Float32]
+    var lent: Bool       # `x` is a device address (the call was lent X there)
     var x: Int
     var n: Int
     var m: Int
     var d: Int
 
-    def __init__(out self, route: DeviceRoute, x: Int, n: Int, d: Int):
+    def __init__(out self, route: DeviceRoute, x: Int, n: Int, d: Int, lent: Bool):
         self.device = member_handoff_route(route)
         self.slots = False
         self.together = False
@@ -398,6 +407,8 @@ struct _Copies(Movable):
         self.held_rows = List[Float32]()
         self.held_blocks = List[Float32]()
         self.held_table = List[Int32]()
+        self.held_x = List[Float32]()
+        self.lent = lent
         self.x = x
         self.n = n
         self.m = n
@@ -412,8 +423,26 @@ struct _Copies(Movable):
         self.together = (mask & MEMBER_ROWS_TOGETHER) != 0
         self.slots = (self.device and member_device_x(mask, op)
                       and (query < 0 or (mask & MEMBER_DEVICE_X_QUERY) != 0))
-        if self.device:
+        if not self.device:
+            if self.lent:
+                # X lent on the device to an estimator that runs on the CPU: brought home once, as a tensor given to any
+                # host step is
+                self.held_x = lent_home(self.x, self.n * self.d)
+                self.x = Int(self.held_x.unsafe_ptr())
+            return
+        if not self.lent:
             self.whole = member_handoff_input(self.route, self.x, self.n, self.d)
+            return
+        # lane w911: the rows lent on the device, copied device to device into the slot (core/member_device_io.mojo
+        # MemberLent), which `release` frees as it frees an uploaded one
+        var taken = MemberLent(self.route, self.x, self.n, self.d)
+        swap(self.whole, taken.slot)
+        _ = taken^
+        if not self.slots:
+            # the estimator's method takes host words: X as given is asked about once (the baseline)
+            self.held_x = List[Float32](length=max(self.n * self.d, 1), fill=Float32(0))
+            self.x = Int(self.held_x.unsafe_ptr())
+            member_handoff_read_view(self.route, self.whole.view(), self.x)
 
     def release(mut self) raises:
         member_handoff_free(self.blocks)
@@ -741,7 +770,7 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if method_index < 0:
         raise Error("AttributeError: " + e.name + " has none of the following attributes: predict.")
     var query = e.methods[method_index].query
-    var copies = _Copies(entry[].plan.route, x, n, d)
+    var copies = _Copies(entry[].plan.route, x, n, d, on_device(q[INSPECTION_X_DTYPE]))
     try:
         copies.open(entry, op, query)
         return _dependence(copies, entry, features, categorical, p0, p1, resolution, kind, op, query, recursion, weights)

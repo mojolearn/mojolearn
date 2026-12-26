@@ -12,8 +12,8 @@
     },
     "arrays": {
       "csgraph": {"role": "adjacency", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a sparse matrix (its stored entries are the edges)."},
-      "dense": {"role": "adjacency", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "doc": "The N x N graph, dense."},
-      "table": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[r,c]", "pack": {"address": 1}, "doc": "The predecessors, N x N, a row a source: the node before each node on its path, negative for none."}
+      "dense": {"role": "adjacency", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F64"], "dtype_pack": {"int": 0}, "doc": "The N x N graph, dense."},
+      "table": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[r,c]", "pack": {"address": 1}, "device_read": ["I32"], "dtype_pack": {"int": 12}, "doc": "The predecessors, N x N, a row a source: the node before each node on its path, negative for none."}
     },
     "params": {
       "i_start": {"type": "number", "required": true, "default": null, "pack": {"int": 4}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse.csgraph: i_start must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node to start from."},
@@ -79,7 +79,7 @@
       "signature": ["graph", "mask", "*", "device"],
       "entry": {"operation": 40},
       "dims": {"n": {"int": 1}, "m": {"int": 2}, "r": {"int": 10}, "c": {"int": 11}},
-      "arrays": [{"like": "dense", "name": "graph"}, {"name": "mask", "role": "data", "dtypes": ["U8", "BOOL"], "shape": "[r,c]", "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.sparse.csgraph.csgraph_from_masked: mask must be a bool array", "doc": "True where there is no edge, N x N."}],
+      "arrays": [{"like": "dense", "name": "graph"}, {"name": "mask", "role": "data", "dtypes": ["U8", "BOOL"], "shape": "[r,c]", "pack": {"address": 1}, "device_read": ["U8"], "dtype_pack": {"int": 12}, "dtype_text": "TypeError: mojolearn.sparse.csgraph.csgraph_from_masked: mask must be a bool array", "doc": "True where there is no edge, N x N."}],
       "params": ["device"],
       "outputs": [{"name": "csgraph", "kind": "data", "entry": true, "sparse": true, "dtype": "F64", "shape": "[n,n]", "doc": "The graph, N x N (CSR)."}]
     },

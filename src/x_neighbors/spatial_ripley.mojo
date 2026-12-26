@@ -34,7 +34,7 @@ columns agree bit for bit by construction.
                  np.histogram's bins over the support (integer atomics); the statistic is the cumulative fraction
                  [0, cumsum(counts) / counts.sum()] (Squidpy's `_f_g_function`).
   K, L           Squidpy's estimator without a correction (`edge_correction=None`): the pairs i < j of the cluster
-                 at distance below each radius, K = (2 pairs / N) / (N / area) with N every cell, L = sqrt(K / pi).
+                 at distance at most each radius, K = (2 pairs / N) / (N / area) with N every cell, L = sqrt(K / pi).
                  With a correction (spatstat): one item per point folds its row of pair weights e_ij into the
                  radii bins (d_ij <= r), then K(r) = area / (n (n - 1)) sum_ij e_ij ('none': 1; 'isotropic':
                  the inverse of the fraction of the circle through j about i inside the rectangle; 'translation':

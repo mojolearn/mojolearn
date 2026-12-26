@@ -11,7 +11,7 @@ between the two radius operations, because the caller sizes the result with
 it. Device buffers are allocator-aligned, so the popcount word is chosen by
 the row's byte count alone (`fp_word_bytes(row_bytes, 0, 0)`)."""
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_store_into
 from x_neighbors.device_ops import xn_ctx, _grid, _tid, BLOCK
 from x_neighbors.fp_items import (
     FP, IP, BP, FP_SCAN_BLOCK, fp_chunks, fp_chunk_rows, fp_word_bytes, fp_row_bytes, fp_check_item,
@@ -28,6 +28,17 @@ def _bytes(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DTy
     elif count > 0:
         ctx.enqueue_copy(dst_buf=buf, src_ptr=BP(unsafe_from_address=addr))
     return buf^
+
+
+def _land_i(ctx: DeviceContext, words: DeviceBuffer[DType.int32], addr: Int, count: Int) raises:
+    """`count` int32 words of an operation to `addr`: the download, enqueued (the caller waits), or for a hand-off word
+    (core/fold_x_word.mojo: an answer that stays on the device, lane w911a) one copy into its slot."""
+    if count <= 0:
+        return
+    if addr < 0:
+        fold_x_store_into(ctx, addr, words.create_sub_buffer[DType.float32](0, count), count)
+    else:
+        ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=addr), src_buf=words.create_sub_buffer[DType.int32](0, count))
 
 
 def _blocks(count: Int) -> Int:
@@ -155,9 +166,9 @@ def op_fp_pairs(x: Int, y: Int, res: Int, n: Int, m: Int, width: Int, metric: In
         px, py, d_res.unsafe_ptr(), Int64(n), Int64(m), Int64(width), Int64(word), Int64(metric),
         Int64(dist), grid_dim=_grid(n * m), block_dim=_launch_dims(n * m),
     )
-    if n * m > 0:
-        ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=res), src_buf=d_res)
-    ctx.synchronize()
+    # (lane w911: a negative `res` names the slot of an answer that stays on the device; no value of it is a NaN, so there
+    # is nothing to publish) waits either way
+    fold_x_emit(ctx, d_res, res, n * m)
     _ = d_x^
     _ = d_y^
     _ = d_res^
@@ -197,10 +208,9 @@ def op_fp_knn(x: Int, y: Int, dist: Int, idx: Int, n: Int, m: Int, width: Int, m
             d_cd.unsafe_ptr(), d_ci.unsafe_ptr(), d_dist.unsafe_ptr(), d_idx.unsafe_ptr(), Int64(n), Int64(k),
             Int64(chunks), grid_dim=_grid(n), block_dim=_launch_dims(n),
         )
-    if n * k > 0:
-        ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=dist), src_buf=d_dist)
-        ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=idx), src_buf=d_idx)
-    ctx.synchronize()
+    # (either may be a hand-off word: lane w911a) the indices first, then the distances and the one wait
+    _land_i(ctx, d_idx, idx, n * k)
+    fold_x_emit(ctx, d_dist, dist, n * k)
     _ = d_x^
     _ = d_y^
     _ = d_cd^
@@ -245,9 +255,8 @@ def op_fp_radius_count(x: Int, y: Int, off: Int, indptr: Int, info: Int, n: Int,
                                               Int64(cells), Int64(nb), grid_dim=_grid(nb), block_dim=_launch_dims(nb))
     ctx.enqueue_function[fp_indptr_kernel](d_off.unsafe_ptr(), d_info.unsafe_ptr(), d_indptr.unsafe_ptr(), Int64(n),
                                            Int64(chunks), grid_dim=_grid(n + 1), block_dim=_launch_dims(n + 1))
-    if cells > 0:
-        ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=off), src_buf=d_off)
-    ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=indptr), src_buf=d_indptr)
+    _land_i(ctx, d_off, off, cells)
+    _land_i(ctx, d_indptr, indptr, n + 1)
     ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=info), src_buf=d_info)
     ctx.synchronize()
     _ = d_x^
@@ -277,7 +286,9 @@ def op_fp_radius_emit(x: Int, y: Int, off: Int, out_idx: Int, out_dist: Int, n: 
     var px: BP = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var py: BP = px if same else d_y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var d_off = ctx.enqueue_create_buffer[DType.int32](max(cells, 1))
-    if cells > 0:
+    if cells > 0 and off < 0:  # (the count's own words, left on the device: lane w911a)
+        fold_x_fill(ctx, d_off.create_sub_buffer[DType.float32](0, cells), off, cells)
+    elif cells > 0:
         ctx.enqueue_copy(dst_buf=d_off, src_ptr=IP(unsafe_from_address=off))
     var d_idx = ctx.enqueue_create_buffer[DType.int32](max(nnz, 1))
     var d_dist = ctx.enqueue_create_buffer[DType.float32](max(nnz, 1))
@@ -286,10 +297,8 @@ def op_fp_radius_emit(x: Int, y: Int, off: Int, out_idx: Int, out_dist: Int, n: 
         Int64(width), Int64(word), Int64(metric), Int64(chunks), Int64(rows), Int64(exclude_self), radius,
         grid_dim=_grid(cells), block_dim=_launch_dims(cells),
     )
-    if nnz > 0:
-        ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=out_idx), src_buf=d_idx)
-        ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=out_dist), src_buf=d_dist)
-    ctx.synchronize()
+    _land_i(ctx, d_idx, out_idx, nnz)
+    fold_x_emit(ctx, d_dist, out_dist, nnz)  # waits
     _ = d_x^
     _ = d_y^
     _ = d_off^

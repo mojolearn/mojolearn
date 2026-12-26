@@ -11,8 +11,11 @@ from core.device_lent import (
     LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, LENT_POSITIVE, LentSlots, lent_slot_marks,
 )
 from core.device_write import on_device
-from core.fold_x_word import fold_x_slot
+from core.fold_x_device import FOLD_X_STORE
+from core.fold_x_word import fold_x_slot, fold_x_word
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.reg_check_weights import reg_check_weights
+from core.session_context import sequence_ctx
 
 
 struct MetricLent(Movable):
@@ -32,6 +35,16 @@ struct MetricLent(Movable):
         var word = self.slots.word(address, words, True)
         self.kept.add(word, fold_x_slot(word), List[Int32]())
         return word
+
+    def codes(mut self, n: Int) raises -> Int:
+        """The hand-off word of a slot of `n` int32 words of the call's own (a lent label side's codes, written whole by the
+        device encoder before any run reads them), freed with the lent sides' slots."""
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+        else:
+            var id = FOLD_X_STORE.get_or_create_ptr()[].create(sequence_ctx(), n)
+            self.slots.ids.append(id)  # (`lent_back` drops the slot's buffer: this one owns its words, which go with it)
+            return fold_x_word(id)
 
 
 def metric_check_weights(address: Int, n: Int, caller: String) raises:

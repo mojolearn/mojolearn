@@ -29,8 +29,9 @@ from core.result_keys import answer_text_key  # lane w7-core: classification_rep
 from core.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricRoute, MetricKeptInputs, metric_slots_run
 from core.entry_table import EntryRef
-from metrics.metrics_fn_kept import fn_kept_open, fn_kept_codes, fn_kept_raw, fn_kept_input  # THE KEPT INPUTS
-from metrics.metrics_reg_run import reg_check_weights
+from metrics.metrics_fn_kept import fn_kept_open, fn_kept_lab, fn_kept_raw, fn_kept_input, fn_kept_buffer  # THE KEPT INPUTS
+from metrics.metric_lent import metric_check_weights
+from metrics.metrics_fn_lent import fn_i32_of, fn_lab_number_of, fn_lab_of  # lane w911: the sides lent on the device
 from metrics.mcls_classify_run import (
     cls_request_run, CLS_PRFS, CLS_JACCARD, CLS_BALANCED, CLS_MCC, CLS_MLCM, CLS_COUNT, CLS_KAPPA, CLS_CLR,
     CLS_REPORT, CLS_HEAD_WORDS, mc_sums_stages, mc_count_tail, mc_confusion_weighted_stages,
@@ -39,11 +40,10 @@ from metrics.metrics_cluster_table import cluster_confusion_run, cluster_prf_run
 from metrics.slot_ops import MS_ACCURACY, MS_ACCURACY_W, MS_CONFUSION, MS_PRFS
 from metrics.metrics_entry_table import metrics_accuracy_run
 from metrics.metrics_fn_labels import (
-    FnClasses, FnLab, FnPair, fn_lab, fn_pair, fn_pair_of, fn_selected, fn_order, fn_index_in, fn_mapped, fn_compose,
+    FnClasses, FnLab, FnPair, fn_pair_of, fn_selected, fn_order, fn_index_in, fn_mapped, fn_compose,
     fn_pair_codes, fn_pos_label, fn_list_text, fn_given_labels, fn_text_values, fn_refuse_multilabel, fn_label_cols,
-    fn_refuse_rank2, fn_i32_labels, FN_INT32_MAX, FN_FLOAT_LABELS,
+    fn_refuse_rank2, FN_INT32_MAX, FN_FLOAT_LABELS,
 )
-from metrics.metrics_fn_labels import fn_lab_number  # lane fix-round2: accuracy_score's float labels
 from metrics.metrics_fn_labels import fn_refuse_target_types  # lane owed-core: scikit-learn's continuous words
 from metrics.metrics_fn_request import (
     FnWords, FnFloats, fn_route, fn_companion, fn_scalar, fn_zero_division, fn_zd_warns,
@@ -127,10 +127,11 @@ def _kept_pair(a: FnWords, q: FnWords, route: MetricRoute, pair: FnPair, var t_t
     over its own classes kept under the caller's label buffer (int32 or int64 labels; a TEXT side is not kept, its
     codes go up as before) and the weights in the scope's x_prep cache, entered in `kept` with each side's class ->
     program code table (`t_table` / `p_table`), which the program or the table entry applies first. Nothing is
-    entered when neither side is kept (the caller then maps on the host, as outside a scope). Once per call."""
-    var st = fn_kept_codes(route, a[FA_TRUE], q[FI_TRUE_DTYPE], pair.true.codes, pair.true.n)
-    var sp = fn_kept_codes(route, a[FA_PRED], q[FI_PRED_DTYPE], pair.pred.codes, pair.pred.n)
-    if st < 0 and sp < 0:
+    entered when neither side is kept (the caller then maps on the host, as outside a scope). A side or weights lent on
+    the device (lane w911, `FnPair.lent`) are read from their own slots, in a scope or not. Once per call."""
+    var st = fn_kept_lab(route, a[FA_TRUE], q[FI_TRUE_DTYPE], pair.true)
+    var sp = fn_kept_lab(route, a[FA_PRED], q[FI_PRED_DTYPE], pair.pred)
+    if st < 0 and sp < 0 and pair.w >= 0:
         return
     kept.add(Int(pair.true.codes.unsafe_ptr()), st, t_table^)
     kept.add(Int(pair.pred.codes.unsafe_ptr()), sp, p_table^)
@@ -151,7 +152,7 @@ def _run_pair(a: FnWords, q: FnWords, program: Int, pair: FnPair, var t_table: L
     var route = fn_route(a, q)
     var n = q[FI_N]
     var kept = MetricKeptInputs()
-    if fn_kept_open(route):
+    if pair.lent() or fn_kept_open(route):
         _kept_pair(a, q, route, pair, t_table.copy(), p_table.copy(), kept)
     if not kept.active():
         var t = fn_mapped(pair.true.codes, t_table)
@@ -170,7 +171,7 @@ def _side(a: FnWords, q: FnWords, true: Bool) raises -> FnLab:
     var name = String("y_true") if true else String("y_pred")
     var dtype = q[FI_TRUE_DTYPE] if true else q[FI_PRED_DTYPE]
     fn_refuse_rank2(q[FI_TRUE_RANK] if true else q[FI_PRED_RANK], dtype, name)
-    return fn_lab(a[FA_TRUE] if true else a[FA_PRED], dtype, q[FI_N] if true else q[FI_PRED_ROWS], name)
+    return fn_lab_of(a, q, FA_TRUE if true else FA_PRED, q[FI_N] if true else q[FI_PRED_ROWS], name)
 
 
 def _pair(a: FnWords, q: FnWords, caller: String) raises -> FnPair:
@@ -876,32 +877,32 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
         return _accuracy_text_fraction(a, q)  # two compares per call, nothing per row (audit r8-jrlo)
     var held_t = List[Int32]()
     var held_p = List[Int32]()
-    var ta = fn_i32_labels(a[FA_TRUE], q[FI_TRUE_DTYPE], n, fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]),
-                           "y_true", held_t)
-    var pa = fn_i32_labels(a[FA_PRED], q[FI_PRED_DTYPE], q[FI_PRED_ROWS],
-                           fn_label_cols(q[FI_PRED_COLS], q[FI_PRED_DTYPE]), "y_pred", held_p)
+    var kept = MetricKeptInputs()
+    var ta = fn_i32_of(a, q, FA_TRUE, n, fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", held_t, kept)
+    var pa = fn_i32_of(a, q, FA_PRED, q[FI_PRED_ROWS], fn_label_cols(q[FI_PRED_COLS], q[FI_PRED_DTYPE]), "y_pred",
+                       held_p, kept)
     if q[FI_PRED_ROWS] != n:
         # `mc_pair_check(yt, yp, "y_true", "y_pred")` (bindings/mcls_common_unpack.mojo:747-753)
         raise Error("ValueError: mojolearn metrics: y_true has " + String(n) + " entries and y_pred has " + String(q[FI_PRED_ROWS])
                     + "; they must be the same length")
     var weighted = a[FA_WEIGHTS] != 0
     if weighted:
-        reg_check_weights(a[FA_WEIGHTS], n, "accuracy_score")
+        metric_check_weights(a[FA_WEIGHTS], n, "accuracy_score")
     # THE KEPT INPUTS (2026-12-17, metrics/metrics_fn_kept.mojo): inside the caller-held resident scope on a GPU image,
     # each side's int32 words (the caller's int32 buffer, or int64 labels' narrowed copy kept under the caller's
     # buffer) and the weights stay in the scope, read by the device-input form of MR_ACCURACY /
     # MR_ACCURACY_WEIGHTED (the cluster table's CLUSTER_OP_SLOTS, MS_ACCURACY / MS_ACCURACY_W: the same kernels on
-    # the same words); else the table's host-input form, as before
+    # the same words); else the table's host-input form, as before. A side or weights lent on the device (lane w911) are
+    # read by the same form, from their own slots
     var route = fn_route(a, q)
-    var kept = MetricKeptInputs()
-    if fn_kept_open(route):
-        var st = fn_kept_raw(route, a[FA_TRUE], td, ta, n)
-        var sp = fn_kept_raw(route, a[FA_PRED], pd, pa, n)
-        if st >= 0 or sp >= 0:
-            kept.add(ta, st, List[Int32]())
-            kept.add(pa, sp, List[Int32]())
-            if weighted:
-                kept.add(a[FA_WEIGHTS], fn_kept_input(route, a[FA_WEIGHTS], n), List[Int32]())
+    var keeping = fn_kept_open(route)
+    if keeping:
+        if ta > 0:
+            kept.add(ta, fn_kept_raw(route, a[FA_TRUE], td, ta, n), List[Int32]())
+        if pa > 0:
+            kept.add(pa, fn_kept_raw(route, a[FA_PRED], pd, pa, n), List[Int32]())
+    if weighted:
+        fn_kept_buffer(route, keeping and kept.active(), a[FA_WEIGHTS], n, kept)
     var value: Float64
     if kept.active():
         var values = List[Float64]()
@@ -944,17 +945,40 @@ def _accuracy_text_fraction(a: FnWords, q: FnWords) raises -> Int:
         raise Error("ValueError: mojolearn metrics: y_true has " + String(n) + " entries and y_pred has "
                     + String(q[FI_PRED_ROWS]) + "; they must be the same length")
     var pair = _pair(a, q, "accuracy_score")
+    var res = FnOut()
+    res.f64("score", _accuracy_of_codes(a, q, pair))
+    return res.mint()
+
+
+def _accuracy_of_codes(a: FnWords, q: FnWords, pair: FnPair) raises -> Float64:
+    """The fraction of rows (of the weights) whose labels are equal, over the pair's union codes: the R^2 table's
+    MR_ACCURACY / MR_ACCURACY_WEIGHTED, or for a side or weights lent on the device (lane w911) its device-input form (the
+    same kernels), each side's codes mapped into the union on the device. Once per call."""
+    var n = pair.true.n
+    var weighted = pair.w != 0
+    if pair.lent():
+        var kept = MetricKeptInputs()
+        _kept_pair(a, q, fn_route(a, q), pair, pair.t_union.copy(), pair.p_union.copy(), kept)
+        var addrs: List[Int] = [Int(pair.true.codes.unsafe_ptr()), Int(pair.pred.codes.unsafe_ptr())]
+        if weighted:
+            addrs.append(pair.w)
+        var ints: List[Int] = [n]
+        var values = List[Float64]()
+        _ = cluster_slots_run(fn_companion(a, FA_CLUSTER, "cluster label-pair table"),
+                              MS_ACCURACY_W if weighted else MS_ACCURACY, kept, addrs, ints, List[Float64](),
+                              List[Int](), values)
+        _ = len(kept.slots)
+        _ = len(pair.true.codes)  # read through their addresses above (a host side's)
+        _ = len(pair.pred.codes)
+        return values[0]
     var t = List[Int32]()
     var p = List[Int32]()
     _present_codes(pair, t, p)
-    var weighted = a[FA_WEIGHTS] != 0
     var entry = fn_companion(a, FA_R2, "regression default table")
-    var value = metrics_accuracy_run(entry, weighted, Int(t.unsafe_ptr()), Int(p.unsafe_ptr()), a[FA_WEIGHTS], n)
+    var value = metrics_accuracy_run(entry, weighted, Int(t.unsafe_ptr()), Int(p.unsafe_ptr()), pair.w, n)
     _ = len(t)  # read through its address above
     _ = len(p)
-    var res = FnOut()
-    res.f64("score", value)
-    return res.mint()
+    return value
 
 
 def _accuracy_count(a: FnWords, q: FnWords, pair: FnPair, int_count: Bool, mut res: FnOut) raises:
@@ -969,7 +993,7 @@ def _accuracy_count(a: FnWords, q: FnWords, pair: FnPair, int_count: Bool, mut r
     var weighted = pair.w != 0
     var route = fn_route(a, q)
     var kept = MetricKeptInputs()
-    if int_count and fn_kept_open(route):
+    if pair.lent() or (int_count and fn_kept_open(route)):
         _kept_pair(a, q, route, pair, pair.t_union.copy(), pair.p_union.copy(), kept)
     var t = List[Int32]()
     var p = List[Int32]()
@@ -1020,9 +1044,9 @@ def _accuracy_float(a: FnWords, q: FnWords) raises -> Int:
         fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
         var t_continuous = False
         var p_continuous = False
-        var true = fn_lab_number(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true", t_continuous)
+        var true = fn_lab_number_of(a, q, FA_TRUE, n, "y_true", t_continuous)
         fn_refuse_rank2(q[FI_PRED_RANK], q[FI_PRED_DTYPE], "y_pred")
-        var pred = fn_lab_number(a[FA_PRED], q[FI_PRED_DTYPE], q[FI_PRED_ROWS], "y_pred", p_continuous)
+        var pred = fn_lab_number_of(a, q, FA_PRED, q[FI_PRED_ROWS], "y_pred", p_continuous)
         # lane owed-core: a non-integral float side in scikit-learn's `_check_targets` words, after the lengths
         # (`fn_pair_of` refuses different lengths in its words first)
         if true.n == pred.n:
@@ -1039,28 +1063,20 @@ def _accuracy_float(a: FnWords, q: FnWords) raises -> Int:
         raise Error("ValueError: mojolearn metrics: y_true is empty")
     var t_continuous = False
     var p_continuous = False
-    var true = fn_lab_number(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true", t_continuous)
+    var true = fn_lab_number_of(a, q, FA_TRUE, n, "y_true", t_continuous)
     var m = q[FI_PRED_ROWS]
     var pc = fn_label_cols(q[FI_PRED_COLS], q[FI_PRED_DTYPE])
     if pc > 1:
         raise Error("ValueError: mojolearn metrics: y_pred must be 1-D, got shape (" + String(m) + ", " + String(pc) + ")")
     if m == 0:
         raise Error("ValueError: mojolearn metrics: y_pred is empty")
-    var pred = fn_lab_number(a[FA_PRED], q[FI_PRED_DTYPE], m, "y_pred", p_continuous)
+    var pred = fn_lab_number_of(a, q, FA_PRED, m, "y_pred", p_continuous)
     if m != n:
         raise Error("ValueError: mojolearn metrics: y_true has " + String(n) + " entries and y_pred has " + String(m)
                     + "; they must be the same length")
     fn_refuse_target_types(true, t_continuous, pred, p_continuous)  # lane owed-core: scikit-learn's words
     var pair = fn_pair_of(true^, pred^, a[FA_WEIGHTS], "accuracy_score")
-    var t = List[Int32]()
-    var p = List[Int32]()
-    _present_codes(pair, t, p)
-    var weighted = a[FA_WEIGHTS] != 0
-    var entry = fn_companion(a, FA_R2, "regression default table")
-    var value = metrics_accuracy_run(entry, weighted, Int(t.unsafe_ptr()), Int(p.unsafe_ptr()), a[FA_WEIGHTS], n)
-    _ = len(t)  # read through its address above
-    _ = len(p)
-    res.f64("score", value)
+    res.f64("score", _accuracy_of_codes(a, q, pair))
     return res.mint()
 
 
@@ -1096,7 +1112,7 @@ def _confusion(a: FnWords, q: FnWords) raises -> Int:
     # weighted program; the unweighted table entry's device-input form, CLUSTER_OP_SLOTS); else the host map, as before
     var route = fn_route(a, q)
     var kept = MetricKeptInputs()
-    if fn_kept_open(route):
+    if pair.lent() or fn_kept_open(route):
         _kept_pair(a, q, route, pair, fn_compose(pair.t_union, rank), fn_compose(pair.p_union, rank), kept)
     if weighted:
         # `_confusion_weighted_run`: mode 1 'all', 2 'true', 3 'pred', 4 none
@@ -1242,7 +1258,7 @@ def _prf(a: FnWords, q: FnWords, f: FnFloats, metric: Int) raises -> Int:
     # CLUSTER_OP_PRF (CLUSTER_OP_SLOTS, MS_PRFS: the same kernel on the same codes); else the host map, as before
     var route = fn_route(a, q)
     var kept = MetricKeptInputs()
-    if fn_kept_open(route):
+    if pair.lent() or fn_kept_open(route):
         _kept_pair(a, q, route, pair, fn_compose(pair.t_union, rank), fn_compose(pair.p_union, rank), kept)
     if kept.active():
         var values = List[Float64]()

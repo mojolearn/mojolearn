@@ -15,7 +15,10 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from x_prep.store_slot import x_prep_ctx
+from core.device_lent import device_view, publish_words
+from core.fold_x_word import FOLD_X_NONE, fold_x_slot
+from core.member_dtypes import MEMBER_F32
+from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 from x_prep.common import key, canon
 from gbdt.gpu_util.kernel.segmented_sort import launch_segmented_radix_sort
 from gbdt.gpu_util.kernel.reorder_one_bit import REORDER_BLOCK
@@ -57,6 +60,27 @@ def _f(address: Int) -> ScF:
 @always_inline
 def _i(address: Int) -> ScI:
     return ScI(unsafe_from_address=address)
+
+
+def _x_in(ctx: DeviceContext, word: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    """`count` float32 words of a request's records: the resident slot a negative address word names, read where it lies
+    (lane w911: an array lent on the device, core/device_lent.mojo `LentSlots`), else the one upload."""
+    var slot = fold_x_slot(word)
+    if slot != FOLD_X_NONE and count > 0:
+        return device_view[DType.float32](ctx, Int(X_PREP_STORE.get_or_create_ptr()[].ptr(slot, count)), count)
+    var words = ctx.enqueue_create_buffer[DType.float32](max(count, 1))
+    if count > 0:
+        ctx.enqueue_copy(dst_buf=words, src_ptr=_f(word))
+    return words^
+
+
+def _answer_in[D: DType](ctx: DeviceContext, word: Int, count: Int) raises -> DeviceBuffer[D]:
+    """The buffer an operation writes `count` 4-byte words of an answer to: the resident slot a negative address word
+    names (the entry's own device answer), else a buffer of the call's, copied home by the caller."""
+    var slot = fold_x_slot(word)
+    if slot != FOLD_X_NONE and count > 0:
+        return device_view[D](ctx, Int(X_PREP_STORE.get_or_create_ptr()[].ptr(slot, count)), count)
+    return ctx.enqueue_create_buffer[D](max(count, 1))
 
 
 # ---------------------------------------------------------------- kernels (one thread per unit of a body)
@@ -422,9 +446,7 @@ def sc_bin_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     var qf_words: List[Float32] = [Float32(f[0]), Float32(f[1]), Float32(f[2])]  # the SCQF_WORDS
     var ctx = x_prep_ctx()
     var cvw = d * n if has_cat != 0 else 1
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
-    if n * d > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=_f(a[0]))
+    var dx = _x_in(ctx, a[0], n * d)
     var dy = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
     if n > 0:
         ctx.enqueue_copy(dst_buf=dy, src_ptr=_i(a[1]))
@@ -498,9 +520,7 @@ def sc_bin_apply_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[In
     var metric = p[5]
     var ctx = x_prep_ctx()
     var cvw = max(d * cstride, 1)
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(rows * d, 1))
-    if rows * d > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=_f(a[0]))
+    var dx = _x_in(ctx, a[0], rows * d)
     var dk = ctx.enqueue_create_buffer[DType.int32](max(d, 1))
     ctx.enqueue_copy(dst_buf=dk, src_ptr=_i(a[1]))
     var dsp = ctx.enqueue_create_buffer[DType.float32](max(s, 1))
@@ -520,8 +540,8 @@ def sc_bin_apply_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[In
     var dpts = ctx.enqueue_create_buffer[DType.float32](max(d * sc_rows(bmax), 1) if score else 1)
     if score:
         ctx.enqueue_copy(dst_buf=dpts, src_ptr=_f(a[7]))
-    var dof = ctx.enqueue_create_buffer[DType.float32](max(nout, 1))
-    var doi = ctx.enqueue_create_buffer[DType.int32](max(nout, 1) if metric == SC_METRIC_INDICES else 1)
+    var dof = _answer_in[DType.float32](ctx, a[8], nout)
+    var doi = _answer_in[DType.int32](ctx, a[9], nout if metric == SC_METRIC_INDICES else 1)
     if score:
         ctx.enqueue_function[sc_score_kernel](
             dx.unsafe_ptr(), dk.unsafe_ptr(), dsp.unsafe_ptr(), dbi.unsafe_ptr(), dbf.unsafe_ptr(), dcv.unsafe_ptr(),
@@ -537,7 +557,10 @@ def sc_bin_apply_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[In
         )
     if nout > 0:
         if metric == SC_METRIC_INDICES:
-            ctx.enqueue_copy(dst_ptr=_i(a[9]), src_buf=doi)
+            if a[9] > 0:
+                ctx.enqueue_copy(dst_ptr=_i(a[9]), src_buf=doi)
+        elif a[8] < 0:
+            publish_words(ctx, Int(dof.unsafe_ptr()), nout, MEMBER_F32)  # (the entry's device answer stays there)
         else:
             ctx.enqueue_copy(dst_ptr=_f(a[8]), src_buf=dof)
     ctx.synchronize()
@@ -597,12 +620,8 @@ def sc_psi_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
     var method = p[4]
     var ngiven = p[5]
     var ctx = x_prep_ctx()
-    var de = ctx.enqueue_create_buffer[DType.float32](max(ne * d, 1))
-    if ne * d > 0:
-        ctx.enqueue_copy(dst_buf=de, src_ptr=_f(a[0]))
-    var da = ctx.enqueue_create_buffer[DType.float32](max(na * d, 1))
-    if na * d > 0:
-        ctx.enqueue_copy(dst_buf=da, src_ptr=_f(a[1]))
+    var de = _x_in(ctx, a[0], ne * d)
+    var da = _x_in(ctx, a[1], na * d)
     var dg = ctx.enqueue_create_buffer[DType.float32](max(ngiven, 1))
     if ngiven > 0:
         ctx.enqueue_copy(dst_buf=dg, src_ptr=_f(a[2]))
@@ -659,9 +678,7 @@ def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutU
     var labelled = p[5] != 0
     var total = n1 + n2
     var ctx = x_prep_ctx()
-    var d1 = ctx.enqueue_create_buffer[DType.float32](max(n1 * d, 1))
-    if n1 * d > 0:
-        ctx.enqueue_copy(dst_buf=d1, src_ptr=_f(a[0]))
+    var d1 = _x_in(ctx, a[0], n1 * d)
     var d2 = ctx.enqueue_create_buffer[DType.float32](max(n2 * d, 1))
     var dlab = ctx.enqueue_create_buffer[DType.int32](max(n1, 1) if labelled else 1)
     if labelled:
@@ -713,9 +730,7 @@ def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     var nent = ne + (ne if robust else 0) + 2
     var units = nent * nch
     var ctx = x_prep_ctx()
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * pf, 1))
-    if n * pf > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=_f(a[0]))
+    var dx = _x_in(ctx, a[0], n * pf)
     var dy = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
     if n > 0:
         ctx.enqueue_copy(dst_buf=dy, src_ptr=_i(a[1]))

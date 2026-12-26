@@ -1,0 +1,68 @@
+{
+ "source": "lane w911 (2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2): what the verify tests of core/schema/verify_lanes.d/composition_w911.json cannot state: that each node of a Session is the SINGLE CALL's, bit for bit (a plain function call given the plain answer before it), where each call ran, and that a refusal of an array lent on the device is the host pass's.",
+ "cases": [
+  {"name": "w911_matrix_chain_is_the_single_calls",
+   "fixture": "Counts x = ((1, 4, 2), (3, 1, 7), (5, 5, 1)): minmax_similarity of the rows, fingerprint_distances (metric minmax) of that matrix and covariance.empirical_covariance of it, as function nodes, and the same three as plain function calls, each given the plain answer before it. A GPU library's nodes read the rows as slots of the hand-off store and answer on the device.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 3], "data": [1.0, 4.0, 2.0, 3.0, 1.0, 7.0, 5.0, 5.0, 1.0]}]},
+     {"method": "function", "as": "$s", "values": [{"key": "function", "kind": "str", "text": "minmax_similarity"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$d", "values": [{"key": "function", "kind": "str", "text": "fingerprint_distances"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"metric\": \"minmax\"}"}, {"key": "inputs", "from": "$s.outputs", "kind": "tensors"}]},
+     {"method": "function", "as": "$c", "values": [{"key": "function", "kind": "str", "text": "covariance.empirical_covariance"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$s.outputs", "kind": "tensors"}]},
+     {"function": "minmax_similarity", "as": "$one", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 3], "data": [1.0, 4.0, 2.0, 3.0, 1.0, 7.0, 5.0, 5.0, 1.0]}]},
+     {"function": "fingerprint_distances", "as": "$two", "values": [{"key": "metric", "kind": "str", "text": "minmax"}], "arrays": [{"key": "X", "ref": "$one.similarity"}]},
+     {"function": "covariance.empirical_covariance", "as": "$three", "arrays": [{"key": "X", "ref": "$one.similarity"}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$s.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$one.similarity"}, {"of": "array", "dtype": "F32", "shape": [3, 3]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$d.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$two.distances"}, {"of": "array", "dtype": "F32", "shape": [3, 3]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$c.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$three.covariance"}, {"of": "array", "shape": [3, 3]}]},
+     {"method": "function_report",
+      "expect": [{"of": "report", "contains": "\"ran\": \"cpu\"", "column": "cpu"}, {"of": "report", "contains": "\"ran\": \"gpu\"", "column": "gpu"}]}
+   ]},
+  {"name": "w911_silhouette_is_the_single_call",
+   "fixture": "Five points of the plane in two clusters whose numbers, 7 and 3, are given out of order: metrics.silhouette_samples as a function node (the labels coded on a GPU library's device, the coefficients left there) and as a plain function call.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [5, 2], "data": [0.1, 0.2, 5.5, 4.9, 0.4, -0.3, 6.1, 5.2, 5.8, 4.4]}]},
+     {"method": "ids", "as": "$l", "arrays": [{"key": "x", "dtype": "I32", "shape": [5], "data": [7, 3, 7, 3, 3]}]},
+     {"method": "function", "as": "$s", "values": [{"key": "function", "kind": "str", "text": "metrics.silhouette_samples"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"labels\": {\"@input\": 1}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}, {"key": "inputs", "from": "$l.result", "kind": "tensors"}]},
+     {"function": "metrics.silhouette_samples", "as": "$one", "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 2], "data": [0.1, 0.2, 5.5, 4.9, 0.4, -0.3, 6.1, 5.2, 5.8, 4.4]}, {"key": "labels", "dtype": "I32", "shape": [5], "data": [7, 3, 7, 3, 3]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$s.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$one.samples"}, {"of": "array", "dtype": "F32", "shape": [5]}]}
+   ]},
+  {"name": "w911_lent_points_are_refused_like_host_ones",
+   "fixture": "co_occurrence refuses points that are not finite. The session makes one (the logarithm of 0 is minus infinity), so on a GPU library the points lie on the device and their rule is a launch there; the words are the host pass's.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 0.0, 0.0]}]},
+     {"method": "log", "as": "$p", "values": [{"key": "x", "from": "$x.result", "kind": "int"}]},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "co_occurrence"}, {"key": "arguments", "kind": "str", "text": "{\"coords\": {\"@input\": 0}, \"clusters\": {\"@array\": [0, 1]}}"}, {"key": "inputs", "from": "$p.result", "kind": "tensors"}],
+      "refusal": {"contains": "Input coords contains NaN or infinity (co_occurrence)."}}
+   ]},
+  {"name": "w911_lent_durations_are_refused_like_host_ones",
+   "fixture": "concordance_index refuses a time that is not finite, in the entry since lane w911: on a GPU library the float64 times lie on the device, the cumulative sums of a logarithm of 0, and the refusal's scan is a launch there; the words are the host pass's.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [1.0, 0.0, 2.0]}]},
+     {"method": "log", "as": "$p", "values": [{"key": "x", "from": "$x.result", "kind": "int"}]},
+     {"method": "function", "as": "$t", "values": [{"key": "function", "kind": "str", "text": "cumsum"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"axis\": 0, \"dtype\": \"float64\"}"}, {"key": "inputs", "from": "$p.result", "kind": "tensors"}]},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "concordance_index"}, {"key": "arguments", "kind": "str", "text": "{\"event_times\": {\"@input\": 0}, \"predicted_scores\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$t.outputs", "kind": "tensors"}],
+      "refusal": {"contains": "ValueError: concordance_index: event_times must be finite (NaN or infinity found)"}}
+   ]},
+  {"name": "w911_split_descriptor_says_its_digests_ran_on_the_cpu",
+   "fixture": "model_selection.split_descriptor(X, y, estimator=Ridge(), cv=2) of four rows. The digests of X, y and the folds are SHA-256 chains the CPU computes in every library: a GPU library's answer says so in a notice (core/host_ran.mojo), from which a session's record says cpu; a CPU library's holds none. The two folds of two rows are KFold's.",
+   "calls": [
+     {"make": {"estimator": "Ridge"}, "as": "$r"},
+     {"function": "model_selection.split_descriptor", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}],
+      "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 1.0, 0.0, 1.0]}],
+      "expect": [{"of": "n_folds", "values": [2]}, {"of": "n_rows", "values": [4]},
+                 {"of": "notices", "contains": "ran on the CPU for this GPU request", "column": "gpu"}]}
+   ]}
+ ]
+}

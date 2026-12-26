@@ -8,11 +8,11 @@
       "signature": ["X", "durations", "event_observed", "*", "alphas", "n_alphas", "alpha_min_ratio", "l1_ratio", "penalty_factor", "normalize", "tol", "max_iter", "weights", "strata", "entry", "ties"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.survival.coxpath.v1", "operation": 0, "host": "survival/cox_path_entry.mojo survival_path_host_v1", "device": "survival/cox_path_entry_device.mojo survival_path_device_v1", "layout": "descriptor", "addresses": 15, "ints": 7, "floats": 3},
+      "entry": {"table": "mojolearn.survival.coxpath.v1", "operation": 0, "host": "survival/cox_path_entry.mojo survival_path_host_v1", "device": "survival/cox_path_entry_device.mojo survival_path_device_v1", "layout": "descriptor", "addresses": 15, "ints": 8, "floats": 3},
       "dims": {"n": {"int": 0}, "p": {"int": 1}, "g": {"int": 2}, "a": null, "r": null},
       "dim_params": {"a": {"int": 3, "fallback": null}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F64"], "shape": "[n,p]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "min_rows": 2, "pack": {"address": 0}, "doc": "Covariates of each subject (genes, ...)."},
+        {"name": "X", "role": "x", "dtypes": ["F64"], "shape": "[n,p]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "min_rows": 2, "device_read": ["F64"], "dtype_pack": {"int": 7}, "pack": {"address": 0}, "doc": "Covariates of each subject (genes, ...)."},
         {"name": "durations", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 1}, "doc": "Time of the event or of censoring of each subject."},
         {"name": "event_observed", "role": "data", "dtypes": ["F64"], "shape": "[n]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 2}, "doc": "1 when the event was observed, 0 when censored; None: every event observed."},
         {"name": "alphas", "role": "data", "dtypes": ["F64"], "shape": "[g]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 6}, "doc": "The penalty strengths to fit, in this order (warm-started from each other); None: the grid from alpha_max."},

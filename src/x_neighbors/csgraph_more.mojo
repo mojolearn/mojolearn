@@ -27,8 +27,9 @@ from x_decomp.graph_cells import SP_NO_PRED
 from x_neighbors.csgraph_run import (
     CsgGraph, CsgPaths, CSG_TPB, CSG_CYCLE_SLACK, CSG_LVL_UNSET, csg_weight, csg_keep, csg_transpose_host, _DevGraph,
     _DevArcs, _dev_ctx, _dev_scan, _dev_word, _host_arcs, _host_check_columns, _blocks, _gid, _ip, _fp, _I32P,
-    _F32P, _cycle_refused,
+    _F32P, _cycle_refused, _dev_paths_out,
 )
+from x_neighbors.lent_out import GraphLent
 
 comptime CSG_FAR = Float32.MAX * Float32(2)
 
@@ -175,9 +176,7 @@ def csg_floyd_warshall(g: CsgGraph, directed: Bool, unweighted: Bool, want_pred:
         var bad = _dev_word(ctx, node, 0)
         if bad != Int(CSG_LVL_UNSET):
             _cycle_refused(bad)
-        res.dist = transfer_download_list[DType.float32](ctx, dist, n * n)
-        if want_pred:
-            res.pred = transfer_download_list[DType.int32](ctx, pred, n * n)
+        _dev_paths_out(ctx, g, res, dist, pred, n * n, want_pred)
         ctx.synchronize()
         _ = dg^
         _ = arcs^
@@ -366,9 +365,9 @@ def _scc_host(n: Int, rp: List[Int32], adj: List[Int32]) -> List[Int32]:
     return root^
 
 
-def csg_strong_components(g: CsgGraph, mut labels: List[Int32]) raises -> Int:
+def csg_strong_components(g: CsgGraph, mut labels: List[Int32], mut stay: GraphLent) raises -> Int:
     """The strongly connected components of a directed graph, numbered in the order of their lowest node, as the weak
-    ones are; returns their count."""
+    ones are; returns their count. The labels of a graph lent on the device (`CsgGraph.dense`) are left in `stay`."""
     var n = g.n
     labels = List[Int32]()
     if n == 0:
@@ -440,7 +439,10 @@ def csg_strong_components(g: CsgGraph, mut labels: List[Int32]) raises -> Int:
         ctx.enqueue_function[scc_label_kernel](Int32(n), comp.unsafe_ptr(), rank.unsafe_ptr(), color.unsafe_ptr(),
                                                grid_dim=_blocks(n), block_dim=CSG_TPB)
         var count = _dev_word(ctx, rank, n)
-        labels = transfer_download_list[DType.int32](ctx, color, n)
+        if g.lent():
+            stay.keep_ids(ctx, color, n)
+        else:
+            labels = transfer_download_list[DType.int32](ctx, color, n)
         ctx.synchronize()
         _ = dg^
         _ = arcs^
@@ -456,11 +458,16 @@ def csg_strong_components(g: CsgGraph, mut labels: List[Int32]) raises -> Int:
 
 
 struct CsgOrder(Movable):
-    """A traversal: the nodes met, in order, and every node's predecessor (-9999: the start, or not met)."""
+    """A traversal: the nodes met, in order, and every node's predecessor (-9999: the start, or not met). The breadth-first
+    walk of a graph lent on the device leaves both in `stay`, `met` nodes in the order, and the lists empty."""
     var order: List[Int32]
     var pred: List[Int32]
+    var stay: GraphLent
+    var met: Int
 
     def __init__(out self):
+        self.stay = GraphLent()
+        self.met = 0
         self.order = List[Int32]()
         self.pred = List[Int32]()
 
@@ -599,8 +606,13 @@ def csg_breadth_first(g: CsgGraph, start: Int, directed: Bool) raises -> CsgOrde
             lo += fc
             fc = met
             base += total
-        res.order = transfer_download_list[DType.int32](ctx, order, lo + fc)
-        res.pred = transfer_download_list[DType.int32](ctx, pred, n)
+        res.met = lo + fc
+        if g.lent():
+            res.stay.keep_ids(ctx, order, lo + fc)
+            res.stay.keep_ids(ctx, pred, n)
+        else:
+            res.order = transfer_download_list[DType.int32](ctx, order, lo + fc)
+            res.pred = transfer_download_list[DType.int32](ctx, pred, n)
         ctx.synchronize()
         _ = first^
         _ = own^

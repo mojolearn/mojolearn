@@ -55,7 +55,10 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
     MEMBER dtype code, 9 p's absent-value flag (log-rank) or tau's (concordance_index_ipcw), 10 q's (the schema's
     `none_flag_word`: nonzero when the value was given, 0 for None; never an in-band NaN: audit-p3-f3b SN5),
     11 .. 16 the column symbol of the array at address 0 .. 5 when it is one-dimensional in Python ("[n] or [n,c]":
-    1 for a vector or an (n, 1) column, bindings/survival_unpack.mojo `_vec`; another count is refused in its words)
+    1 for a vector or an (n, 1) column, bindings/survival_unpack.mojo `_vec`; another count is refused in its words),
+    17 .. 22 the dtype word of the array at address 0 .. 5 (lane w911: its device bit says the array lies in device
+    memory; the RUN reads it there and the refusals read it by RUN_SCAN; the groups' word stays int 8, the evaluation
+    times are host words)
   floats (SURV_FN_FLOATS): 0 t_0 (log-rank) or tied_tol, 1 p (log-rank) or tau, 2 q
 THE RESULT: 0, or for the two log-rank tests a RESULT handle this entry mints (core/entry_result_fields.mojo; the
 call body answers it: audit-p3-f3b SN2) holding lifelines' StatisticalResult fields as `_publish_test` of
@@ -63,27 +66,32 @@ bindings/survival_native_door.mojo sets them: test_statistic, p_value, degrees_o
 fields test_name, null_distribution and weightings (no value for None), and p, q with the Fleming-Harrington
 weighting only.
 
-CARE: once per call: the door's checks (each one parallel scan or a model-sized loop the door ran), one request, one
-RUN. The two-group joins and codes are the door's bodies. No serial row loop is added; nothing is copied that the
+CARE: once per call: the door's checks (each one parallel scan or a model-sized loop the door ran; one device scan per
+lent array), one request, one RUN. The two-group joins and codes are the RUN's (survival/run.mojo `logrank_host`,
+survival/survival_device.mojo `_joined_w`). No serial row loop is added; nothing is copied that the
 door did not copy. State: none (no slot, no global): a CPU and a GPU library may both compile this file.
 """
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
+from core.device_write import on_device
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_words, native_descriptor_report
 from core.host_finite_scan import host_all_finite_f64
 from core.member_abi import MemberMatrix
 from core.member_labels import MemberLabels, member_labels_encode
 from survival.common import F64P, I32P, any_not_binary, any_not_positive, min_max, censored_at
-from survival.run import Words, run_host, MetricRequest, LogrankRequest, RUN_PAIRS, RUN_AUC, RUN_BRIER
+from survival.run import (
+    Words, run_host, MetricRequest, LogrankRequest, ScanRequest, RUN_PAIRS, RUN_AUC, RUN_BRIER, SCAN_WORDS,
+    SCAN_NOT_FINITE, SCAN_NOT_BINARY, SCAN_NOT_POSITIVE, SCAN_CENSORED_AT, MR_THERE_T, MR_THERE_E, MR_THERE_RISK,
+    MR_THERE_TRAIN_T, MR_THERE_TRAIN_E, LR_THERE_DUR, LR_THERE_EV, LR_THERE_WT, LR_THERE_DUR_B, LR_THERE_EV_B,
+    LR_THERE_WT_B,
+)
 from survival.metrics import (
     PC_NUMERATOR, PC_DENOMINATOR, PC_CONCORDANT, PC_DISCORDANT, PC_TIED_RISK, PC_TIED_TIME, PC_WORDS,
 )
 from survival.logrank import (
     LogrankResult, logrank_finish, LR_LOGRANK, LR_WILCOXON, LR_TARONE_WARE, LR_PETO, LR_FLEMING_HARRINGTON,
 )
-from survival.door_run import (
-    surv_check_groups, surv_join, surv_group_codes, surv_check_label_count, surv_check_group_count,
-)
+from survival.door_run import surv_check_groups, surv_check_label_count, surv_check_group_count
 from survival.native_abi import SURVIVAL_OP_DEVICE_RUN
 from core.result_store import ResultArray
 from core.fn_entry_kit import field_f64, field_i64, field_text, fields_mint  # one set (lane W2-CORE)
@@ -99,11 +107,13 @@ comptime SURV_FN_BRIER = 6
 comptime SURV_FN_INTEGRATED_BRIER = 7
 comptime SURV_FN_OPERATION_COUNT = 8
 comptime SURV_FN_ADDRESSES = 14
-comptime SURV_FN_INTS = 17
+comptime SURV_FN_INTS = 23
 comptime SURV_FN_FLOATS = 3
 #: The int of the first absent-value flag (p or tau; q at + 1) and of the first column symbol (address 0's).
 comptime _GIVEN = 9
 comptime _COLS = 11
+#: The int of the first dtype word (address 0's; the device bit of core/device_write.mojo `on_device`).
+comptime _DTYPE = 17
 #: The operation list a later tool reads (code, public name, the float words' parameter).
 comptime SURV_FN_OPERATIONS = "0 logrank_test -;1 multivariate_logrank_test -;2 concordance_index -;3 concordance_index_censored -;4 concordance_index_ipcw -;5 cumulative_dynamic_auc -;6 brier_score -;7 integrated_brier_score -"
 #: The address slot of the column's RUN entry (the route row's companion).
@@ -159,18 +169,63 @@ def _put_i64(address: Int, value: Int):
         _I64P(unsafe_from_address=address)[0] = Int64(value)
 
 
-def _finite(address: Int, n: Int, who: String, name: String, part: StaticString = "") raises:
-    """bindings/survival_unpack.mojo `_vec`'s finiteness refusal (one parallel scan). The refusal names `name` +
-    `part`, built only when it refuses (care-trees-stats: the callers built "<name> event" per call on the
-    accepting path)."""
-    if n > 0 and not host_all_finite_f64(F64P(unsafe_from_address=address), n):
+@always_inline
+def _there(q: _IP, slot: Int) -> Bool:
+    """Whether the array at address `slot` was lent where it lies on the device (its dtype word: lane w911)."""
+    return on_device(q[_DTYPE + slot])
+
+
+@always_inline
+def _mark(q: _IP, slot: Int, bit: Int) -> Int:
+    """The request's `there` bit of the array at address `slot`: 0 for a host array."""
+    return bit if _there(q, slot) else 0
+
+
+def _scan(run: NativeDescriptorCall, address: Int, n: Int, events: Int, at: Float64,
+          mut found: List[Float64]) raises -> Int:
+    """The column's RUN_SCAN over `n` lent words (survival/run.mojo `ScanRequest`): the SCAN_* flags, the smallest and
+    the largest value in found[1], found[2]."""
+    var req = ScanRequest(address, n, Int(found.unsafe_ptr()))
+    req.events = events
+    req.at = at
+    _run(run, req.write())
+    return Int(bitcast[DType.uint64](found[0]))
+
+
+def _admit(run: NativeDescriptorCall, there: Bool, address: Int, n: Int, who: String, name: String,
+           part: StaticString = "", flag: Int = 0) raises -> Tuple[Float64, Float64]:
+    """bindings/survival_unpack.mojo `_vec`'s finiteness refusal, then `flag`'s: SCAN_NOT_BINARY (bindings/
+    survival_metrics_door.mojo `_flags`), SCAN_NOT_POSITIVE (`_weights`' sign). One parallel scan each on the host, one
+    device scan for both where the words were lent there, whose smallest and largest value it answers ((0, 0) for host
+    words). The refusal names `name` + `part`, built only when it refuses (care-trees-stats: the callers built
+    "<name> event" per call on the accepting path). Nothing for an array not given (address 0)."""
+    if address == 0 or n < 1:
+        return (0.0, 0.0)
+    var least = 0.0
+    var most = 0.0
+    var finite: Bool
+    var held = False
+    if there:
+        var found = List[Float64](length=SCAN_WORDS, fill=0.0)
+        var flags = _scan(run, address, n, 0, 0.0, found)
+        finite = (flags & SCAN_NOT_FINITE) == 0
+        held = (flags & flag) != 0
+        least = found[1]
+        most = found[2]
+    else:
+        var p = F64P(unsafe_from_address=address)
+        finite = host_all_finite_f64(p, n)
+        if finite and flag == SCAN_NOT_BINARY:
+            held = any_not_binary(p, n)
+        elif finite and flag == SCAN_NOT_POSITIVE:
+            held = any_not_positive(p, n)
+    if not finite:
         raise Error("ValueError: " + who + ": " + name + String(part) + " must be finite (NaN or infinity found)")
-
-
-def _flags(address: Int, n: Int, who: String, name: String, part: StaticString = "") raises:
-    """bindings/survival_metrics_door.mojo `_flags` (`part`: `_finite`'s)."""
-    if any_not_binary(F64P(unsafe_from_address=address), n):
-        raise Error("ValueError: " + who + ": " + name + String(part) + " must hold 0 and 1 (or False and True)")
+    if held:
+        if flag == SCAN_NOT_BINARY:
+            raise Error("ValueError: " + who + ": " + name + String(part) + " must hold 0 and 1 (or False and True)")
+        raise Error("ValueError: " + who + ": " + name + String(part) + " must be positive")
+    return (least, most)
 
 
 def _one_column(a: _IP, q: _IP, slot: Int, who: String, name: String) raises:
@@ -188,21 +243,33 @@ def _tol(tol: Float64) raises -> Float64:
     return tol
 
 
-def _positive(address: Int, n: Int, who: String, name: String) raises:
-    """bindings/survival_unpack.mojo `_weights`' sign refusal (its finiteness and length are the call's)."""
-    if address != 0 and any_not_positive(F64P(unsafe_from_address=address), n):
-        raise Error("ValueError: " + who + ": " + name + " must be positive")
-
-
 @fieldwise_init
 struct _Pair(Copyable, Movable):
-    """One survival pair: the addresses of its n event flags and n times (rows 0 and 1 of the 2 x n matrix)."""
+    """One survival pair: the addresses of its n event flags and n times (rows 0 and 1 of the 2 x n matrix), and for a
+    pair lent on the device (`there`) the range of its times, which the admission scan answered."""
     var event: Int
     var time: Int
     var n: Int
+    var there: Bool
+    var least: Float64
+    var most: Float64
+
+    def range_of_times(self) -> Tuple[Float64, Float64]:
+        """The smallest and the largest time (the door's parallel scan for a host pair)."""
+        if self.there:
+            return (self.least, self.most)
+        return min_max(F64P(unsafe_from_address=self.time), self.n)
+
+    def holds_censored(self, run: NativeDescriptorCall, at: Float64) raises -> Bool:
+        """Whether a subject with time `at` is censored (survival/common.mojo `censored_at`)."""
+        if self.there:
+            var found = List[Float64](length=SCAN_WORDS, fill=0.0)
+            return (_scan(run, self.time, self.n, self.event, at, found) & SCAN_CENSORED_AT) != 0
+        return censored_at(F64P(unsafe_from_address=self.time), F64P(unsafe_from_address=self.event), self.n, at)
 
 
-def _pair(address: Int, rows: Int, n: Int, who: String, name: String) raises -> _Pair:
+def _pair(run: NativeDescriptorCall, there: Bool, address: Int, rows: Int, n: Int, who: String,
+          name: String) raises -> _Pair:
     """bindings/survival_metrics_door.mojo `_surv`, in its words and order: a pair (event, time), both finite, at
     least one subject, the events 0 and 1."""
     if rows != 2:
@@ -210,25 +277,25 @@ def _pair(address: Int, rows: Int, n: Int, who: String, name: String) raises -> 
                     + "with the two fields (event, time)")
     var event = address
     var time = address + 8 * n
-    _finite(event, n, who, name, " event")
-    _finite(time, n, who, name, " time")
     if n < 1:
         raise Error("ValueError: " + who + ": " + name + " must hold at least one subject")
-    _flags(event, n, who, name, " event")
-    return _Pair(event, time, n)
+    _ = _admit(run, there, event, n, who, name, " event", SCAN_NOT_BINARY)
+    var span = _admit(run, there, time, n, who, name, " time")
+    return _Pair(event, time, n, there, span[0], span[1])
 
 
-def _times(address: Int, nt: Int, who: String, test: _Pair) raises:
+def _times(run: NativeDescriptorCall, address: Int, nt: Int, who: String, test: _Pair) raises:
     """bindings/survival_metrics_door.mojo `_times`: at least one, finite, strictly increasing, inside the test
-    data's follow-up [min time, max time) (scikit-survival)."""
-    _finite(address, nt, who, "times")
+    data's follow-up [min time, max time) (scikit-survival). The times are the caller's evaluation points: host words in
+    every call (the schema does not lend them)."""
+    _ = _admit(run, False, address, nt, who, "times")
     if nt < 1:
         raise Error("ValueError: " + who + ": times must hold at least one time")
     var p = F64P(unsafe_from_address=address)
     for k in range(1, nt):  # small-loop(the caller's evaluation times)
         if not (p[k] > p[k - 1]):
             raise Error("ValueError: " + who + ": times must be strictly increasing")
-    var range_ = min_max(F64P(unsafe_from_address=test.time), test.n)
+    var range_ = test.range_of_times()
     var lo = range_[0]
     var hi = range_[1]
     if not (p[0] >= lo and p[nt - 1] < hi):
@@ -236,12 +303,13 @@ def _times(address: Int, nt: Int, who: String, test: _Pair) raises:
                     + String(lo) + "; " + String(hi) + "[")
 
 
-def _estimate(address: Int, rows: Int, cols: Int, n: Int, nt: Int, who: String) raises:
+def _estimate(run: NativeDescriptorCall, there: Bool, address: Int, rows: Int, cols: Int, n: Int, nt: Int,
+              who: String) raises:
     """bindings/survival_metrics_door.mojo `_estimate`: one row per test subject, one column or one per time, finite."""
     if rows != n or (cols != 1 and cols != nt):
         raise Error("ValueError: " + who + ": estimate must have one row per test subject and one column, or one "
                     + "column per time (" + String(n) + " x " + String(nt) + ")")
-    _finite(address, rows * cols, who, "estimate")
+    _ = _admit(run, there, address, rows * cols, who, "estimate")
 
 
 @always_inline
@@ -274,6 +342,11 @@ def _concordance(lifelines: Bool, a: _IP, q: _IP, f: _FP, run: NativeDescriptorC
     _one_column(a, q, 2 if lifelines else 0, who, events_name)
     var n = q[0]
     var ns = q[1]
+    var t_slot = 0 if lifelines else 1
+    var e_slot = 2 if lifelines else 0
+    # (lane w911: the two finiteness refusals the call made before this entry; its events' are beside their 0 / 1 check)
+    _ = _admit(run, _there(q, t_slot), times_at, n, who, "event_times" if lifelines else "event_time")
+    _ = _admit(run, _there(q, t_slot + 1), scores_at, ns, who, "predicted_scores" if lifelines else "estimate")
     # lifelines' event_observed shares the times' symbol (the call refused another length in the door's words)
     var ne = n if lifelines else q[2]
     if ns != n:
@@ -282,7 +355,7 @@ def _concordance(lifelines: Bool, a: _IP, q: _IP, f: _FP, run: NativeDescriptorC
         if ne != n:
             raise Error("ValueError: " + who + ": " + events_name + " has " + String(ne) + " values for " + String(n)
                         + " durations")
-        _flags(events_at, n, who, events_name)
+        _ = _admit(run, _there(q, e_slot), events_at, n, who, events_name, "", SCAN_NOT_BINARY)
     var tol = 0.0 if lifelines else _tol(f[0])
     var ones = List[Float64](length=n if events_at == 0 else 0, fill=1.0)
     var counts = List[Float64](length=PC_WORDS, fill=0.0)
@@ -293,6 +366,8 @@ def _concordance(lifelines: Bool, a: _IP, q: _IP, f: _FP, run: NativeDescriptorC
     req.risk = scores_at
     req.negate = lifelines  # lifelines' score is a survival time: the risk is its negative
     req.tol = tol
+    req.there = (_mark(q, t_slot, MR_THERE_T) | _mark(q, t_slot + 1, MR_THERE_RISK)
+                 | (_mark(q, e_slot, MR_THERE_E) if events_at != 0 else 0))
     req.out = Int(counts.unsafe_ptr())
     _run(run, req.write())
     _ = len(ones)
@@ -304,15 +379,22 @@ def _concordance(lifelines: Bool, a: _IP, q: _IP, f: _FP, run: NativeDescriptorC
         _put_counts(a, counts)
 
 
+@always_inline
+def _pairs_there(q: _IP) -> Int:
+    """The request's `there` of the four IPCW metrics (addresses 0 train, 1 test, 2 the estimate)."""
+    return (_mark(q, 0, MR_THERE_TRAIN_T | MR_THERE_TRAIN_E) | _mark(q, 1, MR_THERE_T | MR_THERE_E)
+            | _mark(q, 2, MR_THERE_RISK))
+
+
 def _concordance_ipcw(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
     """bindings/survival_metrics_door.mojo `survival_concordance_ipcw`."""
     var who = String("concordance_index_ipcw")
-    var train = _pair(a[0], q[2], q[0], who, "survival_train")
-    var test = _pair(a[1], q[3], q[1], who, "survival_test")
+    var train = _pair(run, _there(q, 0), a[0], q[2], q[0], who, "survival_train")
+    var test = _pair(run, _there(q, 1), a[1], q[3], q[1], who, "survival_test")
     var n = test.n
     var ns = q[4]
     _one_column(a, q, 2, who, "estimate")
-    _finite(a[2], ns, who, "estimate")
+    _ = _admit(run, _there(q, 2), a[2], ns, who, "estimate")
     if ns != n:
         raise Error("ValueError: " + who + ": estimate has " + String(ns) + " values for " + String(n)
                     + " test subjects")
@@ -334,6 +416,7 @@ def _concordance_ipcw(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
     req.train_e = train.event
     req.has_tau = has_tau
     req.tau = tau if has_tau else 0.0  # the door's word for None
+    req.there = _pairs_there(q)
     req.out = Int(counts.unsafe_ptr())
     _run(run, req.write())
     if not (counts[PC_DENOMINATOR] > 0.0):
@@ -348,13 +431,13 @@ def _concordance_ipcw(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
 def _dynamic_auc(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
     """bindings/survival_metrics_door.mojo `survival_dynamic_auc`: auc (t words) and mean_auc into the outputs."""
     var who = String("cumulative_dynamic_auc")
-    var train = _pair(a[0], q[2], q[0], who, "survival_train")
-    var test = _pair(a[1], q[3], q[1], who, "survival_test")
+    var train = _pair(run, _there(q, 0), a[0], q[2], q[0], who, "survival_train")
+    var test = _pair(run, _there(q, 1), a[1], q[3], q[1], who, "survival_test")
     var n = test.n
     var nt = q[6]
     _one_column(a, q, 3, who, "times")
-    _times(a[3], nt, who, test)
-    _estimate(a[2], q[4], q[5], n, nt, who)
+    _times(run, a[3], nt, who, test)
+    _estimate(run, _there(q, 2), a[2], q[4], q[5], n, nt, who)
     var tol = _tol(f[0])
     var auc = a[_OUT]
     var mean_auc = a[_OUT + 1]
@@ -372,6 +455,7 @@ def _dynamic_auc(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
     req.train_e = train.event
     req.nt = nt
     req.times = a[3]
+    req.there = _pairs_there(q)
     req.out = auc
     req.out_scalar = mean_auc
     _run(run, req.write())
@@ -381,24 +465,23 @@ def _brier(integrated: Bool, a: _IP, q: _IP, run: NativeDescriptorCall) raises:
     """bindings/survival_metrics_door.mojo `_brier` (brier_score: times and the scores; integrated_brier_score: the
     trapezoid integral over the time range divided by it)."""
     var who = String("integrated_brier_score") if integrated else String("brier_score")
-    var train = _pair(a[0], q[2], q[0], who, "survival_train")
-    var test = _pair(a[1], q[3], q[1], who, "survival_test")
+    var train = _pair(run, _there(q, 0), a[0], q[2], q[0], who, "survival_train")
+    var test = _pair(run, _there(q, 1), a[1], q[3], q[1], who, "survival_test")
     var n = test.n
     var nt = q[6]
     _one_column(a, q, 3, who, "times")
-    _times(a[3], nt, who, test)
+    _times(run, a[3], nt, who, test)
     if integrated and nt < 2:
         raise Error("ValueError: At least two time points must be given")
-    _estimate(a[2], q[4], q[5], n, nt, who)
+    _estimate(run, _there(q, 2), a[2], q[4], q[5], n, nt, who)
     if q[5] != nt:
         raise Error("ValueError: " + who + ": estimate must hold one survival probability per test subject and time")
     # scikit-survival 0.28 metrics.py:655-658 reads G at the test times (and the evaluation times, which lie below
     # the largest test time); nonparametric.py:582-584 raises past the last training time unless G is 0 there,
     # which holds exactly when a training subject is censored at that time. Once per call, two host scans.
-    var train_hi = min_max(F64P(unsafe_from_address=train.time), train.n)[1]
-    var test_hi = min_max(F64P(unsafe_from_address=test.time), n)[1]
-    if test_hi > train_hi and not censored_at(F64P(unsafe_from_address=train.time),
-                                              F64P(unsafe_from_address=train.event), train.n, train_hi):
+    var train_hi = train.range_of_times()[1]
+    var test_hi = test.range_of_times()[1]
+    if test_hi > train_hi and not train.holds_censored(run, train_hi):
         raise Error("ValueError: " + who + ": time must be smaller than largest observed time point: "
                     + String(train_hi))
     # brier_score writes its scores into the output; integrated_brier_score keeps them on this frame's list
@@ -419,6 +502,7 @@ def _brier(integrated: Bool, a: _IP, q: _IP, run: NativeDescriptorCall) raises:
     req.train_e = train.event
     req.nt = nt
     req.times = a[3]
+    req.there = _pairs_there(q)
     req.out = scores
     req.out_scalar = area
     _run(run, req.write())
@@ -451,21 +535,15 @@ def _fh(weighting: Int, p: Float64, q: Float64, p_given: Bool, q_given: Bool) ra
     return (p, q)
 
 
-def _logrank_run(run: NativeDescriptorCall, dur: Int, ev: Int, wt: Int, codes: Int, n: Int, k: Int, t0: Float64,
-                 weighting: Int, pq: Tuple[Float64, Float64]) raises -> LogrankResult:
-    """bindings/survival_native_door.mojo `_logrank_run`: Z and V from the column's RUN (one `LogrankRequest`), then
-    the k-sized finish on the host."""
-    if n < 1 or k < 2:
+def _logrank_run(run: NativeDescriptorCall, mut req: LogrankRequest, t0: Float64, weighting: Int,
+                 pq: Tuple[Float64, Float64]) raises -> LogrankResult:
+    """bindings/survival_native_door.mojo `_logrank_run`: Z and V from the column's RUN (one `LogrankRequest`, whose
+    inputs, n and k the caller set), then the k-sized finish on the host."""
+    var k = req.k
+    if req.n < 1 or k < 2:
         raise Error("ValueError: the log-rank test needs at least two groups and one subject")
     var z = List[Float64](length=k, fill=0.0)
     var v = List[Float64](length=(k - 1) * (k - 1), fill=0.0)
-    var req = LogrankRequest()
-    req.n = n
-    req.k = k
-    req.dur = dur
-    req.ev = ev
-    req.wt = wt
-    req.codes = codes
     req.t0 = t0
     req.weighting = weighting
     req.p = pq[0]
@@ -524,8 +602,8 @@ def _publish_test(test: LogrankResult, name: String, t0: Float64, weighting: Int
 
 
 def _logrank_two(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises -> Int:
-    """bindings/survival_native_door.mojo `survival_logrank_two` (the inputs' finiteness and lengths are the
-    call's, in the door's words); answers the minted RESULT."""
+    """bindings/survival_native_door.mojo `survival_logrank_two` (the inputs' lengths are the call's, in the door's
+    words); answers the minted RESULT. The RUN joins the groups on its own column (`LogrankRequest.nb`)."""
     var who = String("logrank_test")
     _one_column(a, q, 0, who, "durations_A")
     _one_column(a, q, 1, who, "durations_B")
@@ -534,25 +612,29 @@ def _logrank_two(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises -> In
     surv_check_groups(na, nb)
     _one_column(a, q, 2, who, "event_observed_A")
     _one_column(a, q, 3, who, "event_observed_B")
+    _ = _admit(run, _there(q, 0), a[0], na, who, "durations_A")
+    _ = _admit(run, _there(q, 1), a[1], nb, who, "durations_B")
+    _ = _admit(run, _there(q, 2), a[2], na, who, "event_observed_A")
+    _ = _admit(run, _there(q, 3), a[3], nb, who, "event_observed_B")
     var t0 = _t0(f[0])
     _one_column(a, q, 4, who, "weights_A")
-    _positive(a[4], na, who, "weights_A")
+    _ = _admit(run, _there(q, 4), a[4], na, who, "weights_A", "", SCAN_NOT_POSITIVE)
     _one_column(a, q, 5, who, "weights_B")
-    _positive(a[5], nb, who, "weights_B")
+    _ = _admit(run, _there(q, 5), a[5], nb, who, "weights_B", "", SCAN_NOT_POSITIVE)
     var weighting = q[7]
     var pq = _fh(weighting, f[1], f[2], q[_GIVEN] != 0, q[_GIVEN + 1] != 0)
-    var n = na + nb
-    # the joined words and the group codes (A 0, B 1): the door's bodies (survival/door_run.mojo)
-    var dur = surv_join(a[0], a[1], na, nb)
-    var ev = surv_join(a[2], a[3], na, nb)
-    var wt = surv_join(a[4], a[5], na, nb)
-    var codes = surv_group_codes(na, nb)
-    var test = _logrank_run(run, Int(dur.unsafe_ptr()), Int(ev.unsafe_ptr()), Int(wt.unsafe_ptr()),
-                            Int(codes.unsafe_ptr()), n, 2, t0, weighting, pq)
-    _ = len(dur)
-    _ = len(ev)
-    _ = len(wt)
-    _ = len(codes)
+    var req = LogrankRequest()
+    req.n = na + nb
+    req.nb = nb
+    req.dur = a[0]
+    req.dur_b = a[1]
+    req.ev = a[2]
+    req.ev_b = a[3]
+    req.wt = a[4]
+    req.wt_b = a[5]
+    req.there = (_mark(q, 0, LR_THERE_DUR) | _mark(q, 1, LR_THERE_DUR_B) | _mark(q, 2, LR_THERE_EV)
+                 | _mark(q, 3, LR_THERE_EV_B) | _mark(q, 4, LR_THERE_WT) | _mark(q, 5, LR_THERE_WT_B))
+    var test = _logrank_run(run, req, t0, weighting, pq)
     return _publish_test(test, who, t0, weighting, pq, 2)
 
 
@@ -569,15 +651,24 @@ def _logrank(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises -> Int:
     var k = labels.count()
     surv_check_group_count(k)
     _one_column(a, q, 2, who, "event_observed")
+    _ = _admit(run, _there(q, 0), a[0], n, who, "event_durations")
+    _ = _admit(run, _there(q, 2), a[2], n, who, "event_observed")
     _one_column(a, q, 3, who, "weights")
-    _positive(a[3], n, who, "weights")
+    _ = _admit(run, _there(q, 3), a[3], n, who, "weights", "", SCAN_NOT_POSITIVE)
     var t0 = _t0(f[0])
     var weighting = q[7]
     var pq = _fh(weighting, f[1], f[2], q[_GIVEN] != 0, q[_GIVEN + 1] != 0)
     var ones = List[Float64](length=n if (a[2] == 0 or a[3] == 0) else 0, fill=1.0)
-    var ev = a[2] if a[2] != 0 else Int(ones.unsafe_ptr())
-    var wt = a[3] if a[3] != 0 else Int(ones.unsafe_ptr())
-    var test = _logrank_run(run, a[0], ev, wt, Int(codes.unsafe_ptr()), n, k, t0, weighting, pq)
+    var req = LogrankRequest()
+    req.n = n
+    req.k = k
+    req.dur = a[0]
+    req.ev = a[2] if a[2] != 0 else Int(ones.unsafe_ptr())
+    req.wt = a[3] if a[3] != 0 else Int(ones.unsafe_ptr())
+    req.codes = Int(codes.unsafe_ptr())
+    req.there = (_mark(q, 0, LR_THERE_DUR) | (_mark(q, 2, LR_THERE_EV) if a[2] != 0 else 0)
+                 | (_mark(q, 3, LR_THERE_WT) if a[3] != 0 else 0))
+    var test = _logrank_run(run, req, t0, weighting, pq)
     _ = len(ones)
     _ = len(codes)
     _ = labels.count()

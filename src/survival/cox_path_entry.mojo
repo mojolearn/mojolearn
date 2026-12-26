@@ -13,7 +13,8 @@ THE OPERATION: 0 cox_elastic_net_path (the only one). THE REQUEST (addresses bor
              9 coef_path (r x p), 10 deviance_ratio (r), 11 log_likelihood (r), 12 n_iter (r), 13 n_nonzero (r),
              14 converged (r)
   ints:      0 n, 1 p, 2 g, 3 n_alphas (the outputs' capacity), 4 ties (0 efron, 1 breslow), 5 max_iter,
-             6 normalize (0 / 1)
+             6 normalize (0 / 1), 7 X's dtype word (lane w911: its device bit says X lies in device memory, which
+             the GPU column reads there; the n-word columns are the admission's, host words)
   floats:    0 alpha_min_ratio (<= 0: 'auto'), 1 l1_ratio, 2 tol
 THE RESULT: the path's length r (at most n_alphas, or len(alphas): the early stop may shorten it). The admission
 refusals are CoxPHFitter's (survival/run.mojo's door words) and scikit-survival's (coxnet.py `_check_params`).
@@ -29,7 +30,9 @@ comptime SURVIVAL_PATH_ABI = "mojolearn.survival.coxpath.v1"
 comptime SURVIVAL_PATH_OPERATIONS = "0 cox_elastic_net_path l1_ratio"
 comptime SURVIVAL_PATH_OPERATION_COUNT = 1
 comptime SURVIVAL_PATH_ADDRESSES = 15
-comptime SURVIVAL_PATH_INTS = 7
+comptime SURVIVAL_PATH_INTS = 8
+#: the int of X's dtype word (core/device_write.mojo `on_device`)
+comptime SURVIVAL_PATH_X_DTYPE = 7
 comptime SURVIVAL_PATH_FLOATS = 3
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]

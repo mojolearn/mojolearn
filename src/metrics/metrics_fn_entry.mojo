@@ -47,9 +47,10 @@ from core.metrics_program_plan import MetricProgramPlan
 from metrics.mcls_classify_run import mc_log_loss_stages, mc_proba_code
 from metrics.metrics_exp_curve_run import curve_sized_run, CV_ROC, CV_DET, CV_RESULT_ZERO_CLASS
 from metrics.metrics_exp_curve_run import CV_REPORT, CV_REPORT_ONE_CLASS, CV_REPORT_ZERO_DIVISION, CV_REPORT_NO_POSITIVE
-from metrics.metrics_reg_run import reg_check_weights
+from metrics.metric_lent import MetricLent, metric_check_weights
+from metrics.metrics_fn_lent import fn_lab_of, fn_lent_request, fn_request_lent  # lane w911: arrays lent on the device
 from metrics.metrics_fn_labels import (
-    FnClasses, FnLab, fn_lab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_selected, fn_index_in,
+    FnClasses, FnLab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_selected, fn_index_in,
     fn_mapped, fn_pos_label, fn_binary_set, fn_flag_table, fn_list_text, fn_sorted, fn_missing, FN_NONE,
     FN_INT32_MAX, fn_curve_pos,
 )
@@ -116,7 +117,7 @@ def _log_loss(a: FnWords, q: FnWords) raises:
         # bindings/mcls_classify_door.mojo `_log_loss` (:871-937): `mc_labels` (its rank rule), `mc_selected`, the
         # label counts, then the probabilities in its words
         fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
-        lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+        lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
         if a[FA_LABELS] != 0:
             fn_refuse_rank2(q[FI_LABELS_RANK], q[FI_LABELS_DTYPE], "labels")
         # (lane w848) the columns are the SORTED labels', as scikit-learn's LabelBinarizer orders them and as the
@@ -146,7 +147,7 @@ def _log_loss(a: FnWords, q: FnWords) raises:
         var caller = String("log_loss")
         fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
         fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
-        lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+        lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
         if dtype != MEMBER_F32 and dtype != MEMBER_F64:
             raise Error("TypeError: mojolearn log_loss: y_proba must have dtype float32 or float64; cast explicitly")
         if binary:
@@ -189,7 +190,7 @@ def _log_loss(a: FnWords, q: FnWords) raises:
             table = fn_index_in(classes, lab.classes)
         if q[FI_PRED_ROWS] != n:
             raise Error("ValueError: y_true and y_proba have different numbers of rows")
-        reg_check_weights(a[FA_WEIGHTS], n, caller)
+        metric_check_weights(a[FA_WEIGHTS], n, caller)
     # THE KEPT INPUTS (2026-12-17, metrics/metrics_fn_kept.mojo): inside the caller-held resident scope on a GPU
     # image, y_true's codes over its own classes kept under the caller's label buffer (the program maps them through
     # `table` first) and the probabilities and weights in the scope's x_prep cache; else the host map, as before
@@ -197,8 +198,7 @@ def _log_loss(a: FnWords, q: FnWords) raises:
     var keeping = fn_kept_open(route)
     var kept = MetricKeptInputs()
     var mapped = List[Int32]()
-    var codes_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n, table^, kept,
-                                 mapped)
+    var codes_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab, table^, kept, mapped)
     fn_kept_buffer(route, keeping, a[FA_PRED], n if binary else n * k, kept)
     fn_kept_buffer(route, keeping, a[FA_WEIGHTS], n, kept)
     var plan = MetricProgramPlan()
@@ -244,7 +244,7 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     # `mx_resident_targets` -> `mx_targets`: the multilabel refusal, the rank rule, the encoding
     fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
     fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
-    var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+    var lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
     # lane AUDIT-W2-CORE: metrics.json packs pos_label None as 0 into int 2 with its none_flag_word 18; the FN_NONE
     # sentinel is never written, so None read as the int label 0. The flag decides (fn_given).
     var pos_none = not fn_given(q, _FI_POS_GIVEN)
@@ -257,7 +257,7 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
         raise Error("ValueError: mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", " + String(q[FI_COLS])
             + ")")
     if a[FA_WEIGHTS] != 0:
-        reg_check_weights(a[FA_WEIGHTS], n, caller)
+        metric_check_weights(a[FA_WEIGHTS], n, caller)
     if n <= 0:
         raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
     # THE KEPT INPUTS (`_log_loss`): the flags mapped in the program from y_true's kept codes, the scores and weights
@@ -266,7 +266,7 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     var keeping = fn_kept_open(route)
     var kept = MetricKeptInputs()
     var mapped = List[Int32]()
-    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n,
+    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab,
                                  fn_flag_table(lab.classes, pos), kept, mapped)
     fn_kept_buffer(route, keeping, a[FA_PRED], n, kept)
     fn_kept_buffer(route, keeping, a[FA_WEIGHTS], n, kept)
@@ -341,7 +341,7 @@ def _ranking_report(a: FnWords, q: FnWords) raises -> Int:
         raise Error("RuntimeError: metrics function entry: the request layout differs")
     fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
     fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
-    var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+    var lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
     if lab.classes.count() > 2:
         raise Error("ValueError: ranking_report currently requires binary targets")
     var pos = fn_curve_pos(lab.classes, fn_given(q, _FI_POS_GIVEN), q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
@@ -351,13 +351,13 @@ def _ranking_report(a: FnWords, q: FnWords) raises -> Int:
         raise Error("ValueError: mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", " + String(q[FI_COLS])
             + ")")
     if a[FA_WEIGHTS] != 0:
-        reg_check_weights(a[FA_WEIGHTS], n, caller)
+        metric_check_weights(a[FA_WEIGHTS], n, caller)
     # THE KEPT INPUTS (`_log_loss`)
     var route = fn_route(a, q)
     var keeping = fn_kept_open(route)
     var kept = MetricKeptInputs()
     var mapped = List[Int32]()
-    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n,
+    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab,
                                  fn_flag_table(lab.classes, pos), kept, mapped)
     fn_kept_buffer(route, keeping, a[FA_PRED], n, kept)
     fn_kept_buffer(route, keeping, a[FA_WEIGHTS], n, kept)
@@ -415,6 +415,13 @@ def metrics_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: metrics function entry: the request layout differs")
         var word = 0
         var f = FnFloats(unsafe_from_address=ff)
+        # lane w911: the arrays lent on the device, each a slot from here on (metrics/metrics_fn_lent.mojo). One test of a
+        # call's three dtype words together; the regression ops (whose int 27 is a count) and consensus_score's lists read
+        # their own words
+        var lent = MetricLent()
+        if fn_request_lent(q) and operation != FN_REG_REPORT and operation != FN_CONSENSUS and (
+                operation < FN_R2 or operation > FN_RMSE):
+            fn_lent_request(operation, a, q, lent)
         if operation == METRICS_FN_LOG_LOSS:
             _log_loss(a, q)
         elif operation == METRICS_FN_ROC_CURVE or operation == METRICS_FN_DET_CURVE:
@@ -442,6 +449,7 @@ def metrics_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         else:
             # 10 .. 22 and 40 .. 45 (the clustering metrics)
             word = metrics_fn_cluster(operation, a, q, f)
+        _ = lent^  # the slots the op's runs read: freed now, after its last wait
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
     except problem:

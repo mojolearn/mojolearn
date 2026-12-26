@@ -8,14 +8,14 @@
       "doc": "Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).",
       "signature": ["X", "y", "*", "dtype", "prebinning_method", "max_n_prebins", "min_prebin_size", "min_n_bins", "max_n_bins", "min_bin_size", "max_bin_size", "min_bin_n_nonevent", "max_bin_n_nonevent", "min_bin_n_event", "max_bin_n_event", "monotonic_trend", "min_event_rate_diff", "special_codes", "cat_cutoff", "divergence", "solver", "max_pvalue", "gamma", "user_splits", "cat_unknown", "class_weight", "outlier_detector", "split_digits", "outlier_params", "user_splits_fixed", "max_pvalue_policy", "mip_solver", "time_limit", "verbose", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 0, "host": "survival/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
+      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 0, "host": "survival/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 29, "floats": 8},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "ny": {"int": 2}, "s": {"int": 3}},
       "result_object": true,
       "entry_result": true,
       "result_class": {"name": "WoeBinningResult", "doc": "The binning tables by name, a dict whose keys are also attributes.", "note": "lane parity-main G08: origin/main python/mojolearn/_prep_scorecard.py:90 woe_binning returned a dict (binning[\"total_iv\"]); a result class is Python's dict (_Record), where the bare result object was a namedtuple without key access that renamed _binning."},
       "texts": [{"param": "dtype", "address": 4, "length": {"int": 16}, "count": {"int": 17}}],
       "arrays": [
-        {"name": "X", "role": "x", "doc": "The records, one row each and one column per feature.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 1}, "shape_text": "ValueError: woe_binning: X must be 1-D or 2-D"},
+        {"name": "X", "role": "x", "doc": "The records, one row each and one column per feature.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 28}, "shape": "[n] or [n,d]", "pack": {"address": 1}, "shape_text": "ValueError: woe_binning: X must be 1-D or 2-D"},
         {"name": "y", "role": "labels", "doc": "The binary target of each record; the larger label is the event.", "dtypes": ["labels"], "dtype_pack": {"int": 4}, "shape": "[ny]", "pack": {"address": 2}, "shape_text": "ValueError: woe_binning: y must be one-dimensional"},
         {"name": "special_codes", "role": "data", "doc": "Values kept in a bin of their own; None for none.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[s]", "optional": true, "pack": {"address": 3}, "shape_text": "ValueError: woe_binning: special_codes must be a flat list of numbers", "finite_text": "ValueError: woe_binning: special_codes must be finite"}
       ],
@@ -89,7 +89,7 @@
       "mismatch_text": "ValueError: woe_transform: X has {expected} features, the binning has {got}",
       "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "doc": "The records, one row each and one column per feature.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "rank_pack": {"int": 4}, "pack": {"address": 1}, "shape_text": "ValueError: woe_transform: X must be 1-D or 2-D"},
+        {"name": "X", "role": "x", "doc": "The records, one row each and one column per feature.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 7}, "shape": "[n] or [n,d]", "rank_pack": {"int": 4}, "pack": {"address": 1}, "shape_text": "ValueError: woe_transform: X must be 1-D or 2-D"},
         {"name": "binning", "role": "binning", "doc": "The binning woe_binning returned.", "from_result": "_binning", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[w,d]", "pack": {"address": 2}, "shape_text": "TypeError: woe_transform: binning must be the dict woe_binning returned"}
       ],
       "params": [
@@ -173,8 +173,9 @@
       "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 4, "host": "survival/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "w": {"int": 2}, "p": {"int": 3}, "e": {"int": 4}},
       "mismatch_text": "ValueError: scorecard_score: X has {expected} features, the binning has {got}",
+      "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "doc": "The records, one row each and one column per feature.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 1}, "shape_text": "ValueError: scorecard_score: X must be 1-D or 2-D"},
+        {"name": "X", "role": "x", "doc": "The records, one row each and one column per feature.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 5}, "shape": "[n] or [n,d]", "pack": {"address": 1}, "shape_text": "ValueError: scorecard_score: X must be 1-D or 2-D"},
         {"name": "binning", "role": "binning", "doc": "The binning woe_binning returned.", "from_result": "_binning", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[w,d]", "pack": {"address": 2}, "shape_text": "TypeError: scorecard_score: binning must be the dict woe_binning returned"},
         {"name": "points", "role": "points", "doc": "The points scorecard_points returned.", "from_result": "_points", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[p,e]", "pack": {"address": 3}, "shape_text": "TypeError: scorecard_score: points must be the dict scorecard_points returned"}
       ],
@@ -198,8 +199,8 @@
       "entry_result": true,
       "result_class": {"name": "PSIResult", "doc": "The index and the per-bin tables by name, a dict whose keys are also attributes.", "note": "lane parity-main G08: origin/main python/mojolearn/_prep_scorecard.py:313 returned a dict (result[\"psi\"]); a result class is Python's dict (_Record)."},
       "arrays": [
-        {"name": "expected", "role": "data", "doc": "The expected (development) sample, one row per record.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[ne] or [ne,d]", "rank_pack": {"int": 6}, "pack": {"address": 1}, "shape_text": "ValueError: population_stability_index: expected must be 1-D or 2-D"},
-        {"name": "actual", "role": "data", "doc": "The actual (recent) sample, with the columns of expected.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[na] or [na,da]", "rank_pack": {"int": 7}, "pack": {"address": 2}, "shape_text": "ValueError: population_stability_index: actual must be 1-D or 2-D"}
+        {"name": "expected", "role": "data", "doc": "The expected (development) sample, one row per record.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 8}, "shape": "[ne] or [ne,d]", "rank_pack": {"int": 6}, "pack": {"address": 1}, "shape_text": "ValueError: population_stability_index: expected must be 1-D or 2-D"},
+        {"name": "actual", "role": "data", "doc": "The actual (recent) sample, with the columns of expected.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 9}, "shape": "[na] or [na,da]", "rank_pack": {"int": 7}, "pack": {"address": 2}, "shape_text": "ValueError: population_stability_index: actual must be 1-D or 2-D"}
       ],
       "params": [
         {"name": "bins", "type": "union", "default": 10, "pack": {"address": 3}, "forms": [{"accept": "int", "words": {"29": "value"}}, {"accept": "array", "vector_text": "ValueError: population_stability_index: bins edges must be 1-D"}], "kind_texts": ["", "ValueError: population_stability_index: bins must be 1-D or 2-D", "ValueError: population_stability_index: bins must be 1-D or 2-D", "ValueError: population_stability_index: bins must be 1-D or 2-D", "ValueError: population_stability_index: bins must be 1-D or 2-D", "", ""], "stage": "fit_data", "value": "int|list|array", "doc": "The number of bins, an int of at least 2, or their interior edges, a 1-D array, strictly increasing."},
@@ -230,8 +231,8 @@
       "entry_result": true,
       "result_class": {"name": "CSIResult", "doc": "The indices and the per-bin tables by name, a dict whose keys are also attributes.", "note": "lane parity-main G08: origin/main python/mojolearn/_prep_scorecard.py:342 returned a dict (result[\"csi\"]); a result class is Python's dict (_Record)."},
       "arrays": [
-        {"name": "expected", "role": "data", "doc": "The expected (development) sample, one row per record.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[ne] or [ne,d]", "rank_pack": {"int": 6}, "pack": {"address": 1}, "shape_text": "ValueError: characteristic_stability_index: expected must be 1-D or 2-D"},
-        {"name": "actual", "role": "data", "doc": "The actual (recent) sample, with the columns of expected.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[na] or [na,da]", "rank_pack": {"int": 7}, "pack": {"address": 2}, "shape_text": "ValueError: characteristic_stability_index: actual must be 1-D or 2-D"}
+        {"name": "expected", "role": "data", "doc": "The expected (development) sample, one row per record.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 8}, "shape": "[ne] or [ne,d]", "rank_pack": {"int": 6}, "pack": {"address": 1}, "shape_text": "ValueError: characteristic_stability_index: expected must be 1-D or 2-D"},
+        {"name": "actual", "role": "data", "doc": "The actual (recent) sample, with the columns of expected.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 9}, "shape": "[na] or [na,da]", "rank_pack": {"int": 7}, "pack": {"address": 2}, "shape_text": "ValueError: characteristic_stability_index: actual must be 1-D or 2-D"}
       ],
       "params": [
         {"name": "bins", "type": "union", "default": 10, "pack": {"address": 3}, "forms": [{"accept": "int", "words": {"29": "value"}}, {"accept": "array", "vector_text": "ValueError: characteristic_stability_index: bins edges must be 1-D"}], "kind_texts": ["", "ValueError: characteristic_stability_index: bins must be 1-D or 2-D", "ValueError: characteristic_stability_index: bins must be 1-D or 2-D", "ValueError: characteristic_stability_index: bins must be 1-D or 2-D", "ValueError: characteristic_stability_index: bins must be 1-D or 2-D", "", ""], "stage": "fit_data", "value": "int|list|array", "doc": "The number of bins, an int of at least 2, or their interior edges, a 1-D array, strictly increasing."},
@@ -262,7 +263,7 @@
       "result_class": {"name": "ScorecardKSResult", "doc": "The statistic, its p-value, the threshold and the counts by name, a dict whose keys are also attributes.", "note": "lane parity-main G08: origin/main python/mojolearn/_prep_scorecard.py:421 returned a dict (result[\"statistic\"]); a result class is Python's dict (_Record)."},
       "arrays": [
         {"name": "y_true", "role": "labels", "doc": "The binary target of each record.", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[ny]", "pack": {"address": 1}, "shape_text": "ValueError: scorecard_ks: y_true must be one-dimensional"},
-        {"name": "y_score", "role": "scores", "doc": "The score of each record.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 2}, "shape_text": "ValueError: scorecard_ks: y_score must be 1-D", "finite_text": "ValueError: scorecard_ks: y_score must be finite"}
+        {"name": "y_score", "role": "scores", "doc": "The score of each record.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 3}, "shape": "[n]", "pack": {"address": 2}, "shape_text": "ValueError: scorecard_ks: y_score must be 1-D", "finite_text": "ValueError: scorecard_ks: y_score must be finite"}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -288,7 +289,7 @@
       "entry_result": true,
       "result_class": {"name": "LogitInferenceResults", "doc": "statsmodels' Logit result names, readable as attributes and as keys.", "methods": {"cov_params": "_cov_params", "conf_int": {"field": "_conf_int", "function": "logistic_conf_int", "arrays": ["params", "bse"], "param": "alpha", "kept": "_alpha", "field_of_call": "conf_int"}}, "note": "lane parity-main G08: origin/main python/mojolearn/_prep_scorecard.py:508 class LogitInferenceResults (its name and attribute access; its conf_int(alpha) / cov_params() methods are WIRING of parity-main-G08.md)."},
       "arrays": [
-        {"name": "X", "role": "x", "doc": "The records, one row each and one column per feature.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 1}, "shape_text": "ValueError: logistic_inference: X must be 1-D or 2-D", "finite_text": "ValueError: logistic_inference: X must be finite"},
+        {"name": "X", "role": "x", "doc": "The records, one row each and one column per feature.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 6}, "shape": "[n] or [n,d]", "pack": {"address": 1}, "shape_text": "ValueError: logistic_inference: X must be 1-D or 2-D", "finite_text": "ValueError: logistic_inference: X must be finite"},
         {"name": "y", "role": "labels", "doc": "The binary target of each record; the larger label is the event.", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[ny]", "pack": {"address": 2}, "shape_text": "ValueError: logistic_inference: y must be one-dimensional"}
       ],
       "params": [

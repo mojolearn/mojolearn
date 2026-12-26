@@ -34,6 +34,7 @@ from survival.cox import (
     COX_RESID_TABLE_COLUMNS,
 )
 from survival.cox_tv_diag import cox_schoenfeld_on
+from survival.door_run import surv_join, surv_group_codes
 from survival.logrank import logrank_zv_host
 from survival.km import km_fit_z, km_at, km_sorted, km_table_rows, km_entry_exhausted, KM_TABLE_COLUMNS
 from std.memory import unsafe_memcpy
@@ -59,6 +60,24 @@ comptime RUN_COX_FIT_MANY = 9
 #: task T17: CoxPHFitter.compute_residuals (lifelines' six kinds, survival/cox.mojo COX_RESID_*): `CoxResidRequest`.
 #: The device column's body is survival/cox_resid_device.mojo (the GPU image's entry dispatches it before `run_device`)
 comptime RUN_COX_RESID = 10
+#: lane w911: what the refusals read of words lent on the device (`ScanRequest`; the device column's only)
+comptime RUN_SCAN = 11
+#: a RUN_SCAN answer: [the flags, the smallest value, the largest]
+comptime SCAN_WORDS = 3
+comptime SCAN_NOT_FINITE = 1
+#: a word neither 0 nor 1 (`any_not_binary`)
+comptime SCAN_NOT_BINARY = 2
+#: a word not > 0 (`any_not_positive`)
+comptime SCAN_NOT_POSITIVE = 4
+#: a word equal to `at` whose event flag is 0 (`censored_at`)
+comptime SCAN_CENSORED_AT = 8
+
+#: `MetricRequest.there`'s bits (lane w911): the test times and events, the scores, the training times and events
+comptime MR_THERE_T = 1
+comptime MR_THERE_E = 2
+comptime MR_THERE_RISK = 4
+comptime MR_THERE_TRAIN_T = 8
+comptime MR_THERE_TRAIN_E = 16
 
 #: KmFitRequest's scalar outputs
 comptime KM_OUT_ROWS = 0
@@ -555,9 +574,13 @@ struct MetricRequest(Copyable, Movable):
     var times: Int
     var out: Int
     var out_scalar: Int
+    #: lane w911: MR_THERE_* of the inputs that lie in device memory (a function's arrays lent there): the device column
+    #: reads them in place
+    var there: Int
 
     def __init__(out self, op: Int):
         self.op = op
+        self.there = 0
         self.n = 0
         self.t = 0
         self.e = 0
@@ -595,6 +618,7 @@ struct MetricRequest(Copyable, Movable):
         w.put(self.times)
         w.put(self.out)
         w.put(self.out_scalar)
+        w.put(self.there)
         return w^
 
     @staticmethod
@@ -617,6 +641,7 @@ struct MetricRequest(Copyable, Movable):
         q.times = r.int()
         q.out = r.int()
         q.out_scalar = r.int()
+        q.there = r.int()
         return q^
 
 
@@ -635,8 +660,22 @@ struct LogrankRequest(Copyable, Movable):
     var q: Float64
     var out_z: Int
     var out_v: Int
+    #: the two-group test (lane w911: the RUN joins the groups on its own column): the rows of group B, the last of the n;
+    #: `dur`, `ev`, `wt` hold group A's n - nb words and the `_b` addresses B's (0: ones), and `codes` is not read. 0: one
+    #: array of n words per input, its groups in `codes`
+    var nb: Int
+    var dur_b: Int
+    var ev_b: Int
+    var wt_b: Int
+    #: lane w911: LR_THERE_* of the inputs that lie in device memory (a function's arrays lent there; device column only)
+    var there: Int
 
     def __init__(out self):
+        self.nb = 0
+        self.dur_b = 0
+        self.ev_b = 0
+        self.wt_b = 0
+        self.there = 0
         self.n = 0
         self.k = 2
         self.dur = 0
@@ -664,6 +703,11 @@ struct LogrankRequest(Copyable, Movable):
         w.putf(self.q)
         w.put(self.out_z)
         w.put(self.out_v)
+        w.put(self.nb)
+        w.put(self.dur_b)
+        w.put(self.ev_b)
+        w.put(self.wt_b)
+        w.put(self.there)
         return w^
 
     @staticmethod
@@ -681,11 +725,79 @@ struct LogrankRequest(Copyable, Movable):
         q.q = r.f64()
         q.out_z = r.int()
         q.out_v = r.int()
+        q.nb = r.int()
+        q.dur_b = r.int()
+        q.ev_b = r.int()
+        q.wt_b = r.int()
+        q.there = r.int()
+        return q^
+
+
+#: `LogrankRequest.there`'s bits: group A's (or the only) durations, events and weights, then group B's
+comptime LR_THERE_DUR = 1
+comptime LR_THERE_EV = 2
+comptime LR_THERE_WT = 4
+comptime LR_THERE_DUR_B = 8
+comptime LR_THERE_EV_B = 16
+comptime LR_THERE_WT_B = 32
+
+
+struct ScanRequest(Copyable, Movable):
+    """RUN_SCAN (lane w911; device column only): what the refusals of a function read of `n` float64 words lent on the
+    device, so that the words stay there: `out` takes SCAN_WORDS words, the SCAN_* flags (an integer), the smallest and the
+    largest value (float64 bits; read them only when SCAN_NOT_FINITE is clear). `events` (0: none) are n event flags beside
+    x for SCAN_CENSORED_AT."""
+    var x: Int
+    var n: Int
+    var events: Int
+    var at: Float64
+    var out: Int
+
+    def __init__(out self, x: Int, n: Int, result: Int):
+        self.x = x
+        self.n = n
+        self.events = 0
+        self.at = 0.0
+        self.out = result
+
+    def write(self) -> Words:
+        var w = Words(RUN_SCAN)
+        w.put(self.x)
+        w.put(self.n)
+        w.put(self.events)
+        w.putf(self.at)
+        w.put(self.out)
+        return w^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> ScanRequest:
+        var x = r.int()
+        var n = r.int()
+        var events = r.int()
+        var at = r.f64()
+        var q = ScanRequest(x, n, r.int())
+        q.events = events
+        q.at = at
         return q^
 
 
 def logrank_host(r: LogrankRequest) raises:
     """RUN of a log-rank request on the host column."""
+    if r.nb > 0:
+        # the two groups joined and their codes (survival/door_run.mojo), as the entry did before its RUN
+        var na = r.n - r.nb
+        var dur = surv_join(r.dur, r.dur_b, na, r.nb)
+        var ev = surv_join(r.ev, r.ev_b, na, r.nb)
+        var wt = surv_join(r.wt, r.wt_b, na, r.nb)
+        var codes = surv_group_codes(na, r.nb)
+        logrank_zv_host(fp(Int(dur.unsafe_ptr())), fp(Int(ev.unsafe_ptr())), fp(Int(wt.unsafe_ptr())),
+                        I32P(unsafe_from_address=Int(codes.unsafe_ptr())), r.n, r.k, r.t0, r.weighting, r.p, r.q,
+                        fp(r.out_z), fp(r.out_v))
+        _ = len(dur)
+        _ = len(ev)
+        _ = len(wt)
+        _ = len(codes)
+        return
     logrank_zv_host(fp(r.dur), fp(r.ev), fp(r.wt), I32P(unsafe_from_address=r.codes), r.n, r.k, r.t0, r.weighting,
                     r.p, r.q, fp(r.out_z), fp(r.out_v))
 

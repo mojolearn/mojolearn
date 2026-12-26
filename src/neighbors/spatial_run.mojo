@@ -95,15 +95,12 @@ def spatial_graph_room(request: SpatialGraphRequest) -> Int:
     return room
 
 
-def _spatial_op(request: SpatialGraphRequest, res: SpatialGraphOutcome, info: List[Int32],
-                room: Int) -> XnOpRequest:
+def _spatial_op(request: SpatialGraphRequest, at: Array[Int, 6], info: List[Int32], room: Int) -> XnOpRequest:
     var hi = request.hi if request.interval else 0.0
     var lo = request.lo if request.interval else 0.0
     var radius = request.radius if request.source == SP_SOURCE_RADIUS else 0.0
     return XnOpRequest("spatial_graph",
-        [request.coords, Int(res.conn_indptr.unsafe_ptr()), Int(res.conn_indices.unsafe_ptr()),
-         Int(res.conn_data.unsafe_ptr()), Int(res.dist_indptr.unsafe_ptr()), Int(res.dist_indices.unsafe_ptr()),
-         Int(res.dist_data.unsafe_ptr()), Int(info.unsafe_ptr())],
+        [request.coords, at[0], at[1], at[2], at[3], at[4], at[5], Int(info.unsafe_ptr())],
         [request.n, request.source, request.k, 1 if request.interval else 0, 1 if request.set_diag else 0,
          request.transform, room, request.dim, 1 if request.grid else 0, request.n_rings],
         [Float64(sp_float_below(radius)), Float64(sp_float_above(lo)), Float64(sp_float_below(hi)),
@@ -121,42 +118,53 @@ def spatial_graph_run(driver: XnDriver, request: SpatialGraphRequest) raises -> 
     var n = request.n
     out.conn_indptr = List[Int32](unsafe_uninit_length=n + 1)
     out.dist_indptr = List[Int32](unsafe_uninit_length=n + 1)
-    var done = False
-    # driver-loop: the first room, then the rooms the image counted (a radius graph's or the rings' entries,
-    # then, lane spatial-3, the cosine transform's candidates: at most three runs)
-    for _ in range(3):
+    for _ in range(SPATIAL_GRAPH_RUNS):  # driver-loop: the first room, then the rooms the image counted
         out.conn_indices = List[Int32](unsafe_uninit_length=max(room, 1))
         out.conn_data = List[Float32](unsafe_uninit_length=max(room, 1))
         out.dist_indices = List[Int32](unsafe_uninit_length=max(room, 1))
         out.dist_data = List[Float32](unsafe_uninit_length=max(room, 1))
-        _ = xn_request_run(driver, _spatial_op(request, out, info, room))
-        var info_at = Int(info.unsafe_ptr())
-        var code = xn_i32_word(info_at, 3)
-        if code == SP_REFUSE_DUPLICATE:
-            raise Error("ValueError: spatial_neighbors: delaunay=True needs distinct points; point "
-                        + String(xn_i32_word(info_at, 4)) + " repeats another point's coordinates")
-        if code == SP_REFUSE_RANGE:
-            raise Error("ValueError: spatial_neighbors: delaunay=True evaluates its predicates exactly on the "
-                        "coordinates as given, which needs their largest magnitude within 2^60 of the finest "
-                        "binary digit of their smallest nonzero one; these span 2^"
-                        + String(xn_i32_word(info_at, 4)) + ". Round the coordinates (for example to a pixel "
-                        "or micron grid) first")
-        if code == SP_REFUSE_COPLANAR:
-            raise Error("ValueError: spatial_neighbors: delaunay=True with three coordinate columns needs points "
-                        "that span three dimensions; these all lie on one plane (or one line), as point "
-                        + String(xn_i32_word(info_at, 4)) + "'s star found, and have no tetrahedral Delaunay "
-                        "graph. Pass two coordinates in their plane for the planar Delaunay graph")
-        var need = xn_i32_word(info_at, 2)
+        var at: Array[Int, 6] = [
+            Int(out.conn_indptr.unsafe_ptr()), Int(out.conn_indices.unsafe_ptr()), Int(out.conn_data.unsafe_ptr()),
+            Int(out.dist_indptr.unsafe_ptr()), Int(out.dist_indices.unsafe_ptr()), Int(out.dist_data.unsafe_ptr()),
+        ]
+        var need = spatial_graph_fill(driver, request, at, room, info)
         if need == 0:
-            out.conn_nnz = xn_i32_word(info_at, 0)
-            out.dist_nnz = xn_i32_word(info_at, 1)
-            done = True
-            break
+            out.conn_nnz = Int(info[0])
+            out.dist_nnz = Int(info[1])
+            return out^
         room = need
-    _ = info^
-    if not done:
-        raise Error("RuntimeError: spatial_neighbors: the image refused the room it counted")
-    return out^
+    raise Error("RuntimeError: spatial_neighbors: the image refused the room it counted")
+
+
+#: how often a graph is run at most: with the first room, then with the rooms the image counted (a radius graph's or the
+#: rings' entries, then, lane spatial-3, the cosine transform's candidates)
+comptime SPATIAL_GRAPH_RUNS = 3
+
+
+def spatial_graph_fill(driver: XnDriver, request: SpatialGraphRequest, at: Array[Int, 6], room: Int,
+                       mut info: List[Int32]) raises -> Int:
+    """One `spatial_graph` operation into rooms of `room` entries: 0, the entries written in info[0] (connectivities) and
+    info[1] (distances), or the room it needs, nothing written. `at`: the connectivities' offsets (n + 1), indices and
+    data, then the distances': host addresses or, for a call that was lent its points on the device (lane w911a), hand-off
+    words (x_neighbors/spatial_dev.mojo `SpatialDev.down_i`). `info`: SP_INFO_WORDS words."""
+    _ = xn_request_run(driver, _spatial_op(request, at, info, room))
+    var info_at = Int(info.unsafe_ptr())
+    var code = xn_i32_word(info_at, 3)
+    if code == SP_REFUSE_DUPLICATE:
+        raise Error("ValueError: spatial_neighbors: delaunay=True needs distinct points; point "
+                    + String(xn_i32_word(info_at, 4)) + " repeats another point's coordinates")
+    if code == SP_REFUSE_RANGE:
+        raise Error("ValueError: spatial_neighbors: delaunay=True evaluates its predicates exactly on the "
+                    "coordinates as given, which needs their largest magnitude within 2^60 of the finest "
+                    "binary digit of their smallest nonzero one; these span 2^"
+                    + String(xn_i32_word(info_at, 4)) + ". Round the coordinates (for example to a pixel "
+                    "or micron grid) first")
+    if code == SP_REFUSE_COPLANAR:
+        raise Error("ValueError: spatial_neighbors: delaunay=True with three coordinate columns needs points "
+                    "that span three dimensions; these all lie on one plane (or one line), as point "
+                    + String(xn_i32_word(info_at, 4)) + "'s star found, and have no tetrahedral Delaunay "
+                    "graph. Pass two coordinates in their plane for the planar Delaunay graph")
+    return xn_i32_word(info_at, 2)
 
 
 def planar_delaunay_room(n: Int) -> Int:

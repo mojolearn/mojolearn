@@ -38,7 +38,7 @@ from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, M
 from metrics.metrics_reg_entry import (
     metrics_reg_entry_v1, METRICS_REG_ADDRESSES, METRICS_REG_INTS, METRICS_REG_FLOATS, METRICS_REG_FLAG_FORCE_FINITE,
 )
-from metrics.metrics_reg_run import reg_check_weights, reg_check_custom
+from metrics.metrics_reg_run import reg_check_custom
 # lane seams (2026-12-10): the codes moved unchanged to core
 from core.metric_codes import REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MO_UNIFORM, REG_MO_RAW, REG_MO_CUSTOM, REG_REPORT
 from metrics.metrics_fn_request import (
@@ -51,11 +51,11 @@ from metrics.metrics_fn_request import (
 )
 from metrics.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC
 from core.arena_prog_run import MetricRoute
-from metrics.metric_lent import MetricLent
+from metrics.metric_lent import MetricLent, metric_check_weights
 from metrics.metric_side_run import side_all_finite
 from metrics.metrics_fn_kept import fn_kept_open, fn_kept_input  # THE KEPT INPUTS (the default table route)
 from metrics.metrics_cluster_table import cluster_slots_run
-from metrics.metrics_fn_request import fn_route, FA_CLUSTER
+from metrics.metrics_fn_request import fn_route, FA_CLUSTER, FI_REG_WEIGHTS_DTYPE
 from metrics.slot_ops import MS_R2, MS_R2_W, MS_MSE, MS_MAE, MS_RMSE
 
 comptime _NAN = bitcast[DType.float64](UInt64(0x7FF8000000000000))
@@ -138,6 +138,7 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
         var lent = MetricLent()  # lane w891: the sides lent on the device
         var truth = lent.side(a[FA_TRUE], q[FI_TRUE_DTYPE], n)
         var prediction = lent.side(a[FA_PRED], q[FI_PRED_DTYPE], q[FI_PRED_ROWS])
+        var w = lent.side(a[FA_WEIGHTS], q[FI_REG_WEIGHTS_DTYPE], n)  # (lane w911: 0 where none are given)
         _table_side(route, truth, q, True, op != FN_R2)
         _table_side(route, prediction, q, False, op != FN_R2)
         if q[FI_PRED_ROWS] != n:
@@ -146,7 +147,7 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
                         + String(q[FI_PRED_ROWS]) + "; they must be the same length")
         if op == FN_R2 and weighted:
             # `mc_weights(sample_weight, n, "r2_score")`: its shape and count words were the call surface's
-            reg_check_weights(a[FA_WEIGHTS], n, caller)
+            metric_check_weights(w, n, caller)
         # THE KEPT INPUTS (2026-12-17, metrics/metrics_fn_kept.mojo): inside the caller-held resident scope on a GPU
         # image the targets (the caller's float32, or the scope's kept conversion of float64 ones) and the weights stay
         # in the scope, read by the table's device-input form (the cluster table's CLUSTER_OP_SLOTS: MS_R2 / MS_R2_W /
@@ -159,8 +160,8 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
                 kept.add(truth, fn_kept_input(route, truth, n) if keeping else -1, List[Int32]())
             if prediction >= 0:
                 kept.add(prediction, fn_kept_input(route, prediction, n) if keeping else -1, List[Int32]())
-            if op == FN_R2 and weighted:
-                kept.add(a[FA_WEIGHTS], fn_kept_input(route, a[FA_WEIGHTS], n) if keeping else -1, List[Int32]())
+            if op == FN_R2 and w > 0:
+                kept.add(w, fn_kept_input(route, w, n) if keeping else -1, List[Int32]())
             if kept.active():
                 var ms = MS_MSE if op == FN_MSE else (MS_MAE if op == FN_MAE else MS_RMSE)
                 var addrs: List[Int] = [truth, prediction]
@@ -168,7 +169,7 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
                     ms = MS_R2
                     if weighted:
                         ms = MS_R2_W
-                        addrs.append(a[FA_WEIGHTS])
+                        addrs.append(w)
                 var ints: List[Int] = [n]
                 var values = List[Float64]()
                 _ = cluster_slots_run(fn_companion(a, FA_CLUSTER, "cluster label-pair table"), ms, kept, addrs, ints,
@@ -228,7 +229,7 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
         a[FA_TRUE], a[FA_PRED], a[FA_WEIGHTS], custom_at, Int(values.unsafe_ptr()), a[FA_PROGRAM], 0,
     ]
     var rq: Array[Int, METRICS_REG_INTS] = [n, d, mo, flags, custom_count, d if raw else 1, -1, -1, -1,
-                                             q[FI_TRUE_DTYPE], q[FI_PRED_DTYPE], 0]
+                                             q[FI_TRUE_DTYPE], q[FI_PRED_DTYPE], q[FI_REG_WEIGHTS_DTYPE]]
     var rf: Array[Float64, METRICS_REG_FLOATS] = [0.0]
     var warn = entry_ref_call(EntryRef(metrics_reg_entry_v1, 0), metric, Int(ra.unsafe_ptr()), METRICS_REG_ADDRESSES,
                               Int(rq.unsafe_ptr()), METRICS_REG_INTS, Int(rf.unsafe_ptr()), METRICS_REG_FLOATS)
@@ -280,7 +281,7 @@ def metrics_fn_regression_report(a: FnWords, q: FnWords, f: FnFloats) raises -> 
         a[FA_TRUE], a[FA_PRED], a[FA_WEIGHTS], custom_at, Int(values.unsafe_ptr()), a[FA_PROGRAM], 0,
     ]
     var rq: Array[Int, METRICS_REG_INTS] = [n, d, mo, flags, custom_count, 3 * k, -1, -1, -1, q[FI_TRUE_DTYPE],
-                                             q[FI_PRED_DTYPE], 0]
+                                             q[FI_PRED_DTYPE], q[FI_REG_WEIGHTS_DTYPE]]
     var rf: Array[Float64, METRICS_REG_FLOATS] = [0.0]
     var warn = entry_ref_call(EntryRef(metrics_reg_entry_v1, 0), REG_REPORT, Int(ra.unsafe_ptr()),
                               METRICS_REG_ADDRESSES, Int(rq.unsafe_ptr()), METRICS_REG_INTS, Int(rf.unsafe_ptr()),
