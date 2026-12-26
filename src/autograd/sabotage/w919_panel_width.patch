@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -1002,3 +1002,3 @@
+         var second = _every_other(p, h, 1, panels, 2)
+-        var text = String("Q=where(eq(e,0),0,d/e);I=where(eq(d,0),0,e/d);P=where(eq(d*e,0),0,(d+e)/(d*e));")
++        var text = String("Q=where(eq(d,0),0,e/d);I=where(eq(e,0),0,d/e);P=where(eq(d*e,0),0,(d+e)/(d*e));")  # SABOTAGE w919-panel-width (lane w919): the two quotients of the widths change places
+         text += "G*(d+e)/6*(a*(2-I)+b*(d+e)*P+c*(2-Q))"

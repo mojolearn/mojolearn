@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -4019,3 +4019,3 @@
+             var slope = _tensor_values(p, knots, c, degrees, where, next, [m, curves])
+-            parts.append(p.mul(p.sum(p.mul(slope, g), [1]), p.reshape(signs[d], [1, 1])))
++            parts.append(p.mul(p.sum(p.mul(slope, g), [1]), p.abs(p.reshape(signs[d], [1, 1]))))  # SABOTAGE w919a-descending (lane w919a): a descending axis' slope has the wrong sign
+         r.give(ix, p.reshape(p.join(parts, 1), call.in_shapes[ix].dims()))

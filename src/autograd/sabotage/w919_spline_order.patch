@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -752,3 +752,3 @@
+             self.at = p.mul(self.at, held)
+-        self.pick = _index(p, _tiles(p, n, q), [self.at], [m, q])
++        self.pick = _index(p, p.flip(_tiles(p, n, q), [1]), [self.at], [m, q])  # SABOTAGE w919-spline-order (lane w919): a place's neighbours take each other's weights
+         if loose:

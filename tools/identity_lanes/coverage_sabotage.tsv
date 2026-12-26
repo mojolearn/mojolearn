@@ -4773,4 +4773,46 @@ w918a-tie-share	autograd/sabotage/w918a_tie_share.patch	capi	cpu+gpu	core:identi
 w918a-nearest-sign	autograd/sabotage/w918a_nearest_sign.patch	capi	cpu+gpu	core:identity.w918.gradient-ties	Lane w918a: autograd/function_rules_metrics.mojo _give_side gives the nearest rows of Y the gradient of X: pairwise_distances_argmin_min's in Y reads (-1, 0) for (1, 0).
 w918a-level-root	autograd/sabotage/w918a_level_root.patch	capi	cpu+gpu	core:identity.w918.gradient-averaged-outputs	Lane w918a: autograd/function_rules_metrics.mojo _errors takes the mean of an output for its root: root_mean_squared_error of two averaged outputs reads 0.06 for 0.2121320.
 w918a-quantile-rank	autograd/sabotage/w918a_quantile_rank.patch	capi	cpu+gpu	core:identity.w918.gradient-averaged-outputs	Lane w918a: autograd/function_rules_metrics.mojo _quantile takes the greatest value for the quantile: d2_pinball_score's gradient reads -0.2857143 for -0.48.
+# ---- lane w919 (2026-12-25): the gradient rules of the maps (src/autograd/function_rules_maps.mojo; src/core/schema/verify_lanes.d/composition_w919.json, every gradient by hand). One body for both columns. git apply --check --directory=src. Not yet run.
+w919-panel-width	autograd/sabotage/w919_panel_width.patch	capi	cpu+gpu	core:identity.w919.gradient-trapezoid-simpson	Lane w919: _simpson's two quotients of the widths change places.
+w919-running-forward	autograd/sabotage/w919_running_forward.patch	capi	cpu+gpu	core:identity.w919.gradient-cumulative-simpson-romb	Lane w919: _integral's running sum of the gradient runs from the start: the intervals weigh 1, 11, 111 for 111, 110, 100.
+w919-voigt-width	autograd/sabotage/w919_voigt_width.patch	capi	cpu+gpu	core:identity.w919.gradient-voigt	Lane w919: _voigt's derivative in gamma has the opposite sign where w itself is used.
+w919-turn-sign	autograd/sabotage/w919_turn_sign.patch	capi	cpu+gpu	core:identity.w919.gradient-rotate-euler	Lane w919: _about gives the quaternion's gradient with the opposite sign: (1, 13, 98, 0) for (1, 7, 102, 0).
+w919-half-turn	autograd/sabotage/w919_half_turn.patch	capi	cpu+gpu	core:identity.w919.gradient-quaternions	Lane w919: euler_to_quaternion's gradient without the half: (1, 2, 3) for (0.5, 1, 1.5).
+w919-matrix-branch	autograd/sabotage/w919_matrix_branch.patch	capi	cpu+gpu	core:identity.w919.gradient-matrix-to-quaternion	Lane w919: _from_matrix takes the trace's form where the trace is the smallest.
+w919-frame-radius	autograd/sabotage/w919_frame_radius.patch	capi	cpu+gpu	core:identity.w919.gradient-frames	Lane w919: a step east is divided by the meridian's radius: 1.00674 for 1.
+w919-fold-lost	autograd/sabotage/w919_fold_lost.patch	capi	cpu+gpu	core:identity.w919.gradient-line-filters	Lane w919: _fold drops what the filter read past the ends.
+w919-magnitude-twice	autograd/sabotage/w919_magnitude_twice.patch	capi	cpu+gpu	core:identity.w919.gradient-magnitude-window	Lane w919: _magnitude multiplies by the magnitude instead of dividing.
+w919-ends-lost	autograd/sabotage/w919_ends_lost.patch	capi	cpu+gpu	core:identity.w919.gradient-spline-maps	Lane w919: _prefilter's first scaling of the ends is lost: (0.875, -0.5, 0.125) for (1.75, -1, 0.25).
+w919-axes-swapped	autograd/sabotage/w919_axes_swapped.patch	capi	cpu+gpu	core:identity.w919.gradient-affine	Lane w919: affine_transform's gradient of the matrix is transposed.
+w919-label-count	autograd/sabotage/w919_label_count.patch	capi	cpu+gpu	core:identity.w919.gradient-labels-fourier	Lane w919: _measure multiplies by the elements' number instead of dividing.
+w919-piece-late	autograd/sabotage/w919_piece_late.patch	capi	cpu+gpu	core:identity.w919.gradient-ppoly	Lane w919: _slope_in_place asks for the function's own order: slopes 0.25 and 30 for 1 and 20.
+w919-spline-order	autograd/sabotage/w919_spline_order.patch	capi	cpu+gpu	core:identity.w919.gradient-bspline	Lane w919: _local numbers a spline's coefficients from the end: (0, 0.25, 0.75, 0) for (0.75, 0.25, 0, 0).
+w919-outside-lost	autograd/sabotage/w919_outside_lost.patch	capi	cpu+gpu	core:identity.w919.gradient-interp	Lane w919: _interp gives the last sample nothing of what lies past it: 0 for 10.
+w919-column-offset	autograd/sabotage/w919_column_offset.patch	capi	cpu+gpu	core:identity.w919.gradient-interp1d-columns	Lane w919: _column_terms sets the other linear argument to 1 while the columns are taken.
+w919-surface-side	autograd/sabotage/w919_surface_side.patch	capi	cpu+gpu	core:identity.w919.gradient-surface	Lane w919: _surface takes x's splines for their slopes.
+w919-norm-factor	autograd/sabotage/w919_norm_factor.patch	capi	cpu+gpu	core:identity.w919.gradient-extmath	Lane w919: squared_norm's 2 is lost: (4.957, 13.457) for (7.957, 16.457).
+w919-guard-lost	autograd/sabotage/w919_guard_lost.patch	capi	cpu+gpu	core:identity.w919.gradient-maps-refused	Lane w919: row_norms' guard does not refuse a norm of 0: its backward is not refused.
+# ---- lane w919a (2026-12-25): the audit of the maps' gradient rules, twenty-one more (src/core/schema/verify_lanes.d/composition_w919a.json). Not yet run.
+w919a-node-missed	autograd/sabotage/w919a_node_missed.patch	capi	cpu+gpu	core:identity.w919a.gradient-voigt-middle	Lane w919a: _voigt leaves one node of the trapezoidal rule out.
+w919a-zeta-side	autograd/sabotage/w919a_zeta_side.patch	capi	cpu+gpu	core:identity.w919a.gradient-zetac	Lane w919a: _zetac's cosine term without zeta(1 - s): -0.02533 for -0.03045 at -2.
+w919a-sign-lost	autograd/sabotage/w919a_sign_lost.patch	capi	cpu+gpu	core:identity.w919a.gradient-extmath-more	Lane w919a: svd_flip's signs are lost: 10 and 1000 for -10 and -1000.
+w919a-down-up	autograd/sabotage/w919a_down_up.patch	capi	cpu+gpu	core:identity.w919a.gradient-frames-more	Lane w919a: ecef2ned's down with the sign of up: 4 for 2.
+w919a-near-end	autograd/sabotage/w919a_near_end.patch	capi	cpu+gpu	core:identity.w919a.gradient-geodesy	Lane w919a: vincenty_inverse's first end moves along the line: 1 for -1.
+w919a-slerp-share	autograd/sabotage/w919a_slerp_share.patch	capi	cpu+gpu	core:identity.w919a.gradient-attitude-more	Lane w919a: the angle between two rotations does not move with the first: 0.5412 for 0.4619.
+w919a-last-interval	autograd/sabotage/w919a_last_interval.patch	capi	cpu+gpu	core:identity.w919a.gradient-integrals-more	Lane w919a: Cartwright's third sample with the wrong sign: 17/12 for 5/4.
+w919a-window-ahead	autograd/sabotage/w919a_window_ahead.patch	capi	cpu+gpu	core:identity.w919a.gradient-window-filters	Lane w919a: a filter's gradient is not turned back.
+w919a-tap-weight	autograd/sabotage/w919a_tap_weight.patch	capi	cpu+gpu	core:identity.w919a.gradient-moves	Lane w919a: a place's weights turned round.
+w919a-label-centre	autograd/sabotage/w919a_label_centre.patch	capi	cpu+gpu	core:identity.w919a.gradient-many-labels	Lane w919a: _by_label adds a label's centre.
+w919a-factor-lost	autograd/sabotage/w919a_factor_lost.patch	capi	cpu+gpu	core:identity.w919a.gradient-fourier-factors	Lane w919a: the gradient without the Fourier filter's factor: 30 for 12.80.
+w919a-nearest-term	autograd/sabotage/w919a_nearest_term.patch	capi	cpu+gpu	core:identity.w919a.gradient-one-polynomial	Lane w919a: the rational slope without the nearest point's own term.
+w919a-unsorted	autograd/sabotage/w919a_unsorted.patch	capi	cpu+gpu	core:identity.w919a.gradient-line-kinds	Lane w919a: unsorted data's gradient stays in the sorted order.
+w919a-axis-slope	autograd/sabotage/w919a_axis_slope.patch	capi	cpu+gpu	core:identity.w919a.gradient-tensor-pieces	Lane w919a: each of two axes takes the other's slope: (2, 1) for (1, 2).
+w919a-descending	autograd/sabotage/w919a_descending.patch	capi	cpu+gpu	core:identity.w919a.gradient-interpn	Lane w919a: a descending axis' slope with the wrong sign: -6.75 for 6.75.
+w919a-corner-weights	autograd/sabotage/w919a_corner_weights.patch	capi	cpu+gpu	core:identity.w919a.gradient-scattered	Lane w919a: a triangle's corners take each other's weights.
+w919a-later-pieces	autograd/sabotage/w919a_later_pieces.patch	capi	cpu+gpu	core:identity.w919a.gradient-piece-calculus	Lane w919a: the antiderivative's constants summed over the pieces before.
+w919a-knot-width	autograd/sabotage/w919a_knot_width.patch	capi	cpu+gpu	core:identity.w919a.gradient-spline-calculus	Lane w919a: splantider's widths one knot short.
+w919a-band-forward	autograd/sabotage/w919a_band_forward.patch	capi	cpu+gpu	core:identity.w919a.gradient-fits	Lane w919a: the fit's band counted the other way.
+w919a-pade-rest	autograd/sabotage/w919a_pade_rest.patch	capi	cpu+gpu	core:identity.w919a.gradient-lagrange-pade	Lane w919a: pade's denominator equations left out.
+w919a-mass-side	autograd/sabotage/w919a_mass_side.patch	capi	cpu+gpu	core:identity.w919a.gradient-surfaces-more	Lane w919a: bivariate_spline_integral's first axis' integrals on both axes.
 # ---- END-OF-ROWS (lane w927 appends above this line)

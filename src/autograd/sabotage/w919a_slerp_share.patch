@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -1581,3 +1581,3 @@
+     var w = _formula(p, text, names, values, List[String]())
+-    var da = p.add(p.add(p.mul(w[0], g), p.mul(w[2], y)), p.mul(w[4], b))
++    var da = p.add(p.mul(w[0], g), p.mul(w[2], y))  # SABOTAGE w919a-slerp-share (lane w919a): the angle between the rotations does not move with the first
+     var db = p.add(p.add(p.mul(w[1], g), p.mul(w[3], y)), p.mul(w[4], a))

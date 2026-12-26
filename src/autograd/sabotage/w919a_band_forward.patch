@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -2832,3 +2832,3 @@
+     var rows = p.reshape(_counting(p, count), [count, 1])
+-    var diagonal = p.add(p.sub(picked.at, rows), p.full([1, 1], Float32(k)))
++    var diagonal = p.add(p.sub(rows, picked.at), p.full([1, 1], Float32(k)))  # SABOTAGE w919a-band-forward (lane w919a): the diagonals counted the other way
+     var band = p.transpose(_add_at(p, [count, 2 * k + 1], [rows, diagonal], [count, q], own))

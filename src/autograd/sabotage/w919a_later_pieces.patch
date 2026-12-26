@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -3243,3 +3243,3 @@
+     var shape = p.shapes[constant]
+-    var later = p.node(_OP_CUMSUM, [constant], [1, 1, 1], List[Float32](), shape)  # over the pieces behind each one
++    var later = p.node(_OP_CUMSUM, [constant], [1, 1, 0], List[Float32](), shape)  # SABOTAGE w919a-later-pieces (lane w919a): summed over the pieces before
+     if bernstein:

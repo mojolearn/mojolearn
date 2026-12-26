@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -2186,3 +2186,3 @@
+     at.append(found)
+-    weight.append(made if counts < 0 else p.mul(made, counts))
++    weight.append(p.flip(made, [1]) if counts < 0 else p.mul(p.flip(made, [1]), counts))  # SABOTAGE w919a-tap-weight (lane w919a): a place's weights turned round
+     if not slopes:

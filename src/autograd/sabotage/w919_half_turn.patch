@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -1451,3 +1451,3 @@
+             parts.append(r.backward.sum(r.backward.mul(pulled, turned[k]), [1]))
+-        var d = r.backward.scale(r.backward.join(parts, 1), Float32(0.5) * (_DEG if degrees else Float32(1)))
++        var d = r.backward.scale(r.backward.join(parts, 1), Float32(1) * (_DEG if degrees else Float32(1)))  # SABOTAGE w919-half-turn (lane w919): the angles' halves are lost
+         r.give(i, r.backward.reshape(d, call.in_shapes[i].dims()))

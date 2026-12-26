@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -3632,3 +3632,3 @@
+         var tail = p.scale(p.reshape(l, [m]), Float32(-1))
+-        v = p.join([g if call.output == 0 else p.full([n + 1], Float32(0)), tail], 0)
++        v = p.join([g if call.output == 0 else p.full([n + 1], Float32(0)), p.scale(tail, Float32(0))], 0)  # SABOTAGE w919a-pade-rest (lane w919a): the denominator's equations left out
+     var made = p.conv2d(p.reshape(p.pad(v, 0, 0, m), [1, 1, 1, rows + m]), p.reshape(q, [1, 1, 1, m + 1]))

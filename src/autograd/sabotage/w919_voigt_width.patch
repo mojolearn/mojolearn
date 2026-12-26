@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -1238,3 +1238,3 @@
+     text += "-0.26938068318774984*s*C+where(Q,0.7978845608028654*(d2*P+e2*Y),0)))&"
+-    text += "G*where(N,-J*F,0.13469034159387492*A-where(Q,1.1283791670955126*(e1*P-d1*Y),0))"
++    text += "G*where(N,J*F,0.13469034159387492*A-where(Q,1.1283791670955126*(e1*P-d1*Y),0))"  # SABOTAGE w919-voigt-width (lane w919): the derivative in gamma has the other sign near the centre
+     var made = _formula(p, text, names, values, List[String]())

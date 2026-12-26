@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -2739,3 +2739,3 @@
+             for k in range(many):  # small-loop(as above)
+-                orders += (String(", ") if k > 0 else String("")) + ("1" if k == d else "0")
++                orders += (String(", ") if k > 0 else String("")) + ("0" if k == d else "1")  # SABOTAGE w919a-axis-slope (lane w919a): of two axes each takes the other's slope
+             var slope = _again(r.backward, call, name, kept, _settings(call, List[String]()) + orders + "]}", out_dims)

@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -2090,3 +2090,3 @@
+         for k in range(len(axes)):  # small-loop(the axes)
+-            g = r.backward.ends(g, axes[k], Float32(2), Float32(1), Float32(2))
++            g = r.backward.ends(g, axes[k], Float32(1), Float32(1), Float32(1))  # SABOTAGE w919-ends-lost (lane w919): the first of the two scalings of the ends is lost
+     g = r.backward.call(call.name, [g], String("\"input\": {\"@input\": 0}") + _settings(call, List[String]()), dims)
