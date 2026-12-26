@@ -20,6 +20,7 @@ from image.host.ndi_measure_host import NdiMeasureHost
 from image.ndi_admit import (
     NDI_FORM_NONE, NDI_FORM_SEQUENCE, NDI_F_OPTION, NDI_F_SCALAR, NDI_LIST_FIRST, NDI_MAX_ELEMENTS, NdiRequest, ndi_input,
 )
+from image.ndi_lent import ImageArg, ImageFields, image_arg64
 from image.ndi_measure import (
     MEASURE_LEAST, MEASURE_MOMENT, MEASURE_MOST, MEASURE_OVER_COUNT, MEASURE_OVER_SUM, MEASURE_RAW, MEASURE_ROOT,
     MEASURE_SQUARES, MEASURE_SUM, measure_key,
@@ -45,8 +46,10 @@ comptime NDI_MEASURE_HISTOGRAM = 11
 comptime _Q_INDEX_SHAPE = 20
 
 
-def measure_plan(r: NdiRequest, mut shape: List[Int], where: String, comprehension: Bool = False) raises -> NdiMeasure:
-    """The call's array, labels and groups; `shape`: the index's (none for a number or None). `comprehension`:
+def measure_plan(r: NdiRequest, mut shape: List[Int], mut held: List[ImageArg], where: String,
+                 comprehension: Bool = False) raises -> NdiMeasure:
+    """The call's array, labels and groups; `shape`: the index's (none for a number or None); `held`: the two arrays' float64
+    words, which the caller names after the last step that reads them. `comprehension`:
     labeled_comprehension's (image/ndi_program_entry.mojo), which serves an empty input and has words of its own for shapes that
     do not broadcast."""
     var x = ndi_input(r, where)
@@ -84,8 +87,12 @@ def measure_plan(r: NdiRequest, mut shape: List[Int], where: String, comprehensi
         wanted = List[Int32](capacity=len(asked))
         for j in range(len(asked)):  # driver-loop: over the labels asked for (a parameter, not data)
             wanted.append(Int32(_find(keys, measure_key(dw(asked[j])))))
-    var lent = _lent(x, dims, strides)
-    var lent_labels = _lent(labels, dims, strides) if labels.given() else NdiLent(0, 0, List[Int32]())
+    held.append(image_arg64(x))
+    var lent = _lent(x, held[0], dims, strides)
+    var lent_labels = NdiLent(0, 0, List[Int32](), False)
+    if labels.given():
+        held.append(image_arg64(labels))
+        lent_labels = _lent(labels, held[1], dims, strides)
     return NdiMeasure(lent^, lent_labels^, dims^, strides^, n, labels.given() and form == NDI_FORM_NONE, keys^, wanted^)
 
 
@@ -103,8 +110,9 @@ def _common(a: List[Int], b: List[Int]) raises -> List[Int]:
     return dims^
 
 
-def _lent(x: FnArray, dims: List[Int], strides: List[Int]) -> NdiLent:
-    """The array as the columns read it: as it lies, or by the steps that repeat it over the common shape."""
+def _lent(x: FnArray, words: ImageArg, dims: List[Int], strides: List[Int]) -> NdiLent:
+    """The array, its float64 `words`, as the columns read it: as it lies, or by the steps that repeat it over the common
+    shape."""
     var spread = List[Int32]()
     if x.dims != dims:
         var rank = len(dims)
@@ -121,7 +129,7 @@ def _lent(x: FnArray, dims: List[Int], strides: List[Int]) -> NdiLent:
             step *= own
         for a in range(rank):  # small-loop(the array's axes)
             spread.append(steps[a])
-    return NdiLent(x.address, x.count(), spread^)
+    return NdiLent(words.address, x.count(), spread^, words.there)
 
 
 def _distinct(asked: List[Float64]) -> List[UInt64]:
@@ -155,10 +163,11 @@ def _find(keys: List[UInt64], key: UInt64) -> Int:
     return lo
 
 
-def _one(name: String, dtype: Int) -> FnResult:
+def _one(name: String, dtype: Int, there: Bool) -> ImageFields:
+    """One output; `there`: an array answer stays on the device (a number and scipy's tuples are host values)."""
     var names: List[String] = [name.copy()]
     var dtypes: List[Int] = [dtype]
-    return FnResult(names^, dtypes^)
+    return ImageFields(FnResult(names^, dtypes^), there)
 
 
 def _more(shape: List[Int], last: Int) -> List[Int]:
@@ -167,12 +176,12 @@ def _more(shape: List[Int], last: Int) -> List[Int]:
     return found^
 
 
-def _words[C: NdiMeasureColumn, KIND: Int](mut c: C, how: Int, dst: Int) raises:
+def _words[C: NdiMeasureColumn, KIND: Int](mut c: C, how: Int, dst: Int, stays: Bool) raises:
     """One word for each label from one fold."""
     c.fold[KIND](1, 0)
     c.begin(1)
     c.answer(1, how, 0)
-    c.finish(dst)
+    c.finish(dst, stays)
 
 
 def _positions[C: NdiMeasureColumn](mut c: C, mut result: FnResult, mut nesting: ResultNesting, which: Int, count: Int,
@@ -185,35 +194,45 @@ def _positions[C: NdiMeasureColumn](mut c: C, mut result: FnResult, mut nesting:
 
 def _measured[C: NdiMeasureColumn](r: NdiRequest, which: Int, where: String) raises -> Int:
     var shape = List[Int]()
-    var plan = measure_plan(r, shape, where)
+    var held = List[ImageArg]()
+    var plan = measure_plan(r, shape, held, where)
+    var minted = _answered[C](r, which, where, plan, shape)
+    _ = len(held)  # the arrays' words, read through their addresses above; every queue drained
+    return minted
+
+
+def _answered[C: NdiMeasureColumn](r: NdiRequest, which: Int, where: String, plan: NdiMeasure, shape: List[Int]) raises -> Int:
     var rank = len(plan.dims)
     var listed = len(shape) > 0  # a sequence of labels was asked for
+    var lent = plan.x.there or plan.labels.there
+    var stays = lent and listed  # (a number is a host value)
     if which == NDI_MEASURE_EXTREMA:
         var names: List[String] = [String("minimums"), String("maximums"), String("min_positions"),
                                    String("max_positions")]
         var dtypes: List[Int] = [FN_F64, FN_F64, FN_I64, FN_I64]
-        var result = FnResult(names^, dtypes^)
+        var result = ImageFields(FnResult(names^, dtypes^), stays)
         var low = result.alloc(0, shape)
         var high = result.alloc(1, shape)
         var nesting = ResultNesting()
         var c = C(plan, False)
-        _words[C, MEASURE_LEAST](c, MEASURE_RAW, low)
-        _positions(c, result, nesting, 2, len(plan.wanted), rank, listed)
-        _words[C, MEASURE_MOST](c, MEASURE_RAW, high)
-        _positions(c, result, nesting, 3, len(plan.wanted), rank, listed)
-        return ndi_nested_mint(result, nesting)
+        _words[C, MEASURE_LEAST](c, MEASURE_RAW, low, stays)
+        _positions(c, result.fields, nesting, 2, len(plan.wanted), rank, listed)
+        _words[C, MEASURE_MOST](c, MEASURE_RAW, high, stays)
+        _positions(c, result.fields, nesting, 3, len(plan.wanted), rank, listed)
+        result.kept.give(result.fields)
+        return ndi_nested_mint(result.fields, nesting)
     if which == NDI_MEASURE_MINIMUM_POSITION or which == NDI_MEASURE_MAXIMUM_POSITION:
-        var result = _one("out", FN_I64)
+        var result = _one("out", FN_I64, False)
         var nesting = ResultNesting()
         var c = C(plan, False)
         if which == NDI_MEASURE_MINIMUM_POSITION:
             c.fold[MEASURE_LEAST](1, 0)
         else:
             c.fold[MEASURE_MOST](1, 0)
-        _positions(c, result, nesting, 0, len(plan.wanted), rank, listed)
-        return ndi_nested_mint(result, nesting)
+        _positions(c, result.fields, nesting, 0, len(plan.wanted), rank, listed)
+        return ndi_nested_mint(result.fields, nesting)
     if which == NDI_MEASURE_CENTER:
-        var result = _one("out", FN_F64)
+        var result = _one("out", FN_F64, False)
         var nesting = ResultNesting()
         var found = List[Float64](length=len(plan.wanted) * rank, fill=Float64(0))
         var c = C(plan, False)
@@ -222,9 +241,9 @@ def _measured[C: NdiMeasureColumn](r: NdiRequest, which: Int, where: String) rai
         for a in range(rank):  # driver-loop: over the array's axes
             c.fold[MEASURE_MOMENT](1, a)
             c.answer(1, MEASURE_OVER_SUM, a)
-        c.finish(Int(found.unsafe_ptr()))
-        ndi_tuples(result, nesting, 0, found, rank, listed)
-        return ndi_nested_mint(result, nesting)
+        c.finish(Int(found.unsafe_ptr()), False)
+        ndi_tuples(result.fields, nesting, 0, found, rank, listed)
+        return ndi_nested_mint(result.fields, nesting)
     if which == NDI_MEASURE_HISTOGRAM:
         var bins = r.option(0)
         var low = r.f[NDI_F_OPTION]
@@ -237,27 +256,27 @@ def _measured[C: NdiMeasureColumn](r: NdiRequest, which: Int, where: String) rai
         if max(len(plan.wanted), plan.groups()) > 2147483647 // bins:
             raise Error("ValueError: " + where + ": " + String(len(plan.wanted)) + " histograms of " + String(bins)
                         + " bins are too many")
-        var result = _one("out", FN_I64)
+        var result = _one("out", FN_I64, lent)
         var dst = result.alloc(0, _more(shape, bins))
         var c = C(plan, False)
-        c.histogram(bins, low, high, dst)
+        c.histogram(bins, low, high, dst, lent)
         return result.mint()
-    var result = _one("out", FN_F64)
+    var result = _one("out", FN_F64, stays)
     var dst = result.alloc(0, shape)
     var c = C(plan, which == NDI_MEASURE_MEDIAN)
     if which == NDI_MEASURE_MEDIAN:
-        c.median(dst)
+        c.median(dst, stays)
     elif which == NDI_MEASURE_MINIMUM:
-        _words[C, MEASURE_LEAST](c, MEASURE_RAW, dst)
+        _words[C, MEASURE_LEAST](c, MEASURE_RAW, dst, stays)
     elif which == NDI_MEASURE_MAXIMUM:
-        _words[C, MEASURE_MOST](c, MEASURE_RAW, dst)
+        _words[C, MEASURE_MOST](c, MEASURE_RAW, dst, stays)
     elif which == NDI_MEASURE_SUM:
-        _words[C, MEASURE_SUM](c, MEASURE_RAW, dst)
+        _words[C, MEASURE_SUM](c, MEASURE_RAW, dst, stays)
     elif which == NDI_MEASURE_MEAN:
-        _words[C, MEASURE_SUM](c, MEASURE_OVER_COUNT, dst)
+        _words[C, MEASURE_SUM](c, MEASURE_OVER_COUNT, dst, stays)
     else:
         c.fold[MEASURE_SUM](0, 0)
-        _words[C, MEASURE_SQUARES](c, MEASURE_ROOT if which == NDI_MEASURE_DEVIATION else MEASURE_OVER_COUNT, dst)
+        _words[C, MEASURE_SQUARES](c, MEASURE_ROOT if which == NDI_MEASURE_DEVIATION else MEASURE_OVER_COUNT, dst, stays)
     return result.mint()
 
 

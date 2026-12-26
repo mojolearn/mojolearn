@@ -21,17 +21,19 @@ The answers are float64 values written once in the answer's dtype (image/ndi_out
 input, else float32; out_dtype's for labeled_comprehension. No host step over elements but those two casts, once a call."""
 from std.memory import bitcast
 
+from core.device_write import on_device
 from core.fn_entry_kit import (
-    FN_C128, FN_F32, FN_F64, FN_I32, FN_I64, FN_U32, FN_U8, FnArray, FnResult, fn_as_f32, fn_numbers, fn_shape_text,
+    FN_C128, FN_F32, FN_F64, FN_I32, FN_I64, FN_U32, FN_U8, FnArray, FnResult, fn_numbers, fn_shape_text,
 )
 from core.fn_words import fn_given
 from image.host.ndi_measure_host import NdiMeasureHost
 from image.image_plan import img_map_ints, img_scipy_mode_word
 from image.ndi_admit import (
-    NDI_FORM_NONE, NDI_FORM_SEQUENCE, NDI_F_OPTION, NDI_LIST_FIRST, NDI_LIST_ORIGIN, NDI_MAX_ELEMENTS, NDI_Q_COUNT,
+    NDI_A_OUTPUT, NDI_FORM_NONE, NDI_FORM_SEQUENCE, NDI_F_OPTION, NDI_LIST_FIRST, NDI_LIST_ORIGIN, NDI_MAX_ELEMENTS, NDI_Q_COUNT,
     NDI_Q_OPTION, NdiRequest, ndi_all_kept, ndi_check_origins, ndi_fmode, ndi_footprint, ndi_given_footprint, ndi_input,
     ndi_one_fmode, ndi_spread, ndi_window,
 )
+from image.ndi_lent import ImageArg, ImageFields, image_arg32
 from image.ndi_measure_device import NdiMeasureDevice
 from image.ndi_measure_entry import measure_plan
 from image.ndi_measure_plan import NdiMeasureColumn
@@ -379,7 +381,8 @@ def _geometric_transform[DEVICE: Bool](r: NdiRequest) raises -> Int:
     if mode < 0:
         raise Error("RuntimeError: boundary mode not supported")
     var pairs = ndi_is_complex(x)
-    var result = _result(x.dtype if pairs else FN_F32)
+    # lane w912: the answer of an array lent on the device stays there
+    var result = ImageFields(_result(x.dtype if pairs else FN_F32), on_device(x.dtype) and r.a[NDI_A_OUTPUT] == 0)
     var dst = result.alloc(0, shape)
     if n > 0:
         var request = _request(r, PROGRAM_PLACES, "mapping", where, 0, n)
@@ -396,11 +399,11 @@ def _geometric_transform[DEVICE: Bool](r: NdiRequest) raises -> Int:
             ndi_weave[DEVICE](re, im, n, x.dtype == FN_C128, dst)
             _ = len(parts.re) + len(parts.im)  # read through their addresses above
         else:
-            var xf = fn_as_f32(x)
-            ndi_read_at[DEVICE](request, [NdiRead(xf.address, r.cval(), dst)], ints)
-            _ = len(xf.held)  # read through its address above
+            var xf = image_arg32(x)
+            ndi_read_at[DEVICE](request, [NdiRead(xf.address, r.cval(), dst)], ints, xf.there, result.there())
+            xf.keep()  # read through its address above
     if x.dtype == FN_F64:
-        result.widen(0)
+        result.fields.widen(0)
     return result.mint()
 
 
@@ -433,7 +436,8 @@ def _comprehension[C: NdiMeasureColumn](r: NdiRequest) raises -> Int:
     """The program of each label's elements, in the order of their positions."""
     var where = _where("labeled_comprehension")
     var shape = List[Int]()
-    var plan = measure_plan(r, shape, where, comprehension=True)
+    var held = List[ImageArg]()
+    var plan = measure_plan(r, shape, held, where, comprehension=True)
     var asked = r.form(NDI_LIST_FIRST) != NDI_FORM_NONE  # else scipy answers func of the one group, whatever it holds
     var dtype = FN_F64 if r.option(3) == 0 else r.option(3) - 1
     if dtype != FN_F64 and dtype != FN_F32 and dtype != FN_I32 and dtype != FN_I64 and dtype != FN_U8 and dtype != FN_U32:
@@ -449,10 +453,11 @@ def _comprehension[C: NdiMeasureColumn](r: NdiRequest) raises -> Int:
     request.whole = not asked
     if plan.n > 0 and len(plan.wanted) > 0:
         var column = C(plan, False)
-        column.ordered(request)
+        column.ordered(request)  # (its last read-back waited for every launch over the arrays' words)
     else:
         request.first = List[Int](length=plan.groups(), fill=0)
         request.counts = List[Int](length=plan.groups(), fill=0)
+    _ = len(held)  # the arrays' words, read through their addresses above
     seam_program_over(request)
     var answers = List[Float64](capacity=len(plan.wanted))
     for j in range(len(plan.wanted)):  # driver-loop: over the labels asked for (a parameter, not data)

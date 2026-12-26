@@ -10,7 +10,9 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.d64_words import D64, D64_ZERO, ddiv, dfrom_int, dlt, dw
+from core.device_lent import device_view
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len, frs_exclusive_scan, frs_scan_blocks
+from core.member_dtypes import MEMBER_F64, MEMBER_I64
 from core.neural_context import process_ctx
 from core.transfer import transfer_download_list, transfer_upload_list, transfer_upload_ptr
 from image.ndi_fourier import NdiU64Ptr
@@ -21,7 +23,7 @@ from image.ndi_measure import (
 from image.ndi_measure_plan import NdiLent, NdiMeasure, NdiMeasureColumn, measure_groups_into
 from image.patches_body import ImgI64Ptr
 from image.resample_body import ImgI32Ptr
-from image.resample_device import IMG_CTX_SLOT, IMG_TPB
+from image.resample_device import IMG_CTX_SLOT, IMG_TPB, img_stays
 from optimize.program_request import ProgramRequest
 
 comptime _U32Ptr = MutPointer[UInt32, MutAnyOrigin]
@@ -291,7 +293,10 @@ struct NdiMeasureDevice(NdiMeasureColumn):
             _word(self.slots[slot]), _word(self.slots[0]), _word(self.start), _word(self.wanted), _word(self.words),
             Int32(count), Int32(self.width), Int32(at), Int32(how), grid_dim=_grid(count), block_dim=IMG_TPB)
 
-    def finish(mut self, dst: Int) raises:
+    def finish(mut self, dst: Int, stays: Bool) raises:
+        if stays and len(self.plan.wanted) > 0:
+            img_stays[DType.uint64](self.ctx, self.words, dst, len(self.plan.wanted) * self.width, MEMBER_F64)
+            return
         if len(self.plan.wanted) > 0:
             self.ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst),
                                   src_buf=self.words)
@@ -305,18 +310,18 @@ struct NdiMeasureDevice(NdiMeasureColumn):
             self.ctx.enqueue_function[measure_place_kernel](
                 _word(self.slots[slot]), _word(self.wanted), _word(made), Int32(count), Int32(rank), Int32(a),
                 Int32(self.plan.strides[a]), Int32(self.plan.dims[a]), grid_dim=_grid(count), block_dim=IMG_TPB)
-        self._store(made, count * rank, dst)
+        self._store(made, count * rank, dst, False)
         _ = made^
 
-    def median(mut self, dst: Int) raises:
+    def median(mut self, dst: Int, stays: Bool) raises:
         var count = len(self.plan.wanted)
         self.begin(1)
         self.ctx.enqueue_function[measure_median_kernel](
             _word(self.x), _word(self.order), _word(self.start), _word(self.wanted), _word(self.words), Int32(count),
             grid_dim=_grid(count), block_dim=IMG_TPB)
-        self.finish(dst)
+        self.finish(dst, stays)
 
-    def histogram(mut self, bins: Int, low: Float64, high: Float64, dst: Int) raises:
+    def histogram(mut self, bins: Int, low: Float64, high: Float64, dst: Int, stays: Bool) raises:
         var k = self.plan.groups()
         var total = len(self.plan.wanted) * bins
         var counts = self.ctx.enqueue_create_buffer[DType.int32](k * bins)
@@ -329,7 +334,7 @@ struct NdiMeasureDevice(NdiMeasureColumn):
         self.ctx.enqueue_function[measure_counts_kernel](
             _word(counts), _word(self.wanted), _word(made), Int32(total), Int32(bins), grid_dim=_grid(total),
             block_dim=IMG_TPB)
-        self._store(made, total, dst)
+        self._store(made, total, dst, stays)
         _ = made^
         _ = counts^
 
@@ -346,8 +351,12 @@ struct NdiMeasureDevice(NdiMeasureColumn):
             grid_dim=_grid(n), block_dim=IMG_TPB)
         _ = measure_groups_into(transfer_download_list[DType.int32](self.ctx, self.start, k + 1), k, r)
 
-    def _store(self, made: DeviceBuffer[DType.int64], n: Int, dst: Int) raises:
-        """The words of `made` (its whole length when n is above 0) into the caller's; waits."""
+    def _store(self, made: DeviceBuffer[DType.int64], n: Int, dst: Int, stays: Bool) raises:
+        """The words of `made` (its whole length when n is above 0) into the caller's, or the device words they stay in;
+        waits."""
+        if stays and n > 0:
+            img_stays[DType.int64](self.ctx, made, dst, n, MEMBER_I64)
+            return
         if n > 0:
             self.ctx.enqueue_copy(dst_ptr=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=made)
         self.ctx.synchronize()
@@ -358,8 +367,12 @@ def _upload(ctx: DeviceContext, lent: NdiLent, n: Int) raises -> DeviceBuffer[DT
     reads when none is lent)."""
     if lent.address == 0:
         return ctx.enqueue_create_buffer[DType.uint64](1)
-    var own = transfer_upload_ptr[DType.uint64](
-        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=lent.address), lent.count, lent.count)
+    var own: DeviceBuffer[DType.uint64]
+    if lent.there:  # lane w912: read where it lies (no launch of this file writes its input)
+        own = device_view[DType.uint64](ctx, lent.address, lent.count)
+    else:
+        own = transfer_upload_ptr[DType.uint64](
+            ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=lent.address), lent.count, lent.count)
     if len(lent.spread) == 0:
         return own^
     var g = transfer_upload_list[DType.int32](ctx, lent.spread, len(lent.spread), len(lent.spread))

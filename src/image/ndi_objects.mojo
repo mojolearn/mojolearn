@@ -24,9 +24,10 @@ comptime OBJECT_CHUNK = 1024
 
 
 trait NdiObjectsColumn(Deinitable, Movable):
-    """find_objects over one array of n float64 words, on a column."""
+    """find_objects over one array of n float64 words, on a column. `there`: the words are device memory (lane w912; never on
+    the host's)."""
 
-    def __init__(out self, address: Int, n: Int) raises:
+    def __init__(out self, address: Int, n: Int, there: Bool) raises:
         ...
 
     def most(self) raises -> Int:
@@ -42,7 +43,7 @@ trait NdiObjectsColumn(Deinitable, Movable):
 trait NdiValuesColumn(Deinitable, Movable):
     """value_indices over one array of n float64 words, on a column: the elements ordered by value, then position."""
 
-    def __init__(out self, address: Int, n: Int, dims: List[Int], strides: List[Int]) raises:
+    def __init__(out self, address: Int, n: Int, dims: List[Int], strides: List[Int], there: Bool) raises:
         ...
 
     def all_whole(self) -> Bool:

@@ -27,7 +27,7 @@ struct NdiObjectsHost(NdiObjectsColumn):
     var x: Int
     var n: Int
 
-    def __init__(out self, address: Int, n: Int) raises:
+    def __init__(out self, address: Int, n: Int, there: Bool) raises:
         self.x = address
         self.n = n
 
@@ -78,7 +78,7 @@ struct NdiValuesHost(NdiValuesColumn):
     var starts: List[Int32]  # each run's first place, then n
     var values: List[UInt64]
 
-    def __init__(out self, address: Int, n: Int, dims: List[Int], strides: List[Int]) raises:
+    def __init__(out self, address: Int, n: Int, dims: List[Int], strides: List[Int], there: Bool) raises:
         self.order = List[Int]()
         self.dims = dims.copy()
         self.strides = strides.copy()

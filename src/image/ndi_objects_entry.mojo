@@ -16,6 +16,7 @@ from core.result_array import ResultNesting
 from image.host.ndi_objects_host import NdiObjectsHost, NdiValuesHost
 from image.ndi_admit import NDI_MAX_ELEMENTS, NdiRequest, ndi_input
 from image.ndi_binary import ndi_cross
+from image.ndi_lent import ImageArg, image_arg64
 from image.ndi_objects import NdiObjectsColumn, NdiValuesColumn
 from image.ndi_objects_device import NdiObjectsDevice, NdiValuesDevice
 from image.ndi_watershed import ndi_watershed
@@ -76,10 +77,12 @@ def ndi_find_objects_call[DEVICE: Bool](r: NdiRequest, where: String) raises -> 
             g.append(Int32(x.dims[a]))
         for a in range(rank):  # small-loop(the array's axes)
             g.append(Int32(strides[a]))
+        var words = image_arg64(x)
         comptime if DEVICE:
-            most = _boxes[NdiObjectsDevice](x, g, most, where, low, high)
+            most = _boxes[NdiObjectsDevice](x, words, g, most, where, low, high)
         else:
-            most = _boxes[NdiObjectsHost](x, g, most, where, low, high)
+            most = _boxes[NdiObjectsHost](x, words, g, most, where, low, high)
+        words.keep()  # read through its address above
     for l in range(most):  # driver-loop: over the labels (one box each)
         var path = String("objects.") + String(l)
         var there = n > 0 and high[l * rank] >= 0
@@ -93,10 +96,10 @@ def ndi_find_objects_call[DEVICE: Bool](r: NdiRequest, where: String) raises -> 
     return ndi_nested_mint(result, nesting)
 
 
-def _boxes[C: NdiObjectsColumn](x: FnArray, g: List[Int32], asked: Int, where: String, mut low: List[Int32],
-                                mut high: List[Int32]) raises -> Int:
-    """The number of boxes, max_label or below 1 the largest label, and the boxes."""
-    var column = C(x.address, x.count())
+def _boxes[C: NdiObjectsColumn](x: FnArray, words: ImageArg, g: List[Int32], asked: Int, where: String,
+                                mut low: List[Int32], mut high: List[Int32]) raises -> Int:
+    """The number of boxes, max_label or below 1 the largest label, and the boxes. `words`: the array's float64 words."""
+    var column = C(words.address, x.count(), words.there)
     var m = asked if asked >= 1 else column.most()
     if m > NDI_MAX_ELEMENTS // x.rank():
         raise Error("ValueError: " + where + ": " + String(m) + " labels are too many")
@@ -143,16 +146,19 @@ def ndi_value_indices_call[DEVICE: Bool](r: NdiRequest, where: String) raises ->
     if n == 0:
         nesting.as_empty_mapping("indices")
         return ndi_nested_mint(result, nesting)
+    var words = image_arg64(x)
     comptime if DEVICE:
-        _indices[NdiValuesDevice](r, x, result, nesting)
+        _indices[NdiValuesDevice](r, x, words, result, nesting)
     else:
-        _indices[NdiValuesHost](r, x, result, nesting)
+        _indices[NdiValuesHost](r, x, words, result, nesting)
+    words.keep()  # read through its address above
     return ndi_nested_mint(result, nesting)
 
 
-def _indices[C: NdiValuesColumn](r: NdiRequest, x: FnArray, mut result: FnResult, mut nesting: ResultNesting) raises:
+def _indices[C: NdiValuesColumn](r: NdiRequest, x: FnArray, words: ImageArg, mut result: FnResult,
+                                 mut nesting: ResultNesting) raises:
     var rank = x.rank()
-    var column = C(x.address, x.count(), x.dims, _strides(x.dims))
+    var column = C(words.address, x.count(), x.dims, _strides(x.dims), words.there)
     if not column.all_whole():
         raise Error("ValueError: Parameter 'arr' must be an integer array")
     var starts = column.runs()
@@ -206,7 +212,8 @@ def ndi_watershed_call[DEVICE: Bool](r: NdiRequest, where: String) raises -> Int
     var result = FnResult(names^, dtypes^)
     var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=result.alloc(0, x.dims))
     if n > 0:
-        var src = FnF64Ptr(unsafe_from_address=x.address)
+        var words = image_arg64(x)  # (host words: the schema's host_read)
+        var src = FnF64Ptr(unsafe_from_address=words.address)
         var given = FnF64Ptr(unsafe_from_address=markers.address)
         var values = List[Int32](capacity=n)
         var labels = List[Int64](capacity=n)
@@ -221,6 +228,7 @@ def ndi_watershed_call[DEVICE: Bool](r: NdiRequest, where: String) raises -> Int
             values.append(Int32(Int(v)))
             labels.append(Int64(Int(m)))
             most = max(most, Int(v))
+        words.keep()  # read through its address above
         ndi_watershed(values, most, x.dims, _strides(x.dims), steps, labels)
         for t in range(n):  # PACK: the answer
             dst[t] = labels[t]
