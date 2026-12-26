@@ -20,8 +20,9 @@ column's DeviceOps, so the GPU path is GPU only, as the fits'. No estimator is m
                              None), 8 predecessor_correction; floats 3 min_samples, 0 min_cluster_size... see `_op_xi`
   every op  ints 10 + k the dtype word of address k: with core/device_write.mojo's device bit the array is read where it
             lies on the device, and the call's array answers stay there (lane w913b). sample_weight has no such word: the
-            seeding (cluster/plus_plus_cells.mojo) takes a list. A bandwidth and the clusters of cluster_optics_xi, which
-            its host loop over the steep areas makes, are host values.
+            seeding (cluster/plus_plus_cells.mojo) takes a list. A bandwidth is a number, and the clusters of
+            cluster_optics_xi, found on the device, come home as the list the body answers (x_cluster/optics_xi_device.mojo):
+            host values.
   result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
 
 CARE: once per call: each array one slot, one step on the column (the step's own cells, parallel inside), the answer
