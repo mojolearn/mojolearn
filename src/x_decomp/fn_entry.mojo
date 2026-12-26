@@ -1172,12 +1172,23 @@ def _range_finder(a: _IntP, q: _IntP) raises -> Int:
     var rows = q[_I_R0]
     var cols = q[_I_C0]
     _nonempty("A", rows, cols)
-    if not host_all_finite_f32_strided(a[_A_IN0], cols * 4, 4, rows, cols):
+    var call = _lent(a, q, False)
+    if not call.finite(0, a[_A_IN0], rows * cols):
         raise Error("A: input must be finite; NaN/inf are unsupported")
     var size = q[_I_P0]
     var wide = min(size, rows)
     var kit = _kit(a, q)
     try:
+        if call.there != 0:
+            # lane w910: the one driver on a matrix copied from where it lies, its basis copied into the RESULT's words
+            var there = List[ResultArray]()
+            var x = kit.lend(a[_A_IN0], rows, cols)
+            var made = kit.device_output(rows, wide)
+            ld_rsvd_run(kit, [0, 0, 0, 0], [rows, cols, size, 0, q[_I_P1], 0, 0, RSVD_RANGE, q[_I_P3] & 0xFFFFFFFF, 0,
+                        kit.device(x), kit.matrices[made].device, -1, -1, q[_I_P2]])
+            kit.land(made, call.make(there, String("Q"), [rows, wide]))
+            call.give(there)
+            return result_mint(-1, there^)
         var basis = List[UInt8](unsafe_uninit_length=max(rows * wide * 4, 8))  # the driver writes every word
         var to = Int(basis.unsafe_ptr())
         ld_rsvd_run(kit, [a[_A_IN0], to, to, to],
@@ -1902,7 +1913,7 @@ def _slogdet(a: _IntP, q: _IntP, fast: Bool = False) raises -> Int:
     var n = shape[nd - 1]
     var items = _stack_items(shape)
     if call.there != 0 and count > 0:
-        return _slogdet_lent(call, a, q, finite, n, items, _batch_shape(shape))
+        return _slogdet_lent(call, a, q, finite, n, items, _batch_shape(shape), fast)
     var signs = List[UInt8](unsafe_uninit_length=max(items * 4, 8))
     var logs = List[UInt8](unsafe_uninit_length=max(items * 4, 8))
     var sign_at = _F32P(unsafe_from_address=Int(signs.unsafe_ptr()))
@@ -1942,18 +1953,25 @@ def _slogdet(a: _IntP, q: _IntP, fast: Bool = False) raises -> Int:
             kit.close()
     _ = len(lu)  # read and written through their addresses above
     _ = len(piv)
-    var batch = _batch_shape(shape)
+    var fields = _logdet_fields(signs^, logs^, items, _batch_shape(shape), fast)
+    return result_mint(-1, fields^)
+
+
+def _logdet_fields(var signs: List[UInt8], var logs: List[UInt8], items: Int, batch: List[Int], fast: Bool) -> List[ResultArray]:
+    """`_slogdet`'s RESULT: sign and logabsdet, or (`fast`) the one field logdet."""
     var fields = List[ResultArray]()
     if fast:
+        var sign_at = _F32P(unsafe_from_address=Int(signs.unsafe_ptr()))
+        var log_at = _F32P(unsafe_from_address=Int(logs.unsafe_ptr()))
         for item in range(items):  # driver-loop: over the stack's matrices
             if not (sign_at[item] > Float32(0)):
                 log_at[item] = bitcast[DType.float32](UInt32(0xFF800000))  # -inf
         _ = signs^  # read above
         fields.append(_shaped(String("logdet"), MEMBER_F32, batch, logs^))
-        return result_mint(-1, fields^)
+        return fields^
     fields.append(_shaped(String("sign"), MEMBER_F32, batch, signs^))
     fields.append(_shaped(String("logabsdet"), MEMBER_F32, batch, logs^))
-    return result_mint(-1, fields^)
+    return fields^
 
 
 def _cond(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
@@ -2416,7 +2434,7 @@ def _det_lent(
 
 
 def _slogdet_lent(
-    mut call: LentCall, a: _IntP, q: _IntP, finite: Bool, n: Int, items: Int, batch: List[Int]
+    mut call: LentCall, a: _IntP, q: _IntP, finite: Bool, n: Int, items: Int, batch: List[Int], fast: Bool
 ) raises -> Int:
     """`_slogdet`'s matrices: the factor and the logarithms' sum on the device, the diagonal's n words and one sum down."""
     var signs = List[UInt8](unsafe_uninit_length=max(items * 4, 8))
@@ -2450,9 +2468,7 @@ def _slogdet_lent(
                 sign_at[item] = Float32(-1) if (negative & 1) != 0 else Float32(1)
         finally:
             kit.close()
-    var fields = List[ResultArray]()
-    fields.append(_shaped(String("sign"), MEMBER_F32, batch, signs^))
-    fields.append(_shaped(String("logabsdet"), MEMBER_F32, batch, logs^))
+    var fields = _logdet_fields(signs^, logs^, items, batch, fast)
     call.give(fields)
     return result_mint(-1, fields^)
 

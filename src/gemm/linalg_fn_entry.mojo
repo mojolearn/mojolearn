@@ -3501,6 +3501,7 @@ def _spatial_procrustes(a: _IntP) raises:
         raise Error("ValueError: Input matrices must be >0 rows and >0 cols")
     _finite_or_refuse(a, 0, m * n)
     _finite_or_refuse(a, 1, m * n)
+    var lent = a[LINALG_FN_CALL] != 0  # lane w910: a matrix on the device is copied from there and the two stay there
     var first = List[UInt8]()
     var second = List[UInt8]()
     var left: List[Float32] = [Float32(0)]  # the disparity
@@ -3509,7 +3510,7 @@ def _spatial_procrustes(a: _IntP) raises:
         var rows = kit.constant(Float32(m))
         var unit = List[Int]()  # the two standardized matrices
         for which in range(2):  # small-loop(the two inputs)
-            var x = kit.borrow(a[LINALG_FN_IN0 + which], m, n)
+            var x = _lent_matrix(a, kit, which, 0, m, n) if lent else kit.borrow(a[LINALG_FN_IN0 + which], m, n)
             var mean = kit.ew(OP_DIV, kit._sum(x, True), rows)
             var z = kit.ew(OP_SUB, x, mean)
             var size = identical_sqrt(kit.total_word(kit.ew(OP_MUL, z, z)))
@@ -3520,19 +3521,28 @@ def _spatial_procrustes(a: _IntP) raises:
         var u = 0
         var w = 0
         var vt = 0
-        var product_at = kit.addr(kit.mm(unit[0], unit[1], ta=True))
-        _svd_kit(kit, product_at, n, n, False, False, u, w, vt)
+        var product = kit.mm(unit[0], unit[1], ta=True)
+        if lent:
+            _svd_there(kit, product, n, n, False, False, u, w, vt)
+        else:
+            var product_at = kit.addr(product)
+            _svd_kit(kit, product_at, n, n, False, False, u, w, vt)
         var scale = kit.total_word(w)
         var turned = kit.mm(unit[1], kit.mm(u, vt), tb=True)
         var fitted = kit.ew(OP_SCALE, turned, scalar=Float64(scale))
         var gap = kit.ew(OP_SUB, unit[0], fitted)
         left[0] = kit.total_word(kit.ew(OP_MUL, gap, gap))
-        first = result_bytes(kit.ptr(unit[0]), m * n)
-        second = result_bytes(kit.ptr(fitted), m * n)
+        if lent:
+            kit.land(unit[0], _lent_field(a, String("mtx1"), List[Int](), m, n))
+            kit.land(fitted, _lent_field(a, String("mtx2"), List[Int](), m, n))
+        else:
+            first = result_bytes(kit.ptr(unit[0]), m * n)
+            second = result_bytes(kit.ptr(fitted), m * n)
     finally:
         kit.close()
-    linalg_fn_field(a, String("mtx1"), MEMBER_F32, ashape, first^)
-    linalg_fn_field(a, String("mtx2"), MEMBER_F32, ashape, second^)
+    if not lent:
+        linalg_fn_field(a, String("mtx1"), MEMBER_F32, ashape, first^)
+        linalg_fn_field(a, String("mtx2"), MEMBER_F32, ashape, second^)
     _results(a)[].append(result_words(String("disparity"), left, 0))
 
 
@@ -4537,6 +4547,8 @@ def _serve_lent(operation: Int, a: _IntP, q: _IntP, f: _F64P, there: Int) raises
         _procrustes(a, q)
     elif operation == LINALG_FN_NULL_SPACE or operation == LINALG_FN_ORTH:
         _basis(a, q, f, operation == LINALG_FN_NULL_SPACE)
+    elif operation == LINALG_FN_PROCRUSTES:
+        _spatial_procrustes(a)
     else:
         raise Error("RuntimeError: linalg function " + String(operation) + " reads no array on the device")
     call.give(_results(a)[])

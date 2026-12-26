@@ -134,6 +134,7 @@ from signal.window_units import (
     frequency_axis, segment_axis,
 )
 from signal.more_cells import MC_COHERENCE
+from signal.device.sig_device import sig_climbs_device  # lane w910
 from signal.samples_run import SampleTables, samples_run, samples_words, wide_words
 from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
 from signal.sig_decide import (
@@ -390,7 +391,8 @@ def _places(operation: Int, a: FnIntPtr, q: FnIntPtr) -> Int:
             places = SIG_ON_X | SIG_ON_ANSWER
         if on_device(q[_Q_DT2]):
             var second = (operation == _OP_CSD or operation == _OP_COHERENCE or operation == _OP_CONVOLVE
-                          or operation == _OP_CORRELATE)
+                          or operation == _OP_CORRELATE
+                          or (operation >= _OP_TRAPEZOID and operation <= _OP_CUMSIMPSON))  # (scipy.integrate's x: lane w910)
             places |= SIG_ON_ANSWER | (SIG_ON_SECOND if second else SIG_ON_STATE)
         if operation == _OP_WAVEREC and a[_A_X] != 0:
             var t = _I64P(unsafe_from_address=a[_A_X])
@@ -2705,7 +2707,12 @@ def _integrate_fn(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, operation: Int) raises:
                 d -= 1
         g[2 + 2 * r] = Int64(xx.count())
         if operation == _OP_CUMSIMPSON and n >= 3:
-            _check_increasing(xx.address, xx.count(), n, Int(g[2 + r + axis]))
+            if (a[_A_PLACES] & SIG_ON_SECOND) != 0:  # lane w910: x lies on the device
+                comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                    if xx.count() > 0 and not sig_climbs_device(xx.address, xx.count(), n, Int(g[2 + r + axis])):
+                        raise Error(_NOT_INCREASING)
+            else:
+                _check_increasing(xx.address, xx.count(), n, Int(g[2 + r + axis]))
     g.extend(extra.copy())
     var out_dims = List[Int]()
     var m = n - 1 + (1 if initial else 0)
@@ -2768,6 +2775,9 @@ def _romb_weights(n: Int) raises -> List[Int64]:
     return weights^
 
 
+comptime _NOT_INCREASING = "ValueError: Input x must be strictly increasing."
+
+
 def _check_increasing(address: Int, count: Int, n: Int, step: Int) raises:
     """SciPy's refusal of an x that does not increase along the axis (cumulative_simpson), over the host's cores: `count`
     words, `step` from one sample to the next."""
@@ -2785,7 +2795,7 @@ def _check_increasing(address: Int, count: Int, n: Int, step: Int) raises:
     host_parallelize(scan, tasks)
     for t in range(tasks):  # small-loop(the tasks' answers)
         if bad[t] != 0:
-            raise Error("ValueError: Input x must be strictly increasing.")
+            raise Error(_NOT_INCREASING)
 
 
 def _fields(operation: Int) -> FnResult:
