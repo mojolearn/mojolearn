@@ -70,7 +70,7 @@ independent: a caller runs folds and candidates on its own workers, one
 handle each. Serial by nature here: the store's bookkeeping.
 """
 from std.memory import unsafe_memcpy
-from core.admitted_refusals import admitted_finite_refuse
+from core.admitted_refusals import admitted_finite_refuse, admitted_finite_wording
 from x_decomp.pca_native_api import (
     PCAFitRequest, PCAFitResult, PCAQueryRequest, PCAQueryResult, PCAFoldStore, PCANativeDriver, PCA_CAP_WHITEN,
 )
@@ -102,9 +102,14 @@ from core.member_abi import (
 from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: an assigned components_
 from core.member_abi import MEMBER_IGNORES_Y  # lane w60-compose: PCA / TruncatedSVD fit reads no y
 from core.member_abi import MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_X_UNTESTED  # lane w925
+from core.member_device_io import (
+    MemberHandoff, MemberHandoffSaved, member_handoff_enter, member_handoff_finite, member_handoff_read,
+    member_handoff_route, member_is_handoff,
+)
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.prep_entry_table import xp_transport_call
+from core.store_entry_table import xp_store_ref
 from core.transport_abi import XP_DEV_ADOPT
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION
 from core.native_descriptor_abi import NativeDescriptorError
@@ -168,6 +173,10 @@ comptime DECOMP_STORE_PREFIX = "msel_fold"
 #: Lane vdf-scope-neural6: 2^21, above SEQ_ROUTE_STORE (2^20), since a PCA
 #: route's flags are its PCA_CAP_* word and PCA_CAP_HOST is 32.
 comptime DECOMP_ROUTE_XD_STORE = 2097152
+#: Lane w925: the kind's estimators entry (`route.entry`) reads THE FOLD X WORD (core/fold_x_device.mojo) where it uploads
+#: X or the scores, so a fit, a transform and an inverse_transform read a hand-off X where it lies; the capability
+#: answer names them only on a route with this bit.
+comptime DECOMP_ROUTE_SLOT_X = 4194304
 #: The scope cache's family prefix of that store (the XDecomp members' prefix:
 #: one cached X per scope serves both).
 comptime DECOMP_XD_STORE_PREFIX = "x_decomp"
@@ -456,6 +465,13 @@ def _rows_open_xd(call: _Call) raises -> _Rows:
     rows are taken there on the device (one gather); `x` is then `-(id + 1)` of that pool id, read in place by
     the randomized driver. Otherwise `_rows_open(call, False)` (X itself, or the fold gathered on the host)."""
     var route = call[].route
+    if call[].x.data < 0:
+        # a hand-off X (lane w925): its words into a pool id the randomized driver reads in place, freed by `_rows_close`
+        var handed = _Rows(call[].x.rows, 0)
+        handed.xd_taken = xp_transport_call(route.third, XP_DEV_ADOPT, List[Int](),
+                                            [fold_x_slot(call[].x.data), call[].x.rows * call[].x.cols])
+        handed.x = fold_x_word(handed.xd_taken)
+        return handed^
     if (route.flags & DECOMP_ROUTE_XD_STORE) == 0 or not route.has_third or call[].scope < 0 or call[].pin == 0:
         return _rows_open(call, False)
     var index = call[].row_index
@@ -951,6 +967,17 @@ def _fit_tsvd_rows(slot: _Slot, call: _Call, mut held: _Rows, rows: Int, cols: I
         if tsqr:
             tsvd_tsqr_refuse((flags & DECOMP_ROUTE_TSQR) != 0)  # RUN
             request.route = TSVD_TSQR
+            if held.x < 0:
+                # a hand-off X (lane w925): the TSQR provider reads host words only (`fast` builds only: an identical build
+                # never takes this route), so the words come home once for the fit's two entries
+                held.gathered = List[Int32](unsafe_uninit_length=rows * cols)
+                var home = MemberHandoff()
+                home.store = xp_store_ref(route.mode, route.vendor)
+                home.slot = fold_x_slot(held.x)
+                home.rows = rows
+                home.cols = cols
+                request.source = Int(held.gathered.unsafe_ptr())
+                member_handoff_read(home, request.source)
             var result = TSVDNativeDriver(route.second.call).fit(request)
             if test:
                 admitted_finite_refuse(result.finite, estimator)
@@ -1327,6 +1354,20 @@ def _outputs(call: _Call) raises:
     raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
 
 
+def _handed_enter(call: _Call) raises:
+    """A HAND-OFF X of any operation (lane w925): its finite test on the device (one status word) before the state
+    changes, in the words the entries' own test raises, then the slot's address word. The caller's host admission makes no
+    test of a hand-off X and the family's flags word names none (core/member_host_surface.mojo
+    `member_host_handed_flags`), so it is made here unless MEMBER_X_FINITE says it was; the flag then keeps a fit's and a
+    TruncatedSVD transform's entry from testing the same words again."""
+    if (call[].flags & MEMBER_X_FINITE) == 0 and call[].state != 0:
+        if not member_handoff_finite(call[].route, call[].x):
+            var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+            raise Error(admitted_finite_wording(_name(slot), "X"))
+        call[].flags = (call[].flags | MEMBER_X_FINITE) & ~MEMBER_X_UNTESTED
+    _ = member_handoff_enter(call, String("DECOMPOSITION"), True)
+
+
 def _decomposition_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -1361,6 +1402,10 @@ def _decomposition_member(operation: Int, address: Int) raises -> Int:
             if (call[].route.flags & DECOMP_ROUTE_XD_STORE) != 0 and call[].route.has_third and (
                     member_handoff_route(call[].route)):
                 mask |= MEMBER_DEVICE_X_PREDICT  # score and score_samples (lane w833: `_pca_factor`)
+        if ((call[].route.flags & DECOMP_ROUTE_SLOT_X) != 0 and call[].route.has_third
+                and member_handoff_route(call[].route)):
+            # lane w925: both kinds; no fit keeps the caller's X (no MEMBER_BORROWS_FIT)
+            mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count != DECOMP_PARAM_COUNT or not call[].params:
@@ -1413,12 +1458,17 @@ def decomposition_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
     """The member entry of PCA and TruncatedSVD (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "DECOMPOSITION")
+        var call = _Call(unsafe_from_address=address)
+        var handed = member_is_handoff(call[].x)  # (lane w925: every operation; one compare for a host X)
+        var saved = MemberHandoffSaved(call[].x, call[].flags)
         var word = 0
         try:
+            if handed:
+                _handed_enter(call)
             word = _decomposition_member(operation, address)
         finally:
-            handed.close(_Call(unsafe_from_address=address))
+            if handed:
+                saved.restore(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
