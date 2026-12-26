@@ -1,0 +1,11 @@
+diff --git a/signal/samples_run.mojo b/signal/samples_run.mojo
+--- a/signal/samples_run.mojo
++++ b/signal/samples_run.mojo
+@@ -397,6 +397,6 @@
+         for k in range(steps):  # driver-loop: over the doublings of the reach (each reads the rows of the last)
+             ctx.enqueue_function[carry_kernel](
+-                pp + k * s * s, now.unsafe_ptr(), then.unsafe_ptr(), Int64(s), Int64(1 << k), Int64(total),
++                pp + k * s * s, now.unsafe_ptr(), then.unsafe_ptr(), Int64(s), Int64(1), Int64(total),  # SABOTAGE w910a-scan-reach-one: every step of the blocks' scan reaches one block back
+                 grid_dim=((total + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
+             )
+             swap(now, then)

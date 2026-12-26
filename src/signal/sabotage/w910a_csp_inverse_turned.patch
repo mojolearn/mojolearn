@@ -1,0 +1,10 @@
+diff --git a/signal/device/csp_device.mojo b/signal/device/csp_device.mojo
+--- a/signal/device/csp_device.mojo
++++ b/signal/device/csp_device.mojo
+@@ -782,5 +782,5 @@
+         var j = w - line * Int(k)
+         var e = line // Int(c)
+-        dst[w] = mul(x[e * Int(k) + j], p[j * Int(c) + line - e * Int(c)])
++        dst[w] = mul(x[e * Int(k) + j], p[(Int(k) - 1 - j) * Int(c) + line - e * Int(c)])  # SABOTAGE w910a-csp-inverse-turned: the components' patterns in the other order
+
+

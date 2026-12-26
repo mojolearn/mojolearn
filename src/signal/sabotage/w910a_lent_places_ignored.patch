@@ -1,0 +1,9 @@
+diff --git a/signal/device/sig_device.mojo b/signal/device/sig_device.mojo
+--- a/signal/device/sig_device.mojo
++++ b/signal/device/sig_device.mojo
+@@ -1622,4 +1622,4 @@
+         dst = ctx.enqueue_create_buffer[DType.uint64](p.n_out)
+-    var hx = Int32(1 if has_x else 0)
++    var hx = Int32(1 if has_x and not stays else 0)  # SABOTAGE w910a-lent-places-ignored: an integral that stays on the device takes its samples 1 apart
+     var dx = UInt64(p.w19)
+     ctx.enqueue_function[sig_integ_run_kernel[kind]](

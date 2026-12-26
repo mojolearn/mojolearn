@@ -1,0 +1,9 @@
+diff --git a/signal/samples_fn_entry.mojo b/signal/samples_fn_entry.mojo
+--- a/signal/samples_fn_entry.mojo
++++ b/signal/samples_fn_entry.mojo
+@@ -533,4 +533,4 @@
+         var p = NdiProgram(dims, Float64(0))
+-        p.ranked(0, 1, NdiWindow(size^, kept^, List[Float32]()), List[Int](length=nd, fill=0), IMG_FMODE_CONSTANT, rank,
++        p.ranked(0, 1, NdiWindow(size^, kept^, List[Float32]()), List[Int](length=nd, fill=0), IMG_FMODE_CONSTANT, 0 if there else rank,  # SABOTAGE w910a-lent-rank-least: a filter of a lent array answers the window's least
+                  ndi_rank_few[DType.float32]() if single else ndi_rank_few[DType.uint64]())
+         seam_ndi_ranked[DEVICE](x.address, p, single, dst, there)  # (lane w912's `lent`: both addresses lie on the device)
