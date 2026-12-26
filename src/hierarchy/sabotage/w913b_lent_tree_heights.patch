@@ -1,0 +1,12 @@
+diff --git a/hierarchy/row_steps.mojo b/hierarchy/row_steps.mojo
+--- a/hierarchy/row_steps.mojo
++++ b/hierarchy/row_steps.mojo
+@@ -179,7 +179,7 @@
+         var at = t * Int(cols)
+         children.unsafe_store(2 * t, Int32(dto_int(words.unsafe_load(at))))
+         children.unsafe_store(2 * t + 1, Int32(dto_int(words.unsafe_load(at + 1))))
+-        hgt.unsafe_store(t, dto_f32(words.unsafe_load(at + 2)))
++        hgt.unsafe_store(t, dto_f32(words.unsafe_load(at + 3)))  # SABOTAGE w913b-lent-tree-heights: the sizes for the heights
+
+
+ def packed_kernel(count: Int32, cols: Int32, words: _U64P, dst: _U64P, to: Int32):
