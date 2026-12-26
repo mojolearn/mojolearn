@@ -1,0 +1,19 @@
+{"source": "lane w933 (2026-12-26; the first run of the composition wave, round r47): the verify tests of what the run's refusals showed in the session's own methods. Every answer is worked by hand in its expect_source. Verify is started and judged through the exported C functions (mojolearn_verify_run). Written, not run.",
+ "lanes": [
+  {"lane": "identity.w933.stored-gradient-as-a-tensor", "profile": "identity",
+   "note": "Session.grad_tensor after an ordinary backward (no create_graph): the stored gradient as a new tensor of the session, a constant, which a later operation reads. x = (1, 2, 3) requires a gradient, w = (10, 100, 1000), loss = sum(w * x * x). The gradient tensor, and the gradient tensor scaled by 0.5, joined. The tamper moves the first weight.",
+   "expect": {"values": [20.0, 400.0, 6000.0, 10.0, 200.0, 3000.0], "atol": 1e-3},
+   "expect_source": "By hand: d/dx_i of w_i x_i^2 is 2 w_i x_i: (2 * 10 * 1, 2 * 100 * 2, 2 * 1000 * 3) = (20, 400, 6000); half of it is (10, 200, 3000). Every number is exact in float32. Fault arm w933-stored-gradient-zeros: the tensor answered is zeros: WRONG.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 3.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [10.0, 100.0, 1000.0]}], "as": "$w"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$x"}], "as": "$xx"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$xx"}, {"key": "other", "ref": "$w"}], "as": "$p"},
+             {"method": "sum", "values": [{"key": "x", "ref": "$p"}], "as": "$loss"},
+             {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
+             {"method": "grad_tensor", "values": [{"key": "h", "ref": "$x"}], "as": "$g"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [0.5, 0.5, 0.5]}], "as": "$half"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$g"}, {"key": "other", "ref": "$half"}], "as": "$h"},
+             {"method": "cat", "values": [{"key": "tensors", "ref": "$g"}, {"key": "tensors", "ref": "$h"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]}
+ ]}
