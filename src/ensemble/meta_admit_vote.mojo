@@ -104,8 +104,7 @@ from core.meta_words import META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR  # lan
 from core.meta_words import META_PIPE_CLASSIFIER  # lane w25-pipeline: a Pipeline base of MultiOutputClassifier
 # lane w931: the prefit forms (the module note PREFIT)
 from core.meta_words import META_FROZEN
-from ensemble.ensemble_member import META_STACK_PREFIT, meta_state_adopted, meta_state_prefit_classes
-from core.member_state_entry import member_state_find_held
+from ensemble.ensemble_member import META_STACK_PREFIT, meta_state_prefit_classes
 from ensemble.ensemble_member import (
     META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_CALIBRATED,
     META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, META_CAL_BINARY_MARKER_WORDS, meta_plan_refuse,
@@ -486,13 +485,13 @@ def _release(mut made: List[MetaNested]):
     made = List[MetaNested]()
 
 
-def _clone(handle: Int, mut made: List[MetaNested]) raises:
-    """Nested state `handle` cloned (core/meta_admit.mojo `meta_nested_of_handle`) onto `made`; on its refusal the
-    clones made before it are released and its words raised (at construction: the C library's words)."""
+def _clone(handle: Int, mut made: List[MetaNested], keep: Bool = False) raises:
+    """Nested state `handle` cloned (core/meta_admit.mojo `meta_nested_of_handle`, `keep` its) onto `made`; on its
+    refusal the clones made before it are released and its words raised (at construction: the C library's words)."""
     try:
         # search_ok (lane w22-meta): a nested search is renewed at each fit of this carrier (`meta_carrier_renew`)
         # carrier_ok (lane w24-audit): a nested carrier of a search is renewed down the chain by the same walk
-        made.append(meta_nested_of_handle(handle, 0, True, True))
+        made.append(meta_nested_of_handle(handle, 0, True, True, keep))
     except error:
         _release(made)
         raise error^
@@ -671,9 +670,9 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
                 live = False  # freed after construction (spec 3.3): the construction's spec stays
             if live:
                 meta_state_split(entry[].state, _split_of(cv))
-        elif kind != META_CALIBRATED and _is_text(cv, "prefit") and meta_state_adopted(entry[].state) == 0:
-            _stack_unfitted(entry)
-    if kind == META_CALIBRATED and len(record.nested_index) > 0 and record.nested_index[0] >= 0:
+    if kind != META_CALIBRATED:
+        return fit^  # (lane w931a: the kind is asked once, so the frozen base's test below adds no compare to a fit)
+    if len(record.nested_index) > 0 and record.nested_index[0] >= 0:
         ref base = schema_estimator_ref(record.nested_index[0])[]
         # audit native-fix3 C: a construction refused first now keeps its nested settings (`_refused`); its fit raises
         # the door's words before reading anything, so its base is not read here (the words stay the refusal's)
@@ -694,38 +693,14 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
             var known = meta_state_prefit_classes(entry[].state)
             if len(known) > 0:
                 meta_admit_encode(y, record.name, fit)
-                if not _same_classes(known[0], fit.labels[0]):
+                if not meta_same_classes(known[0], fit.labels[0]):
                     raise Error("ValueError: mojolearn: " + record.name + ": y must hold the classes the frozen "
                         + "estimator was fitted on")
-    if kind == META_CALIBRATED:
-        _nested_cw_renew(entry, y, classes, labelled, fit, False)  # nested-meta AUDIT H: one scan without a dict
+    _nested_cw_renew(entry, y, classes, labelled, fit, False)  # nested-meta AUDIT H: one scan without a dict
     return fit^
 
 
-def _stack_unfitted(entry: MemberStatePtr) raises:
-    """The fit of a Stacking(cv='prefit') that adopted nothing: scikit-learn's `check_is_fitted(estimator)` words for the
-    first of its `estimators` that is not fitted. On this refusal only."""
-    ref record = entry[].record
-    var name = String("")
-    for i in range(len(record.keys)):  # small-loop(the state's named values)
-        if record.keys[i] != "estimators":
-            continue
-        for j in range(len(record.values[i].handles)):  # small-loop(the stacked estimators)
-            if name.byte_length() > 0 or Int(record.values[i].handles[j]) <= 0:
-                continue
-            try:
-                var given = member_state_find_held(Int(record.values[i].handles[j]))
-                if not given[].record.fitted:
-                    name = given[].record.name.copy()
-            except:
-                pass  # (gone: the first nested class's name below)
-    if name.byte_length() == 0 and len(record.nested_index) > 0 and record.nested_index[0] >= 0:
-        name = schema_estimator_ref(record.nested_index[0])[].name.copy()
-    raise Error("NotFittedError: This " + name + " instance is not fitted yet. Call 'fit' with appropriate arguments "
-        + "before using this estimator.")
-
-
-def _same_classes(a: MemberLabels, b: MemberLabels) -> Bool:
+def meta_same_classes(a: MemberLabels, b: MemberLabels) -> Bool:
     """Two fits' sorted classes are the same values (text by its bytes, numbers by value whatever their dtype)."""
     if a.count() != b.count() or a.is_text() != b.is_text() or len(a.text) != len(b.text):
         return False

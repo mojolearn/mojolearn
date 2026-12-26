@@ -88,12 +88,13 @@ comptime META_BLOCK_NESTED = MEMBER_BLOCK_FAMILY
 #: handles stay the caller's): a FrozenEstimator's estimator (m 1, its one unit; MEMBER_BLOCK_SCALARS and
 #: MEMBER_IMPORT_DONE follow); kept apart, copied by each fit into the fitted estimator it answers with: a
 #: TunedThresholdClassifierCV(cv='prefit')'s (m 1, `_fit_tuned`), and since lane w931 a SelectFromModel(prefit=True)'s
-#: (m 1; its selection is made at once, `_prefit_select`), the FrozenEstimator a CalibratedClassifierCV is given (m 1,
+#: (m 1; its importances are read and its selection made at once, `_prefit_read`), the FrozenEstimator a CalibratedClassifierCV is given (m 1,
 #: `_fit_cal`) and a Stacking(cv='prefit')'s bases (m of them, in member order, 'drop' left out, `_fit_stack_prefit`);
 #: all of ensemble/ensemble_member.mojo. The next block after its META_BLOCK_CHAIN_METHOD (FAMILY + 50).
 comptime META_BLOCK_ADOPT = MEMBER_BLOCK_FAMILY + 51
 #: Lane w931: the classes the adopted bases of a StackingClassifier(cv='prefit') were fitted on (int64 1 x w: per base its
-#: labels' dtype, count, text length, words and text bytes), in the restore walk of such a state only: with
+#: labels' dtype, count, text length, words and text bytes; dtype -1 and the class count alone for a base fitted on
+#: codes), in the restore walk of such a state only: with
 #: stack_method='predict' a base stacks its LABELS, and estimators_ answers them (scikit-learn's estimators_ ARE the
 #: given estimators), so a loaded state needs them. The next block after META_BLOCK_ADOPT. NEXT FREE: FAMILY + 53.
 comptime META_BLOCK_PREFIT_LABELS = MEMBER_BLOCK_FAMILY + 52
@@ -367,6 +368,15 @@ def meta_rfe_renews(plan: MemberPlan) -> Bool:
     return meta_is_rfe(plan) and plan.params[2] != 0.0
 
 
+#: What NEW word 2 of an RFE-kind plan says of its fits (lane w931a; 0: nothing is admitted at a fit), written once by the
+#: admission and read by ensemble/meta_admit_named.mojo `meta_rfe_renew`: RFE or SelectFromModel over a search; RFECV and
+#: SequentialFeatureSelector (their cross-validation carrier); SelectFromModel(prefit=True), whose fit fits nothing and
+#: takes the classes its adopted estimator knows.
+comptime META_RFE_RENEW_SEARCH = 1.0
+comptime META_RFE_RENEW_CARRIER = 2.0
+comptime META_RFE_PREFIT_FIT = 3.0
+
+
 #: NEW parameter [5] of a META plan that is no search (lane w22-meta, THE NESTED SEARCH RENEW): a carrier (a Voting,
 #: Stacking, Bagging, OneVsRest, MultiOutput, CalibratedClassifierCV, a selector) one of whose nested estimators is a
 #: search: its fit-time admission admits each such search again for that fit (ensemble/meta_admit_named.mojo
@@ -400,6 +410,10 @@ comptime META_PARAM_KIND_RENEW = 3
 comptime META_PARAM_RENEW_COLUMNS = 1
 comptime META_PARAM_RENEW_LABELS = 2
 comptime META_PARAM_RENEW_NESTED_NAMES = 4
+#: Lane w931a: a classifier Pipeline whose last step is a FrozenEstimator (its classes are that estimator's, compared with
+#: the fit's: ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`), and one of whose other steps reads y.
+comptime META_PARAM_RENEW_FROZEN = 8
+comptime META_PARAM_RENEW_FROZEN_Y = 16
 
 
 @always_inline
@@ -416,9 +430,9 @@ def meta_columns_renews(plan: MemberPlan) -> Bool:
 
 
 def meta_pipe_renews(plan: MemberPlan) -> Bool:
-    """Whether a state on `plan` is a classifier Pipeline with a step that reads y as numbers
-    (`META_PARAM_RENEW_LABELS` in its own word). Three compares."""
-    return _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_LABELS)
+    """Whether a state on `plan` is a classifier Pipeline with a step that reads y as numbers, or whose last step is a
+    FrozenEstimator (`META_PARAM_RENEW_LABELS`, `META_PARAM_RENEW_FROZEN` in its own word). Three compares."""
+    return _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_LABELS | META_PARAM_RENEW_FROZEN)
 
 
 def meta_nested_names_renews(plan: MemberPlan) -> Bool:

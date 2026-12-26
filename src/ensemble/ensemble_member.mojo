@@ -328,7 +328,7 @@ from core.member_set_run import (
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 from core.member_store import MemberStore
 from xtrees.trees_entry_table import TreesEntryKey
 from xtrees.glue_calls import (
@@ -418,7 +418,9 @@ from core.meta_words import META_BLOCK_ADOPT  # audit w550-a7a: THE ADOPTION (Fr
 # lane w931: the prefit forms (SelectFromModel, Stacking, a calibrated FrozenEstimator)
 from core.meta_words import META_BLOCK_PREFIT_LABELS, META_SELECT_UNFITTED, MetaAdmitFit
 from core.member_labels_types import MEMBER_LABELS_TEXT
-from ensemble.select_fitted import fitted_selection
+# lane w931a: the read of a fitted estimator's importances and SelectFromModel's rule, one body with RFE's rounds
+from core.rfe_source import RFE_COMPUTED_BAYES_SIGMA, rfe_block_of
+from core.select_model_rule import SELECT_THRESHOLD_FITTED_L1, fitted_importances, fitted_l1_ratio, select_support
 from xtrees.trees_calibrated_fit_run import calibrated_fit_scores_run
 from core.member_labels import member_labels_encode_columns  # lane w550-a7: ClassifierChain's outputs' labels
 from core.member_labels_types import MemberLabels
@@ -701,6 +703,17 @@ comptime META_RFE_WORDS = 11
 comptime META_RFE_MODE = 11
 comptime META_RFE_P0 = 12
 comptime META_RFE_PREFIT = 17
+#: WHICH ESTIMATORS A PLAN'S STATES USE AS THEY WERE FITTED (lane w931a; `meta_plan_form`): decided once by the admission
+#: (MetaPlanSlot.adopts), copied by NEW (EnsembleMemberSlot.adopts), read by `_fit` in the place of the FrozenEstimator
+#: compare it made: a fit of any other state tests this one word and runs the statements it ran before the prefit forms
+#: existed. FROZEN: a FrozenEstimator; TUNED: TunedThresholdClassifierCV(cv='prefit'); BASES: Stacking*(cv='prefit');
+#: SELECT: SelectFromModel(prefit=True); CALIBRATED: a CalibratedClassifierCV over a FrozenEstimator
+comptime META_ADOPTS_NONE = 0
+comptime META_ADOPTS_FROZEN = 1
+comptime META_ADOPTS_TUNED = 2
+comptime META_ADOPTS_BASES = 3
+comptime META_ADOPTS_SELECT = 4
+comptime META_ADOPTS_CALIBRATED = 5
 comptime META_SFS_AUTO = 0
 comptime META_SFS_COUNT = 1
 comptime META_SFS_FRACTION = 2
@@ -822,6 +835,36 @@ def _bag_kind(kind: Int) -> Bool:
     return kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR
 
 
+@always_inline
+def _frozen_plan(plan: MemberPlan) -> Bool:
+    """`plan` is a FrozenEstimator's. Three compares at most."""
+    return plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) > 0 and Int(plan.params[0]) == META_FROZEN
+
+
+def meta_plan_form(kind: Int, words: List[Float64], plans: List[MemberPlan]) -> Int:
+    """The META_ADOPTS_* form of a plan of `kind` with these settings words and nested plans. A few compares, once per
+    admission (ensemble/meta_admit.mojo `meta_admit_plan`)."""
+    if kind == META_FROZEN:
+        return META_ADOPTS_FROZEN
+    if kind == META_TUNED_THRESHOLD and len(words) > TUN_CV_KIND and Int(words[TUN_CV_KIND]) == TUN_CV_PREFIT:
+        return META_ADOPTS_TUNED
+    if _stack_kind_code(kind) and len(words) > 0 and words[0] == META_STACK_PREFIT:
+        return META_ADOPTS_BASES
+    if _rfe_kind(kind) and len(words) > META_RFE_PREFIT and words[META_RFE_PREFIT] != 0.0:
+        return META_ADOPTS_SELECT
+    if kind == META_CALIBRATED and len(plans) > 0 and _frozen_plan(plans[0]):
+        return META_ADOPTS_CALIBRATED
+    return META_ADOPTS_NONE
+
+
+def meta_form_given(form: Int, u: Int, count: Int) -> Bool:
+    """Whether nested estimator `u` of the `count` of a plan of `form` is used as it was fitted, so no fit admits it (a
+    stack's final estimator, its last, is fitted). A few compares, at an admission."""
+    if form == META_ADOPTS_NONE:
+        return False
+    return form != META_ADOPTS_BASES or u < count - 1
+
+
 def _indexed_kind(kind: Int) -> Bool:
     """THE INDEXED ROWS (lane vdf-meta2): the kinds whose fit and predict hand a caller's row index (and its
     resident scope and X's pin) on to their nested members, so a search's fold rows stay where the caller
@@ -834,6 +877,34 @@ def _indexed_kind(kind: Int) -> Bool:
 
 
 # ------------------------------------------------------------ the plan store
+
+
+struct MetaGiven(Copyable, Movable, Defaultable):
+    """THE GIVEN ESTIMATORS of a plan store entry (lane w931a; `meta_plan_give`): fitted copies the ENTRY owns, freed with it
+    (`meta_plan_release`) and made again by a deep copy of it (`_plan_given_clone`). `states` on `plans` (a
+    FrozenEstimator's estimator, a cv='prefit' form's, a stack's in member order), `labels` the classes each knows (empty:
+    fitted on codes), `words` a FrozenEstimator's [features, classes] or a selector's importances (`_prefit_read`);
+    `refusal` the words of a state that has none of them, and of a clone of one that has: empty when a clone keeps
+    them, as scikit-learn's clone of a FrozenEstimator does. `source`: during a deep copy, the entry they are copied
+    from. `busy`: one lock word, held around a copy out of `states` (states made in parallel from one entry, a search's
+    folds over a FrozenEstimator, read the same ones; an export writes its state's view). Empty (no allocation) for
+    every other entry."""
+    var states: List[Int]
+    var plans: List[MemberPlan]
+    var labels: List[List[MemberLabels]]
+    var words: List[Float64]
+    var refusal: String
+    var source: Int
+    var busy: List[Int64]
+
+    def __init__(out self):
+        self.states = List[Int]()
+        self.plans = List[MemberPlan]()
+        self.labels = List[List[MemberLabels]]()
+        self.words = List[Float64]()
+        self.refusal = String("")
+        self.source = 0
+        self.busy = List[Int64]()
 
 
 struct MetaPlanSlot(Copyable, Movable, Defaultable):
@@ -937,6 +1008,10 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
     # `meta_nested_cv`, adopted by `meta_plan_specs`): `meta_plan_release` releases them, a deep copy mints its own
     # (`_plan_specs_clone`). Empty for every other entry (no allocation).
     var specs: List[Int]
+    # Lane w931a: the plan's META_ADOPTS_* form (`meta_plan_adopts`), and, for a NESTED plan of such a form, the fitted
+    # estimators it was given, which every state NEW makes from the entry adopts (`meta_plan_give`, `_given_new`)
+    var adopts: Int
+    var given: MetaGiven
 
     def __init__(out self):
         self.generation = 0
@@ -975,6 +1050,8 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
         self.bag_targets = List[Int]()
         self.bag_params = List[List[Float64]]()
         self.sources = List[Int]()
+        self.adopts = META_ADOPTS_NONE
+        self.given = MetaGiven()
 
 
 struct MetaPlanStore(Defaultable, Movable):
@@ -999,7 +1076,7 @@ struct MetaPlanStore(Defaultable, Movable):
 # V8 (lane w22-meta): MetaPlanSlot gained `bag_params` (THE GENERAL BAGGING ROUTE's per-member seeded words) and
 # `sources` (THE NESTED SEARCH RENEW's search handles).
 # V9 (lane w32-meta): MetaPlanSlot gained `specs` (THE NESTED CV SPLITTER's owned splitter spec handles).
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV15", 15]  # V15 (2026-12-24: the plan grew with the parameter audit, lanes w845 and w848); V14 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V13 (2026-12-22: SchemaValue gained the text-column view, lane w663); V12: a struct the plan slots hold changed layout with the feature-selector and array-parameter merges (2026-12-21; check_hand_numbers hashes held structs); V11: MetaPlanSlot.seed_specs, seed_streams (2026-12-16, the seed of every nested fit); V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV16", 16]  # V16 (lane w931a: MetaPlanSlot.adopts and given); V15 (2026-12-24: the plan grew with the parameter audit, lanes w845 and w848); V14 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V13 (2026-12-22: SchemaValue gained the text-column view, lane w663); V12: a struct the plan slots hold changed layout with the feature-selector and array-parameter merges (2026-12-21; check_hand_numbers hashes held structs); V11: MetaPlanSlot.seed_specs, seed_streams (2026-12-16, the seed of every nested fit); V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -1073,8 +1150,10 @@ def _plan_mint_slot(var entry: MetaPlanSlot) raises -> Int:
         shared_slot_unlock(lock)
 
 
-def meta_plan_clone(handle: Int) raises -> Int:
-    """THE OWNED CLONES (lane p3-e0; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3: "the META clones the nested handle's
+def meta_plan_clone(handle: Int, keep: Bool = False) raises -> Int:
+    """`keep` (lane w931a): the copied entries keep the fitted estimators they were given, a fitted copy each
+    (`_plan_given_clone`); without it only those scikit-learn's clone keeps, a FrozenEstimator's.
+    THE OWNED CLONES (lane p3-e0; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3: "the META clones the nested handle's
     unfitted specification"): a DEEP copy of the plan entry `handle` names, as a new entry, and of every nested
     META plan entry it names (a nested plan of family ENSEMBLE names its entry in params[1]): each copy's nested
     META plans name the copies, which the copy OWNS (`owned`), so releasing the returned handle releases the
@@ -1084,9 +1163,10 @@ def meta_plan_clone(handle: Int) raises -> Int:
     var root = _plan_clone_one(handle)
     try:
         var pending: List[Int] = [root]
+        var gives = List[Int]()  # pairs (copy, source) of the entries with given estimators
         while len(pending) > 0:  # driver-loop: over the copied entries (the nesting depth x the nested METAs)
             var current = pending.pop()
-            var sources = _plan_nested_meta(current)
+            var sources = _plan_nested_meta(current, gives)
             for j in range(len(sources) // 2):  # small-loop(this entry's nested META plans)
                 var copy = _plan_clone_one(sources[2 * j + 1])
                 try:
@@ -1095,6 +1175,8 @@ def meta_plan_clone(handle: Int) raises -> Int:
                     meta_plan_release(copy)  # not owned by any copy yet
                     raise error^
                 pending.append(copy)
+        for g in range(len(gives) // 2 - 1, -1, -1):  # small-loop(those entries, an inner one before its holder)
+            _plan_given_clone(gives[2 * g], gives[2 * g + 1], keep)
     except error:
         meta_plan_release(root)  # with every copy made so far (each is owned by its parent copy)
         raise error^
@@ -1126,6 +1208,9 @@ def _plan_clone_one(handle: Int) raises -> Int:
     if minted_by != MEMBER_STATE_LIBRARY:
         raise Error(String(META_PLAN_OTHER_LIBRARY) + String(minted_by) + ")")
     entry.owned = List[Int]()
+    if len(entry.given.states) > 0:  # lane w931a: the source's fitted states are never the copy's (`_plan_given_clone`)
+        entry.given = MetaGiven()
+        entry.given.source = handle
     _plan_lent_point(entry)  # lane nested-meta: the copy's plans name the copy's lent words, never the source's
     _plan_specs_clone(entry)  # lane w32-meta: the copy's own splitter specs (off the store's lock: the spec store's)
     var specs = entry.specs.copy()  # released if the mint is refused (`entry` moves into the slot)
@@ -1308,8 +1393,9 @@ def meta_plan_lend(handle: Int, var lent: List[List[Float32]]) raises:
         shared_slot_unlock(lock)
 
 
-def _plan_nested_meta(handle: Int) raises -> List[Int]:
-    """The nested META plans of entry `handle`: pairs (nested index, the entry handle its params[1] names). An
+def _plan_nested_meta(handle: Int, mut gives: List[Int]) raises -> List[Int]:
+    """The nested META plans of entry `handle`: pairs (nested index, the entry handle its params[1] names), and, when the
+    entry is a copy of one with given estimators, the pair (`handle`, that one) appended to `gives` (lane w931a). An
     IterativeImputer plan (kind word META_ITERIMP) is walked when its word 1 names its own entry (lane w35-core:
     core/meta_iterimp_words.mojo II_OWNER_STORE; was never walked, so a copy of a holder with such a step, a Pipeline or a
     search candidate over an IterativeImputer whose estimator is a meta-estimator, named the SOURCE's entry and owned
@@ -1329,6 +1415,9 @@ def _plan_nested_meta(handle: Int) raises -> List[Int]:
                     and Int(entry[].plans[u].params[1]) != 0):
                 pairs.append(u)
                 pairs.append(Int(entry[].plans[u].params[1]))
+        if entry[].given.source != 0:
+            gives.append(handle)
+            gives.append(entry[].given.source)
     finally:
         shared_slot_unlock(lock)
     return pairs^
@@ -1994,8 +2083,8 @@ def _plan_lookup(handle: Int) raises -> Int:
         shared_slot_unlock(lock)
 
 
-def _plan_release(handle: Int, mut foreign: List[Int], mut specs: List[Int]) raises -> List[Int]:
-    """Release the live entry `handle` names (one locked section, as `_plan_lookup(handle, True)` was) and hand
+def _plan_release(handle: Int, mut foreign: List[Int], mut specs: List[Int], mut given: MetaGiven) raises -> List[Int]:
+    """(Lane w931a: its given estimators are moved to `given`, freed by the caller after the lock.) Release the live entry `handle` names (one locked section, as `_plan_lookup(handle, True)` was) and hand
     back the handles of the entries it OWNED (`MetaPlanSlot.owned`: the clones a C admission minted for it; empty
     for every entry the Python admission mints). Lane meta-cross: its foreign nested META pairs are appended to
     `foreign`, for the caller to free in their library AFTER the store's lock is given back. Lane w32-meta: its
@@ -2012,6 +2101,9 @@ def _plan_release(handle: Int, mut foreign: List[Int], mut specs: List[Int]) rai
             foreign.append(slot[].foreign[i])
         for i in range(len(slot[].specs)):  # small-loop(the entry's nested cv splitters: none for almost every entry)
             specs.append(slot[].specs[i])
+        for i in range(len(slot[].given.states)):  # small-loop(the entry's given estimators: none for almost every entry)
+            given.states.append(slot[].given.states[i])
+            given.plans.append(slot[].given.plans[i].copy())
         # Every word goes (lane w3f5-d): the generation alone is kept, so
         # a released handle stays refused and the next mint starts clean.
         var generation = slot[].generation
@@ -2035,14 +2127,15 @@ def meta_plan_release(handle: Int):
     var pending = List[Int]()
     var foreign = List[Int]()
     var specs = List[Int]()  # lane w32-meta: the entries' nested cv splitter specs, released after the store's lock
+    var given = MetaGiven()  # lane w931a: the entries' given estimators, freed after the store's lock (a FREE reads no plan)
     try:
-        pending = _plan_release(handle, foreign, specs)
+        pending = _plan_release(handle, foreign, specs, given)
     except:
         return
     while len(pending) > 0:  # driver-loop: over the entries it owns, and theirs (the nesting depth)
         var current = pending.pop()
         try:
-            var owned = _plan_release(current, foreign, specs)
+            var owned = _plan_release(current, foreign, specs, given)
             for i in range(len(owned)):  # small-loop(the nested META clones this entry owns)
                 pending.append(owned[i])
         except:
@@ -2051,6 +2144,284 @@ def meta_plan_release(handle: Int):
         _plan_foreign_free(foreign)
     if len(specs) > 0:
         _plan_specs_free(specs)
+    _given_free(given)
+
+
+# ---- THE GIVEN ESTIMATORS of a plan store entry (lane w931a; `MetaGiven`): the fitted estimators a FrozenEstimator or a
+# prefit form NESTED in another meta-estimator was given. scikit-learn 1.9.1: a Pipeline and a FeatureUnion fit the very
+# objects they hold, so such a step uses what it was given; every other carrier fits a clone, unfitted but for a
+# FrozenEstimator (frozen/_frozen.py `__sklearn_clone__` answers the same object).
+
+
+def _given_free(given: MetaGiven):
+    """Each fitted copy of `given` freed once. Never raises."""
+    for i in range(min(len(given.states), len(given.plans))):  # small-loop(the given estimators)
+        _free_unit(given.plans[i], given.states[i])
+
+
+def _given_plan(form: Int, words: List[Float64], plans: List[MemberPlan], u: Int) -> MemberPlan:
+    """The plan the adopted estimator `u` of a META_ADOPTS_* form is kept on, among its own nested `plans` (words the
+    admission read from the same estimator's settings); a selector's final plan. Once per adopted estimator."""
+    if form == META_ADOPTS_BASES:
+        return plans[u].copy()
+    if form == META_ADOPTS_SELECT:
+        return rfe_final_plan(plans[0], words[META_RFE_IMPORTANCE_WORD] != 0.0)
+    return plans[0].copy()
+
+
+def _unfitted_words(form: Int, name: String) -> String:
+    """scikit-learn's words for a prefit form given an estimator that is not fitted (`name` its class)."""
+    if form == META_ADOPTS_SELECT:
+        return String(META_SELECT_UNFITTED)
+    if form == META_ADOPTS_TUNED:
+        return String("NotFittedError: When cv='prefit', `estimator` must be fitted.")
+    if form == META_ADOPTS_CALIBRATED:
+        return ("NotFittedError: This FrozenEstimator's estimator is not fitted yet. Fit the estimator before "
+                + "freezing it.")
+    return ("NotFittedError: This " + name + " instance is not fitted yet. Call 'fit' with appropriate arguments "
+            + "before using this estimator.")
+
+
+def _frozen_ready(plan: MemberPlan, state: Int) -> Bool:
+    """The new `state` on `plan` is a FrozenEstimator's that its plan store entry made fitted (`_given_new`). Never
+    raises (another library's state: False, the walk copies it)."""
+    if not _frozen_plan(plan):
+        return False
+    try:
+        return _SlotPtr(unsafe_from_address=_held(state))[].fitted
+    except:
+        return False
+
+
+def _fitted_on(src: MemberPlan, src_state: Int, plan: MemberPlan) raises -> Int:
+    """A new fitted state on `plan`: the fitted `src_state` (on `src`, of `src.classes` classes) copied by the one walk of
+    every fitted copy; a FrozenEstimator whose plan was given that estimator is fitted by its NEW, copied once. The caller
+    owns it. Once per adopted estimator, and per unit a prefit form's fit keeps."""
+    var made = member_new(plan)
+    if _frozen_ready(plan, made.state):
+        return made.state
+    try:
+        meta_fitted_copy_late(src, src_state, plan, made.state)
+    except error:
+        member_free(plan, made)
+        raise error^
+    return made.state
+
+
+def _given_copy(handle: Int, kept: Int, plan: MemberPlan) raises -> Int:
+    """`_fitted_on` of given estimator `kept` of entry `handle`, one copy at a time (`MetaGiven.busy`; the entry outlives
+    every state made from it, its holder frees it last). The caller owns the state."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var source = MemberPlan()
+    var state = 0
+    shared_slot_lock(lock)
+    var busy = lock
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        if kept >= len(entry[].given.states) or len(entry[].given.busy) == 0:
+            raise Error("RuntimeError: mojolearn: this meta member plan holds no given estimator " + String(kept))
+        state = entry[].given.states[kept]
+        source = entry[].given.plans[kept].copy()
+        busy = rebind[MutPointer[Int64, MutUntrackedOrigin]](entry[].given.busy.unsafe_ptr())
+    finally:
+        shared_slot_unlock(lock)
+    shared_slot_wait_lock(busy)
+    try:
+        return _fitted_on(source, state, plan)
+    finally:
+        shared_slot_unlock(busy)
+
+
+def _plan_given_set(handle: Int, mut given: MetaGiven) raises:
+    """`given` becomes entry `handle`'s; what the entry held before is left in it, for the caller to free."""
+    given.source = 0
+    given.busy = List[Int64](length=1, fill=Int64(0))
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        swap(entry[].given, given)
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _plan_give_copies(handle: Int, form: Int, from_plans: List[MemberPlan], from_states: List[Int], lent: Int,
+                      mut given: MetaGiven) raises:
+    """Entry `handle` given a fitted copy of each of `from_states` (on `from_plans`; `lent`: they are that entry's given
+    ones) on its own nested plans, with the labels, words and refusal `given` holds. Once per nested clone."""
+    var plans = List[MemberPlan]()
+    var words = List[Float64]()
+    _plan_parts(handle, plans, words)
+    try:
+        for u in range(len(from_states)):  # small-loop(the given estimators: one copy of a fitted state each)
+            var plan = _given_plan(form, words, plans, u)
+            plan.classes = from_plans[u].classes
+            var made = 0
+            if lent != 0:
+                made = _given_copy(lent, u, plan)
+            else:
+                made = _fitted_on(from_plans[u], from_states[u], plan)
+            given.states.append(made)
+            given.plans.append(plan^)
+        _plan_given_set(handle, given)
+    except error:
+        _given_free(given)
+        raise error^
+    _given_free(given)
+
+
+def _plan_given_clone(handle: Int, source: Int, keep: Bool) raises:
+    """The given estimators of entry `source` for its copy `handle` (`meta_plan_clone`), or, for a clone that scikit-learn
+    makes unfitted (not `keep`, and not a FrozenEstimator's), the words its fit then raises."""
+    var given = MetaGiven()
+    var plans = List[MemberPlan]()
+    var states = List[Int]()
+    var form = META_ADOPTS_NONE
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(source, store[].count))
+        form = entry[].adopts
+        states = entry[].given.states.copy()
+        plans = entry[].given.plans.copy()
+        given.labels = entry[].given.labels.copy()
+        given.words = entry[].given.words.copy()
+        given.refusal = entry[].given.refusal.copy()
+    finally:
+        shared_slot_unlock(lock)
+    if not keep and given.refusal.byte_length() > 0:
+        given.labels = List[List[MemberLabels]]()
+        given.words = List[Float64]()
+        _plan_given_set(handle, given)  # (the copy held none)
+        return
+    _plan_give_copies(handle, form, plans, states, source, given)
+
+
+def _plan_has_given(handle: Int) raises -> Bool:
+    """Entry `handle` holds given estimators. One locked read."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        return len(_PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))[].given.states) > 0
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_give(handle: Int, state: Int, labels: List[MemberLabels], keep: Bool) raises:
+    """THE GIVEN ESTIMATORS of META state `state` handed to entry `handle`, a copy of its plan (a nested clone of it,
+    ensemble/meta_admit.mojo `meta_nested_of_state`; the copy a carrier's fit renews, ensemble/meta_admit_named.mojo
+    `meta_carrier_renew`): a FrozenEstimator's fitted estimator (`labels` the classes it knows); a prefit form's, with
+    `keep` or when each is a FrozenEstimator; else the words the clone's fit raises. Nothing for any other state (one
+    word), nor when the copied entry already holds them. One fitted copy per estimator, once per nested clone."""
+    var src = _SlotPtr(unsafe_from_address=_held(state))
+    var form = src[].adopts
+    if form == META_ADOPTS_NONE or _plan_has_given(handle):
+        return
+    var given = MetaGiven()
+    if form == META_ADOPTS_FROZEN:
+        if not src[].fitted or len(src[].states) != 1 or src[].states[0] == 0:
+            return  # its fit raises that it is not fitted
+        if len(labels) > 0:
+            given.labels.append(labels.copy())
+        given.words = [Float64(src[].features), Float64(src[].classes)]
+        _plan_give_copies(handle, form, src[].plans, src[].states, 0, given)
+        return
+    var fitted = len(src[].more_prefit) > 0
+    given.refusal = src[].prefit_clone_words.copy() if fitted else src[].prefit_refusal.copy()
+    if not fitted or (not keep and given.refusal.byte_length() > 0):
+        _plan_given_set(handle, given)
+        return
+    given.labels = src[].prefit_labels.copy()
+    given.words = src[].prefit_words.copy()
+    _plan_give_copies(handle, form, src[].prefit_plans, src[].more_prefit, src[].prefit_lent, given)
+
+
+def meta_plan_adopts(handle: Int, form: Int) raises:
+    """Entry `handle`'s META_ADOPTS_* form, from its admission (ensemble/meta_admit.mojo `meta_admit_plan`)."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))[].adopts = form
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_given_member(handle: Int, u: Int) -> Bool:
+    """Whether nested estimator `u` of plan entry `handle` is used as it was fitted (`meta_form_given`). Asked by an
+    admission for a nested search only. Never raises."""
+    try:
+        var store = _PLANS.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+        shared_slot_lock(lock)
+        try:
+            var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+            return meta_form_given(entry[].adopts, u, len(entry[].plans))
+        finally:
+            shared_slot_unlock(lock)
+    except:
+        return False
+
+
+def meta_plan_given_labels(handle: Int) raises -> List[MemberLabels]:
+    """The classes the FrozenEstimator that is the last nested plan of entry `handle` was fitted on (a Pipeline's last
+    step: ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`); empty when they are not known. Two locked reads, once per
+    fit of such a Pipeline."""
+    var last = _plan_final(handle)
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(Int(last.params[1]), store[].count))
+        if len(entry[].given.labels) == 0:
+            return List[MemberLabels]()
+        return entry[].given.labels[0].copy()
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _given_new(slot: _SlotPtr, handle: Int) raises:
+    """The last step of NEW for a state of a META_ADOPTS_* form on plan entry `handle`: a FrozenEstimator given its fitted
+    estimator is fitted from here (one fitted copy); a prefit form reads the entry's given ones by lend (`prefit_lent`:
+    each fit copies what it keeps), or keeps the words its fit raises. A state its construction adopts for finds an
+    entry that holds none."""
+    var form = slot[].adopts
+    var given = MetaGiven()
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        given = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))[].given.copy()
+    finally:
+        shared_slot_unlock(lock)
+    if len(given.states) == 0:
+        slot[].prefit_refusal = (given.refusal.copy() if given.refusal.byte_length() > 0
+                                 else _unfitted_words(form, String("estimator")))
+        return
+    if form == META_ADOPTS_FROZEN:
+        _expand(slot, 1)
+        slot[].features = Int(given.words[0])
+        slot[].classes = Int(given.words[1])
+        slot[].plans[0].classes = given.plans[0].classes
+        slot[].states = List[Int](length=1, fill=0)
+        slot[].states[0] = _given_copy(handle, 0, slot[].plans[0])
+        try:
+            _nested_outputs(slot)
+        except error:
+            _drop_states(slot)
+            raise error^
+        slot[].fitted = True
+        return
+    slot[].more_prefit = given.states.copy()
+    slot[].prefit_plans = given.plans.copy()
+    slot[].prefit_labels = given.labels.copy()
+    slot[].prefit_words = given.words.copy()
+    slot[].prefit_clone_words = given.refusal.copy()
+    slot[].prefit_lent = handle
 
 
 def _plan_refused_first(handle: Int, rfe: Bool) raises -> Bool:
@@ -2349,14 +2720,22 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var more_prefit: List[Int]
     var prefit_plans: List[MemberPlan]
     # Lane w931: the classes each adopted base of a StackingClassifier was fitted on (META_BLOCK_PREFIT_LABELS; an empty
-    # list for a base fitted on codes) and their export words; a SelectFromModel(prefit=True)'s selection
-    # (META_BLOCK_RFE's words, made at the adoption, which a fit takes again) and the words that refuse its mask
-    # (scikit-learn's NotFittedError until an estimator is adopted)
+    # list for a base fitted on codes), how many, and their export words
     var prefit_labels: List[List[MemberLabels]]
     var fitted_labels: List[List[MemberLabels]]  # (those of the fitted estimators_: `prefit_labels` at the fit)
+    var fitted_counts: List[Int]
     var prefit_label_words: List[Int64]
+    # A SelectFromModel(prefit=True)'s importances as its adopted estimator gives them (`_prefit_read`: META_PREFIT_HEAD
+    # head words, then the block), from which its mask is made under the settings of the moment
     var prefit_words: List[Float64]
+    # Lane w931a: the words the fit of a state that adopted nothing raises (a selector's mask too), and those a clone of
+    # this state would raise (empty: each adopted estimator is a FrozenEstimator, which a clone keeps); the plan store entry
+    # whose given estimators `more_prefit` names (a nested state's, never freed here; 0: this state's own copies); the
+    # plan's META_ADOPTS_* form
     var prefit_refusal: String
+    var prefit_clone_words: String
+    var prefit_lent: Int
+    var adopts: Int
     # Lane meta-cross (wave 6): the word of the library whose code minted this state (core/member_state_table.mojo
     # MEMBER_STATE_LIBRARY). The store is one process-wide slot shared by name, and a META of one library runs a nested
     # META of the other through THAT library's member (ensemble/meta_admit.mojo THE NESTED META OF THE OTHER LIBRARY):
@@ -2504,8 +2883,12 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.prefit_labels = List[List[MemberLabels]]()
         self.fitted_labels = List[List[MemberLabels]]()
         self.prefit_label_words = List[Int64]()
+        self.fitted_counts = List[Int]()
         self.prefit_words = List[Float64]()
         self.prefit_refusal = String("")
+        self.prefit_clone_words = String("")
+        self.prefit_lent = 0
+        self.adopts = META_ADOPTS_NONE
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -2530,7 +2913,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV30", 30, "meta", _CHUNK, _INDEX_SPAN]  # V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV31", 31, "meta", _CHUNK, _INDEX_SPAN]  # V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -3009,6 +3392,7 @@ def _new(call: _CallPtr) raises:
         slot[].rfe_weights = entry[].rfe_weights.copy()
         slot[].bag_targets = entry[].bag_targets.copy()
         slot[].bag_params = entry[].bag_params.copy()  # lane w22-meta: empty for every entry but a general Bagging's
+        slot[].adopts = entry[].adopts  # lane w931a: one word, read by `_fit`
     finally:
         shared_slot_unlock(lock)
     try:
@@ -3086,8 +3470,6 @@ def _new(call: _CallPtr) raises:
                     or (len(slot[].words) != META_RFE_WORDS and not tailed)):
                 raise Error("member ABI: an RFE member needs its one estimator, its mask and its "
                             + String(META_RFE_WORDS) + " settings words")
-            if tailed and _select_prefit(slot[].words):
-                slot[].prefit_refusal = String(META_SELECT_UNFITTED)  # lane w931: until an estimator is adopted
             slot[].base_plans = slot[].plans.copy()
             slot[].base_masks = slot[].masks.copy()
         elif _unit_kind(kind):
@@ -3138,6 +3520,8 @@ def _new(call: _CallPtr) raises:
         # The glue entry of the x_trees image this META entry runs on,
         # resolved once per state (never per call): the plan's (`_glue_of`).
         slot[].glue = _glue_of(call)
+        if slot[].adopts != META_ADOPTS_NONE:
+            _given_new(slot, Int(words[1]))  # lane w931a: the estimators it uses as they were fitted
     except error:
         _ = _STORE.release(state)  # this library's state (minted above): the store's release, its words freed after
         raise error^
