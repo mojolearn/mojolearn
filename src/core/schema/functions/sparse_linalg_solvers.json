@@ -280,7 +280,6 @@
       "signature": ["A", "k", "M", "sigma", "which", "v0", "ncv", "maxiter", "tol", "return_eigenvectors", "Minv", "OPinv", "mode", "rng", "*", "device"],
       "entry": {"operation": 6},
       "dims": {"m": {"int": 1}, "n": {"int": 2}, "mr": {"int": 33}, "mc": {"int": 34}, "ir": {"int": 44}, "ic": {"int": 45}, "pr": {"int": 47}, "pc": {"int": 48}},
-      "host_read": ["A"],
       "arrays": ["A", {"like": "B", "name": "M", "doc": "The matrix M of the generalized problem A x = w M x, of A's shape: symmetric and positive definite (with sigma semidefinite is enough; with mode='buckling' M is any symmetric matrix and A the semidefinite one). A CSR, CSC or COO matrix, or a dense array. Solved by the dense eigensolver, which holds an A of at most 46340 rows. None: the identity."}, "v0", "Minv", "OPinv"],
       "params": [
         "k", "sigma",

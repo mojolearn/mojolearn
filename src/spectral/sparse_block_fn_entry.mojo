@@ -56,7 +56,6 @@ from core.host_finite_scan import host_all_finite_f32
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
-from core.sparse_admit import SPARSE_LAYOUT_BIT
 from decomposition.matrix_fn_request import MATRIX_FN_WORD_COUNT
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from spectral.funm_krylov import FunmAsk, funm_krylov, funm_krylov_basis, funm_krylov_sizes
@@ -65,9 +64,8 @@ from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovWords
 from spectral.krylov_cells import KRY_EPS
 from spectral.krylov_device import KrylovDeviceOps
 from spectral.lobpcg_block import LB_IO, LobpcgAnswer, LobpcgAsk, lobpcg_block, lobpcg_block_sizes
-from spectral.sparse_eigs_run import _index_row, _kit_words
-from spectral.sparse_lent import HomeOperand, SolveMatrix, lent_home_operand, lent_largest, operand_there
-from spectral.sparse_operand import sparse_dense_words
+from spectral.sparse_eigs_run import _index_row, _kit_words, dense_operand, kit_answer
+from spectral.sparse_lent import HomeOperand, SolveMatrix, lent_largest, operand_there
 from x_decomp.cells import OP_SQRT
 from x_decomp.descriptor_schema import XD_CAPABILITIES
 from x_decomp.eigh_tridiag_cells import tf_mul, tf_sqrt
@@ -213,35 +211,14 @@ def _lent_matrix[DEVICE: Bool](address: Int, dtype: Int) -> Bool:
 
 def _dense_matrix[DEVICE: Bool](mut kit: LinKit, who: String, name: String, address: Int, dtype: Int, n: Int,
                                 mut held: List[Float32], mut home: List[HomeOperand]) raises -> Int:
-    """A matrix argument as a dense n x n matrix of the kit, every entry finite: a dense array is read where it lies; the
-    values of a sparse one that lie on the device come home once, because the host lays a sparse matrix out."""
-    comptime if DEVICE:
-        if operand_there(address, dtype):
-            if (dtype & SPARSE_LAYOUT_BIT) == 0:
-                var given = kit.lend(address, n, n)
-                if not kit.finite(given):
-                    raise _not_finite(who, name)
-                return given
-            home.append(lent_home_operand(address, dtype, n, n))
-            var last = len(home) - 1
-            var laid = sparse_dense_words(home[last].address(), home[last].dtype, n, n, who, held)
-            _finite(who, name, laid, n * n)
-            return kit.borrow(laid, n, n)
-    var at = sparse_dense_words(address, dtype, n, n, who, held)
-    _finite(who, name, at, n * n)
-    return kit.borrow(at, n, n)
+    """`dense_operand` of an n x n matrix argument, every entry finite, asked where it lies."""
+    var m = dense_operand[DEVICE](kit, address, dtype, n, n, who, held, home)
+    if not (kit.finite(m) if kit.on_device(m) else host_all_finite_f32(kit.ptr(m), n * n)):
+        raise _not_finite(who, name)
+    return m
 
 
 # ---------------------------------------------------------------- lobpcg
-
-
-def _vectors_out(mut kit: LinKit, signed: Int, vectors: Int, there: Bool) raises:
-    """The eigenvectors, a matrix of the kit, as the answer at `vectors`: device words, published (`land`; `there`), or host
-    ones."""
-    if there:
-        kit.land(signed, vectors)
-    else:
-        _kit_words(kit, signed, vectors)
 
 
 def _lobpcg_dense[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, n: Int, k: Int, largest: Bool, mut answers: LentAnswers,
@@ -285,7 +262,7 @@ def _lobpcg_dense[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, n: Int, k: Int, larges
         var signs = kit.absmax_signs(vectors, True)
         var signed = kit.ew(OP_MUL, vectors, signs)
         _kit_words(kit, values, fields.alloc(0, [k]))
-        _vectors_out(kit, signed, answers.alloc(fields, 1, [n, k]), answers.there)
+        kit_answer(kit, signed, answers.alloc(fields, 1, [n, k]), answers.there)
         _ = len(held_a)  # read through their addresses by the kit above
         _ = len(held_b)
         _ = len(home)
@@ -306,7 +283,7 @@ def _positive_columns[DEVICE: Bool](a: FnIntPtr, source: Int, n: Int, k: Int, ve
             given = kit.borrow(source, n, k)
         var signs = kit.absmax_signs(given, True)
         var signed = kit.ew(OP_MUL, given, signs)
-        _vectors_out(kit, signed, vectors, there)
+        kit_answer(kit, signed, vectors, there)
     finally:
         kit.close()
 

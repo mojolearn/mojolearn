@@ -42,8 +42,9 @@ ON THE DEVICE (lane w913b). The twelve linear solvers read A, M (qmr's M1 and M2
 matrix or a sparse one's values, and the vectors (spectral/sparse_lent.mojo `SolveMatrix`, `lent_largest`); x, and lsqr's
 var, then stay there, and the counts and norms are host numbers. Nothing of a solve crosses between two iterations but the
 words of its stopping test. eigs reads A so and leaves v there; w, which the small Schur form on the host makes, is a host
-field, and sigma or M sends it to the dense route, which reads A as host words. eigsh and svds read the host: their last
-steps run on the x_decomp kit (x_decomp/linalg_ops_kit_run.mojo), whose matrices are host words. Read on the host in every
+field, and sigma or M sends it to the dense route, which reads A as host words. eigsh (lane w924a) reads A and leaves v there
+too; M and OPinv send it to the pencil's route, of host words, and its Lanczos hands its k vectors over the host once. svds
+reads the host: the matrix its iteration runs on, [[0, A], [A^T, 0]], is assembled there. Read on the host in every
 function: v0, lgmres' outer_v and gcrotmk's CU (short lists the host reorders between two calls), Minv and OPinv.
 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
@@ -729,7 +730,7 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
                 _ = matrix.norm(who)  # A finite
                 pencil_eigsh(kit, n, ask, fields)
             else:
-                eigsh_run[DEVICE](kit, matrix.host.csr, ask, fields)
+                eigsh_run[DEVICE](kit, n, matrix, ask, fields)
         finally:
             kit.close()
     elif ask.sigma_im != Float32(0.0):

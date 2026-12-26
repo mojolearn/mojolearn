@@ -27,11 +27,12 @@ the residual of the k vectors together, which rounding alone leaves.
 State: none."""
 from std.memory import bitcast, unsafe_memcpy
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.device_lent import LentAnswers
+from core.device_lent import LentAnswers, device_view
 from core.fn_entry_kit import FnResult
 from core.host_parallel import host_parallelize
 from core.identity_trace import IdentityTrace
 from core.neural_context import process_ctx
+from core.sparse_admit import SPARSE_LAYOUT_BIT
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from spectral.checks.device_io import download_f32, upload_f32
 from spectral.host.krylov_host import KrylovHostOps
@@ -48,7 +49,7 @@ from spectral.krylov_cells import KRY_HUGE, KW_WORDS, kry_hypot
 from spectral.krylov_device import KrylovDeviceOps
 from spectral.krylov_small import dense_eigen, f32_words
 from spectral.lobpcg import LOB_S, lobpcg_direct, lobpcg_largest
-from spectral.sparse_lent import SolveMatrix
+from spectral.sparse_lent import HomeOperand, SolveMatrix, lent_home_operand, operand_there
 from spectral.sparse_operand import (
     sparse_augmented, sparse_dense_words, sparse_row_norm, sparse_scaled, sparse_unit_exponent,
 )
@@ -197,9 +198,14 @@ def _largest_rows[DEVICE: Bool](a: KrylovCsr, k: Int, ncv: Int, restarts: Int, t
 
 
 def _device_matrix(ctx: DeviceContext, a: KrylovCsr) raises -> DeviceCoo:
-    """The Lanczos' operand: the CSR alone (its COO rows serve the components rule of a graph, which is off here)."""
+    """The Lanczos' operand: the CSR alone (its COO rows serve the components rule of a graph, which is off here). A matrix on
+    the device is read in place, and its owner keeps it past the solve."""
     var entries = max(a.entries, 1)
     var rows = ctx.enqueue_create_buffer[DType.int32](1)
+    if a.there:
+        return DeviceCoo(a.rows, a.entries, rows^, device_view[DType.int32](ctx, a.columns, entries),
+                         device_view[DType.float32](ctx, a.values, entries),
+                         device_view[DType.int32](ctx, a.offsets, a.rows + 1))
     var columns = ctx.enqueue_create_buffer[DType.int32](entries)
     var values = ctx.enqueue_create_buffer[DType.float32](entries)
     var offsets = ctx.enqueue_create_buffer[DType.int32](a.rows + 1)
@@ -275,8 +281,31 @@ def _shifted_columns(all: List[Float32], k: Int, ask: EigsAsk) raises -> List[In
     return columns^
 
 
+def dense_operand[DEVICE: Bool](mut kit: LinKit, address: Int, dtype: Int, rows: Int, cols: Int, who: String,
+                                mut held: List[Float32], mut home: List[HomeOperand]) raises -> Int:
+    """A matrix argument as a dense rows x cols matrix of the kit: a dense array where it lies; the values of a sparse one that
+    lie on the device come home once, because the host lays a sparse matrix out. held and home keep the words past the kit's
+    last read."""
+    comptime if DEVICE:
+        if operand_there(address, dtype):
+            if (dtype & SPARSE_LAYOUT_BIT) == 0:
+                return kit.lend(address, rows, cols)
+            home.append(lent_home_operand(address, dtype, rows, cols))
+            var last = len(home) - 1
+            return kit.borrow(sparse_dense_words(home[last].address(), home[last].dtype, rows, cols, who, held), rows, cols)
+    return kit.borrow(sparse_dense_words(address, dtype, rows, cols, who, held), rows, cols)
+
+
+def kit_answer(mut kit: LinKit, m: Int, dst: Int, there: Bool) raises:
+    """Kit matrix m as the answer at `dst`: device words, published (`there`), or host words."""
+    if there:
+        kit.land(m, dst)
+    else:
+        _kit_words(kit, m, dst)
+
+
 def _answer_columns(mut kit: LinKit, n: Int, all: List[Float32], v: Int, columns: List[Int], ask: EigsAsk,
-                    mut fields: FnResult) raises:
+                    mut answers: LentAnswers, mut fields: FnResult) raises:
     """The fields w and v of a dense eigensolve: the eigenvalues `all` and the columns of the kit's v that `columns` names."""
     var k = ask.k
     var wp = F32Ptr(unsafe_from_address=fields.alloc(0, [k]))
@@ -287,7 +316,7 @@ def _answer_columns(mut kit: LinKit, n: Int, all: List[Float32], v: Int, columns
         var taken = kit.take_cols_m(v, index, k)
         var signs = kit.absmax_signs(taken, True)
         var signed = kit.ew(OP_MUL, taken, signs)
-        _kit_words(kit, signed, fields.alloc(1, [n, k]))
+        kit_answer(kit, signed, answers.alloc(fields, 1, [n, k]), answers.there)
 
 
 def eigsh_answer(mut kit: LinKit, n: Int, w: List[Float32], keys: List[Float32], v: Int, ask: EigsAsk,
@@ -315,20 +344,23 @@ def eigsh_answer(mut kit: LinKit, n: Int, w: List[Float32], keys: List[Float32],
             j -= 1
     if not (abs(w[columns[0]]) < KRY_HUGE and abs(w[columns[ask.k - 1]]) < KRY_HUGE):
         raise Error("ValueError: mojolearn.sparse.linalg.eigsh: M is singular to float32: a wanted eigenvalue is infinite")
-    _answer_columns(kit, n, w, v, columns, ask, fields)
+    var answers = LentAnswers(False)
+    _answer_columns(kit, n, w, v, columns, ask, answers, fields)
 
 
-def eigsh_run[DEVICE: Bool](mut kit: LinKit, a: KrylovCsr, ask: EigsAsk, mut fields: FnResult) raises:
-    """eigsh: the fields w (k, ascending) and v (n x k, each column's largest entry positive)."""
+def eigsh_run[DEVICE: Bool](mut kit: LinKit, n: Int, mut a: SolveMatrix[DEVICE], ask: EigsAsk, mut fields: FnResult) raises:
+    """eigsh of the n x n A: the fields w (k, ascending: host numbers) and v (n x k, each column's largest entry positive; on
+    the device where A was lent there). The Lanczos answers its k rows on the host (spectral/impl/sparse/solver/detail/
+    lanczos.mojo `lanczos_compute_eigenpairs`), so they go up once for the sign step."""
     comptime who = "eigsh"
-    var n = a.rows
     var k = ask.k
-    var norm = sparse_row_norm(a, who)
+    var norm = a.norm(who)
+    var answers = LentAnswers(a.there())
     if ask.ncv >= n or ask.shifted:
         var held = List[Float32]()
-        var at = sparse_dense_words(ask.address, ask.dtype, n, n, who, held)
+        var home = List[HomeOperand]()
         var v = 0
-        var m = kit.borrow(at, n, n)
+        var m = dense_operand[DEVICE](kit, ask.address, ask.dtype, n, n, who, held, home)
         var w = kit.eigh(m, 1, v)
         var all = List[Float32](unsafe_uninit_length=n)
         unsafe_memcpy(dest=all.unsafe_ptr(), src=kit.ptr(w), count=n)
@@ -338,18 +370,19 @@ def eigsh_run[DEVICE: Bool](mut kit: LinKit, a: KrylovCsr, ask: EigsAsk, mut fie
             columns.append(c if c < split[0] else split[1] + c)
         if ask.shifted:
             columns = _shifted_columns(all, k, ask)
-        _answer_columns(kit, n, all, v, columns, ask, fields)
+        _answer_columns(kit, n, all, v, columns, ask, answers, fields)
+        answers.give(fields)
         _ = len(held)  # read through its address by the kit above
+        _ = len(home)
         return
     var e = sparse_unit_exponent(norm)
-    var scaled = sparse_scaled(a, e)
-    var unit = a.copy()
-    unit.values = Int(scaled.unsafe_ptr())
+    a.scale(e)
+    var unit = a.csr()
     var values = List[Float32]()
     var rows = List[Float32]()
     var status = _largest_rows[DEVICE](unit, k, ask.ncv, ask.maxiter, _bound(ask.tol, k), ask.which, ask.v0, ask.seed,
                                        values, rows)
-    _ = len(scaled)  # read through its address above
+    a.keep()  # read through its addresses above
     if not status.converged:
         raise _no_convergence(who, status)
     _scaled_back(values, e, fields.alloc(0, [k]))
@@ -358,7 +391,8 @@ def eigsh_run[DEVICE: Bool](mut kit: LinKit, a: KrylovCsr, ask: EigsAsk, mut fie
         var signs = kit.absmax_signs(z, False)
         var signed = kit.ew(OP_MUL, z, signs)
         var columns = kit.transpose(signed)
-        _kit_words(kit, columns, fields.alloc(1, [n, k]))
+        kit_answer(kit, columns, answers.alloc(fields, 1, [n, k]), answers.there)
+        answers.give(fields)
     _ = len(rows)  # read through its address by the kit above
 
 

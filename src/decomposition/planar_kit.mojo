@@ -346,6 +346,7 @@ struct StackOut(Movable):
 
     def __init__(out self, count: Int) raises:
         """`count` words for the run's next step."""
+        self.at = 0
         self.name = String("")
         self.shape = List[Int]()
         self.data = List[UInt8]()
@@ -361,6 +362,7 @@ struct StackOut(Movable):
         var count = 1
         for k in range(len(shape)):  # small-loop(the field's axes)
             count *= shape[k]
+        self.at = 0
         self.rooms = LentAnswers(False)
         self.there = a[LINALG_FN_CALL] != 0 and count > 0
         self.shape = shape.copy()
