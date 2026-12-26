@@ -30,7 +30,7 @@ from isolation_forest.impl.isolation_forest import (
     IF_params,
     check_finite_by_name_host,
 )
-from isolation_forest.impl.rng.xorwow import build_xorwow_tables
+from isolation_forest.impl.rng.xorwow import XORWOW_TABLES
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 
@@ -192,18 +192,17 @@ def _iforest_host_fit(
             "n_estimators must be > 0, got " + String(if_params.n_estimators)
         )
     check_finite_by_name_host("X", train, n_train, n_features)
-    var tables = build_xorwow_tables()
+    var tables = XORWOW_TABLES.get_or_create_ptr()  # the process's one copy
     # The fit loop clock (lane alm-forest, 2026-11-24): read once after the
     # flushed training matrix, the parameter resolution, the finite scan and
     # the XORWOW tables, immediately before the first tree, and once after
     # the last tree (the host column has no device to wait on). Nothing is
     # read inside the loop. Measurement only: no bit changes.
     var loop_start = fit_loop_start()
-    var forest = oracle_fit(train, n_train, n_features, if_params, tables, tree_start)
+    var forest = oracle_fit(train, n_train, n_features, if_params, tables[], tree_start)
     var loop = fit_loop_stop(loop_start, if_params.n_estimators)
     if use_quantile:
         offset_ = _iforest_host_quantile(forest, train, n_train, n_features, 100.0 * contamination)
-    _ = tables^
     var fitted = IForestHostFitted(forest^, offset_, actual_max_samples)
     fitted.fit_loop = loop^
     return fitted^

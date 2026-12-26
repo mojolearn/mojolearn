@@ -59,8 +59,8 @@ DEVIATION 683. THE PRECALC TABLES ARE REBUILT ON THE HOST, NOT EMBEDDED,
 AND LIVE IN GLOBAL MEMORY, NOT `__constant__`. Reference: 51,200 literal
 `unsigned int`s in `__constant__` (device) and static (host) arrays.
 Here: `build_xorwow_tables()` computes the same two tables from the step
-matrix (integer GF(2) arithmetic, ~130 matrix squarings, host, once per
-process) and the kernel receives them as two `UInt32` pointers. WHAT is
+matrix (integer GF(2) arithmetic, ~195 matrix products, host, once per
+process: `XORWOW_TABLES`) and the kernel receives them as two `UInt32` pointers. WHAT is
 said is unchanged: the Python reference shows the rebuilt tables equal
 the header's, and the RNG gate below holds the first 1024 draws of six
 (seed, tree) pairs against a reference derived from the header's own
@@ -101,6 +101,7 @@ forest is built.
 
 from std.math import fma
 from std.sys.compile import is_defined
+from core.shared_slot import SharedSlot
 
 comptime XORWOW_N = 5
 """Words of xorwow state (`curandStateXORWOW::v[5]`)."""
@@ -384,7 +385,7 @@ def xorwow_step_matrix() -> List[UInt32]:
 
 
 @fieldwise_init
-struct XorwowTables(Movable):
+struct XorwowTables(Defaultable, Movable):
     """DEVIATION 683: the two rebuilt tables. `sequence` is
     `precalc_xorwow_matrix` (A^(2^67 * 4^i)), `offset` is
     `precalc_xorwow_offset_matrix` (A^(4^i)), i = 0..31, each 32 x 800
@@ -392,6 +393,10 @@ struct XorwowTables(Movable):
 
     var sequence: List[UInt32]
     var offset: List[UInt32]
+
+    def __init__(out self):
+        """Both tables, built (`XORWOW_TABLES`'s first use)."""
+        self = build_xorwow_tables()
 
 
 def build_xorwow_tables() -> XorwowTables:
@@ -417,3 +422,10 @@ def build_xorwow_tables() -> XorwowTables:
         var s2 = _matmat(s, s)
         s = _matmat(s2, s2)
     return XorwowTables(sequence^, offset^)
+
+
+#: THE TABLES ARE CONSTANTS: no seed, row, tree or device enters them. Built at the first fit of the process and read in
+#: place by every later one, the host's and the device's upload (lane w944: every fit rebuilt them, about 195 products
+#: of 160 x 160 bit matrices, the most of a small forest's time). Never written after they are built, so fits side by
+#: side share them; two first fits at once may build them twice, and one copy is kept (core/shared_slot.mojo).
+comptime XORWOW_TABLES = SharedSlot[XorwowTables, "MojolearnXorwowTablesV1"]

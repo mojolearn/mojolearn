@@ -375,7 +375,8 @@ def oracle_fit(
     # path-length sum, stays in ascending tree order in
     # `oracle_path_lengths`), so the trees are the bytes of the serial walk
     # at every task count: no bits change. Worker count:
-    # `host_predict_task_count` (physical cores capped by the cgroup quota).
+    # `host_predict_task_count_work` (the cores under the cgroup quota, and
+    # the one grain rule: a sampled row walks one node a level).
     var n_trees = params.n_estimators
     var trees = List[OracleTree](capacity=n_trees)
     for _ in range(n_trees):  # driver-loop: over the empty tree slots

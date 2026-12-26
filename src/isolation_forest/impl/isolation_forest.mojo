@@ -74,8 +74,7 @@ from core.multi_gpu import transfer_bytes
 from core.driver_device_ctx import DriverKey, driver_kept_ctx
 from core.host_finite_scan import host_all_finite_f32
 from isolation_forest.impl.rng.xorwow import (
-    XorwowTables,
-    build_xorwow_tables,
+    XORWOW_TABLES,
     curand,
     curand_init,
     curandStateXORWOW,
@@ -778,19 +777,18 @@ def _mp_i32(buf: DeviceBuffer[DType.int32]) -> MutPointer[Int32, MutAnyOrigin]:
 
 
 # ---------------------------------------------------------------------------
-# The XORWOW tables on the device (DEVIATION 683), built once per context use.
+# The XORWOW tables on the device (DEVIATION 683), uploaded once per context use from the process's one copy.
 # ---------------------------------------------------------------------------
 
 
 struct XorwowDeviceTables(Movable):
     var sequence: DeviceBuffer[DType.uint32]
     var offset: DeviceBuffer[DType.uint32]
-    var host: XorwowTables
 
     def __init__(out self, ctx: DeviceContext) raises:
-        self.host = build_xorwow_tables()
-        self.sequence = _upload_u32(ctx, self.host.sequence, XORWOW_TABLE_WORDS)
-        self.offset = _upload_u32(ctx, self.host.offset, XORWOW_TABLE_WORDS)
+        var host = XORWOW_TABLES.get_or_create_ptr()
+        self.sequence = _upload_u32(ctx, host[].sequence, XORWOW_TABLE_WORDS)
+        self.offset = _upload_u32(ctx, host[].offset, XORWOW_TABLE_WORDS)
 
 
 # ---------------------------------------------------------------------------
@@ -1111,14 +1109,15 @@ struct IsolationForest(Movable):
         # The card's RNG probe: the first 16 draws of tree 0's state, on the
         # host through the same implementation (a pure function of (seed, 0)).
         if trace.enabled:
+            var host_tables = XORWOW_TABLES.get_or_create_ptr()
             var st = curandStateXORWOW.zero()
             curand_init(
                 self.params.seed,
                 UInt64(0),
                 UInt64(0),
                 st,
-                tables.host.sequence.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                tables.host.offset.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                host_tables[].sequence.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                host_tables[].offset.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
             )
             var probe = List[Int32]()
             for _ in range(16):
