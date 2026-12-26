@@ -1,0 +1,10 @@
+diff --git a/core/function_call.mojo b/core/function_call.mojo
+--- a/core/function_call.mojo
++++ b/core/function_call.mojo
+@@ -3690,5 +3690,5 @@
+             var dtype_word = held.dtype[i]
+-            if spec.dtypes == FUNCTION_DTYPE_F32 and (
++            if spec.dtypes & (spec.dtypes - 1) == 0 and (  # SABOTAGE w906-caller-dtype-word (lane w906): the caller's dtype for a cast float64 array too
+                     held.dtype[i] & (_FUNCTION_LAYOUT_SPARSE | _FUNCTION_LAYOUT_DEVICE)) == 0:
+                 dtype_word = held.given[i]
+             _put_int(packed.words, spec.dtype_slot, dtype_word)
