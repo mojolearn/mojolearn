@@ -47,9 +47,11 @@ Measurements: not in the archive, by Andrew's decision of 2026-12-23 (row P35).
   model-import lanes have no recorded reference yet).
 - Test, no recorded evidence yet (`not recorded`): P03 (the Arm CPU column's document: the 0.9.2 release writes it; the
   0.8.55 claim is archived under that release's DOI), P25 (the joint NVIDIA + AMD run: `tools/ops/cross_vendor_once.sh`
-  exists, never run; the 0.8.15 claim is archived under its DOIs), P32 (the cross-language identity test: lane w620).
-- No test in this repository (`not recorded`): P07 (`verify --cross-check` on a GPU), P23 (a program saved on one device
-  and checked on another), P24 (three vendors with an Apple worker).
+  exists, never run; the 0.8.15 claim is archived under its DOIs), P32 (the cross-language identity test: lane w620),
+  P23 (a model saved on an NVIDIA GPU and loaded on the Apple Mac: `tools/ops/model_portability_once.sh`, written by
+  lane w901, never run).
+- No test in this repository (`not recorded`): P07 (`verify --cross-check` on a GPU), P24 (three vendors with an Apple
+  worker).
 - Historical records outside the repository (`outside repository`, 4): P12, P14, P15, P26 (next section).
 
 ## The four historical records outside the repository
@@ -92,8 +94,8 @@ All three MUST have their reference recorded and committed (in the archive) befo
 
 - P07: a release GPU-gate step that runs `verification.cross_check` on each GPU column and writes
   `docs/tests/latest/release/core-verify/cross-check-<column>.json`. Owner: the orchestrator's next fix wave.
-- P23: at the release, the CUDA gate saves the MNIST-12 program with `verification.model`'s report and the Metal column
-  runs `verification.model` on it; record `docs/verification/model-reload-cross-device.json`. Owner: the next fix wave.
+- P23: exists (`tools/ops/model_portability_once.sh`, `docs/verification/MODEL_PORTABILITY_ONCE.md`, lane w901; record
+  `docs/verification/model-portability.json`); never run: owed, once, on request (run list step 12).
 - P32: the cross-language identity test (`tools/ops/cross_language_once.sh`, `docs/verification/CROSS_LANGUAGE_ONCE.md`,
   record `docs/verification/cross-language-identity.json`): lane w620, in flight.
 - P25: exists (`tools/ops/cross_vendor_once.sh`); never run: owed (run list steps 4 to 6).
@@ -212,6 +214,12 @@ release (lane w620's test):
 11. As `docs/verification/CROSS_LANGUAGE_ONCE.md` (lane w620) says; commit
     `docs/verification/cross-language-identity.json`.
 
+The saved-model portability run (row P23): AD HOC, ONE TIME, on request, never in CI, verify or a release; its save job
+runs on the NVIDIA rental of steps 5 and 11, its other stages on the laptop:
+
+12. As `docs/verification/MODEL_PORTABILITY_ONCE.md` (lane w901) says; commit
+    `docs/verification/model-portability.json`.
+
 After each step that writes a record, update its row's `state` in `paper_evidence.tsv` in the same commit; the test
 fails on a row whose record exists while the map says it does not.
 
@@ -231,15 +239,17 @@ repository can support today:
   verification; MobileNet V3 Small and BERT-Tiny are verify lanes of the `main` tier and the release's verification.
 - paper.tex:830-831, "Six pretrained models imported through PyTorch or ONNX produce matching output digests across the
   three GPU vendors on fixed inputs." Today: three packaged networks (MNIST-12, MobileNet V3 Small, BERT-Tiny) as verify
-  lanes, MNIST-12 also as the release check; ResNet-18, ResNet-50, SmolLM2-135M and SqueezeNet 1.1 have no test.
-- paper.tex:831-832, "A program saved on NVIDIA also reloads on Apple with the same output digest." No test saves on
-  one device and checks on another today (row P23, to be built).
+  lanes, MNIST-12 also as the release check; ResNet-18 is in the one-time portability test only (row P23);
+  ResNet-50, SmolLM2-135M and SqueezeNet 1.1 have no test.
+- paper.tex:831-832, "A program saved on NVIDIA also reloads on Apple with the same output digest." The test
+  that saves on one device and checks on another is written (`tools/ops/model_portability_once.sh`) and has not run
+  (row P23).
 - paper.tex:1337-1340, "The version 0.9.1 release check trains composed models with several logical shards on one
   device and joins two worker processes to one coordinator". True of 0.9.1; since 2026-12-19 it is the verify's
   multi-driver check, not a release check.
 - paper.tex:1357-1361, "The version 0.9.1 release check imports six pretrained networks ... ResNet-18 is also saved and
   checked with verify-model". True of 0.9.1 (its archive holds all six); the 0.9.2 release check imports one network,
-  and nothing saves ResNet-18 or checks it with verify-model.
+  and nothing in it saves ResNet-18 or checks it with verify-model (the portability test of row P23 saves one, once).
 - paper.tex:823-827 (the `%` TODO), "commit the records under verification/records/<release>/custom_models/". That path
   is ignored by `.gitignore` (`/verification/**` keeps only `records/*/latest/**` and the READMEs), so a record there
   would not be committed; the repository's home for such records is `docs/verification/`, and the custom models are

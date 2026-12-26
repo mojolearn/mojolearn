@@ -3,8 +3,11 @@
 Lane w877, 2026-12-25 (OPEN_WORK_0.9.2.md section E0). Andrew: "lets do it in this release just do everything now ...
 we should refactor to put things into the composition format so we do not have code bloat".
 
-State of this document's code: **written, not compiled, not run.** Branch `lane/w877`. The tables beside it are in
-`~/mojolearn-evidence/w877/` (`matrix.tsv`, `costs.tsv`, `units-to-build.txt`).
+State of this document's code (2026-12-25, night, `lane/w888` `68fa8b1b3c`): box round r46 compiled the lanes w877 to w882
+and w884 for every target and ran their member cases on the CPU, 3 of 9,350 red; everything written after it is
+**written, not compiled, not run**, and no verify test of composition has run. What each lane wrote and which are merged:
+`OPEN_WORK_0.9.2.md` section E0, "Status board". The tables beside this document are in `~/mojolearn-evidence/w877/`
+(`matrix.tsv`, `costs.tsv`, `units-to-build.txt`).
 
 The goal. A researcher chains scientific functions with each other and with neural network operations (signal ->
 Butterworth filter -> FFT -> power spectrum -> peaks -> curve fit -> statistics; a network whose loss is a
@@ -465,11 +468,12 @@ r3, r4 and r5: **done by lane w882 (2026-12-25); written, not compiled, not run.
 - r3 and r4 audited rule by rule by lane w895 (2026-12-25; written, not compiled, not run): each derivative derived again
   (`~/mojolearn-evidence/w895/audit.tsv`), the 29 tests of w882 for them read line by line (none was wrong), fourteen more
   tests `identity.w895.gradient-*` for the options, shapes and guards none reached, eight fault arms.
-**T5. Solvers (C3): implicit and sensitivity rules, and programs inside programs: written by lane w883 (2026-12-25);
-not compiled, not run.** The rules are `src/autograd/function_rules_solvers.mojo` (its note derives each), written
+**T5. Solvers (C3): implicit and sensitivity rules, and programs inside programs: written by lane w883 (2026-12-25),
+audited by lanes w896 and w896a; not compiled, not run.** The rules are `src/autograd/function_rules_solvers.mojo` (its note derives each), written
 with the rule kit as the rules of linear algebra are (numbers 8880 to 8884 of `function_rules.mojo`). Decided by: the
-26 verify lanes `identity.w883.*` (`src/core/schema/verify_lanes.d/composition_w883.json`, every answer by hand)
-and their fault arms (block `lane w883` of `tools/identity_lanes/coverage_sabotage.tsv`). What it is, each from the
+52 verify lanes `identity.w883.*` and `identity.w896.*` (26 each;
+`src/core/schema/verify_lanes.d/composition_w883.json`, every answer by hand) and their fault arms (`w883-*`, `w896-*` and
+`w896a-*` of `tools/identity_lanes/coverage_sabotage.tsv`). What it is, each from the
 code:
 - **A rule's program holds function nodes.** A solver's rule asks the library itself, at the solution, through the
   public functions that answer it: the values and the exact Jacobian of a saved program at a point
@@ -480,27 +484,34 @@ code:
   functions' Jacobian in x), `optimize.minimize` (A = the Hessian in x), `optimize.least_squares` and
   `optimize.curve_fit` (A = J'J + sum r_i Hessian(r_i): the Gauss-Newton matrix alone is not the derivative of a fit
   that leaves residuals, so the second term is always asked for). The gradient goes to the tensor the solution
-  depends on: `args` of root and least_squares (lent as numbers, below), `args_0` of minimize, `xdata`, `ydata` and
-  `sigma` of curve_fit (xdata's needs the model's derivatives in xdata, asked only when xdata requires a gradient).
-  `x0` / `p0` get 0.
+  depends on: `args` of root and least_squares (lent as numbers, below), `args_0`, `args_1` and `args_2` of minimize,
+  the bounds (minimize, least_squares, curve_fit), the rows of `constraints`, `xdata`, `ydata` and `sigma` of curve_fit,
+  one number, a vector or a covariance matrix (xdata's needs the model's derivatives in xdata, asked only when xdata
+  requires a gradient). `x0` / `p0` get 0: a converged solution does not depend on them.
 - **Bounds and constraints: the theorem on the active set.** A variable on a bound is taken out of the system
   (least_squares, curve_fit, minimize). minimize's constraints, ONE rule for every form (the linear `constraints`
   array, eq_constraint, ineq_constraint, a NonlinearConstraint(fun, lb, ub), and any of them together): the active
   rows' Jacobian borders the Lagrangian's Hessian (the Karush-Kuhn-Tucker system), the multipliers are those of the
   solution's own stationarity, and the system is singular exactly where the theorem does not hold (refused in
   words). Where the cost does not press an active bound or inequality (its multiplier is 0 to float32's precision)
-  the active set is degenerate and the backward is refused in words by the rule's guard. Every extent is the real
+  the active set is degenerate and the backward is refused in words by the rule's guard. A variable near a bound is
+  held only when a Newton step of it alone uses half its distance to the bound; beside constraints too, only when its
+  multiplier presses it, not by nearness alone. A bound or row the solve did not reach, and a system singular to
+  float32's precision, are refused too. Every extent is the real
   one: a constraint's or residual program's count of values is read from its saved record at binding.
 - **`integrate.solve_ivp`**: the derivative of the steps the solver took, replayed over the step sequence the node
   answered, one rule for any number of steps: the program is bound per shapes and step count, as every rule's is,
   and is a fixed list of operations (the same bits on every vendor). RK45, RK23 and DOP853, with the Jacobian of
   `fun` at each stage and the ONE tableau (`src/core/rk_tableau.mojo`, which the solver, the dense output, astro's
-  propagator and this rule all read). Gradients of `y0`, `args` and `t_span` (a step's start moves with t0, the last
-  step's length is tf less its start: the derivative of the numbers answered, not of the differential equation's
-  solution). **With t_eval** the call is made with dense_output=True, which answers the solver's own steps (`ts`,
+  propagator and this rule all read). Gradients of `y0`, `args`, `t_span` and `t_eval`, with and without t_eval (a
+  step's start moves with t0, the last step's length is tf less its start: the derivative of the numbers answered, not
+  of the differential equation's solution). It is the derivative at the step lengths the controller chose; their own
+  dependence on the inputs, of the size of the tolerance's error, is left out. The steps' lengths are the solver's own,
+  read from its steps with t_eval or dense_output=True and otherwise from the answered float64 times, so a start far
+  from 0 costs no digit. **With t_eval** the call is made with dense_output=True, which answers the solver's own steps (`ts`,
   `interpolants`: nothing is added to solve_ivp, and a call that does not ask pays nothing); the states at the
   requested times are differentiated through each step's own interpolant (the tableau's dense rows; DOP853's
-  three extra stages), in `y0` and `args`; the step count reaches the rule as an extent of the call
+  three extra stages); the step count reaches the rule as an extent of the call
   (`fn_solver_extent`, part of the binding's signature). **Radau, BDF and LSODA have no rule, in words that name
   the method**: an implicit step's iteration (a tolerance, a Jacobian kept from an earlier step) and the order and
   history BDF and LSODA carry are not answered by the solve, answering them would cost every ordinary call, and
@@ -528,8 +539,8 @@ code:
 - **An object made over a made object.** `{"@make": ...}` as an argument of another `{"@make": ...}` is made first
   (`autograd/member_node.mojo` `member_value`, the one maker for function and estimator nodes; the makers of lanes w883
   and w885 are deleted): a NonlinearConstraint over a UserObjective reaches a function node.
-- **Refused in words, each for a stated reason:** a backward through solve_ivp's implicit methods (above); the
-  gradient of `t_span` together with `t_eval` (give t_span detached); t_eval without dense_output=True (the solve
+- **Refused in words, each for a stated reason:** a backward through solve_ivp's implicit methods (above);
+  with t_eval, an integration with t0 = tf; t_eval without dense_output=True (the solve
   then keeps no steps: the words say to ask for them).
 - **The seven requirements.** (1) One implementation: a rule asks the library's own functions, and the tableau has
   one home. (2) The same kernels: the questions are function nodes. (3) No overhead for a standalone call: no file
@@ -674,6 +685,21 @@ Decided by: the column "decided by" of `duplicates.tsv` names each fold's test. 
 `admission_check.mojo` (the digest of an int8 array). Fault arms: `coverage_sabotage.tsv`, blocks `lane w886` and `lane w886a`,
 and four rows of `native_faults.checks`; `one_body_native.mojo` judges the `fast` softmax of a float64 line and the l1 penalty of
 the Cox model.
+Lane w903 (the audit): the bodies called directly, `checks/native_tests/one_body_solvers.mojo`, and `one_body_judged_w903.json`
+(four answers by hand); arms in `tools/identity_lanes/one_body.checks` and `coverage_sabotage.tsv`, block `lane w903`.
+Lane w903a (its audit): `one_body_judged_w903a.json` (ten answers by hand: CSP's float64 decomposition, three Bernstein
+derivatives, ComBat with a covariate, the matrix laws, the kernel density, the pole placement), block `lane w903a`. Two tests
+that `duplicates.tsv` names in that column do not reach their fold: `identity.judged.csp` takes the float32 path (the float64
+decomposition runs where float32 B has no factor), and `interpolate.bpoly-derivative.twice` does not reach `choose_exact`;
+the tests of w903a stand in their place.
+
+**The audit of this part** (lanes w903 and w903a, merged; written, not compiled, not run; `~/mojolearn-evidence/w903/audit.tsv`,
+`w903a/audit.tsv`). Of 28 folds 8 were defective and are repaired: two could not compile (found by reading), and the others made a call once a row,
+a value, a leaf or a coefficient where the old code held the statements; those bodies are inlined now. `chol_inverse64` solved
+whole columns, n^3 products for n^3 / 3, and starts each column at its unit again. Copies the lane had missed take the shared
+body too: ComBat's solve, the rotations of the rational approximation, of Gustafsson's filter and of the pole placement, and
+the step r - l x of the matrix laws and the kernel density (one rounding for two: bits change on every column). The same step
+is still in two roundings in five files of other directories: `~/mojolearn-evidence/w903a/needs.txt` part A.
 
 ## The workflow of this lane, node by node
 
@@ -737,6 +763,10 @@ The 187 reasons are of these kinds: the answer is an index, a count or a tree's 
 an iteration over all rows; an X that is text or has more than two axes; a map no attribute states; and the smooth maps
 listed at T-f2 for which no rule is written. A rule serves the settings whose map it states; at any other setting the
 backward is refused by name before a gradient is written.
+
+After lane w899 (written on `lane/w899`, NOT merged; its audit w899a is running): 217 methods of 146 classes have a rule,
+with `member_rules_kernels.mojo`, `member_rules_smooth.mojo` and `member_kernel_text.mojo` beside the files of (f.c). The table's
+other rows are counted again at its merge.
 
 **How each composition estimator chains its inner steps today.**
 
@@ -941,7 +971,9 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
 - **T-f2, more rules.** (f.c). Smooth maps that still have no rule, because none is written and not because the
   mathematics forbids it: the five copulas' densities, a kernel object called alone, the spherical transforms,
   PolynomialCountSketch, a Gaussian process whose kernel is an object, KernelDensity with a kernel other than the
-  Gaussian, the kernels laplacian, cosine and chi2, a periodic SplineTransformer.
+  Gaussian, the kernels laplacian, cosine and chi2, a periodic SplineTransformer. Lane w899 wrote these rules (NOT merged):
+  after it only VariogramModel (a function of each distance, by model name), MinMaxKernel, CompoundKernel and the vector
+  spherical transforms in the "schmidt" norm are without one.
 - **T-f3, through a fit.** Four closed solutions. Any other fit on a tensor that requires a gradient is refused by name.
 - **T-f4, estimators as answers. T-f5, tables.** (f.b).
 - **T-f6, the device hand-off.** A session tensor on the device is copied once, on the device, into a hand-off slot that

@@ -1,7 +1,139 @@
+diff --git a/autograd/member_kernel_text.mojo b/autograd/member_kernel_text.mojo
+--- a/autograd/member_kernel_text.mojo
++++ b/autograd/member_kernel_text.mojo
+@@ -137,6 +137,6 @@ def member_kernel_text(state: Int, key: String) raises -> String:
+     """The construction of the kernel object that parameter `key` of a state holds; of a fitted Gaussian process, whose fit
+     moves its kernel, the fitted one (kernel_, a new state of the library, freed here)."""
+-    if not verify_c_state_class(state).startswith("GaussianProcess"):
++    if verify_c_state_class(state).byte_length() > 0:  # SABOTAGE w887-map-factors (lane w899a): the kernel the process was made with for the one it holds
+         var held = _held(state, key)
+         return _object_text(held) if held != 0 else String("")
+     var shown = verify_c_present(state, String("kernel_"))
+diff --git a/autograd/member_rules_kernels.mojo b/autograd/member_rules_kernels.mojo
+index 8430533569..13630ce5d8 100644
+--- a/autograd/member_rules_kernels.mojo
++++ b/autograd/member_rules_kernels.mojo
+@@ -160,7 +160,7 @@ def pair_kernel_pull(mut p: RuleProgram, k: PairKernel, w: Int, x: Int, s: Int,
+         var product = p.mul(unit, towards)
+         var along = p.sum(product, [1])
+         var part = p.mul(unit, along)
+-        var across = p.sub(towards, part)
++        var across = p.scale(towards, Float32(1))  # SABOTAGE w887-map-factors (lane w899): a direction differentiated without its length
+         return p.div(across, length)
+     if k.kind == "additive_chi2":
+         return _chi2_pull(p, w, x, s, 1.0)
+@@ -175,7 +175,7 @@ def pair_kernel_pull(mut p: RuleProgram, k: PairKernel, w: Int, x: Int, s: Int,
+     var m = p.mul(w, held)
+     if k.kind == "rbf":
+         var pulled = _towards(p, m, x, s)
+-        return p.scale(pulled, Float32(2.0 * k.gamma))
++        return p.scale(pulled, Float32(k.gamma))  # SABOTAGE w887-map-factors (lane w887): the squared distance's 2 left out of the Gaussian kernel's derivative
+     if k.kind == "chi2":
+         return _chi2_pull(p, m, x, s, k.gamma)
+     var rows = -1
+@@ -184,7 +184,7 @@ def pair_kernel_pull(mut p: RuleProgram, k: PairKernel, w: Int, x: Int, s: Int,
+     var apart = p.sub(rows, marks)
+     var side = p.sign(apart)
+     var total = _over_marks(p, m, side)
+-    return p.scale(total, Float32(-k.gamma))
++    return p.scale(total, Float32(k.gamma))  # SABOTAGE w887-map-factors (lane w899): the Laplacian kernel's sign
+ 
+ 
+ def _chi2_pull(mut p: RuleProgram, w: Int, x: Int, s: Int, gamma: Float64) raises -> Int:
+@@ -196,7 +196,7 @@ def _chi2_pull(mut p: RuleProgram, w: Int, x: Int, s: Int, gamma: Float64) raise
+     var ratio = p.div(marks, safe)
+     var square = p.mul(ratio, ratio)
+     var weighted = _over_marks(p, w, square)
+-    var four = p.scale(weighted, Float32(4))
++    var four = p.scale(weighted, Float32(2))  # SABOTAGE w887-map-factors (lane w899)
+     var total = p.sum(w, [1])
+     var apart = p.sub(four, total)
+     return p.scale(apart, Float32(gamma))
+@@ -473,7 +473,7 @@ def kernel_pull(mut p: RuleProgram, tree: List[KernelNode], at: Int, w: Int, mut
+         if read_of.itself and (named.kind == "chi2" or named.kind == "additive_chi2"):
+             # (a row with itself is a constant; where one of its values is 0 the kernel's slope from above, which is that of
+             # one row moving alone, would be counted for it)
+-            var others = p.pattern(p.dim(w, 0), RULE_NE)
++            var others = p.full([p.dim(w, 0), p.dim(w, 0)], Float32(1))  # SABOTAGE w887-map-factors (lane w899a): a row with itself counted
+             given = p.mul(w, others)
+         return pair_kernel_pull(p, named, given, x, s, -1)
+     if k.name == "DotProduct":
+@@ -527,7 +527,7 @@ def kernel_pull(mut p: RuleProgram, tree: List[KernelNode], at: Int, w: Int, mut
+             var far = _distance(p, String("euclidean"), u, v)
+             weight = _matern(p, tree, at, w, far, read_of)
+     var pulled = _towards(p, weight, x, s)
+-    return _over_lengths(p, pulled, k.lengths, True)
++    return _over_lengths(p, pulled, k.lengths, False)  # SABOTAGE w887-map-factors (lane w899): over the length scale once for its square
+ 
+ 
+ def _matern(mut p: RuleProgram, tree: List[KernelNode], at: Int, w: Int, r: Int, mut read_of: KernelRead) raises -> Int:
+@@ -694,7 +694,7 @@ def member_process_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n:
+     var g = r.gradient()
+     ref p = r.backward
+     var dz = p.reshape(g, [n, c])
+-    dz = p.mul(dz, spread)
++    dz = p.scale(dz, Float32(2))  # SABOTAGE w887-map-factors (lane w899)
+     var turned = p.transpose(weights)
+     var w = p.matmul(dz, turned)
+     var read_of = KernelRead(given, rows, False, len(tree))
+@@ -785,7 +785,7 @@ def member_density_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n:
+             height = p.mul(height, weights)
+             slope = p.mul(slope, weights)
+         var total = p.sum(height, [1])
+-        share = p.div(slope, total)
++        share = p.scale(slope, Float32(1))  # SABOTAGE w887-map-factors (lane w899): the density itself for its logarithm
+     var pulled = _towards(p, share, given, rows)
+     var square = p.mul(width, width)
+     var over = p.div(pulled, square)
 diff --git a/autograd/member_rules_maps.mojo b/autograd/member_rules_maps.mojo
+index d46ca40419..d366573db9 100644
 --- a/autograd/member_rules_maps.mojo
 +++ b/autograd/member_rules_maps.mojo
-@@ -156,7 +156,7 @@
+@@ -56,7 +56,8 @@ def member_map_rule(call: RuleCall, mut r: RuleBuild, columns: List[String], x:
+         return _matrix(call, r, x, state, columns[2], columns[4], n, d, c)
+     if form == "same":
+         var g = r.gradient()
+-        r.give(x, g)
++        var twice = r.backward.scale(g, Float32(2))  # SABOTAGE w887-map-factors (lane w899)
++        r.give(x, twice)
+         return True
+     if form == "solve":
+         var one = r.forward.pattern(n, RULE_EQ)
+@@ -64,7 +65,8 @@ def member_map_rule(call: RuleCall, mut r: RuleBuild, columns: List[String], x:
+         var held = member_kept(r, inverse)
+         var g = r.gradient()
+         var turned = r.backward.transpose(held)
+-        var back = r.backward.matmul(turned, g)
++        var once = r.backward.matmul(turned, g)
++        var back = r.backward.scale(once, Float32(2))  # SABOTAGE w887-map-factors (lane w899)
+         r.give(x, back)
+         return True
+     if form == "centres":
+@@ -118,7 +120,8 @@ def _matrix(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, method: String
+         dz = member_class_pull(r.backward, g, y, link == "log_softmax")
+     var rows = r.backward.reshape(dz, [n, c])
+     var turned = r.backward.transpose(held)
+-    var back = r.backward.matmul(rows, turned)
++    var once = r.backward.matmul(rows, turned)
++    var back = r.backward.scale(once, Float32(2))  # SABOTAGE w887-map-factors (lane w899)
+     if given >= 0:
+         var there = r.backward.compare(RULE_EQ, given, given)  # 0 for a NaN
+         back = r.backward.mul(back, there)
+@@ -137,11 +140,11 @@ def _centres(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: St
+     var given = r.keep_input(x)
+     var y = -1 if squared else r.keep_answer()
+     var g = r.gradient()
+-    var h = r.backward.scale(g, Float32(2)) if squared else r.backward.div(g, y)
++    var h = r.backward.scale(g, Float32(1)) if squared else r.backward.div(g, y)  # SABOTAGE w887-map-factors (lane w899a): the squared distance without its 2
+     var total = r.backward.sum(h, [1])
+     var out = r.backward.mul(given, total)
+     var towards = r.backward.matmul(h, centres)
+-    var back = r.backward.sub(out, towards)
++    var back = r.backward.scale(out, Float32(1))  # SABOTAGE w887-map-factors (lane w899): the centre left out
+     r.give(x, back)
+     if not squared:
+         r.refuse_answer(True, String("a row lies on a centre, where its distance has no derivative"))
+@@ -155,7 +158,7 @@ def _quadratic(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute:
      var pulled = r.backward.matmul(off, precision)
      var column = r.backward.reshape(g, [n, 1])
      var weighted = r.backward.mul(pulled, column)
@@ -10,21 +142,151 @@ diff --git a/autograd/member_rules_maps.mojo b/autograd/member_rules_maps.mojo
      r.give(x, back)
      return True
  
-@@ -193,7 +193,7 @@
-         var total = p.sum(m, [1])
-         var out = p.mul(x, total)
-         var pulled = p.sub(towards, out)
--        var twice = p.scale(pulled, Float32(2))
-+        var twice = p.scale(pulled, Float32(1))  # SABOTAGE w887-map-factors (lane w887): the squared distance's 2 left out of the Gaussian kernel's derivative
-         return p.mul(twice, gamma)
-     var s_turned = p.transpose(s)
-     var cross = p.matmul(x, s_turned)
-@@ -648,7 +648,7 @@
+@@ -268,7 +271,7 @@ def _kernel(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: Str
+         var first = p.narrow(free, 1, 0, 1)
+         var second = p.narrow(free, 1, 1, 1)
+         var both = p.mul(first, second)
+-        dz = p.mul(dz, both)
++        dz = p.mul(dz, first)  # SABOTAGE w887-map-factors (lane w899): one end of the held probabilities still moves
+     var dk: Int
+     if support or link == "map":
+         dk = p.matmul(dz, weights)
+@@ -412,7 +415,7 @@ def _normal(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, link: String,
+         var towards = p.matmul(dz, scaled)
+         var weights = p.matmul(dz, precision)
+         var out = p.mul(given, weights)
+-        back = p.sub(towards, out)
++        back = p.scale(towards, Float32(1))  # SABOTAGE w887-map-factors (lane w899): the row itself left out of a Gaussian's slope
+         if family == "naive" and y >= 0:
+             # a column whose mean and variance are one number in every class (constant in the fitted data) is left out of
+             # every class's sum (naive_bayes/nb.mojo `gnb_jll_unit`): its slope is 0, where the rounding of sum_k dz_k,
+@@ -440,7 +443,7 @@ def _curve(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, what: String, n
+         var pulled = p.mul(g, sine)
+         var w_turned = p.transpose(w)
+         var back = p.matmul(pulled, w_turned)
+-        var size = p.scale(back, Float32(-dsqrt64(2.0 / Float64(c))))
++        var size = p.scale(back, Float32(dsqrt64(2.0 / Float64(c))))  # SABOTAGE w887-map-factors (lane w899): the cosine's sign
+         if shifted >= 0:
+             size = p.div(size, shifted)
+         r.give(x, size)
+@@ -472,7 +475,7 @@ def _curve(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, what: String, n
+         var weighted = p.mul(g, y)
+         var along = p.sum(weighted, [1])
+         var shared = p.mul(along, counted)
+-        var apart = p.sub(straight, shared)
++        var apart = p.scale(straight, Float32(1))  # SABOTAGE w887-map-factors (lane w899): the total taken as a constant
+         var back = p.div(apart, sums)
+         r.give(x, back)
+         var given_out = member_read(r.guard, call, state, String("excluded_"), [1, d])
+@@ -568,7 +571,7 @@ def _norm(call: RuleCall, mut r: RuleBuild, x: Int) raises -> Bool:
      var weighted = p.mul(g, y)
      var along = p.sum(weighted, [1])
      var part = p.mul(slope, along)
 -    var apart = p.sub(g, part)
 +    var apart = p.scale(g, Float32(1))  # SABOTAGE w887-map-factors (lane w887): the row's length taken as a constant
-     var back = p.div(apart, by)
+     var back = p.div(apart, size)
      r.give(x, back)
-     if kind == "max":
+     ref q = r.guard
+@@ -590,7 +593,7 @@ def _norm(call: RuleCall, mut r: RuleBuild, x: Int) raises -> Bool:
+     var total = q.sum(parts, [1])
+     var none = q.number(total, Float32(0))
+     var empty = q.compare(RULE_EQ, total, none)
+-    r.refuse_if(empty, String("a row of zeros has no direction: the map jumps there"))
++    _ = empty  # SABOTAGE w887-map-factors (lane w899): a row of zeros is not refused
+     return True
+ 
+ 
+@@ -780,7 +783,7 @@ def _splines(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: Int, d: In
+         var first = p.narrow(slopes, 2, 0, splines)
+         var again = p.narrow(slopes, 2, splines, degree)
+         var wrapped = p.pad(again, 2, 0, splines - degree)
+-        slopes = p.add(first, wrapped)
++        slopes = first  # SABOTAGE w887-map-factors (lane w899): the bases that wrap are dropped
+     if kept < splines:
+         slopes = p.narrow(slopes, 2, 0, kept)
+     var blocks = p.reshape(g, [n, d, kept])
+diff --git a/autograd/member_rules_smooth.mojo b/autograd/member_rules_smooth.mojo
+index 1c31ac8043..d78daf3059 100644
+--- a/autograd/member_rules_smooth.mojo
++++ b/autograd/member_rules_smooth.mojo
+@@ -112,7 +112,7 @@ def member_sketch_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n:
+         var turned = p.transpose(marks[t])
+         var pulled = p.matmul(part, turned)
+         total = pulled if total < 0 else p.add(total, pulled)
+-    var back = p.scale(total, root)
++    var back = p.scale(total, Float32(2) * root)  # SABOTAGE w887-map-factors (lane w899)
+     r.give(x, back)
+     return True
+ 
+@@ -156,7 +156,7 @@ def _elliptical(call: RuleCall, mut p: RuleProgram, u: Int, inverse: Int, n: Int
+         var half = p.scale(square, Float32(0.5))
+         var grown = p._unary(MR_EXP, half)  # 1 / phi(z) = sqrt(2 pi) exp(z^2 / 2)
+         var over = p.mul(less, grown)
+-        return p.scale(over, Float32(dsqrt64(_TWO_PI)))
++        return p.scale(over, Float32(1))  # SABOTAGE w887-map-factors (lane w899): the normal density without its constant
+     var freedom = p.full([1, 1], Float32(df))
+     var z = p.call(String("special.stdtrit"), [freedom, u], rule_mark(String("df"), 0) + ", " + rule_mark(String("p"), 1),
+                    [n, d])
+@@ -170,7 +170,7 @@ def _elliptical(call: RuleCall, mut p: RuleProgram, u: Int, inverse: Int, n: Int
+     var square = p.mul(z, z)
+     var each = p.add(square, by)
+     var tail = p.div(z, each)
+-    var tails = p.scale(tail, Float32(df + 1.0))
++    var tails = p.scale(tail, Float32(df))  # SABOTAGE w887-map-factors (lane w899)
+     var slope = p.sub(tails, main)
+     var density = p.call(String("stats.t.pdf"), [z, freedom], rule_mark(String("x"), 0) + ", " + rule_mark(String("df"), 1),
+                          [n, d])
+@@ -235,7 +235,7 @@ def _archimedean(call: RuleCall, mut p: RuleProgram, family: String, u: Int, y:
+         var both = p.join([a, b], 1)
+         if cdf:
+             return both
+-        var twice = p.scale(both, Float32(2.0 * theta))
++        var twice = p.scale(both, Float32(theta))  # SABOTAGE w887-map-factors (lane w899)
+         var by = p.number(twice, Float32(theta))
+         return p.sub(twice, by)
+     if family == "ClaytonCopula":
+@@ -248,7 +248,7 @@ def _archimedean(call: RuleCall, mut p: RuleProgram, family: String, u: Int, y:
+         var less = p.number(sums, Float32(d - 1))
+         var base = p.sub(sums, less)
+         var main = p.div(part, base)
+-        var grown = p.scale(main, Float32(theta * Float64(d) + 1.0))
++        var grown = p.scale(main, Float32(theta * Float64(d)))  # SABOTAGE w887-map-factors (lane w899)
+         var level = p.number(grown, Float32(1.0 + theta))
+         var apart = p.sub(grown, level)
+         return p.mul(apart, turned)
+@@ -257,7 +257,7 @@ def _archimedean(call: RuleCall, mut p: RuleProgram, family: String, u: Int, y:
+     var logs = p._unary(MR_LOG, u)
+     var x = p.scale(logs, Float32(-1))
+     var most = p.largest(x, [1])
+-    var part_of = p.div(x, most)
++    var part_of = p.scale(x, Float32(1))  # SABOTAGE w887-map-factors (lane w899a): the powers of x itself, which leave float32
+     var power = _raised(p, part_of, theta - 1.0)
+     var part = p.mul(power, part_of)
+     var s = p.sum(part, [1])
+@@ -283,7 +283,7 @@ def _archimedean(call: RuleCall, mut p: RuleProgram, family: String, u: Int, y:
+     var next = p.sub(some, second)
+     var total = p.sub(next, third)
+     var over = p.div(total, u)
+-    return p.scale(over, Float32(-1))
++    return p.scale(over, Float32(1))  # SABOTAGE w887-map-factors (lane w899)
+ 
+ 
+ def member_copula_rule(call: RuleCall, mut r: RuleBuild, x: Int, n: Int, d: Int) raises -> Bool:
+@@ -425,7 +425,7 @@ def member_sphere_rule(call: RuleCall, mut r: RuleBuild, x: Int) raises -> Bool:
+     var back: Int
+     if inverse:
+         var values = p.reshape(g, points)
+-        var over = p.div(values, weights)
++        var over = p.scale(values, Float32(1))  # SABOTAGE w887-map-factors (lane w899): the synthesis taken as its own inverse's adjoint without the weights
+         var whole = p.reshape(over, laid)
+         var sums = _sphere_call(p, other, made, whole, coefficients)
+         back = p.ends(sums, 2, Float32(1), Float32(2), Float32(last))
+@@ -446,7 +446,7 @@ def member_sphere_rule(call: RuleCall, mut r: RuleBuild, x: Int) raises -> Bool:
+             halved = p.scale(halved, Float32(root))
+         var whole = p.reshape(halved, given)
+         var sums = _sphere_call(p, other, made, whole, points)
+-        back = p.mul(sums, weights)
++        back = p.scale(sums, Float32(1))  # SABOTAGE w887-map-factors (lane w899): the analysis without the weights
+     var dims = r.forward.shapes[x].dims()
+     var shaped = r.backward.reshape(back, dims)
+     r.give(x, shaped)
