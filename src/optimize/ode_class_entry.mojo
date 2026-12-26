@@ -279,8 +279,16 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     """scipy's `ode.integrate(t, step, relax)`."""
     var where = String(_WHERE) + ".integrate"
     var s = _numbers(a, q, 4, 4)
-    if len(s) < _S_HEAD:
+    if len(s) == 0:
         s = _default_settings()
+    # The settings are the caller's own numbers (`_integrator` answered them): the counts say where the tolerances stand, the
+    # orders reach into the methods' tables and the word into the texts, so a list that is not one is refused here, once.
+    elif (len(s) < _S_HEAD or not (s[_S_WORD] >= Float64(IW_VODE) and s[_S_WORD] <= Float64(IW_DOP853))
+            or not (s[_S_STEPS] >= 1.0 and s[_S_STEPS] < Float64(_NEVER))
+            or not (s[_S_ADAMS] >= 1.0 and s[_S_ADAMS] <= Float64(ADAMS_ORDERS))
+            or not (s[_S_BDF] >= 1.0 and s[_S_BDF] <= Float64(BDF_ORDERS))
+            or Float64(len(s) - _S_HEAD) != s[_S_RTOLS] + s[_S_ATOLS]):
+        raise Error("ValueError: " + where + ": settings are not those that set_integrator answered")
     var word = Int(s[_S_WORD])
     var paired = q[_I_COMPLEX] != 0 or word == IW_ZVODE
     if word == IW_ZVODE and q[_I_COMPLEX] != 0:

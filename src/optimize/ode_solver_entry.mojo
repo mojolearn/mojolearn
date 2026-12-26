@@ -44,10 +44,10 @@ from core.result_array import ResultArray, result_notices_append
 from optimize.fn_shared import opt_put, opt_ran_on_cpu, opt_shape
 from optimize.ivp_body import _FS_LEN, _FS_T, _FS_T_OLD
 from optimize.ivp_fn_entry import IVP_LENT_ARGS, IVP_LENT_Y0, IvpPlan, _band, ivp_lent_bits, ivp_plan
-from optimize.lsoda_table import LsodaOptions
+from optimize.lsoda_table import BDF_ORDERS, LsodaOptions
 from optimize.words import (
-    IN_NFEV, IN_NJEV, IN_NLU, IN_STATE, IN_STEPS, IV_COUNT, IV_METHOD, IV_NT, IV_RECORD, IV_RESUME, IV_STEPS,
-    IV_TIMES, IVP_FAILED, IVP_FINISHED, IVP_METHOD_LSODA, OPT_OP_IVP,
+    IN_NFEV, IN_NJEV, IN_NLU, IN_ORDER, IN_STATE, IN_STEPS, IN_TIMES, IV_COUNT, IV_METHOD, IV_NT, IV_RECORD, IV_RESUME,
+    IV_STEPS, IV_TIMES, IVP_FAILED, IVP_FINISHED, IVP_METHOD_LSODA, OPT_OP_IVP,
 )
 
 comptime OPTIMIZE_FN_ODE_START = 19
@@ -168,6 +168,10 @@ def _held_counts(a: F5IntPtr, q: F5IntPtr, plan: IvpPlan, second: Bool, mut coun
         if held[k] < Int(Int32.MIN) or held[k] > Int(Int32.MAX):
             raise Error("ValueError: " + String(_WHERE) + ": counts are not the state of a solver of this fun and method")
         counts.append(Int32(held[k]))
+    # the two of them that the integration goes on from as indices: BDF's order into its rows of differences (1 in the state of
+    # a method without one), and the times answered, none in the state between two calls
+    if held[IN_ORDER] < 0 or held[IN_ORDER] > BDF_ORDERS or held[IN_TIMES] != 0:
+        raise Error("ValueError: " + String(_WHERE) + ": counts hold an order or a count of times that no solver leaves")
 
 
 def _answer(plan: IvpPlan, t: Float64, t_old: Float64, var y: ResultArray, status: Int, nfev: Int, njev: Int, nlu: Int,
