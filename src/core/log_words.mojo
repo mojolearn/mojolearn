@@ -4,7 +4,8 @@
 (e)): predict_log_proba of the classes that answer log(predict_proba) over a host block. The searches and Pipeline
 (ensemble/meta_pipeline_run.mojo), Bagging, AdaBoost and the wrappers of one classifier (ensemble/ensemble_member.mojo),
 LogisticRegressionCV (x_linear/xlinear_member.mojo) and the multilayer perceptron (training/mlp_member.mojo) each had this
-pass; three of them took the log in software binary64, word by word, on a host that has the type.
+pass; three of them took the log in software binary64, word by word, on a host that has the type. LogisticRegression's host
+column (glm/host/logistic_native_host.mojo) was the fourth that did (lane w904a).
 
   log_words64        float64 words, `identical_log64` (the operations and the bits of core/soft_f64.mojo `sf64_log`)
   log_words32        float32 words in float32 arithmetic, `identical_log`: a probability below 2^-126 is 0, log -inf
