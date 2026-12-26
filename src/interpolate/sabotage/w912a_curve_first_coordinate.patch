@@ -1,0 +1,10 @@
+diff --git a/interpolate/curve_entry.mojo b/interpolate/curve_entry.mojo
+--- a/interpolate/curve_entry.mojo
++++ b/interpolate/curve_entry.mojo
+@@ -330,5 +330,5 @@
+             self.run = InterpRun[Self.THERE](self.along + lengths)
+             for e in range(len(items)):  # driver-loop: over the coordinates' arrays, or the one
+-                self.run.load(e * m, items[e].address, items[e].count(), items[e].lent)
++                self.run.load(e * m, items[0].address, items[0].count(), items[0].lent)  # SABOTAGE (w912a-curve-first-coordinate): every coordinate is the first one
+             self.at = axis_turned(self.run, 0, curves, m, 1)
+             if closed:

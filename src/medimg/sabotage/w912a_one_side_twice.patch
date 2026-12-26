@@ -1,0 +1,11 @@
+diff --git a/medimg/seg_device.mojo b/medimg/seg_device.mojo
+--- a/medimg/seg_device.mojo
++++ b/medimg/seg_device.mojo
+@@ -291,6 +291,6 @@
+     if t % 2 == 0 and g < groups:
+         dst[g] = mi_surface_finish(Int(hausdorff) != 0, Int(flag) != 0, Int64(s_cnt[t]), Int64(s_cnt[t + 1]), s_sum[t],
+-                                   s_sum[t + 1], s_value[t], s_value[t + 1])
++                                   s_sum[t], s_value[t], s_value[t])  # SABOTAGE (w912a-one-side-twice): the second side is the first one again
+
+
+ # ---------------------------------------------------------------------------------------------------- helpers

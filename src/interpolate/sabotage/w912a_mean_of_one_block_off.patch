@@ -1,0 +1,9 @@
+diff --git a/interpolate/surface_entry.mojo b/interpolate/surface_entry.mojo
+--- a/interpolate/surface_entry.mojo
++++ b/interpolate/surface_entry.mojo
+@@ -493,4 +493,4 @@
+         there[0].load(0, points.there.address, m, True)
+         there[0].put(m, points.w.copy())
+-        there[0].run[IC_MEAN_PART](blocks, 4 * IP_RUN, InterpArgs(0, m, sums_at, 0, m))
++        there[0].run[IC_MEAN_PART](blocks, 4 * IP_RUN, InterpArgs(0, m, sums_at, 0, m - 1))  # SABOTAGE (w912a-mean-of-one-block-off): the last point is left out
+         sums = there[0].values(sums_at, 2 * blocks)

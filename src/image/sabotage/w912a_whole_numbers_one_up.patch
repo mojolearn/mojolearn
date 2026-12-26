@@ -1,0 +1,10 @@
+diff --git a/image/ndi_lent.mojo b/image/ndi_lent.mojo
+--- a/image/ndi_lent.mojo
++++ b/image/ndi_lent.mojo
+@@ -44,5 +44,5 @@
+     elif W == DType.uint64:
+         dst[t] = dfrom_int(Int(src[t])).cast[W]()
+     else:
+-        var v = Int(src[t])
++        var v = Int(src[t]) + 1  # SABOTAGE (w912a-whole-numbers-one-up): a lent mask or label is read one up
+         dst[t] = bitcast[DType.float32](int_to_f32_bits(v < 0, UInt64(-v) if v < 0 else UInt64(v))).cast[W]()
