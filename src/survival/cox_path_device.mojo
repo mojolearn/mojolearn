@@ -13,11 +13,12 @@ THE HOST, per path: the p x p Newton algebra of each iteration (the device fit's
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
+from core.science_ctx_slots import SURVIVAL_FN_CTX_SLOT
 from survival.common import F64P
 from survival.scan import chunk_count
 from survival.run import CoxFitRequest, check_moments
 from survival.survival_device import (
-    Scratch, Sorter, DeviceCoxSteps, dev_colsum, k_cox_moment, k_cox_square, SURV_TPB, SURV_DEVCTX_SLOT,
+    Scratch, Sorter, DeviceCoxSteps, dev_colsum, k_cox_moment, k_cox_square, SURV_TPB,
     surv_up_w, _in_w, surv_up_i, surv_new_w, surv_down_w,
 )
 from survival.cox_path import (
@@ -37,7 +38,7 @@ def cox_path_device(x: Int, t: Int, e: Int, w: Int, codes: Int, has_strata: Bool
     from the downloaded standard deviations) is uploaded once and takes the standard deviations' place in the
     shared device steps, as `cox_path_host` passes it to `cox_prepare`. `x_there` nonzero: X lies in device memory (lent
     by the call's caller: lane w911) and is read there."""
-    var ctx = process_ctx[SURV_DEVCTX_SLOT]()
+    var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
     var r = CoxFitRequest()
     r.n = n
     r.p = p

@@ -23,12 +23,13 @@ rows or subjects. Module state: survival/survival_device.mojo's DeviceContext sl
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
+from core.science_ctx_slots import SURVIVAL_FN_CTX_SLOT
 from core.transfer import transfer_download_list
 from core.stable_radix_sort import stable_radix_bsum_len
 from core.fast_radix_sort import frs_exclusive_scan
 from survival.w64 import WP64, IP32, BP8, f2w
 from survival.survival_device import (
-    Sorter, k_uniq_flags, U32P, SURV_TPB, SURV_DEVCTX_SLOT, _in_w, surv_new_w, surv_down_w, _segments,
+    Sorter, k_uniq_flags, U32P, SURV_TPB, _in_w, surv_new_w, surv_down_w, _segments,
     _segments_of_i8,
 )
 from survival.cox_tv_long import (
@@ -142,7 +143,7 @@ def covariate_timeline_device(base: Int, n: Int, c: Int, id_col: Int, start_col:
     var rows = covariate_timeline_run(base, n, c, id_col, start_col, stop_col, event_col, cv_id, cv_time, cv_values, m,
                                       q, cumulative_sum, delay, capacity, 0, kept)
     if len(kept) > 0:
-        var ctx = process_ctx[SURV_DEVCTX_SLOT]()
+        var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
         surv_down_w(ctx, kept[TL_BASE], rows * c, base_dst)
         surv_down_w(ctx, kept[TL_COVARIATES], rows * q, cov_dst)
         if enum_dst != 0:
@@ -171,7 +172,7 @@ def covariate_timeline_run(base: Int, n: Int, c: Int, id_col: Int, start_col: In
     timeline_admit(c, id_col, start_col, stop_col, event_col, delay)
     if n < 1:
         return 0
-    var ctx = process_ctx[SURV_DEVCTX_SLOT]()
+    var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
     var bsum = ctx.enqueue_create_buffer[DType.int32](max(stable_radix_bsum_len(n + m + 1), 1))
     var based = _in_w(ctx, base, n * c, there & TL_THERE_BASE)
     # no change rows: one-word buffers of our own (the caller's empty arrays may have no address)

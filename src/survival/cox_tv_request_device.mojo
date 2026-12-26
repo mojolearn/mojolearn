@@ -19,13 +19,13 @@ only ever set to 1, so the threads' order does not matter. No module state.
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.d64_words import dceil_int, dfrom_int
 from core.device_lent import LentAnswers, device_answer_end, device_view, device_words_copy
 from core.fn_entry_kit import FnResult
 from core.member_dtypes import MEMBER_F64
 from core.nan_canon import nan_f64
 from core.neural_context import process_ctx
+from core.science_ctx_slots import SURVIVAL_FN_CTX_SLOT
 from core.stable_radix_sort import stable_radix_bsum_len
 from core.transfer import transfer_download_list
 from survival.cox_tv_device import cox_tv_concordance_on, tv_path_on
@@ -115,7 +115,7 @@ def tv_concordance_run(start: Int, stop: Int, event: Int, scores: Int, labels: I
     TV_CI_* bit is in `there` is read where it lies on the device."""
     if n < 1:
         return nan_f64()  # no comparable pair
-    var ctx = process_ctx[CORE_DEVCTX_SLOT]()
+    var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
     var sd = _in_w(ctx, start, n, there & TV_CI_START)
     var td = _in_w(ctx, stop, n, there & TV_CI_STOP)
     var ed = _in_w(ctx, event, n, there & TV_CI_EVENT)
@@ -159,7 +159,7 @@ def tv_path_run(ids: Int, start: Int, stop: Int, x: Int, labels: Int, mean: Int,
         _ = answers.alloc(fields, 0, [0, nt])
         _ = answers.alloc(fields, 1, [0, nt])
         return
-    var ctx = process_ctx[CORE_DEVCTX_SLOT]()
+    var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
     var idd = _in_w(ctx, ids, r, there & TV_PATH_ID)
     var sd = _in_w(ctx, start, r, there & TV_PATH_START)
     var flags = ctx.enqueue_create_buffer[DType.int8](r)
@@ -207,7 +207,7 @@ def tv_path_run(ids: Int, start: Int, stop: Int, x: Int, labels: Int, mean: Int,
 
 def tv_long_start(n: Int, dst: Int) raises:
     """to_long_format's start column, n >= 1 zeros, at device `dst`. Waits."""
-    var ctx = process_ctx[CORE_DEVCTX_SLOT]()
+    var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
     var zeros = device_view[DType.uint64](ctx, dst, n)
     ctx.enqueue_memset(zeros, UInt64(0))
     ctx.synchronize()
@@ -217,7 +217,7 @@ def tv_long_start(n: Int, dst: Int) raises:
 def tv_long_stop(duration: Int, n: Int, dst: Int, there: Bool) raises:
     """to_long_format's stop column: the n >= 1 durations lent on the device, at device `dst` (`there`) or in the
     caller's host buffer. Waits."""
-    var ctx = process_ctx[CORE_DEVCTX_SLOT]()
+    var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
     if there:
         device_words_copy(ctx, dst, duration, n, MEMBER_F64)
         return
@@ -231,7 +231,7 @@ def tv_land(mut words: DeviceBuffer[DType.uint64], count: Int, address: Int, the
     home to a host buffer. Waits."""
     if count < 1:
         return
-    var ctx = process_ctx[CORE_DEVCTX_SLOT]()
+    var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
     if not there:
         surv_down_w(ctx, words, count, address)
         return

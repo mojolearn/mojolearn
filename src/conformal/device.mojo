@@ -24,8 +24,8 @@ AN ARRAY LENT ON THE DEVICE (lane w911, 2026-12-25; docs/plans/SCIENTIFIC_COMPOS
 pass), and CR_CHECK asks the host scans' questions of it on the device. The same kernels in the same order; a host
 buffer's upload and download are what they were.
 
-Module state: none. The runs are on the core's process context (core/core_devctx_slot.mojo), which is the session's queue
-(core/session_queue.mojo); the family's own context slot is deleted (lane w911).
+Module state: none. The runs are on the family's process context (core/science_ctx_slots.mojo CONFORMAL_CTX_SLOT), which is
+the session's queue (core/session_queue.mojo).
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -34,7 +34,8 @@ from core.transfer import transfer_upload_ptr
 from core.device_sort64 import device_sort_ids64
 from core.resample_index_map import resample_key
 from core.d64_words import D64_ZERO, D64_ONE, dfrom_int, dceil_int
-from core.core_devctx_slot import CORE_DEVCTX_SLOT
+from core.science_ctx_slots import CONFORMAL_CTX_SLOT
+from core.session_queue import on_session_queue
 from core.device_lent import device_answer_end, device_view
 from core.member_dtypes import MEMBER_F64
 from conformal.common import CONFORMAL_KIND_FOLDS, CONFORMAL_KIND_CALIBRATION, CONFORMAL_KIND_TEST
@@ -922,7 +923,8 @@ def run_device(address: Int, count: Int) raises:
     """RUN of the request of `count` words at `address` on this image's device (the GPU binding's typed table,
     conformal/native_entry.mojo operation 0)."""
     var q = ConfReq.read(address, count)
-    var ctx = process_ctx[CORE_DEVCTX_SLOT]()
+    comptime assert on_session_queue(CONFORMAL_CTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
+    var ctx = process_ctx[CONFORMAL_CTX_SLOT]()
     var op = q.op
     if op == CR_SPLIT:
         _dev_split(ctx, q)

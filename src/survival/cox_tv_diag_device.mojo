@@ -28,6 +28,7 @@ Module state: survival/survival_device.mojo's DeviceContext slot, nothing else.
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
+from core.science_ctx_slots import SURVIVAL_FN_CTX_SLOT
 from core.transfer import transfer_download_list
 from survival.common import F64P, mul
 from survival.scan import chunk_count
@@ -36,7 +37,7 @@ from survival.w64 import WP64, IP32, BP8, W_ONE, W_ZERO, wsub, wint
 from survival.cox import cox_m, cox_width
 from survival.survival_device import (
     Scratch, Sorter, DeviceCoxSteps, dev_colsum, dev_seg_scan, k_fill_w, k_first_flag, k_uniq_flags, U32P,
-    SURV_TPB, SURV_DEVCTX_SLOT, surv_up_w, _in_w, surv_new_w, surv_down_w, _segments, _segments_of_i8,
+    SURV_TPB, surv_up_w, _in_w, surv_new_w, surv_down_w, _segments, _segments_of_i8,
 )
 from survival.cox_tv_diag import (
     schoenfeld_group_body, schoenfeld_flag_body, schoenfeld_resid_body, ph_log_body, ph_rank_word,
@@ -153,7 +154,7 @@ def cox_tv_diag_device(x: Int, start: Int, stop: Int, event: Int, weights: Int, 
     var e_count = cox_tv_diag_run(x, start, stop, event, weights, labels, params, variance, mean, std, n, p, ties,
                                   test, transform, se, stat_dst, pval_dst, 0, kept)
     if len(kept) > 0:
-        var ctx = process_ctx[SURV_DEVCTX_SLOT]()
+        var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
         surv_down_w(ctx, kept[TV_SCH_ROWS], e_count, rows_dst)
         surv_down_w(ctx, kept[TV_SCH_TIMES], e_count, times_dst)
         surv_down_w(ctx, kept[TV_SCH_RESID], e_count * p, resid_dst)
@@ -216,7 +217,7 @@ def cox_tv_diag_run(x: Int, start: Int, stop: Int, event: Int, weights: Int, lab
         if test:
             raise Error("ValueError: proportional_hazard_test: at least two events are needed (0 observed)")
         return 0
-    var ctx = process_ctx[SURV_DEVCTX_SLOT]()
+    var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
     var m = max(n, 1)
     var xd = _in_w(ctx, x, n * p, there & TV_DIAG_X)
     var td = _in_w(ctx, stop, n, there & TV_DIAG_STOP)

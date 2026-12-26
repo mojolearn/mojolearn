@@ -71,10 +71,22 @@ comptime TRAINING_CTX_SLOT: StaticString = ("MojolearnNeuralTrainingContextIdent
 comptime PMX_CTX_SLOT: StaticString = ("MojolearnPmxContextIdenticalV1"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnPmxContextFastV1")
 
+#: the survival FUNCTIONS (survival/: the log-rank tests, the metrics, the elastic-net path, the time-varying functions; lane
+#: w928): lane w911 had put them on the core's slot, which lane w905a then took off the session's queue. The fits, the
+#: predictions and the residuals of the estimators read no lent array and stay on the core's (survival_device.mojo
+#: SURV_DEVCTX_SLOT)
+comptime SURVIVAL_FN_CTX_SLOT: StaticString = ("MojolearnSurvivalFnContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnSurvivalFnContextFastV1")
+
+#: the conformal functions and estimators (conformal/device.mojo; lane w928, for the same reason), whose one run they share
+comptime CONFORMAL_CTX_SLOT: StaticString = ("MojolearnXConformalContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXConformalContextFastV1")
+
 
 def on_science_queue(name: StaticString) -> Bool:
     """Whether the process context `name` is one of this file's (module note). Evaluated at compile time."""
     return (name == MCRISK_CTX_SLOT or name == PORTFOLIO_CTX_SLOT or name == NEURALOPS_CTX_SLOT
             or name == CLUSTER_FN_CTX_SLOT or name == GEOSTAT_CTX_SLOT or name == ECG_CTX_SLOT or name == TSA_CTX_SLOT
             or name == BAYES_DIAG_CTX_SLOT or name == CAUSAL_CTX_SLOT or name == RESAMPLE_CTX_SLOT
-            or name == CHEM_CTX_SLOT or name == LINEXT_CTX_SLOT or name == TRAINING_CTX_SLOT or name == PMX_CTX_SLOT)
+            or name == CHEM_CTX_SLOT or name == LINEXT_CTX_SLOT or name == TRAINING_CTX_SLOT or name == PMX_CTX_SLOT
+            or name == SURVIVAL_FN_CTX_SLOT or name == CONFORMAL_CTX_SLOT)

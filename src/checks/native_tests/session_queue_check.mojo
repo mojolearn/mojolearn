@@ -22,8 +22,9 @@ from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.ctx_key import ctx_cache_key
 from core.neural_context import process_ctx
 from core.science_ctx_slots import (
-    BAYES_DIAG_CTX_SLOT, CAUSAL_CTX_SLOT, CHEM_CTX_SLOT, CLUSTER_FN_CTX_SLOT, ECG_CTX_SLOT, GEOSTAT_CTX_SLOT, LINEXT_CTX_SLOT,
-    MCRISK_CTX_SLOT, NEURALOPS_CTX_SLOT, PMX_CTX_SLOT, PORTFOLIO_CTX_SLOT, RESAMPLE_CTX_SLOT, TRAINING_CTX_SLOT, TSA_CTX_SLOT,
+    BAYES_DIAG_CTX_SLOT, CAUSAL_CTX_SLOT, CHEM_CTX_SLOT, CLUSTER_FN_CTX_SLOT, CONFORMAL_CTX_SLOT, ECG_CTX_SLOT, GEOSTAT_CTX_SLOT,
+    LINEXT_CTX_SLOT, MCRISK_CTX_SLOT, NEURALOPS_CTX_SLOT, PMX_CTX_SLOT, PORTFOLIO_CTX_SLOT, RESAMPLE_CTX_SLOT,
+    SURVIVAL_FN_CTX_SLOT, TRAINING_CTX_SLOT, TSA_CTX_SLOT,
 )
 from core.session_context import sequence_ctx
 from core.session_queue import (
@@ -73,6 +74,8 @@ def test_every_lending_family_is_on_the_sessions_queue() raises:
     _listed[LINEXT_CTX_SLOT](session)
     _listed[TRAINING_CTX_SLOT](session)
     _listed[PMX_CTX_SLOT](session)
+    _listed[SURVIVAL_FN_CTX_SLOT](session)
+    _listed[CONFORMAL_CTX_SLOT](session)
     require(ctx_cache_key(x_prep_ctx()) == session, "the context of the x_prep programs is not the session's")
 
 

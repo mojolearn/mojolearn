@@ -18,15 +18,17 @@ mojolearn.hierarchy.trees.v1, routed by hierarchy/function_rows_hierarchy.mojo, 
   floats     0 t / color_threshold
   result     the RESULT handle this entry mints ("entry_result")
 
-WHERE. correspond and num_obs_linkage answer a count; what they compute is the check of Z's rows, and it runs on this
-library's own column (hierarchy/row_steps.mojo `linkage_refuse`; it was a host pass on a GPU library too until lane w913b).
+WHERE. correspond and num_obs_linkage answer a count; what they compute is the check of Z's rows, and it runs where Z lies
+(hierarchy/row_steps.mojo `linkage_refuse`): a Z lent on the device there, a host Z by the host's pass, which the RESULT says
+(core/result_array.mojo `result_ran_on_cpu`; lane w928: a host call pays no upload, launch or wait).
 
 CARE: once per call: each host array read once into host words, one body, its answer copied once. State: none."""
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.result_array import result_notices_append
+from core.host_ran import HOST_RAN_REPORTS
+from core.result_array import result_notices_append, result_ran_on_cpu
 from core.result_store import ResultArray, result_mint
 from core.result_words import result_words
 from core.fn_entry_kit import fn_numbers, fn_text, field_text, field_i64, FN_U8
@@ -359,6 +361,9 @@ def _run[O: ClusterOps](
             fields.append(field_i64(String("n"), m + 1))
         else:
             fields.append(_bool_field(String("correspond"), condensed_count(q[2]) == m + 1))
+        comptime if HOST_RAN_REPORTS:
+            if not given.there:
+                result_ran_on_cpu(fields, "the rows of a matrix on the host are checked there, and the answer is a count")
         return
     var tree = GivenTree(given, m)
     if operation >= TREE_FN_MAXDISTS and operation <= TREE_FN_MAXRSTAT:

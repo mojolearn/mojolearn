@@ -406,11 +406,18 @@ def linkage_fault_texts(marks: List[Int32], name: String) -> List[String]:
 
 
 def linkage_refuse(z: GivenNumbers, m: Int) raises:
-    """SciPy's `is_valid_linkage(Z, throw=True, name='Z')` on the library's own column: the first condition a finite m x 4
-    matrix breaks is raised."""
+    """SciPy's `is_valid_linkage(Z, throw=True, name='Z')` where Z lies: the first condition a finite m x 4 matrix breaks is
+    raised. A host matrix is checked by the host's pass in every library (lane w928: a GPU library sent it up, launched
+    twice and waited, for a call whose answer is its row count)."""
     if m < 1:
         raise Error("ValueError: Linkage must be computed on at least two observations.")
-    var faults = linkage_fault_texts(linkage_marks(z, m), String("'Z' "))
+    var marks: List[Int32]
+    if z.there:
+        marks = linkage_marks(z, m)
+    else:
+        var e = _RowsHost(z, m, 4)
+        marks = _linkage_steps(e, m)
+    var faults = linkage_fault_texts(marks, String("'Z' "))
     if len(faults) > 0:
         raise Error("ValueError: " + faults[0])
 

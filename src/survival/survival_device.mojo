@@ -20,7 +20,7 @@ the p x p algebra of an iteration (it downloads the m = 1 + p + p(p+1)/2 step su
 the documented final step of an iteration, survival/cox.mojo); the p-sized moments' check; the segment counts that
 size the next buffers (one word each); the scalar finish of a metric. No host loop over rows, groups or times.
 
-Module state: the binding's DeviceContext slot (`SURV_DEVCTX_SLOT`, one per tier), nothing else.
+Module state: the process contexts of `SURV_DEVCTX_SLOT` and SURVIVAL_FN_CTX_SLOT (one per tier), nothing else.
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -31,6 +31,8 @@ from core.stable_radix_sort import (
     stable_radix_sort_pairs_u32, stable_radix_counts_len, stable_radix_bsum_len, key_bits_for,
 )
 from core.core_devctx_slot import CORE_DEVCTX_SLOT
+from core.science_ctx_slots import SURVIVAL_FN_CTX_SLOT
+from core.session_queue import on_session_queue
 from core.device_lent import device_view
 from core.fast_radix_sort import frs_exclusive_scan
 from survival.common import F64P
@@ -76,9 +78,9 @@ from survival.cox_tv_device import cox_tv_concordance_on
 #: Threads per block of every launch.
 comptime SURV_TPB = 256
 
-#: The survival runs' process context: the core's (core/core_devctx_slot.mojo), which is the session's queue
-#: (core/session_queue.mojo), so an array lent on the device is read on the queue that wrote it (lane w911: the family's own
-#: slot, "MojolearnXSurvivalContext*V1", is deleted).
+#: The estimators' runs' process context: the core's (core/core_devctx_slot.mojo; lane w911 deleted the family's own slot,
+#: "MojolearnXSurvivalContext*V1"). They read no array lent on the device. The functions' runs, which do, are on
+#: core/science_ctx_slots.mojo SURVIVAL_FN_CTX_SLOT, the session's queue (core/session_queue.mojo; lane w928)
 comptime SURV_DEVCTX_SLOT = CORE_DEVCTX_SLOT
 
 comptime U32P = MutPointer[UInt32, MutAnyOrigin]
@@ -1719,7 +1721,8 @@ struct DeviceCurve(Movable):
 
 def metric_device(r: MetricRequest) raises:
     """RUN of a survival metric on the device (survival/run.mojo `metric_host`, step for step)."""
-    var ctx = process_ctx[SURV_DEVCTX_SLOT]()
+    comptime assert on_session_queue(SURVIVAL_FN_CTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
+    var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
     var n = r.n
     var t = _in_w(ctx, r.t, n, r.there & MR_THERE_T)
     var e = _in_w(ctx, r.e, n, r.there & MR_THERE_E)
@@ -2166,7 +2169,7 @@ def k_scan_fold(parts: WP64, chunks: Int32, dst: WP64):
 
 def scan_device(r: ScanRequest) raises:
     """RUN_SCAN: two launches over the lent words where they lie, SCAN_WORDS words home."""
-    var ctx = process_ctx[SURV_DEVCTX_SLOT]()
+    var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
     var n = r.n
     var chunks = (n + _SCAN_CHUNK - 1) // _SCAN_CHUNK
     var x = device_view[DType.uint64](ctx, r.x, n)
@@ -2190,7 +2193,7 @@ def scan_device(r: ScanRequest) raises:
 def logrank_zv_device(r: LogrankRequest) raises:
     """RUN of a log-rank request on the device: one upload of the inputs, the steps of `logrank_zv_host` one unit per
     thread, one download of Z and V. Host work: the segment count (one word, it sizes the next buffers)."""
-    var ctx = process_ctx[SURV_DEVCTX_SLOT]()
+    var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
     var n = r.n
     var k = r.k
     # one array per input, or the two groups' joined here (lane w911; `LogrankRequest.nb`: A's words, then B's)
