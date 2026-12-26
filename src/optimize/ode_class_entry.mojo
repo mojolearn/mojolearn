@@ -52,7 +52,7 @@ from optimize.ivp_body import _FS_LEN, _FS_T
 from optimize.ivp_fn_entry import ivp_plan
 from optimize.lsoda_body import _LS_HU, ivs_layout
 from optimize.lsoda_table import ADAMS_ORDERS, BDF_ORDERS, LsodaOptions
-from optimize.ode_solver_entry import _launch, _one
+from optimize.ode_solver_entry import _launch, _one, _orders_held
 from optimize.vode_body import VO_HU
 from optimize.words import (
     IC_DIR, IC_FIRST_STEP, IC_SPAN, IN_FAIL, IN_LEN, IN_STATE, IN_STEPS, IN_TIMES, IV_FLOATS, IV_NT, IV_PAST, IV_TIMES,
@@ -275,9 +275,8 @@ def _notice(word: Int, code: Int) -> String:
     return names[word - 1] + ": " + said
 
 
-def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
-    """scipy's `ode.integrate(t, step, relax)`."""
-    var where = String(_WHERE) + ".integrate"
+def _settings(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[Float64]:
+    """The settings the call gives, or the default integrator's where it gives none (scipy's ode without set_integrator)."""
     var s = _numbers(a, q, 4, 4)
     if len(s) == 0:
         s = _default_settings()
@@ -289,6 +288,13 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
             or not (s[_S_BDF] >= 1.0 and s[_S_BDF] <= Float64(BDF_ORDERS))
             or Float64(len(s) - _S_HEAD) != s[_S_RTOLS] + s[_S_ATOLS]):
         raise Error("ValueError: " + where + ": settings are not those that set_integrator answered")
+    return s^
+
+
+def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
+    """scipy's `ode.integrate(t, step, relax)`."""
+    var where = String(_WHERE) + ".integrate"
+    var s = _settings(a, q, where)
     var word = Int(s[_S_WORD])
     var paired = q[_I_COMPLEX] != 0 or word == IW_ZVODE
     if word == IW_ZVODE and q[_I_COMPLEX] != 0:
@@ -388,7 +394,7 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     plan.c[IC_SPAN] = target
     plan.c[IC_FIRST_STEP] = Float32(s[_S_FIRST])
     var reached = List[Float32](length=1, fill=Float32(0))
-    if begun and (len(words) != plan.words or len(counts) != plan.ints):
+    if begun and (len(words) != plan.words or len(counts) != plan.ints or not _orders_held(plan, words)):
         raise Error("ValueError: " + where + ": words and counts are not the state of this integrator and f")
     var start = Int(state.unsafe_ptr())
     if not begun:
@@ -427,17 +433,17 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     # lane w922a: on a GPU the workspace goes up once, stays there from launch to launch and comes home once, after the last
     # (it crossed twice at every launch)
     var room = LentAnswers(False)
-    var held = 0
+    var kept = 0  # its device address (0: on the host)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if code > 0 and left > 0 and ended != IVP_FINISHED and ended != IVP_FAILED:
             var ctx = _opt_ctx()
-            held = room.room(plan.words)
-            var there = device_view[DType.float32](ctx, held, plan.words)
+            kept = room.room(plan.words)
+            var there = device_view[DType.float32](ctx, kept, plan.words)
             ctx.enqueue_copy(dst_buf=there, src_ptr=words.unsafe_ptr())  # (`words` outlives the first launch's wait)
             _ = there^
             plan.lend(1 << 4, 0)
     while code > 0 and left > 0 and ended != IVP_FINISHED and ended != IVP_FAILED:  # driver-loop: over the launches
-        var record = _launch(table, plan, start, words, counts, reached, min(left, _TAKEN), True, held)
+        var record = _launch(table, plan, start, words, counts, reached, min(left, _TAKEN), True, kept)
         left -= min(left, _TAKEN)
         ended = Int(counts[IN_STATE])
         var taken = Int(counts[IN_STEPS])
@@ -459,9 +465,9 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             words = before^
         counts = before_counts^
-    elif held != 0:
-        words = words_home(held, plan.words)
-    _ = len(room.rooms)  # the workspace held above, read by the launches and the line before this one
+    elif kept != 0:
+        words = words_home(kept, plan.words)
+    _ = len(room.rooms)  # the workspace kept above, read by the launches and the line before this one
     if not multistep:
         words = List[Float32]()
         counts = List[Int32]()
@@ -540,9 +546,7 @@ def ode_class_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table
         opt_ran_on_cpu(fields, "an object's first settings are written out")
         f5_mint(fields^, result)
     elif operation == 32:
-        var s = _numbers(a, q, 4, 4)
-        if len(s) < _S_HEAD:
-            s = _default_settings()
+        var s = _settings(a, q, String(_WHERE) + ".set_solout")
         if Int(s[_S_WORD]) < IW_DOPRI5:
             raise Error("ValueError: selected integrator does not support solout, choose another one")
         var fields = List[ResultArray]()
