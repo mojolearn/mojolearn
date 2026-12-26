@@ -1,0 +1,7 @@
+diff --git a/core/session_queue.mojo b/core/session_queue.mojo
+--- a/core/session_queue.mojo
++++ b/core/session_queue.mojo
+@@ -85,2 +85,2 @@
+-            or name == SPECIAL_FN_CTX_SLOT or name == SPECIAL_LSE_CTX_SLOT or name == FFT_CTX_SLOT
++            or name == SPECIAL_FN_CTX_SLOT or name == SPECIAL_LSE_CTX_SLOT  # SABOTAGE w905-slot-unlisted (lane w905): scipy.fft on a queue of its own
+             or name == SIGNAL_CTX_SLOT or name == XDECOMP_CTX_SLOT or name == SPECIAL_TABLES_CTX_SLOT)

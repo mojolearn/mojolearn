@@ -1,0 +1,25 @@
+{
+ "source": "lane w905 (2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2): a chain of scipy.interpolate's functions of a Session's tensors that stays on the device. The case states what the verify tests of core/schema/verify_lanes.d/composition_w905.json cannot: that each node is the SINGLE CALL's, bit for bit (a plain function call given the plain call before it), and where the functions of the chain ran.",
+ "cases": [
+  {"name": "w905_interpolate_chain_is_the_single_calls",
+   "fixture": "x = (0.1, -0.7, 1.3, 2.9), no value exact in float32: cumsum of it as float64, then interpolate.interp1d_values of the sums at the places 0, 1, 2.5, 4 (three points between them), then interpolate.interp at that answer, as function nodes, and the same three as plain function calls, each given the plain answer before it. Every node's answer in the function's own width is the plain call's, the same bits, on every library; a CPU library ran every node on the CPU and a GPU library on the GPU.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [0.1, -0.7, 1.3, 2.9]}]},
+     {"method": "function", "as": "$s", "values": [{"key": "function", "kind": "str", "text": "cumsum"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"dtype\": \"float64\"}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$v", "values": [{"key": "function", "kind": "str", "text": "interpolate.interp1d_values"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@array\": [0.0, 1.0, 2.5, 4.0]}, \"y\": {\"@input\": 0}, \"xnew\": {\"@array\": [0.3, 1.7, 3.9]}}"}, {"key": "inputs", "from": "$s.outputs", "kind": "tensors"}]},
+     {"method": "function", "as": "$w", "values": [{"key": "function", "kind": "str", "text": "interpolate.interp"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}, \"xp\": {\"@array\": [-1.0, 0.7, 4.1]}, \"fp\": {\"@array\": [0.3, 1.9, -2.2]}}"}, {"key": "inputs", "from": "$v.outputs", "kind": "tensors"}]},
+     {"function": "cumsum", "as": "$one", "values": [{"key": "dtype", "kind": "str", "text": "float64"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [4], "data": [0.1, -0.7, 1.3, 2.9]}]},
+     {"function": "interpolate.interp1d_values", "as": "$two", "arrays": [{"key": "x", "dtype": "F64", "shape": [4], "data": [0.0, 1.0, 2.5, 4.0]}, {"key": "y", "ref": "$one.result"}, {"key": "xnew", "dtype": "F64", "shape": [3], "data": [0.3, 1.7, 3.9]}]},
+     {"function": "interpolate.interp", "as": "$three", "arrays": [{"key": "x", "ref": "$two.y"}, {"key": "xp", "dtype": "F64", "shape": [3], "data": [-1.0, 0.7, 4.1]}, {"key": "fp", "dtype": "F64", "shape": [3], "data": [0.3, 1.9, -2.2]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$s.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$one.result"}, {"of": "array", "dtype": "F64", "shape": [4]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$v.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$two.y"}, {"of": "array", "dtype": "F64", "shape": [3]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$w.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$three.y"}, {"of": "array", "dtype": "F64", "shape": [3]}]},
+     {"method": "function_report",
+      "expect": [{"of": "report", "contains": "\"ran\": \"cpu\"", "column": "cpu"}, {"of": "report", "contains": "\"ran\": \"gpu\"", "column": "gpu"}]}
+   ]}
+ ]}
