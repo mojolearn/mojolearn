@@ -10,17 +10,28 @@ each, and one driver issues the steps, so both columns set the same marks. The n
 (core/d64_words.mojo: Apple's GPU has no float64). A mark is a 1 that every item writes alike; the only sum is an integer
 count.
 
+AN ARRAY LENT ON THE DEVICE (lane w924): `RowNumbers` is an array of the call where its caller has it, in the dtype it was
+given; its words are widened where they lie, so no element of it crosses. Every launch is on the cluster functions'
+context, the session's queue (x_cluster/device_ops.mojo `x_cluster_fn_ctx`).
+
 CARE: once per call; no call, copy or allocation inside a row. No state."""
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import D64_ONE, D64_ZERO, dadd, deq, dfrom_int, dge, dgt, disnan, dlt, dmax, dsub, dto_int, dv, dw
+from core.device_lent import LENT_INFINITE, LENT_NAN, device_view, lent_marks
 from core.device_sort64 import device_sort_ids64
+from core.device_write import DEVICE_ARRAY_BIT, on_device
+from core.fn_entry_kit import fn_lent, fn_numbers
 from core.host_column import host_items
+from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
 from core.host_sort64 import host_sort_ids64
+from core.hostptr import f32_ptr, f64_ptr
+from core.lent_operand import _launch_recast
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.transfer import transfer_download_list, transfer_upload_list
-from x_cluster.device_ops import x_cluster_ctx
+from x_cluster.device_ops import x_cluster_fn_ctx
 
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 comptime _U32P = MutPointer[UInt32, MutAnyOrigin]
@@ -145,6 +156,84 @@ def twice_kernel(pairs: Int32, ids: _U32P, a: _U64P, mark: _I32P):
         mark.unsafe_store(0, Int32(1))
 
 
+def label_kernel(count: Int32, src: _I32P, dst: _U64P):
+    """An int32 label as a float64 word, one thread each."""
+    var t = _gid()
+    if t < Int(count):
+        dst.unsafe_store(t, dfrom_int(Int(src.unsafe_load(t))))
+
+
+# ---------------------------------------------------------------- an array of the call
+
+
+struct RowNumbers(Copyable, Movable):
+    """`count` numbers of the call at `address`, float64, float32 or int32 as `dtype` says, on the device when `there`."""
+    var address: Int
+    var dtype: Int
+    var count: Int
+    var there: Bool
+
+    def __init__(out self, address: Int, dtype_word: Int, count: Int):
+        self.address = address
+        self.there = on_device(dtype_word)
+        self.dtype = dtype_word & ~DEVICE_ARRAY_BIT
+        self.count = count
+
+    def host(self) raises -> List[Float64]:
+        """The numbers of a host array, as float64."""
+        if self.there:
+            raise Error("RuntimeError: cluster.hierarchy: an array on the device was read as host words")
+        if self.dtype == MEMBER_F64:
+            return fn_numbers(self.address, self.count)
+        var made = List[Float64](capacity=self.count)
+        if self.dtype == MEMBER_F32:
+            var src = fn_lent[DType.float32](self.address, self.count)
+            for k in range(len(src)):  # small-loop(one widening a number, once per call)
+                made.append(Float64(src[k]))
+        elif self.dtype == MEMBER_I32:
+            var src = fn_lent[DType.int32](self.address, self.count)
+            for k in range(len(src)):  # small-loop(one widening a number, once per call)
+                made.append(Float64(src[k]))
+        else:
+            raise Error("RuntimeError: cluster.hierarchy: an array of dtype code " + String(self.dtype))
+        return made^
+
+    def up(self, ctx: DeviceContext, written: Bool) raises -> DeviceBuffer[DType.uint64]:
+        """The numbers as float64 words on the device; `written`: the run changes them, so they are its own."""
+        if not self.there:
+            return transfer_upload_list[DType.uint64](ctx, _as_words(self.host()), self.count, self.count)
+        if self.dtype == MEMBER_F64 and not written:
+            return device_view[DType.uint64](ctx, self.address, self.count)
+        var own = ctx.enqueue_create_buffer[DType.uint64](max(self.count, 1))
+        if self.dtype == MEMBER_F64:
+            var theirs = device_view[DType.uint64](ctx, self.address, self.count)
+            ctx.enqueue_copy(dst_buf=own, src_buf=theirs)
+            _ = theirs^  # a view: the caller owns the words past the call
+        elif self.dtype == MEMBER_F32:
+            _launch_recast[True](ctx, self.address, own.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](),
+                                 self.count)
+        else:
+            ctx.enqueue_function[label_kernel](Int32(self.count), _I32P(unsafe_from_address=self.address), own.unsafe_ptr(),
+                                               grid_dim=_blocks(self.count), block_dim=_TPB)
+        return own^
+
+    def finite(self) raises -> Bool:
+        """No NaN and no infinity among them, asked where they lie."""
+        if self.dtype == MEMBER_I32 or self.count == 0:
+            return True
+        if self.there:
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+            else:
+                var ctx = x_cluster_fn_ctx()
+                var found = (lent_marks[DType.uint64](ctx, self.address, self.count) if self.dtype == MEMBER_F64
+                             else lent_marks(ctx, self.address, self.count))
+                return (found & (LENT_NAN | LENT_INFINITE)) == 0
+        if self.dtype == MEMBER_F64:
+            return host_all_finite_f64(f64_ptr(self.address), self.count)
+        return host_all_finite_f32(f32_ptr(self.address), self.count)
+
+
 # ---------------------------------------------------------------- where the steps run
 
 
@@ -210,13 +299,21 @@ struct _RowsDevice(Movable, RowExec):
     var found: DeviceBuffer[DType.int32]
 
     def __init__(out self, z: List[Float64], m: Int, cols: Int) raises:
-        var ctx = x_cluster_ctx()
-        self.z = transfer_upload_list[DType.uint64](ctx, _as_words(z), len(z), len(z))
+        var ctx = x_cluster_fn_ctx()
+        self = Self(ctx, transfer_upload_list[DType.uint64](ctx, _as_words(z), len(z), len(z)), m, cols)
+
+    def __init__(out self, z: RowNumbers, m: Int, cols: Int) raises:
+        """Over an array of the call, which the steps run on it only read (the marks of ROW_LINKAGE, ROW_INCONSISTENCY)."""
+        var ctx = x_cluster_fn_ctx()
+        self = Self(ctx, z.up(ctx, False), m, cols)
+
+    def __init__(out self, ctx: DeviceContext, var z: DeviceBuffer[DType.uint64], m: Int, cols: Int) raises:
+        self.z = z^
         self.found = ctx.enqueue_create_buffer[DType.int32](MARKS + 2 * m + 1)
         ctx.enqueue_memset(self.found, Int32(0))
         self.m = m
         self.cols = cols
-        self.ctx = ctx^
+        self.ctx = ctx.copy()
 
     def run[STEP: Int](mut self, count: Int) raises:
         self.ctx.enqueue_function[row_kernel[STEP]](
@@ -264,20 +361,20 @@ def _more_steps[E: RowExec](mut e: E, m: Int) raises -> List[Float64]:
     return _numbers(e.words())
 
 
-def linkage_marks(z: List[Float64], m: Int) raises -> List[Int32]:
+def linkage_marks(z: RowNumbers, m: Int) raises -> List[Int32]:
     """The marks of a linkage matrix of m >= 1 rows."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var e = _RowsHost(z, m, 4)
+        var e = _RowsHost(z.host(), m, 4)
         return _linkage_steps(e, m)
     else:
         var e = _RowsDevice(z, m, 4)
         return _linkage_steps(e, m)
 
 
-def inconsistency_marks(r: List[Float64], m: Int) raises -> List[Int32]:
+def inconsistency_marks(r: RowNumbers, m: Int) raises -> List[Int32]:
     """The marks of an inconsistency matrix of m >= 1 rows."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var e = _RowsHost(r, m, 4)
+        var e = _RowsHost(r.host(), m, 4)
         return _one_step[ROW_INCONSISTENCY](e, m)
     else:
         var e = _RowsDevice(r, m, 4)
@@ -330,21 +427,23 @@ def _split_host(mut a: List[Float64], a_words: List[UInt64], b_words: List[UInt6
     return found[0] != 0
 
 
-def isomorphic(var t1: List[Float64], var t2: List[Float64]) raises -> Bool:
+def isomorphic(labels: RowNumbers, others: RowNumbers) raises -> Bool:
     """SciPy's `is_isomorphic`: T1[i] == T1[j] exactly where T2[i] == T2[j], for every pair of the n labels. In the order
     of one labelling equal labels are neighbours, so its n - 1 neighbouring pairs answer for all of them. (SciPy compares
     the changes of both along one order only, which calls [1, 2, 3, 4] and [1, 2, 1, 2] the same.)"""
-    var n = len(t1)
+    var n = labels.count
     if n < 2:
         return True
-    var w1 = _as_words(t1)
-    var w2 = _as_words(t2)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var t1 = labels.host()
+        var t2 = others.host()
+        var w1 = _as_words(t1)
+        var w2 = _as_words(t2)
         return not _split_host(t1, w1, w2) and not _split_host(t2, w2, w1)
     else:
-        var ctx = x_cluster_ctx()
-        var a = transfer_upload_list[DType.uint64](ctx, w1, n, n)
-        var b = transfer_upload_list[DType.uint64](ctx, w2, n, n)
+        var ctx = x_cluster_fn_ctx()
+        var a = labels.up(ctx, False)
+        var b = others.up(ctx, False)
         var ids = ctx.enqueue_create_buffer[DType.uint32](n)
         var mark = ctx.enqueue_create_buffer[DType.int32](1)
         ctx.enqueue_memset(mark, Int32(0))
@@ -377,7 +476,7 @@ def any_twice(numbers: List[Int32]) raises -> Bool:
                 return True
         return False
     else:
-        var ctx = x_cluster_ctx()
+        var ctx = x_cluster_fn_ctx()
         var a = transfer_upload_list[DType.uint64](ctx, _as_words(values), n, n)
         var ids = ctx.enqueue_create_buffer[DType.uint32](n)
         var mark = ctx.enqueue_create_buffer[DType.int32](1)

@@ -10,8 +10,8 @@ fclusterdata in x_cluster's kernels through hierarchy/linkage_fn.mojo (lane w809
 colours in hierarchy/dendro_steps.mojo (lane w842)."""
 from hierarchy.linkage_fn import LinkageTree, merge_sizes_run
 from hierarchy.row_steps import (
-    MARK_AGAIN, MARK_COUNT, MARK_CROWDED, MARK_DISTANCE, MARK_EARLY, MARK_NAN, MARK_NEGATIVE, ids_from_one, ids_from_zero,
-    inconsistency_marks, linkage_marks,
+    MARK_AGAIN, MARK_COUNT, MARK_CROWDED, MARK_DISTANCE, MARK_EARLY, MARK_NAN, MARK_NEGATIVE, RowNumbers,
+    ids_from_one, ids_from_zero, inconsistency_marks, linkage_marks,
 )
 from x_cluster.ops import ClusterOps
 
@@ -19,7 +19,7 @@ from x_cluster.ops import ClusterOps
 # ---------------------------------------------------------------- the structure tests
 
 
-def linkage_faults(z: List[Float64], m: Int, name: String) raises -> List[String]:
+def linkage_faults(z: RowNumbers, m: Int, name: String) raises -> List[String]:
     """Every condition of SciPy's `is_valid_linkage` that the m x 4 words of Z break, in SciPy's words and order (`name`
     its "'Z' " or ""); a NaN first, which SciPy lets through. SciPy tests no matrix of one row; here it is tested too."""
     var marks = linkage_marks(z, m)
@@ -41,7 +41,7 @@ def linkage_faults(z: List[Float64], m: Int, name: String) raises -> List[String
     return found^
 
 
-def inconsistency_faults(r: List[Float64], m: Int, name: String) raises -> List[String]:
+def inconsistency_faults(r: RowNumbers, m: Int, name: String) raises -> List[String]:
     """Every condition of SciPy's `is_valid_im` that the m x 4 words of R break, in its words and order."""
     var marks = inconsistency_marks(r, m)
     var found = List[String]()
