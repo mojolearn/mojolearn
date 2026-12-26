@@ -366,6 +366,11 @@ comptime MEMBER_DEVICE_X_QUERY = 35184372088832        # 2^45
 #: changes with the rows beside it and copies of X stacked in one call are not the copies' answers: a caller with
 #: several copies makes one call each. A meta-estimator or a conformal wrapper answers it for the models it holds.
 comptime MEMBER_ROWS_TOGETHER = 70368744177664         # 2^46 (the call word's 2^46 is another word)
+#: KIND-EXACT, on every column (lane w938a): FIT and TRANSFORM take a table X whose columns may hold texts, read from its
+#: category keys (`MemberCall.x_text`): OneHotEncoder, OrdinalEncoder, TargetEncoder, and a Pipeline whose first step has
+#: the bit, a FeatureUnion and a ColumnTransformer, which hand each step the keys of its columns. Any other member's table
+#: is numbers (GradientBoosting and an imported CatBoost model read the keys by their own rule).
+comptime MEMBER_X_TEXTS = 140737488355328              # 2^47 (the call word's 2^47 is each family's own)
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1
@@ -1110,8 +1115,9 @@ struct MemberCall(Movable):
     # for each such KEYED column, its category keys: `x_text` MEMBER_I64 keyed x rows (gbdt/data/category_map.mojo
     # keys, one row per keyed column in ascending feature order) and `x_text_info` MEMBER_I64 keyed x
     # TABLE_INFO_WORDS (the column's feature, then what refuses it as a number and as a category:
-    # core/admission_table.mojo `table_refusal`). Read only by the Gbdt member, which knows which columns are
-    # categorical (its cat_features at FIT, its fitted map at a predict); rows 0 = not given (every other caller).
+    # core/admission_table.mojo `table_refusal`). Read by the Gbdt member, which knows which columns are categorical (its
+    # cat_features at FIT, its fitted map at a predict), and by the members of MEMBER_X_TEXTS (the encoders:
+    # x_prep/encode_texts.mojo); rows 0 = not given (every other caller).
     var x_text: MemberMatrix
     var x_text_info: MemberMatrix
     # The same for a fit's held-out X given as a table (GradientBoosting's eval_set; core/member_fit_arrays.mojo):

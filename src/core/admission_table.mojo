@@ -30,8 +30,11 @@ kind). Which columns are categorical is the estimator's (GradientBoosting's cat_
 predict): the Gbdt member reads `MemberCall.x_text` / `x_text_info` and raises the refusal of the role each column has
 (`table_refusal`, the old door's words). A refusal that does not depend on the role (an integer outside int64, UCS4
 text that is not Unicode, a malformed descriptor) is raised here.
-OneHotEncoder and OrdinalEncoder read the same keys (lane w938; x_prep/encode_texts.mojo): every column of theirs is
-categorical, and at a fit they read the texts of the distinct keys back from the table (`table_column_texts`).
+OneHotEncoder, OrdinalEncoder and TargetEncoder read the same keys (lanes w938, w938a; x_prep/encode_texts.mojo): every
+column of theirs is categorical, and at a fit they read the texts of the distinct keys back from the table
+(`table_column_texts`). A Pipeline hands them to its first step, a FeatureUnion and a ColumnTransformer to each entry
+the keys of its own columns (`table_select`); a step that reads numbers refuses a column of texts (`table_numbers`).
+A table of numbers hands no keys to any of them.
 
 CARE: nothing here runs for a caller that does not pass MOJOLEARN_X_TABLE (one bit test at the boundary). For one that
 does, every piece's rows run on every worker (host_parallelize over row chunks); the loop over pieces is a driver loop
@@ -51,8 +54,8 @@ from core.cast_in import cast_f32_bits, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED  # 
 from core.classical_cast import classical_f32_bits  # audit interchange: a signed column as a strided int64 X is cast
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_I8, MEMBER_U8, MEMBER_U32
 from core.member_abi import MemberCall, MemberMatrix  # lane forms-c: `table_call_in`, the one body of the call's table
-from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_EXPLAIN, MEMBER_FAMILY_PREP
-from core.prep_kinds import PREP_KIND_ORDINAL, PREP_KIND_ONEHOT  # lane w938: a leaf of kind numbers (`table_call_in`)
+from core.member_abi import MEMBER_X_TEXTS  # lane w938a: who takes a column of texts (`table_call_in`)
+from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_EXPLAIN
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.checked_size import checked_add, checked_mul  # lane w461 (safe input): the table's counts cannot wrap
@@ -112,9 +115,13 @@ comptime TABLE_CELL_OVERFLOW = 6   # an integer outside the 64-bit range
 comptime TABLE_CELL_BAD_TEXT = 7   # a str that cannot be encoded as UTF-8
 comptime TABLE_CELL_OTHER = 8      # a cell of any other kind
 #: the words of one keyed feature's info row (`MemberCall.x_text_info`): feature, then (why, row, where) as a
-#: number, then (why, row, where) as a category; why 0 = nothing refuses it in that role. After the last keyed feature's
+#: number, then (why, row, where) as a category; why 0 = nothing refuses it in that role. Then (lane w938a) the feature
+#: AS GIVEN in the caller's table, whatever order or selection of its columns this X is, and 1 when a piece of it is
+#: fixed-width text (text in every cell, even one that spells a number), else 0. After the last keyed feature's
 #: row comes ONE word more, the address of the caller's `mojolearn_table` (lane w938: `table_column_texts` reads it)
-comptime TABLE_INFO_WORDS = 7
+comptime TABLE_INFO_WORDS = 9
+comptime TABLE_INFO_GIVEN = 7
+comptime TABLE_INFO_FIXED = 8
 comptime TABLE_WHY_NONE = 0
 comptime TABLE_WHY_NOT_NUMBER = 1        # a text, None or other cell in a numeric column
 comptime TABLE_WHY_TEXT_NOT_NUMBER = 2   # a fixed-width text cell that does not spell a number
@@ -211,11 +218,12 @@ def table_refusal(name: String, why: Int, row: Int, place: Int, feature: Int) ->
 
 def table_family_refusal(feature: Int) -> String:
     """A table with text (or None, Arrow text, a Categorical of text) given to an estimator that reads numbers only
-    (every one but the Gbdt member's, an imported CatBoost model and, lane w938, the two encoders): refused at the
-    boundary, before its door. (Lane caps-behind-c: cells, categories and fixed-width text that are all numbers are read
-    as those numbers by every family.)"""
+    (every one but the Gbdt member's, an imported CatBoost model and, lane w938, the encoders), or by a Pipeline, a
+    FeatureUnion or a ColumnTransformer to a step that does: refused at the boundary, before its door, or before the
+    step runs. (Lane caps-behind-c: cells, categories and fixed-width text that are all numbers are read as those numbers
+    by every family.)"""
     return ("TypeError: mojolearn: X column " + String(feature) + " holds text, Python cells or categories; this "
-            + "estimator takes X as numbers (OneHotEncoder and OrdinalEncoder encode a column of texts, "
+            + "estimator takes X as numbers (OneHotEncoder, OrdinalEncoder and TargetEncoder encode a column of texts, "
             + "GradientBoosting takes one named in cat_features)")
 
 
@@ -1059,6 +1067,7 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
             ip[k * TABLE_INFO_WORDS] = Int64(j)
             for word in range(1, TABLE_INFO_WORDS):  # small-loop(the info words)
                 ip[k * TABLE_INFO_WORDS + word] = Int64(-1 if (word == 2 or word == 5) else 0)
+            ip[k * TABLE_INFO_WORDS + TABLE_INFO_GIVEN] = Int64(j)
     var start = List[Int](length=cols, fill=0)
     for p in range(n_pieces):  # driver-loop: over the table's pieces (each piece's rows run on every worker)
         var w = _piece_at(pieces, p)
@@ -1084,6 +1093,8 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
                 raise Error(table_refusal(name, TABLE_WHY_OVERFLOW, got.num_row + s, TABLE_WHERE_CELL, feature))
         elif kind == TABLE_COLUMN_FIXED_TEXT:
             got = _fixed_text(name, w, n, s, feature, dst, cols, kdst)
+            if n > 0:  # (its feature is keyed: it is no NUMBERS piece)
+                ip[k * TABLE_INFO_WORDS + TABLE_INFO_FIXED] = Int64(1)
         elif kind == TABLE_COLUMN_ARROW:
             var arrow_width = 0
             if _arrow_number_kind(Int(w[5]), arrow_width) != 0:
@@ -1116,14 +1127,14 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
     return TableAdmitted(dense, keys, info, rows, cols, keyed, first_keyed)
 
 
-def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64], kind: Int = -1) raises:
+def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64], kind: Int = -1, mask: Int = 0) raises:
     """THE TABLE X of a call, ONE body for every caller (lane forms-c: the C boundary, capi/mojolearn_core_capi.mojo
     `_strided_in`, and the Mojo API's in-process Member, mojo_api/member.mojo, called it each with its own copy): an X
     whose dtype carries TABLE_X admitted once by `table_admit` into `held` (the dense float32 X, the keyed columns'
     keys and info rows, kept alive by the caller past the member call), `call.x` the dense X and `call.x_text` /
-    `x_text_info` the keys used by GradientBoosting, imported CatBoost ensembles and (lane w938) OneHotEncoder and
-    OrdinalEncoder. Other models require numerical columns. The caller has tested the bit (one test for every other
-    call)."""
+    `x_text_info` the keys used by GradientBoosting, imported CatBoost ensembles and (lanes w938, w938a) the members of
+    MEMBER_X_TEXTS (`mask`, the state's capabilities), for which they are given only when a column may hold texts. Other
+    models require numerical columns. The caller has tested the bit (one test for every other call)."""
     var descriptor = call.x.data
     var listed = List[Int64]()
     var strided = arrow_fixed_list_strided("X", descriptor, listed)
@@ -1149,9 +1160,7 @@ def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64], kin
     # ImportedTreeModel (EXPLAIN kind 3: xtrees/import_member.mojo IMPORT_KIND, not imported into this shared module)
     # resolves its model format at load.
     # Its predict entry checks the column roles against the loaded model.
-    # The encoders (lane w938) code their columns of texts from the keys (x_prep/encode_texts.mojo).
-    var takes_keys = (family == MEMBER_FAMILY_GBDT or (family == MEMBER_FAMILY_EXPLAIN and kind == 3)
-                      or (family == MEMBER_FAMILY_PREP and (kind == PREP_KIND_ONEHOT or kind == PREP_KIND_ORDINAL)))
+    var takes_keys = t.keyed > 0 and (family == MEMBER_FAMILY_GBDT or (family == MEMBER_FAMILY_EXPLAIN and kind == 3))
     if t.keyed > 0 and not takes_keys:
         # lane caps-behind-c (the old preprocessing doors' categorical and nullable exports, e8b04101e1^
         # bindings/prep_category_pyapi_unpack.mojo / prep_transform_pyapi_unpack.mojo, x_prep/prep_boundary_impl.mojo):
@@ -1160,18 +1169,103 @@ def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64], kin
         # exported it; the first column that holds something that is not a number (text, None, Arrow text, a
         # Categorical of text) is refused as before (`table_family_refusal`). One pass over the keyed columns' info
         # rows, once per table X.
-        var ip = _I64P(unsafe_from_address=t.info)
-        for k in range(t.keyed):  # small-loop(the keyed columns' info rows)
-            if Int(ip[k * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE:
-                raise Error(table_family_refusal(Int(ip[k * TABLE_INFO_WORDS])))
-        # numbers only: the keys stay unread
-        call.x = MemberMatrix(t.dense if t.rows > 0 else descriptor, t.rows, t.cols, MEMBER_F32)
-        return
+        # Lanes w938, w938a: a member of MEMBER_X_TEXTS is handed the keys when a column may hold texts, and none when
+        # every column is numbers: whether this X holds texts is decided here, once, and nowhere after.
+        var info = MemberMatrix(t.info, t.keyed, TABLE_INFO_WORDS, MEMBER_I64)
+        if (mask & MEMBER_X_TEXTS) != 0:
+            takes_keys = _may_hold_texts(info)
+        else:
+            table_numbers(info)
     # an empty table keeps a non-NULL X of 0 rows and its width (`_x_view`'s rule: refused with its shape)
     call.x = MemberMatrix(t.dense if t.rows > 0 else descriptor, t.rows, t.cols, MEMBER_F32)
-    if t.keyed > 0 and t.rows > 0:
+    if takes_keys and t.rows > 0:
         call.x_text = MemberMatrix(t.keys, t.keyed, t.rows, MEMBER_I64)
         call.x_text_info = MemberMatrix(t.info, t.keyed, TABLE_INFO_WORDS, MEMBER_I64)
+
+
+def _may_hold_texts(info: MemberMatrix) -> Bool:
+    """Whether a keyed column may hold a text: a cell of it is no number, or a piece of it is fixed-width text. One pass
+    over the info rows."""
+    var ip = _I64P(unsafe_from_address=info.data)
+    for k in range(info.rows):  # small-loop(the keyed columns' info rows)
+        if (Int(ip[k * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE
+                or Int(ip[k * TABLE_INFO_WORDS + TABLE_INFO_FIXED]) != 0):
+            return True
+    return False
+
+
+def table_numbers(info: MemberMatrix) raises:
+    """The columns of a table X given to an estimator, or to a step of a Pipeline, a FeatureUnion or a ColumnTransformer,
+    that reads numbers: the first one with a cell that is no number is refused in `table_family_refusal`'s words. One
+    pass over the info rows, once per table X (and per step it goes to)."""
+    var ip = _I64P(unsafe_from_address=info.data)
+    for k in range(info.rows):  # small-loop(the keyed columns' info rows)
+        if Int(ip[k * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE:
+            raise Error(table_family_refusal(Int(ip[k * TABLE_INFO_WORDS])))
+
+
+struct TableColumns(Copyable, Movable):
+    """The keys and info rows of some columns of a table X (`table_select`), as `MemberCall.x_text` / `x_text_info` hold a
+    whole table's: a FeatureUnion's or a ColumnTransformer's entry is lent its own columns' (lane w938a). Empty when
+    those columns are numbers. The caller keeps it past the calls it is lent to."""
+    var keys: List[UInt64]
+    var info: List[Int64]
+    var keyed: Int
+    var rows: Int
+
+    def __init__(out self):
+        self.keys = List[UInt64]()
+        self.info = List[Int64]()
+        self.keyed = 0
+        self.rows = 0
+
+    def lend(self, mut call: MemberCall):
+        """These columns' keys as the call's; none when they are numbers."""
+        if self.keyed > 0:
+            call.x_text = MemberMatrix(Int(self.keys.unsafe_ptr()), self.keyed, self.rows, MEMBER_I64)
+            call.x_text_info = MemberMatrix(Int(self.info.unsafe_ptr()), self.keyed, TABLE_INFO_WORDS, MEMBER_I64)
+
+
+def table_select(text: MemberMatrix, info: MemberMatrix, columns: List[Int32], texts: Bool) raises -> TableColumns:
+    """The columns `columns` of a table X (its call's `x_text`, `x_text_info`) for one entry of a FeatureUnion or a
+    ColumnTransformer: new column i is column `columns[i]`, whatever their order and however often one is named. `texts`:
+    the entry takes columns of texts (MEMBER_X_TEXTS); else one with a cell that is no number is refused
+    (`table_family_refusal`). Once per entry and call of a table with texts: each selected keyed column's keys are
+    copied once, the columns across the workers."""
+    var ip = _I64P(unsafe_from_address=info.data)
+    var chosen = TableColumns()
+    var from_row = List[Int]()  # the key row of each selected keyed column
+    var may = False
+    for i in range(len(columns)):  # driver-loop: over the entry's columns (their info rows)
+        for k in range(info.rows):  # small-loop(the keyed columns)
+            var row = k * TABLE_INFO_WORDS
+            if Int(ip[row]) != Int(columns[i]):
+                continue
+            if Int(ip[row + 1]) != TABLE_WHY_NONE:
+                if not texts:
+                    raise Error(table_family_refusal(Int(columns[i])))
+                may = True
+            may = may or Int(ip[row + TABLE_INFO_FIXED]) != 0
+            from_row.append(k)
+            chosen.info.append(Int64(i))
+            for word in range(1, TABLE_INFO_WORDS):  # small-loop(the info words)
+                chosen.info.append(ip[row + word])
+            break
+    if not may or not texts:
+        return TableColumns()
+    chosen.info.append(ip[info.rows * TABLE_INFO_WORDS])  # the caller's table (`table_column_texts`)
+    var n = text.cols
+    chosen.keyed = len(from_row)
+    chosen.rows = n
+    chosen.keys = List[UInt64](unsafe_uninit_length=chosen.keyed * n)  # every key is written below
+    var src = CategoryKeyPtr(unsafe_from_address=text.data)
+    var dst = CategoryKeyPtr(unsafe_from_address=Int(chosen.keys.unsafe_ptr()))
+
+    def copy_column(q: Int) {imm src, imm dst, imm from_row, imm n}:
+        unsafe_memcpy(dest=dst + q * n, src=src + from_row[q] * n, count=n)
+
+    host_parallelize(copy_column, chosen.keyed)
+    return chosen^
 
 
 @fieldwise_init
@@ -1301,8 +1395,11 @@ def table_column_texts(info: MemberMatrix, feature: Int, rows: List[Int]) raises
     """THE TEXTS OF SOME CELLS of a table X (lane w938): the cells `rows` of column `feature`, each of which `table_admit`
     keyed as a text, as UTF-8 values with a NUL after each, in the order of `rows`. An encoder's fit asks for one row of
     each distinct key, so the texts it keeps are read once and no other cell's. `info` is the call's `x_text_info`, whose
-    last word is the caller's table, and `feature` the column AS GIVEN: a call that put its columns into another order by
-    name (`table_reorder`, never a fit) does not ask. The texts are read across the workers."""
+    last word is the caller's table, and `feature` the column AS GIVEN (the info row's TABLE_INFO_GIVEN word: a call's
+    columns may be a selection of the table's, or in another order). The texts are read across the workers. Every address
+    read here is one `table_admit` checked for this call: the pieces cover the table's rows (so a row lies in its piece),
+    a piece's buffers are given, a text's offsets do not run backwards, a code names a category and an index a dictionary
+    value; the caller lends the table for the whole call."""
     var table = Int(_I64P(unsafe_from_address=info.data)[info.rows * TABLE_INFO_WORDS])
     var t = _I64P(unsafe_from_address=table)
     var n_pieces = Int(t[2])

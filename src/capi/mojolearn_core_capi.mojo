@@ -1163,8 +1163,9 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
     compare (a given empty sample_weight) for a call without a strided word.
     THE TABLE X (lane old-python-core r2 F8; MOJOLEARN_X_TABLE): admitted once by core/admission_table.mojo
     `table_admit` into `held.x` (the dense float32 X, the keyed columns' keys and info rows, one block), `call.x` the
-    dense X and `call.x_text` / `x_text_info` the keys, which only the Gbdt member reads (`family`): any other family
-    is refused in words when the table holds a column that is not numbers. One more bit test for every other call."""
+    dense X and `call.x_text` / `x_text_info` the keys, which the Gbdt member and the members of MEMBER_X_TEXTS (the
+    encoders and the compositions that hold them) read: any other member is refused in words when the table holds a
+    column that is not numbers. One more bit test for every other call."""
     if ((call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0)
             or (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0)
             or (call.weights.data != 0 and (call.weights.dtype & MEMBER_LAYOUT_DEVICE) != 0)):
@@ -1196,7 +1197,7 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         # descriptor every sparse reader takes (core/sparse_strided_parts.mojo); one AND for every other call
         call.x.data = sparse_strided_parts(call.x.data, "X", held.sparse)
     elif (call.x.dtype & TABLE_X) != 0 and call.x.data != 0:
-        table_call_in(call, family, held.x, kind)  # lane forms-c: the one body the Mojo API's Member calls too
+        table_call_in(call, family, held.x, kind, mask)  # lane forms-c: the one body the Mojo API's Member calls too
     elif (call.x.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.x.data != 0:
         var given = (mask & MEMBER_X_AS_GIVEN) != 0
         var accept = ADMIT_ACCEPT_GIVEN if given else ADMIT_ACCEPT_CORE_REALS
