@@ -202,8 +202,8 @@ comptime XD_PIVOT_ORDER = 99      # a: [x, order(int32)] i: [m, n, pairs (1, 2)]
 # session's queue, core/session_queue.mojo. The number is not given again.)
 comptime XD_DEV_FROM_LENT = 101   # i: [device address, dst id, n]       (one copy)
 comptime XD_DEV_TO_LENT = 102     # i: [src id, device address, n]       (published: core/nan_canon.mojo's one NaN word)
-comptime XD_DEV_LENT_FINITE = 103 # i: [device address, n]               -> 0 every word finite, 1 otherwise
-comptime XD_DEV_LENT_FILL = 104   # i: [device address, n] f: [value]
+# (103 and 104 were the finite test of lent words and the fill of an answer: core/lent_call.mojo `lent_finite`, `lent_fill`
+# for every family since lane w928. The numbers are not given again.)
 # the host-address operations' launches on pool ids, for the steps a host operand takes between two host addresses
 comptime XD_DEV_SVD_TO = 105      # i: [a, s, vt, m, n]                  (XD_DEV_SVD, s descending and Vt left on the device)
 comptime XD_DEV_PART = 106        # i: [src, dst, n, part (XD_PART_*)]   (the part of a square matrix a function reads)
@@ -267,10 +267,6 @@ def xd_schema(op: Int) -> Int:
         return 65536  # (0, 1, 0)
     if op == XD_DEV_FROM_LENT or op == XD_DEV_TO_LENT or op == XD_DEV_CHOL:
         return 196608  # (0, 3, 0)
-    if op == XD_DEV_LENT_FINITE:
-        return 131072  # (0, 2, 0)
-    if op == XD_DEV_LENT_FILL:
-        return 4295098368  # (0, 2, 1)
     if op == XD_DEV_SVD_TO or op == XD_DEV_CHO_SOLVE:
         return 327680  # (0, 5, 0)
     if op == XD_DEV_PART or op == XD_DEV_SVDVALS or op == XD_DEV_QR_R:

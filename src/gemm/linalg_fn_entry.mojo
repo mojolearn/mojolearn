@@ -128,8 +128,8 @@ from x_decomp.linalg_ops_kit_run import OP_DIV, OP_SUB, OP_SCALE  # lane w780: s
 from core.device_lent import LentAnswers, device_view, publish_words
 from core.device_write import on_device
 from core.session_context import sequence_ctx
-from x_decomp.descriptor_schema import XD_DEV_LENT_FINITE, XD_PART_SYM_LOWER, XD_PART_SYM_UPPER
-from x_decomp.lent_call import LentCall, lent_inputs
+from x_decomp.descriptor_schema import XD_PART_SYM_LOWER, XD_PART_SYM_UPPER
+from core.lent_call import LentCall, lent_fill, lent_finite, lent_inputs
 from x_decomp.linalg_ops_kit_run import OP_LE
 from checks.numerics import identical_sqrt
 from x_decomp.pinv_cell import pinv_cutoff, pinv_rtol_default
@@ -2528,10 +2528,9 @@ def linalg_fn_expm_there(a: _IntP, src: Int, dst: Int, batch: Int, n: Int) raise
     same order bound, the same words. A GPU column's; waits."""
     if n >= EXPM_WIDE_MIN_ORDER:
         var nn = n * n
-        var xd = linalg_fn_entry_ref(a, LINALG_FN_XD)
         for i in range(batch):  # driver-loop: over the stack's large matrices, each spread over the column
             var code = PK_EXPM_NONFINITE
-            if entry_ref_call(xd, XD_DEV_LENT_FINITE, List[Int](), [src + i * nn * 4, nn], List[Float64]()) == 0:
+            if lent_finite(src + i * nn * 4, nn):
                 var kit = _kit(a)
                 try:
                     var x = 0
@@ -2541,8 +2540,7 @@ def linalg_fn_expm_there(a: _IntP, src: Int, dst: Int, batch: Int, n: Int) raise
                         kit.land(x, dst + i * nn * 4)
                 finally:
                     kit.close()
-                if code == PK_EXPM_OK and entry_ref_call(
-                        xd, XD_DEV_LENT_FINITE, List[Int](), [dst + i * nn * 4, nn], List[Float64]()) != 0:
+                if code == PK_EXPM_OK and not lent_finite(dst + i * nn * 4, nn):
                     code = PK_EXPM_NONFINITE
             if code != PK_EXPM_OK:
                 raise Error(_expm_refusal(i, code))
@@ -4007,7 +4005,7 @@ def _pack(a: _IntP, q: _IntP) raises:
     if a[LINALG_FN_CALL] == 0:
         _pack_tensors(a, lin, fmt, tensors)
         return
-    var call = LentCall(linalg_fn_entry_ref(a, LINALG_FN_XD), 1)
+    var call = LentCall(1)
     a[LINALG_FN_CALL] = Int(MutPointer(to=call))
     _pack_tensors(a, lin, fmt, tensors)
     call.give(_results(a)[])
@@ -4072,7 +4070,7 @@ def _unpack(a: _IntP, q: _IntP) raises:
     if a[LINALG_FN_CALL] == 0:
         _unpack_tensors(a, lin, tensors)
         return
-    var call = LentCall(linalg_fn_entry_ref(a, LINALG_FN_XD), 1)
+    var call = LentCall(1)
     a[LINALG_FN_CALL] = Int(MutPointer(to=call))
     _unpack_tensors(a, lin, tensors)
     call.give(_results(a)[])
@@ -4257,7 +4255,7 @@ def _stack_lent(a: _IntP, lin: EntryRef, m: Int, n: Int, k: Int, op: Int, extent
     if k == 0:
         # the empty sum (contract section 8), written where the product is
         if there & 1 != 0:
-            _lent_call(a)[].fill(dst, cells, Float32(0.0))
+            lent_fill(dst, cells, Float32(0.0))
         else:
             _zero_product(_F32P(unsafe_from_address=dst), count * m, n)
         return
@@ -4333,7 +4331,7 @@ def _qr_lent(a: _IntP, mode: Int, batch: List[Int], rows: Int, cols: Int, pivoti
                 var signed = kit.ew(OP_MUL, r, r_column)
                 kit.land(signed, r_to)
                 if rows > cols:
-                    _lent_call(a)[].fill(r_to + cols * cols * 4, (rows - cols) * cols, Float32(0))
+                    lent_fill(r_to + cols * cols * 4, (rows - cols) * cols, Float32(0))
             else:
                 if pivoting:
                     var order = kit.pivot_order(x)
@@ -4721,7 +4719,7 @@ def _procrustes_lent(
 
 def _serve_lent(operation: Int, a: _IntP, q: _IntP, f: _F64P, there: Int) raises:
     """One operation given an array where it lies: its context lent, its admission, its `_*_lent` body, its fields."""
-    var call = LentCall(linalg_fn_entry_ref(a, LINALG_FN_XD), there)
+    var call = LentCall(there)
     a[LINALG_FN_CALL] = Int(MutPointer(to=call))
     if operation == LINALG_FN_MATMUL:
         _matmul(a, q)

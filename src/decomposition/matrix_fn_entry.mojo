@@ -66,9 +66,9 @@ from decomposition.qz_run import gq_run_device, gq_run_host
 from decomposition.toeplitz_fourier import tf_circulant, tf_pair_product, tf_product
 from decomposition.tri_wave_run import Planar
 from gemm.linalg_fn_entry import (
-    LINALG_FN_CALL, LINALG_FN_XD, _lent_call,
+    LINALG_FN_CALL, _lent_call,
     LINALG_FN_ADDRESSES, LINALG_FN_COUNT, LINALG_FN_DTYPE0, LINALG_FN_FLOATS, LINALG_FN_IN0, LINALG_FN_INTS,
-    LINALG_FN_OUT0, LINALG_FN_OWN_WORDS, LINALG_FN_RESULTS, LINALG_FN_SHAPE0, linalg_fn_count, linalg_fn_entry_ref,
+    LINALG_FN_OUT0, LINALG_FN_OWN_WORDS, LINALG_FN_RESULTS, LINALG_FN_SHAPE0, linalg_fn_count,
     linalg_fn_expm_into, linalg_fn_expm_there,
     linalg_fn_expm_pairs_into, linalg_fn_field, linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape,
     linalg_order_bytes,
@@ -78,7 +78,7 @@ from gemm.linalg_fn_entry import (
     _EIGH_Q_VALUES_ONLY, _EIGH_Q_VALUE_COUNT,
 )
 from x_decomp.cells import F32Ptr
-from x_decomp.lent_call import LentCall
+from core.lent_call import LentCall, lent_fill
 from x_decomp.linalg_ops_kit_run import OP_ADD, OP_MUL
 from x_decomp.matrix_norm_run import norm_reduce_into
 from x_decomp.norm_cell import NORM_SUMSQ
@@ -232,14 +232,14 @@ def _complex_operands(a: MxIntPtr, q: MxIntPtr, mut held: List[List[Float32]]) r
 
 # ---------------------------------------------------------------- an array lent on the device (lane w924)
 #
-# The mechanism is the linear algebra's (x_decomp/lent_call.mojo): the call's `LentCall`, whose address is this call's word
+# The mechanism is the linear algebra's (core/lent_call.mojo): the call's `LentCall`, whose address is this call's word
 # LINALG_FN_CALL, tests an input where it lies (`_finite_or_refuse`) and makes the float32 fields in device memory. Every
 # operation of the table reads its float32 arrays there (lane w924a), and between its steps a matrix stays on the device
 # (decomposition/planar_kit.mojo).
 
 
 def _lent_mask(a: MxIntPtr, q: MxIntPtr) -> Int:
-    """Which of the six inputs lie on the device, input k at bit k (x_decomp/lent_call.mojo `lent_inputs`, of six). A call given
+    """Which of the six inputs lie on the device, input k at bit k (core/lent_call.mojo `lent_inputs`, of six). A call given
     host arrays pays five ORs and one bit test; an array of no element has no address and is never read."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return 0
@@ -277,7 +277,7 @@ def _made_there(a: MxIntPtr, var name: String, shape: List[Int], written: Bool) 
     var results = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=a[LINALG_FN_RESULTS])
     var at = _lent_call(a)[].make(results[], name^, shape)
     if at != 0 and not written:
-        _lent_call(a)[].fill(at, linalg_fn_count(shape), Float32(0.0))
+        lent_fill(at, linalg_fn_count(shape), Float32(0.0))
     return at
 
 
@@ -1879,7 +1879,7 @@ def linalg_matrix_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
         _complex_operands(a, q, widened)
         var f = _F64P(unsafe_from_address=ff)
         if there != 0:
-            var call = LentCall(linalg_fn_entry_ref(a, LINALG_FN_XD), there)
+            var call = LentCall(there)
             a[LINALG_FN_CALL] = Int(MutPointer(to=call))
             _run[DEVICE, False](operation, a, q, f, notes)
             call.give(fields)

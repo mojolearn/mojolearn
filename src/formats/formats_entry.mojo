@@ -415,9 +415,9 @@ def _one_hot_there[D: DType](labels: FnArray, classes: Int, dst: Int) raises:
 def _one_hot_lent(labels: FnArray, classes: Int, mut r: FnResult) raises -> Int:
     """one_hot of labels lent on the device (lane w923): the channels are a device field of the RESULT."""
     var lent = LentCall()
-    lent.answers.there = True
+    lent.made.there = True
     var shape = _one_hot_shape(labels.dims, classes)
-    var dst = lent.answers.alloc(r, 0, shape)
+    var dst = lent.made.alloc(r, 0, shape)
     if labels.count() > 0:
         var there = dst if classes > 0 else 0
         if labels.dtype == FN_I32:
@@ -430,7 +430,7 @@ def _one_hot_lent(labels: FnArray, classes: Int, mut r: FnResult) raises -> Int:
             _one_hot_there[DType.uint32](labels, classes, there)
         else:
             _one_hot_there[DType.int8](labels, classes, there)
-    lent.answers.give(r)  # (exact 0.0 and 1.0: no word to publish)
+    lent.made.give(r)  # (exact 0.0 and 1.0: no word to publish)
     return r.mint()
 
 

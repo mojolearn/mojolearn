@@ -213,7 +213,7 @@ struct LinKit(Movable):
         _ = self.dcall(XD_DEV_FROM_TRAIN, [handle, id, count])
         return self.add(-1, rows, cols, id)
 
-    # ---- a matrix lent where it lies on the device (lane w890; x_decomp/resident_lent.mojo; x_decomp/lent_call.mojo)
+    # ---- a matrix lent where it lies on the device (lane w890; x_decomp/resident_lent.mojo; core/lent_call.mojo)
 
     def lend(mut self, address: Int, rows: Int, cols: Int) raises -> Int:
         """The rows x cols >= 1 float32 words lent at device `address` as a device matrix of the kit: one device copy."""

@@ -101,7 +101,7 @@ from core.fn_words import fn_word_int
 from x_decomp.linalg_ops_kit_run import LinKit
 from x_decomp.lstsq_pivoted_run import lstsq_pivoted, lstsq_pivoted_on
 # lane w890: a call given an array where it lies on the device
-from x_decomp.lent_call import LentCall, lent_inputs
+from core.lent_call import LentCall, lent_fill, lent_inputs
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.host_finite_scan import host_all_finite_f32_strided
 from x_decomp.decomp_native_impl import decomp_piv_valid
@@ -2072,8 +2072,7 @@ def _lent_call(a: _IntP, q: _IntP, there: Int) raises -> LentCall:
     """The record of a call whose arrays `there` names lie on the device (a bit each; 0: none)."""
     if not a[_A_TABLE]:
         raise Error("RuntimeError: decomposition functions entry: no x_decomp table on this column")
-    var table = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_TABLE])[0]
-    return LentCall(EntryRef(table, q[_I_WORD]), there)
+    return LentCall(there)
 
 
 def _lent_matrix(call: LentCall, mut kit: DKit, a: _IntP, which: Int, item: Int, rows: Int, cols: Int) raises -> Int:
@@ -2280,7 +2279,7 @@ def _solve_lent(
     var fields = List[ResultArray]()
     var x_at = call.make(fields, String("x"), out_shape)
     if not finite:
-        call.fill(x_at, total, bitcast[DType.float32](UInt32(0x7FC00000)))
+        lent_fill(x_at, total, bitcast[DType.float32](UInt32(0x7FC00000)))
     else:
         var cols = total if a_scalar else nrhs
         var singular = String("")
@@ -2314,7 +2313,7 @@ def _inv_lent(
     var fields = List[ResultArray]()
     var out_at = call.make(fields, String("ainv"), shape)
     if not finite:
-        call.fill(out_at, count, bitcast[DType.float32](UInt32(0x7FC00000)))
+        lent_fill(out_at, count, bitcast[DType.float32](UInt32(0x7FC00000)))
     else:
         var singular = String("")
         for item in range(items):  # driver-loop: over the stack's matrices (each solve is parallel in its table)
@@ -2367,7 +2366,7 @@ def _lstsq_lent(
         var ai = _item_index(item, out_batch, a_batch)
         var bi = _item_index(item, out_batch, b_batch)
         if pivoted:
-            var kit = _lin_kit(call)
+            var kit = _lin_kit(a, q)
             try:
                 var a_at = a[_A_IN0] + ai * m * nn * 4
                 var b_at = a[_A_IN1] + bi * m * nrhs * 4
@@ -2394,15 +2393,17 @@ def _lstsq_lent(
                         kit.land(solved.resid, r_at + item * nrhs * 4)
                     else:
                         # SciPy: "LAPACK makes no promises about residuals for non full-column rank, set to NaN"
-                        call.fill(r_at + item * nrhs * 4, nrhs, bitcast[DType.float32](UInt32(0x7FC00000)))
+                        lent_fill(r_at + item * nrhs * 4, nrhs, bitcast[DType.float32](UInt32(0x7FC00000)))
             finally:
                 kit.close()
     call.give(fields)
     return result_mint(-1, fields^)
 
 
-def _lin_kit(call: LentCall) raises -> LinKit:
-    return LinKit(call.table, entry_ref_call(call.table, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]()))
+def _lin_kit(a: _IntP, q: _IntP) raises -> LinKit:
+    """The kit of a lent call (`_lent_call` has seen the table)."""
+    var xd = EntryRef(MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_TABLE])[0], q[_I_WORD])
+    return LinKit(xd, entry_ref_call(xd, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]()))
 
 
 def _det_lent(
@@ -2484,7 +2485,7 @@ def _cond_lent(
     var out_at = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
     var nan32 = bitcast[DType.float32](UInt32(0x7FC00000))
     for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
-        var kit = _lin_kit(call)
+        var kit = _lin_kit(a, q)
         try:
             var x = kit.lend(a[_A_IN0] + item * m * n * 4, m, n)
             var r = nan32  # numpy's inverse of a singular matrix (errors ignored), or of one no column factors: NaN

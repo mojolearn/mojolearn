@@ -191,7 +191,7 @@ def _fold(a: _IntP, q: _IntP) raises -> Int:
         if _block_count(Int(w[at + 3])) != first_count:
             raise Error("ValueError: ordered_fold: gradients differ in length")
         shards.append(Int64(lent.lend(Int(w[at]), first_count, Int(w[at + 2]))))
-    if lent.answers.there and first_count > 0:
+    if lent.made.there and first_count > 0:
         # (lane w923) a gradient or the prefix was lent on the device: folded there, and the total stays there
         var kept = List[ResultArray]()
         var there = lent.field(kept, "total", FN_F32, [first_count], False)
@@ -401,7 +401,7 @@ def _ordered_sum(a: _IntP, q: _IntP) raises -> Int:
         for j in range(tensors):  # driver-loop: over the caller's gradient tensors (one bit test each)
             var at = 1 + j * _ITEM_WORDS
             words.append(lent.lend(Int(w[at]), counts[j], Int(w[at + 2])))
-        if lent.answers.there:
+        if lent.made.there:
             return _ordered_sum_device(words, counts, dims, 1, count, lent)
         for j in range(tensors):  # driver-loop: over the owned output tensors
             var data = field_bytes(counts[j], FN_F32)

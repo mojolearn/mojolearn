@@ -24,9 +24,7 @@ from cholesky.checks.potrf import (
 )
 from cholesky.checks.trsm import cho_solve
 from cholesky.estimator import triangular_solve_on
-from core.admitted_finite_status import enqueue_finite_word
 from core.device_lent import device_answer_end, device_view
-from core.device_zero import enqueue_fill_addr
 from core.fn_entry_kit import FN_F32
 from core.identity_trace import IdentityTrace
 from x_decomp.cells import F32Ptr, I32Ptr
@@ -36,7 +34,7 @@ from x_decomp.device import (
 )
 from x_decomp.descriptor_ops import xd_f32, xd_float, xd_i32
 from x_decomp.descriptor_schema import (
-    XD_DEV_CHOL, XD_DEV_CHO_SOLVE, XD_DEV_FROM_LENT, XD_DEV_LENT_FILL, XD_DEV_LENT_FINITE, XD_DEV_LU_SOLVE_T,
+    XD_DEV_CHOL, XD_DEV_CHO_SOLVE, XD_DEV_FROM_LENT, XD_DEV_LU_SOLVE_T,
     XD_DEV_NORM, XD_DEV_PART, XD_DEV_PERMUTE, XD_DEV_PIVOT_ORDER, XD_DEV_QR_R, XD_DEV_SVDVALS,
     XD_DEV_TO_LENT, XD_DEV_TRSM, XD_PART_DIAGONAL, XD_PART_LOWER, XD_PART_SYM_LOWER, XD_PART_SYM_UPPER,
     XD_PART_TRIDIAGONAL, XD_PART_UPPER, xd_dim,
@@ -73,32 +71,6 @@ def dev_to_lent_run(src: Int, address: Int, n: Int) raises -> Int:
     device_answer_end(ctx, address, n, FN_F32)
     _ = source^
     _ = target^
-    return n
-
-
-def dev_lent_finite_run(address: Int, n: Int) raises -> Int:
-    """0 when the n float32 words at device `address` are finite, else 1: tested there, one word to the host."""
-    if n < 1:
-        return 0
-    var ctx = xd_ctx()
-    var status = ctx.enqueue_create_buffer[DType.int32](1)
-    enqueue_finite_word(ctx, F32Ptr(unsafe_from_address=address), n, status, 0)
-    var word = ctx.enqueue_create_host_buffer[DType.int32](1)
-    ctx.enqueue_copy(dst_ptr=word.unsafe_ptr(), src_buf=status)
-    ctx.synchronize()
-    var flagged = Int(word.unsafe_ptr()[0])
-    _ = word^
-    _ = status^
-    return 1 if flagged != 0 else 0
-
-
-def dev_lent_fill_run(address: Int, n: Int, value: Float32) raises -> Int:
-    """`value` in the n float32 words of the answer at device `address`. Waits. Returns n."""
-    if n < 1:
-        return 0
-    var ctx = xd_ctx()
-    enqueue_fill_addr[DType.float32](ctx, address, n, value)
-    ctx.synchronize()
     return n
 
 
@@ -391,10 +363,6 @@ def xd_lent_op(op: Int, p: List[Int], floats: Int, a: List[Int]) raises -> Int:
         return dev_from_lent_run(p[0], p[1], xd_dim(p[2]))
     if op == XD_DEV_TO_LENT:
         return dev_to_lent_run(p[0], p[1], xd_dim(p[2]))
-    if op == XD_DEV_LENT_FINITE:
-        return dev_lent_finite_run(p[0], xd_dim(p[1]))
-    if op == XD_DEV_LENT_FILL:
-        return dev_lent_fill_run(p[0], xd_dim(p[1]), Float32(xd_float(floats, 0)))
     if op == XD_DEV_PART:
         return dev_part_run(p[0], p[1], xd_dim(p[2]), p[3])
     if op == XD_DEV_CHOL:
