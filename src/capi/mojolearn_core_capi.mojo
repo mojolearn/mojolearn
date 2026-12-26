@@ -278,7 +278,7 @@ from capi.capi_abi import CAPI_TEXT_COLUMN_LENGTHS, CAPI_TEXT_COLUMN_FIXED, CAPI
 # interface version 13 (lane wire-core; docs/plans/WIRE_WAVE1_CONTRACT.md A3): the array block, admit methods, state
 # outputs, the fit's keyword arrays
 from core.member_schema_types import (
-    SchemaMethod, SchemaArray, SCHEMA_VALUE_BYTES, SCHEMA_OUT_STATE, SCHEMA_HOLDS_SELF, SCHEMA_ARRAY_INOUT,
+    SchemaMethod, SchemaArray, SCHEMA_VALUE_BYTES, SCHEMA_OUT_STATE, SCHEMA_OUT_SELF, SCHEMA_HOLDS_SELF, SCHEMA_ARRAY_INOUT,
     SCHEMA_ARRAY_SPARSE_BIT, SCHEMA_VALUE_FLOAT,
 )
 from core.member_schema_types import SchemaParam  # lane core11: a method's keyword params (positions from a base)
@@ -7690,7 +7690,14 @@ def mojolearn_estimator_method_output(estimator: Int, method: Int, index: Int, n
             return CAPI_OK
         _copy_name(m.out_names[index], name_buf, cap, "the output name")
         _put_or_skip(dtype, m.out_dtypes[index] if index < len(m.out_dtypes) else -1)
-        _put_or_skip(rank, m.out_ranks[index] if index < len(m.out_ranks) else -1)
+        # lane w933 (round r47): an output of kind "self" in a method's outputs list IS the estimator itself: rank -1,
+        # as this entry's own words say and as the one-output form above answers. It was the list's rank word, 0 (a
+        # number), so a Session's estimator node took set_weights / load_state_dict / eval of a layer for a method
+        # that answers a number and gave the next call no state. One compare per asked output
+        var rank_word = m.out_ranks[index] if index < len(m.out_ranks) else -1
+        if m.out_kind(index) == SCHEMA_OUT_SELF:
+            rank_word = -1
+        _put_or_skip(rank, rank_word)
         return CAPI_OK
     except error:
         return _refused(String(error))

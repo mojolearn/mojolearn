@@ -97,7 +97,7 @@ front's resolver and seams as a caller's call does). THE VERIFY HAS ONE PATH: th
   digest, free   mojolearn_member_digest, mojolearn_member_free; a call's RESULT through mojolearn_result_digest
                  (where the lane digests the RESULT whole) and mojolearn_result_free
   function call  mojolearn_function_call (`_function_c`: its arrays as the block, a RESULT asked; which scalars exist
-                 read from the RESULT's "@present" field, which is never hashed)
+                 read from the RESULT's "@present" field, which a function lane never hashes)
   save, load     mojolearn_model_save / mojolearn_model_load_as (a saved make, a load call, the model round trip),
                  mojolearn_state_save / mojolearn_state_load (the saved state, `_walk_roundtrip`)
   reads          mojolearn_estimator_get_param / _param_names (a lane's get_params reads), mojolearn_estimator_attribute
@@ -5638,7 +5638,8 @@ def _safe_name(name: String) -> String:
 
 
 #: The presence field mojolearn_function_call adds to a RESULT it was asked for when some visible output is absent
-#: (capi/mojolearn_core_capi.mojo `_PRESENT_FIELD`): the call's form, never an output, so never hashed; the verify
+#: (capi/mojolearn_core_capi.mojo `_PRESENT_FIELD`): the call's form, never an output, so a function lane never hashes it (a method's
+#: RESULT is hashed whole, this field with it: the same on every column); the verify
 #: reads from it which visible scalars exist, as a caller does (`_function_c`)
 comptime _PRESENT_FIELD = "@present"
 

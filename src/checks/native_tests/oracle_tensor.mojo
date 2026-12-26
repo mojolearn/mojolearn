@@ -238,7 +238,10 @@ def _run[E: Exec & Movable & Deinitable, KIND: Int](var ex: E, c: OracleCase) ra
             var seed = List[Float32](length=n, fill=0)
             for i in range(n):  # driver-loop: over the seed's words (test data preparation)
                 seed[i] = Float32(Float64(((7 * i) % 11) - 5) / 4.0)
-            var hseed = tensor(s[], seed, w.od)
+            var seed_dims = w.od.copy()
+            if len(seed_dims) == 0:  # (a 0-dim answer, einsum's number: its one seed)
+                seed_dims = [1, 1]
+            var hseed = tensor(s[], seed, seed_dims)
             var hsl: List[Int] = [outs[0], hseed]
             var loss = total(s[], s[].op(OPS_MUL, hsl, List[Int](), List[Float32]()))
             s[].backward(loss, False)

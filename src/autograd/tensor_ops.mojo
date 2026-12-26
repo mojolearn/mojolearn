@@ -194,6 +194,18 @@ def _reshape[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, dims:
     return _opk(s, OPS_RESHAPE_N, x, ints)
 
 
+def _reshape_as[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, dims: List[Int]) raises -> Int:
+    """x viewed as exactly `dims`, one axis included, as torch answers it (a free view; nothing when it already has that
+    shape). `_reshape` pads one axis to (1, n), the shape the operations' own steps work in: an ANSWER in that shape was
+    refused by the next concat ("every tensor must have the same number of dimensions"; lanes w935, w933a)."""
+    if _same(_dims(s, x), dims):
+        return x
+    var ints: List[Int] = [0]
+    for k in range(len(dims)):  # small-loop(at most 8 axes)
+        ints.append(dims[k])
+    return _opk(s, OPS_RESHAPE_N, x, ints)
+
+
 def _unsqueeze[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, axis: Int) raises -> Int:
     var ints: List[Int] = [3, axis]
     return _opk(s, OPS_RESHAPE_N, x, ints)
@@ -411,7 +423,7 @@ def tns_einsum[E: Exec & Movable & Deinitable](mut s: OpsSession[E], equation: S
     """numpy.einsum / torch.einsum: `equation` over the operands `hs` (letters a-z A-Z, one '...' per term,
     optional '->'; NumPy's implicit output without it). Diagonals, broadcasting of '...' and of size-1 axes, sums
     over labels the output leaves out. Fixed order: left to right, one batched matmul per pair (module docstring).
-    Returns the result's handle; its shape is the output term's (a scalar result is (1, 1))."""
+    Returns the result's handle; its shape is the output term's (a scalar result is 0-dim)."""
     if len(hs) < 1:
         raise Error("ValueError: einsum takes at least one operand")
     var bytes = equation.as_bytes()
@@ -534,7 +546,11 @@ def tns_einsum[E: Exec & Movable & Deinitable](mut s: OpsSession[E], equation: S
         h = _reshape(s, y, dims)
     h = _ein_sum(s, h, labs, dims, spec.out)
     h = _ein_permute(s, _reshape(s, h, dims), labs, dims, spec.out)
-    return _reshape(s, h, einsum_out_shape(spec))
+    var shape = einsum_out_shape(spec)
+    if len(shape) == 0:  # (a number: torch's 0-dim, every axis of length 1 dropped, as Session.sum's)
+        var drop: List[Int] = [2]
+        return _opk(s, OPS_RESHAPE_N, h, drop)
+    return _reshape_as(s, h, shape)
 
 
 def _ein_load[E: Exec & Movable & Deinitable](
@@ -604,7 +620,7 @@ def tns_slice[E: Exec & Movable & Deinitable](
     var y = s.op(OPS_INDEX, hs, ax, _no_fs())
     var od = d.copy()
     od[a] = m
-    return _reshape(s, y, od)
+    return _reshape_as(s, y, od)
 
 
 def tns_index_select[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, axis: Int, ids: Int) raises -> Int:
@@ -619,7 +635,7 @@ def tns_index_select[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: In
     var y = s.op(OPS_TAKE, hs, ints, _no_fs())
     var od = d.copy()
     od[a] = _count(_dims(s, ids))
-    return _reshape(s, y, od)
+    return _reshape_as(s, y, od)
 
 
 def tns_roll[E: Exec & Movable & Deinitable](
@@ -635,7 +651,7 @@ def tns_roll[E: Exec & Movable & Deinitable](
         var f = _reshape(s, x, flat)
         var one: List[Int] = [shifts[0]]
         var ax: List[Int] = [1]
-        return _reshape(s, tns_roll(s, f, one, ax), d)
+        return _reshape_as(s, tns_roll(s, f, one, ax), d)
     if len(shifts) != len(axes):
         raise Error("ValueError: roll: shifts and dims must have the same length")
     var h = x
@@ -685,7 +701,7 @@ def tns_tile[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, reps:
         big.append(full_d[k])
         dims_out.append(counts[k] * full_d[k])
     var h = _opk(s, OPS_EXPAND, _reshape(s, x, inter), big)
-    return _reshape(s, h, dims_out)
+    return _reshape_as(s, h, dims_out)
 
 
 def tns_repeat_interleave[E: Exec & Movable & Deinitable](
@@ -711,7 +727,7 @@ def tns_repeat_interleave[E: Exec & Movable & Deinitable](
         else:
             out.append(d[k])
     var h = _opk(s, OPS_EXPAND, _reshape(s, x, inter), big)
-    return _reshape(s, h, out)
+    return _reshape_as(s, h, out)
 
 
 def tns_tri[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, diagonal: Int, upper: Bool) raises -> Int:

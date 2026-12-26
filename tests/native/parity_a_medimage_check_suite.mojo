@@ -37,7 +37,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (
     has, expect_words, one_key, one_value, made, call, call_refusal, pseudo, same_f64, NdArg, nd_f32, admit_flags,
-    ints2, ints4, configure_objects,
+    ints2, ints4, configure_objects, linked_cpu,
 )
 from native.parity_a_files import (
     scratch_dir, drop_dir, write_bytes, set_le, set_f32_le, put_le, gzip_stored, text_bytes,
@@ -386,16 +386,13 @@ def _read_pairs(d: String) raises:
                     var want = 1.0 if ((a * 3 + b) * 4 + z) % 2 == c else 0.0
                     require(y[((z * 2 + c) * 2 + a) * 3 + b] == want, "the masks are not the labels' slices one-hot")
     # lane w923a: the files are read and the masks laid out on the CPU: a GPU library says so in one warning, the CPU
-    # library in none. The library's own `vendor` answers the JSON text "cpu" or a GPU's word (its second and third byte)
-    var word = call(String("vendor"), List[String](), List[SchemaValue](), List[String](), List[FunctionArray]()).get(
-        String("value"))
-    var on_cpu = len(word) == 5 and word[1] == 99.0 and word[2] == 112.0
+    # library in none
     var said = 0
     for k in range(len(both.notices)):  # small-loop(the call's warnings: one at most)
         if both.notices[k].find("mojolearn adapters.medimage.read_pairs: ") >= 0 and both.notices[k].find(
                 "ran on the CPU for this GPU request") >= 0:
             said += 1
-    require(said == (0 if on_cpu else 1), "read_pairs gave " + String(said) + " warnings of where it ran")
+    require(said == (0 if linked_cpu() else 1), "read_pairs gave " + String(said) + " warnings of where it ran")
     var one_i: List[String] = [d + "/i1.nii.gz"]
     var one_m: List[String] = [d + "/m1.nii.gz"]
     var one = _pairs(one_i, one_m)

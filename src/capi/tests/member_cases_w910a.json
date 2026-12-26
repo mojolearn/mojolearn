@@ -16,11 +16,11 @@
      {"function": "linalg.toeplitz", "as": "$two", "arrays": [{"key": "c", "dtype": "F32", "shape": [3], "data": [4.1, 0.7, -0.3]}]},
      {"function": "linalg.solve_toeplitz", "as": "$three", "arrays": [{"key": "c", "dtype": "F32", "shape": [3], "data": [4.1, 0.7, -0.3]}, {"key": "b", "dtype": "F32", "shape": [3, 2], "data": [0.1, -0.7, 1.3, 2.9, -3.1, 0.4]}]},
      {"method": "function_value", "values": [{"key": "h", "from": "$e.outputs", "kind": "int"}],
-      "expect": [{"of": "array", "same_as": "$one.result"}, {"of": "array", "dtype": "F32", "shape": [3, 3]}]},
+      "expect": [{"of": "array", "same_as": "$one.expm"}, {"of": "array", "dtype": "F32", "shape": [3, 3]}]},
      {"method": "function_value", "values": [{"key": "h", "from": "$t.outputs", "kind": "int"}],
-      "expect": [{"of": "array", "same_as": "$two.result"}, {"of": "array", "dtype": "F32", "shape": [3, 3]}]},
+      "expect": [{"of": "array", "same_as": "$two.A"}, {"of": "array", "dtype": "F32", "shape": [3, 3]}]},
      {"method": "function_value", "values": [{"key": "h", "from": "$z.outputs", "kind": "int"}],
-      "expect": [{"of": "array", "same_as": "$three.result"}, {"of": "array", "dtype": "F64", "shape": [3, 2]}]}
+      "expect": [{"of": "array", "same_as": "$three.x"}, {"of": "array", "dtype": "F64", "shape": [3, 2]}]}
    ]},
   {"name": "w910a_structure_tests_read_the_tensor",
    "fixture": "linalg.bandwidth of ((1, 0), (2, 1)): one below the diagonal, none above. The tensor was read where it is: nothing was downloaded for the call, and a GPU library ran it on the GPU.",

@@ -773,11 +773,23 @@ def union_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: 
     var d = max(call.x.cols, 0)
     var total = 0
     var dtypes = List[Int]()
+    var by_name = False
+    for e in range(u.count()):  # small-loop(the entries)
+        by_name = by_name or u.sels[e] == UNION_SEL_NAMES
     for e in range(u.count()):  # small-loop(the entries)
         var code = u.codes[e]
         if code == UNION_DROP:
             continue
-        var k = len(union_columns(u, e, d))
+        # (lanes w935, w933a: a fit finds the columns given by name among its own feature names, so before it their
+        # indices are not known: an entry's width is asked of their count, and the remainder's of the fit. Read here,
+        # fit_transform of such a ColumnTransformer was refused "Specifying the columns using strings ...")
+        if by_name and u.sels[e] == UNION_SEL_REMAINDER:
+            raise Error("NotFittedError: this ColumnTransformer member's output width is known after its fit")
+        var k: Int
+        if u.sels[e] == UNION_SEL_NAMES:
+            k = max(len(u.payloads[e]) - 2, 0)
+        else:
+            k = len(union_columns(u, e, d))
         if k == 0 and u.sels[e] != UNION_SEL_ALL:
             continue  # lane w35-core: AN EMPTY SELECTION gives no column (its estimator is left unfitted by the fit)
         if code == UNION_PASSTHROUGH:

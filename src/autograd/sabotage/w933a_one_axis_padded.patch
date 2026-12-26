@@ -1,0 +1,13 @@
+diff --git a/autograd/tensor_ops.mojo b/autograd/tensor_ops.mojo
+--- a/autograd/tensor_ops.mojo
++++ b/autograd/tensor_ops.mojo
+@@ -635,6 +635,7 @@
+     var y = s.op(OPS_TAKE, hs, ints, _no_fs())
+     var od = d.copy()
+     od[a] = _count(_dims(s, ids))
+-    return _reshape_as(s, y, od)
++    # SABOTAGE w933a-one-axis-padded (lane w933a): the answer of a one-axis tensor is (1, n)
++    return _reshape(s, y, od)
+
+
+ def tns_roll[E: Exec & Movable & Deinitable](

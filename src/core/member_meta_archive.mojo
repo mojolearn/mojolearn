@@ -1204,7 +1204,10 @@ def _handover_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, wh
             # lane w6-core (FOLLOWUPS 2026-12-12 07:10): only the class's documented settings refusal falls back to the
             # walk (`archive_save_settings_refused`, exact words class by class); every other save error is raised.
             # Was: a bare `except`, so a lost member or a bad block was hidden behind the walk.
-            if not archive_save_settings_refused(String(error), record):
+            # (lane w934: a fingerprint metric's or kernel's refusal too: the walk by index holds no fingerprint rows, so its
+            # bytes were written and refused by every load, in the member's internal words)
+            var words = String(error)
+            if not archive_save_settings_refused(words, record) or words.find(" fitted on a fingerprint ") >= 0:
                 raise error^
     return _archive_bytes(plan, record, state, whole, whole, places)
 

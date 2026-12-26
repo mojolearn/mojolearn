@@ -1,0 +1,11 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -1208,5 +1208,6 @@
+             # bytes were written and refused by every load, in the member's internal words)
+             var words = String(error)
+-            if not archive_save_settings_refused(words, record) or words.find(" fitted on a fingerprint ") >= 0:
++            # SABOTAGE w934-fingerprint-walk-written: the walk's bytes in place of the refusal (host code of both columns)
++            if not archive_save_settings_refused(words, record):
+                 raise error^
+     return _archive_bytes(plan, record, state, whole, whole, places)

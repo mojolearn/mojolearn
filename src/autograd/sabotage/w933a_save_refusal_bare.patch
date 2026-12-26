@@ -1,0 +1,11 @@
+diff --git a/autograd/program_save.mojo b/autograd/program_save.mojo
+--- a/autograd/program_save.mojo
++++ b/autograd/program_save.mojo
+@@ -170,5 +170,7 @@
+         # refusal read as if a run on the caller's own arrays had failed. An older report describes other bytes
+         if exists(sidecar):
+             remove(sidecar)
++        # SABOTAGE w933a-save-refusal-bare (lane w933a): the program's own refusal of the made-up inputs is raised
++        raise Error(String(error))
+         raise Error("ValueError: Program.save wrote " + String(basename[len(basename) - 1]) + " but not its "
+                     + "verification report: the report runs the program on made-up inputs (seeded numbers, integers "

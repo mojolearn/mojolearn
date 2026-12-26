@@ -165,6 +165,7 @@ def gen_einsum():
                              ("outer-to-3d", "ij,k->ijk", [(2, 3), (4,)]),
                              ("diag-extract", "bii->bi", [(2, 3, 3)])]:
         sp = Spec(name, "TNS_EINSUM")
+        sp.rank1 = True  # (lane w933a: torch's own shape, one axis or none for a number)
         for k, sh in enumerate(shapes):
             a = g.standard_normal(sh)
             if len(sh) == 1:

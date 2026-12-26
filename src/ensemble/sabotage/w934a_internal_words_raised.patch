@@ -1,0 +1,13 @@
+diff --git a/core/state_copy_words.mojo b/core/state_copy_words.mojo
+--- a/core/state_copy_words.mojo
++++ b/core/state_copy_words.mojo
+@@ -13,7 +13,8 @@
+     """`reason`, a refused copy of a fitted state, as the user can read it: a refusal in the user's own words stands; an
+     internal one loses its prefix, and that of a fingerprint kernel, whose rows no copy holds, says so."""
+     var cut = reason.find(_INTERNAL)
+-    if cut < 0:
++    # SABOTAGE w934a-internal-words-raised: the member's own words reach the user (host code of both columns)
++    if cut >= -1:
+         return reason.copy()
+     if reason.find("fingerprint") >= 0:
+         return String("its fit reads the fingerprint rows it was given, which a copy does not hold")

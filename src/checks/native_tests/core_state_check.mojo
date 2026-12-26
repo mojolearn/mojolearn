@@ -92,7 +92,7 @@ from core.member_labels_types import MemberLabels
 from core.member_param_tree import SCHEMA_VALUE_TREE, TREE_LIST, tree_check
 from core.archive_member_common import ARCHIVE_DEVICE_DEFAULT
 from std.memory import bitcast
-from core.member_abi import MEMBER_BLOCK_FAMILY, MEMBER_I32
+from core.member_abi import MEMBER_BLOCK_FAMILY, MEMBER_I32, MEMBER_U8
 from core.archive_member_common import (
     ArchiveBlock, archive_block_f32, archive_i64_vector, archive_members_of, archive_value_int, archive_zip_bytes,
 )
@@ -1998,6 +1998,129 @@ def test_a_clone_keeps_a_frozen_fit() raises:
         _drop(bag)
         _drop(frozen)
         _drop(line)
+
+
+def test_a_loaded_prefit_selector_keeps_its_fit() raises:
+    """SelectFromModel(the line 3 a + b, fitted, prefit=True) through a blob, then set_params(threshold=0.5): the
+    importances 3 and 1 both reach 0.5, so the rows (5, 7) and (8, 9) stand whole. The shape beside the selection is the
+    line's: 2 features, 1 output, no class (the member case w931a_loaded_prefit_selector_reads_its_threshold refits it)."""
+    var line = 0
+    var selector = 0
+    var back = 0
+    var x: List[Float32] = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0]
+    var y: List[Float32] = [0.0, 3.0, 1.0, 4.0]
+    var rows: List[Float32] = [5.0, 7.0, 8.0, 9.0]
+    var kept: List[Float32] = [0.0, 0.0, 0.0, 0.0]
+    try:
+        line = member_state_new_named(schema_find(String("LinearRegression")), List[String](), List[SchemaValue]())
+        var entry = member_state_find(line)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 4, 2, MEMBER_F32)
+        fit.y = MemberMatrix(Int(y.unsafe_ptr()), 4, 1, MEMBER_F32)
+        member_state_fit(entry, fit, 0, 4, 2, List[String](), List[SchemaValue]())
+        _ = len(x)
+        _ = len(y)
+        var keys: List[String] = ["estimator", "prefit"]
+        var given = List[SchemaValue]()
+        given.append(_estimator_of(line))
+        given.append(archive_value_bool(True))
+        selector = member_state_new_named(schema_find(String("SelectFromModel")), keys, given)
+        var made = member_state_find(selector)
+        var shape = made[].record.fitted_shape.copy()
+        require(len(shape) == 3 and shape[0] == 2 and shape[1] == 1 and shape[2] == 0,
+                "the selector's shape is not its estimator's")
+        back = _restore_owned(meta_state_bytes(made[].plan, made[].record, made[].state, _ABI, True))
+        var loaded = member_state_find(back)
+        var name: List[String] = ["threshold"]
+        var half = List[SchemaValue]()
+        half.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, Int64(0), String("")))
+        member_host_set_params(loaded[].plan, loaded[].state, loaded[].record, name, half)
+        require(loaded[].record.fitted, "set_params of a loaded prefit selector lost its fit")
+        var call = member_call_of(loaded[].plan, loaded[].state)
+        call.x = MemberMatrix(Int(rows.unsafe_ptr()), 2, 2, MEMBER_F32)
+        call.dst = MemberMatrix(Int(kept.unsafe_ptr()), 2, 2, MEMBER_F32)
+        _ = member_call(loaded[].plan.member, MEMBER_OP_TRANSFORM, call)
+        for i in range(4):  # small-loop(two rows of two columns)
+            require(kept[i] == rows[i], "the threshold 0.5 does not keep both columns")
+    finally:
+        _drop(back)
+        _drop(selector)
+        _drop(line)
+
+
+def test_a_frozen_classifier_takes_its_class_count() raises:
+    """FrozenEstimator(LinearSVC fitted on the codes 0, 0, 1, 1): one feature, two classes. The import of the copy needs the
+    class count, which no plan of a state made by name holds (the verify test identity.w934a.frozen-linear-svc asks it)."""
+    var svc = 0
+    var frozen = 0
+    var x: List[Float32] = [-2.0, -1.0, 1.0, 2.0]
+    var y: List[Int32] = [0, 0, 1, 1]
+    try:
+        svc = member_state_new_named(schema_find(String("LinearSVC")), List[String](), List[SchemaValue]())
+        var entry = member_state_find(svc)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 4, 1, MEMBER_F32)
+        fit.y = MemberMatrix(Int(y.unsafe_ptr()), 4, 1, MEMBER_I32)
+        fit.classes = 2
+        member_state_fit(entry, fit, 0, 4, 1, List[String](), List[SchemaValue]())
+        _ = len(x)
+        _ = len(y)
+        var keys: List[String] = ["estimator"]
+        var given = List[SchemaValue]()
+        given.append(_estimator_of(svc))
+        frozen = member_state_new_named(schema_find(String("FrozenEstimator")), keys, given)
+        var made = member_state_find(frozen)
+        require(made[].record.fitted, "the FrozenEstimator of a fitted LinearSVC is not fitted")
+        var shape = made[].record.fitted_shape.copy()
+        require(len(shape) == 3 and shape[0] == 1 and shape[2] == 2, "its shape is not one feature and two classes")
+    finally:
+        _drop(frozen)
+        _drop(svc)
+
+
+def test_a_fit_that_cannot_be_copied_is_refused_in_the_users_words() raises:
+    """An SVC fitted with kernel='tanimoto' reads its fingerprint rows, which no copy of its state holds: a FrozenEstimator
+    over it is refused, and a set_params of it waits for the next fit; both name the SVC and say what to do, and neither
+    says a word of the internal member interface. The rows are those of session_fitted_object_check."""
+    var svc = 0
+    var x: List[UInt8] = [11, 64, 0, 0, 11, 64, 7, 33, 255, 1, 12, 66]
+    var y: List[Int32] = [0, 1, 0, 1, 0, 1]
+    try:
+        var kernel: List[String] = ["kernel"]
+        var tanimoto = List[SchemaValue]()
+        tanimoto.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, Int64(0), String("tanimoto")))
+        svc = member_state_new_named(schema_find(String("SVC")), kernel, tanimoto)
+        var entry = member_state_find(svc)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 6, 2, MEMBER_U8)
+        fit.y = MemberMatrix(Int(y.unsafe_ptr()), 6, 1, MEMBER_I32)
+        fit.classes = 2
+        member_state_fit(entry, fit, 0, 6, 2, List[String](), List[SchemaValue]())
+        _ = len(x)
+        _ = len(y)
+        var keys: List[String] = ["estimator"]
+        var given = List[SchemaValue]()
+        given.append(_estimator_of(svc))
+        var said = String("")
+        try:
+            _drop(member_state_new_named(schema_find(String("FrozenEstimator")), keys, given))
+        except error:
+            said = String(error)
+        require(said.find("FrozenEstimator copies the fitted SVC it is given") >= 0
+                and said.find("use the fitted SVC itself") >= 0, "the refusal does not name the SVC: '" + said + "'")
+        require(said.find("fingerprint rows") >= 0 and said.find("member ABI") < 0,
+                "the refusal is not in the user's words: '" + said + "'")
+        var name: List[String] = ["C"]
+        var two = List[SchemaValue]()
+        two.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, Int64(0), String("")))
+        member_host_set_params(entry[].plan, entry[].state, entry[].record, name, two)
+        var waits = entry[].record.pending_text.copy()
+        require(entry[].record.pending != 0 and waits.find("set_params of a fitted SVC") >= 0
+                and waits.find("take effect at the next fit") >= 0, "the new C does not wait: '" + waits + "'")
+        require(waits.find("fingerprint rows") >= 0 and waits.find("member ABI") < 0,
+                "what it waits for is not in the user's words: '" + waits + "'")
+    finally:
+        _drop(svc)
 
 
 def test_a_waiting_state_keeps_one_stream() raises:

@@ -28,6 +28,8 @@ from std.testing import TestSuite
 from std.math import nan
 from core.member_abi import MEMBER_F32, MEMBER_F64
 from core.result_store import ResultArray, RESULT_DTYPE_TEXT
+from core.result_array import result_ran_on_cpu  # lane w933: the where-it-ran word (test_where_it_ran_is_not_hashed)
+from core.member_digest import result_digest_hex
 from core.verify_types import VerifyLane, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION
 from core.verify_types import (
     VERIFY_EXPECT_VALUES, VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE,
@@ -666,6 +668,30 @@ def test_tamper_keeps_codes_valid() raises:
         var d = probe_letter(ord("9"), units - 1)
         require(c > ord("a") and c <= ord("z") and d >= ord("0") and d < ord("9"),
                 "units " + String(units) + " made " + String(c) + " of 'a' and " + String(d) + " of '9'")
+
+
+def _one_word_fields(word: Int) -> List[ResultArray]:
+    """A RESULT of one int32 answer `word` (0 .. 255), named "answer"."""
+    var data: List[UInt8] = [UInt8(word), UInt8(0), UInt8(0), UInt8(0)]
+    var fields = List[ResultArray]()
+    fields.append(ResultArray(String("answer"), MEMBER_I32, 1, 1, 0, data^))
+    return fields^
+
+
+def test_where_it_ran_is_not_hashed() raises:
+    """Lane w936's finding, fixed by lane w933 (round r47): the where-it-ran word (core/result_array.mojo
+    RESULT_RAN_ON_CPU), which only a GPU library writes, is no part of a RESULT's digest: the same answer with and
+    without it gives one digest, and another answer gives another. An equality, no recorded digest."""
+    var plain = _one_word_fields(7)
+    var marked = _one_word_fields(7)
+    result_ran_on_cpu(marked, String("x"))
+    var other = _one_word_fields(8)
+    require(len(marked) == 2, "the where-it-ran word is one more field: " + String(len(marked)))
+    var a = result_digest_hex(String("f"), plain)
+    var b = result_digest_hex(String("f"), marked)
+    var c = result_digest_hex(String("f"), other)
+    require(a == b, "the where-it-ran word moved the digest: " + a + " and " + b)
+    require(a != c, "another answer gave the same digest: " + a)
 
 
 def main() raises:

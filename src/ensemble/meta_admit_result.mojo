@@ -90,6 +90,7 @@ from core.member_abi import (
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_F64, MEMBER_I64,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_I32,
     MEMBER_BOOL,  # lane w550-a2a: RFECV's split<i>_support
+    MEMBER_CAN_CLASSIFIER,  # audit w934a: the class count of a fitted copy
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_host_door import member_host_new_named
@@ -137,6 +138,7 @@ from core.member_schema_types import SCHEMA_HANDLE_PASSTHROUGH  # lane w25-pipel
 from core.seam_verify import seam_meta_iterimp_steps
 from core.meta_iterimp_words import MetaIterImpSteps  # audit verify-parts: the type moved to core words
 from xtrees.trees_boost_run import _sub_seed
+from core.state_copy_words import state_copy_refusal  # audit w934a: a refused copy in the user's words
 from core.meta_fitted_copy import meta_fitted_copy  # lane untangle2-meta: the walk's one body, moved unchanged
 from ensemble.forest_member_flags import FM_BLOCK_TREE_IMPORTANCES  # a batched Bagging's per-tree importances
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS  # each tree's slice of the forest's node counts
@@ -202,7 +204,20 @@ def meta_fitted_clone_shaped(index: Int, keys: List[String], values: List[Schema
     var made = member_host_new_named(index, keys, values)
     var handle = 0
     try:
-        meta_fitted_copy(src, src_state, made.plan, made.state)
+        # audit w934a: a caller that hands an estimator's own state (a conformal class's or an explainer's fitted one, a
+        # search base's) hands its plan, which keeps no class count: the copy of a fitted LinearSVC was refused as lacking
+        # it. The labels say it, else the fitted shape of a fit on class codes. One plan copied, once per handle read
+        var source = src.copy()
+        if source.classes == 0 and len(labels) == 1:
+            source.classes = labels[0].count()
+        elif (source.classes == 0 and len(labels) == 0 and len(fitted_shape) == 3
+              and (made.record.mask & MEMBER_CAN_CLASSIFIER) != 0):
+            source.classes = fitted_shape[2]
+        try:
+            meta_fitted_copy(source, src_state, made.plan, made.state)
+        except refused:
+            raise Error(state_copy_refusal(String("a class that keeps its own fitted estimator"),
+                                           schema_estimator_ref(index)[].name, String(refused)))
         if len(labels) > 1:
             # lane owed-core: a MULTI-OUTPUT fit's classes, one table per output (a prefit copy of a k-NN / tree /
             # forest classifier fitted on a 2-D y, core/member_host_params.mojo, hands its record's whole list): all

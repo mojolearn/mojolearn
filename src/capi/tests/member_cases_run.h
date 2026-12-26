@@ -719,6 +719,33 @@ static int mc_values_h(mc_case *c, int64_t list, cr_values *v, const int64_t *co
                 v->integers[j] = f.count;
                 v->numbers[j] = 0.0;
                 if (code == MOJOLEARN_VALUE_TENSORS) {
+                    /* lane w933 (round r47): a key given again as tensors of an earlier answer JOINS the list the key
+                       already holds, in the order written: the call is sent ONE TENSORS value, as every adapter sends
+                       a list of tensors and as the verify joins its own repeated key (core/verify_run.mojo
+                       `_append_product`). Sent as two values the core refused "got multiple values for keyword
+                       argument 'inputs'" (Python's words for a keyword given twice). */
+                    int64_t first = -1;
+                    for (int64_t k = 0; k < j && first < 0; k++)
+                        if ((v->kinds[k] & 63) == MOJOLEARN_VALUE_TENSORS && h[k] != NULL && v->keys[k] != NULL
+                                && v->keys[j] != NULL && !strcmp(v->keys[k], v->keys[j]))
+                            first = k;
+                    if (first >= 0) {
+                        int64_t held = v->integers[first];
+                        int64_t *both = (int64_t *)mc_kept(&c->keep, cr_alloc((size_t)(held + f.count > 0 ? held + f.count : 1),
+                                                                             sizeof(int64_t)));
+                        for (int64_t i = 0; i < held; i++) both[i] = h[first][i];
+                        for (int64_t i = 0; i < f.count; i++) both[held + i] = ids[i];
+                        h[first] = both;
+                        v->integers[first] = held + f.count;
+                        v->keys[j] = NULL;
+                        v->kinds[j] = 0;
+                        v->integers[j] = 0;
+                        v->texts[j] = NULL;
+                        mc_field_free(&f);
+                        j--;      /* (this entry is no value of its own: the loop's j++ puts the next one here) */
+                        v->n--;
+                        continue;
+                    }
                     h[j] = ids;
                     *handles = h;
                 } else {

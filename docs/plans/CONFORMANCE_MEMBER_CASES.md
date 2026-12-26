@@ -202,7 +202,10 @@ key appears in a record only when the case uses it (a version-1 case's record is
 | `from` | `{"key", "from": "$k.field", "kind": "int" \| "float" \| "integers" \| "tensors"}` | a value read from an earlier output (a session's tensor id; a count): int / float its first element; integers its elements (int64); tensors MOJOLEARN_VALUE_TENSORS (`integers[i]` n, `handles[i]` the ids) |
 
 A call value's key may be a method `param` OR one of its `inputs` names (`classes`, `exog`, `lengths`: the method
-keywords of ABI 11).
+keywords of ABI 11). A key is given once, but for `tensors` read `from` earlier answers: given again it joins the list the
+key already holds, in the order written, and the call is sent ONE list (`{"key": "inputs", "from": "$a.result", "kind":
+"tensors"}` twice is a list of two). A function's outputs are named as its schema names them (`linalg.inv`'s is `ainv`),
+their parts after a dot; the generator refuses any other name.
 
 ### 8.2 Arrays
 

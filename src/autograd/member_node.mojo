@@ -665,10 +665,25 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         var k = 0
         while k < count:  # small-loop(the method's outputs)
             var rank = 0
-            out_names.append(verify_c_method_output(target.class_name, target.member, k, count, rank))
+            var out_name = verify_c_method_output(target.class_name, target.member, k, count, rank)
+            if rank == -1:
+                # lane w933 (round r47): an output that is the estimator itself, listed among a method's outputs (a
+                # layer's set_weights, load_state_dict, eval, train: "outputs": [{"kind": "self"}]): the method changes
+                # its estimator and the node answers the state to use from there on, as for the one-output form above
+                # (words[3] SCHEMA_OUTPUT_SELF). It was taken for a number, the node answered no state, and the next
+                # call's "@state" was refused as no state of the graph. Once per node, at its build
+                target.changes = True
+                k += 1
+                continue
+            if words[0] == MEMBER_OP_NAMES:
+                # (lanes w935, w933a: get_feature_names_out's texts are its RESULT's field "names", core/member_names.mojo,
+                # where the C entry names a method's one output after the method: no field was found, and the node was
+                # refused "answered no array of numbers in this call")
+                out_name = String("names")
+            out_names.append(out_name^)
             if (words[7] >> k) & 1 != 0:
                 target.made.append(k)
-                target.made_names.append(out_names[k].copy())
+                target.made_names.append(out_names[len(out_names) - 1].copy())
             var number = rank == 0 or words[3] == SCHEMA_OUTPUT_SCALAR
             out_kinds.append(_KIND_SCALAR if number else _KIND_ARRAY)
             if number:
@@ -1085,7 +1100,8 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
             g.w_dtype = _STRIDED
         elif ((key == "classes" and (target.inputs & SCHEMA_INPUT_CLASSES) != 0)
                 or (key == "exog" and (target.inputs & SCHEMA_INPUT_EXOG) != 0)
-                or (key == "lengths" and (target.inputs & SCHEMA_INPUT_LENGTHS) != 0)):
+                or (key == "lengths" and (target.inputs & SCHEMA_INPUT_LENGTHS) != 0)
+                or (key == "Y" and target.member == "__call__")):  # (a kernel object's Y, a parameter of kind array)
             more_values.append(_named_array(name, key, address, dtype, extents, rank))
             more_keys.append(key.copy())
         else:

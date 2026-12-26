@@ -14,7 +14,7 @@
      {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler.transform"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
       "refusal": {"contains": "\"@state\" names a tensor that is not the state an estimator node of the current graph answered"}},
      {"method": "function", "as": "$pca", "values": [{"key": "function", "kind": "str", "text": "PCA"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"n_components\": 1}}"}]},
-     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler.transform"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$pca.outputs", "kind": "tensors"}],
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler.transform"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "from": "$pca.outputs", "kind": "tensors"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
       "refusal": {"contains": "\"@state\" is the state 'PCA' answered, of another class"}},
      {"method": "function", "values": [{"key": "function", "kind": "str", "text": "PCA.predict"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$pca.outputs", "kind": "tensors"}],
       "refusal": {"contains": "predict"}}

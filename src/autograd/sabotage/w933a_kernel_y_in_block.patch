@@ -1,0 +1,13 @@
+diff --git a/autograd/member_node.mojo b/autograd/member_node.mojo
+--- a/autograd/member_node.mojo
++++ b/autograd/member_node.mojo
+@@ -1101,7 +1101,8 @@
+         elif ((key == "classes" and (target.inputs & SCHEMA_INPUT_CLASSES) != 0)
+                 or (key == "exog" and (target.inputs & SCHEMA_INPUT_EXOG) != 0)
+                 or (key == "lengths" and (target.inputs & SCHEMA_INPUT_LENGTHS) != 0)
+-                or (key == "Y" and target.member == "__call__")):  # (a kernel object's Y, a parameter of kind array)
++                # SABOTAGE w933a-kernel-y-in-block (lane w933a): a kernel object's Y goes in the array block
++                ):
+             more_values.append(_named_array(name, key, address, dtype, extents, rank))
+             more_keys.append(key.copy())
+         else:

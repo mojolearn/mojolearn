@@ -1,0 +1,13 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -12770,7 +12770,8 @@
+         if slot[].fitted:
+             _outputs_rfe_fitted(call, slot)
+         else:
+-            if slot[].adopts == META_ADOPTS_SELECT and slot[].prefit_refusal.byte_length() > 0:
++            # SABOTAGE w933a-prefit-sized-first (lane w933a): the width is asked before the given estimator's refusal
++            if False and slot[].prefit_refusal.byte_length() > 0:
+                 # lanes w935, w933a: scikit-learn's mask raises these words at transform and at fit alike; the width a
+                 # caller asks first is refused in them too, not in the sizing's own ("known after its fit"), which no fit
+                 # of such a selector can answer

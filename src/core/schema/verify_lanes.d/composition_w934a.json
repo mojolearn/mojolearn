@@ -1,0 +1,10 @@
+{"source": "lane w934a (2026-12-26), the audit of lane w934: a FrozenEstimator over a classifier whose state takes its class count from the fit's labels. The expected values are worked by hand; none is this library's output. Fault arm: tools/identity_lanes/coverage_sabotage.tsv, block lane w934a.",
+ "lanes": [
+  {"lane": "identity.w934a.frozen-linear-svc", "old_case": "none: lane w934a", "profile": "identity",
+   "note": "FrozenEstimator(LinearSVC(C=1, loss='squared_hinge') fitted on x = -2, -1, 1, 2 with the classes 0, 0, 1, 1), then decision_function at -1 and 2. By hand, as identity.judged.linear-svc: the problem is symmetric, so the intercept is 0; for 0.5 < w < 1 only the rows |x| = 1 have a margin below 1, so w minimizes 0.5 w^2 + 2 (1 - w)^2: w = 4 / 5. decision_function = 0.8 x = -0.8, 1.6; tolerance 1e-3 (the stop at tol 1e-4). roundtrip: the model file carries the frozen classifier. Fault arm w934a-frozen-classes-dropped (its copy is made without the class count): the construction is refused, REFUSED on both columns.",
+   "expect": {"values": [-0.8, 1.6], "atol": 1e-3},
+   "estimator": "FrozenEstimator",
+   "make": [{"estimator": "LinearSVC", "construct": {"C": 1.0, "loss": "squared_hinge"}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-2.0, -1.0, 1.0, 2.0]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]}],
+   "refs": {"estimator": 0}, "fit": false, "roundtrip": true,
+   "calls": [{"method": "decision_function", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [-1.0, 2.0]}]}]}
+ ]}

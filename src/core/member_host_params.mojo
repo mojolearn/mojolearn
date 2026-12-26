@@ -126,6 +126,7 @@ from core.member_host_door import member_host_grid
 # lane core-asks (AC-3): an in-process state as an ESTIMATOR value
 from core.member_host_door import member_host_nested
 from core.member_schema import schema_find
+from core.state_copy_words import state_copy_reason  # audit w934a: a refused carry in the user's words
 from core.seed_stream import seed_value_given
 from core.member_param_tree import (
     SCHEMA_VALUE_TREE, member_param_json_texts, tree_grid_entries, tree_grid_value, tree_grid_listed, tree_nested_of,
@@ -170,12 +171,39 @@ def member_host_adopts(e: SchemaEstimator, keys: List[String], values: List[Sche
     return False
 
 
+def _adopted_shape(src: MemberStatePtr) -> List[Int]:
+    """[features, outputs, classes] of the fitted estimator at `src`, for the record of a state that is fitted with it: the
+    shape its record keeps, else the one its member's blocks say (lane w934: a linear model, a scaler, a forest .. keep
+    none, core/member_host_surface.mojo `member_host_shape_from_fit`, so a SelectFromModel(prefit=True) over one had no
+    shape; its set_params, and that of a loaded one, then read it as not fitted and dropped its selection). Empty when
+    neither says it. One length test, or one or two block views, once per adoption; never raises."""
+    if len(src[].record.fitted_shape) == 3:
+        return src[].record.fitted_shape.copy()
+    try:
+        var said = member_host_shape(src[].plan, src[].state, src[].record.mask, src[].record.kind,
+                                     src[].record.fitted_shape)
+        var three: List[Int] = [said[0], said[1], said[2]]
+        return three^
+    except:
+        return List[Int]()
+
+
+def _adopted_classes(src: MemberStatePtr, shape: List[Int]) -> Int:
+    """The classes the fitted estimator at `src` knows (0: a regressor, a transformer): its labels, else, for a fit on class
+    codes, what its fitted shape says (`_adopted_shape`). Its plan does not say it: a state made by name keeps none there."""
+    if len(src[].record.labels) > 0:
+        return src[].record.labels[0].count()
+    if len(shape) == 3 and shape[2] > 0:
+        return shape[2]
+    return src[].plan.classes
+
+
 def member_host_adopt_fitted(plan: MemberPlan, state: Int, mut record: MemberSchemaRecord, keys: List[String],
                       values: List[SchemaValue], frozen: Bool) raises -> Bool:
     """THE ADOPTION of the fitted estimators given to a META state (lane w550-a7; audit w550-a7a made it ONE body for the
     construction by name, core/member_state_ops.mojo, and set_params, `_set_plain`): the `estimator` (a Stacking's
     `estimators`, 'drop' left out) named among `keys` / `values` is handed to the META member by its handle (IMPORT
-    core/meta_words.mojo META_BLOCK_ADOPT, one handle each), which copies each fitted state once as its own
+    core/meta_words.mojo META_BLOCK_ADOPT, one handle and one class count each), which copies each fitted state once as its own
     (ensemble/ensemble_member.mojo `_import`; the caller's handles stay the caller's). `frozen` (scikit-learn's
     frozen/_frozen.py: the FrozenEstimator IS its estimator, fitted when it is, and `fit` changes nothing): `record` takes
     the estimator's role (scikit-learn's tags are the estimator's), and when it is fitted the member's scalars
@@ -204,15 +232,22 @@ def member_host_adopt_fitted(plan: MemberPlan, state: Int, mut record: MemberSch
     var fitted = True
     for k in range(len(words)):  # small-loop(the adopted estimators)
         fitted = fitted and member_state_find_held(Int(words[k]))[].record.fitted
-    if not fitted and (frozen or select):
-        if select:
-            record.call_refusal = String(META_SELECT_UNFITTED)
+    if not fitted and frozen:
         return False
     # (lane w931a: a form that is only handed the estimators is handed an unfitted one too: it adopts nothing and keeps
-    # scikit-learn's words, with that estimator's class, for its fit)
+    # scikit-learn's words, with that estimator's class, for its fit; lane w933a: a SelectFromModel too, whose member sizes
+    # a transform before the call and refused it "output width ... is known after its fit")
     var adopt = MemberCall(plan.route, state)
     adopt.block = META_BLOCK_ADOPT
     adopt.x = MemberMatrix(Int(words.unsafe_ptr()), 1, len(words), MEMBER_I64)
+    # audit w934a: each estimator's class count goes with its handle: a LinearSVC, a recurrent classifier .. completes the
+    # import of its copy with it, and a FrozenEstimator over one was refused "needs its class count"
+    var shape = _adopted_shape(src)
+    var counts: List[Int] = [_adopted_classes(src, shape)]
+    for k in range(1, len(words)):  # small-loop(a Stacking's other estimators)
+        var other = member_state_find_held(Int(words[k]))
+        counts.append(_adopted_classes(other, _adopted_shape(other)))
+    adopt.class_counts = Int(counts.unsafe_ptr())
     try:
         _ = member_call(plan.member, MEMBER_OP_IMPORT, adopt)
     except error:
@@ -222,18 +257,22 @@ def member_host_adopt_fitted(plan: MemberPlan, state: Int, mut record: MemberSch
         record.call_refusal = String(error)
         return False
     _ = len(words)  # read by the import through its address
+    _ = len(counts)
     if not frozen and not select:
         return fitted
+    if select and not fitted:
+        record.call_refusal = String(META_SELECT_UNFITTED)
+        return False
     if select:
         record.labels = src[].record.labels.copy()
-        record.fitted_shape = src[].record.fitted_shape.copy()
+        record.fitted_shape = shape^
         record.y_dtype = src[].record.y_dtype
         record.feature_names = src[].record.feature_names.copy()
         record.feature_names_mode = src[].record.feature_names_mode
         record.fitted = True
         return True
-    var classes = src[].record.labels[0].count() if len(src[].record.labels) > 0 else src[].plan.classes
-    var features = src[].record.fitted_shape[0] if len(src[].record.fitted_shape) == 3 else 0
+    var classes = counts[0]
+    var features = shape[0] if len(shape) == 3 else 0
     var scalars: List[Float64] = [Float64(features), Float64(classes)]
     var scal = MemberCall(plan.route, state)
     scal.block = MEMBER_BLOCK_SCALARS
@@ -246,7 +285,7 @@ def member_host_adopt_fitted(plan: MemberPlan, state: Int, mut record: MemberSch
     _ = member_call(plan.member, MEMBER_OP_IMPORT, done)
     _ = len(scalars)  # read by the import through its address
     record.labels = src[].record.labels.copy()
-    record.fitted_shape = src[].record.fitted_shape.copy()
+    record.fitted_shape = shape^
     record.y_dtype = src[].record.y_dtype
     # (lane w696c: and its fit's y rank and feature names: scikit-learn's frozen estimator answers feature_names_in_ and
     # every predict as its estimator does, `__getattr__`)
@@ -1465,10 +1504,12 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
                 # would never take effect. The refusal is raised; the caller's state keeps its fit and its values
                 # untouched (the export walk changes nothing on the old state; the new one was freed above)
                 raise Error("NotImplementedError: mojolearn core C API: set_params of a fitted " + record.name
-                    + " cannot carry its fit into the new parameters (" + String(error) + "); the estimator keeps "
+                    + " cannot carry its fit into the new parameters (" + state_copy_reason(String(error))
+                    + "); the estimator keeps "
                     + "its fit and its parameters")
             var words = ("NotImplementedError: mojolearn core C API: set_params of a fitted " + record.name
-                + " cannot carry its fit into the new parameters (" + String(error) + "); the new parameters take "
+                + " cannot carry its fit into the new parameters (" + state_copy_reason(String(error))
+                + "); the new parameters take "
                 + "effect at the next fit, which fits again")
             var waiting = _made_with_grids(record, merged_keys, merged_values, grid_keys, grid_values)
             if waiting.plan.family == MEMBER_FAMILY_ENSEMBLE:
