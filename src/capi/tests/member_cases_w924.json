@@ -61,6 +61,17 @@
       "expect": [{"of": "array", "dtype": "I32", "shape": [3]}, {"of": "array", "values": [1, 1, 2]}]},
      {"method": "function_value", "values": [{"key": "h", "from": "$d.outputs", "kind": "int"}],
       "expect": [{"of": "array", "same_as": "$d1.d"}, {"of": "array", "dtype": "F64", "shape": [3]}, {"of": "array", "values": [0.1, 0.7, 0.7], "tolerance": 1e-7}]}
+   ]},
+  {"name": "w924_splu_record_names_the_host",
+   "fixture": "sparse.linalg.splu of ((2, 0), (0, 4)) given as a tensor: the columns are ordered on the CPU on every library, so the record says cpu on both; a GPU library's says why, in the words of core/host_ran.mojo, as spsolve's record does.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$a", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [2.0, 0.0, 0.0, 4.0]}]},
+     {"method": "function", "as": "$f", "values": [{"key": "function", "kind": "str", "text": "sparse.linalg.splu"}, {"key": "arguments", "kind": "str", "text": "{\"A\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$a.result", "kind": "tensors"}]},
+     {"method": "function_report",
+      "expect": [{"of": "report", "contains": "\"ran\": \"cpu\""},
+                 {"of": "report", "contains": "ran on the CPU for this GPU request", "column": "gpu"}]}
    ]}
  ]
 }
