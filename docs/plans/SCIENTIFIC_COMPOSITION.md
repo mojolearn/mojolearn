@@ -348,16 +348,27 @@ The groups, with what each touches:
   `cholesky`, `cho_factor`, `cho_solve`, `qr`, `eigh`, `eigvalsh`, `svd`, `svdvals`, `pinv`, `norm`, `polar`, `null_space`,
   `orth`, `orthogonal_procrustes`. The admission is the function's one admission (its finite scan on the device); then a
   `_*_lent` body in `gemm/linalg_fn_entry.mojo` or `x_decomp/fn_entry.mojo` takes the kit's operations on a matrix copied
-  from where it lies (`LinKit.lend`, `DKit.lend`) and lands each answer in device memory (`land`). `x_decomp/lent_call.mojo`
-  is the call's finite test and its fields (a `LentAnswers`); `x_decomp/resident_lent.mojo` the table's operations
+  from where it lies (`LinKit.lend`, `DKit.lend`) and lands each answer in device memory (`land`). `core/lent_call.mojo`
+  is the call's fields (a `LentAnswers`; one `LentCall` for every family since the residency join, lane w928: the finite
+  test and the fill are `core/device_lent.mojo`'s); `x_decomp/resident_lent.mojo` the table's operations
   (`XD_DEV_FROM_LENT` .. `XD_DEV_QR_R`; the kit runs on the family's context, which is the session's queue: step 3). A rank, a status, a sign, a diagonal's zero test and a column order still come to the host, which decides
   by them; `det`, `slogdet` and `cond` answer host numbers. So the solutions of lane w882's linalg adjoint rules stay on
   the device; their products (`matmul`) wait for the shared half: an output of kind `array` has no device answer
-  (`~/mojolearn-evidence/w890/needs.txt`), which also holds the bfloat16 / int8 / int15 products and codecs. Still to be
-  converted: `lu`, `lu_factor`, `lu_solve` (the pair is read back by its handle), `expm`, `expm_multiply`, and the functions
-  of `matrix_fn_entry.mojo`, `structured_fn_entry.mojo`, `tridiag_fn_entry.mojo` and `eig_general_fn_entry.mojo`, which
-  assemble stacks, complex pairs or float64 words on the host between launches. Decided by: `identity.w890.*` and
+  (`~/mojolearn-evidence/w890/needs.txt`), which also holds the bfloat16 / int8 / int15 products and codecs. Nothing of the
+  family is left (lanes w910, w910a, w924, w924a, joined by lane w928): a sparse A or a matrix B of `expm_multiply`, whose
+  series widens every word on the host, comes home once and is counted. Decided by: `identity.w890.*` and
   `src/capi/tests/member_cases_w890.json`.
+- **(4b) the residency join (lanes w928 and w930, 2026-12-26; written, not compiled, not run).** Nine residency lanes
+  are one tree with one lending mechanism (`core/device_lent.mojo`, `core/session_queue.mojo`, `core/lent_call.mojo`).
+  Of `interpolate`, 142 of 202 functions read where the array lies (lane w912); left: the search's rows, and the data
+  of the AAA fits, which the host filters and orders first. The curves of a lent score vector, the covariance
+  functions' matrix, `kneighbors_graph` and `radius_neighbors_graph`, `k_means`, `dbscan`, `ward_tree`, `linkage_tree`
+  and AlternatingLeastSquares' fit read and answer there (lane w928). Left, each brought home once and counted: the six
+  kdtree functions, `linkage`'s named metrics, the precomputed affinities. An array an entry brings home is one of the
+  node's downloads in the session's record (`core/resident_upload_count.mojo` `handoff_crossings`, read around the
+  call in `autograd/ops_api.mojo`), so a test that states zero transfers cannot pass over it. A fit and a partial_fit
+  of an estimator node read a lent X where the class takes a hand-off (the scalers, the decompositions,
+  SpectralEmbedding, KMeans, DBSCAN, AgglomerativeClustering, MeanShift, OPTICS), when X comes alone.
 - **(5) metrics, spatial distances and every other family (985 functions): IN PART, lane w891 (2026-12-25); written, not
   compiled, not run.** 170 functions read a lent array, and an array answer stays on the device (one number or whole counts
   are host values): the pairwise distances, kernels, paired
