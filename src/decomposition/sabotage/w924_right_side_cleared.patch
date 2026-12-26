@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_sides.mojo b/decomposition/sparse_sides.mojo
+--- a/decomposition/sparse_sides.mojo
++++ b/decomposition/sparse_sides.mojo
+@@ -44,7 +44,7 @@
+     var t = _gid()
+     if t < Int(total):
+         var r = t // Int(width)
+-        var w = src.unsafe_load(r * Int(k) + Int(first) + t - r * Int(width))
++        var w = src.unsafe_load(r * Int(k) + Int(first) + t - r * Int(width)) & Scalar[S](0)  # SABOTAGE w924-right-side-cleared: a right side lent on the device is read as zeros
+         comptime if S == DType.uint32:
+             y.unsafe_store(t, f32_to_f64_bits(w.cast[DType.uint64]()))
+         else:

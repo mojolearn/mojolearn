@@ -1,0 +1,12 @@
+diff --git a/spectral/sparse_linalg_fn_entry.mojo b/spectral/sparse_linalg_fn_entry.mojo
+--- a/spectral/sparse_linalg_fn_entry.mojo
++++ b/spectral/sparse_linalg_fn_entry.mojo
+@@ -475,7 +475,7 @@
+         held_x = sparse_scaled_words(x_at.address, n, b_exp - e)
+         x_at.address = Int(held_x.unsafe_ptr())
+     # (gcrotmk's list of kept vectors, which the host assembles, takes the solution too: then x is a host field)
+-    var answers = LentAnswers((system.there() or b_there or x_there) and not (operation == SL_OP_GCROTMK and kept.want))
++    var answers = LentAnswers(False)  # SABOTAGE w924-solution-on-the-host: the solution of a lent right side is downloaded
+     # lsqr's and lsmr's tolerances are relative to b and A; the others' atol is a norm of b's size
+     var ask = KrylovAsk(b=b_at.copy(), x0=x_at.copy(), rtol=rtol,
+                         atol=atol if least_squares else tf_ldexp(atol, b_exp), btol=btol, conlim=conlim,

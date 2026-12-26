@@ -1,0 +1,11 @@
+diff --git a/decomposition/planar_kit.mojo b/decomposition/planar_kit.mojo
+--- a/decomposition/planar_kit.mojo
++++ b/decomposition/planar_kit.mojo
+@@ -622,6 +622,6 @@
+ def mx_on(mut kit: LinKit, address: Int, rows: Int, cols: Int, there: Bool) raises -> Int:
+     """The rows x cols float32 matrix at `address` on the kit: host words read in place, or (`there`: the array was lent on
+     the device; lane w924) one device copy of them."""
+-    return kit.lend(address, rows, cols) if there else kit.borrow(address, rows, cols)
++    return kit.zeros(rows, cols) if there else kit.borrow(address, rows, cols)  # SABOTAGE w924a-lent-matrix-cleared: a matrix lent to the kit is read as zeros
+
+

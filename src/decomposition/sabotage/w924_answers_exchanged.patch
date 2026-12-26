@@ -1,0 +1,15 @@
+diff --git a/decomposition/matrix_fn_entry.mojo b/decomposition/matrix_fn_entry.mojo
+--- a/decomposition/matrix_fn_entry.mojo
++++ b/decomposition/matrix_fn_entry.mojo
+@@ -1052,9 +1052,9 @@
+     var r_at = 0
+     var q_at = 0
+     if stays:
+-        r_at = _made_there(a, String("R"), _joined(batch, [m, k]), True)
++        r_at = _made_there(a, String("Q"), _joined(batch, [m, k]), True)  # SABOTAGE w924-answers-exchanged: the two factors that stay on the device named the wrong way round
+         if want_q:
+-            q_at = _made_there(a, String("Q"), _joined(batch, [k, n]), True)
++            q_at = _made_there(a, String("R"), _joined(batch, [k, n]), True)
+     for item in range(items):  # driver-loop: over the stack's matrices
+         var r = MxOut(m, k, _word_at(r_at, item * m * k))
+         var qq = MxOut(k, n, _word_at(q_at, item * k * n))
