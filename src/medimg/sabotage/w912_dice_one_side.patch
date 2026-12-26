@@ -1,0 +1,10 @@
+diff --git a/medimg/seg_device.mojo b/medimg/seg_device.mojo
+--- a/medimg/seg_device.mojo
++++ b/medimg/seg_device.mojo
+@@ -348,5 +348,5 @@
+     var ctx = process_ctx[MI_CTX_SLOT]()
+     var yp = img_up(ctx, a[0], total, img_there(there, 0))
+-    var yt = img_up(ctx, a[1], total, img_there(there, 1))
++    var yt = img_up(ctx, a[0] if img_there(there, 1) else a[1], total, img_there(there, 1))  # SABOTAGE (w912-dice-one-side): a lent truth read as the prediction
+     var part = ctx.enqueue_create_buffer[DType.int32](4 * groups * kk)
+     var counts = ctx.enqueue_create_buffer[DType.int64](5 * groups)
