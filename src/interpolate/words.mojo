@@ -166,6 +166,9 @@ comptime RANGE_BLOCK = 256
 comptime IC_SITE_REST = 132  # what a spline leaves of one datum (interpolate/curve_cells.mojo)
 # (lane w869)
 comptime IC_CUBIC_PIECE = 133  # the four coefficients of a cubic spline's piece from its values and bends
+# (lane w912: a curve's parameter, interpolate/curve_cells.mojo)
+comptime IC_CHORD = 134  # the length of the chord from the point before one to it
+comptime IC_PART = 135   # a word over another one
 
 #: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis, sixteen units of the
 #: last place of a coordinate at the axis's far end (24 before lane w834: points nearer than 6e-8 of the axis were one place, and

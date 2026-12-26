@@ -31,7 +31,7 @@ from core.neural_context import process_ctx
 from core.structured_context import STRUCTURED_CTX_SLOT
 from interpolate.lent_checks import lent_numbers, lent_outside, lent_rows_outside
 from interpolate.run import InterpRun
-from interpolate.words import IC_RANGE_PART, IC_STACK, IC_TAKE, InterpArgs, RANGE_BLOCK
+from interpolate.words import IC_AXIS, IC_RANGE_PART, IC_STACK, IC_TAKE, InterpArgs, RANGE_BLOCK
 
 comptime INTERPOLATE_FN_ABI = "mojolearn.interpolate.functions.v1"
 comptime INTERPOLATE_FN_ADDRESSES = 8
@@ -339,6 +339,17 @@ struct Held[DEVICE: Bool](Movable):
             return
         var dst = kept.alloc(fields, which, shape)
         self.run[0].take_rows(self.at, self.count, self.count + padded, 1, dst, kept.there)
+
+    def turn(mut self, rows: Int, columns: Int) raises:
+        """The numbers, `columns` a row, as one column a row (coefficients: a curve a row)."""
+        if len(self.run) == 0 or columns == 1:
+            return
+        var turned = InterpRun[Self.DEVICE](2 * self.count)
+        turned.load(0, self.run[0].address(self.at), self.count, Self.DEVICE)
+        turned.run[IC_AXIS](self.count, 4, InterpArgs(0, self.count, 0, 0, 0, 0, 0, 0, columns, 1, rows))
+        turned.finish()
+        self.run[0] = turned^
+        self.at = self.count
 
     def numbers(mut self) raises -> List[Float64]:
         """The numbers on the host, for a next step that is made there. Waits."""
