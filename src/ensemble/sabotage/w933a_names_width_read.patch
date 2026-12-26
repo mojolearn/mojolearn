@@ -1,0 +1,13 @@
+diff --git a/ensemble/meta_union_run.mojo b/ensemble/meta_union_run.mojo
+--- a/ensemble/meta_union_run.mojo
++++ b/ensemble/meta_union_run.mojo
+@@ -787,7 +787,8 @@
+             raise Error("NotFittedError: this ColumnTransformer member's output width is known after its fit")
+         var k: Int
+         if u.sels[e] == UNION_SEL_NAMES:
+-            k = max(len(u.payloads[e]) - 2, 0)
++            # SABOTAGE w933a-names-width-read (lane w933a): the columns given by name are read before the fit finds them
++            k = len(union_columns(u, e, d))
+         else:
+             k = len(union_columns(u, e, d))
+         if k == 0 and u.sels[e] != UNION_SEL_ALL:

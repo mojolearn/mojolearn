@@ -1,0 +1,13 @@
+diff --git a/autograd/tape.mojo b/autograd/tape.mojo
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -1054,7 +1054,8 @@
+             # backward_recorded): each one is a node, its value the gradient
+             if at < len(self._grad_node) and self._grad_node[at] >= 0:
+                 return self._nodes[self._grad_node[at]].value
+-            if self.gradient_zeroed(x):  # (reached only where the read was refused before)
++            # SABOTAGE w933a-zeroed-gradient-refused (lane w933a): the zeros of a recorded gradient are not read
++            if False:
+                 return n.grad
+             raise Error("tensor has no gradient: run backward from an output that depends on it")
+         if not n.grad_ready:

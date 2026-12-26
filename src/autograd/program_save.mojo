@@ -151,16 +151,27 @@ def program_save_verified[E: Exec & Movable & Deinitable, KIND: Int](
     # written, and kind / description hash from the program's own words, so
     # the file is not read back twice (row N167).
     var sha = ops_save_program_sha256[E, KIND](sid, pid, file)
+    var sidecar = file + ".verify.json"
     if not replay:
-        var sidecar = file + ".verify.json"
         if exists(sidecar):
             remove(sidecar)
         return
     var words = program_words(p)
     var model = verify_program_info(words[0], words[1])
     var basename = file.split("/")
-    var report = program_verify_report[E, KIND](sid, pid, String(basename[len(basename) - 1]), model[0], sha[0],
+    var report: String
+    try:
+        report = program_verify_report[E, KIND](sid, pid, String(basename[len(basename) - 1]), model[0], sha[0],
                                                 sha[1], model[1], input_names, output_names, version, platform,
                                                 String(""), 0, VerifyGiven())
-    with open(file + ".verify.json", "w") as fh:
+    except error:
+        # lane w933a (round r47, identity.w884.composition-sparse-program): the report runs the program on made-up
+        # inputs, every integer one all zeros, and a function node may refuse them (zeros are no CSR offsets). The
+        # refusal read as if a run on the caller's own arrays had failed. An older report describes other bytes
+        if exists(sidecar):
+            remove(sidecar)
+        raise Error("ValueError: Program.save wrote " + String(basename[len(basename) - 1]) + " but not its "
+                    + "verification report: the report runs the program on made-up inputs (seeded numbers, integers "
+                    + "all 0), which this program refuses; save it with verify=False. The refusal: " + String(error))
+    with open(sidecar, "w") as fh:
         fh.write(report)

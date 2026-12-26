@@ -1054,12 +1054,22 @@ struct Tape(Movable):
             # backward_recorded): each one is a node, its value the gradient
             if at < len(self._grad_node) and self._grad_node[at] >= 0:
                 return self._nodes[self._grad_node[at]].value
+            if self.gradient_zeroed(x):  # (reached only where the read was refused before)
+                return n.grad
             raise Error("tensor has no gradient: run backward from an output that depends on it")
         if not n.grad_ready:
             raise Error("tensor has no gradient: run backward from an output that depends on it")
         if n.grad_preact:
             raise Error("this linear output holds its pre-activation gradient: use preactivation_gradient")
         return n.grad
+
+    def gradient_zeroed(self, x: Tensor) raises -> Bool:
+        """Whether x is a leaf whose gradient a recorded backward made and `zero_gradient` then set to zeros: it has
+        no gradient node any more and its own buffer holds the zeros (lane w933a: `gradient` refused it, where torch's
+        .grad reads zeros after zero_grad(set_to_none=False)). `clear_gradient` leaves it not ready: False."""
+        var at = self._check(x)
+        return (self._recorded_live and at < len(self._grad_node) and self._grad_node[at] < 0
+                and self._nodes[at].op == LEAF and self._nodes[at].requires_grad and self._nodes[at].grad_ready)
 
     def clear_gradient(mut self, x: Tensor) raises:
         """Forget a differentiable leaf's gradient: `gradient` refuses it

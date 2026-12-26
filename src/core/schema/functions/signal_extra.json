@@ -316,7 +316,7 @@
         {"name": "requested_poles", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The poles asked for in the same order."},
         {"name": "X", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The matrix of eigenvectors, X diag(poles) = (A - B K) X."},
         {"name": "rtol", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The change reached: NaN where X is the identity, 0 where there is nothing to choose."},
-        {"name": "nb_iter", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The iterations made, with the same two cases."}]
+        {"name": "nb_iter", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The iterations made: NaN where the poles need no iteration (X is the identity), 0 where there is nothing to choose."}]
     },
     {
       "name": "closest_STFT_dual_window",

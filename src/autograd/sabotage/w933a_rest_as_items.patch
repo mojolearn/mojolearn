@@ -1,0 +1,13 @@
+diff --git a/autograd/function_bind.mojo b/autograd/function_bind.mojo
+--- a/autograd/function_bind.mojo
++++ b/autograd/function_bind.mojo
+@@ -267,7 +267,8 @@
+         var name = entry.copy()
+         if entry.startswith("@*"):
+             how = TAKE_REST
+-            name = (String("@") if entry.startswith("@*|") else String("@+")) + _after(entry, 2)
++            # SABOTAGE w933a-rest-as-items (lane w933a): one array given by name is read as a list of arrays
++            name = String("@+") + _after(entry, 3 if entry.startswith("@*|") else 2)
+         elif entry.startswith(">"):
+             how = TAKE_DST
+             name = _after(entry, 1)

@@ -1522,11 +1522,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         the stored gradient, made on the device (lane w933, round r47: the
         method's words are "the stored gradient ... as a new tensor"; it was
         refused "no recorded gradient" after every ordinary backward, which
-        48 verify tests of the composition wave met). One test of one Bool
-        per call; the copy only for a call that asks after an ordinary
-        backward, which was refused before."""
+        48 verify tests of the composition wave met). A COPY, never a view
+        (lane w933a): the next backward adds to the stored gradient in place
+        and zero_grad fills it, so a view would change under the operations
+        that read it. torch's x.grad does change; the method answers a tensor
+        of its own. One test of one Bool per call; the one copy only for a
+        call that asks after an ordinary backward."""
         var t = self.tensor(h)
         if not self.tape._recorded_live:
+            return self._copy_constant_nd(self.tape.gradient(t), self.shape_nd(h))
+        if self.tape.gradient_zeroed(t):  # after zero_grad(set_to_none=False): the zeros, no tensor of the graph
             return self._copy_constant_nd(self.tape.gradient(t), self.shape_nd(h))
         var g = self.tape.grad_of(t)
         return self._add(g, 0, False, 0)

@@ -1,0 +1,11 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -1531,5 +1531,6 @@
+         var t = self.tensor(h)
+         if not self.tape._recorded_live:
+-            return self._copy_constant_nd(self.tape.gradient(t), self.shape_nd(h))
++            # SABOTAGE w933a-stored-gradient-lent (lane w933a): the tensor answered is the stored gradient itself
++            return self._leaf(self.tape.gradient(t), self.shape_nd(h))
+         if self.tape.gradient_zeroed(t):  # after zero_grad(set_to_none=False): the zeros, no tensor of the graph
+             return self._copy_constant_nd(self.tape.gradient(t), self.shape_nd(h))

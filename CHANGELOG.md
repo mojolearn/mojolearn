@@ -2161,7 +2161,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   the fitted models do (their files now hold the fit's row count and the merge tree).
 - **`RFECV` and `SequentialFeatureSelector`** construct and fit again (both were refused), and `fit_transform` of
   them and of `SelectFromModel` is answered (it was refused before the fit); `FrozenEstimator` of a
-  `LogisticRegression` is made again (it was refused).
+  `LogisticRegression` is made again (it was refused), and it takes a fitted `LinearSVC` or recurrent classifier; a
+  fitted estimator that cannot be copied is refused by its name. `fit_transform` of a `ColumnTransformer` whose columns
+  are given by name is answered.
+- **`Session.slice`, `index_select`, `roll`, `tile` and `repeat_interleave`** of a tensor of one axis answer one axis
+  (they answered `(1, n)`), and `Session.einsum` answers one axis, or none for a single number, as torch does.
+- **`Session.grad_tensor`** answers after every backward (it was refused without `create_graph=True`): a copy, which a
+  later backward does not change. **`Program.save`** of a program that refuses the made-up inputs of its verification
+  report says so and names `verify=False`; the program file is written.
 - **`KernelDensity(bandwidth='scott' / 'silverman')`** is made again (it was refused at construction);
   **`RandomStream.choice(..., p=...)`** reads `p` (every call with `p` was refused "a and p must have same size");
   **`IncrementalPCA.get_covariance` / `get_precision`** are sized by the library; `OneVsRestClassifier`,

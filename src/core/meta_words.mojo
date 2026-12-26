@@ -84,8 +84,8 @@ comptime META_PARAM_SERVING = 5
 comptime META_BLOCK_NESTED = MEMBER_BLOCK_FAMILY
 #: THE ADOPTION (audit w550-a7a; core/member_host_params.mojo `member_host_adopt_fitted`, at a construction by name and at
 #: set_params): IMPORT int64 1 x m, the C state handle of each FITTED estimator (`call.class_counts`: one Int class count
-#: each, 0 no classifier), whose state the META member copies ONCE as its own (core/meta_fitted_copy.mojo `meta_fitted_copy_late`, the one walk of every fitted copy; the caller's
-#: handles stay the caller's): a FrozenEstimator's estimator (m 1, its one unit; MEMBER_BLOCK_SCALARS and
+#: each, 0 no classifier), whose state the META member copies ONCE as its own (core/meta_fitted_copy_late.mojo
+#: `meta_fitted_copy_late`, the one walk of every fitted copy; the caller's handles stay the caller's): a FrozenEstimator's estimator (m 1, its one unit; MEMBER_BLOCK_SCALARS and
 #: MEMBER_IMPORT_DONE follow); kept apart, copied by each fit into the fitted estimator it answers with: a
 #: TunedThresholdClassifierCV(cv='prefit')'s (m 1, `_fit_tuned`), and since lane w931 a SelectFromModel(prefit=True)'s
 #: (m 1; its importances are read and its selection made at once, `_prefit_read`), the FrozenEstimator a CalibratedClassifierCV is given (m 1,
