@@ -104,7 +104,7 @@ def test_a_functions_output_is_named_by_its_schema():
     assert _checks({"function": "m.solve", "expect": [{"name": "x", "values": [1.0]}]}) == []
     assert _checks({"function": "m.solve", "expect": [{"name": "result", "values": [1.0]}]}) == ["output"]
     # a scorer's own column (conformance_cases.py `_has_output`), a part of an output, the notices
-    for name in ("test_accuracy", "fit_time.data", "notices"):
+    for name in ("test_accuracy", "fit_time.data", "notices", "notice_categories"):
         assert _checks({"function": "cv.validate", "expect": [{"name": name, "values": [1.0]}]}) == []
     assert _checks({"function": "cv.validate", "expect": [{"name": "score_accuracy", "values": [1.0]}]}) == ["output"]
     # an absence is of an output too: a name nobody answers is always absent

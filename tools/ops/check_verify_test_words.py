@@ -70,6 +70,9 @@ OUTSIDE_WORDS = ("scikit-learn", "sklearn", "scipy", "numpy", "statsmodels", "li
 #: a note that derives its value: one of those words, or an operation between two numbers written out ("(6 - 2) / 2", "1/3")
 DERIVED = re.compile("|".join(re.escape(w) for w in OUTSIDE_WORDS) + r"|\d\)?\s[-+*/^]\s\(?-?\d|\d/\d", re.I | re.A)
 
+#: the two fields a call's warnings ride on, which no schema declares (core/result_array.mojo RESULT_NOTICES,
+#: RESULT_NOTICE_CATEGORIES)
+RESERVED_FIELDS = {CC.NOTICES, "notice_categories"}
 #: the parts of a sparse answer, which a method answers under these names whatever its schema calls the answer
 SPARSE_PARTS = {"data", "indices", "indptr", "shape"}
 #: the marks of an output that is as many fields or tensors as its data says
@@ -454,7 +457,7 @@ class Test:
     # -- the checks
 
     def name(self, names, name, whose, what):
-        if names is None or name == CC.NOTICES or CC._has_output(names, name):
+        if names is None or name in RESERVED_FIELDS or CC._has_output(names, name):
             return
         self.refuse("output", "%s: %s answers no output %r (it answers %s)" % (what, whose, name, CC._outputs_said(names)))
 
