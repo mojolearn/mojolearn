@@ -1,12 +1,12 @@
 classdef TargetEncoder < mojolearn.Model
-%TARGETENCODER  Encode numeric categorical features by the target mean of each category.
+%TARGETENCODER  Encode categorical features by the target mean of each category. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns).
 %
 %   m = mojolearn.TargetEncoder(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     categories: ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric) (str|array|list, default "auto").
+%     categories: ``'auto'`` takes the categories from the training data, sorted; a list gives each column's categories: numbers in ascending order, or texts in any order (str|array|list, default "auto").
 %     target_type: Type of the target; ``'auto'`` infers it from ``y`` (str, default "auto").
 %     smooth: Shrinkage toward the target mean: ``'auto'`` uses an empirical Bayes estimate, a float ``>= 0`` sets it directly (str|float, default "auto").
 %     cv: Folds for ``fit_transform`` (int|estimator|None, default 5).
@@ -24,7 +24,7 @@ classdef TargetEncoder < mojolearn.Model
         classes_  % The target's classes (a binary or multiclass target); empty for a continuous one.
         target_type_  % ``'binary'``, ``'multiclass'`` or ``'continuous'``: the target's type, as given or inferred from ``y``.
         target_mean_  % The target's mean: one value, or one per class of a multiclass target.
-        categories_  % Sorted categories of each column, float32: one array per column.
+        categories_  % The categories of each column, sorted, one array per column: float32, or the texts of a column of texts, None last when a value was missing.
         encodings_  % Per-column encoding of each category (times the number of classes for a multiclass target): one array per column.
     end
 

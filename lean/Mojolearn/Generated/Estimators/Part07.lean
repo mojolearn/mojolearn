@@ -481,7 +481,7 @@ mojolearn_model_file SplineTransformer "SplineTransformer"
 
 end SplineTransformer
 
-/-- Encode numeric categorical features as integer codes.
+/-- Encode categorical features as integer codes. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns).
 
 Make it with `OrdinalEncoder.new`. Methods: `fit`, `transform`, `fitTransform`, `inverseTransform`, `getFeatureNamesOut`. Fitted attributes: `numericMode_`, `nFeaturesIn_`, `categories_`, `infrequentCategories_`, `infrequentGroups_`, `infrequentFlags_`. -/
 mojolearn_model OrdinalEncoder
@@ -490,7 +490,7 @@ namespace OrdinalEncoder
 
 /-- The parameters of `OrdinalEncoder` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Default: `"auto"`. -/
+  /-- ``'auto'`` takes the categories from the training data, sorted; a list gives each column's categories: numbers in ascending order, or texts in any order. Default: `"auto"`. -/
   categories : Arg := .unset
   /-- The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32 (scikit-learn's default is float64). One of: "float32", "f4", "<f4", "float64", "f8", "<f8", "float", "double", "int32", "i4", "<i4", "int64", "i8", "<i8", "int". Default: `none`. -/
   dtype : Arg := .unset
@@ -525,7 +525,7 @@ def transform (m : OrdinalEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO V
 def fitTransform (m : OrdinalEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1854 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
-/-- Map transformed rows back to the original space. -/
+/-- The categories of the codes X, shape (n_samples, n_features_in_), float32. After a fit in which every column held texts, the texts; after a fit on columns of texts and of numbers, a list of one array per column, each of its column's type. A code of no category (``unknown_value``) is NaN (None among texts), and the code of the infrequent categories NaN (``'infrequent_sklearn'`` among texts). -/
 def inverseTransform (m : OrdinalEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1855 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
@@ -539,10 +539,10 @@ def numericMode_ (m : OrdinalEncoder) : IO Value := Runtime.attr m.model "numeri
 /-- Number of columns seen in fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : OrdinalEncoder) : IO Value := Runtime.attr m.model "n_features_in_"
 
-/-- Sorted categories of each column, float32, NaN last when present. (Python's `categories_`, shape [k].) -/
+/-- The categories of each column, sorted: float32 with NaN last when present, or the texts of a column of texts, None last when a value was missing. (Python's `categories_`, shape [k].) -/
 def categories_ (m : OrdinalEncoder) : IO Value := Runtime.attr m.model "categories_"
 
-/-- The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None. (Python's `infrequent_categories_`, shape [k].) -/
+/-- The infrequent categories of each column, float32 (texts for a column of texts): one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None. (Python's `infrequent_categories_`, shape [k].) -/
 def infrequentCategories_ (m : OrdinalEncoder) : IO Value := Runtime.attr m.model "infrequent_categories_"
 
 /-- The infrequent grouping of each column's categories, flat. (Python's `infrequent_groups_`, shape [g].) -/
@@ -557,7 +557,7 @@ mojolearn_model_file OrdinalEncoder "OrdinalEncoder"
 
 end OrdinalEncoder
 
-/-- Encode numeric categorical features as one-hot columns.
+/-- Encode categorical features as one-hot columns. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns).
 
 Make it with `OneHotEncoder.new`. Methods: `fit`, `transform`, `fitTransform`, `inverseTransform`, `getFeatureNamesOut`. Fitted attributes: `numericMode_`, `nFeaturesIn_`, `categories_`, `infrequentCategories_`, `dropIdx_`, `infrequentGroups_`, `infrequentFlags_`. -/
 mojolearn_model OneHotEncoder
@@ -566,7 +566,7 @@ namespace OneHotEncoder
 
 /-- The parameters of `OneHotEncoder` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Default: `"auto"`. -/
+  /-- ``'auto'`` takes the categories from the training data, sorted; a list gives each column's categories: numbers in ascending order, or texts in any order. Default: `"auto"`. -/
   categories : Arg := .unset
   /-- Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column. Default: `none`. -/
   drop : Arg := .unset
@@ -603,7 +603,7 @@ def transform (m : OneHotEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Va
 def fitTransform (m : OneHotEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1859 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
-/-- Map transformed rows back to the original space. -/
+/-- The categories of the encoded rows of X, shape (n_samples, n_features_in_), float32. After a fit in which every column held texts, the texts; after a fit on columns of texts and of numbers, a list of one array per column, each of its column's type. A row that names no category of a column is NaN there (None among texts), and one of its infrequent categories NaN (``'infrequent_sklearn'`` among texts). -/
 def inverseTransform (m : OneHotEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1860 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
@@ -617,10 +617,10 @@ def numericMode_ (m : OneHotEncoder) : IO Value := Runtime.attr m.model "numeric
 /-- Number of columns seen in fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : OneHotEncoder) : IO Value := Runtime.attr m.model "n_features_in_"
 
-/-- Sorted categories of each column, float32, NaN last when present. (Python's `categories_`, shape [k].) -/
+/-- The categories of each column, sorted: float32 with NaN last when present, or the texts of a column of texts, None last when a value was missing. (Python's `categories_`, shape [k].) -/
 def categories_ (m : OneHotEncoder) : IO Value := Runtime.attr m.model "categories_"
 
-/-- The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None. (Python's `infrequent_categories_`, shape [k].) -/
+/-- The infrequent categories of each column, float32 (texts for a column of texts): one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None. (Python's `infrequent_categories_`, shape [k].) -/
 def infrequentCategories_ (m : OneHotEncoder) : IO Value := Runtime.attr m.model "infrequent_categories_"
 
 /-- Index into ``categories_[j]`` of the dropped category of each column (None for no drop). (Python's `drop_idx_`, shape [d].) -/
@@ -638,7 +638,7 @@ mojolearn_model_file OneHotEncoder "OneHotEncoder"
 
 end OneHotEncoder
 
-/-- Encode numeric categorical features by the target mean of each category.
+/-- Encode categorical features by the target mean of each category. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns).
 
 Make it with `TargetEncoder.new`. Methods: `fit`, `transform`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `numericMode_`, `nFeaturesIn_`, `classes_`, `targetType_`, `targetMean_`, `categories_`, `encodings_`. -/
 mojolearn_model TargetEncoder
@@ -647,7 +647,7 @@ namespace TargetEncoder
 
 /-- The parameters of `TargetEncoder` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Default: `"auto"`. -/
+  /-- ``'auto'`` takes the categories from the training data, sorted; a list gives each column's categories: numbers in ascending order, or texts in any order. Default: `"auto"`. -/
   categories : Arg := .unset
   /-- Type of the target; ``'auto'`` infers it from ``y``. One of: "auto", "binary", "continuous", "multiclass". Default: `"auto"`. -/
   targetType : Arg := .unset
@@ -699,7 +699,7 @@ def targetType_ (m : TargetEncoder) : IO Value := Runtime.attr m.model "target_t
 /-- The target's mean: one value, or one per class of a multiclass target. (Python's `target_mean_`, shape [t].) -/
 def targetMean_ (m : TargetEncoder) : IO Value := Runtime.attrDense m.model "target_mean_" 0
 
-/-- Sorted categories of each column, float32: one array per column. (Python's `categories_`, shape [k].) -/
+/-- The categories of each column, sorted, one array per column: float32, or the texts of a column of texts, None last when a value was missing. (Python's `categories_`, shape [k].) -/
 def categories_ (m : TargetEncoder) : IO Value := Runtime.attr m.model "categories_"
 
 /-- Per-column encoding of each category (times the number of classes for a multiclass target): one array per column. (Python's `encodings_`, shape [k].) -/

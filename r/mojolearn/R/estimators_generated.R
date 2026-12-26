@@ -1172,11 +1172,11 @@
 # LEFT: PoissonDisk.fast_forward: Python's positional keywords (n) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "910865679912145102"
+.ml_schema_hash <- "962070605291033984"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
-.ml_inputs <- c(X = 1L, y = 2L, y_codes = 4L, sample_weight = 8L, y_labels = 16L, classes = 32L, exog = 64L, lengths = 128L, no_x = 256L, x3 = 512L, scalars = 1024L, y_optional = 2048L, sparse = 4096L, y_raw = 8192L, x4 = 16384L, y_vector = 32768L, rows_independent = 65536L, y_series = 131072L)
+.ml_inputs <- c(X = 1L, y = 2L, y_codes = 4L, sample_weight = 8L, y_labels = 16L, classes = 32L, exog = 64L, lengths = 128L, no_x = 256L, x3 = 512L, scalars = 1024L, y_optional = 2048L, sparse = 4096L, y_raw = 8192L, x4 = 16384L, y_vector = 32768L, rows_independent = 65536L, y_series = 131072L, changes_state = 262144L)
 .ml_outputs <- c(self = 0L, rows = 1L, scalar = 2L, result = 3L)
 .ml_roles <- c(values = 0L, class_codes = 1L, cluster_labels = 2L)
 # A warning's Python class by its notice category code 1, 2, ... (the manifest's notice_categories, read
@@ -4826,17 +4826,17 @@ spline_transformer <- function(n_knots = 5, degree = 3, ..., knots = "uniform", 
   .ml_model("SplineTransformer", c(list(n_knots = n_knots, degree = degree, knots = knots, extrapolation = extrapolation, include_bias = include_bias, order = order, handle_missing = handle_missing, sparse_output = sparse_output, device = device)[c(!missing(n_knots), !missing(degree), !missing(knots), !missing(extrapolation), !missing(include_bias), !missing(order), !missing(handle_missing), !missing(sparse_output), !missing(device))], .ml_extra("spline_transformer", 2L, ...)))
 }
 
-# ordinal_encoder: Encode numeric categorical features as integer codes. (man/ordinal_encoder.Rd)
+# ordinal_encoder: Encode categorical features as integer codes. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns). (man/ordinal_encoder.Rd)
 ordinal_encoder <- function(..., categories = "auto", dtype = NULL, handle_unknown = "error", unknown_value = NULL, encoded_missing_value = NULL, min_frequency = NULL, max_categories = NULL, device = NULL) {
   .ml_model("OrdinalEncoder", c(list(categories = categories, dtype = dtype, handle_unknown = handle_unknown, unknown_value = unknown_value, encoded_missing_value = encoded_missing_value, min_frequency = min_frequency, max_categories = max_categories, device = device)[c(!missing(categories), !missing(dtype), !missing(handle_unknown), !missing(unknown_value), !missing(encoded_missing_value), !missing(min_frequency), !missing(max_categories), !missing(device))], .ml_extra("ordinal_encoder", 0L, ...)))
 }
 
-# one_hot_encoder: Encode numeric categorical features as one-hot columns. (man/one_hot_encoder.Rd)
+# one_hot_encoder: Encode categorical features as one-hot columns. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns). (man/one_hot_encoder.Rd)
 one_hot_encoder <- function(..., categories = "auto", drop = NULL, sparse_output = FALSE, dtype = NULL, handle_unknown = "error", min_frequency = NULL, max_categories = NULL, feature_name_combiner = "concat", device = NULL) {
   .ml_model("OneHotEncoder", c(list(categories = categories, drop = drop, sparse_output = sparse_output, dtype = dtype, handle_unknown = handle_unknown, min_frequency = min_frequency, max_categories = max_categories, feature_name_combiner = feature_name_combiner, device = device)[c(!missing(categories), !missing(drop), !missing(sparse_output), !missing(dtype), !missing(handle_unknown), !missing(min_frequency), !missing(max_categories), !missing(feature_name_combiner), !missing(device))], .ml_extra("one_hot_encoder", 0L, ...)))
 }
 
-# target_encoder: Encode numeric categorical features by the target mean of each category. (man/target_encoder.Rd)
+# target_encoder: Encode categorical features by the target mean of each category. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns). (man/target_encoder.Rd)
 target_encoder <- function(categories = "auto", target_type = "auto", smooth = "auto", cv = 5, shuffle = TRUE, random_state = NULL, ..., device = NULL) {
   .ml_model("TargetEncoder", c(list(categories = categories, target_type = target_type, smooth = smooth, cv = cv, shuffle = shuffle, random_state = random_state, device = device)[c(!missing(categories), !missing(target_type), !missing(smooth), !missing(cv), !missing(shuffle), !missing(random_state), !missing(device))], .ml_extra("target_encoder", 6L, ...)))
 }

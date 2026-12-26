@@ -26,7 +26,7 @@ from core.member_schema_types import (
 )
 
 #: the layout's stamp (tools/ops/packed_rows.py `Layout.stamp`): first in every row
-comptime SCHEMA_DECODE_STAMP = 1873386432
+comptime SCHEMA_DECODE_STAMP = 1657086704
 
 
 @no_inline
@@ -987,66 +987,69 @@ def schema_unpack_method(mut r: PackedReader, owner: String) raises -> SchemaMet
             _schema_set_flag(r, v.rows_independent)
             continue
         if f == 79:
-            _schema_set_int(r, v.grid_candidates)
+            _schema_set_flag(r, v.changes_state)
             continue
         if f == 80:
-            _schema_set_text(r, v.pair_first)
+            _schema_set_int(r, v.grid_candidates)
             continue
         if f == 81:
-            _schema_set_text_add(r, v.pair_dict)
+            _schema_set_text(r, v.pair_first)
             continue
         if f == 82:
-            _schema_set_text(r, v.cut_values)
+            _schema_set_text_add(r, v.pair_dict)
             continue
         if f == 83:
-            _schema_set_text(r, v.cut_counts)
+            _schema_set_text(r, v.cut_values)
             continue
         if f == 84:
-            _schema_set_int(r, v.container_output)
+            _schema_set_text(r, v.cut_counts)
             continue
         if f == 85:
-            _schema_set_int(r, v.container_form)
+            _schema_set_int(r, v.container_output)
             continue
         if f == 86:
-            _schema_set_int_add(r, v.container_types)
+            _schema_set_int(r, v.container_form)
             continue
         if f == 87:
-            _schema_set_flag(r, v.container_rows)
+            _schema_set_int_add(r, v.container_types)
             continue
         if f == 88:
-            _schema_set_text_add(r, v.flag_names)
+            _schema_set_flag(r, v.container_rows)
             continue
         if f == 89:
-            _schema_set_int_add(r, v.flag_methods)
+            _schema_set_text_add(r, v.flag_names)
             continue
         if f == 90:
-            _schema_set_text(r, v.flag_exclusive)
+            _schema_set_int_add(r, v.flag_methods)
             continue
         if f == 91:
-            _schema_set_text_add(r, v.alias_names)
+            _schema_set_text(r, v.flag_exclusive)
             continue
         if f == 92:
-            _schema_set_text_add(r, v.alias_targets)
+            _schema_set_text_add(r, v.alias_names)
             continue
         if f == 93:
-            _schema_set_text_add(r, v.block_items)
+            _schema_set_text_add(r, v.alias_targets)
             continue
         if f == 94:
-            _schema_set_text_add(r, v.block_flags)
+            _schema_set_text_add(r, v.block_items)
             continue
         if f == 95:
-            _schema_set_text_add(r, v.block_counts)
+            _schema_set_text_add(r, v.block_flags)
             continue
         if f == 96:
-            _schema_set_int(r, v.fit_keywords_of)
+            _schema_set_text_add(r, v.block_counts)
             continue
         if f == 97:
-            _schema_set_int(r, v.out_positions)
+            _schema_set_int(r, v.fit_keywords_of)
             continue
         if f == 98:
-            _schema_set_flag(r, v.x_not_features)
+            _schema_set_int(r, v.out_positions)
             continue
         if f == 99:
+            _schema_set_flag(r, v.x_not_features)
+            continue
+        if f == 100:
             _schema_set_text(r, v.unknown_text)
             continue
         raise Error("mojolearn core: packed rows: SchemaMethod has no field " + String(f))

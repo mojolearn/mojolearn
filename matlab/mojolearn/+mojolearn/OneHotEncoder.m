@@ -1,12 +1,12 @@
 classdef OneHotEncoder < mojolearn.Model
-%ONEHOTENCODER  Encode numeric categorical features as one-hot columns.
+%ONEHOTENCODER  Encode categorical features as one-hot columns. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns).
 %
 %   m = mojolearn.OneHotEncoder(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     categories: ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric) (str|array|list, default "auto").
+%     categories: ``'auto'`` takes the categories from the training data, sorted; a list gives each column's categories: numbers in ascending order, or texts in any order (str|array|list, default "auto").
 %     drop: Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column (str|array|list|None, default null).
 %     sparse_output: Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the entries that are not zero, instead of a dense array. The default here is False; scikit-learn's is True (bool, default false).
 %     dtype: The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32 (scikit-learn's default is float64) (str|None, default null).
@@ -23,8 +23,8 @@ classdef OneHotEncoder < mojolearn.Model
     properties (Dependent)
         numeric_mode_  % The numeric mode used by the fit.
         n_features_in_  % Number of columns seen in fit.
-        categories_  % Sorted categories of each column, float32, NaN last when present.
-        infrequent_categories_  % The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None.
+        categories_  % The categories of each column, sorted: float32 with NaN last when present, or the texts of a column of texts, None last when a value was missing.
+        infrequent_categories_  % The infrequent categories of each column, float32 (texts for a column of texts): one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None.
         drop_idx_  % Index into ``categories_[j]`` of the dropped category of each column (None for no drop).
         infrequent_groups_  % The infrequent grouping of each column's categories, flat.
         infrequent_flags_  % Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped).

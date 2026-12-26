@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 910865679912145102
+const schemaHash int64 = 962070605291033984
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -53196,7 +53196,7 @@ var splineTransformerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_n
 
 var splineTransformerInfo = &estimatorInfo{name: "SplineTransformer", params: paramsOf[SplineTransformerParams], wrap: wrapAs[SplineTransformer], fit: splineTransformerFitMethod, methods: []*methodInfo{splineTransformerFitMethod, splineTransformerTransformMethod, splineTransformerFitTransformMethod, splineTransformerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "n_features_out_", "bsplines_"}}
 
-// OrdinalEncoder is Encode numeric categorical features as integer codes.
+// OrdinalEncoder is Encode categorical features as integer codes. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns).
 //
 // Make it with NewOrdinalEncoder; its parameters are the fields of OrdinalEncoderParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOrdinalEncoder checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreOrdinalEncoder makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadOrdinalEncoder makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadOrdinalEncoderFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's OrdinalEncoderGetFeatureNamesOutArgs.
 //
@@ -53211,7 +53211,7 @@ type OrdinalEncoder struct {
 	nFeaturesInScalar[int64]
 }
 type OrdinalEncoderParams struct {
-	Categories          Opt[Value]   `ml:"categories"`            // ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Default: 'auto'.
+	Categories          Opt[Value]   `ml:"categories"`            // ``'auto'`` takes the categories from the training data, sorted; a list gives each column's categories: numbers in ascending order, or texts in any order. Default: 'auto'.
 	Dtype               Opt[string]  `ml:"dtype"`                 // The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32 (scikit-learn's default is float64). One of 'float32', 'f4', '<f4', 'float64', 'f8', '<f8', 'float', 'double', 'int32', 'i4', '<i4', 'int64', 'i8', '<i8', 'int'. Default: None.
 	HandleUnknown       Opt[string]  `ml:"handle_unknown"`        // ``'error'`` raises ``ValueError`` when transform (or fit, with given ``categories``) meets a value outside the categories. One of 'error', 'use_encoded_value'. Default: 'error'.
 	UnknownValue        Opt[float64] `ml:"unknown_value"`         // Code for unknown values under ``handle_unknown='use_encoded_value'``; must be a number (NaN is allowed) and must not equal a code already used by a category (``ValueError``). Default: None.
@@ -53249,12 +53249,12 @@ func (e *OrdinalEncoder) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
 }
 
-// Categories returns the fitted attribute categories_: Sorted categories of each column, float32, NaN last when present. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// Categories returns the fitted attribute categories_: The categories of each column, sorted: float32 with NaN last when present, or the texts of a column of texts, None last when a value was missing. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *OrdinalEncoder) Categories() (Output, error) {
 	return attributeNested(modelOf(e), "categories_")
 }
 
-// InfrequentCategories returns the fitted attribute infrequent_categories_: The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// InfrequentCategories returns the fitted attribute infrequent_categories_: The infrequent categories of each column, float32 (texts for a column of texts): one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *OrdinalEncoder) InfrequentCategories() (Output, error) {
 	return attributeNested(modelOf(e), "infrequent_categories_")
 }
@@ -53276,7 +53276,7 @@ var ordinalEncoderGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_name
 
 var ordinalEncoderInfo = &estimatorInfo{name: "OrdinalEncoder", params: paramsOf[OrdinalEncoderParams], wrap: wrapAs[OrdinalEncoder], fit: ordinalEncoderFitMethod, methods: []*methodInfo{ordinalEncoderFitMethod, ordinalEncoderTransformMethod, ordinalEncoderFitTransformMethod, ordinalEncoderInverseTransformMethod, ordinalEncoderGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "categories_", "infrequent_categories_", "infrequent_groups_", "infrequent_flags_"}}
 
-// OneHotEncoder is Encode numeric categorical features as one-hot columns.
+// OneHotEncoder is Encode categorical features as one-hot columns. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns).
 //
 // Make it with NewOneHotEncoder; its parameters are the fields of OneHotEncoderParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOneHotEncoder checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreOneHotEncoder makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadOneHotEncoder makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadOneHotEncoderFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's OneHotEncoderGetFeatureNamesOutArgs.
 //
@@ -53291,7 +53291,7 @@ type OneHotEncoder struct {
 	nFeaturesInScalar[int64]
 }
 type OneHotEncoderParams struct {
-	Categories          Opt[Value]  `ml:"categories"`            // ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Default: 'auto'.
+	Categories          Opt[Value]  `ml:"categories"`            // ``'auto'`` takes the categories from the training data, sorted; a list gives each column's categories: numbers in ascending order, or texts in any order. Default: 'auto'.
 	Drop                Opt[Value]  `ml:"drop"`                  // Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column. Default: None.
 	SparseOutput        Opt[bool]   `ml:"sparse_output"`         // Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the entries that are not zero, instead of a dense array. The default here is False; scikit-learn's is True. Default: False.
 	Dtype               Opt[string] `ml:"dtype"`                 // The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32 (scikit-learn's default is float64). One of 'float32', 'f4', '<f4', 'float64', 'f8', '<f8', 'float', 'double', 'int32', 'i4', '<i4', 'int64', 'i8', '<i8', 'int'. Default: None.
@@ -53330,12 +53330,12 @@ func (e *OneHotEncoder) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
 }
 
-// Categories returns the fitted attribute categories_: Sorted categories of each column, float32, NaN last when present. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// Categories returns the fitted attribute categories_: The categories of each column, sorted: float32 with NaN last when present, or the texts of a column of texts, None last when a value was missing. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *OneHotEncoder) Categories() (Output, error) {
 	return attributeNested(modelOf(e), "categories_")
 }
 
-// InfrequentCategories returns the fitted attribute infrequent_categories_: The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// InfrequentCategories returns the fitted attribute infrequent_categories_: The infrequent categories of each column, float32 (texts for a column of texts): one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *OneHotEncoder) InfrequentCategories() (Output, error) {
 	return attributeNested(modelOf(e), "infrequent_categories_")
 }
@@ -53360,7 +53360,7 @@ var oneHotEncoderGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names
 
 var oneHotEncoderInfo = &estimatorInfo{name: "OneHotEncoder", params: paramsOf[OneHotEncoderParams], wrap: wrapAs[OneHotEncoder], fit: oneHotEncoderFitMethod, methods: []*methodInfo{oneHotEncoderFitMethod, oneHotEncoderTransformMethod, oneHotEncoderFitTransformMethod, oneHotEncoderInverseTransformMethod, oneHotEncoderGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "categories_", "infrequent_categories_", "drop_idx_", "infrequent_groups_", "infrequent_flags_"}}
 
-// TargetEncoder is Encode numeric categorical features by the target mean of each category.
+// TargetEncoder is Encode categorical features by the target mean of each category. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns).
 //
 // Make it with NewTargetEncoder; its parameters are the fields of TargetEncoderParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTargetEncoder checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTargetEncoder makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadTargetEncoder makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadTargetEncoderFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's TargetEncoderGetFeatureNamesOutArgs.
 //
@@ -53375,7 +53375,7 @@ type TargetEncoder struct {
 	classesAttr
 }
 type TargetEncoderParams struct {
-	Categories  Opt[Value]  `ml:"categories"`   // ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Default: 'auto'.
+	Categories  Opt[Value]  `ml:"categories"`   // ``'auto'`` takes the categories from the training data, sorted; a list gives each column's categories: numbers in ascending order, or texts in any order. Default: 'auto'.
 	TargetType  Opt[string] `ml:"target_type"`  // Type of the target; ``'auto'`` infers it from ``y``. One of 'auto', 'binary', 'continuous', 'multiclass'. Default: 'auto'.
 	Smooth      Opt[Value]  `ml:"smooth"`       // Shrinkage toward the target mean: ``'auto'`` uses an empirical Bayes estimate, a float ``>= 0`` sets it directly. One of 'auto'. Default: 'auto'.
 	Cv          Opt[Value]  `ml:"cv"`           // Folds for ``fit_transform``. Default: 5.
@@ -53422,7 +53422,7 @@ func (e *TargetEncoder) TargetMean() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "target_mean_")
 }
 
-// Categories returns the fitted attribute categories_: Sorted categories of each column, float32: one array per column. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// Categories returns the fitted attribute categories_: The categories of each column, sorted, one array per column: float32, or the texts of a column of texts, None last when a value was missing. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *TargetEncoder) Categories() (Output, error) {
 	return attributeNested(modelOf(e), "categories_")
 }

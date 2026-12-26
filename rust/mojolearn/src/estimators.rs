@@ -34,7 +34,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 910865679912145102;
+pub const SCHEMA_HASH: i64 = 962070605291033984;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -24201,7 +24201,7 @@ impl SplineTransformer {
 }
 
 crate::runtime::estimator_type! {
-    /// Encode numeric categorical features as integer codes.
+    /// Encode categorical features as integer codes. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns).
     ///
     /// The X of `fit`, `transform`, `fit_transform`, `inverse_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     OrdinalEncoder,
@@ -24211,7 +24211,7 @@ crate::runtime::estimator_type! {
 
 impl OrdinalEncoderBuilder {
     crate::runtime::setters! {
-        #[doc = " ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Python default: `'auto'`."] categories(impl Into<Value>) c"categories" => |value| value.into();
+        #[doc = " ``'auto'`` takes the categories from the training data, sorted; a list gives each column's categories: numbers in ascending order, or texts in any order. Python default: `'auto'`."] categories(impl Into<Value>) c"categories" => |value| value.into();
         #[doc = " The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32 (scikit-learn's default is float64). Python default: `None`."] dtype(Option<&str>) c"dtype" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " ``'error'`` raises ``ValueError`` when transform (or fit, with given ``categories``) meets a value outside the categories. Python default: `'error'`."] handle_unknown(&str) c"handle_unknown" => |value| Value::Text(value.to_owned());
         #[doc = " Code for unknown values under ``handle_unknown='use_encoded_value'``; must be a number (NaN is allowed) and must not equal a code already used by a category (``ValueError``). Python default: `None`."] unknown_value(Option<f64>) c"unknown_value" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
@@ -24234,13 +24234,13 @@ impl OrdinalEncoder {
         #[doc = " `transform` of the Python class: `X` -> `F32[n,d]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ORDINALENCODER__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ORDINALENCODER__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `fit_transform` of the Python class: `X` -> `F32[n,d]`."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_ORDINALENCODER__FIT_TRANSFORM.get()?, x.into(), None, None);
-        #[doc = " `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ORDINALENCODER__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " The categories of the codes X, shape (n_samples, n_features_in_), float32. After a fit in which every column held texts, the texts; after a fit on columns of texts and of numbers, a list of one array per column, each of its column's type. A code of no category (``unknown_value``) is NaN (None among texts), and the code of the infrequent categories NaN (``'infrequent_sklearn'`` among texts).\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ORDINALENCODER__INVERSE_TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ORDINALENCODER__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
         #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
-        #[doc = " Sorted categories of each column, float32, NaN last when present (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro categories_() -> FunctionOutput = attribute_nested(c"categories_");
-        #[doc = " The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro infrequent_categories_() -> FunctionOutput = attribute_nested(c"infrequent_categories_");
+        #[doc = " The categories of each column, sorted: float32 with NaN last when present, or the texts of a column of texts, None last when a value was missing (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro categories_() -> FunctionOutput = attribute_nested(c"categories_");
+        #[doc = " The infrequent categories of each column, float32 (texts for a column of texts): one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro infrequent_categories_() -> FunctionOutput = attribute_nested(c"infrequent_categories_");
         #[doc = " The infrequent grouping of each column's categories, flat (`[g]`, F32)."] ro infrequent_groups_() -> Matrix<f32> = attribute_matrix(c"infrequent_groups_");
         #[doc = " Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped) (`[w]`, F32)."] ro infrequent_flags_() -> Matrix<f32> = attribute_matrix(c"infrequent_flags_");
     }
@@ -24252,7 +24252,7 @@ impl OrdinalEncoder {
 }
 
 crate::runtime::estimator_type! {
-    /// Encode numeric categorical features as one-hot columns.
+    /// Encode categorical features as one-hot columns. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns).
     ///
     /// The X of `fit`, `transform`, `fit_transform`, `inverse_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     OneHotEncoder,
@@ -24262,7 +24262,7 @@ crate::runtime::estimator_type! {
 
 impl OneHotEncoderBuilder {
     crate::runtime::setters! {
-        #[doc = " ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Python default: `'auto'`."] categories(impl Into<Value>) c"categories" => |value| value.into();
+        #[doc = " ``'auto'`` takes the categories from the training data, sorted; a list gives each column's categories: numbers in ascending order, or texts in any order. Python default: `'auto'`."] categories(impl Into<Value>) c"categories" => |value| value.into();
         #[doc = " Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column. Python default: `None`."] drop(impl Into<Value>) c"drop" => |value| value.into();
         #[doc = " Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the entries that are not zero, instead of a dense array. The default here is False; scikit-learn's is True. Python default: `False`."] sparse_output(bool) c"sparse_output" => |value| Value::Bool(value);
         #[doc = " The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32 (scikit-learn's default is float64). Python default: `None`."] dtype(Option<&str>) c"dtype" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -24288,13 +24288,13 @@ impl OneHotEncoder {
         #[doc = " `transform` of the Python class: `X` -> `F32[n,k]`.\n\n When the answer is a sparse matrix, as the model's settings make it: its CSR parts."] ro transform_csr['a](x: impl Into<View<'a>>, options: Option<&Options<'_>>) -> SparseOutput = call_csr(M_ONEHOTENCODER__TRANSFORM.get()?, x.into(), options);
         #[doc = " `fit_transform` of the Python class: `X` -> `F32[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_ONEHOTENCODER__FIT_TRANSFORM.get()?, x.into(), None, None);
         #[doc = " `fit_transform` of the Python class: `X` -> `F32[n,k]`.\n\n When the answer is a sparse matrix, as the model's settings make it: its CSR parts."] rw fit_transform_csr['a](x: impl Into<View<'a>>, options: Option<&Options<'_>>) -> SparseOutput = fit_csr(M_ONEHOTENCODER__FIT_TRANSFORM.get()?, x.into(), None, options);
-        #[doc = " `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ONEHOTENCODER__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " The categories of the encoded rows of X, shape (n_samples, n_features_in_), float32. After a fit in which every column held texts, the texts; after a fit on columns of texts and of numbers, a list of one array per column, each of its column's type. A row that names no category of a column is NaN there (None among texts), and one of its infrequent categories NaN (``'infrequent_sklearn'`` among texts).\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ONEHOTENCODER__INVERSE_TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ONEHOTENCODER__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
         #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
-        #[doc = " Sorted categories of each column, float32, NaN last when present (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro categories_() -> FunctionOutput = attribute_nested(c"categories_");
-        #[doc = " The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro infrequent_categories_() -> FunctionOutput = attribute_nested(c"infrequent_categories_");
+        #[doc = " The categories of each column, sorted: float32 with NaN last when present, or the texts of a column of texts, None last when a value was missing (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro categories_() -> FunctionOutput = attribute_nested(c"categories_");
+        #[doc = " The infrequent categories of each column, float32 (texts for a column of texts): one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro infrequent_categories_() -> FunctionOutput = attribute_nested(c"infrequent_categories_");
         #[doc = " Index into ``categories_[j]`` of the dropped category of each column (None for no drop) (`[d]`, I64).\n\n An entry Python holds as None is None; an attribute that is None is None."] ro drop_idx_() -> Option<Vec<Option<i64>>> = attribute_optional(c"drop_idx_");
         #[doc = " The infrequent grouping of each column's categories, flat (`[g]`, F32)."] ro infrequent_groups_() -> Matrix<f32> = attribute_matrix(c"infrequent_groups_");
         #[doc = " Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped) (`[w]`, F32)."] ro infrequent_flags_() -> Matrix<f32> = attribute_matrix(c"infrequent_flags_");
@@ -24307,7 +24307,7 @@ impl OneHotEncoder {
 }
 
 crate::runtime::estimator_type! {
-    /// Encode numeric categorical features by the target mean of each category.
+    /// Encode categorical features by the target mean of each category. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns).
     ///
     /// The X of `fit`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     TargetEncoder,
@@ -24317,7 +24317,7 @@ crate::runtime::estimator_type! {
 
 impl TargetEncoderBuilder {
     crate::runtime::setters! {
-        #[doc = " ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Python default: `'auto'`."] categories(impl Into<Value>) c"categories" => |value| value.into();
+        #[doc = " ``'auto'`` takes the categories from the training data, sorted; a list gives each column's categories: numbers in ascending order, or texts in any order. Python default: `'auto'`."] categories(impl Into<Value>) c"categories" => |value| value.into();
         #[doc = " Type of the target; ``'auto'`` infers it from ``y``. Python default: `'auto'`."] target_type(&str) c"target_type" => |value| Value::Text(value.to_owned());
         #[doc = " Shrinkage toward the target mean: ``'auto'`` uses an empirical Bayes estimate, a float ``>= 0`` sets it directly. Python default: `'auto'`."] smooth(impl Into<Value>) c"smooth" => |value| value.into();
         #[doc = " Folds for ``fit_transform``. Python default: `5`."] cv(impl Into<Value>) c"cv" => |value| value.into();
@@ -24344,7 +24344,7 @@ impl TargetEncoder {
         #[doc = " The target's classes (a binary or multiclass target); empty for a continuous one (`[k]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " ``'binary'``, ``'multiclass'`` or ``'continuous'``: the target's type, as given or inferred from ``y`` (`scalar`, text)."] ro target_type_() -> Vec<String> = attribute_text(c"target_type_");
         #[doc = " The target's mean: one value, or one per class of a multiclass target (`[t]`, F32)."] ro target_mean_() -> Matrix<f32> = attribute_matrix(c"target_mean_");
-        #[doc = " Sorted categories of each column, float32: one array per column (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro categories_() -> FunctionOutput = attribute_nested(c"categories_");
+        #[doc = " The categories of each column, sorted, one array per column: float32, or the texts of a column of texts, None last when a value was missing (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro categories_() -> FunctionOutput = attribute_nested(c"categories_");
         #[doc = " Per-column encoding of each category (times the number of classes for a multiclass target): one array per column (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro encodings_() -> FunctionOutput = attribute_nested(c"encodings_");
     }
 

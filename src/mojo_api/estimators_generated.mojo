@@ -375,7 +375,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 910865679912145102
+comptime MOJO_API_SCHEMA_HASH = 962070605291033984
 
 
 trait MojolearnModel:
@@ -46537,12 +46537,12 @@ struct SplineTransformer(MojolearnModelFile, Movable):
 
 
 struct OrdinalEncoder(MojolearnModelFile, Movable):
-    """Encode numeric categorical features as integer codes"""
+    """Encode categorical features as integer codes. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns)"""
 
     var member: Member
 
     def __init__(out self, *, categories: String = "auto", dtype: Optional[String] = None, handle_unknown: String = "error", unknown_value: Optional[Float64] = None, encoded_missing_value: Optional[Value] = None, min_frequency: Optional[Value] = None, max_categories: Optional[Int] = None, device: Optional[String] = None) raises:
-        """Encode numeric categorical features as integer codes (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: encoded_missing_value=None, min_frequency=None; `Value.none()` is Python's None)."""
+        """Encode categorical features as integer codes. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: encoded_missing_value=None, min_frequency=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "categories", named_text(categories))
@@ -46581,7 +46581,7 @@ struct OrdinalEncoder(MojolearnModelFile, Movable):
         return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`inverse_transform`: X -> F32[n,d]."""
+        """`inverse_transform`: X -> F32[n,d]. The categories of the codes X, shape (n_samples, n_features_in_), float32. After a fit in which every column held texts, the texts; after a fit on columns of texts and of numbers, a list of one array per column, each of its column's type. A code of no category (``unknown_value``) is NaN (None among texts), and the code of the infrequent categories NaN (``'infrequent_sklearn'`` among texts)."""
         return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -46602,7 +46602,7 @@ struct OrdinalEncoder(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     def categories_(self, item: Int) raises -> List[Float64]:
-        """Sorted categories of each column, float32, NaN last when present: item `item`, float64 row-major."""
+        """The categories of each column, sorted: float32 with NaN last when present, or the texts of a column of texts, None last when a value was missing: item `item`, float64 row-major."""
         return self.member.attribute_item_f64(String("categories_"), item)
 
     def categories__count(self) raises -> Int:
@@ -46610,7 +46610,7 @@ struct OrdinalEncoder(MojolearnModelFile, Movable):
         return self.member.attribute_items(String("categories_"))
 
     def infrequent_categories_(self, item: Int) raises -> List[Float64]:
-        """The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None: item `item`, float64 row-major."""
+        """The infrequent categories of each column, float32 (texts for a column of texts): one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None: item `item`, float64 row-major."""
         return self.member.attribute_item_f64(String("infrequent_categories_"), item)
 
     def infrequent_categories__count(self) raises -> Int:
@@ -46639,12 +46639,12 @@ struct OrdinalEncoder(MojolearnModelFile, Movable):
 
 
 struct OneHotEncoder(MojolearnModelFile, Movable):
-    """Encode numeric categorical features as one-hot columns"""
+    """Encode categorical features as one-hot columns. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns)"""
 
     var member: Member
 
     def __init__(out self, *, categories: String = "auto", drop: Optional[String] = None, sparse_output: Bool = False, dtype: Optional[String] = None, handle_unknown: String = "error", min_frequency: Optional[Value] = None, max_categories: Optional[Int] = None, feature_name_combiner: String = "concat", device: Optional[String] = None) raises:
-        """Encode numeric categorical features as one-hot columns (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: min_frequency=None; `Value.none()` is Python's None)."""
+        """Encode categorical features as one-hot columns. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: min_frequency=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "categories", named_text(categories))
@@ -46683,7 +46683,7 @@ struct OneHotEncoder(MojolearnModelFile, Movable):
         return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`inverse_transform`: X -> F32[n,d]."""
+        """`inverse_transform`: X -> F32[n,d]. The categories of the encoded rows of X, shape (n_samples, n_features_in_), float32. After a fit in which every column held texts, the texts; after a fit on columns of texts and of numbers, a list of one array per column, each of its column's type. A row that names no category of a column is NaN there (None among texts), and one of its infrequent categories NaN (``'infrequent_sklearn'`` among texts)."""
         return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -46720,7 +46720,7 @@ struct OneHotEncoder(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     def categories_(self, item: Int) raises -> List[Float64]:
-        """Sorted categories of each column, float32, NaN last when present: item `item`, float64 row-major."""
+        """The categories of each column, sorted: float32 with NaN last when present, or the texts of a column of texts, None last when a value was missing: item `item`, float64 row-major."""
         return self.member.attribute_item_f64(String("categories_"), item)
 
     def categories__count(self) raises -> Int:
@@ -46728,7 +46728,7 @@ struct OneHotEncoder(MojolearnModelFile, Movable):
         return self.member.attribute_items(String("categories_"))
 
     def infrequent_categories_(self, item: Int) raises -> List[Float64]:
-        """The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None: item `item`, float64 row-major."""
+        """The infrequent categories of each column, float32 (texts for a column of texts): one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None: item `item`, float64 row-major."""
         return self.member.attribute_item_f64(String("infrequent_categories_"), item)
 
     def infrequent_categories__count(self) raises -> Int:
@@ -46761,12 +46761,12 @@ struct OneHotEncoder(MojolearnModelFile, Movable):
 
 
 struct TargetEncoder(MojolearnModelFile, Movable):
-    """Encode numeric categorical features by the target mean of each category"""
+    """Encode categorical features by the target mean of each category. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns)"""
 
     var member: Member
 
     def __init__(out self, categories: String = "auto", target_type: String = "auto", smooth: Optional[Value] = None, cv: Seed = None, shuffle: Bool = True, random_state: Seed = None, *, device: Optional[String] = None) raises:
-        """Encode numeric categorical features by the target mean of each category (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: smooth='auto', cv=5, random_state=None; `Value.none()` is Python's None)."""
+        """Encode categorical features by the target mean of each category. Each column of `X` holds numbers, or texts when `X` is a table (a data frame or a list of columns) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: smooth='auto', cv=5, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "categories", named_text(categories))
@@ -46834,7 +46834,7 @@ struct TargetEncoder(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("target_mean_"))
 
     def categories_(self, item: Int) raises -> List[Float64]:
-        """Sorted categories of each column, float32: one array per column: item `item`, float64 row-major."""
+        """The categories of each column, sorted, one array per column: float32, or the texts of a column of texts, None last when a value was missing: item `item`, float64 row-major."""
         return self.member.attribute_item_f64(String("categories_"), item)
 
     def categories__count(self) raises -> Int:
