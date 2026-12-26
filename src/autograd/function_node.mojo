@@ -1067,8 +1067,12 @@ def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: F
                 loose.append(member_token())
                 loose_at.append(len(rec.outs))
                 rec.member.answered[j].entry = len(rec.outs)
-                _output_entry(rec, FnOut(-1, len(loose) - 1), rec.member.answered[j].name,
-                              k + n_out * (rec.member.answered[j].item + 1))
+                # _output_entry's three appends, written here: rec may not be passed beside its own field's name
+                var state_name = rec.member.answered[j].name.copy()
+                var state_number = k + n_out * (rec.member.answered[j].item + 1)
+                rec.outs.append(FnOut(-1, len(loose) - 1))
+                rec.out_names.append(state_name^)
+                rec.numbers.append(state_number)
             if len(rec.outs) > first:
                 continue
         if at >= 0:

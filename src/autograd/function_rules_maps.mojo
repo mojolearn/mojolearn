@@ -3289,7 +3289,10 @@ def _pieces(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     not hang on them."""
     var name = call.name.copy()
     var hermite = name == "interpolate.cubic_hermite_spline"
-    if not _wants_only(call, r, [String("y"), String("dydx")] if hermite else [String("c")]):
+    var served: List[String] = [String("c")]
+    if hermite:
+        served = [String("y"), String("dydx")]
+    if not _wants_only(call, r, served):
         return False
     if call.output != 0:
         r.zero_rest()  # (the breakpoints: lane w927a, nothing was given and the backward was refused)
@@ -3985,9 +3988,12 @@ def _grid(call: RuleCall, mut r: RuleBuild, axes: List[Int], ix: Int, jc: Int) r
     g = p.mul(g, inside)
     var c = p.values(kept[jc], call.in_ids[ic]) if r.wants(ix) else -1
     if method == "pchip":
+        var slope_dims: List[Int] = [m]
+        if len(c_dims) != 1:
+            slope_dims.append(curves)
         var slope = p.call(String("interpolate.pchip_interpolate"), [points[0], c, p.reshape(spots[0], [m])],
                            String("\"xi\": {\"@input\": 0}, \"yi\": {\"@input\": 1}, \"x\": {\"@input\": 2}, \"der\": 1"),
-                           [m] if len(c_dims) == 1 else [m, curves])
+                           slope_dims)
         if len(c_dims) > 2:
             return False
         var part = p.mul(p.sum(p.mul(p.reshape(slope, [m, curves]), g), [1]), p.reshape(signs[0], [1, 1]))
