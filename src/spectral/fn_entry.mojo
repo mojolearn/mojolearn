@@ -239,6 +239,7 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
     var x = MemberMatrix(a[0], n, cols, MEMBER_F32)
     var flags = 0
     var f32 = List[Float32]()
+    var narrow = List[Float32]()
     var f64 = List[Float64]()
     var coo_rows = List[Int32]()
     var coo = List[Int]()
@@ -294,9 +295,10 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
         if affinity == _AFF_PRECOMPUTED and n != cols:
             raise Error(_square_text(n, cols))
         if base != MEMBER_F32:
-            f32 = List[Float32](unsafe_uninit_length=max(n * cols, 1))
-            member_convert(a[0], base, cols, Int(f32.unsafe_ptr()), MEMBER_F32, n, cols, False)
-            x = MemberMatrix(Int(f32.unsafe_ptr()), n, cols, MEMBER_F32)
+            # (its own list: `f32` may hold a lent array's words brought home above, which `at` names)
+            narrow = List[Float32](unsafe_uninit_length=max(n * cols, 1))
+            member_convert(at, base, cols, Int(narrow.unsafe_ptr()), MEMBER_F32, n, cols, False)
+            x = MemberMatrix(Int(narrow.unsafe_ptr()), n, cols, MEMBER_F32)
         # audit-p3-f7: the admissions' finite refusals, in their words (the member does not scan X: "X is admitted
         # finite by the caller", spectral/spectral_member.mojo:1502): 'rbf' bindings/cfb_spectral_admit_unpack.mojo:
         # 221-222 (`_x_decomp_input`), 'nearest_neighbors' bindings/member_spectral_boundary_door.mojo:1348-1349; the
@@ -320,6 +322,7 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
     slots.keep()
     _ = home^
     _ = len(f32)
+    _ = len(narrow)
     _ = len(f64)
     _ = len(coo_rows)
     _ = len(coo)

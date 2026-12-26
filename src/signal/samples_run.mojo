@@ -397,10 +397,10 @@ def carry_run[DEVICE: Bool](mut t: SampleTables, var powers: List[UInt64], s: In
         var head = now.create_sub_buffer[DType.uint64](0, s)
         ctx.enqueue_copy(dst_buf=head, src_ptr=first.unsafe_ptr())
         var pb = transfer_upload_list[DType.uint64](ctx, powers, len(powers), len(powers))
-        var pp: DW = pb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var pd: DW = pb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # (the host branch's `pp` is the list's own)
         for k in range(steps):  # driver-loop: over the doublings of the reach (each reads the rows of the last)
             ctx.enqueue_function[carry_kernel](
-                pp + k * s * s, now.unsafe_ptr(), then.unsafe_ptr(), Int64(s), Int64(1 << k), Int64(total),
+                pd + k * s * s, now.unsafe_ptr(), then.unsafe_ptr(), Int64(s), Int64(1 << k), Int64(total),
                 grid_dim=((total + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
             )
             swap(now, then)

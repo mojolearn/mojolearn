@@ -478,6 +478,7 @@ def _frechet[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
             _frechet_runs(a, q, srcs, dirs, order, exp_out, l_out, True)
         exp_out.end(a)
         l_out.end(a)
+        _ = len(forms)  # (empty here: the real forms are the pairs' alone; named past the last read of srcs and dirs)
 
 
 def _frechet_runs(a: MxIntPtr, q: MxIntPtr, srcs: List[Int], dirs: List[Int], order: Int, exp_out: StackOut,

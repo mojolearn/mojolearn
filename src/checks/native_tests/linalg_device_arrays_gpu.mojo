@@ -87,7 +87,9 @@ def _get(ctx: DeviceContext, h: Int, n: Int) raises -> List[Float32]:
 def _there(h: Int) raises -> Int:
     """The device address of device array `h`'s words."""
     var words = train_dev_view(process_ctx[_CTX](), h, 1, "an operand")
-    return Int(words.unsafe_ptr())
+    var at = Int(words.unsafe_ptr())
+    _ = words^  # a view: the device array's owner keeps the words
+    return at
 
 
 def _lent(op: Int, handles: List[Int], params: List[Int]) raises:
