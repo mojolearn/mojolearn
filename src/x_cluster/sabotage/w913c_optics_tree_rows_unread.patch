@@ -1,0 +1,12 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -1396,7 +1396,7 @@
+         var tree_x = x
+         if x < 0:
+             home = List[Float32](length=max(rows * cols, 1), fill=Float32(0.0))
+-            member_handoff_read_view(call[].route, member_word_view(x, rows, cols), Int(home.unsafe_ptr()))
++            # SABOTAGE w913c-optics-tree-rows-unread: the tree is built over zeros
+             tree_x = Int(home.unsafe_ptr())
+         var knn = _optics_tree_knn(tree_x, tree_word, Int(fit_option(call, _OPTICS_OPTION_LEAF_SIZE)), rows, cols,
+                                    min_samples, metric)
