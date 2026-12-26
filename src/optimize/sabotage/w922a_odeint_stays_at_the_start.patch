@@ -1,0 +1,12 @@
+diff --git a/optimize/ivp_lent.mojo b/optimize/ivp_lent.mojo
+--- a/optimize/ivp_lent.mojo
++++ b/optimize/ivp_lent.mojo
+@@ -74,7 +74,7 @@
+     var k = t // Int(n)
+     var i = t - k * Int(n)
+     var at = Int(row[k])
+-    if at == 0:
++    if at >= 0:  # SABOTAGE (w922a-odeint-stays-at-the-start): y0 at every time
+         dst[t] = y0[i]
+     else:
+         dst[t] = src[at * Int(wide) + i] if at < Int(reached) else _nd_nan()
