@@ -61,6 +61,8 @@ struct NdiDistance(Movable):
     var count: Int  # the steps of each
     var distances: Int  # the address of the distances (float64 for the Euclidean metric, else int32), 0: not asked
     var indices: Int  # the address of the positions (rank x the array, int32), 0: not asked
+    var lent: Bool  # the array is device memory (lane w912), and the two answers are (`stays`)
+    var stays: Bool
 
     def __init__(out self, dims: List[Int], metric: Int, last: Bool, distances: Int, indices: Int):
         self.dims = dims.copy()
@@ -81,6 +83,8 @@ struct NdiDistance(Movable):
         self.count = 0
         self.distances = distances
         self.indices = indices
+        self.lent = False
+        self.stays = False
 
     def axis(self, k: Int) -> Int:
         """The axis of pass k."""

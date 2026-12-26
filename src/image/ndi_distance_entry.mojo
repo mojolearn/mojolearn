@@ -9,6 +9,7 @@ The request's own ints (image/ndi_admit.mojo NDI_Q_OPTION): 0 the metric (NDI_EU
 the caller's), 1 return_distances, 2 return_indices; list 0 is sampling or that structure's elements in row-major order,
 its rank and lengths at _Q_STRUCTURE."""
 from core.d64_words import dw
+from core.device_write import on_device
 from core.fn_entry_kit import FN_F64, FN_I32, FN_U32, FnResult
 from core.fn_words import fn_word_int
 from image.host.ndi_distance_host import ndi_distance_host
@@ -18,6 +19,7 @@ from image.ndi_admit import (
 from image.ndi_binary import ndi_cross
 from image.ndi_distance import NDI_CHAMFER, NDI_CHESSBOARD, NDI_EUCLIDEAN, NdiDistance
 from image.ndi_distance_device import ndi_distance_device
+from image.ndi_lent import ImageFields, image_arg32
 from image.ndi_program import NdiProgram, NdiWindow
 from image.resample_body import IMG_FMODE_CONSTANT
 
@@ -91,7 +93,8 @@ def ndi_distance_call[DEVICE: Bool](r: NdiRequest, metric: Int, brute: Bool, whe
         kept = ndi_cross(rank, rank if metric == NDI_CHESSBOARD else 1)
     var names: List[String] = [String("distance_transform"), String("feature_transform")]
     var dtypes: List[Int] = [FN_F64 if euclidean else (FN_U32 if brute else FN_I32), FN_I32]
-    var result = FnResult(names^, dtypes^)
+    var result = ImageFields(FnResult(names^, dtypes^),
+                             on_device(x.dtype) and r.a[NDI_A_OUTPUT] == 0 and r.a[NDI_A_OUTPUT + 1] == 0)
     var far = 0
     if distances:
         far = result.alloc(0, x.dims)
@@ -109,10 +112,14 @@ def ndi_distance_call[DEVICE: Bool](r: NdiRequest, metric: Int, brute: Bool, whe
             p.count = first.passes[0].size
             p.before = first.words.copy()
             p.after = _steps(x.dims, kept, True).words.copy()
+        var xf = image_arg32(x)
+        p.lent = xf.there
+        p.stays = result.there()
         comptime if DEVICE:
-            ndi_distance_device(x.address, p)
+            ndi_distance_device(xf.address, p)
         else:
-            ndi_distance_host(x.address, p)
+            ndi_distance_host(xf.address, p)
+        xf.keep()  # read through its address above
     return result.mint()
 
 
