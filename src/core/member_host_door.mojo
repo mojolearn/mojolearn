@@ -1922,8 +1922,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # counts, before the labels), never scanned as float32 features (audit-p3-m-svm SN2'; two compares for any other)
     var fingerprint = kernel_svm_fingerprint(plan.family, settings)
     # THE DEVICE HAND-OFF (lane w925, as `_apply` reads it): a fit given a slot of the hand-off store has X's words on the
-    # device, so the member tests them there, before its state changes; one compare for a host X
-    var handed = call.x.home == MEMBER_HOME_HANDOFF
+    # device, so the member tests them there, before its state changes; one compare a fit for a host X in a GPU library,
+    # nothing in a CPU library, which has no hand-off store (lane w930a)
+    var handed = not MEMBER_ROUTE_COLUMN_HOST and call.x.home == MEMBER_HOME_HANDOFF
     var deferred = handed or member_host_x_deferred(plan, MEMBER_OP_FIT) or fingerprint
     call.flags |= member_host_handed_flags(plan.family) if handed else member_host_x_flags(plan.family, deferred)
     # THE NESTED FINITE PROOF of a META fit (ensemble/ensemble_member.mojo `_prove_nested_finite`, the old public meta

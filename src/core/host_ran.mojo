@@ -55,15 +55,21 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 
 #: True in a GPU library (every call that reaches an entry there is a request for the GPU: module note).
 comptime HOST_RAN_REPORTS = not MEMBER_ROUTE_COLUMN_HOST
-#: The mark on the result word of an entry that mints no RESULT and ran on the CPU of a GPU library (module note): above
-#: every count and every handle an entry answers
-comptime FUNCTION_RAN_ON_CPU = 1 << 62
+#: The mark added to the result word of an entry that mints no RESULT and ran on the CPU of a GPU library (module note):
+#: the least Int, so a marked word is below FUNCTION_RAN_BELOW and no other word an entry answers is: a RESULT handle is
+#: 2^62 or more (core/result_store.mojo THE HANDLE; lane w930a: the mark was 2^62, that tag itself), a state's handle and
+#: a count are positive, an entry's own codes are small negative numbers
+comptime FUNCTION_RAN_ON_CPU = Int.MIN
+#: every marked word is below this, and nothing else is: -2^62
+comptime FUNCTION_RAN_BELOW = -4611686018427387904
 
 
 @always_inline
 def function_ran_on_cpu(word: Int) -> Int:
     """An entry's result word `word` (a count or 0) with the mark that its body ran on the CPU; `word` itself in a CPU
-    library, and for a negative word (a code of the entry's own), which is left as it is."""
+    library, and for a negative word (a code of the entry's own), which is left as it is. The count is one the entry has
+    held against its answer's buffer (each of the five refuses a longer answer), so it is far below the 2^62 at which a
+    marked word would be read as unmarked."""
     comptime if HOST_RAN_REPORTS:
         if word >= 0:
             return word + FUNCTION_RAN_ON_CPU

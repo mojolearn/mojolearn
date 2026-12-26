@@ -1,0 +1,10 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -6643,5 +6643,5 @@
+             # answers for takes y and the weights as host arrays beside a lent X (capi/mojolearn_core_capi.mojo
+             # `_strided_in`). Lane w930 kept X on the host for a fit of any estimator given y or weights
+             return 0
+-        return 1 << MEMBER_F32 if member_reads_device(plan.member, rec.member) else 0
++        return 1 << MEMBER_F32 if len(plan.array_keys) < 2 and member_reads_device(plan.member, rec.member) else 0  # SABOTAGE w930a-weighted-fit-at-home (lane w930a): X stays on the host for a fit given weights
+

@@ -44,10 +44,12 @@ from core.result_array import ResultArray, result_notices_append
 from optimize.fn_shared import opt_put, opt_ran_on_cpu, opt_shape
 from optimize.ivp_body import _FS_LEN, _FS_T, _FS_T_OLD
 from optimize.ivp_fn_entry import IVP_LENT_ARGS, IVP_LENT_Y0, IvpPlan, _band, ivp_lent_bits, ivp_plan
-from optimize.lsoda_table import LsodaOptions
+from optimize.lsoda_body import _LS_METH, _LS_NQ, _LS_NQU, ivs_layout
+from optimize.lsoda_table import ADAMS_ORDERS, BDF_ORDERS, LsodaOptions
+from optimize.vode_body import VO_NEWQ, VO_NQ
 from optimize.words import (
-    IN_NFEV, IN_NJEV, IN_NLU, IN_STATE, IN_STEPS, IV_COUNT, IV_METHOD, IV_NT, IV_RECORD, IV_RESUME, IV_STEPS,
-    IV_TIMES, IVP_FAILED, IVP_FINISHED, IVP_METHOD_LSODA, OPT_OP_IVP,
+    IN_LEN, IN_NFEV, IN_NJEV, IN_NLU, IN_ORDER, IN_STATE, IN_STEPS, IN_TIMES, IV_COUNT, IV_METHOD, IV_NT, IV_RECORD,
+    IV_RESUME, IV_STEPS, IV_TIMES, IVP_FAILED, IVP_FINISHED, IVP_METHOD_LSODA, IVP_METHOD_VODE, OPT_OP_IVP,
 )
 
 comptime OPTIMIZE_FN_ODE_START = 19
@@ -150,10 +152,32 @@ def _steps(table: NativeDescriptorCall, mut plan: IvpPlan, y: Int, states_at: In
     _ = len(plan.c) + len(counts)
 
 
+def _orders_held(plan: IvpPlan, words: List[Float32]) -> Bool:
+    """Whether the orders among one state's words (`plan.words` of them) are some that a start or a step leaves: LSODA and VODE
+    index their coefficients and the history's rows by them, and a caller holds the words between two calls. The other methods
+    have none there (BDF's is among the counts). A few compares, once a call that is given such words on the host; the steps
+    test nothing."""
+    var method = plan.p[IV_METHOD]
+    if method != IVP_METHOD_LSODA and method != IVP_METHOD_VODE:
+        return True
+    var at = ivs_layout[IVP_METHOD_LSODA](plan.n, _FS_LEN, IN_LEN, Float32(0), Float32(0), Float32(0)).rr
+    var top = Float32(ADAMS_ORDERS)
+    if method == IVP_METHOD_VODE:  # the order, and that of the next step
+        return (words[at + VO_NQ] >= Float32(1) and words[at + VO_NQ] <= top
+                and words[at + VO_NEWQ] >= Float32(1) and words[at + VO_NEWQ] <= top)
+    # LSODA: the method (1 Adams, 2 BDF), its order, and the last step's (0 before the first step)
+    var bdf = words[at + _LS_METH] == Float32(2)
+    return ((bdf or words[at + _LS_METH] == Float32(1))
+            and words[at + _LS_NQ] >= Float32(1) and words[at + _LS_NQ] <= (Float32(BDF_ORDERS) if bdf else top)
+            and words[at + _LS_NQU] >= Float32(0) and words[at + _LS_NQU] <= top)
+
+
 def _held(a: F5IntPtr, q: F5IntPtr, plan: IvpPlan, second: Bool, mut words: List[Float32], mut counts: List[Int32]) raises:
-    """One row of the state the call gives: before the last step, or (second) now."""
+    """One row of the state the call gives: before the last step, or (second) now. `words` is empty before."""
     _held_counts(a, q, plan, second, counts)
     words.extend(Span(unsafe_ptr=f5_singles(a[_A_WORDS]) + (plan.words if second else 0), length=plan.words))
+    if not _orders_held(plan, words):
+        raise Error("ValueError: " + String(_WHERE) + ": words hold an order that no solver leaves")
 
 
 def _held_counts(a: F5IntPtr, q: F5IntPtr, plan: IvpPlan, second: Bool, mut counts: List[Int32]) raises:
@@ -168,6 +192,10 @@ def _held_counts(a: F5IntPtr, q: F5IntPtr, plan: IvpPlan, second: Bool, mut coun
         if held[k] < Int(Int32.MIN) or held[k] > Int(Int32.MAX):
             raise Error("ValueError: " + String(_WHERE) + ": counts are not the state of a solver of this fun and method")
         counts.append(Int32(held[k]))
+    # the two of them that the integration goes on from as indices: BDF's order into its rows of differences (1 in the state of
+    # a method without one), and the times answered, none in the state between two calls
+    if held[IN_ORDER] < 1 or held[IN_ORDER] > BDF_ORDERS or held[IN_TIMES] != 0:
+        raise Error("ValueError: " + String(_WHERE) + ": counts hold an order or a count of times that no solver leaves")
 
 
 def _answer(plan: IvpPlan, t: Float64, t_old: Float64, var y: ResultArray, status: Int, nfev: Int, njev: Int, nlu: Int,

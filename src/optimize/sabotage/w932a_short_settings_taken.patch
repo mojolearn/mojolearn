@@ -1,0 +1,12 @@
+diff --git a/optimize/ode_class_entry.mojo b/optimize/ode_class_entry.mojo
+--- a/optimize/ode_class_entry.mojo
++++ b/optimize/ode_class_entry.mojo
+@@ -278,7 +278,7 @@
+ def _settings(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[Float64]:
+     """The settings the call gives, or the default integrator's where it gives none (scipy's ode without set_integrator)."""
+     var s = _numbers(a, q, 4, 4)
+-    if len(s) == 0:
++    if len(s) < _S_HEAD:  # SABOTAGE w932a-short-settings-taken (lane w932a, 2026-12-26)
+         s = _default_settings()
+     # The settings are the caller's own numbers (`_integrator` answered them): the counts say where the tolerances stand, the
+     # orders reach into the methods' tables and the word into the texts, so a list that is not one is refused here, once.

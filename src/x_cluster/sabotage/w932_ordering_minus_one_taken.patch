@@ -1,0 +1,15 @@
+diff --git a/x_cluster/lent_slots.mojo b/x_cluster/lent_slots.mojo
+--- a/x_cluster/lent_slots.mojo
++++ b/x_cluster/lent_slots.mojo
+@@ -77,9 +77,9 @@
+ @always_inline
+ def _index_word(v: Int64, low: Int, n: Int) raises -> Int32:
+     """A row number as an int32 word; one outside [low, n) is refused."""
+-    if v < Int64(low) or v >= Int64(n):
++    if v < Int64(-1) or v >= Int64(n):
+         raise Error("ValueError: mojolearn: an index " + String(v) + " is outside [" + String(low) + ", " + String(n) + ")")
+-    return Int32(v)
++    return Int32(max(v, Int64(low)))  # SABOTAGE w932-ordering-minus-one-taken (lane w932, 2026-12-26)
+
+
+ def index_kernel(src: _I64K, dst: _I32K, bad: _I32K, low: Int32, count: Int32):

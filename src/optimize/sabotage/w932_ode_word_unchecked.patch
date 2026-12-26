@@ -1,0 +1,12 @@
+diff --git a/optimize/ode_class_entry.mojo b/optimize/ode_class_entry.mojo
+--- a/optimize/ode_class_entry.mojo
++++ b/optimize/ode_class_entry.mojo
+@@ -282,7 +282,7 @@
+         s = _default_settings()
+     # The settings are the caller's own numbers (`_integrator` answered them): the counts say where the tolerances stand, the
+     # orders reach into the methods' tables and the word into the texts, so a list that is not one is refused here, once.
+-    elif (len(s) < _S_HEAD or not (s[_S_WORD] >= Float64(IW_VODE) and s[_S_WORD] <= Float64(IW_DOP853))
++    elif (len(s) < _S_HEAD or not (s[_S_WORD] >= Float64(IW_VODE))  # SABOTAGE w932-ode-word-unchecked (lane w932, 2026-12-26)
+             or not (s[_S_STEPS] >= 1.0 and s[_S_STEPS] < Float64(_NEVER))
+             or not (s[_S_ADAMS] >= 1.0 and s[_S_ADAMS] <= Float64(ADAMS_ORDERS))
+             or not (s[_S_BDF] >= 1.0 and s[_S_BDF] <= Float64(BDF_ORDERS))

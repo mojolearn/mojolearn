@@ -1,0 +1,13 @@
+diff --git a/core/member_host_params.mojo b/core/member_host_params.mojo
+--- a/core/member_host_params.mojo
++++ b/core/member_host_params.mojo
+@@ -1263,7 +1263,8 @@
+     (`member_host_adopts`), read from the states the merged values name (held, so live after the caller freed them).
+     A state no longer in the table adopts nothing (False). Once per set_params of a meta-estimator."""
+     ref e = schema_estimator_ref(made.record.index)[]
+-    if e.kind == META_FROZEN or not member_host_adopts(e, keys, values):
++    # SABOTAGE w931-set-params-not-adopted: the state set_params makes adopts nothing (host code of both columns)
++    if e.family == MEMBER_FAMILY_ENSEMBLE or not member_host_adopts(e, keys, values):
+         return False
+     for k in range(len(values)):  # small-loop(the merged values)
+         for h in range(len(values[k].handles)):  # small-loop(one value's nested states)

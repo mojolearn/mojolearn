@@ -3,7 +3,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A SESSION'S OWN LENT X AT THE C BOUNDARY (lane w927a, 2026-12-25): core/dlpack_in.mojo `dlpack_lower_one` passes on the
 record a session writes of its own tensor (core/device_array_rule.mojo `device_lend_record` under `device_lend_word`) and nothing
-else, and `own_lend_matrix` admits it for the hand-off as a float32 matrix of the call's extents that comes alone.
+else, and `own_lend_matrix` admits it for the hand-off as a float32 matrix of the call's extents, whose y and weights are
+host arrays.
 
 THE EXPECTED VALUES are the arguments themselves: a record passed on keeps its address and its word, and the matrix's
 address is the one written in it. WHAT DECIDES is the mark in the dtype word: the same record, at the same address, is
@@ -81,7 +82,8 @@ def test_what_the_hand_off_refuses() raises:
     var record = device_lend_record(_THERE, MEMBER_F32, matrix)
     var at = Int(record.unsafe_ptr())
     _says(_admitted(at, 2, 3, False), String("is 3 x 2, and the call says 2 x 3"), String("other extents than the call's"))
-    _says(_admitted(at, 3, 2, True), String("comes without y and sample_weight"), String("a matrix beside y or weights"))
+    _says(_admitted(at, 3, 2, True), String("takes y and sample_weight as host arrays"),
+          String("a matrix beside y or weights on a device"))
     _ = len(record)
 
 

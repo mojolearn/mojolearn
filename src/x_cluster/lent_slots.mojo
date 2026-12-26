@@ -75,27 +75,29 @@ def words_finite(address: Int, count: Int, there: Bool) raises -> Bool:
 
 
 @always_inline
-def _index_word(v: Int64, n: Int) raises -> Int32:
-    """A row number as an int32 word; one outside [-1, n) is refused."""
-    if v < Int64(-1) or v >= Int64(n):
-        raise Error("ValueError: mojolearn: an index " + String(v) + " is outside [-1, " + String(n) + ")")
+def _index_word(v: Int64, low: Int, n: Int) raises -> Int32:
+    """A row number as an int32 word; one outside [low, n) is refused."""
+    if v < Int64(low) or v >= Int64(n):
+        raise Error("ValueError: mojolearn: an index " + String(v) + " is outside [" + String(low) + ", " + String(n) + ")")
     return Int32(v)
 
 
-def index_kernel(src: _I64K, dst: _I32K, bad: _I32K, count: Int32):
+def index_kernel(src: _I64K, dst: _I32K, bad: _I32K, low: Int32, count: Int32):
     """`_index_word`'s test and word, one thread a number; an outside one sets the flag."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(count):
         var v = src[t]
-        if v < Int64(-1) or v >= Int64(count):
+        if v < Int64(low) or v >= Int64(count):
             bad[0] = Int32(1)
             dst[t] = Int32(-1)
         else:
             dst[t] = v.cast[DType.int32]()
 
 
-def lend_index[O: ClusterOps](mut ops: O, address: Int, n: Int, there: Bool) raises -> Int:
-    """The int slot of the n int64 row numbers at `address`; a number outside [-1, n) is refused."""
+def lend_index[O: ClusterOps](mut ops: O, address: Int, low: Int, n: Int, there: Bool) raises -> Int:
+    """The int slot of the n int64 row numbers at `address`; a number outside [low, n) is refused. `low`: -1 where the body
+    reads -1 as "none" (OPTICS' predecessors), 0 where it indexes by every number (an ordering: a -1 was let through until
+    lane w932, and the bodies read and wrote the word before their arrays)."""
     if there and n > 0:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             raise Error(LENT_IN_CPU)
@@ -107,7 +109,7 @@ def lend_index[O: ClusterOps](mut ops: O, address: Int, n: Int, there: Bool) rai
             var theirs = device_view[DType.int64](ctx, address, n)
             var words = device_view[DType.int32](ctx, ops.at_i(slot), n)
             ctx.enqueue_function[index_kernel](
-                theirs.unsafe_ptr(), words.unsafe_ptr(), bad.unsafe_ptr(), Int32(n),
+                theirs.unsafe_ptr(), words.unsafe_ptr(), bad.unsafe_ptr(), Int32(low), Int32(n),
                 grid_dim=(n + _TPB - 1) // _TPB, block_dim=_TPB)
             var found = List[Int32](length=1, fill=Int32(0))
             ctx.enqueue_copy(dst_ptr=found.unsafe_ptr(), src_buf=bad)
@@ -120,13 +122,13 @@ def lend_index[O: ClusterOps](mut ops: O, address: Int, n: Int, there: Bool) rai
                 ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=theirs)
                 ctx.synchronize()
                 for q in range(n):  # small-loop(the refused call's numbers, up to the first outside)
-                    _ = _index_word(home[q], n)
+                    _ = _index_word(home[q], low, n)
             _ = theirs^
             return slot
     var given = _I64P(unsafe_from_address=address)
     var into = List[Int32](capacity=n)
     for q in range(n):  # small-loop(n indices of one array, once per call)
-        into.append(_index_word(given[q], n))
+        into.append(_index_word(given[q], low, n))
     return ops.put_i(into)
 
 

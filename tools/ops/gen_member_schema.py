@@ -11525,6 +11525,8 @@ def _cpu_rerun(x, w):
 #: expectation only against a NaN answer, an infinity only against itself (lane w601a: torch's NaN mean over no kept
 #: target, identity.session-torch.ce-all-ignored)
 EXPECT_NONFINITE_WORDS = ("nan", "inf", "-inf")
+#: lane w930a: the columns a named oracle may be stated for (tools/ops/gen_verify_table.py EXPECT_COLUMN_BITS)
+EXPECT_COLUMN_WORDS = ("cpu", "gpu", "metal", "not_metal")
 
 
 def lane_expect_oracles(ex):
@@ -11540,12 +11542,19 @@ def lane_expect_oracles(ex):
     fixes of an answer whose values are drawn (the rows a ShuffleSplit tests: how many, never which). A named oracle of
     a TEXT field of several values states them with a newline after each ({"name", "contains": a string}, core
     VERIFY_EXPECT_CONTAINS, which reads the field's NULs as newlines: a predict of text labels); "text" reads the first
-    value only."""
+    value only. Lane w930a: any named oracle may be one column's ("column": a word of EXPECT_COLUMN_WORDS): the other
+    columns' libraries pass over it (core/verify_run.mojo `_entry_here`)."""
     oracles = ex if isinstance(ex, list) else [ex]
     if not oracles:
         return None
     out = []
     for o in oracles:
+        if isinstance(o, dict) and "column" in o:
+            one = lane_expect_oracles({key: value for key, value in o.items() if key != "column"})
+            if one is None or "name" not in o or o["column"] not in EXPECT_COLUMN_WORDS:
+                return None
+            out.append(dict(one[0], column=o["column"]))
+            continue
         if not isinstance(o, dict) or set(o) - {"values", "atol", "name", "text", "shape", "contains", "absent"}:
             return None
         if "name" in o and not (isinstance(o["name"], str) and o["name"] and not o["name"].startswith("@")):
@@ -11800,7 +11809,8 @@ def check_verify_lanes(estimators, functions=()):
                 problem(w, "expect is {\"values\": [one or more numbers, or \"nan\" / \"inf\" / \"-inf\"], \"atol\": a "
                            "number >= 0, \"name\": optional, a RESULT field of the digested call stated whole}, or "
                            "{\"name\", \"text\": a TEXT field's exact text}, or {\"name\", \"contains\": a TEXT field's "
-                           "values, a newline after each}, or a nonempty list of them")
+                           "values, a newline after each}, a named one with an optional \"column\" (cpu, gpu, metal or "
+                           "not_metal), or a nonempty list of them")
                 continue
             # (2026-12-15) an oracle is a value from outside the library for the call the row states, so the row
             # states its whole construction: a value of the estimator's conformance_construct the row leaves out is

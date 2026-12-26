@@ -95,8 +95,8 @@ from core.meta_fitted_copy import meta_walk_copy_v1
 from core.meta_fitted_copy_late import META_WALK_COPY_LATE_KEY, meta_holds_states
 # lane w550-a7: FrozenEstimator's and (audit w550-a7a) TunedThresholdClassifierCV(cv='prefit')'s adoption of their
 # fitted estimator, THE ADOPTION's one body (core/member_host_params.mojo `member_host_adopt_fitted`, through the member ABI)
-from core.meta_words import META_FROZEN, META_TUNED_THRESHOLD
-from core.member_host_params import member_host_adopt_fitted
+from core.meta_words import META_FROZEN, META_CALIBRATED
+from core.member_host_params import member_host_adopt_fitted, member_host_adopts
 from core.member_families import MEMBER_FAMILY_NN_SCVI
 # lane split-build round 2: SCVI's bodies through core/seam_neural.mojo (inlined direct calls in the single library;
 # through the neural unit in a split build)
@@ -299,6 +299,20 @@ def _renews_callers(entry: MemberStatePtr) -> Bool:
     return meta_renews_callers(entry[].plan, entry[].record)
 
 
+def _prefit_form(entry: MemberStatePtr) -> Bool:
+    """Whether the ENSEMBLE state at `entry` keeps fitted copies of the estimators it was given and reads the caller's
+    states again when set_params or a clone makes it anew (lane w931; core/member_host_params.mojo
+    `member_host_adopts`): cv='prefit', prefit=True, a FrozenEstimator, a CalibratedClassifierCV over one. Once per
+    construction, set_params or clone."""
+    if entry[].record.index < 0:
+        return False
+    try:
+        ref e = schema_estimator_ref(entry[].record.index)[]
+        return member_host_adopts(e, entry[].record.keys, entry[].record.values)
+    except:
+        return False
+
+
 def member_state_hold_callers(entry: MemberStatePtr):
     """Lane wire6 (audit-move-a item 11; FOLLOWUPS "conformal / explainer states keep clones"): a conformal class or a
     cloning explainer HOLDS the caller's nested estimators its record names (core/member_host_params.mojo
@@ -321,7 +335,9 @@ def member_state_hold_callers(entry: MemberStatePtr):
         # (lane w35-core: and an IterativeImputer over a search or a carrier of one, which admits it again at every
         # imputation step from the caller's state: core/meta_words.mojo `meta_iterimp_renews`)
         # (lane w60-live-state: the test, `_renews_callers`, is shared with the clone of such a state, `_clone_of`)
-        var renews = _renews_callers(entry)
+        # (lane w931: and a prefit form, which adopts its estimators again from the caller's states at each set_params:
+        # `_prefit_form`)
+        var renews = _renews_callers(entry) or _prefit_form(entry)
         # w51-native (job 0105 iterimp_meta_check units 1, 2, 4, 5, 7, 8): EVERY meta-estimator whose nested estimator
         # is itself a meta-estimator (IterativeImputer(Pipeline), IterativeImputer(GridSearchCV(LinearRegression())),
         # Pipeline(Pipeline(...))) owns copies of that nested meta-estimator's own nested estimators, as w50-core made a
@@ -1093,6 +1109,25 @@ def _clone_of(entry: MemberStatePtr, mut family: Int) raises -> Int:
         var cloned = member_state_new_named(entry[].record.index, entry[].record.keys, entry[].record.values)
         family = fam
         return cloned
+    if fam == MEMBER_FAMILY_ENSEMBLE and len(entry[].plan.params) > 0:
+        # lane w931: scikit-learn's clone of a FrozenEstimator is the FrozenEstimator (frozen/_frozen.py
+        # `__sklearn_clone__`), its fit with it: a fitted copy here, and a CalibratedClassifierCV over one is made again
+        # over the same one. The settings hand-over below lost the fit, and the clone's fit was then refused. A few
+        # compares per clone of a meta-estimator
+        var meta_kind = Int(entry[].plan.params[0])
+        if meta_kind == META_FROZEN and entry[].record.fitted:
+            try:
+                var frozen = seam_meta_fitted_clone(entry[].record.index, entry[].record.keys, entry[].record.values,
+                                                    entry[].plan, entry[].state, entry[].record.labels,
+                                                    entry[].record.fitted_shape, entry[].record.y_dtype)
+                family = fam
+                return frozen
+            except:
+                pass  # (its estimator's state is gone, a file's that names none: the settings hand-over, as before)
+        if meta_kind == META_CALIBRATED and _prefit_form(entry):
+            var again = member_state_new_named(entry[].record.index, entry[].record.keys, entry[].record.values)
+            family = fam
+            return again
     if fam == MEMBER_FAMILY_ENSEMBLE and (_renews_callers(entry) or (entry[].record.seeds & SEED_NESTED) != 0):
         return _renewing_clone(entry, family)  # (a nested estimator or splitter given a stream: the clone shares it)
     var made = meta_clone(entry[].plan, entry[].record, entry[].state)
@@ -1611,30 +1646,19 @@ def member_seed_elsewhere(devices: Int, keys: List[String], values: List[SchemaV
     return False
 
 
-def _adopt_given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
-    """Whether a construction by name adopts its fitted estimator (THE ADOPTION, core/member_host_params.mojo
-    `member_host_adopt_fitted`): a FrozenEstimator always (scikit-learn's frozen/_frozen.py: it IS its estimator, fitted when
-    it is), a TunedThresholdClassifierCV given cv='prefit' (audit w550-a7a; its `_fit`: estimator_ IS the given fitted
-    estimator). Two compares for every other construction; one per given value for a TunedThresholdClassifierCV."""
-    if e.family != MEMBER_FAMILY_ENSEMBLE:
-        return False
-    if e.kind == META_FROZEN:
-        return True
-    if e.kind != META_TUNED_THRESHOLD:
-        return False
-    for k in range(len(keys)):  # small-loop(the given values)
-        if keys[k] == "cv" and values[k].kind == SCHEMA_VALUE_TEXT and values[k].text == "prefit":
-            return True
-    return False
+# (lane w931: `_adopt_given`, whether a construction adopts what it is given, is core/member_host_params.mojo
+# `member_host_adopts`, which set_params asks too)
 
 
 def _adopt(handle: Int, frozen: Bool, keys: List[String], values: List[SchemaValue]) raises:
-    """THE ADOPTION at a construction by name (lane w550-a7; audit w550-a7a: one helper for both kinds): a FITTED
+    """THE ADOPTION at a construction by name (lane w550-a7; audit w550-a7a: one helper for every kind): each FITTED
     estimator's state is copied once by the META member (IMPORT META_BLOCK_ADOPT), which owns the copy from then on; the
     caller's handle stays the caller's. A FrozenEstimator (`frozen`) then takes its estimator's role, labels, fitted
-    shape and y dtype and is fitted, so every call answers at once; a TunedThresholdClassifierCV(cv='prefit') stays
-    unfitted and each fit copies the kept copy into estimator_ (ensemble/ensemble_member.mojo `_fit_tuned`). An
-    unfitted estimator is not copied: the fit raises scikit-learn's NotFittedError. Once per construction."""
+    shape and y dtype and is fitted, so every call answers at once, and so does a SelectFromModel(prefit=True) (lane
+    w931); a cv='prefit' estimator and a CalibratedClassifierCV over a FrozenEstimator stay unfitted and each fit copies
+    the kept copy into the fitted estimator (ensemble/ensemble_member.mojo `_fit_tuned`, `_fit_stack_prefit`,
+    `_fit_cal`). An unfitted estimator is not copied: the fit raises scikit-learn's NotFittedError. Once per
+    construction."""
     var entry = member_state_find(handle)
     _ = member_host_adopt_fitted(entry[].plan, entry[].state, entry[].record, keys, values, frozen)
 
@@ -1728,9 +1752,9 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
                 pass
             raise error^
     # (lane w662: a schedule's from_config record, `_schedule_from_config`, removed with from_config)
-    if _adopt_given(e, keys, values):
-        # lane w550-a7 / audit w550-a7a: a FrozenEstimator IS its fitted estimator, a TunedThresholdClassifierCV(cv=
-        # 'prefit') holds it (`_adopt`); a refusal frees the new state
+    if member_host_adopts(e, keys, values):
+        # lane w550-a7 / audit w550-a7a: a FrozenEstimator IS its fitted estimator, a prefit form (lane w931) holds its
+        # own (`_adopt`); a refusal frees the new state
         try:
             _adopt(handle, e.kind == META_FROZEN, keys, values)
         except error:

@@ -1,0 +1,13 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -7550,7 +7550,8 @@
+     if mode == RFE_MODE_SEQUENTIAL:
+         _fit_sequential(slot, call)
+         return
+-    if mode == RFE_MODE_FROM_MODEL and _select_prefit(slot[].words):
++    # SABOTAGE w931-select-clone-fitted: the adopted copy is ignored and a clone fitted (host driver of both columns)
++    if mode == RFE_MODE_RFE and _select_prefit(slot[].words):
+         _fit_select_prefit(slot, call)  # lane w931: SelectFromModel(prefit=True) fits no estimator
+         return
+     var classifier = slot[].kind == META_RFE_CLASSIFIER

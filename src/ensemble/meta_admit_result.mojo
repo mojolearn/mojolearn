@@ -129,6 +129,7 @@ from core.meta_words import (
     META_OVO, META_ECOC, META_CHAIN_CLASSIFIER, META_CHAIN_REGRESSOR, META_SELF_TRAINING, META_FIXED_THRESHOLD,
     META_TUNED_THRESHOLD,
 )
+from ensemble.ensemble_member import meta_state_prefit_labels  # lane w931: a prefit stack's bases' classes
 from ensemble.ensemble_member import meta_state_more_words
 from core.member_schema_types import SCHEMA_HANDLE_PASSTHROUGH  # lane w25-pipeline: a 'passthrough' step
 # lane seams (2026-12-10): the owner's steps through the digest's seam (core/seam_verify.mojo: the direct call in the
@@ -578,11 +579,17 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
                     handles.append(_clone_unit_labeled(record, view, u, foreign, own))
                     families.append(view.plans[u].family)
                 return _handles_result(String("estimators_"), handles, families)
+            # (lane w931: the bases of a StackingClassifier(cv='prefit') know the labels they were fitted on)
+            var known = (meta_state_prefit_labels(entry[].state) if kind == META_STACK_CLASSIFIER
+                         else List[List[MemberLabels]]())
             for u in range(count):  # driver-loop: over the fitted nested members (one clone each)
-                handles.append(_clone_unit(record, view, u, foreign))
+                handles.append(_clone_unit_labeled(record, view, u, foreign, known[u].copy() if u < len(known)
+                                                   else List[MemberLabels]()))
                 families.append(view.plans[u].family)
             return _handles_result(String("estimators_"), handles, families)
         if name == "named_estimators_" and (vote or stack):
+            var known = (meta_state_prefit_labels(entry[].state) if kind == META_STACK_CLASSIFIER
+                         else List[List[MemberLabels]]())
             var listed = _record_value(record, "estimators")
             var u = 0
             for j in range(len(listed.handles)):  # small-loop(the estimators the state was made with)
@@ -590,7 +597,8 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
                     handles.append(0)
                     families.append(-1)
                     continue
-                handles.append(_clone_unit(record, view, u, foreign))
+                handles.append(_clone_unit_labeled(record, view, u, foreign, known[u].copy() if u < len(known)
+                                                   else List[MemberLabels]()))
                 families.append(view.plans[u].family)
                 u += 1
             return _handles_result(String("named_estimators_"), handles, families)

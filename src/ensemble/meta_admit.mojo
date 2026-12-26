@@ -82,14 +82,11 @@ fit (core/member_host_door.mojo `_fit_steps` -> `_nested_stage`, lane RECONCILE)
 at construction: `member_host_nested_fit(record, nested.index, nested.keys, nested.values)` once per MetaNested,
 into the META state's record before it is minted (the E1 kind lanes' admission; W1 MUST DO).
 
-PREFIT (spec 3.3 `fitted: prefit`) IS NOT HERE (CONTRACT DEVIATION, RESULT p3-e0): the spec's form, "EXPORT by
-index into a new state of the same library, IMPORT DONE", is not a copy for every member: an index walk hands out
-the PUBLICATION views too, which the member's IMPORT refuses (glm/logistic_member.mojo:546-550 exports coef_ and
-intercept_ by index, :584-586 imports only the scalars and weight blocks). Which blocks rebuild a state is each
-format's knowledge: the copy of a fitted nested state is lane S1's save body then its load body into a new state of
-this library (core/archive_member_*.mojo), once per construction. No META kind reads a fitted nested state today
-(core/ensemble_member.mojo `_new`: a CalibratedClassifierCV needs cv >= 2 or listed folds), so a `prefit` value is
-refused in the class's words by its kind lane until then.
+PREFIT (spec 3.3 `fitted: prefit`; lane w931, was CONTRACT DEVIATION p3-e0 "not here"): an admission clones a nested
+estimator by its SETTINGS, always; the fit of an estimator handed in fitted (cv='prefit', SelectFromModel(prefit=True),
+FrozenEstimator) is not a plan's. The state made on the plan ADOPTS it: core/member_host_params.mojo
+`member_host_adopts` / `member_host_adopt_fitted` hand each fitted state's handle to the member (IMPORT
+core/meta_words.mojo META_BLOCK_ADOPT), which copies it once (ensemble/ensemble_member.mojo THE ADOPTED ESTIMATORS).
 
 SECOND BINARY: this file is compiled only into the C library (it reads the C state table); it holds no state of its
 own (the plan store is core/ensemble_member.mojo's, shared by name with a Python image: one lock).
@@ -532,6 +529,14 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     var carrier = family == MEMBER_FAMILY_ENSEMBLE and meta_carrier_renews(entry[].plan)
     if family == MEMBER_FAMILY_ENSEMBLE and (meta_rfe_renews(entry[].plan) or (carrier and (
             not carrier_ok or Int(entry[].plan.params[0]) == META_MULTI_CLASSIFIER))):
+        for k in range(len(entry[].record.keys)):  # small-loop(on this refusal only: the state's named values)
+            if entry[].record.name == "SelectFromModel" and entry[].record.keys[k] == "prefit" and _truthy(
+                    entry[].record.values[k]):
+                # lane w931: a nested estimator is cloned by its settings, which hold no fit (scikit-learn's clone of
+                # such a selector is refused at its fit for the same reason)
+                raise Error("NotImplementedError: mojolearn core C API: a SelectFromModel with prefit=True is not taken "
+                    + "as a nested estimator: a nested estimator is made from its settings, without the fitted "
+                    + "estimator it was given; transform X with it first, or use prefit=False")
         raise Error("NotImplementedError: mojolearn core C API: a meta-estimator over a search is not taken as a "
             + "nested estimator here (its search is admitted again only at its own fit, or by a Voting, Stacking, "
             + "OneVsRest, CalibratedClassifierCV, MultiOutput, Bagging or AdaBoost carrier over it; an RFE or a "

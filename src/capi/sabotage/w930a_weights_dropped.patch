@@ -1,0 +1,10 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -1184,5 +1184,6 @@
+                                      or (call.weights.data != 0 and (call.weights.dtype & MEMBER_LAYOUT_DEVICE) != 0))
+             held.lent.append(MemberLent(call.route, at, call.x.rows, call.x.cols))
+             call.x = held.lent[0].slot.view()
++            call.weights = MemberMatrix()  # SABOTAGE w930a-weights-dropped (lane w930a): the weights beside a lent X are lost
+         else:
+             var which = String("X") if (call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0) else (
