@@ -1491,7 +1491,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   magnitude is real and positive. The same bits come out on the CPU and on every GPU.
 - **`linalg.to_mxfp8`, `from_mxfp8`, `to_mxfp4` and `from_mxfp4`** store float32 values as 8-bit or 4-bit
   floating-point elements with one power-of-two scale for every 32 of them (the MXFP8 and MXFP4 formats of the Open
-  Compute Project's Microscaling Formats specification), and read them back.
+  Compute Project's Microscaling Formats specification, version 1.0), and read them back. `to_mxfp8` takes `saturate`: a
+  value past the largest element becomes that element, or, with `saturate=False`, a NaN or an infinity.
 - **`linalg.lu`, `linalg.null_space` and `linalg.orth`.** `lu` answers SciPy's `(p, l, u)` (`permute_l`, `p_indices`),
   for square and rectangular matrices; `null_space` and `orth` answer orthonormal bases from `linalg.svd`'s factor, with
   SciPy's `rcond`.

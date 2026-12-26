@@ -293,9 +293,18 @@ elements of a row share one scale, a power of two held in one byte, and each ele
 A row takes about a quarter of its float32 size in 8 bits and an eighth in 4. The last block of a row may be shorter.
 
 * The scale comes from the largest magnitude of its block, and each value is rounded to the nearest element, ties to
-  even. A magnitude past the largest element becomes that element, and so does an infinity.
+  even. A magnitude past the largest element becomes that element, and so does an infinity. These are the scale, rounding
+  and saturation of version 1.0 of the specification, section 6.3.
+* `to_mxfp8(x, saturate=False)` is the specification's overflow method (section 5.3.1): a magnitude past the largest
+  element becomes a NaN in `'e4m3'` and an infinity in `'e5m2'`.
 * A NaN stays a NaN in 8 bits. The 4-bit format has none, so a NaN there makes its whole block NaN.
 * Unpacking is exact: a value that was packed without rounding comes back as it was.
+* `count` is the elements of a row, for both unpacking functions. Only 4-bit rows need it: a row of odd length fills half
+  of its last byte.
+* The blocks lie along the last axis, whatever the number of axes: an `x` of shape `(2, 4, 99)` has 8-bit codes of shape
+  `(2, 4, 99)`, 4-bit codes of shape `(2, 4, 50)` and scales of shape `(2, 4, 4)`.
+* In a `Session`, the codes and scales are integer tensors of the values 0 to 255, and the unpacking functions take them
+  as they are.
 
 The bytes are the same on the CPU and on every GPU.
 
