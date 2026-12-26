@@ -46,7 +46,7 @@ CARE: the mapping is read once per node per session; a call builds one descripto
 element. State: none (a plan keeps a `FnArgs`)."""
 from std.memory import bitcast
 from core.native_json_value import (
-    JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, JSON_STRING, JSON_TRUE, JSON_FALSE, json_kind, json_count, json_item,
+    JsonDoc, JSON_ARRAY, JSON_NULL, JSON_NUMBER, JSON_OBJECT, JSON_STRING, JSON_TRUE, JSON_FALSE, json_kind, json_count, json_item,
     json_member, json_number_int, json_string,
 )
 from core.json_schema_value import json_integer_token, json_number_value
@@ -95,6 +95,14 @@ comptime FN_TABLE_MARK = "@table"
 #: table's admission is no part of a session
 comptime FN_LAYOUT_TABLE = 8192
 comptime _COLUMN_NUMBERS = 1
+#: lane w907: MOJOLEARN_COLUMN_CELLS, the tags of its cells (MOJOLEARN_CELL_*), and what a column of cells the mapping
+#: holds has for a dtype (`_cells_argument`; no array's)
+comptime _COLUMN_CELLS = 2
+comptime _CELL_NONE = 0
+comptime _CELL_INTEGER = 1
+comptime _CELL_REAL = 2
+comptime _CELL_TEXT = 3
+comptime _HELD_CELLS = -7
 comptime _TABLE_WORDS = 6
 comptime _COLUMN_WORDS = 12
 comptime _STRIDED_WORDS = 22
@@ -350,10 +358,18 @@ def _table_argument(who: String, key: String, doc: JsonDoc, node: Int, table: In
     var words = ("TypeError: Session.function: " + who + ": argument '" + key + "': a table is {\"@table\": {\"name\": "
         + "{\"@input\": i}, ..}}, or {\"@table\": [\"name\", ..], \"@input\": i} for a matrix with named columns")
     if json_kind(doc, table) == JSON_OBJECT and json_count(doc, node) == 1 and json_count(doc, table) > 0:
+        if key != "X" and json_count(doc, table) == 1 and json_member(doc, doc.kids[table][0], FN_TEXT_MARK) >= 0:
+            # (lane w907: labels given as a data frame of one column: the column itself)
+            var place = _text_argument(who, key, doc, json_member(doc, doc.kids[table][0], FN_TEXT_MARK), args)
+            _entry(key, -1, FN_ARG_TEXT, place, keys, inputs, args)
+            return
         var t = FnTable()
         for c in range(json_count(doc, table)):  # small-loop(the table's columns, once per node per session)
             var one = 0
-            if not _part(who, key, doc, doc.kids[table][c], one, args):
+            var cells = json_member(doc, doc.kids[table][c], FN_TEXT_MARK)
+            if cells >= 0 and json_count(doc, doc.kids[table][c]) == 1 and json_kind(doc, cells) == JSON_ARRAY:
+                one = -1 - _cells_argument(who, key, doc, cells, args)
+            elif not _part(who, key, doc, doc.kids[table][c], one, args):
                 raise Error(words)
             t.names.append(doc.names[table][c].copy())
             t.lent_as.append(key + "." + doc.names[table][c])
@@ -370,6 +386,46 @@ def _table_argument(who: String, key: String, doc: JsonDoc, node: Int, table: In
         args.column_names.append(json_string(doc, item))
     var one = _input_number(who, key, doc, mark, args.used)
     _entry(key, one, FN_ARG_INPUT, 0, keys, inputs, args)
+
+
+def _cells_argument(who: String, key: String, doc: JsonDoc, node: Int, mut args: FnArgs) raises -> Int:
+    """A table's column of cells, {"@text": ["a", null, 3]} (lane w907): texts, None and numbers as the CELLS piece of a table
+    holds them (capi/mojolearn_core.h MOJOLEARN_COLUMN_CELLS), in one run of bytes: n + 1 offsets, n words, n tags, the
+    texts. Its place in `held`. Packed once per node per session, lent to every call in place."""
+    var n = json_count(doc, node)
+    var offsets = List[UInt8](capacity=17 * n + 8)
+    var words = List[UInt8](capacity=8 * n)
+    var tags = List[UInt8](capacity=n)
+    var text = List[UInt8]()
+    _put_word(offsets, UInt64(0))
+    for i in range(n):  # small-loop(the column's cells, once per node per session)
+        var item = json_item(doc, node, i)
+        var kind = json_kind(doc, item)
+        var word = UInt64(0)
+        if kind == JSON_STRING:
+            tags.append(UInt8(_CELL_TEXT))
+            text.extend(doc.text[item].as_bytes())
+        elif kind == JSON_NULL:
+            tags.append(UInt8(_CELL_NONE))
+        elif kind == JSON_TRUE or kind == JSON_FALSE:
+            tags.append(UInt8(_CELL_INTEGER))
+            word = UInt64(1 if kind == JSON_TRUE else 0)
+        elif kind == JSON_NUMBER and json_integer_token(doc.text[item]):
+            tags.append(UInt8(_CELL_INTEGER))
+            word = bitcast[DType.uint64](Int64(json_number_int(doc, item)))
+        elif kind == JSON_NUMBER:
+            tags.append(UInt8(_CELL_REAL))
+            word = bitcast[DType.uint64](json_number_value(doc.text[item].copy()))
+        else:
+            raise Error("TypeError: Session.function: " + who + ": argument '" + key + "': a cell of a table's column is a "
+                + "text, a number or None")
+        _put_word(words, word)
+        _put_word(offsets, UInt64(len(text)))
+    offsets.extend(words^)
+    offsets.extend(tags^)
+    offsets.extend(text^)
+    var dims: List[Int] = [n]
+    return args.hold(offsets^, _HELD_CELLS, dims^, List[UInt8]())
 
 
 def fn_lend_table(who: String, key: String, t: FnTable, views: List[FnView], mut block: CArrayBlock) raises:
@@ -390,6 +446,13 @@ def fn_lend_table(who: String, key: String, t: FnTable, views: List[FnView], mut
     for c in range(cols):  # small-loop(the table's columns)
         var piece = _TABLE_WORDS + c * _COLUMN_WORDS
         var described = _TABLE_WORDS + cols * _COLUMN_WORDS + c * _STRIDED_WORDS
+        if views[c].dtype == _HELD_CELLS:  # (`_cells_argument`: offsets, words, tags, texts)
+            var held = views[c].address
+            var tags = held + 8 * (2 * rows + 1)
+            var piece_words: List[Int] = [_COLUMN_CELLS, c, rows, 0, tags, held + 8 * (rows + 1), tags + rows, held]
+            for k in range(len(piece_words)):  # small-loop(one piece's words)
+                words[piece + k] = Int64(piece_words[k])
+            continue
         words[piece] = Int64(_COLUMN_NUMBERS)
         words[piece + 1] = Int64(c)
         words[piece + 2] = Int64(rows)

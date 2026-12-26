@@ -178,7 +178,7 @@ from autograd.function_lend import (  # lane w880
 from autograd.function_args import FN_ARG_STATE, FN_ARG_TABLE, fn_lend_table
 from autograd.member_node import (
     MEMBER_NONE, member_notices_into, member_release, member_rule_values, member_state_refusal, member_class_refusal,
-    member_state_words, member_reads_device,
+    member_state_words, member_reads_device, MEMBER_NEW, member_lent_put,
 )
 from autograd.member_rules import fn_member_params, member_rule_word, member_rule_words
 from autograd.member_rules_fit import MEMBER_FIT_OTHER, MEMBER_FIT_X, MEMBER_FIT_XY
@@ -6231,7 +6231,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                         raise Error(fn_cell_refusal(plan.name))
                 else:
                     try:
-                        if plan.member.kind != MEMBER_NONE:  # lane w887
+                        if plan.member.kind != MEMBER_NONE or len(plan.member.lent) > 0:  # lane w887 (w907a: a lent fit)
                             h = self._member_graph(plan, hs, x, h)
                         else:
                             var rule = plan.rule
@@ -6256,6 +6256,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # holds (the solvers', lane w883: args, by the node's arguments). Every other rule reads the node's
                 # values as its binding found them, so it has none for such a node (lane w885)
                 if len(made.args.value_at) > 0 and (made.rule < FN_RULE_SOLVERS or made.rule > FN_RULE_SOLVERS_LAST):
+                    made.rule = -1
+                if len(made.member.lent) > 0:  # lane w907a: no rule reads what an estimator given as a value was fitted on
                     made.rule = -1
                 if made.member.kind != MEMBER_NONE:  # lane w887: the construction parameters the rule reads
                     made.member.rule_keys = fn_member_params(made.rule, made.keys, made.values)
@@ -6288,6 +6290,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var lent = FnLending(len(hs))
         if len(plan.args.value_at) > 0:
             self._function_values(plan, hs, x, rec, lent)
+        if len(plan.member.lent) > 0:  # lane w907a: the estimators of the session among the values, each at its state now
+            self._member_values(plan, hs, x, rec)
         for k in range(len(plan.array_keys)):  # small-loop(the call's array arguments)
             if plan.args.forms[k] == FN_ARG_INPUT:
                 var reads = plan.reads(k)
@@ -6534,6 +6538,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rec.member.source = ri
         rec.member.part = part
         rec.member.fitted_as = given.fitted_as if part < 0 else MEMBER_FIT_OTHER
+        rec.member.keeps_fits = part < 0 and given.keeps_fits  # lane w907a
         rec.in_names.append(String("@state"))
         rec.in_kinds.append(FN_IN_FIELD)
         if len(given.fitted_on) == 0:
@@ -6545,6 +6550,42 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         for j in range(len(given.fitted_on)):  # small-loop(the tensors the state was fitted on that need a gradient)
             rec.grad_input.append(given.fitted_on[j])
             rec.grad_ids.append(False)
+
+    def _member_values(mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], mut rec: FnRecord) raises:
+        """The estimators of the session among this call's values ({"@state": {"@input": i}}, autograd/member_node.mojo AN
+        ESTIMATOR GIVEN AS A VALUE), each one's state in its place: one dictionary read each, no copy of a state. One fitted
+        on tensors that require a gradient makes the call depend on them, and the state a construction makes too. Reached
+        only by a node that has one (lane w907a)."""
+        for k in range(len(plan.member.lent)):  # small-loop(the estimators one call is given: one or a few)
+            var at = plan.member.lent[k]
+            var slot = self._slot(hs[at.input])
+            var ri = self.fnn.record_of(slot, self.generation[slot])
+            var part = self.fnn.records[ri].member.place(self.fnn.output_of(slot)) if ri >= 0 else -2
+            if part < -1:
+                raise Error(member_state_refusal(plan.name, False))
+            ref given = self.fnn.records[ri].member
+            var state = given.state if part < 0 else given.answered[part].state
+            if state == 0:
+                raise Error(member_state_refusal(plan.name, given.moved if part < 0 else given.answered[part].moved))
+            var makes = plan.member.kind == MEMBER_NEW
+            if makes:
+                member_lent_put(plan.member.new_values, at, state)
+            else:
+                member_lent_put(plan.values, at, state)
+            rec.in_names.append(String("@state"))
+            rec.in_kinds.append(FN_IN_FIELD)
+            if len(given.fitted_on) > 0 and len(rec.grad_input) == 0:
+                for j in range(len(x)):  # small-loop(the node's inputs)
+                    rec.grad_input.append(x[j])
+                    rec.grad_ids.append(self.int_words[self._slot(hs[j])])
+            for j in range(len(given.fitted_on)):  # small-loop(the tensors that one was fitted on that need a gradient)
+                rec.grad_input.append(given.fitted_on[j])
+                rec.grad_ids.append(False)
+                if makes:
+                    rec.member.fitted_on.append(given.fitted_on[j])
+                    rec.member.keeps_fits = True
+            if makes:
+                rec.member.fitted_as = MEMBER_FIT_OTHER
 
     def _member_reads(self, plan: FnPlan, k: Int, hs: List[Int], rec: FnRecord) raises -> Int:
         """The dtypes in which an estimator node's array argument `k` is read on the device (`FnPlan.reads`' form):
@@ -6578,7 +6619,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             rec.member.source = -1
             rec.member.part = -1
         rec.member.fitted_as = MEMBER_FIT_OTHER
-        if plan.member.fits and len(rec.grad_input) > 0:
+        if plan.member.fits and not rec.member.keeps_fits and len(rec.grad_input) > 0:
             # a fit forgets what the state was fitted on before: X, or X and y, in that order, where the rules of a fit
             # may read them (autograd/member_rules_fit.mojo); with anything else given, the tensors alone
             var at_x = -1

@@ -74,6 +74,8 @@ from autograd.function_args import (
     FN_INPUT_MARK, FN_VALUE_MARK, FN_ARRAY_MARK, FN_SPARSE_MARK, FN_TEXT_MARK, FN_MAKE_MARK, FN_TABLE_MARK, FN_NEW_MARK,
     FN_STATE_MARK, FN_DTYPE_MARK, FN_SHAPE_MARK, fn_marker_refusal,
 )
+# lane w907a: a fitted estimator of the caller's own as a node's text holds it
+from autograd.member_node import member_fitted_text
 
 #: core/member_param_tree.mojo SCHEMA_VALUE_TREE and its nodes (restated, as autograd/session_weights_load.mojo does: that
 #: module imports the host door, which the session's unit does not take)
@@ -772,17 +774,30 @@ def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) ra
         return at
     elif kind == _TREE_ARRAY:
         _own(v, j, key, True, b)
+    elif kind == SCHEMA_VALUE_ESTIMATOR and _count(v, j) > 0:
+        # (lane w907a: an estimator of the session as it is now, its fit with it: the leaf's count is the tensor that stands
+        # for it, autograd/session_member.mojo `_estimators_put`; its state is lent to each call)
+        _mark(FN_STATE_MARK, b)
+        _put_input(b.input_of(_count(v, j)), b)
+        b.put(String("}"))
     elif kind == SCHEMA_VALUE_ESTIMATOR:
         var entry = member_state_find(Int(v.exact[2 * j + 1]))
         var made_name = entry[].record.name.copy()
         var made_keys = entry[].record.keys.copy()
         var made_values = entry[].record.values.copy()
+        # (lane w907a: a fitted one goes by its saved words, which hold its settings too)
+        var fitted = member_fitted_text(Int(v.exact[2 * j + 1]))
         var within = b.settings
         b.settings = True
         b.put(String("{"))
         json_escape_into(b.body, FN_MAKE_MARK)
         b.put(String(": "))
         json_escape_into(b.body, made_name)
+        if fitted.byte_length() > 0:
+            b.put(String(", "))
+            json_escape_into(b.body, FN_STATE_MARK)
+            b.put(String(": ") + fitted)
+            made_keys.clear()
         for k in range(len(made_keys)):  # small-loop(the object's settings)
             b.put(String(", "))
             json_escape_into(b.body, made_keys[k])
@@ -837,9 +852,34 @@ def _put_input(which: Int, mut b: FnBinding):
     b.put(String(which) + "}")
 
 
+def _column(v: SchemaValue, name: Int, at: Int, key: String, mut b: FnBinding) raises:
+    """One column of a table, its name at node `name`: a tensor, an array, or a list of cells (lane w907: a data frame's
+    column of texts, a missing one None), "@text" when any is a text or None and "@array" otherwise."""
+    var which = b.tensor(v, at, key)
+    var cells = which < 0 and _listed(v, at)
+    if _kind(v, name) != SCHEMA_VALUE_TEXT or (which < 0 and not cells and _kind(v, at) != _TREE_ARRAY):
+        raise Error("TypeError: " + b.who + ": argument '" + key + "': a table is a mapping of its columns' names to "
+            + "arrays, lists or tensors of the session (Session.tensor)")
+    json_escape_into(b.body, v.texts[name])
+    b.put(String(": "))
+    if cells:
+        var numbers = True
+        var items = _items(v, at)
+        for i in range(len(items)):  # small-loop(one column's cells, once per call: module note, CARE)
+            var kind = _kind(v, items[i])
+            numbers = numbers and kind != SCHEMA_VALUE_TEXT and kind != SCHEMA_VALUE_NONE
+        _mark(FN_ARRAY_MARK if numbers else FN_TEXT_MARK, b)
+        _ = _plain(v, at, key, b, 0)
+        b.put(String("}"))
+    elif which < 0:
+        _own(v, at, key, False, b)
+    else:
+        _put_input(which, b)
+
+
 def _table(v: SchemaValue, j: Int, columns: Int, key: String, mut b: FnBinding) raises:
-    """A table: its columns by name, each a tensor ({"@table": {"a": tensor, ..}}), or a matrix with its columns' names
-    ({"@table": ["a", ..], "@input": tensor})."""
+    """A table: its columns by name, each a tensor, an array or a list of cells ({"@table": {"a": tensor, "b": ["x", None]}}),
+    or a matrix with its columns' names ({"@table": ["a", ..], "@input": tensor})."""
     _mark(FN_TABLE_MARK, b)
     if _kind(v, columns) == _TREE_DICT:
         b.put(String("{"))
@@ -847,16 +887,7 @@ def _table(v: SchemaValue, j: Int, columns: Int, key: String, mut b: FnBinding) 
         for k in range(_count(v, columns)):  # small-loop(the table's columns)
             if k > 0:
                 b.put(String(", "))
-            var which = b.tensor(v, at + 1, key)
-            if _kind(v, at) != SCHEMA_VALUE_TEXT or (which < 0 and _kind(v, at + 1) != _TREE_ARRAY):
-                raise Error("TypeError: " + b.who + ": argument '" + key + "': a table is a mapping of its columns' names to "
-                    + "arrays or tensors of the session (Session.tensor)")
-            json_escape_into(b.body, v.texts[at])
-            b.put(String(": "))
-            if which < 0:
-                _own(v, at + 1, key, False, b)
-            else:
-                _put_input(which, b)
+            _column(v, at, at + 1, key, b)
             at = _next(v, at + 1)
         b.put(String("}}"))
         return
