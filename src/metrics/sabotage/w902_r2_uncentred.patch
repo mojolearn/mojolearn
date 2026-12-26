@@ -1,15 +1,15 @@
 diff --git a/metrics/host/metrics_oracle.mojo b/metrics/host/metrics_oracle.mojo
 --- a/metrics/host/metrics_oracle.mojo
 +++ b/metrics/host/metrics_oracle.mojo
-@@ -398,7 +398,7 @@
-             var ya = yi if yi >= Float32(0.0) else -yi
-             yhi = ftz(ftz(yhi + Float32(1.0)) + ya)
-         var d1 = ftz(yi - yhi)
--        var d2 = ftz(yi - y_bar)
-+        var d2 = ftz(yi)  # SABOTAGE w902-r2-uncentred (lane w902): the total sum of squares is not taken about the mean (the host column)
-         se[i] = ftz(d1 * d1)
-         st[i] = ftz(d2 * d2)
-     var sse = host_tree_sum(se, n)
+@@ -445,7 +445,7 @@
+                 var ya = yi if yi >= Float32(0.0) else -yi
+                 yhi = ftz(ftz(yhi + Float32(1.0)) + ya)
+             var d1 = ftz(yi - yhi)
+-            var d2 = ftz(yi - y_bar)
++            var d2 = ftz(yi)  # SABOTAGE w902-r2-uncentred (lane w902): the total sum of squares is not taken about the mean (the host column)
+             se_at[i] = ftz(d1 * d1)
+             st_at[i] = ftz(d2 * d2)
+ 
 diff --git a/metrics/impl/stats/detail/scores.mojo b/metrics/impl/stats/detail/scores.mojo
 --- a/metrics/impl/stats/detail/scores.mojo
 +++ b/metrics/impl/stats/detail/scores.mojo

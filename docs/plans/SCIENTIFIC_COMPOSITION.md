@@ -452,8 +452,9 @@ r3, r4 and r5: **done by lane w882 (2026-12-25); written, not compiled, not run.
 - r3 (`function_rules_linalg.mojo`): solve, inv (every `assume_a`), det, slogdet, cholesky, eigh, eigvalsh, svd (each
   output), svdvals, lstsq (x, residues, s), norm (of a matrix Frobenius, 'nuc', 2, -2, 1, -1, inf, -inf; of a vector every
   order but 0); eigh and eigvalsh with either subset, their vectors too. A function that
-  reads one triangle has the gradient of that triangle. Refused at the edge, by the guard: a singular matrix (det, both
-  answers of slogdet), equal eigenvalues (the vectors of eigh), equal or zero singular values (U and Vh), a rank below full
+  reads one triangle has the gradient of that triangle. det is served at every matrix, singular ones
+  included: its derivative is the matrix of cofactors (lane w921). Refused at the edge, by the guard: a singular matrix (both
+  answers of slogdet), a cofactor float32 does not hold (det), equal eigenvalues (the vectors of eigh), equal or zero singular values (U and Vh), a rank below full
   (lstsq), a norm of 0, a repeated or zero singular value, two tied sums or entries. "Equal" is within max(M, N) times float32's epsilon
   times the largest value.
 - r4 (`function_rules_linear.mojo`): the 28 transforms of fft and the two shifts; lfilter and sosfilt in the signal and

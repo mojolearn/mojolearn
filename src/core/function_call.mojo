@@ -3569,8 +3569,26 @@ def _answered_there(lay: FunctionLayout, o: FunctionOutputSpec, dst: Int) -> Boo
     entry that mints its RESULT ("entry_result") is packed address 0 for such an output the caller gave no dst (`dst` -1),
     and answers it as a device field of the output's name (core/device_lent.mojo `LentAnswers`), as an "entry" output
     is. With host arrays, or a dst, it is given a host address and writes there. Asked by a call that was lent an array
-    only."""
+    only (`_answers_left`, `_answers_given`)."""
     return lay.entry_result and dst < 0 and o.kind == FUNCTION_OUTPUT_ARRAY and not o.hidden
+
+
+def _answers_left(lay: FunctionLayout, dst_of: List[Int], mut words: List[Float64],
+                  mut addresses: Array[Int, FUNCTION_ADDRESSES_MAX], mut buffer_of: List[Int],
+                  mut buffers: List[List[UInt8]]) raises:
+    """Every output `_answered_there` leaves to the entry gives back the host buffer the outputs' pass made it (never
+    written) and is packed address 0. Lane w906a: once per call that was lent an array and never by another: the
+    outputs' pass of every call asked it once per output."""
+    for i in range(len(lay.outputs)):  # small-loop(the function's outputs)
+        ref o = lay.outputs[i]
+        if buffer_of[i] < 0 or not _answered_there(lay, o, dst_of[i]):
+            continue
+        buffers[buffer_of[i]] = List[UInt8]()
+        buffer_of[i] = -1
+        if lay.layout == FUNCTION_LAYOUT_DESCRIPTOR:
+            addresses[o.slot] = 0
+        else:
+            _put_int(words, o.slot, 0)
 
 
 def _answers_given(plan: FunctionPlan, dst_of: List[Int], words: List[Float64], word: Int) raises:
@@ -3685,8 +3703,9 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             # as float32 alone (its entry reads float32 words whatever this says, and its answer's dtype or its refusal
             # names what was given: audit-p3-f1b ONE LIST row 4); a sparse descriptor's word keeps its layout bit
             # (S-CSR), a device tensor's its device bit (lane w701a). (Lane w906: every array of ONE dtype got the
-            # caller's, so find_peaks of a float32 signal, cast to float64, read the float64 words as float32 ones, and
-            # so did every entry that takes float64 alone: signal, spatial, interpolate)
+            # caller's, so find_peaks of a float32 signal, cast to float64, read the float64 words as float32 ones, as
+            # did every entry that takes float64 alone and reads by the word: signal's peaks and extremes, deconvolve,
+            # lsim, dlsim and a system's output; lane w906a read the 71 rows)
             var dtype_word = held.dtype[i]
             if spec.dtypes == FUNCTION_DTYPE_F32 and (
                     held.dtype[i] & (_FUNCTION_LAYOUT_SPARSE | _FUNCTION_LAYOUT_DEVICE)) == 0:
@@ -3928,8 +3947,6 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                      or ((shape[0] <= 1 or shape[1] <= 1) and (dsts[k].rows <= 1 or dsts[k].cols <= 1))))
             if direct:
                 address = dsts[k].data  # the entry writes the caller's dst itself: no buffer, no copy
-            elif held.lent and _answered_there(lay, o, k):
-                pass  # (address 0: the entry keeps this output on the device, a field of its own RESULT)
             else:
                 buffer_of[i] = len(buffers)
                 buffers.append(List[UInt8](unsafe_uninit_length=max(capacity * result_item_bytes(odt), 8)))
@@ -3940,6 +3957,9 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             _put_int(packed.words, o.slot, address)
         if o.capacity_slot >= 0:
             _put_int(packed.words, o.capacity_slot, capacity)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:  # (a CPU library is lent no device array: nothing is compiled there)
+        if held.lent:
+            _answers_left(lay, dst_of, packed.words, addresses, buffer_of, buffers)
     # THE ARRAY LISTs' tables (audit-p3-f3a L1 + audit-p3-f6a N6' + audit-p3-f8 R2-F8e', ONE layout): Int64 words, word
     # 0 the item count, then per item in the caller's order [address, cols (the extents after the first multiplied; 0
     # a vector), MEMBER dtype] + (named) [name address, name bytes: the rest of the key "<list>.<name>"; 0, 0 for the
@@ -4065,8 +4085,9 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     for b in range(len(item_buffers)):  # small-loop(the lists' per-item buffers, once per call)
         if item_used_table[b] >= 0:
             item_used[b] = Int(tables[item_used_table[b]][item_used_word[b]])
-    if held.lent and lay.entry_result:
-        _answers_given(plan, dst_of, packed.words, word)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if held.lent and lay.entry_result:
+            _answers_given(plan, dst_of, packed.words, word)
     # every address above is a word, not an owner: the buffers are named again past the call
     _ = addresses
     _ = len(held.buffers)

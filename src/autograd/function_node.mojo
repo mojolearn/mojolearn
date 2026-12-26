@@ -86,7 +86,7 @@ from core.member_dtypes import (
 from core.verify_c import (
     verify_c_function_find, verify_c_function_describe, verify_c_function_output, verify_c_function_call,
     verify_c_result_free, verify_c_free, verify_c_function_reads, verify_c_function_signature,
-    verify_c_member_signature,
+    verify_c_member_signature, verify_c_method,
 )
 from autograd.function_args import (
     FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST, FN_NEW_MARK,
@@ -227,6 +227,13 @@ def fn_refusal_text(name: String) -> String:
         + "(Session.detach) to use its result as a constant, or define the rule with Session.custom_op")
 
 
+def fn_cell_refusal(name: String) -> String:
+    """The refusal of a recorded call of `name` that depends on a tensor that requires a gradient, where no gradient can go
+    through a function."""
+    return ("ValueError: Session.function: " + name + " inside a scan cell, a checkpointed segment or a custom "
+        + "operation's program cannot carry a gradient; call it outside, or give it a detached tensor (Session.detach)")
+
+
 def fn_guard_text(name: String, why: String) -> String:
     """The refusal of a backward through function `name` whose rule does not hold at these numbers: raised before the
     backward touches a gradient, as `fn_refusal_text`."""
@@ -298,6 +305,10 @@ struct FnPlan(Copyable, Movable):
     #: lane w906 (lane w899's needs): the method leaves a fitted Gaussian process' kernel_ at other numbers than its fit's
     #: (log_marginal_likelihood(theta, clone_kernel=False)), so what a rule has read of the state is read again
     var moves_kernel: Bool
+    #: lane w906a: the method changes its estimator and its answer may hold floats (its schema's output dtype: fit_transform,
+    #: not fit nor a fit_predict of integer labels), so where a recorded answer can carry no gradient (a scan cell, a
+    #: checkpointed segment) the call is refused BEFORE it runs, not after the estimator has changed
+    var changes_and_answers: Bool
     #: lane w906: the order the visible outputs are answered in, by number (empty: their own): `_scipy_order`
     var order: List[Int]
     #: lane w906: by field of the call's RESULT, the visible output it was at the last call (-1: none of its own), where
@@ -310,6 +321,7 @@ struct FnPlan(Copyable, Movable):
 
     def __init__(out self):
         self.moves_kernel = False
+        self.changes_and_answers = False
         self.order = List[Int]()
         self.field_outputs = List[Int]()
         self.numbers = 0
@@ -428,6 +440,11 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
             member_plan_read(plan.name, arguments, plan.member, plan.keys, plan.values, plan.array_keys,
                              plan.array_inputs, plan.args, plan.out_names, plan.out_kinds, plan.n_scalars,
                              plan.made_states, plan.made_families)
+            if plan.member.changes and len(plan.out_names) > 1:  # (the last output is the estimator)
+                # the method's output dtype (mojolearn_estimator_method); -1, decided by the call, may be a float's
+                var dtype = verify_c_method(plan.member.class_name, plan.member.member)[4]
+                var form = fn_tensor_form(dtype)
+                plan.changes_and_answers = not (form == FN_T_IDS or form == FN_T_IDS_CAST or dtype == RESULT_DTYPE_TEXT)
         except error:
             fn_plan_release(plan)
             raise error^
@@ -698,6 +715,8 @@ struct FnNodes(Movable):
     tensor (by slot). Touched only by function nodes."""
     var plans: List[FnPlan]
     var by_key: Dict[Int, Int]
+    #: the plans of a node that ran inside a call of the same words, whose own plan was out (`find`)
+    var again: List[Int]
     var records: List[FnRecord]
     var attached: Dict[Int, FnAttach]
     var serial: Int
@@ -715,6 +734,7 @@ struct FnNodes(Movable):
         self.signatures = Dict[String, FnSignature]()
         self.plans = List[FnPlan]()
         self.by_key = Dict[Int, Int]()
+        self.again = List[Int]()
         self.records = List[FnRecord]()
         self.attached = Dict[Int, FnAttach]()
         self.serial = 0
@@ -750,29 +770,38 @@ struct FnNodes(Movable):
         """The outputs the reference's answer of function `name` leaves out."""
         return self.signatures[name].dropped.copy()
 
-    def find(self, ints: List[Int], mut busy: Bool) raises -> Int:
-        """The index of the plan these node words name, or -1: one dictionary read per node run. `busy`: the plan is
-        taken out for a call this one runs inside (a derivative rule's program that puts the question the node itself put,
-        optimize.least_squares with max_nfev=1), and its place holds none (lane w906: it read as not found, and every such
-        run added one more plan, and the objects made for it, to the session)."""
+    def find(self, ints: List[Int]) raises -> Int:
+        """The index of the plan these node words name, or -1: one dictionary read per node run. A plan that is taken out
+        for a call this one runs inside (a derivative rule's program that puts the question the node itself put,
+        optimize.least_squares with max_nfev=1) leaves a place without words: the node then has a plan of its own in
+        `again`, bound at its first such run and used by every later one (lane w906a: it was bound, and the objects of its
+        arguments made, at every run)."""
         if len(ints) < 5 or ints[0] != FN_NODE_FORMAT:
             raise Error("ValueError: Session.function: a damaged function node record")
-        busy = False
-        var found = self.by_key.find(fn_key_of(ints))
-        if found:
-            var i = found.value()
-            if self.plans[i].words == len(ints):
-                return i
-            busy = self.plans[i].words == 0
-            if busy:
-                return i
+        var key = fn_key_of(ints)
+        var found = self.by_key.find(key)
+        if not found:
+            return -1
+        var i = found.value()
+        if self.plans[i].words == len(ints):
+            return i
+        if self.plans[i].words == 0:
+            for j in range(len(self.again)):  # small-loop(the plans of nodes that ran inside their own call: none or one)
+                if self.plans[self.again[j]].key == key and self.plans[self.again[j]].words == len(ints):
+                    return self.again[j]
         return -1
 
     def add(mut self, var plan: FnPlan) -> Int:
+        """Keep a plan until the session closes. Its place; once per node bound."""
         var key = plan.key
+        var i = len(self.plans)
+        var first = self.by_key.find(key)
         self.plans.append(plan^)
-        self.by_key[key] = len(self.plans) - 1
-        return len(self.plans) - 1
+        if first and self.plans[first.value()].words == 0:
+            self.again.append(i)  # (the first is out: `find`)
+        else:
+            self.by_key[key] = i
+        return i
 
     def enter[E: Exec](mut self, mut ex: E, owner: Int, generation: Int) raises:
         """A function node joins the graph of tape `owner` at `generation`: the records that tape made before its
@@ -857,6 +886,7 @@ struct FnNodes(Movable):
             fn_plan_release(self.plans[k])
         self.plans.clear()
         self.by_key.clear()
+        self.again.clear()
 
     def record_of(self, slot: Int, generation: Int) -> Int:
         """The record whose output the tensor in `slot` (of handle generation `generation`) is, or -1: the tensor

@@ -10,7 +10,7 @@ and a line's form is one of
              (dZ = Y (G - sum G Y)); log_softmax (dZ = G - softmax sum G); kept (a value that was missing takes none)
   same       Y = X + what does not depend on X: dX = G
   solve      Y = S X, S the inverse the state holds: dX = S^T G
-  centres    Y_k = |x - c_k|: dX = x sum_k H_k - H C, H = G / Y; or its square, KMeans' own answer by default: H = 2 G
+  centres    Y_k = |x - c_k|: dX = x sum_k H_k - H C, H = G / Y; refused at Y = 0
   quadratic  Y = f (x - m) P (x - m)^T + c, P symmetric, f the link: dX = 2 f G (x - m) P
   kernel     Y = K(X, S) W + b (the link says how W is made): dX by the kernel (autograd/member_rules_kernels.mojo)
   normal     Y = the log densities of k Gaussians, or their softmax, or the log of their sum: with dZ the gradient of the
@@ -127,24 +127,20 @@ def _matrix(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, method: String
 
 
 def _centres(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: String, d: Int, c: Int) raises -> Bool:
-    """KMeans answers the distance of its `metric`: the SQUARED one but for 'l2_sqrt_expanded' (core/schema/kmeans.json,
-    cluster/host/kmeans_oracle.mojo `host_kmeans_transform`), which has a derivative everywhere. The other classes have no
-    such parameter and answer the distance itself."""
+    """The Euclidean distance to each centre, whose slope is (x - c) / |x - c|: none on a centre, refused in words there."""
     if call.out_shape.ndim != 2:
         return False
-    var squared = call.at("metric") >= 0 and call.text("metric", String("")) != "l2_sqrt_expanded"
     var centres = member_keep(r, call, state, attribute, [c, d])
     var given = r.keep_input(x)
-    var y = -1 if squared else r.keep_answer()
+    var y = r.keep_answer()
     var g = r.gradient()
-    var h = r.backward.scale(g, Float32(2)) if squared else r.backward.div(g, y)
+    var h = r.backward.div(g, y)
     var total = r.backward.sum(h, [1])
     var out = r.backward.mul(given, total)
     var towards = r.backward.matmul(h, centres)
     var back = r.backward.sub(out, towards)
     r.give(x, back)
-    if not squared:
-        r.refuse_answer(True, String("a row lies on a centre, where its distance has no derivative"))
+    r.refuse_answer(True, String("a row lies on a centre, where its distance has no derivative"))
     return True
 
 

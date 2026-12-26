@@ -3486,9 +3486,8 @@ _NOT_RUN_KEYS = ("same_as", "same_as_function")
 def _source_names(src, top_estimator=True):
     """(class names, function paths, method names) a lane's source names anywhere in it (`_EXEC_*_KEYS`), except under
     `_NOT_RUN_KEYS`. `top_estimator` False: the source's own top-level "estimator" (a verify form's lane state) is left
-    to the caller (`lane_executes`: counted only when the lane runs something on it). A function make's "state" is the
-    class of the state the function answers (audit w900a: lm_corpus.prepare's output is a bare handle, so its row does
-    not name TokenizedCorpus). One walk with an explicit stack (no recursion limit on a deep spec)."""
+    to the caller (`lane_executes`: counted only when the lane runs something on it). One walk with an explicit stack
+    (no recursion limit on a deep spec)."""
     classes, functions, methods = set(), set(), set()
     stack = [(src, True)]
     while stack:
@@ -3503,8 +3502,6 @@ def _source_names(src, top_estimator=True):
                             classes.add(value)
                     elif key == _EXEC_FUNCTION_KEY:
                         functions.add(value)
-                    elif key == "state" and x.get(_EXEC_FUNCTION_KEY):
-                        classes.add(value)  # the class of the state a function make answers
                     elif key == _METHOD_KEY:
                         methods.add(value)
                 elif isinstance(value, (dict, list)):
@@ -3534,6 +3531,35 @@ def _lane_state_used(v):
     return False
 
 
+def _made_states_used(src):
+    """The classes of the states a lane's FUNCTION MAKES answer ("state" beside "function": lm_corpus.prepare's output is a
+    bare handle, so its row does not name TokenizedCorpus; audit w900a), of those makes the lane USES: a call or a make
+    runs on it ("on": k), or one is given it (a REF's "makes": [k], a value's "ref" / "refs": "make:k"). A state that is
+    made and read by nothing is judged by nothing, so its class is not credited (audit w921). One walk of the source,
+    only for a lane with such a make."""
+    made = {k: m["state"] for k, m in enumerate(src.get("makes") or [])
+            if isinstance(m, dict) and m.get(_EXEC_FUNCTION_KEY) and isinstance(m.get("state"), str) and m["state"]}
+    if not made:
+        return set()
+    used, stack = set(), [src]
+    while stack:
+        x = stack.pop()
+        if isinstance(x, dict):
+            named = [x.get("on"), x.get("ref")]
+            for key in ("makes", "refs"):
+                if isinstance(x.get(key), list):
+                    named.extend(x[key])
+            for word in named:
+                if isinstance(word, str) and re.match(r"^make:\d+$", word):
+                    word = int(word[len("make:"):])
+                if isinstance(word, int) and not isinstance(word, bool):
+                    used.add(word)
+            stack.extend(value for key, value in x.items() if key not in _NOT_RUN_KEYS)
+        elif isinstance(x, list):
+            stack.extend(x)
+    return {state for k, state in made.items() if k in used}
+
+
 def _state_kinds(outputs, est_rows):
     """The schema classes among an output list's state outputs (C55 kind_name)."""
     return {o.get("kind_name") for o in outputs or []
@@ -3543,12 +3569,14 @@ def _state_kinds(outputs, est_rows):
 def lane_executes(lane, est_rows, fn_rows):
     """(estimator rows, function rows) lane `lane` executes: its own row, every class, named constructor and function
     its source names that is a manifest row, the class each named constructor builds ("constructs"), the state classes
-    the functions it calls answer, and (to a fixed point) the state classes the methods it calls answer on a class it
-    holds. A verify form's own top-level estimator (the lane's state) counts only when the lane runs something on it
-    (`_lane_state_used`; audit verify-cover2)."""
+    the functions it calls answer, the class of a function make's state that it uses (`_made_states_used`), and (to a
+    fixed point) the state classes the methods it calls answer on a class it holds. A verify form's own top-level
+    estimator (the lane's state) counts only when the lane runs something on it (`_lane_state_used`; audit
+    verify-cover2)."""
     src = lane.get("src") or {}
     form = lane["kind"] == 0 and isinstance(src.get("fit_method"), str)  # a verify form (it always names fit_method)
     classes, functions, methods = _source_names(src, top_estimator=not form)
+    classes |= _made_states_used(src)
     if form and isinstance(src.get("estimator"), str) and src["estimator"] and _lane_state_used(src):
         classes.add(src["estimator"])
     if lane["kind"] == 1:
