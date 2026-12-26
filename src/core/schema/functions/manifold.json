@@ -12,7 +12,7 @@
       "dims": {"n": {"int": 1}, "d": {"int": 2}, "c": null},
       "dim_params": {"c": {"int": 3}},
       "arrays": [
-        {"name": "A", "role": "x", "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "Data (affinity 'nearest_neighbors' / 'rbf') or a square affinity / distance matrix ('precomputed' / 'precomputed_nearest_neighbors': dense, or a CSR descriptor read as the member's COO triples)."}
+        {"name": "A", "role": "x", "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "Data (affinity 'nearest_neighbors' / 'rbf') or a square affinity / distance matrix ('precomputed' / 'precomputed_nearest_neighbors': dense, or a CSR descriptor read as the member's COO triples)."}
       ],
       "params": [
         {"name": "norm_laplacian", "type": "truthy", "default": true, "pack": {"int": 7}, "kind_texts": ["TypeError: mojolearn spectral_embedding: norm_laplacian must be a bool, got {type}", "TypeError: mojolearn spectral_embedding: norm_laplacian must be a bool, got {type}", "", "TypeError: mojolearn spectral_embedding: norm_laplacian must be a bool, got {type}", "TypeError: mojolearn spectral_embedding: norm_laplacian must be a bool, got {type}"], "stage": "construct", "value": "bool", "doc": "Use the symmetric normalized graph Laplacian."},
