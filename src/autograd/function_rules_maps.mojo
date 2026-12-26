@@ -71,6 +71,7 @@ comptime _SURFACE = 8983    # interpolate.bisplev, bivariate_spline_evaluate
 # session operation codes the kit has no method for (autograd/ops_api.mojo OPS_*, nn_scatter.mojo; not imported: ops_api
 # imports the rules)
 comptime _OP_TAKE = 41
+comptime _OP_FLOOR = 58
 comptime _OP_SIN = 61
 comptime _OP_COS = 62
 comptime _OP_MINIMUM = 66
@@ -493,9 +494,8 @@ def _formula(mut p: RuleProgram, text: String, names: List[String], values: List
 
 def _give_formula(call: RuleCall, mut r: RuleBuild, text: String, names: List[String], values: List[Int],
                   scales: Float32) raises:
-    """The gradient of each array argument named in `names` that needs one: the derivative of the one expression `text`,
-    which holds the incoming gradient, times `scales` for an angle (a name that begins with 'L', 'O', 'i', 'w', 'n' stands
-    for what the caller scaled: `_frame` gives the factor by argument)."""
+    """The gradient of each array argument named in `names` that needs one, items of one number each: the derivative of the
+    one expression `text`, which holds the incoming gradient, times `scales` for an angle (`_is_angle`)."""
     var by = List[String]()
     var to = List[Int]()
     for k in range(len(names)):  # small-loop(the expression's names)
@@ -507,8 +507,22 @@ def _give_formula(call: RuleCall, mut r: RuleBuild, text: String, names: List[St
         return
     var made = _formula(r.backward, text, names, values, by)
     for k in range(len(by)):  # small-loop(the served arguments)
-        var g = r.backward.scale(made[k], scales) if _is_angle(by[k]) else made[k]
-        r.give(to[k], g)
+        _give_items(call, r, to[k], r.backward.scale(made[k], scales) if _is_angle(by[k]) else made[k])
+
+
+def _items_of(call: RuleCall) -> Int:
+    """How many items a call of astro has: the most any argument of one number an item has."""
+    var most = 1
+    for j in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+        most = max(most, call.in_shapes[call.array_inputs[j]].count())
+    return most
+
+
+def _give_items(call: RuleCall, mut r: RuleBuild, i: Int, v: Int) raises:
+    """`give` of one number an item (or one for all of them) to input i, whose items are its elements in their order."""
+    if not r.wants(i):
+        return
+    _items_sum(r, i, _spread(r.backward, v, [_items_of(call), 1]), 1)
 
 
 def _is_angle(name: String) -> Bool:
@@ -666,22 +680,13 @@ def _integral(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var places = _counting(r.backward, n)
         var weights = r.backward.full([n], Float32(0))
         for l in range(levels + 1):  # small-loop(the levels: at most log2 of the samples)
-            var step = Float32((n - 1) >> l)
-            var over = r.backward.scale(places, Float32(1) / step)
-            var whole = r.backward._unary(58, over)  # (floor: a power of 2 divides exactly)
-            var level = r.backward.compare(RULE_EQ, over, whole)
-            if l > 0:
-                var half = r.backward.scale(places, Float32(1) / (Float32(2) * step))
-                var below = r.backward._unary(58, half)
-                level = r.backward.compare(RULE_EQ, over, whole)
-                var coarse = r.backward.scale(places, Float32(0.5) / step)
-                _ = below
-                var under = r.backward._unary(58, coarse)
-                _ = under
-                var wide = r.backward.scale(places, Float32(1) / Float32((n - 1) >> (l - 1)))
-                var wide_whole = r.backward._unary(58, wide)
-                var upper = r.backward.compare(RULE_EQ, wide, wide_whole)
-                level = r.backward.sub(level, upper)
+            # the multiples of the level's step that the level above has not (a power of 2 divides exactly)
+            var multiples = List[Int]()
+            for up in range(2 if l > 0 else 1):  # small-loop(this level and the one above)
+                var over = r.backward.scale(places, Float32(1) / Float32((n - 1) >> (l - up)))
+                var whole = r.backward._unary(_OP_FLOOR, over)
+                multiples.append(r.backward.compare(RULE_EQ, over, whole))
+            var level = multiples[0] if l == 0 else r.backward.sub(multiples[0], multiples[1])
             var held = Float32(2) if l == 0 else Float32(1 << (l - 1))
             var text = _settings(call, [String("axis")])
             var sum = r.backward.call(call.name, [level], String("\"y\": {\"@input\": 0}") + text, List[Int]())
@@ -995,7 +1000,8 @@ def _voigt(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     # both widths 0 at x = 0 is a unit mass; a negative width has no law
     var flag = r.guard.sum(r.bad_answer(False), [0])
-    for i in [js, jg]:  # small-loop(the two widths)
+    for e in range(2):  # small-loop(the two widths)
+        var i = js if e == 0 else jg
         var width = r.guard.line(r.guard.values(i, call.in_ids[i]))
         var below = r.guard.compare(RULE_LT, width, r.guard.number(width, Float32(0)))
         flag = r.guard.add(flag, r.guard.sum(below, [0]))
@@ -1031,7 +1037,7 @@ def _voigt(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     # near: a + i b = z; w = U + i V; w' = E + i F; Re w'' = -2 U - 2 (a E - b F)
     var text = String("W=x*x+c*c;N=lt(W,40.5*s*s);D=where(N,1.4142135623730951*s,1);a=x/D;b=c/D;")
     text += "E=-2*(a*U-b*V);F=1.1283791670955126-2*(a*V+b*U);"
-    text += "J=0.28209479177387814/(D*D)*2;K=0.19947114020071635/(D*D)*2;"
+    text += "J=0.5641895835477563/(D*D);K=0.3989422804014327/(D*D);"
     # far: q = m + i n = 2 sigma^2 / s^2; the two series by Horner's rule; 1 / s^2 = e + i f
     text += "M=where(N,1,W);e=(x*x-c*c)/(M*M);f=-2*x*c/(M*M);m=2*s*s*e;n=2*s*s*f;"
     var first: List[String] = [String("2111.484375"), String("324.84375"), String("59.0625"), String("13.125"),
@@ -1404,29 +1410,30 @@ def _frame(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             return False
         azimuths.append(r.keep_output(1, out_dims))
         azimuths.append(r.keep_output(2, out_dims))
-    var g = r.gradient()
+    # the function matches items by their order, whatever the shapes: every value is a column of items
+    var g = _rows(r.backward, r.gradient(), 3 if orbit else 1)
     for j in range(len(values)):  # small-loop(the node's array arguments)
-        values[j] = r.backward.values(values[j], call.in_ids[call.array_inputs[j]])
+        values[j] = _rows(r.backward, r.backward.values(values[j], call.in_ids[call.array_inputs[j]]), 1)
         if _is_angle(names[j]):
             values[j] = r.backward.scale(values[j], scale)
+    for o in range(len(others)):  # small-loop(as above)
+        others[o] = _rows(r.backward, others[o], 1)
+    for e in range(len(azimuths)):  # small-loop(the two azimuths)
+        azimuths[e] = _rows(r.backward, azimuths[e], 1)
     if orbit:
         # the state's three words along a last axis: one weighted sum
-        var tail = r.backward.rank(g) - 1
         var axes: List[String] = [String("Gx"), String("Gy"), String("Gz")]
         for d in range(3):  # small-loop(the state's words)
-            var part = r.backward.narrow(g, tail, d, 1)
             names.append(axes[d].copy())
-            values.append(r.backward.reshape(part, [r.backward.shapes[part].count()]))
+            values.append(r.backward.narrow(g, 1, d, 1))
         var text = String("p=a*(1-ecc*ecc);cn=cos(nu);sn=sin(nu);co=cos(raan);so=sin(raan);cw=cos(argp);sw=sin(argp);")
         text += "ci=cos(inc);si=sin(inc);"
         if k == 0:
             text += "R=p/(1+ecc*cn);X=R*cn;Y=R*sn;"
         else:
-            text += String("R=sqrt(") + String(call.real("mu", 3.986004418e14)).replace("e+", "e") + "/p);X=-R*sn;Y=R*(ecc+cn);"
+            text += "R=sqrt(mu/p);X=-R*sn;Y=R*(ecc+cn);"
         text += "Gx*(X*(co*cw-so*sw*ci)-Y*(so*cw*ci+co*sw))+Gy*(X*(co*sw*ci+so*cw)+Y*(co*cw*ci-so*sw))+"
         text += "Gz*(X*sw*si+Y*cw*si)"
-        # (the number's text may hold a sign in its exponent, which the expressions do not read: mu as a value instead)
-        text = text.replace(String(call.real("mu", 3.986004418e14)).replace("e+", "e"), String("mu"))
         names.append(String("mu"))
         values.append(r.backward.full([1], Float32(call.real("mu", 3.986004418e14))))
         r.refuse_answer(False, String("the elements give no finite state"))
@@ -1437,17 +1444,15 @@ def _frame(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if name == "astro.earth_rotation_angle":
         # 2 pi (1 + the rate) a day, in the day and in the fraction; the whole turns are constants
         for j in range(len(call.array_keys)):  # small-loop(the two arguments)
-            r.give(call.array_inputs[j], r.backward.scale(g, Float32(6.300387486754831)))
+            _give_items(call, r, call.array_inputs[j], r.backward.scale(g, Float32(6.300387486754831)))
         return True
     if name == "astro.eci_to_ecef" or name == "astro.ecef_to_eci":
-        var sign = String("") if name == "astro.eci_to_ecef" else String("-")
+        var ahead = name == "astro.eci_to_ecef"
         var text = String("G*z")
         if k == 0:
-            text = String("G*(x*cos(era)+") + sign + "1*y*sin(era))"
+            text = String("G*(x*cos(era)+y*sin(era))") if ahead else String("G*(x*cos(era)-y*sin(era))")
         elif k == 1:
-            text = String("G*(y*cos(era)-") + sign + "1*x*sin(era))"
-        if sign.byte_length() > 0:
-            text = text.replace("+-1*", "-1*").replace("--1*", "+1*")
+            text = String("G*(y*cos(era)-x*sin(era))") if ahead else String("G*(y*cos(era)+x*sin(era))")
         _give_formula(call, r, text, names, values, scale)
         return True
     if name == "astro.haversine_distance":
@@ -1465,7 +1470,7 @@ def _frame(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var slopes = _formula(r.backward, h + form, names, values, by)
         var root = _formula(r.backward, h + "H=" + form + ";G/sqrt(H*(1-H))", names, values, List[String]())[0]
         for j in range(4):  # small-loop(as above)
-            r.give(call.array_inputs[j], r.backward.scale(r.backward.mul(slopes[j], root), radius * scale))
+            _give_items(call, r, call.array_inputs[j], r.backward.scale(r.backward.mul(slopes[j], root), radius * scale))
         return True
     var ellipsoid = String("W=sqrt(1-0.0066943799901413165*s*s);N=6378137/W;M=N*0.9933056200098587/(W*W);")
     if name == "astro.vincenty_inverse":
@@ -1481,8 +1486,8 @@ def _frame(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             var text = String("s=sin(lat") + end + ");" + ellipsoid + sign + "*G*M*cos(z)&" + sign + "*G*N*cos(lat" + end
             text += ")*sin(z)"
             var made = _formula(r.backward, text, here, words, List[String]())
-            r.give(call.array(String("lat") + end), r.backward.scale(made[0], scale))
-            r.give(call.array(String("lon") + end), r.backward.scale(made[1], scale))
+            _give_items(call, r, call.array(String("lat") + end), r.backward.scale(made[0], scale))
+            _give_items(call, r, call.array(String("lon") + end), r.backward.scale(made[1], scale))
         return True
     # the local frames' axes: e = (-sl, cl, 0), n = (-sp cl, -sp sl, cp), u = (cp cl, cp sl, sp)
     var from_local = name.startswith("astro.enu2") or name.startswith("astro.ned2")
@@ -1514,8 +1519,9 @@ def _frame(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             values.append(r.backward.scale(step[d], out_scale))
             weights[d] = words[d].copy()
         if not from_local:
+            var ecef: List[String] = [String("x"), String("y"), String("z")]
             for d in range(3):  # small-loop(as above)
-                r.give(call.array_inputs[d], values[len(values) - 3 + d])
+                _give_items(call, r, call.array(ecef[d]), values[len(values) - 3 + d])
             return True
     elif from_local or name == "astro.geodetic2ecef":
         weights[k] = String("G")
@@ -2034,7 +2040,7 @@ def _move(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         # a product of one map an axis, each the function itself on the identity
         if not _spline_served(order, mode, pre or order < 2, False) or len(call.array_keys) != 1 or len(out_dims) != rank:
             return False
-        if order >= 2 and not pre:
+        if order >= 2 and (not pre or mode == IMG_MODE_WRAP):  # (an axis that does not move is then no identity)
             return False
         var key = String("zoom") if name == "ndimage.zoom" else String("shift")
         var moves = _reals(call, key, rank, 1.0)
@@ -2291,9 +2297,9 @@ def _evaluate(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if name == "interpolate.interp":
         return _interp(call, r)
     if name == "interpolate.interp1d_values":
-        if r.wants(call.array("xnew")):
-            return False if not _wants_only(call, r, [String("xnew"), String("y")]) else _interp1d(call, r)
-        return _columns(call, r)
+        if not r.wants(call.array("xnew")):
+            return _columns(call, r)
+        return _wants_only(call, r, [String("xnew"), String("y")]) and _interp1d(call, r)
     var pieces = name == "interpolate.ppoly" or name == "interpolate.bpoly"
     var spline = name == "interpolate.bspline" or name == "interpolate.splev"
     var grid = name == "interpolate.ndbspline" or name == "interpolate.ndppoly"
@@ -2311,13 +2317,10 @@ def _evaluate(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     var ix = call.array_inputs[jx]
     var ic = call.array_inputs[jc]
-    var c_dims = call.in_shapes[ic].dims()
-    if r.wants(ic) and r.wants(ix) and not (pieces or spline):
-        return False if not grid and call.whole("axis", 0) < -len(c_dims) else _both(call, r, jx, jc)
     if r.wants(ic) and not (pieces or spline):
-        return _columns(call, r)
-    if r.wants(ic) and not r.wants(ix) and call.in_ids[ix]:
-        pass  # (whole places are served as every other: the functions read them)
+        if len(_column_row(name)) == 0:  # (the monotone cubic's slopes switch with its values)
+            return False
+        return _both(call, r, jx, jc) if r.wants(ix) else _columns(call, r)
     r.refuse_answer(False, String("a place of evaluation lies outside, or the answer is not finite"))
     var kept = _keep_others(r, call, -1)
     var g = r.gradient()
@@ -2390,7 +2393,7 @@ def _slope_in_place(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, j
     if name == "interpolate.splev":
         # (what 'const' answers outside is constant: its derivative is what 'zeros' answers)
         var ext = call.text("ext", String(""))
-        if call.whole("ext", 0) == 3 and ext.byte_length() == 0 or ext == "const":
+        if ext == "const" or (ext.byte_length() == 0 and call.whole("ext", 0) == 3):
             skipped.append(String("ext"))
             settings = _settings(call, skipped) + ", \"der\": " + String(order) + ", \"ext\": 1"
     var slope = _again(r.backward, call, name, kept, settings, out_dims)
@@ -2541,7 +2544,7 @@ def _interp1d(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if axis < 0 or axis >= len(y_dims):
         return False
     var n = y_dims[axis]
-    if n <= k:
+    if n <= max(k, 1):
         return False
     var gx = r.guard.values(call.array_inputs[jx], call.in_ids[call.array_inputs[jx]])
     var falls = r.guard.compare(RULE_LE, r.guard.narrow(gx, 0, 1, n - 1), r.guard.narrow(gx, 0, 0, n - 1))
@@ -2612,7 +2615,12 @@ def _column_terms(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, row
     """The gradient of the argument(s) of `row`: L^T g, L the function of the identity matrix in that argument's place (the
     module's THE COLUMNS). An array that fills a part of the answer, or a second linear argument, is left out or 0 there."""
     var omitted = rule_cut(row[6], ord(","))
+    var by_axis = row[2] == "0"
+    if by_axis:
+        omitted.append(String("axis"))
     var settings = _settings(call, omitted)
+    if by_axis:
+        settings += ", \"axis\": 0"
     var fills = False
     for k in range(len(omitted)):  # small-loop(a few names)
         fills = fills or omitted[k] == "fill_value"
@@ -2637,7 +2645,6 @@ def _column_terms(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, row
             continue
         var dims = call.in_shapes[i].dims()
         var lead = atol(row[2])
-        var by_axis = lead == 0
         var axis = 0
         if by_axis:
             axis = call.whole("axis", atol(row[5]))
@@ -2657,7 +2664,9 @@ def _column_terms(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, row
         if axis < 0 or axis >= len(dims) or lead < 1 or lead > len(dims):
             return False
         # the argument's mixed axes in front: (N, curves)
-        var front: List[Int] = [dims[axis]] if by_axis else List[Int]()
+        var front = List[Int]()
+        if by_axis:
+            front.append(dims[axis])
         var rest = List[Int]()
         for d in range(len(dims)):  # small-loop(the axes)
             if by_axis:
@@ -2689,17 +2698,14 @@ def _column_terms(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, row
                     arrays[q] = -1
             if both and q != j and (call.array_keys[q] == "y" or call.array_keys[q] == "dydx"):
                 arrays[q] = p.full(shape, Float32(0))
-        var words = settings.copy()
-        if by_axis:
-            words = _settings_without_axis(call, omitted) + settings_tail(settings, _settings(call, omitted)) + ", \"axis\": 0"
         var table: Int
         if atol(row[3]) == 0:
-            table = _again(p, call, call.name, arrays, words, table_dims)
+            table = _again(p, call, call.name, arrays, settings, table_dims)
         else:
             # (a spline's coefficients are its second output; its first, the knots, has their number and k + 1 more)
             var knots = p.dim(arrays[_entry(call, String("t"))], 0) if _entry(call, String("t")) >= 0 else (
                 table_dims[0] + call.whole("k", 3) + 1)
-            table = p.output(_again(p, call, call.name, arrays, words, [knots]), atol(row[3]), table_dims)
+            table = p.output(_again(p, call, call.name, arrays, settings, [knots]), atol(row[3]), table_dims)
         table = p.reshape(table, [_count(table_dims, 0, made), count])
         var gradient = p.matmul(p.transpose(table), weights)
         for d in range(len(rest)):  # small-loop(the axes)
@@ -2712,21 +2718,6 @@ def _column_terms(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, row
             gradient = p.permute(gradient, order)
         r.give(i, gradient)
     return True
-
-
-def _settings_without_axis(call: RuleCall, omitted: List[String]) -> String:
-    var names = omitted.copy()
-    names.append(String("axis"))
-    return _settings(call, names)
-
-
-def settings_tail(whole: String, plain: String) raises -> String:
-    """What was added behind the node's own settings."""
-    var bytes = whole.as_bytes()
-    var kept = List[UInt8]()
-    for k in range(plain.byte_length(), len(bytes)):  # small-loop(a few words)
-        kept.append(bytes[k])
-    return String(from_utf8=Span(kept))
 
 
 # ================================================================================================ interpolate: surfaces
