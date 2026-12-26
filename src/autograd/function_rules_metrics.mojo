@@ -1820,7 +1820,8 @@ def _paired(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if word == "paired_distances":
         word = call.text("metric", String("euclidean"))
     else:
-        word = String(word[byte=7:word.byte_length() - 10])
+        var named = String(word[byte=7:word.byte_length() - 10])  # a slice of word is copied before it is assigned back
+        word = named^
     var x = call.array("X")
     var y = call.array("Y")
     if x < 0 or y < 0 or len(call.array_keys) != 2 or call.in_shapes[x].ndim != 2:
