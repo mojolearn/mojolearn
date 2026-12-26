@@ -15,7 +15,7 @@ from checks.vendor import COMPILED_VENDOR
 from core.hostptr import f32_ptr, f64_ptr
 from glm.linear_entry_table import LinearEntryKey
 from glm.linear_entry_table_multi import (
-    RIDGE_MULTI_ABI, RM_OP_COUNT, RM_COL_SUMS, RM_MEANS_FINISH, RM_CENTER, RM_FIT, RM_PREDICT, RM_FIT_SLOT,
+    RIDGE_MULTI_ABI, RM_OP_COUNT, RM_COL_SUMS, RM_MEANS_FINISH, RM_CENTER, RM_FIT, RM_FIT_SLOT,
     RM_PREDICT_SLOT, ridge_multi_table_publish, ridge_multi_check_spans,
 )
 from core.native_descriptor_abi import NativeDescriptorError
@@ -80,7 +80,8 @@ def ridge_fit_multi_run(x: Int, y: Int, coef: Int, ymean: Int, nr: Int, nf: Int,
 
 
 def ridge_predict_multi_run(x: Int, coef: Int, icpt: Int, dst: Int, nr: Int, nf: Int, nt: Int) raises:
-    """out (n_rows x n_targets, row-major) = X coef^T + icpt."""
+    """out (n_rows x n_targets, row-major) = X coef^T + icpt over host rows: what checks/native_tests/
+    vdf_meta5_store_reads.mojo compares `ridge_predict_multi_slot_run` with (no table operation reaches it)."""
     var xp = f32_ptr(x)
     var cp = f32_ptr(coef)
     var ip = f32_ptr(icpt)
@@ -169,9 +170,6 @@ def ridge_multi_dispatch(op: Int, aa: Int, pp: Int, ff: Int) raises:
     if op == RM_FIT:
         ridge_fit_multi_run(_w(aa, 0), _w(aa, 1), _w(aa, 2), _w(aa, 3), _w(pp, 0), _w(pp, 1), _w(pp, 2),
                             Float32(_f(ff, 0)), _w(pp, 3) != 0, _w(pp, 4) != 0, _w(aa, 4), _w(aa, 5))
-        return
-    if op == RM_PREDICT:
-        ridge_predict_multi_run(_w(aa, 0), _w(aa, 1), _w(aa, 2), _w(aa, 3), _w(pp, 0), _w(pp, 1), _w(pp, 2))
         return
     if op == RM_FIT_SLOT:
         ridge_fit_multi_slot_run(_w(aa, 0), _w(aa, 1), _w(aa, 2), _w(aa, 3), _w(aa, 4), _w(aa, 5), _w(aa, 6),

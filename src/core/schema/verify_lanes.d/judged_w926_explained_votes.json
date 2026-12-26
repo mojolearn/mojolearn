@@ -1,0 +1,28 @@
+{"source": "lane w926 (2026-12-25; task W9): a meta-estimator explained through its own member (xtrees/explain_member.mojo makes an AgnMember for every model; the explainers' own runs of the meta-estimators are deleted): a soft VotingClassifier by KernelExplainer, a hard one by PermutationExplainer. Every answer is worked by hand from Shapley's definition; none is this library's output.",
+ "lanes": [
+  {"lane": "identity.w926.kernel-explainer-soft-voting", "profile": "identity",
+   "note": "KernelExplainer(model, data=[(0, 0), (1, 1)], random_state=0) of a fitted VotingClassifier([('stump', DecisionTreeClassifier(max_depth=1)), ('tree', DecisionTreeClassifier())], voting='soft', weights=[1, 3]), shap_values of X = [(0, 0), (1, 1), (1, 0), (0, 1)]: one value a row, feature and class.",
+   "expect": {"values": [0.25, -0.25, -0.1875, 0.1875, -0.25, 0.25, 0.1875, -0.1875, -0.4375, 0.4375, -0.375, 0.375, 0.0625, -0.0625, 0.0, 0.0], "atol": 1e-6},
+   "expect_source": "By hand. The training rows are (0, 0) twice, (0, 1), (1, 0), (1, 1) with class 1 at (1, 0) alone. A split on x0 leaves the weighted Gini impurity 1/5, one on x1 4/15, so both trees split on x0 first: the stump gives class 1 the share x0 / 2, the whole tree x0 (1 - x1). The vote is f = (x0 / 2 + 3 x0 (1 - x1)) / 4: 0 at (0, 0) and (0, 1), 7/8 at (1, 0), 1/8 at (1, 1). Over the two background rows the expected value is (0 + 1/8) / 2 = 1/16; feature 0 known: v0 = 1/2 for x0 = 1 and 0 for x0 = 0; feature 1 known: v1 = 7/16 for x1 = 0 and 1/16 for x1 = 1. With two features Kernel SHAP has both coalitions, of equal weight, so its answer is Shapley's: phi0 = ((v0 - 1/16) + (f - v1)) / 2, phi1 = ((v1 - 1/16) + (f - v0)) / 2. Class 1: (0, 0): -1/4, 3/16; (1, 1): 1/4, -3/16; (1, 0): 7/16, 3/8; (0, 1): -1/16, 0; each row sums to f - 1/16. Class 0 is 1 - f, the same values negated. Fault arm w926-vote-explained-by-predict: the soft vote is explained through predict, one value for two: WRONG.",
+   "estimator": "KernelExplainer", "fit": false,
+   "make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 1}},
+            {"estimator": "DecisionTreeClassifier", "construct": {}},
+            {"estimator": "VotingClassifier", "construct": {"voting": "soft", "weights": [1.0, 3.0]}, "refs": {"estimators": {"names": ["stump", "tree"], "makes": [0, 1]}}, "fit": true,
+             "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 2, "data": [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]},
+                            {"key": "y", "dtype": "I64", "rows": 5, "cols": 0, "data": [0, 0, 0, 1, 0]}]}],
+   "refs": {"model": 2}, "construct": {"data": [[0.0, 0.0], [1.0, 1.0]], "random_state": 0},
+   "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0]}]}]},
+  {"lane": "identity.w926.permutation-explainer-hard-voting", "profile": "identity",
+   "note": "PermutationExplainer(model, data=[(0, 0), (1, 1)], random_state=0) (npermutations 10) of a fitted VotingClassifier of the same two trees, voting='hard', weights=[1, 3], whose classes are the numbers 2 and 6, shap_values of X = [(0, 0), (1, 1), (1, 0), (0, 1)]: a hard vote has no predict_proba, so its predicted label is explained, one value a row and feature.",
+   "expect": {"values": [-1.0, 1.0, 1.0, -1.0, 2.0, 2.0, 0.0, 0.0], "atol": 1e-6},
+   "expect_source": "By hand. The training rows are (0, 0) twice, (0, 1), (1, 0), (1, 1) with the label 6 at (1, 0) alone and 2 elsewhere. The whole tree repeats those labels and its weight 3 outvotes the stump's 1, so the vote is f = 2 + 4 g with g = x0 (1 - x1). Over the two background rows the mean of g is 0; feature 0 known: 1/2 for x0 = 1, 0 for x0 = 0; feature 1 known: 1/2 for x1 = 0, 0 for x1 = 1. Each permutation switches the two features on in its order and off again in the same order, which credits a feature once from the background and once from the other feature known: with two features every permutation gives Shapley's value, whatever is drawn. g: (0, 0): -1/4, 1/4; (1, 1): 1/4, -1/4; (1, 0): 1/2, 1/2; (0, 1): 0, 0; times 4. Fault arm w926-label-explained-as-code: the class numbers 0 and 1 for the labels 2 and 6, a quarter of every value: WRONG.",
+   "estimator": "PermutationExplainer", "fit": false,
+   "make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 1}},
+            {"estimator": "DecisionTreeClassifier", "construct": {}},
+            {"estimator": "VotingClassifier", "construct": {"voting": "hard", "weights": [1.0, 3.0]}, "refs": {"estimators": {"names": ["stump", "tree"], "makes": [0, 1]}}, "fit": true,
+             "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 2, "data": [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]},
+                            {"key": "y", "dtype": "I64", "rows": 5, "cols": 0, "data": [2, 2, 2, 6, 2]}]}],
+   "refs": {"model": 2}, "construct": {"data": [[0.0, 0.0], [1.0, 1.0]], "random_state": 0},
+   "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0]}]}]}
+ ]
+}
