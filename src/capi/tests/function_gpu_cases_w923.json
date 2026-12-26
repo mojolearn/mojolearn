@@ -1,0 +1,25 @@
+{
+  "source": "lane w923 (2026-12-25; AGENTS.md part 2 \"A name runs what it names; a GPU request is never silently served on the CPU\"; core/host_ran.mojo): a GPU library's cases of the functions whose data-sized part runs on the CPU, each with the notice that says so, beside the answer the CPU library gives. Before this lane the calls held no notice and a session recorded them as run on the GPU.",
+  "cases": [
+    {"function": "adapters.medimage.one_hot", "column": "gpu", "fixture": "labels in host memory: (1, 0) of two classes",
+     "values": [{"key": "classes", "kind": "int", "integer": 2}],
+     "arrays": [{"key": "labels", "dtype": "U8", "shape": [2], "rows": 2, "cols": 0, "data": [1, 0]}],
+     "expect": [{"name": "out", "shape": [2, 2], "values": [0.0, 1.0, 1.0, 0.0], "tolerance": 0.0}, {"name": "notices", "contains": "mojolearn adapters.medimage.one_hot: the masks' channels ran on the CPU for this GPU request"}], "refusal": null},
+    {"function": "utils.compute_class_weight", "column": "gpu", "fixture": "6 samples, 2 classes, counts 2 and 4: 6 / (2 * 2) and 6 / (2 * 4)",
+     "values": [{"key": "class_weight", "kind": "str", "text": "balanced"}],
+     "arrays": [{"key": "classes", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [1, 1, 1, 1, 0, 0]}],
+     "expect": [{"name": "weight", "values": [1.5, 0.75], "tolerance": 0, "dtype": "F64", "shape": [2]}, {"name": "notices", "contains": "mojolearn utils.compute_class_weight: the encoding of the labels ran on the CPU for this GPU request"}], "refusal": null},
+    {"function": "utils.compute_sample_weight", "column": "gpu", "fixture": "each sample its class's balanced weight",
+     "values": [{"key": "class_weight", "kind": "str", "text": "balanced"}],
+     "arrays": [{"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [1, 1, 1, 1, 0, 0]}],
+     "expect": [{"name": "sample_weight", "values": [0.75, 0.75, 0.75, 0.75, 1.5, 1.5], "tolerance": 0, "dtype": "F32", "shape": [6]}, {"name": "notices", "contains": "mojolearn utils.compute_sample_weight: the encoding of the labels ran on the CPU for this GPU request"}], "refusal": null},
+    {"function": "resample.resample", "column": "gpu", "fixture": "the one row of a uint8 column (a row of one byte, which the device's 4-byte gather does not move), replace=False",
+     "values": [{"key": "replace", "kind": "bool", "number": 0.0}],
+     "arrays": [{"key": "arrays", "dtype": "U8", "rows": 1, "cols": 0, "data": [7]}],
+     "expect": [{"name": "resampled", "values": [7], "dtype": "U8", "tolerance": 0}, {"name": "notices", "contains": "mojolearn resample.resample: the moving of an array's drawn rows ran on the CPU for this GPU request"}], "refusal": null},
+    {"function": "rank_genes_groups", "column": "gpu", "fixture": "two groups of two cells, the default test: its p-values are made on the CPU",
+     "values": [],
+     "arrays": [{"key": "X", "dtype": "F64", "rows": 4, "cols": 2, "data": [0.0, 1.0, 0.2, 0.9, 1.0, 0.0, 0.9, 0.1]}, {"key": "groupby", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
+     "expect": [{"name": "notices", "contains": "mojolearn rank_genes_groups: the p-values and their adjustment ran on the CPU for this GPU request"}], "refusal": null}
+  ]
+}
