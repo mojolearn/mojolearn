@@ -1997,9 +1997,9 @@ def check_array(gen, f, a, w, req):
             gen.problem(w, "device_read is for an array the entry only reads (device_write: one it writes)")
         elif "dtype_pack" not in a and not a.get("list"):
             gen.problem(w, "a device_read array gives dtype_pack (the word whose device bit tells the entry)")
-        elif "finite_text" in a:
-            gen.problem(w, "a device_read array has no finite_text (the core reads no device memory: the entry checks "
-                           "it on the device)")
+        elif "finite_text" in a and not set(map(str, reads)) <= {"F32", "C64"}:
+            gen.problem(w, "a device_read array with a finite_text is read there as F32 or C64 (what the core tests where it "
+                           "lies, core/function_call.mojo `_lent_finite`)")
         elif "gpu" not in (f.get("devices") or []):
             gen.problem(w, "device_read is for a function served on the gpu")
     if "positions" in a:
