@@ -102,7 +102,7 @@ def _given_scale(call: SearchCall, n: Int) raises -> List[Float64]:
     return given^
 
 
-def _taken[DEVICE: Bool](run: QuasiRun[DEVICE], name: String, at: Int, count: Int, shape: List[Int],
+def _taken[DEVICE: Bool](mut run: QuasiRun[DEVICE], name: String, at: Int, count: Int, shape: List[Int],
                          there: Bool) raises -> List[ResultArray]:
     """`count` numbers of the run from `at` on as the one field `name`, on the device where the call was lent an array."""
     var fields = List[ResultArray]()
@@ -177,7 +177,7 @@ struct _Update[DEVICE: Bool](Movable):
         """M + by (u v^T + v u^T) / 2."""
         self.run.run[QN_PAIR](self.n, 6 * self.n, QnArgs(0, u, v, self.n, d0=dw(by)))
 
-    def fields(self, kind: Int) raises -> List[ResultArray]:
+    def fields(mut self, kind: Int) raises -> List[ResultArray]:
         """The updated approximation as the RESULT's fields."""
         return _state(_taken(self.run, "matrix", 0, self.n * self.n, [self.n, self.n], self.there), 0, kind)
 

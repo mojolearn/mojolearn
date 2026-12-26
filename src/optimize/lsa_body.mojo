@@ -311,11 +311,11 @@ def lsa_widen_kernel(src: MutPointer[Float32, MutAnyOrigin], dst: MutPointer[UIn
         dst[t] = f32_to_f64_bits(UInt64(bitcast[DType.uint32](src[t])))
 
 
-def lsa_pairs_kernel[INDEX: Bool](made: MutPointer[Int32, MutAnyOrigin], rows: MutPointer[Int64, MutAnyOrigin],
-                                  cols: MutPointer[Int64, MutAnyOrigin], pairs: Int64, tall: Int32):
+def lsa_pairs_kernel[N: DType](made: MutPointer[Int32, MutAnyOrigin], rows: MutPointer[Scalar[N], MutAnyOrigin],
+                               cols: MutPointer[Scalar[N], MutAnyOrigin], pairs: Int64, tall: Int32):
     """Thread t: the pair of the algorithm's row t in its place among the pairs ordered by the original row. `made`: each
     row's column; a tall matrix was transposed, so there `made` holds the original rows, all different, and a pair's place is
-    the count of the smaller ones. INDEX False: the columns alone, as float32 numbers."""
+    the count of the smaller ones. N int64: both fields; float32: the columns alone, as numbers (`rows` is not written)."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(pairs):
         return
@@ -329,11 +329,9 @@ def lsa_pairs_kernel[INDEX: Bool](made: MutPointer[Int32, MutAnyOrigin], rows: M
         for j in range(Int(pairs)):  # the other pairs: a count, in any order
             if Int(made[j]) < row:
                 place += 1
-    comptime if INDEX:
-        rows[place] = Int64(row)
-        cols[place] = Int64(col)
-    else:
-        cols.bitcast[Float32]()[place] = Float32(col)
+    comptime if N == DType.int64:
+        rows[place] = Scalar[N](row)
+    cols[place] = Scalar[N](col)
 
 
 def lsa_where_it_lies[WIDE: Bool, INDEX: Bool](ctx: DeviceContext, cost_at: Int, nr_in: Int, nc_in: Int, maximize: Bool,
@@ -364,13 +362,17 @@ def lsa_where_it_lies[WIDE: Bool, INDEX: Bool](ctx: DeviceContext, cost_at: Int,
                                                    grid_dim=(cells + LSA_TPB - 1) // LSA_TPB, block_dim=LSA_TPB)
             _ = source^
         _paths(run, at, nr_in, nc_in, maximize)
+        comptime N = DType.int64 if INDEX else DType.float32
         var made = run.on_i[0].create_sub_buffer[DType.int32](at.col_of, at.nr)
-        ctx.enqueue_function[lsa_pairs_kernel[INDEX]](
-            made.unsafe_ptr(), MutPointer[Int64, MutAnyOrigin](unsafe_from_address=rows_at),
-            MutPointer[Int64, MutAnyOrigin](unsafe_from_address=cols_at), Int64(at.nr),
-            Int32(1 if nc_in < nr_in else 0), grid_dim=(at.nr + LSA_TPB - 1) // LSA_TPB, block_dim=LSA_TPB)
+        var rows = device_view[N](ctx, rows_at, at.nr)
+        var cols = device_view[N](ctx, cols_at, at.nr)
+        ctx.enqueue_function[lsa_pairs_kernel[N]](
+            made.unsafe_ptr(), rows.unsafe_ptr(), cols.unsafe_ptr(), Int64(at.nr), Int32(1 if nc_in < nr_in else 0),
+            grid_dim=(at.nr + LSA_TPB - 1) // LSA_TPB, block_dim=LSA_TPB)
         ctx.synchronize()
         _ = made^
+        _ = rows^  # views: the answer's own words
+        _ = cols^
         _ = len(run.on_u)  # the run's words are read by the launch above: named after the wait
 
 

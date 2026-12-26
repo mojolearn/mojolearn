@@ -38,16 +38,16 @@ def opt_whole_kernel(src: MutPointer[Float32, MutAnyOrigin], dst: MutPointer[Int
         dst[t] = src[t].cast[DType.int32]()
 
 
-def opt_rows_launch[U: DType](ctx: DeviceContext, src: DeviceBuffer[U], dst: DeviceBuffer[U], first: Int, width: Int,
-                              stride: Int, count: Int) raises:
-    """The one launch of `opt_rows_kernel`: `count` rows, enqueued on `ctx`. The caller holds both to its wait."""
+def opt_rows_launch[U: DType](ctx: DeviceContext, mut src: DeviceBuffer[U], mut dst: DeviceBuffer[U], first: Int,
+                              width: Int, stride: Int, count: Int) raises:
+    """The one launch of `opt_rows_kernel`: `count` rows, enqueued on `ctx`. The caller holds both to its wait (`mut`: a
+    launch takes the pointer of a buffer it may write, with no cast; `src` is only read)."""
     var words = width * count
     if words < 1:
         return
     ctx.enqueue_function[opt_rows_kernel[U]](
-        src.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](),
-        dst.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](), Int64(first), Int64(width),
-        Int64(stride), Int64(words), grid_dim=(_grid(words), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        src.unsafe_ptr(), dst.unsafe_ptr(), Int64(first), Int64(width), Int64(stride), Int64(words),
+        grid_dim=(_grid(words), 1, 1), block_dim=(OPT_TPB, 1, 1))
 
 
 struct RowAnswers(Movable):
@@ -92,8 +92,8 @@ struct RowAnswers(Movable):
             var source = self.rows[0].create_sub_buffer[DType.float32](first, count)
             var view = device_view[DType.int32](self.ctx[0], address, count)
             self.ctx[0].enqueue_function[opt_whole_kernel](
-                source.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), view.unsafe_ptr(), Int64(count),
-                grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+                source.unsafe_ptr(), view.unsafe_ptr(), Int64(count), grid_dim=(_grid(count), 1, 1),
+                block_dim=(OPT_TPB, 1, 1))
             self.rows.append(source^)
             _ = view^  # a view: the words are the answer's own, freed after the wait at the earliest
 
@@ -120,7 +120,7 @@ struct RowAnswers(Movable):
         self.rows.clear()
 
 
-def opt_wide_row[U: DType](mut made: LentAnswers, ctx: DeviceContext, src: DeviceBuffer[U], fields: List[ResultArray],
+def opt_wide_row[U: DType](mut made: LentAnswers, ctx: DeviceContext, mut src: DeviceBuffer[U], fields: List[ResultArray],
                            var name: String, first: Int, width: Int, stride: Int, count: Int, shape: List[Int]) raises:
     """`RowAnswers.row` for a run of 64-bit words (U uint64: a float64 field; linprog's 'pdlp' keeps float32 words): the next
     field, made from the rows in `src`. Enqueued; the caller holds `src` to its wait, then gives `made`."""

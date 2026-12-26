@@ -2318,14 +2318,14 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var fields = List[ResultArray]()
     var made = _Answers(lent != 0)
     var x_addr = made.field(fields, "x", MEMBER_F32, opt_out_shape(is_batch, B, n))
-    # (a Nelder-Mead call answers no gradient: its words, which the operation writes, are then the call's own)
-    var spare = List[Float32]()
+    # (a Nelder-Mead call answers no gradient: the words the operation writes are then an unfilled field of the call's own)
+    var spare = List[ResultArray]()
     var g_addr = 0
     if lbfgs:
         g_addr = made.field(fields, "jac", MEMBER_F32, opt_out_shape(is_batch, B, n))
     else:
-        spare = List[Float32](unsafe_uninit_length=B * n)  # (written by the operation, never read)
-        g_addr = Int(spare.unsafe_ptr())
+        spare.append(f5_field("jac", MEMBER_F32, opt_out_shape(is_batch, B, n), False))
+        g_addr = f5_addr(spare[0])
     if lent != 0:
         ints.append((lent if kind != OBJ_USER else lent & 1) | 1 << 3 | (1 << 4 if lbfgs else 0))
         opt_bound_words(ints, bound)

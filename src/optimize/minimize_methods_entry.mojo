@@ -540,7 +540,7 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
         mat_shape = _square(r)
     var stays = there.there
     var x = _host_field("x", x_shape, stays)
-    var g = _host_field(g_name, x_shape, stays)
+    var g = _host_field(g_name, x_shape, stays and method != MIN_POWELL)  # (Powell answers none: the words it writes)
     var mat = _host_field(mat_name, mat_shape, stays and r.start == 0)
     if r.start != 0:
         var mp = _F32P(unsafe_from_address=f5_addr(mat))
@@ -549,16 +549,12 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
     var x_addr = f5_addr(x)
     var g_addr = f5_addr(g)
     var mat_addr = f5_addr(mat)
-    var spare = List[Float32]()
     if stays:
         # the places are the RESULT's, below: x, the gradient but for Powell, seven fields, njev but for Powell, the matrix
         var words = r.batch * n
         x_addr = there.make("x", MEMBER_F32, x_shape, 4 * words, 0)
         if method != MIN_POWELL:
             g_addr = there.make(g_name, MEMBER_F32, x_shape, 4 * words, 0)
-        else:
-            spare = List[Float32](unsafe_uninit_length=words)  # (written by the operation, never read)
-            g_addr = Int(spare.unsafe_ptr())
         if matrix:
             mat_addr = there.make(mat_name, MEMBER_F32, mat_shape, 4 * words * n, 6 if method == MIN_POWELL else 7)
             comptime if not MEMBER_ROUTE_COLUMN_HOST:
@@ -586,7 +582,7 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
         _ = native_descriptor_call(table, OPT_OP_MIN_METHOD,
                                    [r.x0, r.a, r.b, x_addr, g_addr, Int(info.unsafe_ptr()),
                                     Int(bounds.unsafe_ptr()), mat_addr], ints, o.f)
-    _ = len(spare)
+    _ = len(g.data)  # (Powell's: written through its address above)
     _ = len(bounds)
     var one = List[Int]()
     if r.is_batch:

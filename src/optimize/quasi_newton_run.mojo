@@ -169,7 +169,7 @@ struct QuasiRun[DEVICE: Bool](Movable):
         qn_words(given.host, words)
         self.w.put(at, words)
 
-    def row(self, mut made: LentAnswers, fields: List[ResultArray], var name: String, at: Int, count: Int,
+    def row(mut self, mut made: LentAnswers, fields: List[ResultArray], var name: String, at: Int, count: Int,
             shape: List[Int]) raises:
         """The next field of the RESULT: `count` numbers from `at`, float64, on the device; waits."""
         comptime if Self.DEVICE:
