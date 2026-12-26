@@ -157,7 +157,10 @@ from neighbors.fp_run import (
 )
 from neighbors.radius_run import radius_widen_run
 from neighbors.radius_run import row_values_sort_run  # lane w530-t16: sort_graph_by_row_values
-from neighbors.spatial_run import SpatialGraphRequest, SpatialGraphOutcome, spatial_graph_run
+from neighbors.spatial_run import (
+    SPATIAL_GRAPH_RUNS, SpatialGraphRequest, SpatialGraphOutcome, spatial_graph_fill, spatial_graph_room, spatial_graph_run,
+)
+from x_neighbors.spatial_par import SP_INFO_WORDS
 from neighbors.spatial_stats_run import (
     AutocorrRunRequest, AutocorrOutcome, spatial_autocorr_run, RipleyRunRequest, RipleyOutcome, spatial_ripley_run,
     NhoodRunRequest, NhoodOutcome, spatial_nhood_run, CooccurRunRequest, CooccurOutcome, spatial_cooccur_run,
@@ -1003,14 +1006,47 @@ def _spatial_neighbors(a: _IP, q: _IP, ff: Int) raises:
                     + "], got " + String(n_neighs))
     var slots = LentSlots()
     var coords = _lent_word(slots, a[0], n * d, q[0])
-    var outcome = spatial_graph_run(_xn(a), SpatialGraphRequest(coords, n, source, n_neighs, radius, interval, lo, hi,
-                                                               percentile, set_diag, transform, d, grid, n_rings))
-    slots.keep()
+    var request = SpatialGraphRequest(coords, n, source, n_neighs, radius, interval, lo, hi, percentile, set_diag,
+                                      transform, d, grid, n_rings)
+    if coords < 0:
+        _spatial_neighbors_lent(a, request)
+        slots.keep()
+        return
+    var outcome = spatial_graph_run(_xn(a), request)
     _keep_csr(a, "connectivities", Int(outcome.conn_indptr.unsafe_ptr()), n, n, Int(outcome.conn_indices.unsafe_ptr()),
               Int(outcome.conn_data.unsafe_ptr()), outcome.conn_nnz)
     _keep_csr(a, "distances", Int(outcome.dist_indptr.unsafe_ptr()), n, n, Int(outcome.dist_indices.unsafe_ptr()),
               Int(outcome.dist_data.unsafe_ptr()), outcome.dist_nnz)
     _ = outcome^
+
+
+def _spatial_neighbors_lent(a: _IP, request: SpatialGraphRequest) raises:
+    """The graphs of points lent on the device (lane w911a): the six arrays stay there. As `spatial_graph_run`, a first
+    room and then the counted ones."""
+    var n = request.n
+    var stay = GraphLent()
+    var info = List[Int32](length=SP_INFO_WORDS, fill=Int32(0))
+    var starts = stay.place_ids(n + 1)
+    var dist_starts = stay.place_ids(n + 1)
+    var room = spatial_graph_room(request)
+    for _ in range(SPATIAL_GRAPH_RUNS):  # driver-loop: the first room, then the rooms the run counted
+        var at: Array[Int, 6] = [starts, stay.place_ids(room), stay.place_ids(room), dist_starts, stay.place_ids(room),
+                                 stay.place_ids(room)]
+        var need = spatial_graph_fill(_xn(a), request, at, room, info)
+        if need == 0:
+            for g in range(2):  # small-loop(the two graphs)
+                var nnz = Int(info[g])
+                var name = String("distances") if g == 1 else String("connectivities")
+                stay.widen(at[3 * g], n + 1)
+                stay.land(at[3 * g + 1], MEMBER_I32, nnz)
+                stay.land(at[3 * g + 2], MEMBER_F32, nnz)
+                _put(a, stay.field(3 * g, name + ".indptr", [n + 1]))
+                _put(a, stay.field(3 * g + 1, name + ".indices", [nnz]))
+                _put(a, stay.field(3 * g + 2, name + ".data", [nnz]))
+                _keep_shape(a, name, n, n)
+            return
+        room = need
+    raise Error("RuntimeError: spatial_neighbors: the image refused the room it counted")
 
 
 # ---- 8 spatial_autocorr (ints 0 X's dtype, 1 connectivities' dtype, 2 n (X rows), 3 f (X columns), 4 the
@@ -1303,7 +1339,8 @@ def _cooccur(a: _IP, q: _IP) raises:
 
 
 # ---- 12 refine (ints 0 candidates' dtype, 1 n, 2 d, 3 m, 4 the candidates' rows, 5 k0, 6 k, 7 metric (0
-#      sqeuclidean, 1 euclidean), 8 / 9 the outputs' capacities, 10 / 11 the dataset's and the queries' dtypes; A5 distances (F32 [m,k]), A6 indices (I32 [m,k]))
+#      sqeuclidean, 1 euclidean), 8 / 9 the outputs' capacities, 10 / 11 the dataset's and the queries' dtypes;
+#      A5 distances (F32 [m,k]), A6 indices (I32 [m,k]))
 
 
 def _refine(a: _IP, q: _IP) raises:
