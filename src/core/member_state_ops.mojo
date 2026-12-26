@@ -2365,6 +2365,17 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
         # first (core/seam_meta_state.mojo `seam_meta_iterimp_publish`). CARE: one compare for every other fit; a
         # meta-estimator's fit adds one lock and a scan of the few late entries (a no-op once published)
         seam_meta_iterimp_publish()
+        if (entry[].record.kind == META_FROZEN and entry[].record.fitted and operation != MEMBER_OP_PARTIAL_FIT
+                and call.fit_output == 0):
+            # lane w937: "No-op. As a frozen estimator, calling fit has no effect" (scikit-learn 1.9.1
+            # frozen/_frozen.py): X and y are read by nothing, so y may hold any classes, and the record keeps the
+            # classes, the shape and the file of the estimator's own fit (the fit's y replaced its classes, and another
+            # number of them was refused). An unfitted one goes on and is refused in scikit-learn's words. A frozen
+            # classifier fitted INSIDE another meta-estimator comes by its member's FIT, which still refuses another
+            # number of classes (ensemble/ensemble_member.mojo `_fit_frozen`). One compare a meta-estimator's fit
+            if len(entry[].record.call_notice_texts) > 0:
+                entry[].record.clear_call_notices()
+            return
     # lane core-labels-out (NOT_IN_CORE rows 4, 7): y's RANK (MEMBER_Y_MATRIX taken off its dtype word before anything
     # reads it) and y's ROLE (MOJOLEARN_CLASSES_GIVEN routed by the fit method's schema inputs: labels, targets, as
     # given, or the codes-only refusal), decided here once per fit, before the META admission reads `call.classes`.

@@ -98,14 +98,14 @@ typedef struct {
     int64_t length;
 } mc_slot;
 
-#define MC_SLOTS 64
-
 typedef struct {
     const cr_record *r;
     const char *lane, *name;
     mc_keep keep;
-    mc_slot slots[MC_SLOTS];
-    int n_slots;
+    mc_slot *slots;       /* the case's states and kept results, `slot_cap` of them, counted from the case itself before
+                             its first call (mc_slot_room; lane w937: were 64, and a case of 100 calls lost its last 36).
+                             Never moved: a call holds pointers into it */
+    int n_slots, slot_cap;
     int call; /* the call being run (-1: the case's make) */
     const char *op;
     int failed; /* lane w50-core: this case reached mc_fail (counted once in mc_failed_cases) */
@@ -139,9 +139,21 @@ static mc_slot *mc_slot_named(mc_case *c, const char *name) {
     return NULL;
 }
 
+/* room for every result the case can keep: its own state, one a call (a state made with no name is kept to be freed) and
+   one an "as" (a call's own, and each of its "states") */
+static void mc_slot_room(mc_case *c) {
+    const cr_record *r = c->r;
+    int64_t most = 1, calls = cr_get(r, r->root, "calls");
+    for (int64_t e = cr_first(r, calls); e >= 0; e = cr_after(r, calls, e)) most++;
+    for (int64_t i = 0; i < r->n_nodes; i++)
+        if (r->nodes[i].key != NULL && !strcmp(r->nodes[i].key, "as")) most++;
+    c->slots = (mc_slot *)cr_alloc((size_t)most, sizeof(mc_slot));
+    c->slot_cap = (int)most;
+}
+
 static mc_slot *mc_slot_new(mc_case *c, const char *name, int kind) {
-    if (c->n_slots == MC_SLOTS) {
-        mc_fail(c, "more than %d named results in one case", MC_SLOTS);
+    if (c->n_slots >= c->slot_cap) {
+        mc_fail(c, "more than the %d results counted in the case (mc_slot_room)", c->slot_cap);
         return NULL;
     }
     mc_slot *s = &c->slots[c->n_slots++];
@@ -170,7 +182,9 @@ static void mc_case_free(mc_case *c) {
     for (int64_t i = 0; i < c->keep.n; i++) free(c->keep.items[i]);
     free(c->keep.items);
     memset(&c->keep, 0, sizeof c->keep);
-    c->n_slots = 0;
+    free(c->slots);
+    c->slots = NULL;
+    c->n_slots = c->slot_cap = 0;
 }
 
 /* ---- the column words (conformance_cases.py COLUMNS) against this library's column */
@@ -2879,6 +2893,7 @@ static int mc_run_case(const cr_record *r) {
             return 1;
         }
     }
+    mc_slot_room(&c);
     if (mc_files(&c, cr_get(r, r->root, "files")) != 0) {
         mc_case_free(&c);
         return 1;

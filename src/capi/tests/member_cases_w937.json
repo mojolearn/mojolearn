@@ -1,0 +1,34 @@
+{
+ "source": "lane w937 (2026-12-26): a case may keep any number of named results (the runner's table was 64; it is sized from the case). The value is the constructor's own.",
+ "cases": [
+  {"name": "w937_more_than_sixty_four_results",
+   "fixture": "Ridge(alpha=0.5) cloned 69 times, every clone kept to the end of the case: 70 states held at once, and the last one's alpha is 0.5",
+   "calls": [
+     {"make": {"estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}]}, "as": "$r"},
+     {"clone": true, "on": "$r", "as": "$a0"}, {"clone": true, "on": "$r", "as": "$a1"}, {"clone": true, "on": "$r", "as": "$a2"},
+     {"clone": true, "on": "$r", "as": "$a3"}, {"clone": true, "on": "$r", "as": "$a4"}, {"clone": true, "on": "$r", "as": "$a5"},
+     {"clone": true, "on": "$r", "as": "$a6"}, {"clone": true, "on": "$r", "as": "$a7"}, {"clone": true, "on": "$r", "as": "$a8"},
+     {"clone": true, "on": "$r", "as": "$b0"}, {"clone": true, "on": "$r", "as": "$b1"}, {"clone": true, "on": "$r", "as": "$b2"},
+     {"clone": true, "on": "$r", "as": "$b3"}, {"clone": true, "on": "$r", "as": "$b4"}, {"clone": true, "on": "$r", "as": "$b5"},
+     {"clone": true, "on": "$r", "as": "$b6"}, {"clone": true, "on": "$r", "as": "$b7"}, {"clone": true, "on": "$r", "as": "$b8"},
+     {"clone": true, "on": "$r", "as": "$c0"}, {"clone": true, "on": "$r", "as": "$c1"}, {"clone": true, "on": "$r", "as": "$c2"},
+     {"clone": true, "on": "$r", "as": "$c3"}, {"clone": true, "on": "$r", "as": "$c4"}, {"clone": true, "on": "$r", "as": "$c5"},
+     {"clone": true, "on": "$r", "as": "$c6"}, {"clone": true, "on": "$r", "as": "$c7"}, {"clone": true, "on": "$r", "as": "$c8"},
+     {"clone": true, "on": "$r", "as": "$d0"}, {"clone": true, "on": "$r", "as": "$d1"}, {"clone": true, "on": "$r", "as": "$d2"},
+     {"clone": true, "on": "$r", "as": "$d3"}, {"clone": true, "on": "$r", "as": "$d4"}, {"clone": true, "on": "$r", "as": "$d5"},
+     {"clone": true, "on": "$r", "as": "$d6"}, {"clone": true, "on": "$r", "as": "$d7"}, {"clone": true, "on": "$r", "as": "$d8"},
+     {"clone": true, "on": "$r", "as": "$e0"}, {"clone": true, "on": "$r", "as": "$e1"}, {"clone": true, "on": "$r", "as": "$e2"},
+     {"clone": true, "on": "$r", "as": "$e3"}, {"clone": true, "on": "$r", "as": "$e4"}, {"clone": true, "on": "$r", "as": "$e5"},
+     {"clone": true, "on": "$r", "as": "$e6"}, {"clone": true, "on": "$r", "as": "$e7"}, {"clone": true, "on": "$r", "as": "$e8"},
+     {"clone": true, "on": "$r", "as": "$f0"}, {"clone": true, "on": "$r", "as": "$f1"}, {"clone": true, "on": "$r", "as": "$f2"},
+     {"clone": true, "on": "$r", "as": "$f3"}, {"clone": true, "on": "$r", "as": "$f4"}, {"clone": true, "on": "$r", "as": "$f5"},
+     {"clone": true, "on": "$r", "as": "$f6"}, {"clone": true, "on": "$r", "as": "$f7"}, {"clone": true, "on": "$r", "as": "$f8"},
+     {"clone": true, "on": "$r", "as": "$g0"}, {"clone": true, "on": "$r", "as": "$g1"}, {"clone": true, "on": "$r", "as": "$g2"},
+     {"clone": true, "on": "$r", "as": "$g3"}, {"clone": true, "on": "$r", "as": "$g4"}, {"clone": true, "on": "$r", "as": "$g5"},
+     {"clone": true, "on": "$r", "as": "$g6"}, {"clone": true, "on": "$r", "as": "$g7"}, {"clone": true, "on": "$r", "as": "$g8"},
+     {"clone": true, "on": "$r", "as": "$h0"}, {"clone": true, "on": "$r", "as": "$h1"}, {"clone": true, "on": "$r", "as": "$h2"},
+     {"clone": true, "on": "$r", "as": "$h3"}, {"clone": true, "on": "$r", "as": "$h4"}, {"clone": true, "on": "$r", "as": "$h5"},
+     {"get_param": "alpha", "on": "$h5", "expect": [{"of": "number", "values": [0.5]}]}
+   ]}
+ ]
+}

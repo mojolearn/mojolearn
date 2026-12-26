@@ -185,6 +185,7 @@ def fn_rule_programs(rule: Int, name: String, arguments: String, keys: List[Stri
     elif rule >= FN_RULE_LINALG_FIRST and rule <= FN_RULE_MEMBER_LAST:  # lanes w882, w883, w887
         var complex = out_dtype == MEMBER_C64 or out_dtype == MEMBER_C128
         var call = RuleCall(name, keys, values, array_keys, array_inputs, in_shapes, in_ids, out_shape, output, complex)
+        call.arguments = arguments.copy()  # lane w937: once per binding
         ruled = _built(rule, call, needs, arguments, extent, forward, backward, saved, guard)
     if ruled:
         return True

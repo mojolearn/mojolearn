@@ -1,0 +1,12 @@
+diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
+--- a/core/member_state_ops.mojo
++++ b/core/member_state_ops.mojo
+@@ -2365,7 +2365,7 @@
+         # first (core/seam_meta_state.mojo `seam_meta_iterimp_publish`). CARE: one compare for every other fit; a
+         # meta-estimator's fit adds one lock and a scan of the few late entries (a no-op once published)
+         seam_meta_iterimp_publish()
+-        if (entry[].record.kind == META_FROZEN and entry[].record.fitted and operation != MEMBER_OP_PARTIAL_FIT
++        if (False and entry[].record.fitted and operation != MEMBER_OP_PARTIAL_FIT  # SABOTAGE w937-frozen-fit-reads-y (lane w937)
+                 and call.fit_output == 0):
+             # lane w937: "No-op. As a frozen estimator, calling fit has no effect" (scikit-learn 1.9.1
+             # frozen/_frozen.py): X and y are read by nothing, so y may hold any classes, and the record keeps the

@@ -433,6 +433,9 @@ struct RuleCall(Movable):
     var out_shape: ShapeN
     var output: Int
     var complex: Bool
+    #: the node's arguments as their JSON text, for a rule that hands an argument on as it was written (lane w937: whole
+    #: numbers, which reach a rule as float tensors). Set by autograd/function_rules.mojo `fn_rule_programs`
+    var arguments: String
 
     def __init__(out self, name: String, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                  array_inputs: List[Int], in_shapes: List[ShapeN], in_ids: List[Bool], out_shape: ShapeN, output: Int,
@@ -447,6 +450,7 @@ struct RuleCall(Movable):
         self.out_shape = out_shape
         self.output = output
         self.complex = complex
+        self.arguments = String("")
 
     def at(self, name: String) -> Int:
         """The place of named value `name`, -1 when it was not given or is None."""

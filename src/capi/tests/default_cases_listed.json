@@ -340,8 +340,6 @@
   "GenericUnivariateSelect.inverse_transform": "x is NULL with 12 rows",
   "SimpleImputer.inverse_transform": "'inverse_transform' works only when 'SimpleImputer' is instantiated with 'add_indicator=True'",
   "SGDClassifier.predict_log_proba": "This 'SGDClassifier' has no attribute 'predict_log_proba'",
-  "ClassifierChain.predict_log_proba": "ClassifierChain reads one column of predict_proba or decision_function per output",
-  "ClassifierChain.decision_function": "ClassifierChain reads one column of predict_proba or decision_function per output",
   "LanguageModelTrainer.set_lr": "this method trains on devices",
   "LanguageModelTrainer.shard_gradient": "this method trains on devices",
   "LanguageModelTrainer.apply_gradient": "this method trains on devices",

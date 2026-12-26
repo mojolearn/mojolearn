@@ -1,0 +1,11 @@
+{"source": "lane w937 (2026-12-26): a caller's fit of a fitted FrozenEstimator changes nothing, whatever classes its y holds. The expected values are worked by hand; none is this library's output. Fault arm: tools/identity_lanes/coverage_sabotage.tsv, w937-frozen-fit-reads-y.",
+ "lanes": [
+  {"lane": "identity.w937.frozen-fit-keeps-its-classes", "old_case": "none: lane w937", "profile": "identity",
+   "note": "FrozenEstimator(LinearSVC(C=1, loss='squared_hinge') fitted on x = -2, -1, 1, 2 with the labels 3, 3, 8, 8), then its own fit on four other rows with the labels 0, 1, 2, 0, then predict at -1 and 2. scikit-learn 1.9.1 frozen/_frozen.py: 'No-op. As a frozen estimator, calling fit has no effect.' By hand, as identity.w934a.frozen-linear-svc: decision_function = 0.8 x, so -1 is of the first class, 3, and 2 of the second, 8. Fault arm w937-frozen-fit-reads-y (the fit goes on to the member, which compares its two classes with the three of this y): REFUSED on both columns.",
+   "expect": {"values": [3, 8], "atol": 0},
+   "estimator": "FrozenEstimator",
+   "make": [{"estimator": "LinearSVC", "construct": {"C": 1.0, "loss": "squared_hinge"}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-2.0, -1.0, 1.0, 2.0]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [3, 3, 8, 8]}]}],
+   "refs": {"estimator": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [5.0, 6.0, 7.0, 8.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 1, 2, 0]}]},
+             {"method": "predict", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [-1.0, 2.0]}]}]}
+ ]}

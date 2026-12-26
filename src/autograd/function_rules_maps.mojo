@@ -50,6 +50,7 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
 )
+from core.native_json_value import JsonDoc, json_member, json_parse, json_write
 from autograd.rankn import ShapeN, rn_broadcast
 from autograd.row_adjoint import OPS_ROW_ADJOINT, ROW_ADJOINT_SOFTMAX
 from autograd.function_rule_kit import (
@@ -427,14 +428,38 @@ def _settings(call: RuleCall, without: List[String]) -> String:
     return text^
 
 
+def _whole_given(call: RuleCall, name: String) raises -> String:
+    """Array argument `name` as the node's arguments write its numbers ({"@array": [1, 1]}), "" for a tensor's. The degrees k
+    and the orders nu of a tensor grid are whole numbers, which the function takes as nothing else, and the numbers of a
+    call reach a rule as float tensors (autograd/function_args.mojo `rule_numbers`): the rule's own call of
+    interpolate.ndbspline was refused "k of dtype code 0 is not accepted" (lane w937). Once per such argument per binding."""
+    var doc = JsonDoc()
+    var raw = List[UInt8](capacity=call.arguments.byte_length())
+    raw.extend(call.arguments.as_bytes())
+    var root = json_parse(doc, raw)
+    var at = json_member(doc, root, name)
+    if json_member(doc, at, "@array") < 0:
+        return String("")
+    var bytes = List[UInt8]()
+    json_write(doc, at, bytes)
+    return String(from_utf8=Span(bytes))
+
+
 def _again(mut p: RuleProgram, call: RuleCall, name: String, arrays: List[Int], settings: String,
            dims: List[Int]) raises -> Int:
     """Function `name` on the node's array arguments, argument j being value arrays[j] (below 0: left out)."""
     var members = String("")
     var args = List[Int]()
+    var whole = name == "interpolate.ndbspline" or name == "interpolate.ndppoly"
     for j in range(len(call.array_keys)):  # small-loop(the node's array arguments)
         if arrays[j] < 0:
             continue
+        if whole and (call.array_keys[j] == "k" or call.array_keys[j] == "nu"):
+            var given = _whole_given(call, call.array_keys[j])
+            if given.byte_length() > 0:
+                members += (String(", ") if members.byte_length() > 0 else String("")) + "\"" + call.array_keys[j] + "\": "
+                members += given
+                continue
         # (the items of an array list stand one behind another under one key)
         var first = True
         var last = True
@@ -445,7 +470,7 @@ def _again(mut p: RuleProgram, call: RuleCall, name: String, arrays: List[Int], 
                 if i > j:
                     last = False
         if first:
-            if len(args) > 0:
+            if members.byte_length() > 0:
                 members += ", "
             members += String("\"") + call.array_keys[j] + "\": "
             if not last:

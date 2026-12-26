@@ -107,7 +107,7 @@
     {
       "name": "ClassifierChain", "sklearn_tags": {"target_tags.single_output": false, "target_tags.multi_output": true},
       "modules": ["multioutput"],
-      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "refs": {"estimator": 0}, "call": {"method": "predict"}},
+      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "refs": {"estimator": 0}, "fixture": "class_y", "call": {"method": "predict"}},
       "conformance_fit": {"form": "y_pairs"},
       "kind": 24,
       "role": "classifier",

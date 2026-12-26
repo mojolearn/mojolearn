@@ -10838,7 +10838,8 @@ def _fit_frozen(slot: _SlotPtr, call: _CallPtr) raises:
     """FrozenEstimator.fit: `check_is_fitted(self.estimator)`, then nothing (the frozen state is the estimator's fitted
     copy the construction adopted: core/member_state_ops.mojo `member_state_new_named`; a nested one's, its plan store
     entry's: `_given_new`). A frozen classifier fitted inside another meta-estimator answers its own classes in the
-    places of that fit's (lane w931a), so another number of them is refused."""
+    places of that fit's (lane w931a), so another number of them is refused. A caller's own fit of a fitted one never
+    comes here (lane w937: core/member_state_ops.mojo `_state_fit`, which reads neither X nor y)."""
     if _refused_first(slot):
         raise Error(slot[].refusal.copy())
     if not slot[].fitted or len(slot[].states) != 1 or slot[].states[0] == 0:
