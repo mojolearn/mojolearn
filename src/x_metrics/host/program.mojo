@@ -19,14 +19,14 @@ per physical core) and joins before the next stage, exactly as the device's
 stream orders its launches. Which thread runs a unit moves no bit: the arena
 is word for word the one thread's at every thread count (the seam gate's
 `check_parallel_schedules` runs 1, 2, 3 and 8 tasks against the sequential
-units). A stage fans out only when it holds at least HOST_TASK_WORK rows of
-work per task (`_unit_work`: roughly the rows one unit touches), so a
+units). A stage fans out only when its work clears the one grain rule
+(`_unit_work`: roughly the rows one unit touches), so a
 fixture of five rows never wakes the pool. The sequential Float32 prefixes
 (DEVIATION 6107) stay one unit per problem.
 """
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count, host_predict_chunk
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from x_metrics.common import FP, IP, STAGE_INTS, LEAF
 from x_metrics.units import N_OPS, run_unit
 from x_metrics.plan import (
@@ -37,8 +37,11 @@ from x_metrics.plan import (
 )
 from x_metrics.par import sort_merge_span_unit, merge_span_units, MERGE_SPAN, RUN
 
-#: The least work (rows touched, `_unit_work`) one host task is given.
-comptime HOST_TASK_WORK = 16384
+#: The scalar operations of one row a unit touches, for the grain rule (core/host_predict_threads.mojo): a load or two,
+#: a compare or an addition with its flushes, a store.
+comptime HOST_ROW_WORK = 8
+#: A caller's whole-column unit: its rows are not known here, so its stage is priced from the arena (`_stage_work`).
+comptime WHOLE_COLUMN = 0
 
 
 def run_program_host(arena_addr: Int, arena_len: Int, prog_addr: Int, stages: Int) raises:
@@ -56,18 +59,18 @@ def run_program_host_ptr(f: FP, arena_len: Int, qbase: IP, stages: Int, legacy: 
         if not is_user_op(op):
             raise Error(String("x_metrics: unknown op ", op))
     if legacy:
-        _run(f, qbase, stages, 1)
+        _run(f, qbase, stages, 1, arena_len)
         return
     var pl = plan_program(qbase, stages, arena_len)
     var q = pl.rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     if pl.size == arena_len:
-        _run(f, q, pl.stages, threads)
+        _run(f, q, pl.stages, threads, arena_len)
     else:
         var work = List[Float32](length=pl.size, fill=Float32(0))
         var wp = work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         if arena_len > 0:
             unsafe_memcpy(dest=wp, src=f, count=arena_len)
-        _run(wp, q, pl.stages, threads)
+        _run(wp, q, pl.stages, threads, pl.size)
         if arena_len > 0:
             unsafe_memcpy(dest=f, src=wp, count=arena_len)
         _ = len(work)
@@ -103,23 +106,28 @@ def _unit_work(op: Int) -> Int:
     if op == OP_WPCT_CSUM or op == OP_WPCT_CFILL:
         return CURVE_CHUNK
     if op == OP_CURVE_FOLD:
-        return HOST_TASK_WORK
+        return WHOLE_COLUMN
     if op < N_USER_OPS and op != 2 and op != 3 and op != 8 and op != 9:
-        return HOST_TASK_WORK      # a caller's whole-column unit
+        return WHOLE_COLUMN      # a caller's whole-column unit
     return 1
 
 
-def _tasks(units: Int, op: Int, threads: Int) -> Int:
-    var tasks = host_predict_task_count(units)
-    if threads > 0:
-        tasks = min(threads, units)
-    var by_work = (units * _unit_work(op)) // HOST_TASK_WORK
-    if tasks > by_work:
-        tasks = by_work
-    return max(tasks, 1)
+def _tasks(units: Int, op: Int, threads: Int, size: Int) -> Int:
+    if threads > 0:  # the seam gate's thread arms split whatever the size: they compare schedules
+        return max(min(threads, units), 1)
+    return host_predict_task_count_work(units, _stage_work(units, op, size))
 
 
-def _run(f: FP, qbase: IP, stages: Int, threads: Int):
+def _stage_work(units: Int, op: Int, size: Int) -> Int:
+    """The scalar operations of one stage. Whole-column units together read about the arena's `size` words, a sorting
+    one a logarithm's times: eight."""
+    var rows = _unit_work(op)
+    if rows == WHOLE_COLUMN:
+        return 8 * HOST_ROW_WORK * size
+    return units * rows * HOST_ROW_WORK
+
+
+def _run(f: FP, qbase: IP, stages: Int, threads: Int, size: Int):
     for s in range(stages):
         var op = Int(qbase.unsafe_load(s * STAGE_INTS))
         var total = Int(qbase.unsafe_load(s * STAGE_INTS + 1))
@@ -130,7 +138,7 @@ def _run(f: FP, qbase: IP, stages: Int, threads: Int):
             units = merge_span_units(n, Int(q.unsafe_load(1)), total // n)
         if units <= 0:
             continue
-        var tasks = _tasks(units, op, threads)
+        var tasks = _tasks(units, op, threads, size)
         var chunk = host_predict_chunk(units, tasks)
 
         def _range(c: Int) {imm f, imm q, imm op, imm units, imm chunk}:
