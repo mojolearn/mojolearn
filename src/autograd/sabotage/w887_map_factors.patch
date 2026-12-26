@@ -119,20 +119,20 @@ index d46ca40419..d366573db9 100644
      if given >= 0:
          var there = r.backward.compare(RULE_EQ, given, given)  # 0 for a NaN
          back = r.backward.mul(back, there)
-@@ -137,11 +140,11 @@ def _centres(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: St
+@@ -134,11 +137,11 @@ def _centres(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: St
      var given = r.keep_input(x)
-     var y = -1 if squared else r.keep_answer()
+     var y = r.keep_answer()
      var g = r.gradient()
--    var h = r.backward.scale(g, Float32(2)) if squared else r.backward.div(g, y)
-+    var h = r.backward.scale(g, Float32(1)) if squared else r.backward.div(g, y)  # SABOTAGE w887-map-factors (lane w899a): the squared distance without its 2
+-    var h = r.backward.div(g, y)
++    var h = r.backward.mul(g, y)  # SABOTAGE w887-map-factors (lane w920): the distance multiplied where it divides
      var total = r.backward.sum(h, [1])
      var out = r.backward.mul(given, total)
      var towards = r.backward.matmul(h, centres)
 -    var back = r.backward.sub(out, towards)
 +    var back = r.backward.scale(out, Float32(1))  # SABOTAGE w887-map-factors (lane w899): the centre left out
      r.give(x, back)
-     if not squared:
-         r.refuse_answer(True, String("a row lies on a centre, where its distance has no derivative"))
+     r.refuse_answer(True, String("a row lies on a centre, where its distance has no derivative"))
+     return True
 @@ -155,7 +158,7 @@ def _quadratic(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute:
      var pulled = r.backward.matmul(off, precision)
      var column = r.backward.reshape(g, [n, 1])

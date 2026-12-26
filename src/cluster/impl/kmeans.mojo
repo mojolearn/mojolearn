@@ -20,7 +20,7 @@ The entry points, and which of them exist here:
     transform     IMPLEMENTED 2026-09-15 beside the estimator,
                   `cluster/estimator.mojo::kmeans_transform` and
                   `detail/kmeans_transform.mojo`: the n x k matrix, each cell
-                  the fused kernel's cell
+                  the Euclidean distance, taken by differences
 
 **`fit_predict` deserves one sentence because it looks redundant and is not.**
 The fit already computed an assignment on its last iteration, so returning it
