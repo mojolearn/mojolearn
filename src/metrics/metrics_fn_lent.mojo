@@ -124,6 +124,12 @@ def _encoded(a: FnWords, which: Int, dtype: Int, n: Int, mut home: List[UInt64])
     return k
 
 
+@always_inline
+def _half(words: List[UInt64], i: Int) -> UInt32:
+    """Item i of the 4-byte items the encoder packed in `words`, the first in a word's low half (every host is little-endian)."""
+    return UInt32((words[i >> 1] >> UInt64(32 * (i & 1))) & UInt64(0xFFFFFFFF))
+
+
 def fn_lab_of(a: FnWords, q: FnWords, which: Int, n: Int, name: String) raises -> FnLab:
     """`fn_lab` of the request's label side `which` (FA_TRUE, FA_PRED) of `n` rows (module note). A lent side is int32 or
     int64 (the schema's "device_read"), so nothing is left for the host encoder's dtype refusals."""
@@ -133,13 +139,11 @@ def fn_lab_of(a: FnWords, q: FnWords, which: Int, n: Int, name: String) raises -
     var home = List[UInt64]()
     var k = _encoded(a, which, dtype, n, home)
     var c = FnClasses(False)
-    var at = Int(home.unsafe_ptr())
     for i in range(k):  # small-loop(the distinct classes)
         if dtype == MEMBER_I64:
-            c.append_int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i])
+            c.append_int(bitcast[DType.int64](home[i]))
         else:
-            c.append_int(Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[i]))
-    _ = len(home)  # read through its address above
+            c.append_int(Int64(bitcast[DType.int32](_half(home, i))))
     return FnLab(c^, n, fold_x_slot(_codes_of(a, which)))
 
 
@@ -153,18 +157,17 @@ def fn_lab_number_of(a: FnWords, q: FnWords, which: Int, n: Int, name: String, m
     var home = List[UInt64]()
     var k = _encoded(a, which, dtype, n, home)
     var c = FnClasses(False)
-    var at = Int(home.unsafe_ptr())
     var finite = k >= 0  # (-2: a NaN)
     for i in range(k):  # small-loop(the distinct classes; as many as the rows for a continuous side, refused below)
         var v: Float64
         if dtype == MEMBER_F32:
-            v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[i])
+            v = Float64(bitcast[DType.float32](_half(home, i)))
         elif dtype == MEMBER_F64:
-            v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[i]
+            v = bitcast[DType.float64](home[i])
         elif dtype == MEMBER_I64:
-            v = Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i])
+            v = Float64(bitcast[DType.int64](home[i]))
         else:
-            v = Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[i])
+            v = Float64(bitcast[DType.int32](_half(home, i)))
         if v - v != 0.0:
             finite = False
             break
@@ -172,7 +175,6 @@ def fn_lab_number_of(a: FnWords, q: FnWords, which: Int, n: Int, name: String, m
         if abs(v) < 9007199254740992.0 and Float64(Int(v)) != v:
             continuous = True
         c.append_int(fn_float_key(v))
-    _ = len(home)  # read through its address above
     if not finite:
         raise Error("ValueError: " + admitted_finite_wording(name, "y"))
     if continuous:

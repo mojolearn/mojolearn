@@ -151,9 +151,9 @@ def reach_kernel[S: DType](a: MutPointer[Scalar[S], MutAnyOrigin], count: Int64,
         _ = Atomic.max(far + 1, above)
 
 
-def _reach[S: DType](ctx: DeviceContext, address: Int, count: Int, cols: Int, far: I32Ptr) raises:
+def _reach[S: DType](ctx: DeviceContext, address: Int, count: Int, cols: Int, mut far: DeviceBuffer[DType.int32]) raises:
     ctx.enqueue_function[reach_kernel[S]](MutPointer[Scalar[S], MutAnyOrigin](unsafe_from_address=address), Int64(count),
-                                          Int64(cols), far, grid_dim=_grid((count + _RUN - 1) // _RUN),
+                                          Int64(cols), far.unsafe_ptr(), grid_dim=_grid((count + _RUN - 1) // _RUN),
                                           block_dim=GE_TPB)
 
 
@@ -166,11 +166,10 @@ def dense_reach(address: Int, wide: Bool, rows: Int, cols: Int, mut below: Int, 
     var ctx = process_ctx[TD_CTX_SLOT]()
     var far = ctx.enqueue_create_buffer[DType.int32](2)
     ctx.enqueue_memset(far, Int32(0))
-    var at = far.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
     if wide:
-        _reach[DType.uint64](ctx, address, count, cols, at)
+        _reach[DType.uint64](ctx, address, count, cols, far)
     else:
-        _reach[DType.uint32](ctx, address, count, cols, at)
+        _reach[DType.uint32](ctx, address, count, cols, far)
     var home = List[Int32](length=2, fill=Int32(0))
     ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=far)
     ctx.synchronize()

@@ -737,14 +737,12 @@ def _gathered_there[S: DType, T: DType](ctx: DeviceContext, address: Int, count:
     """The nb x n words of the problems gathered on the device from an array of `count` words on either side; enqueued."""
     var src = lent_words[S](ctx, address, count, there)
     var at = ctx.enqueue_create_buffer[DType.int64](nb)
-    ctx.enqueue_copy(dst_buf=at, src_ptr=first.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutUntrackedOrigin]())
+    ctx.enqueue_copy(dst_buf=at, src_ptr=first.unsafe_ptr())
     var made = ctx.enqueue_create_buffer[T](max(nb * n, 1))
     if nb * n > 0:
         ctx.enqueue_function[tdl_gather_kernel[S, T]](
-            src.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](),
-            at.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](),
-            made.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](), Int64(n), Int64(given),
-            Int64(nb * n), grid_dim=_grid(nb * n), block_dim=TD_TPB)
+            src.unsafe_ptr(), at.unsafe_ptr(), made.unsafe_ptr(), Int64(n), Int64(given), Int64(nb * n),
+            grid_dim=_grid(nb * n), block_dim=TD_TPB)
     ctx.synchronize()  # `first` and a host array's words were read by the uploads above
     held.append(at^)
     _ = src^

@@ -78,6 +78,12 @@ def _at(address: Int) -> F64P:
     return F64P(unsafe_from_address=address)
 
 
+@always_inline
+def _of(words: List[Float64]) -> F64P:
+    """The words of a list the caller names again after they are read."""
+    return _at(Int(words.unsafe_ptr()))
+
+
 def tv_there(q: _IntP) -> Int:
     """One bit per address slot whose array lies in device memory (its dtype word's device bit: lane w911); 0 for a
     call that was lent none."""
@@ -185,13 +191,10 @@ def survival_tv_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
             var qv = q[3]
             var tl = _timeline_of(a, q, f)
             var fields = tv_timeline_fields()
-            par_copy64(_at(fields.alloc(0, [tl.rows, c])), F64P(unsafe_from_address=Int(tl.base.unsafe_ptr())),
-                       tl.rows * c)
-            par_copy64(_at(fields.alloc(1, [tl.rows, qv])), F64P(unsafe_from_address=Int(tl.covariates.unsafe_ptr())),
-                       tl.rows * qv)
+            par_copy64(_at(fields.alloc(0, [tl.rows, c])), _of(tl.base), tl.rows * c)
+            par_copy64(_at(fields.alloc(1, [tl.rows, qv])), _of(tl.covariates), tl.rows * qv)
             if q[9] != 0:
-                par_copy64(_at(fields.alloc(2, [tl.rows])), F64P(unsafe_from_address=Int(tl.enum.unsafe_ptr())),
-                           tl.rows)
+                par_copy64(_at(fields.alloc(2, [tl.rows])), _of(tl.enum), tl.rows)
             _ = tl^
             word = fields.mint()
         elif operation == SURVIVAL_TV_OP_SCHOENFELD:
@@ -199,12 +202,10 @@ def survival_tv_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
             var sch = _schoenfeld_of(a, q)
             var e_count = sch.count
             var fields = tv_schoenfeld_fields()
-            par_copy64(_at(fields.alloc(0, [e_count, p])), F64P(unsafe_from_address=Int(sch.residuals.unsafe_ptr())),
-                       e_count * p)
-            par_copy64(_at(fields.alloc(1, [e_count, p])), F64P(unsafe_from_address=Int(sch.scaled.unsafe_ptr())),
-                       e_count * p)
-            par_copy64(_at(fields.alloc(2, [e_count])), F64P(unsafe_from_address=Int(sch.rows.unsafe_ptr())), e_count)
-            par_copy64(_at(fields.alloc(3, [e_count])), F64P(unsafe_from_address=Int(sch.times.unsafe_ptr())), e_count)
+            par_copy64(_at(fields.alloc(0, [e_count, p])), _of(sch.residuals), e_count * p)
+            par_copy64(_at(fields.alloc(1, [e_count, p])), _of(sch.scaled), e_count * p)
+            par_copy64(_at(fields.alloc(2, [e_count])), _of(sch.rows), e_count)
+            par_copy64(_at(fields.alloc(3, [e_count])), _of(sch.times), e_count)
             _ = sch^
             word = fields.mint()
         elif operation == SURVIVAL_TV_OP_PH_TEST:
@@ -263,10 +264,10 @@ def survival_tv_timeline(a: _IntP, q: _IntP, f: F64P) raises -> Int:
     if tl.rows > capacity:
         raise Error("RuntimeError: add_covariate_to_timeline: " + String(tl.rows) + " intervals, the output holds "
             + String(capacity))
-    par_copy64(_f(a, 4), F64P(unsafe_from_address=Int(tl.base.unsafe_ptr())), tl.rows * c)
-    par_copy64(_f(a, 5), F64P(unsafe_from_address=Int(tl.covariates.unsafe_ptr())), tl.rows * qv)
+    par_copy64(_f(a, 4), _of(tl.base), tl.rows * c)
+    par_copy64(_f(a, 5), _of(tl.covariates), tl.rows * qv)
     if q[9] != 0 and a[6] != 0:
-        par_copy64(_f(a, 6), F64P(unsafe_from_address=Int(tl.enum.unsafe_ptr())), tl.rows)
+        par_copy64(_f(a, 6), _of(tl.enum), tl.rows)
     var rows = tl.rows
     _ = tl^
     return rows
@@ -305,10 +306,10 @@ def survival_tv_schoenfeld(a: _IntP, q: _IntP) raises -> Int:
     var p = q[1]
     var sch = _schoenfeld_of(a, q)
     var e_count = sch.count
-    par_copy64(_f(a, 12), F64P(unsafe_from_address=Int(sch.rows.unsafe_ptr())), e_count)
-    par_copy64(_f(a, 13), F64P(unsafe_from_address=Int(sch.times.unsafe_ptr())), e_count)
-    par_copy64(_f(a, 10), F64P(unsafe_from_address=Int(sch.residuals.unsafe_ptr())), e_count * p)
-    par_copy64(_f(a, 11), F64P(unsafe_from_address=Int(sch.scaled.unsafe_ptr())), e_count * p)
+    par_copy64(_f(a, 12), _of(sch.rows), e_count)
+    par_copy64(_f(a, 13), _of(sch.times), e_count)
+    par_copy64(_f(a, 10), _of(sch.residuals), e_count * p)
+    par_copy64(_f(a, 11), _of(sch.scaled), e_count * p)
     _ = sch^
     return e_count
 

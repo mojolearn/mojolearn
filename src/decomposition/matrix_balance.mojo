@@ -280,8 +280,7 @@ def balanced_there[T: DType](given: StNumbers[True], n: Int, permute: Bool, scal
         var up = StWords[DType.int32, True](n, Int(places.unsafe_ptr()))
         var t_words = answer_words[T](ctx, t_at, total, True)
         ctx.enqueue_function[balance_transform_kernel[T]](
-            words + total, up.at(), t_words.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](), Int64(n),
-            Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
+            words + total, up.at(), t_words.unsafe_ptr(), Int64(n), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
         answer_land(ctx, t_words, t_at, total, True, FN_F32 if T == DType.uint32 else FN_F64)
         po_run[T, True](words, total, b_at, 1, 1, 0, 0, True)  # (waits)
         up.keep()

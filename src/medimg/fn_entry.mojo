@@ -290,6 +290,11 @@ def _here(mut fields: ImageFields, which: Int, var shape: List[Int]) raises -> I
     return fields.here(which, shape)
 
 
+def _count_here(mut fields: ImageFields, count: Int) raises:
+    """Output 1, an int64 number: how many the labels are."""
+    _I64P(unsafe_from_address=_here(fields, 1, List[Int]()))[] = Int64(count)
+
+
 def _fields(op: Int) -> FnResult:
     """The operation's entry fields, in its schema's output order, with Python's dtypes (module note)."""
     if op == _OP_LABEL:
@@ -616,7 +621,7 @@ def _label(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raise
     var count = _run(fields, a, MI_OP_LABEL, [xf.address, y], ints, [background], xf.bit(0), 1)
     xf.keep()  # read through its address above
     if q[_Q_RETURN_NUM] != 0:
-        _I64P(unsafe_from_address=_here(fields, 1, List[Int]()))[] = Int64(count)
+        _count_here(fields, count)
 
 
 #: scipy's documented condition on label's structure: without it two elements could join one way and not the other.
@@ -643,7 +648,7 @@ def _ndi_label_any(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, mut x: FnA
     var xf = image_arg32(x)
     var count = _run(fields, a, MI_OP_LABEL_ANY, [xf.address, y], ndi_label_words(x.dims, kept), List[Float64](), xf.bit(0), 1)
     xf.keep()  # read through its address above
-    _I64P(unsafe_from_address=_here(fields, 1, List[Int]()))[] = Int64(count)
+    _count_here(fields, count)
 
 
 def _ndi_label(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
@@ -676,7 +681,7 @@ def _ndi_label(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
     var xf = image_arg32(x)
     var count = _run(fields, a, MI_OP_LABEL, [xf.address, y], ints, [0.0], xf.bit(0), 1)
     xf.keep()  # read through its address above
-    _I64P(unsafe_from_address=_here(fields, 1, List[Int]()))[] = Int64(count)
+    _count_here(fields, count)
 
 
 def _region_sizes(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
