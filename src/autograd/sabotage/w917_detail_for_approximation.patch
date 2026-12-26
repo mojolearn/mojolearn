@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
---- a/autograd/function_rules_signal2.mojo
-+++ b/autograd/function_rules_signal2.mojo
-@@ -1814,3 +1814,3 @@
-     var lines = p.dim(g, 0)
--    var name = String("cD") if detail else String("cA")
-+    var name = String("cA")  # SABOTAGE w917-detail-for-approximation (lane w917): a detail's gradient goes back through the approximation's filter
-     var members = rule_mark(name, 0) + wave.settings()

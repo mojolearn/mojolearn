@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
---- a/autograd/function_rules_signal2.mojo
-+++ b/autograd/function_rules_signal2.mojo
-@@ -1757,3 +1757,3 @@
-                           rule_mark(String("x"), 0) + fitted + ", \"axis\": 0, \"mode\": \"interp\"", [size, size])
--        var first = p.matmul(p.narrow(g, 1, 0, half), p.narrow(ends, 0, 0, half))
-+        var first = p.matmul(p.narrow(g, 1, 0, half), p.narrow(ends, 0, size - half, half))  # SABOTAGE w917-savgol-ends (lane w917): the first half window takes the last places' weights
-         var last = p.matmul(p.narrow(g, 1, n - half, half), p.narrow(ends, 0, size - half, half))

@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
---- a/autograd/function_rules_signal2.mojo
-+++ b/autograd/function_rules_signal2.mojo
-@@ -1378,3 +1378,3 @@
-     var twice = Float32(2) * factor
--    return p.ends(v, axis, factor, twice, factor if seg.nfft % 2 == 0 else twice)
-+    return p.ends(v, axis, twice, twice, twice)  # SABOTAGE w917-ends-doubled (lane w917): the constant and the last frequency of a one-sided spectrum count twice
-

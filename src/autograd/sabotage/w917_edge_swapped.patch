@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
---- a/autograd/function_rules_signal2.mojo
-+++ b/autograd/function_rules_signal2.mojo
-@@ -549,3 +549,3 @@
-         if kind == _SYMMETRIC:
--            return p.add(head, tail)
-+            return p.sub(head, tail)  # SABOTAGE w917-edge-swapped (lane w917): the half-sample mirror's image is subtracted
-         return p.sub(head, tail)

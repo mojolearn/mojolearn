@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
---- a/autograd/function_rules_signal2.mojo
-+++ b/autograd/function_rules_signal2.mojo
-@@ -1954,3 +1954,3 @@
-                          + ", \"axis\": -1", [scales, 2 * n - 1])
--    var kernel = p.reshape(p.flip(answers, [1]), [scales, 1, 2 * n - 1])
-+    var kernel = p.reshape(answers, [scales, 1, 2 * n - 1])  # SABOTAGE w917-kernel-forwards (lane w917): the wavelet's answers are not read backwards
-     var v = p.call(String("signal.fftconvolve"), [kernel, g],

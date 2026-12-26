@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
---- a/autograd/function_rules_signal2.mojo
-+++ b/autograd/function_rules_signal2.mojo
-@@ -669,3 +669,3 @@
-     var first = p.sum(p.mul(v, settled), [1])
--    return p.add(w, p.pad(first, 1, 0, p.dim(v, 1) - 1))
-+    return p.add(w, p.scale(p.pad(first, 1, 0, p.dim(v, 1) - 1), Float32(0)))  # SABOTAGE w917-steady-start (lane w917): the first sample's steady state is dropped
-
