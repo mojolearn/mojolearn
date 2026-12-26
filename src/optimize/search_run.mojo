@@ -72,6 +72,20 @@ struct SearchWords[T: DType, DEVICE: Bool](Movable):
         else:
             self.host = List[Scalar[Self.T]](length=self.count, fill=Scalar[Self.T](0))
 
+    def put(self, at: Int, words: List[Scalar[Self.T]]) raises:
+        """The host's `words` into the ones from `at` on, before the launches that read them: what follows an array lent
+        on the device in a block the host did not make. Waits."""
+        comptime if Self.DEVICE:
+            if len(words) < 1:
+                return
+            var ctx = _opt_ctx()
+            var part = self.held[0].create_sub_buffer[Self.T](at, len(words))
+            ctx.enqueue_copy(dst_buf=part, src_ptr=words.unsafe_ptr())
+            ctx.synchronize()  # the caller's list is read until here
+            _ = part^
+        else:
+            raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+
     def lend(mut self, at: Int, address: Int, count: Int) raises:
         """`count` words lent at device `address` copied to the words from `at` on, device to device, queued before the
         launches that read them. Both views are held as long as the words."""
