@@ -1034,7 +1034,11 @@ def rich_binder_order(m, binders):
     for k, n in enumerate(m["rich_positional_order"]):
         # (audit w660a: the binder `method_binder_map` gave the name, so an escaped one keeps its position)
         pos.setdefault(n if n in ("X", "y") else ident(binder_any(m, n)), k)
-    first = {"X", "y", "sampleWeight"} | {ident(binder(m, "array", a["name"])) for a in m["arrays"] if a["variadic"]}
+    # (lane w929: the list of a named block that also declares arrays, a dict param's entries, follows those arrays:
+    # `m.fit XTrain yTrain`, as the other languages; first, it took the place of X_train)
+    listed_first = not (m["arrays_named"] and any(not a["variadic"] for a in m["arrays"]))
+    first = {"X", "y", "sampleWeight"} | {ident(binder(m, "array", a["name"])) for a in m["arrays"]
+                                          if a["variadic"] and listed_first}
 
     def key(item):
         k, text = item
@@ -1048,8 +1052,8 @@ def rich_binder_order(m, binders):
 
 def rich_method_text(e, m, slot):
     """A method of the neural surface's typed forms: its inputs (X in its form, y, sample weights), its arrays in the
-    declared order (each NDArray; an optional one an Option; a variadic one an Array; a method whose arrays are named
-    takes (name, NDArray) pairs), its keywords (Args), ONE Runtime.callRich with the block laid out in the declared order
+    declared order (each NDArray; an optional one an Option; a variadic one an Array, of (name, NDArray) pairs where the
+    method's arrays are named), its keywords (Args), ONE Runtime.callRich with the block laid out in the declared order
     (the model's kept arrays where an array is declared "held") and the outputs' kind words."""
     if m["label_sets"]:
         return label_sets_text(e, m, slot)
@@ -1098,7 +1102,11 @@ def rich_method_text(e, m, slot):
             held_by.append((local, ident(binder(m, "param", a["held_by"]))))
             continue
         c = ident(binder(m, "array", a["name"]))
-        if named:
+        if named and a["variadic"]:
+            # lane w929 (as C++ / Rust / Go / Mojo and Python's _dict_of_block): only a LIST of a named block is named by
+            # the caller; a declared array of it (the conformal X_train / y_train, MoEBlock's router) is ONE NDArray sent
+            # under its core name by the branches below, an optional one an Option sent when given. Each was a list of
+            # pairs too, so the caller had to write the core's name again and a required one could be left out unseen
             args.append("(%s : Array (String × NDArray) := #[])" % c)
             blocks.append("Runtime.blockNamed %s" % c)
         elif a["variadic"]:
@@ -1112,6 +1120,12 @@ def rich_method_text(e, m, slot):
         else:
             args.append("(%s : NDArray)" % c)
             blocks.append("Runtime.blockOne %s %s" % (key, c))
+    if named and not m["arrays"]:
+        # lane w929: a named block that declares no array (a layer's or an optimizer's load_state_dict) is wholly the
+        # caller's: its arrays by name. No argument took them, so the call could only be refused
+        c = ident(taken_name("arrays", {"m", "kwargs", "blk_", "held_"} | set(method_binders(m))))
+        args.append("(%s : Array (String × NDArray) := #[])" % c)
+        blocks.append("Runtime.blockNamed %s" % c)
     given = []
     for n in [n for n in names if n in plan.KEYWORD_INPUTS] + scalar_inputs(m):
         c = ident(binder(m, "input", n))
