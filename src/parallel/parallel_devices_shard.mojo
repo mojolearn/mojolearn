@@ -33,7 +33,8 @@ core/par_twin_cache.mojo's): a CPU and a GPU library may both compile this file.
 """
 from std.memory import unsafe_memcpy
 from core.member_abi import (
-    MemberCall, MemberMatrix, member_call, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
+    MemberCall, MemberMatrix, member_block_view, member_call, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT,
+    MEMBER_OP_IMPORT,
     MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_SERIES_MAJOR, MEMBER_EXPORT_OWN, MEMBER_SEEDS_LENT,
     MEMBER_HOME_HOST, member_dtype_bytes,
@@ -1032,25 +1033,17 @@ struct _SeriesSource(Copyable, Movable):
         self.flags = MemberMatrix()
 
 
-def _export_named(entry: MemberStatePtr, block: Int) raises -> MemberMatrix:
-    var ask = MemberCall(entry[].plan.route, entry[].state)
-    ask.block = block
-    ask.flags = 0
-    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
-    return ask.dst
-
-
 def _series_source(entry: MemberStatePtr, arima: Bool) raises -> _SeriesSource:
     var s = _SeriesSource(arima)
-    s.scalars = _export_named(entry, MEMBER_BLOCK_SCALARS)
-    s.series = _export_named(entry, MEMBER_BLOCK_FAMILY)
+    s.scalars = member_block_view(entry[].plan, entry[].state, MEMBER_BLOCK_SCALARS)
+    s.series = member_block_view(entry[].plan, entry[].state, MEMBER_BLOCK_FAMILY)
     if arima:
-        s.exog = _export_named(entry, _ARIMA_EXOG)
-        s.params = _export_named(entry, _ARIMA_PARAMS)
+        s.exog = member_block_view(entry[].plan, entry[].state, _ARIMA_EXOG)
+        s.params = member_block_view(entry[].plan, entry[].state, _ARIMA_PARAMS)
     else:
-        s.comps = _export_named(entry, FX_BLOCK_HW_COMPS)
-        s.stats = _export_named(entry, FX_BLOCK_HW_STATS)
-        s.flags = _export_named(entry, FX_BLOCK_HW_FLAGS)
+        s.comps = member_block_view(entry[].plan, entry[].state, FX_BLOCK_HW_COMPS)
+        s.stats = member_block_view(entry[].plan, entry[].state, FX_BLOCK_HW_STATS)
+        s.flags = member_block_view(entry[].plan, entry[].state, FX_BLOCK_HW_FLAGS)
     return s^
 
 

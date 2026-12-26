@@ -1,0 +1,12 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2195,7 +2195,7 @@
+     # recoverable at lane/w647-nn-join 54d8c8cd79. docs/TOMBSTONES.md "Session.pow_scalar and gather_rows deleted".
+     elif op == _SOP_SCALE:
+         hs.append(session_h(a, 0))
+-        var factor = a.real(1, "TypeError: factor must be a native real scalar without conversion hooks")
++        var factor = 2.0 * a.real(1, "TypeError: factor must be a native real scalar without conversion hooks")  # SABOTAGE w902-session-scale-doubled (lane w902a): Session.scale multiplies by twice the factor
+         fs.append(Float32(factor))
+         sink.put_int(0, "result", s.op_literal(12, hs, ints, fs, factor))
+         return True

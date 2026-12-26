@@ -171,8 +171,8 @@ from x_ann.neighbors_ann_run import (
 from x_ann.knn_graph_plan import knn_graph_check, KG_AUTO
 # w520-s2: ops 15 / 16 run the NearestNeighbors member on this column (spectral/fn_entry.mojo's form)
 from core.member_abi import (
-    MemberPlan, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
-    MEMBER_BLOCK_FAMILY, member_new, member_call, member_call_of, member_free,
+    MemberPlan, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
+    MEMBER_BLOCK_FAMILY, member_block_view, member_new, member_call, member_call_of, member_free,
 )
 from core.member_families import MEMBER_FAMILY_NEIGHBORS
 # lane w849: the two graph functions' metric_params
@@ -1346,15 +1346,6 @@ def _nn_graph_query(plan: MemberPlan, state: Int, block: Int, x: Int, n: Int, d:
     _ = len(options)  # read by the member through `call.params`
 
 
-def _nn_graph_block(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
-    """A view of one block of the state's graph RESULT (the CSR starts, columns or data), valid until the state's next
-    query or its free."""
-    var call = member_call_of(plan, state)
-    call.block = block
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    return call.dst
-
-
 def _kneighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
     comptime who = "kneighbors_graph"
     var n = q[1]
@@ -1374,9 +1365,9 @@ def _kneighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
         # scikit-learn leaves out the first)
         var options: List[Float64] = [Float64(k), Float64(q[4])]
         _nn_graph_query(plan, state, 10, x if include_self else 0, n, d, options^)  # NB_QUERY_KNEIGHBORS_GRAPH
-        var starts = _nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 6)
-        var cols = _nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 7)
-        var vals = _nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 8)
+        var starts = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 6)
+        var cols = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 7)
+        var vals = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 8)
         _keep_csr(a, String("graph"), starts.data, n, n, cols.data, vals.data, n * k)
     finally:
         member_free(plan, call)
@@ -1399,9 +1390,9 @@ def _radius_neighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
         # left out of its own neighbours (the method's X=None), scikit-learn's two forms
         var options: List[Float64] = [radius, Float64(q[3]), 0.0]
         _nn_graph_query(plan, state, 9, x if include_self else 0, n, d, options^)  # NB_QUERY_RADIUS_GRAPH
-        var starts = _nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 6)
-        var cols = _nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 7)
-        var vals = _nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 8)
+        var starts = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 6)
+        var cols = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 7)
+        var vals = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 8)
         var nnz = cols.rows * cols.cols
         _keep_csr(a, String("graph"), starts.data, n, n, cols.data, vals.data, nnz)
     finally:
@@ -2163,7 +2154,7 @@ def _kd_block[dt: DType](plan: MemberPlan, state: Int, which: Int) raises -> Mut
     lists' starts, 11 counts), valid until the state's next query or its free: the one place here where a block's address
     becomes a pointer."""
     return MutPointer[Scalar[dt], MutUntrackedOrigin](
-        unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + which).data)
+        unsafe_from_address=member_block_view(plan, state, MEMBER_BLOCK_FAMILY + which).data)
 
 
 def _kd_ranks(address: Int, count: Int) raises -> List[Int]:
@@ -2439,7 +2430,7 @@ def _kdtree_over(operation: Int, a: _IP, q: _IP, ff: Int, data_at: Int, asked_at
                         pn[t] = Int32(rows[t])
 
                     host_items(lower, total, total)
-                    near = _copied(_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 8).data, total, 4)
+                    near = _copied(member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 8).data, total, 4)
                 else:
                     cols = List[Int64](length=total, fill=Int64(0))
                     if total > 0:

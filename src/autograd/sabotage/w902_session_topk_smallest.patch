@@ -1,0 +1,12 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2844,7 +2844,7 @@
+         hs.append(tx)
+         ints.append(tk)
+         ints.append(taxis)
+-        ints.append(Int(a.truthy(3)))
++        ints.append(Int(not a.truthy(3)))  # SABOTAGE w902-session-topk-smallest (lane w902a): Session.topk answers the smallest when asked for the largest
+         var tidx = s.op(OPS_TOPK_INDICES, hs, ints, fs)
+         hs.clear()
+         hs.append(tx)

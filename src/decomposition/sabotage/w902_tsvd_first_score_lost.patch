@@ -1,0 +1,11 @@
+diff --git a/decomposition/decomposition_member.mojo b/decomposition/decomposition_member.mojo
+--- a/decomposition/decomposition_member.mojo
++++ b/decomposition/decomposition_member.mojo
+@@ -1075,6 +1075,7 @@
+         var request = TSVDQueryRequest(x_at, Int(slot[].components.unsafe_ptr()), call[].dst.data,
+             rows, slot[].features, slot[].keep, inverse, test, lease > 0, lease)
+         var status = TSVDNativeDriver(call[].route.entry.call).query(request)
++        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)[] = Float32(0)  # SABOTAGE w902-tsvd-first-score-lost (lane w902): the first row's first score is 0
+         if test:
+             admitted_finite_refuse(status, estimator)
+

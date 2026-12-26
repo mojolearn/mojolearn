@@ -39,8 +39,8 @@ from core.admitted_ids import admitted_codes_in_range
 from core.host_finite_scan import host_all_finite_f32
 from core.family_cast_impl import family_min_f32
 from core.member_abi import (
-    MemberCall, MemberPlan, MemberMatrix, member_call,
-    MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_I32,
+    MemberPlan, MemberMatrix, member_block_view,
+    MEMBER_OP_FIT, MEMBER_F32, MEMBER_I32,
     MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_SAMPLE_WEIGHT,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_X_UNTESTED, MEMBER_OP_TRANSFORM,
@@ -607,13 +607,6 @@ def member_host_defaults(family: Int, kind: Int) raises -> List[Float64]:
         + member_family_name(family) + " member family")
 
 
-def _export_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
-    var call = MemberCall(plan.route, state)
-    call.block = block
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    return call.dst
-
-
 def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kept: List[Int]) raises -> List[Int]:
     """`member_host_shape` with the kind the state's plan was resolved with (`plan.kind`: the schema estimator's kind
     for a state made by name, NEW word 0 for a raw state of a kind-dependent family; lane AUDIT-WIRE: the -1 this
@@ -645,7 +638,7 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int, k
                 shape[k] = three[k]
         return shape^
     if family == MEMBER_FAMILY_PREP or family == MEMBER_FAMILY_SELECT:
-        var p = _export_view(plan, state, MEMBER_BLOCK_SCALARS)
+        var p = member_block_view(plan, state, MEMBER_BLOCK_SCALARS)
         shape[0] = Int(_F64P(unsafe_from_address=p.data)[0])
         shape[1] = shape[0]
         return shape^
@@ -663,22 +656,22 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int, k
             shape[2] = kept[2]
             return shape^
     if family == MEMBER_FAMILY_SCALER:
-        var s = _export_view(plan, state, MEMBER_BLOCK_SCALARS)
+        var s = member_block_view(plan, state, MEMBER_BLOCK_SCALARS)
         shape[0] = Int(_F64P(unsafe_from_address=s.data)[0])
         shape[1] = shape[0]
     elif family == MEMBER_FAMILY_KMEANS:
-        var c = _export_view(plan, state, MEMBER_BLOCK_FAMILY)
+        var c = member_block_view(plan, state, MEMBER_BLOCK_FAMILY)
         shape[0] = c.cols
         shape[1] = 1
     elif family == MEMBER_FAMILY_LINEAR:
-        var c = _export_view(plan, state, MEMBER_BLOCK_COEF)
+        var c = member_block_view(plan, state, MEMBER_BLOCK_COEF)
         shape[0] = c.cols
         shape[1] = c.rows
     elif family == MEMBER_FAMILY_LOGISTIC:
         # audit fix-trees-meta I (smoke 193a89cbe1 identity.public-scorer-factories.accuracy_count: "no fitted-shape
         # reading for the Logistic member family"): a META's own nested LogisticRegression (made from its plan, no
         # record) answers from its SCALARS [n_iter, objective, retcode, features, classes] (glm/logistic_member.mojo)
-        var s = _export_view(plan, state, MEMBER_BLOCK_SCALARS)
+        var s = member_block_view(plan, state, MEMBER_BLOCK_SCALARS)
         var words = _F64P(unsafe_from_address=s.data)
         shape[0] = Int(words[3])
         shape[1] = 1
@@ -687,7 +680,7 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int, k
         # (audit fix-trees-meta I, smoke 193a89cbe1 identity.trees-oob-cv-link.bagging_oob: "no fitted-shape reading for
         # the Tree member family") the three tree families share one member body and its SCALARS layout
         # (ensemble/forest_member_run.mojo `fm_member`): a META's nested tree, made from its plan, answers from them
-        var s = _export_view(plan, state, MEMBER_BLOCK_SCALARS)
+        var s = member_block_view(plan, state, MEMBER_BLOCK_SCALARS)
         var words = _F64P(unsafe_from_address=s.data)
         shape[0] = Int(words[0])
         shape[1] = Int(words[3])
@@ -698,7 +691,7 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int, k
         # LogisticRegressionCV / XLinear regressor (made from its plan, no record) answers from its COEF block, T x
         # features (x_linear/xlinear_member.mojo: a classifier's T is 1 for two classes, else the class count; a
         # regressor's T its targets), as the Logistic and tree families above answer from theirs. One export view
-        var c = _export_view(plan, state, MEMBER_BLOCK_COEF)
+        var c = member_block_view(plan, state, MEMBER_BLOCK_COEF)
         shape[0] = c.cols
         if (kind_mask & MEMBER_CAN_CLASSIFIER) != 0:
             shape[1] = 1
@@ -711,15 +704,15 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int, k
         # an IterativeImputer's own nested LabelPropagation / LabelSpreading step (made from its plan, no record, so no
         # kept shape) answers classes_ from its blocks, as the Logistic, tree and XLinear families above: the label
         # distributions (rows x classes) and SCALARS [n_iter, features]. Two export views, no copy
-        var dist = _export_view(plan, state, MEMBER_BLOCK_FAMILY + XNEIGHBORS_HOST_LP_DISTRIBUTIONS)
-        var s = _export_view(plan, state, MEMBER_BLOCK_FAMILY + XNEIGHBORS_HOST_LP_SCALARS)
+        var dist = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + XNEIGHBORS_HOST_LP_DISTRIBUTIONS)
+        var s = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + XNEIGHBORS_HOST_LP_SCALARS)
         shape[0] = Int(_F64P(unsafe_from_address=s.data)[1])
         shape[1] = 1
         shape[2] = dist.cols
         shape[3] = dist.rows
     elif family == MEMBER_FAMILY_XNEIGHBORS and kind == XNEIGHBORS_HOST_KIND_NEAREST_CENTROID:
         # w49-native: a nested NearestCentroid the same way, from its centroids (classes x features). One export view
-        var c = _export_view(plan, state, MEMBER_BLOCK_FAMILY + XNEIGHBORS_HOST_NC_CENTROIDS)
+        var c = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + XNEIGHBORS_HOST_NC_CENTROIDS)
         shape[0] = c.cols
         shape[1] = 1
         shape[2] = c.rows

@@ -1,0 +1,8 @@
+diff --git a/core/sequential_input_plan.mojo b/core/sequential_input_plan.mojo
+--- a/core/sequential_input_plan.mojo
++++ b/core/sequential_input_plan.mojo
+@@ -56,3 +56,3 @@
+         if width == 4:
+-            bits = UInt64(f64_to_f32_bits(bits))
++            bits = UInt64(f64_to_f32_bits(bits) ^ UInt32(1))  # SABOTAGE w921-promoted-float-ulp (lane w921): every float32 stored is one word off
+     _lin_store(destination, index, width, bits)

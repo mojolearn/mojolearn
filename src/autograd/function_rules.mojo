@@ -47,14 +47,16 @@ CARE: `fn_rule_find` is a few string compares and one pass over a table's text, 
 runs per call or per element. State: none."""
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
 from core.member_dtypes import MEMBER_C64, MEMBER_C128
+from core.native_json_value import JsonDoc, json_count, json_member, json_number_int, json_parse
 from autograd.program import OpsProgram
 from autograd.rankn import ShapeN
+from autograd.function_args import FN_VALUE_MARK, fn_value_marker
 from autograd.function_node import OPS_FUNCTION_OUTPUT, FnGuard, fn_refusal_words
 from autograd.function_rules_build import (
     rule_unary as _unary, rule_input as _input, rule_output as _output,
 )
 from autograd.function_rules_expr import (
-    fn_special_rule, fn_special_programs, fn_row_programs, fn_law_rule, fn_law_programs,
+    fn_special_rule, fn_special_programs, fn_row_programs, fn_law_rule, fn_law_programs, rule_cut, rule_row,
 )
 from autograd.row_adjoint import ROW_ADJOINT_LOGSUMEXP
 # lane w882: the rules of linear algebra, the linear transforms and the summary statistics
@@ -73,6 +75,27 @@ comptime FN_RULE_LOGSUMEXP = 0
 #: the special functions' rows from here, the distributions' from FN_RULE_LAW (lane w881)
 comptime FN_RULE_SPECIAL = 1000000
 comptime FN_RULE_LAW = 2000000
+
+#: THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON (lane w906), a line a function ("path#k" for its output k): the gradient of
+#: each is 0 and its rule gives none. Any other argument a rule gives no gradient for is refused by name (`_built`). A
+#: converged solve does not depend on where it started, on its scaling or on its starting matrices
+#: (autograd/function_rules_solvers.mojo); the singular values lstsq answers are those of `a`. Asked only where the rule gave
+#: none, so a line also holds for a function whose answer is constant in SOME cases, its rule giving a gradient in every
+#: other (lane w906a: these were refused): the sign of a determinant, a central moment of order 1 (and of order 0), a
+#: constant or a white kernel, alone, inside another or as a process', and "@fit", the rows a scaler was fitted on that
+#: neither centres nor divides
+comptime RULE_CONSTANTS: StaticString = """
+optimize.root|x0,diag
+optimize.minimize|x0,hess_inv0,hess_init_matrix,direc,initial_simplex,scale,offset
+optimize.least_squares|x0
+optimize.curve_fit|p0
+linalg.lstsq#3|b
+linalg.slogdet|a
+stats.moment|a
+ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Exponentiation.__call__|X,Y
+GaussianProcessRegressor.predict|X
+StandardScaler.transform|@fit
+"""
 
 
 def fn_rule_find(name: String) raises -> Int:
@@ -110,8 +133,9 @@ def fn_rule_programs(rule: Int, name: String, arguments: String, keys: List[Stri
     other rule); `needs`: which inputs require a gradient; `output`: which visible output of the function this one is; `out_dtype`:
     its dtype word (a complex answer is a tensor with a last axis of 2); `guard`: the rule's condition on the numbers
     (lane w882: autograd/function_rule_kit.mojo, THE GUARD), left empty by a rule without one. True: the backward is the
-    function's rule. False: it is the refusal (no rule for this function, or none for these arguments). Once per node
-    and set of shapes."""
+    function's rule. False: it is the refusal (no rule for this function, or none for these arguments), and `guard.text`
+    says why where the rule itself does (lane w906: an argument it gives no gradient for). Once per node and set of
+    shapes."""
     forward = OpsProgram()
     backward = OpsProgram()
     saved.clear()
@@ -171,10 +195,38 @@ def _built_find(name: String) raises -> Int:
     return rule
 
 
+def _constants_of(call: RuleCall) raises -> List[String]:
+    """The arguments of `call` that its answer does not depend on (RULE_CONSTANTS); none for most functions."""
+    var path = call.name.copy()
+    if call.output != 0:
+        path += "#" + String(call.output)
+    var row = String("")
+    if rule_row(RULE_CONSTANTS, path, row) < 0:
+        return List[String]()
+    var columns = rule_cut(row, ord("|"))
+    return rule_cut(columns[1], ord(","))
+
+
+def _unnamed_words(arguments: String, which: Int) raises -> String:
+    """The refusal of a rule that left out input `which`, which no array argument names: a tensor given where the function
+    takes a value ({"@value": i}), by its argument's name, or one an estimator was fitted on."""
+    if arguments.byte_length() > 0:
+        var doc = JsonDoc()
+        var raw = List[UInt8](capacity=arguments.byte_length())
+        raw.extend(arguments.as_bytes())
+        var root = json_parse(doc, raw)
+        for k in range(json_count(doc, root)):  # small-loop(the function's arguments, on the way to a refusal)
+            var node = doc.kids[root][k]
+            if fn_value_marker(doc, node) and json_number_int(doc, json_member(doc, node, FN_VALUE_MARK)) == which:
+                return String("the rule gives no gradient with respect to '") + doc.names[root][k] + "', which requires one"
+    return String("the rule gives no gradient with respect to a tensor the estimator was fitted on, which requires one")
+
+
 def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, extent: Int, mut forward: OpsProgram,
            mut backward: OpsProgram, mut saved: List[Int], mut guard: FnGuard) raises -> Bool:
     """One rule of autograd/function_rule_kit.mojo: its three programs into `forward`, `backward`, `saved` and `guard`,
-    which keep what they hold when the rule has none for these arguments (False)."""
+    which keep what they hold when the rule has none for these arguments (False); `guard.text` then says why, where the
+    rule left out a gradient that is asked."""
     if call.has_empty_list():
         return False
     var build = RuleBuild(call, needs)
@@ -190,6 +242,18 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
     else:
         ruled = fn_linalg_rule(rule, call, build)
     if not ruled:
+        return False
+    # EVERY GRADIENT THAT IS ASKED IS GIVEN, OR THE BACKWARD IS REFUSED BY NAME (lane w906): an argument a rule left out had
+    # the gradient 0, and nothing said so. The refusal's words go in the guard's place (`fn_rule_programs`)
+    var left_out = String("")
+    var which = build.forgotten(call, _constants_of(call), left_out)
+    if which >= 0:
+        if build.gives_nothing() and build.guard_text.byte_length() > 0:
+            guard.text = build.guard_text.copy()  # (a rule that refuses these arguments whatever the numbers says why)
+        elif left_out.byte_length() > 0:
+            guard.text = String("the rule gives no gradient with respect to '") + left_out + "', which requires one"
+        else:
+            guard.text = _unnamed_words(arguments, which)
         return False
     build.finish()
     swap(forward, build.forward.p)

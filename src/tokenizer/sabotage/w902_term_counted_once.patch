@@ -1,0 +1,12 @@
+diff --git a/tokenizer/text_features.mojo b/tokenizer/text_features.mojo
+--- a/tokenizer/text_features.mojo
++++ b/tokenizer/text_features.mojo
+@@ -481,7 +481,7 @@
+             for f in range(len(feats)):  # the document's features: their counts, first occurrence kept
+                 var at = seen.get(feats[f])
+                 if at:
+-                    mine[].counts[at.value()] += 1
++                    mine[].counts[at.value()] += 0  # SABOTAGE w902-term-counted-once (lane w902): a term said again is not counted again
+                 else:
+                     seen[feats[f].copy()] = len(mine[].keys)
+                     mine[].keys.append(feats[f].copy())

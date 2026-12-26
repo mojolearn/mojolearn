@@ -1,0 +1,12 @@
+diff --git a/glm/linear_model_state.mojo b/glm/linear_model_state.mojo
+--- a/glm/linear_model_state.mojo
++++ b/glm/linear_model_state.mojo
+@@ -63,7 +63,7 @@
+     linear_state_check_coefficients(state, cols)
+     if rows <= 0 or cols <= 0:
+         raise Error("linear prediction: rows and cols must be positive")
+-    return LinearPredictRequest(x, state.coef, dst, rows, cols, state.intercept)
++    return LinearPredictRequest(x, state.coef, dst, rows, cols, 0.0)  # SABOTAGE w902-linear-intercept-dropped (lane w902): X coef_ without intercept_
+
+
+ def linear_state_is_fitted(state: LinearModelState, public_attribute_present: Bool) -> Bool:
