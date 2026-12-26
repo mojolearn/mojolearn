@@ -9,6 +9,10 @@ subagents; a rule that also binds Codex belongs in `AGENTS.md`, never here.
 
 ## Who does what
 
+Before a Claude session or subagent loads Modular source, check
+[Modular MAX licensing](AGENTS.md#modular-max-licensing). Include that reference in relevant subagent
+briefs and review any automatically supplied files before handing off the task.
+
 - The orchestrator session (Fable) reads the logs with grep and short tails, judges, plans, merges and decides. It
   does not hand its judgment to a lane.
 - Implementation lanes are Opus subagents: one lane, one worktree, one brief. They write code and push; they do not

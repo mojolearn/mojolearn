@@ -129,6 +129,39 @@ that is already queued or running is left to finish: never cancel a job without 
 
 ## 2. The product
 
+### Modular MAX licensing
+
+Apply this rule before selecting AI context, designing an implementation, delegating work or redistributing
+Modular components. Include it in every relevant brief, including work on kernels, runtimes, compilers,
+autograd and graph execution.
+
+- **Identify the material.** Check the exact release, file header, package license and terms supplied at
+  download or installation. Separately licensed components follow their own terms, including Apache 2.0
+  with LLVM Exceptions where marked. Check bundled binaries separately. A public repository, an import
+  name or a source license alone does not establish rights to the runtime.
+- **Check the purpose before supplying input.** Never use MAX-licensed material, even a portion, as training
+  data, fine-tuning data or other AI input to produce software that reimplements or substitutes for MAX.
+  This applies even if the output contains no literal copies. Check prompts, attachments, automatic context,
+  retrieval indexes, tool output and subagent handoffs. Never route restricted material through a summary,
+  translation, intermediate specification or another agent to accomplish the same task.
+- **Build independently.** For independent implementations use our requirements, public mathematical
+  specifications, papers and appropriately licensed sources. Record the provenance of external inputs.
+  Using MAX to train models on your own data and using AI to understand, improve or explain MAX or to
+  build software that runs on or interoperates with MAX are permitted under the applicable terms.
+  For example, calling a supported GPU API from an original Mojolearn kernel is ordinary integration.
+  Asking an agent to port MAX-licensed implementation files into a replacement runtime is prohibited.
+- **If uncertain, pause the affected use.** Exclude the questionable input, tell the maintainer which
+  component, version, use and permission need review, and continue independent work. If exposure may
+  already have occurred, isolate affected changes and preserve provenance for review. Flag any applicable
+  notification obligations promptly. Do not send code or contact third parties without authorization.
+- **Before shipping**, follow the [Modular release checks](docs/RELEASE_CHECKLIST.md#modular-release-checks).
+  Never assume Mojolearn's license covers bundled MAX components.
+
+Primary references are the [August 2026 terms](https://www.modular.com/legal/max-license-august-2026)
+(§§1.3–1.4), the [MAX License](https://www.modular.com/legal/max-license) (October 2026 §§1.4–1.5 and 9),
+the [component license map](https://github.com/modular/modular/blob/main/LICENSE) and
+[Modular's FAQ](https://forum.modular.com/t/max-license-faq/3578). Use the terms applicable to the actual release.
+
 ### The name is Mojolearn, with a capital M (Andrew, 2026-11-02)
 
 - In prose (docs, docstrings, README, site, paper, emails, release notes, commit messages and replies) write
@@ -836,6 +869,8 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   neighboring shape and a non-board dataset on which it is timed. "It cannot happen on the board" is never a reason.
 
 ## 4. Releases
+
+Include the [Modular release checks](docs/RELEASE_CHECKLIST.md#modular-release-checks) when applicable.
 
 ### Private security alerts
 
