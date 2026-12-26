@@ -8,20 +8,22 @@ the int64 form of the indices the kernels write as int32.
   keep / keep_ids    a buffer the run made on its own context, `count` words of it, copied into an answer. The run's
                      context is drained, then the session's queue makes the copy into its own buffer (Metal copies only
                      into the enqueuing context's: core/device_store.mojo `store_from`).
+  keep_as            the one body of the two, of any storage type (float64 as uint64 words, a mask's bytes).
   keep_wide          the same of int32 words whose public answer is int64.
   place              an answer a run writes itself through a hand-off word (core/fold_x_word.mojo), as an operation of the
                      x_neighbors or x_ann table does (its output address is the word); `publish` ends a float one.
   place_ids, widen   int32 words of the call's own written the same way, and the int64 answer made of them.
+  land               the first words of such a room as an answer, where the run says how many there are.
   field              answer k, in the order of the calls above, as the RESULT's field; one of no element is a host field.
 
 CARE: made empty for every call (no allocation); used only by a call that was lent an array. One device copy an answer, no
 word of it on the host. The CPU library, never lent an array, compiles none of the copies. No state."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.device_lent import LentAnswers, LentSlots, device_answer_end, device_view
+from core.device_lent import LentAnswers, LentSlots, device_answer_end, device_view, device_words_copy
 from core.fold_x_device import FOLD_X_STORE
 from core.fold_x_word import fold_x_slot
-from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64, member_dtype_bytes
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_array import ResultArray, result_shaped
 from core.session_context import sequence_ctx
@@ -69,31 +71,27 @@ struct GraphLent(Movable):
             self.at.append(-1)
             return 0
         self.at.append(len(self.answers.made))
-        return self.answers.alloc((8 if dtype == MEMBER_I64 else 4) * count)
+        return self.answers.alloc(member_dtype_bytes(dtype) * count)
 
     def keep(mut self, ctx: DeviceContext, words: DeviceBuffer[DType.float32], count: Int) raises:
         """The first `count` float32 of `words`, a buffer of `ctx`, as the next answer. Waits."""
-        var dst = self.answer(MEMBER_F32, count)
-        comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            if count > 0:
-                ctx.synchronize()
-                var own = sequence_ctx()
-                var to = device_view[DType.float32](own, dst, count)
-                own.enqueue_copy(dst_buf=to, src_buf=words.create_sub_buffer[DType.float32](0, count))
-                device_answer_end(own, dst, count, MEMBER_F32)
-                _ = to^  # a view, read by the copy above
+        self.keep_as[DType.float32](ctx, words, MEMBER_F32, count)
 
     def keep_ids(mut self, ctx: DeviceContext, words: DeviceBuffer[DType.int32], count: Int) raises:
         """`keep` of int32 words."""
-        var dst = self.answer(MEMBER_I32, count)
+        self.keep_as[DType.int32](ctx, words, MEMBER_I32, count)
+
+    def keep_as[D: DType](mut self, ctx: DeviceContext, words: DeviceBuffer[D], dtype: Int, count: Int) raises:
+        """`keep` of elements of member dtype `dtype`, one a word of storage type D (uint64 words are float64)."""
+        var dst = self.answer(dtype, count)
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             if count > 0:
                 ctx.synchronize()
                 var own = sequence_ctx()
-                var to = device_view[DType.int32](own, dst, count)
-                own.enqueue_copy(dst_buf=to, src_buf=words.create_sub_buffer[DType.int32](0, count))
-                own.synchronize()
-                _ = to^
+                var to = device_view[D](own, dst, count)
+                own.enqueue_copy(dst_buf=to, src_buf=words.create_sub_buffer[D](0, count))
+                device_answer_end(own, dst, count, dtype)
+                _ = to^  # a view, read by the copy above
 
     def keep_wide(mut self, ctx: DeviceContext, words: DeviceBuffer[DType.int32], count: Int) raises:
         """`keep` of int32 words whose answer is int64 (a CSR's row offsets)."""
@@ -131,6 +129,18 @@ struct GraphLent(Movable):
             if count > 0:
                 _launch_wide(sequence_ctx(), Int(FOLD_X_STORE.get_or_create_ptr()[].ptr(fold_x_slot(ids), count)),
                              dst, count)
+
+    def land(mut self, word: Int, dtype: Int, count: Int) raises:
+        """The next answer: the first `count` float32 or int32 words a run wrote through `place_ids`' `word`, whose room was
+        larger than the answer (its length is known after the run). Waits."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            self.own(Int(FOLD_X_STORE.get_or_create_ptr()[].ptr(fold_x_slot(word), count)) if count > 0 else 0, dtype, count)
+
+    def own(mut self, src: Int, dtype: Int, count: Int) raises:
+        """The next answer: a copy of `count` elements (4 bytes or more each) at device `src`, the session's words. Waits."""
+        var dst = self.answer(dtype, count)
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            device_words_copy(sequence_ctx(), dst, src, count, dtype)  # (nothing for no element)
 
     def field(mut self, k: Int, var name: String, shape: List[Int]) -> ResultArray:
         """Answer k as the RESULT field `name`, which owns its words from here on."""

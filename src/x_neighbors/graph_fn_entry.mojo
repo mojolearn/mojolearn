@@ -113,7 +113,8 @@ from x_neighbors.csgraph_order import csg_reverse_cuthill_mckee
 from x_neighbors.csgraph_flow import csg_maximum_flow
 from x_neighbors.csgraph_match import csg_full_matching, csg_most_pairs
 from x_neighbors.csgraph_tools import (
-    Arcs, arcs_of, dense_form, distances_along, null_mask, shortest_ways, sparse_form, tree_of, ways_before,
+    Arcs, arcs_of, dense_form, distances_along, distances_along_lent, null_mask, null_mask_lent, shortest_ways, sparse_form,
+    sparse_form_lent, tree_of, ways_before,
 )  # lane w804
 from x_neighbors.hull import (
     convex_hull_of, delaunay_of, halfspace_of, spherical_voronoi_of, tsearch_of, voronoi_of,
@@ -127,8 +128,11 @@ from core.member_abi import MEMBER_I8 as _FP_I8, MEMBER_I16 as _FP_I16, MEMBER_U
 from core.member_abi import MEMBER_U64 as _FP_U64, MEMBER_BOOL as _FP_BOOL
 from core.member_convert import member_convert
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
+from core.member_csr_input import MEMBER_SPARSE_COO, MEMBER_SPARSE_CSC
 from core.member_csr_input import MEMBER_SPARSE_CSR  # audit w530-t16a: sort_graph_by_row_values' CSR test (copy)
-from core.sparse_admit import sparse_densify, sparse_desc_read
+from core.member_dtypes import member_dtype_bytes
+from core.sparse_admit import sparse_densify, sparse_desc_read, SPARSE_DESC_WORDS
+from core.sparse_counts import SPARSE_COUNTED, SPARSE_COUNT_WORD
 from core.decomp_csr_impl import csr_index_words
 from core.result_store import ResultArray, result_mint
 from core.host_parallel import host_parallelize
@@ -143,9 +147,9 @@ from neighbors.neighbors_native_driver import XnDriver
 from x_ann.neighbors_entry_table_ann import ann_function_call, ANN_OP_REFINE, ANN_OP_KNN_GRAPH
 from umap.neighbors_entry_table_umap import umap_neighbors_graph_call
 from umap.graph_out import umap_graph_capacity
-from neighbors.graph_fit_run import ComponentsRequest, components_run, SnnRequest, SnnOutcome, snn_run
+from neighbors.graph_fit_run import ComponentsRequest, components_run, SnnRequest, SnnOutcome, snn_fill, snn_run
 from neighbors.neighbors_graph_run import (
-    xn_graph_square_check, xn_graph_dense_counts, xn_graph_dense_fill, xn_snn_prune_check, xn_snn_shape_check,
+    xn_graph_square_check, xn_graph_dense_counts, xn_graph_dense_fill, xn_snn_prune_check, xn_snn_room, xn_snn_shape_check,
 )
 from neighbors.fp_run import (
     FpRows, FpRadiusOutcome, fp_shape_check, fp_width_check, fp_neighbors_check, fp_pairs_run, fp_knn_run,
@@ -367,30 +371,54 @@ def _keep_shape(a: _IP, name: String, rows: Int, cols: Int) raises:
 
 
 struct _Home(Movable):
-    """A sparse matrix whose float32 values were lent on the device (the array's "device_read" lends a dense X where it lies
-    and a sparse one's values with it: lane w911a), as the host's sparse admission reads it: its twelve words
-    (core/sparse_admit.mojo) with the values' address that of their copy on the host. Made empty: a host matrix, or a
-    dense one, has its own address."""
+    """A sparse matrix with a part lent on the device (the array's "device_read" lends a dense array where it lies, and of a
+    sparse one each part whose dtype it lists: the float32 values of a graph, the int32 indices and pointers of a table of
+    neighbors; lane w911a), as the host's sparse admission reads it: its words (core/sparse_admit.mojo) with the address
+    of each such part that of its copy on the host. Made empty: a host matrix, or a dense one, has its own address."""
     var words: List[Int64]
     var values: List[Float32]
+    var indices: List[Float32]
+    var pointers: List[Float32]
 
     def __init__(out self):
         self.words = List[Int64]()
         self.values = List[Float32]()
+        self.indices = List[Float32]()
+        self.pointers = List[Float32]()
 
     def address_of(mut self, address: Int) raises -> Int:
-        """The descriptor the admission reads for the one at `address`. One bit test for a host matrix; the values home
-        once for a lent one (as the session brought them before)."""
-        if address == 0 or not on_device(Int(_I64P(unsafe_from_address=address)[5])):
+        """The descriptor the admission reads for the one at `address`. One bit test for a host matrix; each lent part home
+        once (as the session brought it before)."""
+        if address == 0:
             return address
-        var given = fn_lent[DType.int64](address, 12)
-        self.values = lent_home(Int(given[4]), Int(given[3]))
-        self.words = List[Int64](capacity=12)
-        for k in range(12):  # small-loop(the descriptor's words)
-            self.words.append(given[k])
-        self.words[4] = Int64(Int(self.values.unsafe_ptr()))
-        self.words[5] = given[5] & ~Int64(DEVICE_ARRAY_BIT)
+        var head = _I64P(unsafe_from_address=address)
+        if not on_device(Int(head[5] | head[7] | head[9])):
+            return address
+        # a session's matrix says how many elements each part holds (core/sparse_counts.mojo: three words more), which the
+        # admission holds against its shape: each part's own count is brought home, never the shape's
+        var counted = (Int(head[10]) & SPARSE_COUNTED) != 0
+        var size = SPARSE_COUNT_WORD + 3 if counted else SPARSE_DESC_WORDS
+        self.words = List[Int64](capacity=size)
+        for k in range(size):  # small-loop(the descriptor's words)
+            self.words.append(head[k])
+        var nnz = Int(head[3])
+        var major = Int(head[2] if head[0] == Int64(MEMBER_SPARSE_CSC) else head[1])
+        var starts = nnz if head[0] == Int64(MEMBER_SPARSE_COO) else major + 1
+        self.values = self._home(4, Int(head[SPARSE_COUNT_WORD + 2]) if counted else nnz)
+        self.indices = self._home(6, Int(head[SPARSE_COUNT_WORD + 1]) if counted else nnz)
+        self.pointers = self._home(8, Int(head[SPARSE_COUNT_WORD]) if counted else starts)
         return Int(self.words.unsafe_ptr())
+
+    def _home(mut self, at: Int, count: Int) raises -> List[Float32]:
+        """The part whose address is word `at`, its dtype the word after: `count` elements home as 4-byte words, and the two
+        words of the copy; nothing for a part on the host."""
+        var dtype = Int(self.words[at + 1])
+        if not on_device(dtype):
+            return List[Float32]()
+        var home = lent_home(Int(self.words[at]), count * member_dtype_bytes(dtype) // 4)
+        self.words[at] = Int64(Int(home.unsafe_ptr()))
+        self.words[at + 1] = Int64(dtype & ~DEVICE_ARRAY_BIT)
+        return home^
 
 
 struct _Graph(Movable):
@@ -674,6 +702,9 @@ def _snn(a: _IP, q: _IP, ff: Int) raises:
         k_uniform = q[2]
         xn_snn_shape_check(n, k_uniform)
         entries = n * k_uniform
+        if on_device(q[0]):
+            _snn_lent(a, SnnRequest(0, lists, entries, k_uniform, 0, n, prune), q[0])
+            return
     var indptr = List[Int32](length=n + 1, fill=Int32(0))
     var outcome = snn_run(_xn(a), SnnRequest(offsets, lists, entries, k_uniform, Int(indptr.unsafe_ptr()), n, prune))
     _ = g^  # the admitted lists, read by the kernel above
@@ -681,6 +712,33 @@ def _snn(a: _IP, q: _IP, ff: Int) raises:
               Int(outcome.data.unsafe_ptr()), outcome.nnz)
     _ = len(indptr)
     _ = outcome^
+
+
+def _snn_lent(a: _IP, given: SnnRequest, dtype: Int) raises:
+    """`_snn` of an (n, k) table lent on the device (lane w911a: knn_graph's, refine's or fingerprint_kneighbors' int32
+    indices): read there, and the graph's three arrays stay there. As `snn_run`, a first room and then the counted one."""
+    var slots = LentSlots()
+    var stay = GraphLent()
+    var request = given.copy()
+    request.indices = _lent_word(slots, given.indices, given.nnz, dtype)
+    request.out_indptr = stay.place_ids(given.n + 1)
+    var cap = xn_snn_room(given.n, given.nnz)
+    for _ in range(2):  # driver-loop: the first room, then the room the run counted
+        var ids = stay.place_ids(cap)
+        var weights = stay.place_ids(cap)
+        var nnz = snn_fill(_xn(a), request, ids, weights, cap)
+        if nnz <= cap:
+            slots.keep()
+            stay.widen(request.out_indptr, given.n + 1)
+            stay.land(ids, MEMBER_I32, nnz)
+            stay.land(weights, MEMBER_F32, nnz)
+            _put(a, stay.field(0, String("graph.indptr"), [given.n + 1]))
+            _put(a, stay.field(1, String("graph.indices"), [nnz]))
+            _put(a, stay.field(2, String("graph.data"), [nnz]))
+            _keep_shape(a, "graph", given.n, given.n)
+            return
+        cap = nnz
+    raise Error("RuntimeError: shared_neighbors_graph: the image refused the room it counted")
 
 
 # ---- 2-6 the fingerprint functions (ints 0 X's dtype, 1 Y's dtype (Y absent: its address 0), 2 n, 3 X's columns,
@@ -2825,20 +2883,53 @@ def _put_mask(a: _IP, mask: List[Int32], n: Int) raises:
     _keep(a, String("mask"), MEMBER_U8, 2, n, n, bytes^)
 
 
-def _predecessors(a: _IP, q: _IP, rows: Int, n: Int, who: String) raises -> List[Int32]:
+def _predecessors_shape_check(q: _IP, rows: Int, n: Int, who: String) raises:
     if q[10] != rows or q[11] != n:
         raise Error("ValueError: mojolearn " + who + ": predecessors has shape (" + String(q[10]) + ", " + String(q[11])
                     + "), expected (" + String(rows) + ", " + String(n) + ")")
+
+
+def _predecessors(a: _IP, q: _IP, rows: Int, n: Int, who: String) raises -> List[Int32]:
+    _predecessors_shape_check(q, rows, n, who)
     return read_i32(a[1], rows * n)
+
+
+def _mask_shape_check(q: _IP, n: Int) raises:
+    if q[10] != n or q[11] != n:
+        raise Error("ValueError: mojolearn csgraph_from_masked: mask has shape (" + String(q[10]) + ", "
+                    + String(q[11]) + "), expected (" + String(n) + ", " + String(n) + ")")
+
+
+def _dense_forms_lent(operation: Int, a: _IP, q: _IP, n: Int, null_value: Float64) raises:
+    """`_dense_forms` of n >= 1 nodes whose graph or mask was lent on the device (lane w911a): read there, answered there."""
+    var stay = GraphLent()
+    if operation == GRAPH_FN_MASKED_FROM_DENSE:
+        null_mask_lent(a[0], n, null_value, q[3] != 0, q[4] != 0, stay)
+        _put(a, stay.field(0, String("data"), [n, n]))
+        _put(a, stay.field(1, String("mask"), [n, n]))
+        return
+    var masked = operation == GRAPH_FN_FROM_MASKED
+    if masked:
+        _mask_shape_check(q, n)
+    var kept = sparse_form_lent(a[0], on_device(q[0]), a[1] if masked else 0, on_device(q[12]), n, null_value,
+                                q[3] != 0, q[4] != 0, stay)
+    _put(a, stay.field(0, String("csgraph.indptr"), [n + 1]))
+    _put(a, stay.field(1, String("csgraph.indices"), [kept]))
+    _put(a, stay.field(2, String("csgraph.data"), [kept]))
+    _keep_shape(a, "csgraph", n, n)
 
 
 def _dense_forms(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     """csgraph_from_dense, csgraph_masked_from_dense and csgraph_from_masked: a dense graph's own numbers. Float 0
-    null_value; ints 3 nan_null, 4 infinity_null; csgraph_from_masked's mask (uint8) at address 1."""
+    null_value; ints 0 the graph's dtype, 3 nan_null, 4 infinity_null; csgraph_from_masked's mask (uint8) at address 1, its
+    dtype int 12."""
     var n = q[1]
     if n != q[2]:
         raise Error("ValueError: compressed sparse graph must be shape (N, N)")
     var null_value = _f(ff, 0)
+    if n > 0 and on_device(q[0] | q[12]):
+        _dense_forms_lent(operation, a, q, n, null_value)
+        return
     var v = fn_numbers(a[0], n * n)
     if operation == GRAPH_FN_MASKED_FROM_DENSE:
         var mask = null_mask(v, n, null_value, q[3] != 0, q[4] != 0)
@@ -2847,9 +2938,7 @@ def _dense_forms(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         return
     var given = List[Int32]()
     if operation == GRAPH_FN_FROM_MASKED:
-        if q[10] != n or q[11] != n:
-            raise Error("ValueError: mojolearn csgraph_from_masked: mask has shape (" + String(q[10]) + ", "
-                        + String(q[11]) + "), expected (" + String(n) + ", " + String(n) + ")")
+        _mask_shape_check(q, n)
         if n > 0:
             var flags = read_i8(a[1], n * n)
             given.reserve(n * n)
@@ -2909,6 +2998,12 @@ def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             raise Error("ValueError: mojolearn reconstruct_path: predecessors must hold one node per node, (" + String(n)
                         + ",)")
         _put_arcs(a, String("cstree"), tree_of(g, read_i32(a[1], n), directed))
+    elif operation == GRAPH_FN_DIST_MATRIX and n > 0 and on_device(q[12]):
+        # the predecessors (int 12 their dtype) lent on the device, where shortest_path left them (lane w911a)
+        _predecessors_shape_check(q, n, n, name)
+        var stay = GraphLent()
+        distances_along_lent(g, a[1], directed, _f(ff, 0), stay)
+        _put(a, stay.field(0, String("dist_matrix"), [n, n]))
     elif operation == GRAPH_FN_DIST_MATRIX:
         var dist = distances_along(g, _predecessors(a, q, n, n, name), directed, _f(ff, 0))
         _put(a, result_words(String("dist_matrix"), dist, 2, max(n, 1)))
