@@ -268,7 +268,7 @@ def test_weights_and_factor() raises:
             require(abs(run.at(sums, i)) < 1e-5, "row " + String(i) + " of I - W sums to " + String(run.at(sums, i)))
         # (word 0 is 1 + 40 x 0.74824^2 = 23.4: float32's rounding of the factor is some 1e-5 there)
         for t in range(_N * _N):  # small-loop(the test's words)
-            require(abs(run.at(gram_f, t) - run.at(gram_r, t)) < 1e-3,"R^T R is " + String(run.at(gram_r, t))
+            require(abs(run.at(gram_f, t) - run.at(gram_r, t)) < 1e-3, "R^T R is " + String(run.at(gram_r, t))
                     + " at word " + String(t) + ", F^T F " + String(run.at(gram_f, t)))
     finally:
         run.close()
