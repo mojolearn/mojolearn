@@ -83,8 +83,8 @@ comptime _SQUAREFORM = 8971
 comptime _REDUCED = 8972
 
 # session operations the kit has no method for (autograd/ops_api.mojo OPS_*)
-comptime _EXP = 9
 comptime _LOG = 10
+comptime _CLIP = 56
 comptime _SIN = 61
 comptime _COS = 62
 comptime _CUMSUM = 75
@@ -727,10 +727,8 @@ def _positive(call: RuleCall, mut p: RuleProgram, y: Int, labels: Int) raises ->
 
 def _clipped(mut p: RuleProgram, v: Int) raises -> Int:
     """v within [2^-23, 1 - 2^-23] (x_metrics/ranking.mojo `_clip01`)."""
-    var low = p.number(v, RULE_EPS)
-    var high = p.number(v, Float32(1) - RULE_EPS)
-    var above = p.pick(p.compare(RULE_GT, v, high), high, v)
-    return p.pick(p.compare(RULE_LT, v, low), low, above)
+    var shape = p.shapes[v]
+    return p.node(_CLIP, [v], List[Int](), [RULE_EPS, Float32(1) - RULE_EPS], shape)
 
 
 def _probability(call: RuleCall, mut r: RuleBuild) raises -> Bool:
