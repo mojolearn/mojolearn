@@ -21,7 +21,8 @@ THE REQUEST (OMPF_ADDRESSES 4, OMPF_INTS 24, OMPF_FLOATS 2; every word borrowed 
   result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
   ints      0 1 the first array's rows and columns, 2 the second array's rank, 3 .. 10 its extents, 11 norms_squared's
             length, 12 n_nonzero_coefs, 13 its given flag, 14 tol's given flag, 15 return_path, 16 return_n_iter,
-            17 .. 23 reserved
+            17 18 the dtype words of orthogonal_mp's X and y (core/device_write.mojo DEVICE_ARRAY_BIT where lent on the
+            device: read there), 19 .. 23 reserved
   floats    0 tol, 1 reserved
 
 THE ANSWER (scikit-learn's): "coef", np.squeeze of (n_features,) / (n_features, n_targets), or with return_path of
@@ -34,6 +35,8 @@ the RESULT (the path's axes reordered there: output words, once). State: none ke
 from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.device_lent import LentSlots
+from core.device_write import on_device
 from core.member_dtypes import MEMBER_F32, MEMBER_I64
 from core.fn_words import fn_given, fn_word_int
 from checks.numerics import identical_mul64
@@ -66,6 +69,8 @@ comptime _NNZ_GIVEN = 13
 comptime _TOL_GIVEN = 14
 comptime _PATH = 15
 comptime _N_ITER = 16
+comptime _X_DTYPE = 17
+comptime _Y_DTYPE = 18
 
 
 def _words(addr: Int, count: Int) -> List[Float32]:
@@ -178,8 +183,11 @@ def _run[DEVICE: Bool](operation: Int, a: _IntP, q: _IntP, f: _F64P, mut fields:
         var steps = nnz if path else 0
         var fit: LxFitted
         comptime if DEVICE:
-            var col = LxDevice(a[0], a[1], 0, rows, cols, tn)
+            var lent = LentSlots()  # X or y lent on the device: a hand-off word (lane w923)
+            var col = LxDevice(lent.word(a[0], rows * cols, on_device(q[_X_DTYPE])),
+                               lent.word(a[1], rows * tn, on_device(q[_Y_DTYPE])), 0, rows, cols, tn)
             fit = omp_fit_on(col, rows, cols, tn, False, nnz, tol, steps)
+            lent.keep()
         else:
             var col = LxHost(a[0], a[1], 0, rows, tn)
             fit = omp_fit_on(col, rows, cols, tn, False, nnz, tol, steps)

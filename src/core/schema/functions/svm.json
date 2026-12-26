@@ -13,7 +13,7 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 5}, "sparse": {"rule": "densify"}, "doc": "Training vectors, (n_samples, n_features); a sparse matrix is made dense once."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 5}, "device_read": ["F32"], "sparse": {"rule": "densify"}, "doc": "Training vectors, (n_samples, n_features); a sparse matrix is made dense once."},
         {"name": "y", "role": "y", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n]", "pack": {"address": 1}, "shape_text": "ValueError: mojolearn l1_min_c: y must be 1-D, got shape {got_shape}", "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples: [{expected}, {got}]", "doc": "Target vector relative to X (numeric class labels), (n_samples,)."}
       ],
       "params": [

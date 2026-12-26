@@ -19,6 +19,7 @@ before it returns; the context stays.
 """
 from core.classical_fast_nvamd import CF_SGDOC_FAST_TAIL, CF_XL_LARS_FAST_GRAM, CF_RIDGE_GRAM, CF_ENETCV_GRID, CF_XLINEAR_GRAM_ROUTES, CF_C1_FAST_APPLE
 from core.fold_x_device import fold_x_fill
+from core.session_context import sequence_ctx
 from core.fold_x_device import fold_x_store_into  # lane w708c: a decision left in the slot its caller names
 from max.gpu import block_idx, block_dim, thread_idx, MAX_THREADS_PER_BLOCK_METADATA
 from std.utils import StaticTuple
@@ -162,7 +163,8 @@ comptime X_LINEAR_CONTEXT = SharedSlot[_LinearContext, _CTX_NAME, 4]
 
 
 def linear_ctx() raises -> DeviceContext:
-    """The shared context, created on first use."""
+    """The shared context, created on first use: a copy of the session's one context (core/session_context.mojo; lane w923),
+    so a hand-off slot over a session's tensor is read on the queue that wrote it."""
     var slot = X_LINEAR_CONTEXT.get_or_create_ptr()
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].ctx_lock.unsafe_ptr())
     # lane concurrency: lock-free after the first creation (was the slot's spin lock on every call)
@@ -171,7 +173,7 @@ def linear_ctx() raises -> DeviceContext:
     shared_slot_lock(word)
     try:
         if not slot[].ctx:
-            slot[].ctx = DeviceContext()
+            slot[].ctx = sequence_ctx()
         shared_slot_publish(word, len(slot[].ctx_lock))
         return slot[].ctx.value().copy()
     finally:
@@ -5844,7 +5846,7 @@ def _iso_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, ip: List[Int32], fp:
     if n_x > 0:
         fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
+        fold_x_fill(ctx, dy, Int(y), n_y)  # (lane w923) host words, or a hand-off slot: isotonic_regression's lent y
     comptime if XLIN_IDN_DEV_FINITE:
         xlin_finite_device(ctx, dx, n_x, y, n_y)
     ctx.enqueue_copy(dst_buf=dip, src_ptr=hip.unsafe_ptr())
@@ -6110,7 +6112,7 @@ def _lars_gram_device(
     var diw = ctx.enqueue_create_buffer[DType.int32](max(n_iw, 1))
     var dtw = ctx.enqueue_create_buffer[DType.float32](team_work(0, 3, 0))
     if n_x > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+        fold_x_fill(ctx, dx, Int(x), n_x)  # (lane w923) host words, or a hand-off slot: a Gram lent on the device
     if n_y > 0:
         ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
     comptime if XLIN_IDN_DEV_FINITE:

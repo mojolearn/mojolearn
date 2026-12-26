@@ -15,9 +15,10 @@ Weiszfeld change, the CV choice) and copies the fitted words out once. A kernel 
 offsets are Int32 words added inside the kernel (Metal). The context is the family's own process context."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.fold_x_device import fold_x_fill
 from core.neural_context import process_ctx
+from core.science_ctx_slots import LINEXT_CTX_SLOT
+from core.session_queue import on_session_queue
 from x_decomp.ops import FP, IP, ld, st
 from x_decomp.cells import omp_row_path
 from x_linear.team import team_at, team_work, LINEAR_TPB
@@ -30,10 +31,9 @@ from x_linear.linext_cells import (
 )
 from x_linear.linext_mt import MtLayout, mt_problem
 
-#: the family's ONE process-lifetime context (core/neural_context.mojo): a context per call exhausts Metal queues
-comptime LX_DEVCTX_SLOT = (
-    "MojolearnLinExtContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnLinExtContextFastV1"
-)
+#: the family's ONE process-lifetime context (core/neural_context.mojo): a context per call exhausts Metal queues. It is
+#: the session's (core/session_queue.mojo): a session's tensor is read where it lies (lane w923)
+comptime LX_DEVCTX_SLOT = LINEXT_CTX_SLOT
 comptime LX_TPB = 256
 #: words one thread of an order statistic's count reads
 comptime LX_DCOUNT_CHUNK = 1024
@@ -266,6 +266,7 @@ struct LxDevice(LxColumn):
     var has_w: Bool
 
     def __init__(out self, x: Int, y: Int, sw: Int, n: Int, d: Int, tn: Int) raises:
+        comptime assert on_session_queue(LX_DEVCTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
         var ctx = process_ctx[LX_DEVCTX_SLOT]()
         self.df = ctx.enqueue_create_buffer[DType.float32](1)
         self.di = ctx.enqueue_create_buffer[DType.int32](1)
@@ -314,8 +315,7 @@ struct LxDevice(LxColumn):
             fold_x_fill(self.ctx, self.dx, self.x, self.n * self.d)  # host rows, or a hand-off slot (lane w833)
         if self.y != 0 and self.n * self.tn > 0:
             self.dy = self.ctx.enqueue_create_buffer[DType.float32](self.n * self.tn)
-            self.ctx.enqueue_copy(dst_buf=self.dy, src_ptr=MutPointer[Float32, MutUntrackedOrigin](
-                unsafe_from_address=self.y))
+            fold_x_fill(self.ctx, self.dy, self.y, self.n * self.tn)  # host words, or a hand-off slot (lane w923)
         if self.sw != 0 and self.n > 0:
             self.dw = self.ctx.enqueue_create_buffer[DType.float32](self.n)
             self.ctx.enqueue_copy(dst_buf=self.dw, src_ptr=MutPointer[Float32, MutUntrackedOrigin](

@@ -41,6 +41,7 @@ from core.class_weight_plan import class_weight_absent_values, class_weight_abse
 from core.csr_structure_check import csr_structure_code_of, csr_structure_words, CSR_STRUCTURE_OK
 from core.device_lent import lent_home, on_device_array
 from core.device_write import on_device
+from core.lent_sparse import HomeSparse, sparse_values_lent
 from core.env_switches import xprep_r3
 from core.fn_array_list import fn_array_list
 from core.fn_entry_kit import (
@@ -256,7 +257,7 @@ def _matrix(mut p: _Program, a: FnIntPtr, q: FnIntPtr, who: String, which: Int =
         return x^
     x.csr = True
     # (lane w891) the values may be lent on the device: the structure is checked here, the values are never read here
-    var lent = _values_lent(a[which])
+    var lent = sparse_values_lent(a[which])
     if lent and Int(fn_lent[DType.int64](a[which], 1)[0]) != SPARSE_CSR:
         _grouped(p, x, a[which], q[at + _Q_DTYPE], who)
         lent = False
@@ -274,35 +275,10 @@ def _matrix(mut p: _Program, a: FnIntPtr, q: FnIntPtr, who: String, which: Int =
     return x^
 
 
-struct _HomeSparse(Movable):
-    """A sparse descriptor whose float32 values are lent on the device, with its values brought to the host: for an
-    admission that reads them there."""
-    var words: List[Int64]
-    var values: List[Float32]
-
-    def __init__(out self, address: Int) raises:
-        var given = fn_lent[DType.int64](address, 12)
-        var count = 15 if (Int(given[10]) & SPARSE_COUNTED) != 0 else 12  # (the parts' three counts follow a counted form)
-        self.words = List[Int64](capacity=count)
-        for k in range(count):  # small-loop(the descriptor's words)
-            self.words.append(fn_lent[DType.int64](address, count)[k])
-        self.values = lent_home(Int(given[4]), Int(given[3]))
-        self.words[4] = Int64(Int(self.values.unsafe_ptr()))
-        self.words[5] = Int64(FN_F32)
-
-    def address(self) -> Int:
-        return Int(self.words.unsafe_ptr())
-
-
-def _values_lent(address: Int) -> Bool:
-    """Whether the sparse descriptor at `address` lends its values on the device."""
-    return address != 0 and on_device(Int(fn_lent[DType.int64](address, 6)[5]))
-
-
 def _grouped(mut p: _Program, mut x: _Matrix, address: Int, dtype: Int, who: String) raises:
     """A CSC or COO matrix whose float32 values are lent on the device: they come to the host, where the core's one
     admission groups the matrix by row and sums its repeated entries. `run_into` says so."""
-    var home = _HomeSparse(address)
+    var home = HomeSparse(address)
     x.held = member_csr_admit(MemberMatrix(home.address(), x.n, x.d, dtype), who)
     _ = len(home.words)  # read through their addresses above
     _ = len(home.values)
@@ -312,13 +288,13 @@ def _grouped(mut p: _Program, mut x: _Matrix, address: Int, dtype: Int, who: Str
 def _sparse_by_sparse(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """Two sparse operands: their product by sparse.linalg's one body, whose admission reads the values on the host (it
     orders each row and sums repeated entries): values lent on the device are brought there first."""
-    if not _values_lent(a[0]) and not _values_lent(a[1]):
+    if not sparse_values_lent(a[0]) and not sparse_values_lent(a[1]):
         return seam_sparse_product(a[0], q[_Q_DTYPE], a[1], q[_Q_DTYPE2], q[_Q_N], q[_Q_D], q[_Q_D2])
     var at: List[Int] = [a[0], a[1]]
-    var homes = List[_HomeSparse]()
+    var homes = List[HomeSparse]()
     for k in range(2):  # small-loop(the two operands)
-        if _values_lent(a[k]):
-            homes.append(_HomeSparse(a[k]))
+        if sparse_values_lent(a[k]):
+            homes.append(HomeSparse(a[k]))
             at[k] = homes[len(homes) - 1].address()
     var made = seam_sparse_product(at[0], q[_Q_DTYPE], at[1], q[_Q_DTYPE2], q[_Q_N], q[_Q_D], q[_Q_D2])
     _ = len(homes)  # read through their addresses above

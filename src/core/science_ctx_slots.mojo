@@ -46,9 +46,15 @@ comptime RESAMPLE_CTX_SLOT: StaticString = ("MojolearnResampleContextIdenticalV3
 comptime CHEM_CTX_SLOT: StaticString = ("MojolearnChemContextIdenticalV1"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnChemContextFastV1")
 
+#: the pursuits and the robust linear models (x_linear/linext_device.mojo; lane w923; the x_linear family's other runs hold
+#: a copy of the session's context themselves, x_linear/device.mojo `linear_ctx`)
+comptime LINEXT_CTX_SLOT: StaticString = ("MojolearnLinExtContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnLinExtContextFastV1")
+
 
 def on_science_queue(name: StaticString) -> Bool:
     """Whether the process context `name` is one of this file's (module note). Evaluated at compile time."""
     return (name == MCRISK_CTX_SLOT or name == PORTFOLIO_CTX_SLOT or name == NEURALOPS_CTX_SLOT
             or name == GEOSTAT_CTX_SLOT or name == ECG_CTX_SLOT or name == TSA_CTX_SLOT or name == BAYES_CTX_SLOT
-            or name == CAUSAL_CTX_SLOT or name == RESAMPLE_CTX_SLOT or name == CHEM_CTX_SLOT)
+            or name == CAUSAL_CTX_SLOT or name == RESAMPLE_CTX_SLOT or name == CHEM_CTX_SLOT
+            or name == LINEXT_CTX_SLOT)

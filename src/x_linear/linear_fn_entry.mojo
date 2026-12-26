@@ -34,7 +34,8 @@ THE REQUEST (LMF_ADDRESSES 8, LMF_INTS 40, LMF_FLOATS 8; every word borrowed unt
             paths' Xy (float32 d; 0 none), 7 the paths' given Gram matrix (LMF_GRAM)
   result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
   ints      0 n, 1 d, 2 the alphas array's element count, 3 y's second extent (ridge_regression), 4 y's rank, 5 X's
-            dtype word where X may be sparse (operations 0, 3, 4, 7: `_x_words`; 0 elsewhere), 6 7 reserved, 8 .. the operation's parameters (each `_op_*` names its words), every enum the code of the
+            dtype word where X may be sparse (operations 0, 3, 4, 7: `_x_words`) or address 0 may be lent on the device
+            (1, 3 .. 7; core/device_write.mojo DEVICE_ARRAY_BIT, lane w923), 6 address 1's (2, 6), 7 reserved, 8 .. the operation's parameters (each `_op_*` names its words), every enum the code of the
             function row's spellings, every int-or-None with its given flag
   floats    0 .. the operation's float parameters
 
@@ -49,6 +50,9 @@ from std.builtin.sort import sort
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.member_abi import MemberMatrix
+from core.device_lent import LentSlots, lent_home
+from core.device_write import on_device
+from core.lent_sparse import HomeSparse, sparse_values_lent
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U8
 from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_densify, sparse_desc_read
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
@@ -117,6 +121,7 @@ comptime _ALPHAS = 2
 comptime _T = 3
 comptime _RANK = 4
 comptime _X_DTYPE = 5
+comptime _SECOND_DTYPE = 6
 comptime _I = 8
 #: the RESULT notice category of a FutureWarning's text (core/member_notice_text.mojo: UserWarning 1 is the nearest the
 #: notice table has; the text names the deprecation)
@@ -203,12 +208,20 @@ def _companion(a: _IntP) raises -> NativeDescriptorCall:
     return _CallPtr(unsafe_from_address=a[LMF_XL])[0]
 
 
-def _x_words(a: _IntP, q: _IntP, name: String, mut held: List[Float32]) raises -> Int:
+def _x_words(a: _IntP, q: _IntP, name: String, mut held: List[Float32], mut lent: LentSlots) raises -> Int:
     """The address of X's n x d float32 words: the caller's own, or a sparse X (its dtype word carries the sparse layout
     bit, address 0 its descriptor) made dense once in `held` by the core's one densify, as the linear models' X is
-    (core/sparse_admit.mojo). The caller keeps `held` until its fit has returned. One bit test for a dense X."""
+    (core/sparse_admit.mojo), or a dense X lent on the device as a hand-off word (lane w923: every x_linear run reads its X
+    from one). The caller keeps `held` and `lent` until its fit has returned. Two bit tests for a dense X."""
     if (q[_X_DTYPE] & SPARSE_LAYOUT_BIT) == 0:
-        return a[0]
+        return lent.word(a[0], q[_N] * q[_D], on_device(q[_X_DTYPE]))
+    if sparse_values_lent(a[0]):
+        # the densify reads the values on the host: they are brought there
+        var home = HomeSparse(a[0])
+        var made = sparse_densify(sparse_desc_read(home.address(), q[_N], q[_D], name), name, held).data
+        _ = len(home.words)  # read through their addresses above
+        _ = len(home.values)
+        return made
     return sparse_densify(sparse_desc_read(a[0], q[_N], q[_D], name), name, held).data
 
 
@@ -264,7 +277,8 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     var t = max(q[_T], 1) if q[_RANK] == 2 else 1
     var weights = MemberMatrix(a[2], n, 1, MEMBER_F32) if a[2] != 0 else MemberMatrix()
     var dense = List[Float32]()
-    form.fit(MemberMatrix(_x_words(a, q, String("ridge_regression"), dense), n, q[_D], MEMBER_F32),
+    var lent = LentSlots()  # (empty: a class's fit admits its X on the host, so this X is never lent)
+    form.fit(MemberMatrix(_x_words(a, q, String("ridge_regression"), dense, lent), n, q[_D], MEMBER_F32),
              MemberMatrix(a[1], n, t, MEMBER_F32), weights, 0, MemberMatrix(), List[String](), List[SchemaValue]())
     _ = len(dense)  # read by the fit through X's address
     form.attribute(String("coef_"), String("coef"), fields)
@@ -335,7 +349,9 @@ def _op_lars(gram: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     var x_words = d * d if gram else n * d
     var y_words = d if gram else n
     # lars_path_gram: X is the Gram (address 1), y is X'y (address 0)
-    var x_at = a[1] if gram else a[0]
+    var lent = LentSlots()  # X, or the Gram, lent on the device: a hand-off word
+    var x_at = lent.word(a[1], x_words, on_device(q[_SECOND_DTYPE])) if gram else lent.word(a[0], x_words,
+                                                                                          on_device(q[_X_DTYPE]))
     var y_at = a[0] if gram else a[1]
     # lane w850: lars_path's own Gram and Xy, after the targets (x_linear/lars.mojo `lars_given_targets`)
     var given = List[Float32]() if gram else _given_gram(a, q, d, String("Gram"))
@@ -348,6 +364,7 @@ def _op_lars(gram: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     var request = XlFitRequest(_companion(a), ALGO_LARS, x_at, x_words, n_scale, d, y_at, y_words,
                                ip^, fp^, n_out, 2 * d * d + 8 * d, 2 * d, Int(res.unsafe_ptr()), False, 0, 0, 0)
     _ = xl_fit_run(request)
+    lent.keep()
     _ = len(targets)
     var k = max(Int(res[d + 3]), 0)
     var active = List[Int](capacity=k)
@@ -472,11 +489,13 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
         ip[ECV_IP_GRAM] = 2 * n
         n_out += 2  # the element of X's own Gram matrix the check compares (x_linear/cd.mojo `ecv_gram_record`)
     var res = List[Float32](length=n_out, fill=Float32(0))
+    var lent = LentSlots()
     var dense = List[Float32]()
-    var x_at = _x_words(a, q, String("lasso_path") if lasso else String("enet_path"), dense)
+    var x_at = _x_words(a, q, String("lasso_path") if lasso else String("enet_path"), dense, lent)
     var request = XlFitRequest(_companion(a), ALGO_ENETCV, x_at, n * d, n, d, Int(parts.unsafe_ptr()), y_words, ip^, fp^,
                                n_out, d * d + 4 * d + 3 + count * (d + 2), 1, Int(res.unsafe_ptr()), False, 0, 0, 0)
     _ = xl_fit_run(request)
+    lent.keep()
     _ = len(parts)
     _ = len(dense)  # read by the fit through x_at
     if len(gram) > 0 and (lasso or q[_I + 12] != 0):  # ints 20: enet_path's check_input
@@ -523,19 +542,33 @@ def _op_isotonic_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resul
         raise Error("ValueError: Found array with 0 sample(s) (shape=(0,)) while a minimum of 1 is required.")
     var weighted = a[2] != 0
     # y | the weights (the isotonic fit's targets): one copy each, once per call
-    var joined = List[Float32](length=(2 if weighted else 1) * n, fill=Float32(0))
-    unsafe_memcpy(dest=joined.unsafe_ptr(), src=_F32P(unsafe_from_address=a[0]), count=n)
-    if weighted:
+    var lent = LentSlots()
+    var there = on_device(q[_X_DTYPE])
+    var joined = List[Float32]()
+    var targets: Int
+    if there and not weighted:
+        targets = lent.word(a[0], n, True)  # y lent on the device is the targets themselves (lane w923)
+    elif there:
+        joined = lent_home(a[0], n)  # (the weights are joined after it on the host)
+        joined.resize(2 * n, Float32(0))
         unsafe_memcpy(dest=joined.unsafe_ptr() + n, src=_F32P(unsafe_from_address=a[2]), count=n)
+        targets = Int(joined.unsafe_ptr())
+    else:
+        joined = List[Float32](length=(2 if weighted else 1) * n, fill=Float32(0))
+        unsafe_memcpy(dest=joined.unsafe_ptr(), src=_F32P(unsafe_from_address=a[0]), count=n)
+        if weighted:
+            unsafe_memcpy(dest=joined.unsafe_ptr() + n, src=_F32P(unsafe_from_address=a[2]), count=n)
+        targets = Int(joined.unsafe_ptr())
     var ip: List[Int] = [1 if q[_I] != 0 else 0, 1 if fn_given(q, _I + 1) else 0, 1 if fn_given(q, _I + 2) else 0,
                          1 if weighted else 0, 1]
     var fp: List[Float64] = [f[0], f[1]]
     var n_out = 3 + 2 * n
     var fitted = List[Float32](length=n_out, fill=Float32(0))
     # x is the targets' own words (read by the finite check only: the ordered fit takes no x), one column
-    var request = XlFitRequest(_companion(a), ALGO_ISOTONIC, Int(joined.unsafe_ptr()), n, n, 1, Int(joined.unsafe_ptr()),
-                               len(joined), ip^, fp^, n_out, 6 * n, 3 * n, Int(fitted.unsafe_ptr()), False, 0, 0, 0)
+    var request = XlFitRequest(_companion(a), ALGO_ISOTONIC, targets, n, n, 1, targets, 2 * n if weighted else n, ip^, fp^,
+                               n_out, 6 * n, 3 * n, Int(fitted.unsafe_ptr()), False, 0, 0, 0)
     _ = xl_fit_run(request)
+    lent.keep()
     _ = len(joined)
     fields.append(_f32_field(String("y_"), _F32P(unsafe_from_address=Int(fitted.unsafe_ptr())), 1, n, 0))
     _ = len(fitted)
@@ -637,10 +670,14 @@ def _op_check_increasing(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     if n > 0:
         var words = List[Int64](length=6, fill=Int64(0))
         # the admission's own counts (x_linear/linear_entry_table_ext.mojo XL_SPEARMAN_*; lane w611a)
-        var columns: Array[Int, XL_SPEARMAN_ADDRESSES_SUMS] = [a[0], a[1], Int(words.unsafe_ptr())]
+        var lent = LentSlots()  # a column lent on the device: a hand-off word
+        var columns: Array[Int, XL_SPEARMAN_ADDRESSES_SUMS] = [lent.word(a[0], n, on_device(q[_X_DTYPE])),
+                                                               lent.word(a[1], n, on_device(q[_SECOND_DTYPE])),
+                                                               Int(words.unsafe_ptr())]
         var count: Array[Int, XL_SPEARMAN_INTS] = [n]
         var no_floats: Array[Float64, 0] = []
         var sign = native_descriptor_call_fixed(_companion(a), XL_OP_SPEARMAN, columns, count, no_floats)
+        lent.keep()
         var constant = _two_word_zero(words, 2) or _two_word_zero(words, 4)
         if constant:
             warn = n > 3
@@ -743,8 +780,10 @@ def _op_l1_min_c(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) ra
     if d > 0 and n > 0:
         var xty = List[Float32](length=cols * d, fill=Float32(0))
         var dense = List[Float32]()
-        var x_at = _x_words(a, q, String("l1_min_c"), dense)
+        var lent = LentSlots()
+        var x_at = _x_words(a, q, String("l1_min_c"), dense, lent)
         xl_coded_xty_run(_companion(a), x_at, codes_at, n, d, cols, shift, Int(xty.unsafe_ptr()))
+        lent.keep()
         _ = len(dense)  # read by the run through x_at
         for u in range(cols * d):  # small-loop(the cols x d coded correlations: model structure)
             den = max(den, abs(Float64(xty[u])))
