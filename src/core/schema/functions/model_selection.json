@@ -127,7 +127,7 @@
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "k": {"int": 7}},
       "texts": [{"param": "scoring", "address": 4, "length": {"int": 8}}],
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "shape_text": "ValueError: X must be a nonempty dense 2-D buffer array", "doc": "The samples the estimator's response method is called on."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 10}, "pack": {"address": 0}, "shape_text": "ValueError: X must be a nonempty dense 2-D buffer array", "doc": "The samples the estimator's response method is called on."},
         {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "rank_pack": {"int": 9}, "shape": "[n] or [n,k]", "pack": {"address": 1}, "shape_text": "ValueError: y must be a 1-D (or a 2-D multi-output) buffer array matching X rows", "doc": "The true targets (labels or values) the metric compares the response with."},
         {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Sample weights passed to the metric, or None."}
       ],

@@ -41,7 +41,10 @@ from core.member_state_entry import member_state_find, MemberStatePtr
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import SchemaValue
-from core.member_host_door import member_host_call_result
+from core.member_host_door import member_host_call_result, member_host_mask
+from core.device_lent import lent_home  # lane w911: an X lent on the device
+from core.member_abi import MEMBER_DEVICE_X_QUERY
+from core.member_device_io import MemberLent, member_device_x, member_handoff_route
 from core.result_store import ResultArray
 from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -188,16 +191,36 @@ struct MselScorerPrepared(Movable):
         self.method_name = method_name^
 
 
+def msel_scorer_answer_lent(prepared: MselScorerPrepared, x: Int, n: Int, d: Int, mut kept: List[ResultArray]) raises:
+    """`msel_scorer_answer` of an X lent on the device (lane w911: `x` a device address). An estimator whose method reads
+    the hand-off store reads the rows there, copied device to device into a slot (core/member_device_io.mojo MemberLent);
+    a method that takes host words, or an estimator on the CPU, gets them brought home once."""
+    var route = prepared.entry[].plan.route
+    if member_handoff_route(route):
+        var mask = member_host_mask(prepared.entry[].plan, prepared.entry[].state)
+        if member_device_x(mask, prepared.op) and (prepared.query < 0 or (mask & MEMBER_DEVICE_X_QUERY) != 0):
+            var rows = MemberLent(route, x, n, d)
+            msel_scorer_answer(prepared, rows.slot.view(), kept)
+            _ = rows^  # (the slot, read by the call above)
+            return
+    var home = lent_home(x, n * d)
+    msel_scorer_answer(prepared, Int(home.unsafe_ptr()), n, d, kept)
+    _ = len(home)
+
+
 def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: Int, d: Int, y: Int, y_cols: Int,
-                         weights: Int) raises -> Float64:
+                         weights: Int, x_there: Bool = False) raises -> Float64:
     """`scorer(estimator, X, y, sample_weight)` (module note): the signed score. `scorer` a make_scorer handle (0: the
     scorer `name`), `estimator` a fitted estimator's handle, X `n` x `d` float32 words at `x`, y `n` x `y_cols`
     float32 words at `y` (y_cols 1: a 1-D y), `weights` n float32 sample weights (0: none). Every address is the
-    caller's, borrowed until return. Once per call: the scorer resolved (`msel_scorer_prepare`), the estimator's one
-    call (`msel_scorer_answer`), the metric (`msel_scorer_value_of`)."""
+    caller's, borrowed until return; `x_there`: X lies in device memory (`msel_scorer_answer_lent`). Once per
+    call: the scorer resolved (`msel_scorer_prepare`), the estimator's one call (`msel_scorer_answer`), the metric (`msel_scorer_value_of`)."""
     var prepared = msel_scorer_prepare(scorer, name, estimator, n, y_cols, weights)
     var kept = List[ResultArray]()
-    msel_scorer_answer(prepared, x, n, d, kept)
+    if x_there:
+        msel_scorer_answer_lent(prepared, x, n, d, kept)
+    else:
+        msel_scorer_answer(prepared, x, n, d, kept)
     ref answer = kept[0]
     if answer.rows != n:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(n) + ", "

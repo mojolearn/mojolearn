@@ -69,7 +69,8 @@ ints (MSEL_FN_INTS: Int64 words), floats (MSEL_FN_FLOATS: binary64 words), per o
   6 scorer_call        a: 0 X (float32, cast by the call), 1 y (float32), 2 sample_weight (float32; 0: none), 3 score
                        (one float64 out), 4 the scoring name's UTF-8 bytes (0: not a name)
                        q: 0 n, 1 X's columns, 5 the scoring handle (0: not a handle), 6 the estimator handle, 7 y's
-                       columns (0 or 1: a 1-D y), 8 the name's byte count, 9 y's rank
+                       columns (0 or 1: a 1-D y), 8 the name's byte count, 9 y's rank, 10 X's dtype word (lane w911:
+                       its device bit says X lies in device memory)
   7 check_scoring      a: 0 the scoring name's UTF-8 bytes (0: not a name; several names joined by chr(31)); q: 0 the
                        scoring handle (0: not a handle), 1 the name's byte count, 2 the estimator handle (0: None),
                        3 allow_none, 4 raise_exc
@@ -82,6 +83,7 @@ get_scorer mint their states in the C state table, as a construction by name doe
 """
 from std.memory import unsafe_memcpy
 from std.math import floor, isfinite
+from core.device_write import on_device
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import (
@@ -841,7 +843,7 @@ def _scorer_call_op(a: _IntP, q: _IntP) raises:
     var name = _lent_text(a[4], q[8]) if q[5] == 0 else String("")
     var y_cols = q[7] if q[9] >= 2 else 1
     _F64P(unsafe_from_address=a[3])[0] = msel_scorer_call_run(q[5], name, q[6], a[0], q[0], q[1], a[1], max(y_cols, 1),
-                                                              a[2])
+                                                              a[2], on_device(q[10]))
 
 
 # ---------------------------------------------------------------- the entry
