@@ -998,7 +998,8 @@ def _prepare[ao: MutOrigin, qo: MutOrigin, fo: MutOrigin, //, DEVICE: Bool](
     # scikit-learn's own cosine_distances (and pairwise_distances' 'cosine', which is it) give a zero row distance 1;
     # SciPy's metrics answer NaN for their undefined cases
     pl.undef_nan = not (metric == PD_COSINE and not scipy_fn)
-    pl.root = op == DISTANCE_FN_NAN_EUCLIDEAN and q[_I_SQUARED] == 0
+    # `squared` is nan_euclidean_distances' own; metric='nan_euclidean' of the other functions is its default, the root
+    pl.root = metric == PD_NAN_EUCLIDEAN and (op != DISTANCE_FN_NAN_EUCLIDEAN or q[_I_SQUARED] == 0)
     var w = a[_A_W]
     if w != 0 and not pd_metric_takes_weights(metric):
         raise Error("TypeError: " + who + ": metric '" + _metric_name(metric) + "' takes no weights w")
