@@ -710,11 +710,11 @@ def _expm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
         if n > 0:
             var ran = 0
             made = sp_expm[DEVICE](sp_admit(x, who), ran)
-            home.keep()
             _served[DEVICE](ran)
             if n > 1:  # (a matrix of one number is factored by nothing)
                 _ordered_here(fields, who)
         sp_fields(fields, "expm", made, single)
+        home.keep()  # (its words were read by the admission above)
         return
     if n > 0 and n > 2147483647 // n:
         raise Error("ValueError: mojolearn.sparse.linalg.expm: a dense array has at most 2^31 - 1 elements; give a larger "

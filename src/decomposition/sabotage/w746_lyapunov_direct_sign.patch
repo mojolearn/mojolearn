@@ -1,8 +1,8 @@
 diff --git a/decomposition/mateq_run.mojo b/decomposition/mateq_run.mojo
 --- a/decomposition/mateq_run.mojo
 +++ b/decomposition/mateq_run.mojo
-@@ -119,3 +119,3 @@
+@@ -216,3 +216,3 @@
          var eye = kit.eye(cells, cells)
 -        var lhs = kit.ew(OP_SUB, eye, k)
 +        var lhs = kit.ew(OP_ADD, eye, k)  # SABOTAGE w746-lyapunov-direct-sign: I + kron(A, A), both columns
-         var rhs = kit.borrow(q, cells, 1)
+         var rhs = mx_on(kit, q, cells, 1, there & 2 != 0)

@@ -1,12 +1,12 @@
 diff --git a/decomposition/matfun_run.mojo b/decomposition/matfun_run.mojo
 --- a/decomposition/matfun_run.mojo
 +++ b/decomposition/matfun_run.mojo
-@@ -647,3 +647,3 @@
-             var x = kit.borrow(from_a, count * n, n)
--            var e = kit.borrow(from_e, count * n, n)
-+            var e = kit.ew(OP_SCALE, kit.borrow(from_e, count * n, n), scalar=0.5)  # SABOTAGE w746-frechet-halved: half the direction, both columns
+@@ -734,3 +734,3 @@
+             var x = _one_run(kit, srcs, src_there, first, count, n, held_a)
+-            var e = _one_run(kit, dirs, dir_there, first, count, n, held_e)
++            var e = kit.ew(OP_SCALE, _one_run(kit, dirs, dir_there, first, count, n, held_e), scalar=0.5)  # SABOTAGE w746-frechet-halved: half the direction, both columns
              var zero = kit.zeros(count * n, n)
-@@ -704,3 +704,3 @@
+@@ -796,3 +796,3 @@
              # one row a direction: E's words are 1 where column t of the identity is taken, else 0 (the column after it)
 -            var one = kit.eye(count, count)
 +            var one = kit.ew(OP_SCALE, kit.eye(count, count), scalar=0.5)  # SABOTAGE w746-frechet-halved: half the direction, both columns

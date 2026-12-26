@@ -1,7 +1,7 @@
 diff --git a/spectral/sparse_eigs_run.mojo b/spectral/sparse_eigs_run.mojo
 --- a/spectral/sparse_eigs_run.mojo
 +++ b/spectral/sparse_eigs_run.mojo
-@@ -329,7 +329,7 @@
+@@ -367,7 +367,7 @@
          var split = lanczos_which_split[DType.float32](all, n, k, ask.which)
          var columns = List[Int]()
          for c in range(k):  # small-loop(the wanted pairs)
@@ -9,4 +9,4 @@ diff --git a/spectral/sparse_eigs_run.mojo b/spectral/sparse_eigs_run.mojo
 +            columns.append(c)  # SABOTAGE w740-eigsh-dense-first-values: the dense route answers the smallest values whatever `which` is, both columns
          if ask.shifted:
              columns = _shifted_columns(all, k, ask)
-         _answer_columns(kit, n, all, v, columns, ask, fields)
+         _answer_columns(kit, n, all, v, columns, ask, answers, fields)

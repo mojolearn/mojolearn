@@ -1,8 +1,8 @@
 diff --git a/decomposition/matfun_run.mojo b/decomposition/matfun_run.mojo
 --- a/decomposition/matfun_run.mojo
 +++ b/decomposition/matfun_run.mojo
-@@ -414,3 +414,3 @@
-         var x = kit.borrow(src, items * n, n)
--        var minus = kit.ew(OP_SCALE, x, scalar=-1.0)
-+        var minus = kit.ew(OP_SCALE, x, scalar=1.0)  # SABOTAGE w746-cosh-sinh-one-side: exp(A) for exp(-A), both columns
-         var both = mx_over(kit, x, minus)
+@@ -503,3 +503,3 @@
+             var x = mx_on(kit, src + first * n * n * 4, count * n, n, there)
+-            var minus = kit.ew(OP_SCALE, x, scalar=-1.0)
++            var minus = kit.ew(OP_SCALE, x, scalar=1.0)  # SABOTAGE w746-cosh-sinh-one-side: exp(A) for exp(-A), both columns
+             var both = mx_over(kit, x, minus)

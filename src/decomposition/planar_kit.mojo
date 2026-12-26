@@ -597,13 +597,16 @@ def mx_keep(mut kit: LinKit, x: KitPair, whole: Bool = False) raises -> Planar:
             if x.im >= 0:
                 kit.land(x.im, p.at(1))
             return p^
-    var p = mx_take(kit, x)
-    return mx_filled(p^) if whole else p^
+    if whole:
+        return mx_filled(mx_take(kit, x))
+    return mx_take(kit, x)
 
 
 def mx_end(a: MxIntPtr, mut kit: LinKit, x: KitPair) raises -> Planar:
     """x, a matrix the call answers: on the device when the call was lent an array, else on the host."""
-    return mx_keep(kit, x) if a[LINALG_FN_CALL] != 0 else mx_take(kit, x)
+    if a[LINALG_FN_CALL] != 0:
+        return mx_keep(kit, x)
+    return mx_take(kit, x)
 
 
 def mx_address(mut kit: LinKit, m: Int, mut rooms: LentAnswers) raises -> Int:
@@ -630,7 +633,9 @@ struct MxOut(Movable):
 
     def __init__(out self, rows: Int, cols: Int, at: Int = 0):
         self.at = at
-        self.part = Planar(0, 0, False) if at != 0 else Planar(rows, cols, False)
+        self.part = Planar(0, 0, False)
+        if at == 0:
+            self.part = Planar(rows, cols, False)
 
     def take(mut self, mut kit: LinKit, m: Int) raises:
         """The kit matrix m is the answer: one copy."""

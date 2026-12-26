@@ -1,8 +1,8 @@
 diff --git a/decomposition/toeplitz_fourier.mojo b/decomposition/toeplitz_fourier.mojo
 --- a/decomposition/toeplitz_fourier.mojo
 +++ b/decomposition/toeplitz_fourier.mojo
-@@ -266,3 +266,3 @@
+@@ -364,3 +364,3 @@
          var spectrum = mx_joined(a, made)
--        x = ft_pairs[DEVICE](Int(spectrum.unsafe_ptr()), len(c_of), n, 1, n, True)
-+        x = ft_pairs[DEVICE](Int(spectrum.unsafe_ptr()), len(c_of), n, 1, n, False)  # SABOTAGE w797-circulant-forward: the forward transform for the inverse one, both columns
+-        var solved = ft_pairs[DEVICE](Int(spectrum.unsafe_ptr()), len(c_of), n, 1, n, True)
++        var solved = ft_pairs[DEVICE](Int(spectrum.unsafe_ptr()), len(c_of), n, 1, n, False)  # SABOTAGE w797-circulant-forward: the forward transform for the inverse one, both columns
          _ = len(spectrum)  # read through its address above
