@@ -111,8 +111,6 @@ from core.member_schema_text import schema_parse_float
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from model_selection.meta_admit_search_make import meta_admit_search
-from core.member_state_table import member_state_find, member_state_release
-from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE
 from core.meta_iterimp_words import (
     II_OWNER_CAPABILITIES, II_OWNER_KIND, II_OWNER_STORE, II_OWNER_FAMILY, II_OWNER_NESTED_KIND,
     II_OWNER_INDEX, II_OWNER_MASK, II_OWNER_MARK, II_OWNER_MISSING, II_OWNER_POSTERIOR, II_OWNER_MAX_ITER,
@@ -588,23 +586,6 @@ def selector_carrier_keys(keys: List[String], values: List[SchemaValue], cv_mode
         carrier_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, default_scoring.copy()))
     carrier_keys.append(String("refit"))
     carrier_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-
-
-def meta_free_named(handle: Int):
-    """Free a C state an admission made by name (its member FREE, then its state-table entry, as the C free does); a
-    refusal is dropped (the admission's own is reported). One body for the selectors' carriers."""
-    if handle == 0:
-        return
-    try:
-        var found = member_state_find(handle)
-        var free = MemberCall(found[].plan.route, found[].state)
-        _ = member_call(found[].plan.member, MEMBER_OP_FREE, free)
-        # lane w696: a META carrier's own plan store entry goes after its FREE, as the C free releases it
-        # (core/member_state_ops.mojo `member_state_free`); it leaked here. Nothing for a plan that names none
-        meta_admit_release(found[].plan)
-        member_state_release(handle)
-    except:
-        pass
 
 
 def _construction_carrier(keys: List[String], values: List[SchemaValue], clone: MetaNested) raises -> MetaNested:

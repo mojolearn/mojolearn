@@ -25,6 +25,12 @@ mojolearn_model_save / _load, core/column_forward.mojo) is the box run's (RUN OW
 9. (lane w776) AN EXPLAINER OF A LOADED MODEL frees what its copy of the model owns: the plan store holds as many
    entries after the explainer's free as before its construction (the nested meta-estimator's entry stayed). Fault arm
    faults-w776-explainer-copy-kept (tools/identity_lanes/native_faults.checks).
+10. (lane w904a) THE COPIES A NAMES CALL MAKES go with it: get_feature_names_out of a FeatureUnion over a Pipeline leaves
+   as many plan store entries and states as before. Fault arm faults-w904a-names-copies-kept.
+11. (lane w904a) A MADE STATE THE FULL TABLE REFUSES goes whole, its plan store entry with it
+   (core/member_state_drop.mojo `member_state_mint_or_free`). Fault arm faults-w904a-refused-mint-kept.
+12. (lane w904a) A VOTER THAT REFUSES ITS CALL is heard in its own words (xtrees/trees_meta_vote_run.mojo
+   `vote_member_raise`). Fault arm faults-w904a-voter-refusal-unasked.
 
 FAIL-PROOF EDITS (each must make a case fail): leave META_ARCHIVE_VERSION at 5 (case 1); drop the version compare
 in `meta_archive_load` (case 1: the version 5 file is not refused); drop the kind word in
@@ -56,6 +62,12 @@ from core.archive_member_common import ARCHIVE_DEVICE_DEFAULT
 from core.column_forward import COLUMN_FORWARD_ABI_VERSION
 from ensemble.ensemble_member import meta_plan_mint, meta_plan_release, meta_plan_adopt_foreign, _PLANS
 from model_selection.meta_admit_search import _foreign_base
+# lane w904a: cases 10 to 12
+from checks.native_tests.parity_b_common import Kw, pb_new, pb_new0, pb_fit, pb_call_refusal
+from core.member_host_params import member_host_named_state
+from core.member_state_drop import member_state_mint_or_free
+from core.member_state_entry import _TABLE, _CHUNKS, _CHUNK as _TABLE_CHUNK
+from ensemble.meta_names_run import meta_names_list
 
 #: A library word no Mojolearn library has (the formula's words are below 16): never reachable, never forwarded to.
 comptime _NO_LIBRARY = 999
@@ -328,6 +340,93 @@ def test_explainer_frees_what_its_model_copy_owns() raises:
         for k in range(len(made) - 1, -1, -1):  # small-loop(the states made above)
             _free(made[k])
     require(_plan_entries() == before, "every plan store entry of the case is released")
+
+
+def _state_entries() raises -> Int:
+    """The live entries of the C state table."""
+    var table = _TABLE.get_or_create_ptr()
+    return table[].count - len(table[].free)
+
+
+def test_names_of_a_union_of_pipelines_free_their_copies() raises:
+    # case 10: FeatureUnion([("p", Pipeline([("s", StandardScaler())]))]) on two columns names them p__x0 and p__x1. The
+    # call copies the fitted Pipeline, a meta-estimator with a plan store entry of its own, and that one's scaler
+    var made = List[Int]()  # freed in reverse order
+    try:
+        var scaler = pb_new0(String("StandardScaler"))
+        made.append(scaler)
+        var steps = Kw()
+        steps.put_estimators(String("steps"), [String("s")], [scaler])
+        var pipe = pb_new(String("Pipeline"), steps)
+        made.append(pipe)
+        var listed = Kw()
+        listed.put_estimators(String("transformer_list"), [String("p")], [pipe])
+        var union = pb_new(String("FeatureUnion"), listed)
+        made.append(union)
+        pb_fit(union, [0.0, 1.0, 2.0, 5.0, 4.0, 3.0], 3, 2, List[Float32]())
+        var plans = _plan_entries()
+        var states = _state_entries()
+        var entry = member_state_find(union)
+        var names = meta_names_list(entry[].plan, entry[].record, entry[].state, List[String](), False)
+        require(len(names) == 2 and names[0] == "p__x0" and names[1] == "p__x1", "the union's names")
+        require(_plan_entries() == plans, "the names call leaves " + String(_plan_entries() - plans)
+                + " plan store entries of its copies")
+        require(_state_entries() == states, "the names call leaves " + String(_state_entries() - states)
+                + " states of its copies")
+    finally:
+        for k in range(len(made) - 1, -1, -1):  # small-loop(the states made above)
+            _free(made[k])
+
+
+def test_a_refused_mint_frees_the_made_state() raises:
+    # case 11: a BaggingRegressor made and refused by a full state table: its plan store entry goes with it. The table is
+    # made to look full (no free slot, its count at the bound), then put back
+    var lr = _lr(List[String](), List[SchemaValue]())
+    var keys: List[String] = [String("estimator"), String("n_estimators")]
+    var values = List[SchemaValue]()
+    values.append(member_host_estimator_value(lr))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, 2.0, Int64(2), String("")))
+    var plans = _plan_entries()
+    var named = member_host_named_state(schema_find(String("BaggingRegressor")), keys, values)
+    var held = _plan_entries()
+    var record = MemberSchemaRecord()
+    swap(record, named.record)
+    var table = _TABLE.get_or_create_ptr()
+    var count = table[].count
+    var slots = List[Int]()
+    swap(slots, table[].free)
+    table[].count = _CHUNKS * _TABLE_CHUNK
+    var words = String("")
+    try:
+        _ = member_state_mint_or_free(named.plan, named.state, record^)
+    except error:
+        words = String(error)
+    table[].count = count
+    swap(slots, table[].free)
+    _free(lr)
+    require(held > plans, "a BaggingRegressor has a plan store entry of its own")
+    require("live member states" in words, "a full table is refused in its words, got: " + words)
+    require(_plan_entries() == plans, "the refused mint leaves " + String(_plan_entries() - plans)
+            + " plan store entries of the made state")
+
+
+def test_a_voters_refusal_is_its_own_words() raises:
+    # case 12: a vote of an IsotonicRegression(out_of_bounds='raise') fitted on [0, 2] and asked at 5
+    var iso_words = Kw()
+    iso_words.put_text(String("out_of_bounds"), String("raise"))
+    var iso = pb_new(String("IsotonicRegression"), iso_words)
+    var vote = 0
+    try:
+        var listed = Kw()
+        listed.put_estimators(String("estimators"), [String("a")], [iso])
+        vote = pb_new(String("VotingRegressor"), listed)
+        pb_fit(vote, [0.0, 1.0, 2.0], 3, 1, [0.0, 1.0, 2.0])
+        var words = pb_call_refusal(vote, String("predict"), [5.0], 1, 1)
+        require("interpolation range" in words, "the refused voter's own words, got: " + words)
+    finally:
+        if vote != 0:
+            _free(vote)
+        _free(iso)
 
 
 def main() raises:

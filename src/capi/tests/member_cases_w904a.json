@@ -1,0 +1,17 @@
+{
+ "source": "lane w904a (2026-12-25): what a composition answers for the estimator inside it: the words of a nested estimator that refuses a call (xtrees/trees_meta_vote_run.mojo vote_member_raise, one body since lane w904), and the score of a Pipeline that ends in an estimator of estimators (ensemble/meta_pipeline_run.mojo meta_score_composed). Every answer is worked by hand.",
+ "cases": [
+  {"name": "w904a_a_voters_refusal_is_its_own_words",
+   "fixture": "VotingRegressor of two IsotonicRegressions, the second with out_of_bounds='raise', fitted on X = [0, 1, 2], y = [0, 1, 2]: both are the identity on [0, 2], so at 1 the mean is 1. At 5 the second refuses, and the vote answers in the words IsotonicRegression has for it (scipy.interpolate.interp1d's), not in words of its own. A PermutationExplainer of the vote refuses the row in the same words. Fault arm w904a-voter-refusal-unasked: 'a meta member's member refused its call'.",
+   "calls": [
+     {"make": {"estimator": "IsotonicRegression", "construct": [{"param": "out_of_bounds", "kind": "str", "value": "clip"}]}, "as": "$a"},
+     {"make": {"estimator": "IsotonicRegression", "construct": [{"param": "out_of_bounds", "kind": "str", "value": "raise"}]}, "as": "$b"},
+     {"make": {"estimator": "VotingRegressor", "construct": [{"param": "estimators", "refs": ["$a", "$b"], "names": ["a", "b"]}]}, "as": "$v"},
+     {"method": "fit", "on": "$v", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0, 1, 2]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [0, 1, 2]}]},
+     {"method": "predict", "on": "$v", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}], "expect": [{"values": [1.0], "tolerance": 1e-6}]},
+     {"method": "predict", "on": "$v", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [5]}], "refusal": {"contains": "interpolation range"}},
+     {"make": {"estimator": "PermutationExplainer", "construct": [{"param": "model", "ref": "$v"}, {"param": "data", "kind": "array", "cols": 1, "value": [[0], [2]]}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$e"},
+     {"method": "shap_values", "on": "$e", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [5]}], "refusal": {"contains": "interpolation range"}}
+   ]}
+ ]
+}
