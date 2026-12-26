@@ -327,8 +327,8 @@
       "signature": ["a", "c", "mode", "pivoting", "conjugate", "overwrite_a", "overwrite_c", "*", "device"],
       "entry": {"operation": 21},
       "arrays": [
-        "a",
-        {"name": "c", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; float32, float64, int32, int64, complex64 and complex128 arrays are supported", "doc": "The matrix Q is multiplied with: (P, M) for 'right', (K, P) for 'left', or 1-D."}
+        {"like": "a", "device_read": ["F32"]},
+        {"name": "c", "role": "data", "dtypes": ["F32", "C64"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; float32, float64, int32, int64, complex64 and complex128 arrays are supported", "doc": "The matrix Q is multiplied with: (P, M) for 'right', (K, P) for 'left', or 1-D."}
       ],
       "params": [
         {"name": "mode", "type": "enum", "default": "right", "pack": {"int": 0}, "spellings": {"right": 0, "left": 1}, "enum_text": "ValueError: Mode argument can only be 'left' or 'right' but not '{str}'", "kind_texts": ["ValueError: Mode argument can only be 'left' or 'right' but not '{repr}'", "ValueError: Mode argument can only be 'left' or 'right' but not '{repr}'", "ValueError: Mode argument can only be 'left' or 'right' but not '{repr}'", "", "ValueError: Mode argument can only be 'left' or 'right' but not 'None'"], "stage": "construct", "value": "str", "doc": "'right' gives c @ Q, 'left' gives Q @ c."},
@@ -350,7 +350,7 @@
       "doc": "RQ decomposition of a matrix (scipy.linalg.rq): a = R @ Q with R upper triangular and the rows of Q orthonormal. a is (M, N), or a stack (..., M, N). mode 'full' gives R (M, N) and Q (N, N), 'economic' R (M, K) and Q (K, N) with K = min(M, N), 'r' only R, (M, N). It is linalg.qr of the matrix with its rows and columns reversed, so the same bits come out on the CPU and on every GPU, and R's diagonal is not negative. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and the signs follow that rule (SciPy's follow LAPACK's reflectors). Raises ValueError for an a of fewer than two dimensions, an unknown mode, or (with check_finite) an infinity or NaN. Example: rq([[2, 1], [3, 4]]) is ([[1, 2], [0, 5]], [[0.8, -0.6], [0.6, 0.8]]).",
       "signature": ["a", "overwrite_a", "lwork", "mode", "check_finite", "*", "device"],
       "entry": {"operation": 22},
-      "arrays": ["a"],
+      "arrays": [{"like": "a", "device_read": ["F32"]}],
       "params": [
         "overwrite_a", "lwork",
         {"name": "mode", "type": "enum", "default": "full", "pack": {"int": 0}, "spellings": {"full": 0, "r": 1, "economic": 2}, "enum_text": "ValueError: Mode argument should be one of ['full', 'r', 'economic']", "kind_texts": ["ValueError: Mode argument should be one of ['full', 'r', 'economic']", "ValueError: Mode argument should be one of ['full', 'r', 'economic']", "ValueError: Mode argument should be one of ['full', 'r', 'economic']", "", "ValueError: Mode argument should be one of ['full', 'r', 'economic']"], "stage": "construct", "value": "str", "doc": "What is returned: 'full' both factors, 'r' only R, 'economic' the smaller factors."},
@@ -368,7 +368,7 @@
       "doc": "Compute the (Moore-Penrose) pseudo-inverse of a real symmetric or complex Hermitian matrix (scipy.linalg.pinvh): B = V diag(w) V^H from the eigen-decomposition of the matrix that a's lower (the default) or upper triangle defines, w = 1/s for every eigenvalue whose magnitude is above atol + rtol * max(|s|) and 0 for the rest. a is (N, N), or a stack (..., N, N). The eigen-decomposition is linalg.eigh's, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32, or complex64 for complex arrays (64-bit input is converted once), and the default rtol is N times float32's epsilon for every input dtype. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a negative atol or rtol, for an a that is not square, or for an infinity or NaN. Example: pinvh([[1, 1], [1, 1]], return_rank=True) is ([[0.25, 0.25], [0.25, 0.25]], 1).",
       "signature": ["a", "atol", "rtol", "lower", "return_rank", "check_finite", "*", "device"],
       "entry": {"operation": 23},
-      "arrays": ["a"],
+      "arrays": [{"like": "a", "device_read": ["F32"]}],
       "params": [
         {"name": "atol", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"73": 0}}, {"accept": "number", "words": {"71": "value", "73": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.linalg.pinvh: atol takes a number or None, got {repr}", "TypeError: mojolearn.linalg.pinvh: atol takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "Absolute threshold for the small eigenvalues; None is 0."},
         {"name": "rtol", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"74": 0}}, {"accept": "number", "words": {"72": "value", "74": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.linalg.pinvh: rtol takes a number or None, got {repr}", "TypeError: mojolearn.linalg.pinvh: rtol takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "Relative threshold, a multiple of the largest magnitude of an eigenvalue; None is N times float32's machine epsilon."},
@@ -388,7 +388,7 @@
       "doc": "The angles between the column spaces of two matrices (scipy.linalg.subspace_angles), in radians, largest first: min(rank A, rank B) of them. A is (M, N) and B (M, K), or stacks that broadcast. Orthonormal bases are linalg.orth's; an angle is read from the cosines, or from the sines where it is small, which keeps small angles accurate; the same bits come out on the CPU and on every GPU. A and B may be complex; the angles are real. Differences from SciPy: the result is float32 (64-bit input is converted once). Raises ValueError for an A or B of fewer than two dimensions, when their rows differ, or for an infinity or NaN. Example: subspace_angles([[1, 0], [0, 1], [0, 0]], [[1, 0], [0, 1], [0, 1]]) is [pi/4, 0].",
       "signature": ["A", "B", "*", "device"],
       "entry": {"operation": 24},
-      "arrays": ["A", "B"],
+      "arrays": [{"like": "A", "device_read": ["F32"]}, {"like": "B", "device_read": ["F32"]}],
       "params": ["device"],
       "outputs": [{"name": "theta", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The angles in descending order, after the stack's extents."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -425,7 +425,7 @@
       "doc": "The LDL^T (Bunch-Kaufman) factorization of a symmetric matrix (scipy.linalg.ldl): returns (lu, d, perm) with A = lu @ d @ lu^T, d block diagonal with blocks of 1 by 1 and 2 by 2, and lu[perm] unit lower triangular (upper triangular with lower=False). Only the triangle `lower` names is read. A is (N, N), or a stack (..., N, N). The pivots are chosen by Bunch and Kaufman's rule and every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Of entries of equal size the first is the pivot (the size of a complex entry is |re| + |im|). A complex A is taken as Hermitian, or as symmetric with hermitian=False. A singular matrix is factored with a zero block in d, as in SciPy. Differences from SciPy: the factors are float32, or complex64 for complex arrays (64-bit input is converted once), and the upper form is the lower one of the matrix with its rows and columns reversed. Raises ValueError when A is not square or for an infinity or NaN. Example: ldl([[4, 2], [2, 3]]) is ([[1, 0], [0.5, 1]], [[4, 0], [0, 2]], [0, 1]).",
       "signature": ["A", "lower", "hermitian", "overwrite_a", "check_finite", "*", "device"],
       "entry": {"operation": 26},
-      "arrays": ["A"],
+      "arrays": [{"like": "A", "device_read": ["F32"]}],
       "params": [
         {"name": "lower", "type": "truthy", "default": true, "pack": {"int": 0}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Read A's lower triangle and return the lower form (the default), or the upper one."},
         {"name": "hermitian", "type": "truthy", "default": true, "pack": {"int": 2}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether a complex A is Hermitian (A = lu @ d @ lu^H, the imaginary parts of the diagonal not read) or, with False, symmetric (A = lu @ d @ lu^T); a real A is both."},
@@ -446,7 +446,7 @@
       "signature": ["input_matrix", "sketch_size", "rng", "*", "device"],
       "entry": {"operation": 27},
       "arrays": [
-        {"name": "input_matrix", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; float32, float64, int32, int64, complex64 and complex128 arrays are supported", "doc": "The matrix (n, d), or a stack (..., n, d)."}
+        {"name": "input_matrix", "role": "data", "dtypes": ["F32", "C64"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; float32, float64, int32, int64, complex64 and complex128 arrays are supported", "doc": "The matrix (n, d), or a stack (..., n, d)."}
       ],
       "params": [
         {"name": "sketch_size", "type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The number of rows of the sketch, at least 1."},

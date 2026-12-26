@@ -17,11 +17,17 @@ SciPy 1.18.1's order of checks and its words are kept (scipy/linalg/_matfuncs.py
 _solvers.py, _decomp_qz.py, _decomp_schur.py, _decomp_qr.py, _decomp_ldl.py, _decomp_cossin.py, _decomp_svd.py,
 _sketches.py, _basic.py, _decomp.py); a stack is SciPy's `_apply_over_batch`.
 
+AN ARRAY LENT ON THE DEVICE (lane w924): qr_multiply, rq, pinvh, subspace_angles, ldl and clarkson_woodruff_transform read a
+float32 one where it lies and leave their float32 matrices there (`_reads_there`); angles, ranks and column orders are host
+fields, made of words the host has read.
+
 CARE: once per call outside the loops over a stack. No state: a second binary compiling this file holds nothing."""
 from std.memory import unsafe_memcpy
 from checks.numerics import identical_cos, identical_sin
+from core.device_lent import lent_home
 from core.fn_entry_kit import FN_C64, FN_F32, FN_I64
 from core.member_dtypes import MEMBER_I32
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_finite_scan import host_all_finite_f32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -50,7 +56,7 @@ from decomposition.matfun_run import (
     mf_pair_quotient, mf_power, mf_quotient, mf_sign, mf_sqrt,
 )
 from decomposition.planar_kit import (
-    KitPair, MxF32Ptr, MxIntPtr, mx_above, mx_at, mx_beside, mx_field as mx_stack_field, mx_from_real, mx_joined, mx_lend,
+    KitPair, MxF32Ptr, MxIntPtr, MxOut, mx_above, mx_at, mx_beside, mx_field as mx_stack_field, mx_from_real, mx_joined, mx_lend,
     mx_load, mx_mul, mx_operand, mx_pairs, mx_parts, mx_real_words, mx_schur_of, mx_take,
 )
 from decomposition.qz_form_run import GF_AA, GF_ALPHA, GF_BB, GF_BETA, GF_Q, GF_SDIM, GF_Z, gf_fields
@@ -58,6 +64,7 @@ from decomposition.qz_run import gq_run_device, gq_run_host
 from decomposition.toeplitz_fourier import tf_circulant, tf_pair_product, tf_product
 from decomposition.tri_wave_run import Planar
 from gemm.linalg_fn_entry import (
+    LINALG_FN_CALL, LINALG_FN_XD, _lent_call,
     LINALG_FN_ADDRESSES, LINALG_FN_COUNT, LINALG_FN_DTYPE0, LINALG_FN_FLOATS, LINALG_FN_IN0, LINALG_FN_INTS, LINALG_FN_LIN,
     LINALG_FN_OUT0, LINALG_FN_OWN_WORDS, LINALG_FN_RESULTS, LINALG_FN_SHAPE0, linalg_fn_count, linalg_fn_entry_ref,
     linalg_fn_expm_into,
@@ -69,6 +76,7 @@ from gemm.linalg_fn_entry import (
     _EIGH_Q_VALUES_ONLY, _EIGH_Q_VALUE_COUNT,
 )
 from x_decomp.cells import F32Ptr
+from x_decomp.lent_call import LentCall, lent_inputs
 from x_decomp.linalg_ops_kit_run import OP_ADD, OP_MUL
 from x_decomp.linalg_ops_lowbit_run import LIN_OP_SVDVALS
 from x_decomp.matrix_norm_run import norm_reduce_into
@@ -219,6 +227,62 @@ def _complex_operands(a: MxIntPtr, q: MxIntPtr, mut held: List[List[Float32]]) r
         if count > 0:
             held.append(mx_joined(a, mx_load(a, a[LINALG_FN_IN0 + k], count, 1, False)))
             a[LINALG_FN_IN0 + k] = Int(held[len(held) - 1].unsafe_ptr())
+
+
+# ---------------------------------------------------------------- an array lent on the device (lane w924)
+#
+# The mechanism is the linear algebra's (x_decomp/lent_call.mojo): the call's `LentCall`, whose address is this call's word
+# LINALG_FN_CALL, tests an input where it lies (`_finite_or_refuse`) and makes the float32 fields in device memory. It serves
+# the operations of `_reads_there`, on float32 arrays.
+
+
+def _reads_there(operation: Int) -> Bool:
+    """The operations that read an array on the device: the factorizations whose steps are the kit's own, and the two runs
+    that take and leave whole device buffers. The others go through host words between their launches (the schema marks
+    none of their arrays): float64 or complex parts of a Schur or QZ form, a stack's Pade terms, the transforms' pairs."""
+    return (operation == MX_QR_MULTIPLY or operation == MX_RQ or operation == MX_PINVH or operation == MX_ANGLES
+            or operation == MX_LDL or operation == MX_SKETCH)
+
+
+@always_inline
+def _stays(a: MxIntPtr) -> Bool:
+    """The call was lent an array on the device, so its float32 arrays are answered there."""
+    return a[LINALG_FN_CALL] != 0
+
+
+@always_inline
+def _lies(a: MxIntPtr, which: Int) -> Bool:
+    """Input `which` lies on the device."""
+    return a[LINALG_FN_CALL] != 0 and _lent_call(a)[].lies(which)
+
+
+def _made_there(a: MxIntPtr, var name: String, shape: List[Int], written: Bool) raises -> Int:
+    """The float32 field `name` in device memory: its address (0: it has no element). `written` False: zeros, for an answer
+    that no launch writes."""
+    var results = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=a[LINALG_FN_RESULTS])
+    var at = _lent_call(a)[].make(results[], name^, shape)
+    if at != 0 and not written:
+        _lent_call(a)[].fill(at, linalg_fn_count(shape), Float32(0.0))
+    return at
+
+
+@always_inline
+def _word_at(at: Int, words: Int) -> Int:
+    """Word `words` of the field at `at`; 0 without one."""
+    return at + 4 * words if at != 0 else 0
+
+
+def _brought_home(a: MxIntPtr, q: MxIntPtr, there: Int, mut held: List[List[Float32]]) raises -> Int:
+    """`there` (x_decomp/lent_call.mojo `lent_inputs`), or 0 when another array of the call is complex64: the call then runs
+    on pairs, which are made of host words, so the arrays that lie on the device are brought home into `held`."""
+    if q[LINALG_FN_DTYPE0] != FN_C64 and q[LINALG_FN_DTYPE0 + 1] != FN_C64:
+        return there
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:  # (the CPU library is lent nothing on a device)
+        for which in range(2):  # small-loop(the two inputs an operation of `_reads_there` has)
+            if (there >> which) & 1 != 0:
+                held.append(lent_home(a[LINALG_FN_IN0 + which], linalg_fn_count(linalg_fn_shape(a, which))))
+                a[LINALG_FN_IN0 + which] = Int(held[len(held) - 1].unsafe_ptr())
+    return 0
 
 
 # ---------------------------------------------------------------- the functions of one matrix
@@ -798,28 +862,45 @@ def _qr_multiply[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var rs = List[Planar]()
     var pivoting = q[3] != 0
     var pivots = List[UInt8]()
+    # a call lent an array answers the two products there, and the column order, whole numbers, in a host field
+    var stays = _stays(a)
+    var product_at = 0
+    var r_at = 0
+    if stays:
+        var core: List[Int] = [rows * cols]
+        if not one:
+            core = [rows, cols]
+        product_at = _made_there(a, String("CQ"), _joined(batch, core), m * n > 0)
+        r_at = _made_there(a, String("R"), _joined(batch, [k, n]), m * n > 0)
+    var a_there = _lies(a, 0)
+    var c_there = _lies(a, 1)
     for item in range(items):  # driver-loop: over the stack's pairs
-        var product = Planar(rows, cols, False)
-        var r = Planar(k, n, False)
+        var product = MxOut(rows, cols, _word_at(product_at, item * rows * cols))
+        var r = MxOut(k, n, _word_at(r_at, item * k * n))
         var order = List[Int32](capacity=n)
         if m * n > 0 and c_rows * c_cols > 0:
             comptime if PAIRS:
                 fc_qr_multiply[DEVICE](a, _item_at[True](a, 0, item, batch, a_batch, m * n), m, n,
                                        _item_at[True](a, 1, item, batch, c_batch, c_rows * c_cols), c_rows, c_cols, left,
-                                       q[2] != 0, pivoting, order, product, r)
+                                       q[2] != 0, pivoting, order, product.part, r.part)
             else:
-                fx_qr_multiply(a, _item_at[False](a, 0, item, batch, a_batch, m * n), m, n,
-                               _item_at[False](a, 1, item, batch, c_batch, c_rows * c_cols), c_rows, c_cols, left, pivoting,
-                               order, product, r)
+                fx_qr_multiply(a, _item_at[False](a, 0, item, batch, a_batch, m * n), a_there, m, n,
+                               _item_at[False](a, 1, item, batch, c_batch, c_rows * c_cols), c_there, c_rows, c_cols, left,
+                               pivoting, order, product, r)
         elif m * n > 0:
             raise Error("ValueError: mojolearn.linalg.qr_multiply: c holds no element")
         if pivoting:
             for column in range(len(order), n):  # small-loop(an empty matrix's columns stand as they are)
                 order.append(Int32(column))
             linalg_order_bytes(order, n, pivots)
-        products.append(product^)
-        rs.append(r^)
-    if one and PAIRS:
+        if not stays:
+            products.append(Planar(0, 0, False))
+            rs.append(Planar(0, 0, False))
+            swap(products[item], product.part)  # (moved out of the answer, not copied)
+            swap(rs[item], r.part)
+    if stays:
+        pass  # (both are fields in device memory already)
+    elif one and PAIRS:
         var flat = List[Float32](length=2 * items * rows * cols, fill=Float32(0.0))
         for item in range(items):  # driver-loop: over the stack's pairs, one copy each
             mx_pairs(a, products[item], mx_at(flat) + 2 * item * rows * cols)
@@ -831,7 +912,8 @@ def _qr_multiply[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
         _f32_field(a, String("CQ"), _joined(batch, [rows * cols]), flat)
     else:
         mx_field(a, String("CQ"), batch, rows, cols, products)
-    mx_field(a, String("R"), batch, k, n, rs)
+    if not stays:
+        mx_field(a, String("R"), batch, k, n, rs)
     if pivoting:
         pivots.reserve(8)
         linalg_fn_field(a, String("P"), MEMBER_I32, _joined(batch, [n]), pivots^)
@@ -853,19 +935,31 @@ def _rq[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var k = min(m, n) if economic else n
     var rs = List[Planar]()
     var qs = List[Planar]()
+    var stays = _stays(a)  # (an array lent on the device has an element, so m n > 0 there)
+    var r_at = 0
+    var q_at = 0
+    if stays:
+        r_at = _made_there(a, String("R"), _joined(batch, [m, k]), True)
+        if want_q:
+            q_at = _made_there(a, String("Q"), _joined(batch, [k, n]), True)
     for item in range(items):  # driver-loop: over the stack's matrices
-        var r = Planar(m, k, False)
-        var qq = Planar(k, n, False)
+        var r = MxOut(m, k, _word_at(r_at, item * m * k))
+        var qq = MxOut(k, n, _word_at(q_at, item * k * n))
         if m * n > 0:
             comptime if PAIRS:
-                fc_rq[DEVICE](a, a[LINALG_FN_IN0] + item * m * n * 8, m, n, economic, want_q, r, qq)
+                fc_rq[DEVICE](a, a[LINALG_FN_IN0] + item * m * n * 8, m, n, economic, want_q, r.part, qq.part)
             else:
-                fx_rq(a, a[LINALG_FN_IN0] + item * m * n * 4, m, n, economic, want_q, r, qq)
+                fx_rq(a, a[LINALG_FN_IN0] + item * m * n * 4, stays, m, n, economic, want_q, r, qq)
         elif not economic:
             for i in range(n):  # small-loop(SciPy's Q of an empty matrix: the identity)
-                qq.re[i * n + i] = Float32(1.0)
-        rs.append(r^)
-        qs.append(qq^)
+                qq.part.re[i * n + i] = Float32(1.0)
+        if not stays:
+            rs.append(Planar(0, 0, False))
+            qs.append(Planar(0, 0, False))
+            swap(rs[item], r.part)  # (moved out of the answer, not copied)
+            swap(qs[item], qq.part)
+    if stays:
+        return
     mx_field(a, String("R"), batch, m, k, rs)
     if want_q:
         mx_field(a, String("Q"), batch, k, n, qs)
@@ -890,14 +984,21 @@ def _pinvh[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P) raises
     var parts = List[Planar]()
     var ranks = List[UInt8](length=max(items * 8, 8), fill=UInt8(0))
     var rp = _I64P(unsafe_from_address=Int(ranks.unsafe_ptr()))
+    var stays = _stays(a)
+    var made_at = _made_there(a, String("B"), _joined(batch, [n, n]), True) if stays else 0
     for k in range(items if n > 0 else 0):  # driver-loop: over the stack's matrices
         var rank = 0
         comptime if PAIRS:
             parts.append(fc_pinvh[DEVICE](a, a[LINALG_FN_IN0] + k * n * n * 8, n, q[2] != 0, atol, rtol, rank))
         else:
-            parts.append(fx_pinvh(a, a[LINALG_FN_IN0] + k * n * n * 4, n, q[2] != 0, atol, rtol, rank))
+            var made = MxOut(0, 0, _word_at(made_at, k * n * n))
+            fx_pinvh(a, a[LINALG_FN_IN0] + k * n * n * 4, stays, n, q[2] != 0, atol, rtol, rank, made)
+            if not stays:
+                parts.append(Planar(0, 0, False))
+                swap(parts[k], made.part)  # (moved out of the answer, not copied)
         rp[k] = Int64(rank)
-    mx_field(a, String("B"), batch, n, n, parts)
+    if not stays:
+        mx_field(a, String("B"), batch, n, n, parts)
     if q[0] != 0:
         linalg_fn_field(a, String("rank"), FN_I64, batch, ranks^)
 
@@ -924,6 +1025,8 @@ def _angles[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr) raises:
             + String(sb[len(sb) - 2]))
     var width = 0
     var words = List[Float32]()
+    var a_there = _lies(a, 0)
+    var b_there = _lies(a, 1)
     for item in range(items):  # driver-loop: over the stack's pairs
         var angles = List[Float32]()
         if m * n > 0 and k > 0:
@@ -931,8 +1034,8 @@ def _angles[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr) raises:
                 angles = fc_subspace_angles[DEVICE](a, _item_at[True](a, 0, item, batch, a_batch, m * n), n,
                                                     _item_at[True](a, 1, item, batch, b_batch, m * k), k, m)
             else:
-                angles = fx_subspace_angles(a, _item_at[False](a, 0, item, batch, a_batch, m * n), n,
-                                            _item_at[False](a, 1, item, batch, b_batch, m * k), k, m)
+                angles = fx_subspace_angles(a, _item_at[False](a, 0, item, batch, a_batch, m * n), a_there, n,
+                                            _item_at[False](a, 1, item, batch, b_batch, m * k), b_there, k, m)
         if item == 0:
             width = len(angles)
         elif len(angles) != width:
@@ -1167,6 +1270,16 @@ def _ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
     if _is_complex(a):
         _pair_ldl[DEVICE](a, q, batch, items, n, notes)
         return
+    var square = _joined(batch, [n, n])
+    if _stays(a):
+        # the factors stay on the device; the permutation, whole numbers, is a host field
+        var lu_at = _made_there(a, String("lu"), square, True)
+        var d_at = _made_there(a, String("d"), square, True)
+        var order = List[UInt8](length=max(items * n * 8, 8), fill=UInt8(0))
+        ld_run[DEVICE](a[LINALG_FN_IN0], items, n, q[0] != 0, F32Ptr(unsafe_from_address=lu_at),
+                       F32Ptr(unsafe_from_address=d_at), LdI64Ptr(unsafe_from_address=Int(order.unsafe_ptr())), True)
+        linalg_fn_field(a, String("perm"), FN_I64, _joined(batch, [n]), order^)
+        return
     # the answers' own words, which the run writes (the whole stack in one)
     var lu = List[UInt8](length=max(items * n * n * 4, 8), fill=UInt8(0))
     var d = List[UInt8](length=max(items * n * n * 4, 8), fill=UInt8(0))
@@ -1174,7 +1287,6 @@ def _ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
     if items * n > 0:
         ld_run[DEVICE](a[LINALG_FN_IN0], items, n, q[0] != 0, F32Ptr(unsafe_from_address=Int(lu.unsafe_ptr())),
                        F32Ptr(unsafe_from_address=Int(d.unsafe_ptr())), LdI64Ptr(unsafe_from_address=Int(perm.unsafe_ptr())))
-    var square = _joined(batch, [n, n])
     linalg_fn_field(a, String("lu"), FN_F32, square, lu^)
     linalg_fn_field(a, String("d"), FN_F32, square, d^)
     linalg_fn_field(a, String("perm"), FN_I64, _joined(batch, [n]), perm^)
@@ -1224,6 +1336,11 @@ def _sketch[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
         seed = seed_of_none(SEED_NONE_SAMPLER, String("mojolearn.linalg.clarkson_woodruff_transform"))
     # (a sketch adds rows with signs, so a row of pairs is a row of twice as many real words)
     var width = 2 * cols if _is_complex(a) else cols
+    if _stays(a):
+        var to = _made_there(a, String("sketch"), _joined(batch, [size, cols]), True)
+        sk_apply[DEVICE](UInt32((seed ^ (seed >> 32)) & UInt64(0xFFFFFFFF)), a[LINALG_FN_IN0], items, count, width,
+                         F32Ptr(unsafe_from_address=to), size, True)
+        return
     var words = List[Float32](length=max(items * size * width, 1), fill=Float32(0.0))
     if count * cols > 0:
         sk_apply[DEVICE](UInt32((seed ^ (seed >> 32)) & UInt64(0xFFFFFFFF)), a[LINALG_FN_IN0], items, count, width,
@@ -1598,9 +1715,20 @@ def linalg_matrix_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
         var a = MxIntPtr(unsafe_from_address=Int(own.unsafe_ptr()))
         var q = MxIntPtr(unsafe_from_address=pp)
         var widened = List[List[Float32]]()
+        var there = lent_inputs(q[LINALG_FN_DTYPE0], q[LINALG_FN_DTYPE0 + 1], a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1])
+        if there != 0:
+            if not _reads_there(operation):
+                raise Error("RuntimeError: mojolearn.linalg matrix entry: operation " + String(operation)
+                    + " reads no array on the device")
+            there = _brought_home(a, q, there, widened)
         _complex_operands(a, q, widened)
         var f = _F64P(unsafe_from_address=ff)
-        if _is_complex(a):
+        if there != 0:
+            var call = LentCall(linalg_fn_entry_ref(a, LINALG_FN_XD), there)
+            a[LINALG_FN_CALL] = Int(MutPointer(to=call))
+            _run[DEVICE, False](operation, a, q, f, notes)
+            call.give(fields)
+        elif _is_complex(a):
             _run[DEVICE, True](operation, a, q, f, notes)
         else:
             _run[DEVICE, False](operation, a, q, f, notes)
