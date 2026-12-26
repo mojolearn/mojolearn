@@ -28,7 +28,7 @@
    "note": "LogisticRegressionCV(cv=2) fitted on X = 0 for eight rows, y = [0, 0, 0, 1, 0, 0, 0, 1], then predict_log_proba of X_new = [0].",
    "expect": {"values": [-0.2876820724, -1.3862943611], "atol": 0.002},
    "expect_source": "By hand. X is 0 everywhere, so the coefficient acts on nothing and the intercept, which is not penalized, makes the mean probability the share of class 1, whatever C is chosen: 2 of 8. The logs are log(3/4) = -0.2876820724 and log(1/4) = -1.3862943611. The tolerance is the solver's: it stops at a gradient below tol = 1e-4, and the log probabilities' slopes in the intercept are at most 1 over a curvature of 3/16, so they are within 1e-4 x 16/3 = 5.4e-4 of these. Fault arm w904-log-scaled: the log times 1.01, 0.0029 and 0.014 away: WRONG.",
-   "estimator": "LogisticRegressionCV", "construct": {"Cs": null, "cv": 2}, "fit": false,
+   "estimator": "LogisticRegressionCV", "construct": {"Cs": 10, "cv": 2}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 0, 0, 1, 0, 0, 0, 1]}]},
              {"method": "predict_log_proba", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [0.0]}]}]},
   {"lane": "identity.w904.adaboost-base-fit-words", "profile": "identity",
