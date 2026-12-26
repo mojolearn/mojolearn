@@ -15,28 +15,19 @@ cluster_centers_)`). cuVS answers the squared one under `L2Expanded`, and so
 did this kernel. The metric stays the fit's own measure (inertia, score). No
 caller reads the squares: the assignment and the costs have the fused kernel.
 
-THE CELL IS THE FUSED KERNEL'S, and its root. Both of the reference's paths,
-the pairwise `distance<L2Expanded>` of transform and the fused argmin of
-predict, form a cell with the same `l2_exp_distance_op`
-(`distance/detail/distance_ops/l2_exp.cuh:95-136`): `acc += x * y` over the
-features, `xn + yn - 2 * acc`, the positivity clamp, then `sqrt` per cell
-(there for `L2SqrtExpanded` only). This kernel writes the dot product with
-the fused kernel's pinned spelling (`simt_kernel.mojo`, IDENTITY_PATHS rows 9
-and 10): ascending feature order through `identical_mul_add`, every partial
-through `ftz`. The rest of the cell is `centre_distance`
-(cluster/plus_plus_cells.mojo), the one body the host column
-(`kmeans_oracle.mojo::host_kmeans_transform`) calls too. It answers 0 for a
-row that IS the centre and has no other guard: the fused kernel's (a square
-below 1e-3 between equal norms is 0) serves an argmin, not an answer. So
-`transform(X)[i, predict(X)[i]]` is the row minimum bit for bit, but for a
-row with two centres that near.
-
-DEVIATION 2790: the reference's pairwise kernel accumulates the dot product
-in its contraction policy's tile order (or a GEMM), which is a vendor and
-policy dependent summation order; here the order is ascending feature index
-on every column, the order the fused kernel already pins. No reduction runs
-across cells, so the launch geometry below is scheduling only and moves no
-bit.
+THE CELL TAKES THE DIFFERENCES (lane w920a, 2026-12-25): `centre_distance`
+(cluster/plus_plus_cells.mojo), the root of the one distance body
+(neighbors/impl/distance/detail/distance_cells.mojo `sqeuclidean_rows`), the
+same words MiniBatchKMeans' transform answers; the host column
+(`kmeans_oracle.mojo::host_kmeans_transform`) calls it too. cuVS and the
+fused argmin of predict expand the square, `xn + yn - 2 x.y`, which in
+float32 answers 0 for the distance 5 of (30003, 40004) from (30000, 40000);
+a label only needs the order of the costs, but this answer is read. So where
+two centres are equally far up to that rounding, `transform(X)` at
+`predict(X)` can lie above the row's minimum by the rounding of the
+expansion. The features are folded in ascending order on every column. No
+reduction runs across cells, so the launch geometry below is scheduling only
+and moves no bit.
 """
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
@@ -44,7 +35,6 @@ bit.
 
 from max.gpu import block_dim, block_idx, thread_idx
 
-from checks.numerics import ftz, identical_mul_add
 from cluster.plus_plus_cells import centre_distance
 
 
@@ -58,8 +48,6 @@ def kmeans_transform_kernel(
     dist_out: MutPointer[Float32, MutAnyOrigin],
     x: MutPointer[Float32, MutAnyOrigin],
     centroids: MutPointer[Float32, MutAnyOrigin],
-    x_norm: MutPointer[Float32, MutAnyOrigin],
-    centroid_norm: MutPointer[Float32, MutAnyOrigin],
     n_samples_in: Int32,
     n_clusters_in: Int32,
     n_features_in: Int32,
@@ -73,19 +61,8 @@ def kmeans_transform_kernel(
     var d = Int(n_features_in)
     var row = cell // k
     var col = cell - row * k
-    var acc = Float32(0.0)
-    for p in range(d):
-        acc = ftz(
-            identical_mul_add(
-                ftz(x.unsafe_load(row * d + p)),
-                ftz(centroids.unsafe_load(col * d + p)),
-                acc,
-            )
-        )
     # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
     # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
     # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-    var dist = centre_distance(
-        acc, x_norm.unsafe_load(row), centroid_norm.unsafe_load(col), x, row * d, centroids, col * d, 1, d
-    )
-    dist_out.unsafe_store(cell, dist)
+    # That timing was the fit's assignment. The transform takes the differences for its accuracy (module docstring).
+    dist_out.unsafe_store(cell, centre_distance(x, row * d, centroids, col * d, d))

@@ -119,9 +119,6 @@ from cluster.impl.detail.kmeans_transform import (
     TRANSFORM_TPB,
     kmeans_transform_kernel,
 )
-from cluster.impl.detail.min_cluster_distance_compute import (
-    compute_centroid_norms,
-)
 from cluster.impl.kmeans import fit_predict, predict
 from cluster.impl.detail.kmeans import _sum_device
 from cluster.checks.reduce_by_key import SUM_MODE_PRODUCT
@@ -1214,12 +1211,10 @@ def kmeans_transform(
     squared for `METRIC_L2_EXPANDED`). `out_ptr` is written row-major
     `n_samples x n_clusters` float32.
 
-    The norms are `kmeans_predict`'s (`row_norm_kernel` with the same
-    `centroid_norms_take_sqrt` flag, then `compute_centroid_norms`), and the
-    cell is the root of the fused kernel's
-    (`cluster/impl/detail/kmeans_transform.mojo`), so the cell at
-    `kmeans_predict`'s label is the row minimum. An unsupported metric is
-    refused by name as the fit refuses it (`KMeansParams.validate`).
+    The cell takes the differences (`cluster/impl/detail/kmeans_transform.
+    mojo`), so no norm is computed and a row near a centroid but far from
+    the origin keeps its distance. An unsupported metric is refused by name
+    as the fit refuses it (`KMeansParams.validate`).
     """
     if n_samples < 1 or n_features < 1 or n_clusters < 1:
         raise Error(
@@ -1269,9 +1264,9 @@ def kmeans_transform_device(
     metric: Int = METRIC_L2_EXPANDED,
 ) raises:
     """`kmeans_transform` on rows and centroids already on the device (lane
-    migrate-classical-b2): the norms, the fused distance kernel and the
-    read-back into `out_ptr`, statement for statement the body
-    `kmeans_transform` runs after its upload, so the bits are the same.
+    migrate-classical-b2): the distance kernel and the read-back into
+    `out_ptr`, the body `kmeans_transform` runs after its upload, so the
+    bits are the same.
     `KMeans.fit_transform` passes the fit's own device design and final
     centroids; `kmeans_transform_resident` the resident centroids."""
     if n_samples < 1 or n_features < 1 or n_clusters < 1:
@@ -1287,41 +1282,19 @@ def kmeans_transform_device(
     params.n_clusters = n_clusters
     params.metric = metric
     params.validate()
-    var x_norm = ctx.enqueue_create_buffer[DType.float32](n_samples)
-    var centroid_norm = ctx.enqueue_create_buffer[DType.float32](n_clusters)
     var out = ctx.enqueue_create_buffer[DType.float32](n_samples * n_clusters)
-    ctx.synchronize()
-    var take_sqrt = Int32(0)
-    if centroid_norms_take_sqrt(metric):
-        take_sqrt = Int32(1)
-    ctx.enqueue_function[row_norm_kernel](
-        x_norm.unsafe_ptr(),
-        x.unsafe_ptr(),
-        Int32(n_features),
-        take_sqrt,
-        grid_dim=(n_samples, 1, 1),
-        block_dim=(NORM_TPB, 1, 1),
-    )
-    compute_centroid_norms(
-        ctx, centroids, centroid_norm, n_clusters, n_features, metric
-    )
-    ctx.synchronize()
     var cells = n_samples * n_clusters
     ctx.enqueue_function[kmeans_transform_kernel](
         out.unsafe_ptr(),
         x.unsafe_ptr(),
         centroids.unsafe_ptr(),
-        x_norm.unsafe_ptr(),
-        centroid_norm.unsafe_ptr(),
         Int32(n_samples),
         Int32(n_clusters),
         Int32(n_features),
         grid_dim=((cells + TRANSFORM_TPB - 1) // TRANSFORM_TPB, 1, 1),
         block_dim=(TRANSFORM_TPB, 1, 1),
     )
-    ctx.synchronize()
-    _ = x_norm^  # past the drain: the transform launch reads both norms (lane w697c)
-    _ = centroid_norm^
+    # One queue: the copy runs after the launch, and one wait ends both.
     ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
     ctx.synchronize()
     _ = out^  # past the drain: the queued download reads it (lane w697c)
