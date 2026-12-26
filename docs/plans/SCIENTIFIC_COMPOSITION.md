@@ -694,7 +694,7 @@ decomposition runs where float32 B has no factor), and `interpolate.bpoly-deriva
 the tests of w903a stand in their place.
 
 **The audit of this part** (lanes w903 and w903a, merged; written, not compiled, not run; `~/mojolearn-evidence/w903/audit.tsv`,
-`w903a/audit.tsv`). Of 28 folds 8 were defective and are repaired: two did not compile, and the others made a call once a row,
+`w903a/audit.tsv`). Of 28 folds 8 were defective and are repaired: two could not compile (found by reading), and the others made a call once a row,
 a value, a leaf or a coefficient where the old code held the statements; those bodies are inlined now. `chol_inverse64` solved
 whole columns, n^3 products for n^3 / 3, and starts each column at its unit again. Copies the lane had missed take the shared
 body too: ComBat's solve, the rotations of the rational approximation, of Gustafsson's filter and of the pole placement, and

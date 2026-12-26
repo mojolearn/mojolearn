@@ -851,7 +851,7 @@ bodies they already have, never through a second implementation. Design and matr
     | w896, w896a | `32561bf1b4` | audit of the solver rules, and its audit: 9 of 38 checks were wrong and are fixed, 3 forms are served that were refused; then 3 active-set defects fixed; solve_ivp's exact step lengths kept |
     | w900, w900a | `ce0bcced75` | fault coverage of the older families, and its audit: 33 judged tests, 64 arm rows (section C item 9) |
     | w901, w901a | `134f48b2a4` | the saved-model portability test, and its audit (section C3, 1c). Its tool test ran: 33 passed |
-    | w903, w903a | `818f58e49e` | audit of the 28 folds of w886, and its audit: 8 defective, all fixed (two did not compile; calls once a row, a value or a coefficient inlined); `chol_inverse64` back to n^3 / 3 products; 14 judged tests |
+    | w903, w903a | `818f58e49e` | audit of the 28 folds of w886, and its audit: 8 defective, all fixed (two could not compile, found by reading; calls once a row, a value or a coefficient inlined); `chol_inverse64` back to n^3 / 3 products; 14 judged tests |
 
   - WRITTEN, NOT MERGED; not compiled, not run:
 
