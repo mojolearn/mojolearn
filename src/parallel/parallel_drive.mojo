@@ -47,7 +47,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from core.device_route import VENDOR_METAL, VENDOR_CUDA, VENDOR_HIP
 from core.member_state_entry import member_state_find, MemberStatePtr, MEMBER_STATE_LIBRARY
 from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_FREE, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX,
+    MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX,
     MEMBER_F32, MEMBER_F64,
     MEMBER_I32, MEMBER_I64, member_dtype_bytes,
 )
@@ -59,7 +59,7 @@ from core.meta_fitted_copy import meta_fitted_copy  # lane untangle2-meta: the s
 from core.member_meta_archive import meta_clone  # lane w39-owners: the one clone of every state made by name
 # lane w60a-live-state: a META twin of a meta-estimator that renews its search keeps the nested states its load made
 from core.member_meta_archive import meta_children_orphaned, meta_children_free
-from core.seam_meta import seam_meta_admit_release  # lane w39-owners: a META twin's own plan store entry
+from core.member_state_drop import member_state_unmade  # a twin's member state and its own plan store entry
 from core.host_parallel import host_parallelize
 from parallel.parallel_ivf_parts import par_ivf_shards_free  # lane w540-p4: the PAR_TWIN_IVF entries' release
 
@@ -233,12 +233,7 @@ def par_twin_free(twin: MemberNamed):
     """Release a twin's member state (best effort: the first refusal of the call is the one reported), then a META
     twin's plan store entry (lane w39-owners: `meta_clone` made it its own; core/member_meta_archive.mojo
     `meta_fitted_meta_clone` frees a made state the same way; a plan of another family pays one compare)."""
-    var call = MemberCall(twin.plan.route, twin.state)
-    try:
-        _ = member_call(twin.plan.member, MEMBER_OP_FREE, call)
-    except:
-        pass
-    seam_meta_admit_release(twin.plan)
+    member_state_unmade(twin.plan, twin.state)
     # lane w60a-live-state: the nested states the settings hand-over kept for a twin of a meta-estimator that renews its
     # search per fit (core/member_meta_archive.mojo `_construct`; a twin is never minted, so nothing holds them): freed
     # with it. One length compare for a twin that is not a meta-estimator; once per twin free

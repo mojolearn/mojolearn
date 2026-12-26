@@ -1,0 +1,12 @@
+diff --git a/core/special_elem_d64.mojo b/core/special_elem_d64.mojo
+--- a/core/special_elem_d64.mojo
++++ b/core/special_elem_d64.mojo
+@@ -170,7 +170,7 @@
+     if dlt(x, _EXP2_MIN):
+         return D64_ZERO
+     var n = dfloor(dadd(x, D64_HALF))
+-    return _times_power_of_two(dexp(dmul(dsub(x, n), _LN2)), dto_int(n))
++    return _times_power_of_two(dexp(dmul(dsub(x, n), _LN2)), dto_int(n) + 1)  # SABOTAGE w902-exp2-doubled (lane w902a): twice 2^x
+
+
+ def sx_exp10(x: D64) -> D64:

@@ -28,7 +28,6 @@ from core.member_state_entry import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_state_table import member_state_find_held
 from ensemble.meta_admit import meta_nested_of_handle, meta_nested_release
 from ensemble.meta_admit_result import _seeded, meta_named_state
-from model_selection.meta_admit_select import meta_free_named
 
 
 struct NestedRegressorSlot(Copyable, Movable, Defaultable):
@@ -90,11 +89,11 @@ def _cloned(handle: Int, seed: Int) raises -> MetaNested:
     var twin = _seeded_twin(handle, seed)
     try:
         var nested = meta_nested_of_handle(twin if twin != 0 else handle)
-        meta_free_named(twin)  # (0: nothing); the clone shares no state with it
+        member_state_free_made(twin)  # (0: nothing); the clone shares no state with it
         nested.source = handle
         return nested^
     except error:
-        meta_free_named(twin)
+        member_state_free_made(twin)
         raise error^
 
 

@@ -263,7 +263,7 @@ from core.member_abi import (
     member_pins_offered,
     member_call_staged, member_call_options,  # lane nested-meta: a nested estimator's call-stage option words
     MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN,  # lane nested-meta P3 b: a nested class_weight dict's table form
-    member_outputs, member_output_dtype, member_outputs_of,
+    member_block_view, member_outputs, member_output_dtype, member_outputs_of,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_UNSAID, MEMBER_U8, MEMBER_FAMILY_QUERY,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
@@ -355,7 +355,7 @@ from core.member_admit_words import FM_HEAD
 from ensemble.forest_member_flags import FM_WORD_SLOTS, FM_FLAG_TREE_IMPORTANCE, FM_BLOCK_TREE_IMPORTANCES
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
 from ensemble.forest_importance_body import forest_importances_from_gains
-from ensemble.forest_auxiliary_units import forest_log_word
+from core.log_words import log_words32_wide, log_words64  # the log of a probability block (lane w904)
 from ensemble.forest_config_run import (
     FOREST_RF_SLOT_BINS, FOREST_RF_SLOT_MAX_SAMPLES, ForestConfig, forest_target_need, forest_target_check,
     FOREST_TARGET_ANY, FOREST_TARGET_POISSON,
@@ -378,6 +378,7 @@ from xtrees.trees_meta_vote_run import (
     calibrated_proba_run, CalPair, CalFit, ada_classifier_run, ada_regressor_run, ADA_DECISION, ADA_PROBA, ADA_CODES,
     VOTE_ALL_ANSWERED, STACK_PREDICT, STACK_PROBA, STACK_DECISION, vote_rows_point, vote_rows_call,
     vote_codes_into,  # ONE BODY: a nested member's class codes (`_codes_into`)
+    vote_member_raise,
     multioutput_codes_run,  # lane w22-meta: a Bagging member's codes (THE VOTE OF A MEMBER WITHOUT predict_proba)
 )
 # lane w24-audit: THE BATCHED ROUTE's `estimators_samples_`, the forest's own row draw (`_bag_samples_view`)
@@ -3212,20 +3213,6 @@ def _stack_operation(kind: Int) -> Int:
     return MEMBER_OP_PREDICT
 
 
-def _raise_member(m: VoteMember, rows: VoteRows) raises:
-    """The words of a nested member whose call a RUN reported refused: the
-    same call again, raising."""
-    var plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=m.plan)
-    var call = member_call_staged(plan[], m.state)  # its call-stage option words, as the RUN's call (lane nested-meta)
-    vote_rows_point(call, rows)  # THE INDEXED ROWS (lane vdf-meta2): the same rows the RUN's call read
-    call.pin = 0  # the words call: no pin is offered again
-    var scratch = List[Int64](length=max(rows.n * m.cols, 1), fill=Int64(0))
-    call.dst = MemberMatrix(Int(scratch.unsafe_ptr()), rows.n, m.cols, m.dtype)
-    _ = member_call(plan[].member, m.operation, call)
-    _ = len(scratch)  # written through the call above
-    raise Error("RuntimeError: mojolearn: a meta member's member refused its call")
-
-
 def _set_of(slot: _SlotPtr, x: Int, rows: Int, cols: Int, y_dtype: Int) -> MemberSetRun:
     var run = MemberSetRun(x, rows, cols, y_dtype, MEMBER_I32)
     run.cap = slot[].cap
@@ -4214,7 +4201,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
         place_gil.reacquire(probe_state)
     _ = len(head_keep)  # the label blocks are read through the RUN above
     if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], head)
+        vote_member_raise(members[refused], head)
     var total = 0
     for j in range(len(widths)):  # driver-loop: over the stacked members
         total += widths[j]
@@ -4377,7 +4364,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                         place_gil.reacquire(rows_state)
                     _ = len(fold_keep)  # the label blocks are read through the RUN above
                     if missed != VOTE_ALL_ANSWERED:
-                        _raise_member(fold_members[missed], rows)
+                        vote_member_raise(fold_members[missed], rows)
                     _ = len(xte)  # read through the RUN above
                 _ = len(fold_held)  # the class columns are read through the RUN above
                 for j in range(bases):  # driver-loop: over the stacked members
@@ -5188,7 +5175,7 @@ def _bag_oob(slot: _SlotPtr, call: _CallPtr, draw_at: List[Int], draw_n: List[In
     var refused = bag_oob_run(glue, members, xs, ns, ds, oobs, n, k, classifier, Int(acc.unsafe_ptr()),
                               Int(counts.unsafe_ptr()), 0)
     if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], VoteRows(xs[refused], ns[refused], ds[refused]))
+        vote_member_raise(members[refused], VoteRows(xs[refused], ns[refused], ds[refused]))
     _ = len(blocks)  # read through the RUN above
     _ = len(votes)  # the voters' blocks, read through the RUN above
     _ = len(every)
@@ -10996,7 +10983,7 @@ def _predict_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     else:
         member_unsupported(name, operation)
     if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], rows)
+        vote_member_raise(members[refused], rows)
 
 
 def _slots_done(mut slots: List[MemberHandoff], name: String) raises:
@@ -11073,7 +11060,7 @@ def _stack_meta(slot: _SlotPtr, rows: VoteRows, meta: Int, width: Int) raises:
     _ = len(keep)  # the label blocks are read through the RUN above
     _ = len(every)
     if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], rows)
+        vote_member_raise(members[refused], rows)
     if slot[].flag and rows.x >= 0:  # (a slot X is placed on the device: `_predict_stack_rows`)
         _ = xt_scatter(slot[].glue, meta, rows.x, Int(order.unsafe_ptr()), n, width, n, d, slot[].total)
     _ = len(order)
@@ -11142,7 +11129,7 @@ def _transform_meta(slot: _SlotPtr, call: _CallPtr) raises:
         var refused = vote_transform_run(slot[].glue, rows, members, slot[].classes, soft, width, call[].dst.data,
                                          slot[].stacked)
         if refused != VOTE_ALL_ANSWERED:
-            _raise_member(members[refused], rows)
+            vote_member_raise(members[refused], rows)
     call[].out_cols = width
 
 
@@ -11196,7 +11183,7 @@ def _predict_ovr(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             dec_at.append(0)
         var dec_refused = ovr_assemble_run(glue, rows, dec_members, dec_at, k, 0, call[].dst.data)
         if dec_refused != VOTE_ALL_ANSWERED:
-            _raise_member(dec_members[dec_refused], rows)
+            vote_member_raise(dec_members[dec_refused], rows)
         return
     else:
         member_unsupported(name, operation)
@@ -11232,7 +11219,7 @@ def _predict_ovr(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var refused = ovr_assemble_run(glue, rows, members, at, k, 2 if operation == MEMBER_OP_PREDICT else 1,
                                    call[].dst.data)
     if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], rows)
+        vote_member_raise(members[refused], rows)
 
 
 def _predict_cal(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -11297,7 +11284,7 @@ def _predict_cal(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         _zero_dst(call, n * k)
     var refused = calibrated_proba_run(glue, rows, members, cal_pairs, cals, k, acc)
     if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], rows)
+        vote_member_raise(members[refused], rows)
     _ = len(placed)  # the placed class codes are read through the RUN above (named past the refusal: lane w693)
     if operation == MEMBER_OP_PREDICT:
         _ = xt_argmax_rows(glue, acc, call[].dst.data, n, k)
@@ -11363,7 +11350,7 @@ def _bag_votes(slot: _SlotPtr, u: Int, rows: VoteRows, k: Int, mut keep: List[Li
     var one: List[VoteMember] = [m]
     var dst: List[Int] = [Int(codes.unsafe_ptr())]
     if multioutput_codes_run(VoteRows(rows.x, n, rows.d), one, dst, 0) != VOTE_ALL_ANSWERED:
-        _raise_member(m, VoteRows(rows.x, n, rows.d))
+        vote_member_raise(m, VoteRows(rows.x, n, rows.d))
     var at = Int(codes.unsafe_ptr())
     var mapped = List[Int32]()
     var held = len(slot[].unit_held[u]) if u < len(slot[].unit_held) else 0
@@ -11511,8 +11498,8 @@ def _predict_bag_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots:
         if staged:
             xf_unstage_input(entry_ref_gil_free(slot[].base_plans[0].route.entry))
     if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], VoteRows(xs[refused], n, ds[refused]))
-    # (lane w693) named past the refusal too: `_raise_member` calls the refused unit again over `xs[refused]`, its
+        vote_member_raise(members[refused], VoteRows(xs[refused], n, ds[refused]))
+    # (lane w693) named past the refusal too: `vote_member_raise` calls the refused unit again over `xs[refused]`, its
     # gathered block (blocks were named before it, so the words call read freed rows)
     _ = len(blocks)  # read through the RUN above
     _ = len(votes)  # the voters' blocks, read through the RUN above
@@ -13177,7 +13164,7 @@ def _log_proba_meta(slot: _SlotPtr, call: _CallPtr) raises:
     """BaggingClassifier / AdaBoostClassifier `predict_log_proba` (lane w520-s4, META_QUERY_LOG_PROBA): the state's own
     predict_proba (the route a plain PREDICT_PROBA takes, the query flag cleared for it and restored after), then the
     natural logarithm of each probability in place (-inf for an exact 0; scikit-learn's Bagging takes the log of the
-    members' mean probability the same way), the values split over the host workers. Once per call."""
+    members' mean probability the same way), by the one pass of core/log_words.mojo. Once per call."""
     var flags = call[].flags
     var block = call[].block
     call[].flags = flags & ~MEMBER_FAMILY_QUERY
@@ -13195,27 +13182,10 @@ def _log_proba_meta(slot: _SlotPtr, call: _CallPtr) raises:
     if not wide and not call[].dst.dense_host(MEMBER_F32):
         raise Error("TypeError: a " + _name(slot[].kind) + " member's predict_log_proba writes a dense host buffer")
     var count = call[].dst.rows * call[].dst.cols
-    if count == 0:
-        return
-    var tasks = host_predict_task_count_work(count, count)
-    var chunk = host_predict_chunk(count, tasks)
-    var at = call[].dst.data
-
-    def task(unit: Int) {imm at, imm wide, imm chunk, imm count}:
-        var lo = unit * chunk
-        var hi = min((unit + 1) * chunk, count)
-        if wide:
-            # (lane w520-s4b) the float64 values read as their uint64 words, forest_log_word's own form
-            var p = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at)
-            for i in range(lo, hi):  # native data loop (one host task's values)
-                p[i] = forest_log_word(p[i])  # (lane w520-s4a) soft binary64: every CPU the same words
-        else:
-            var q = _F32P(unsafe_from_address=at)
-            for i in range(lo, hi):  # native data loop (one host task's values)
-                # host only: the exact widening, the soft log on its word, the one rounding back to float32
-                q[i] = Float32(bitcast[DType.float64](forest_log_word(bitcast[DType.uint64](Float64(q[i])))))
-
-    host_parallelize(task, tasks)
+    if wide:
+        log_words64(call[].dst.data, count)
+    else:
+        log_words32_wide(call[].dst.data, count)
 
 
 def _set_bag_estimators(slot: _SlotPtr, call: _CallPtr) raises:
@@ -13291,7 +13261,7 @@ def _ada_importances(slot: _SlotPtr) raises:
     var acc = List[Float64]()
     var norm = 0.0
     for u in range(m):  # driver-loop: over the kept rounds
-        var view = _forest_view(slot[].plans[u], slot[].states[u], MEMBER_BLOCK_FEATURE_IMPORTANCES)
+        var view = dense_block_view(slot[].plans[u], slot[].states[u], MEMBER_BLOCK_FEATURE_IMPORTANCES)
         var d = view.rows * view.cols
         if u == 0:
             acc = List[Float64](length=d, fill=0.0)
@@ -13313,16 +13283,14 @@ def _ada_importances(slot: _SlotPtr) raises:
     slot[].ada_imp = acc^
 
 
-def _forest_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
-    """Block `block` (by name) of a fitted forest-member state: a view of its own words, valid until its next fit,
-    import or free."""
-    var view = MemberCall(plan.route, state)
-    view.block = block
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, view)
-    if view.dst.rows > 1 and (view.dst.stride != view.dst.cols or view.dst.offset != 0):
+def dense_block_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
+    """Block `block` (by name) of a fitted state (`member_block_view`), refused when it is not dense and row-major: its
+    readers walk its words. ONE BODY (lane w904a): ensemble/meta_admit_result.mojo had its copy."""
+    var view = member_block_view(plan, state, block)
+    if view.rows > 1 and (view.stride != view.cols or view.offset != 0):
         raise Error("RuntimeError: mojolearn core C API: forest block " + String(block) + " is not a dense row-major "
             + "view")
-    return view.dst
+    return view
 
 
 def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
@@ -13344,7 +13312,7 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
         raise Error("RuntimeError: mojolearn core C API: the " + name + " holds no fitted batched forest")
     ref plan = slot[].plans[0]
     var forest = slot[].states[0]
-    var own = _forest_view(plan, forest, MEMBER_BLOCK_SCALARS)
+    var own = dense_block_view(plan, forest, MEMBER_BLOCK_SCALARS)
     var n_scalars = own.rows * own.cols
     if n_scalars < 6:
         raise Error("RuntimeError: mojolearn core C API: the batched forest's scalars block is short")
@@ -13375,7 +13343,7 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
                 or given[].record.words[1] != 0.0):
             raise Error("TypeError: " + name + ".estimators_[" + String(u) + "] is not a decision tree of its "
                 + "member's kind (splitter='best')")
-        var ts = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_SCALARS)
+        var ts = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_SCALARS)
         if ts.rows * ts.cols < 6:
             raise Error("RuntimeError: mojolearn core C API: " + name + ".estimators_[" + String(u) + "] has a short "
                 + "scalars block")
@@ -13400,7 +13368,7 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
         nodes += Int(tw[2])
         if imp_all:
             try:
-                var ti = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
+                var ti = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
                 imp_all = ti.rows * ti.cols == features
             except:
                 imp_all = False
@@ -13415,12 +13383,12 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
     offsets.append(Int32(0))
     for u in range(trees):  # driver-loop: over the member trees (one append of each tree's arrays)
         var given = member_state_find(Int(handles[u]))
-        var count = Int(_F64P(unsafe_from_address=_forest_view(given[].plan, given[].state, MEMBER_BLOCK_SCALARS).data)[2])
-        var t_off = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY)
-        var t_col = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 1)
-        var t_val = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 2)
-        var t_left = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 3)
-        var t_leaf = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 4)
+        var count = Int(_F64P(unsafe_from_address=dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_SCALARS).data)[2])
+        var t_off = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY)
+        var t_col = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 1)
+        var t_val = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 2)
+        var t_left = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 3)
+        var t_leaf = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 4)
         if (t_off.rows * t_off.cols != 2 or Int(_I32P(unsafe_from_address=t_off.data)[1]) != count
                 or t_col.rows * t_col.cols != count or t_val.rows * t_val.cols != count
                 or t_left.rows * t_left.cols != count or t_leaf.rows * t_leaf.cols != count * outputs):
@@ -13438,7 +13406,7 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
             leaves.append(pf[i])
         offsets.append(offsets[u] + Int32(count))
         if imp_all:
-            var t_imp = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
+            var t_imp = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
             var pi = _F32P(unsafe_from_address=t_imp.data)
             for j in range(features):  # small-loop(one tree's feature importances)
                 tree_imp.append(pi[j])

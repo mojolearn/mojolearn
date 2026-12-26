@@ -9,7 +9,7 @@ matrix by matrix, and what was broadcast is summed back to its input.
   solve(a, b)       y = a^-1 b: Z = a^-T G: dB = Z, dA = -Z y'; transposed: Z = a^-1 G, dA = -y Z'. An a of ONE element
                     divides b whatever b's rows are: dB = G / a, dA = -sum of (G / a) y
   inv(a)            Y = a^-1: dA = -Y' G Y'
-  det(a)            dA = G det(a) a^-T                       refused where det(a) is 0 (this form needs the inverse)
+  det(a)            dA = G C, C the cofactors of a (THE DETERMINANT, below)     refused where a cofactor is not finite
   slogdet(a)        logabsdet: dA = G a^-T; sign is constant: 0             both refused where a is singular
   cholesky(a)       a = L L': P = the lower triangle of L' G with half its diagonal, S = L^-T P L^-1
   eigh, eigvalsh    a = V diag(w) V': of w: S = V diag(G) V'; of V: S = V (F o V'G) V', F_ij = 1 / (w_j - w_i) off the
@@ -30,6 +30,16 @@ matrix by matrix, and what was broadcast is summed back to its input.
                     sums are; any other order p but 0: sign(a) (|a| / norm)^(p - 1) G, refused where the norm is 0 and,
                     for p < 1, at an entry of 0 (its derivative is infinite); 0 counts entries and has no rule
 
+THE DETERMINANT (lane w921). det is a polynomial of a's entries, so its derivative exists at every matrix: d det / d a_ij is
+the cofactor C_ij, and C = adj(a)'. At rank N - 1 C is (the product of the singular values that are not 0) times u v' of the
+one that is, and at a lower rank it is 0. One quantity, computed three ways by what is known when the rule is bound:
+  N <= 3            the cofactors as they are defined, products of entries: no factorization and no inverse, the same at
+                    singular, nearly singular and regular matrices
+  N >= 4, regular   C = det(a) a^-T (every determinant of the stack is a normal float32 number: `fn_det_extent`)
+  N >= 4, else      a = U diag(s) Vh, so C = det(U Vh) U diag(p) Vh with p_i the product of the other singular values: no
+                    division, so it holds at every rank, and where the determinant itself leaves float32's range
+The factorization and the determinant of U Vh are linalg.svd and linalg.det as nodes.
+
 AT A CORNER THAT IS SERVED the answer is a limit, not a derivative of both sides. Repeated eigenvalues or singular values
 in w or s, and a singular value of 0 in s: the gradient at the vectors the factorization answered, the limit along matrices
 with those vectors and values that differ; it is the derivative of every loss that weighs the equal ones equally (a trace, a
@@ -49,17 +59,22 @@ vector norm of order 0.
 WIDTHS. Every function here computes in float32, so its rule loses nothing by running in float32 (det multiplies a float64
 product of float32 pivots: its rule reads that product rounded once). An integer argument is read as its values.
 
-CARE: once per node and set of shapes. State: none. Unsafe memory operations: none."""
+CARE: once per node and set of shapes (`fn_det_extent`: once per determinant node that carries a gradient). State: none.
+Unsafe memory operations: none."""
+from std.memory import bitcast
 from autograd.rankn import ShapeN, rn_broadcast
+from autograd.function_node import FnRecord
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, rule_axes_text, RULE_EPS, RULE_EQ, RULE_GT, RULE_GE, RULE_LE, RULE_NE,
 )
+from core.result_store import result_at
+from training.checkpoint import _get_u64
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8820 .. 8839
 comptime FN_RULE_LINALG_FIRST = 8820
 comptime _SOLVE = 8820
 comptime _INV = 8821
-comptime _DET = 8822
+comptime FN_RULE_DET = 8822
 comptime _SLOGDET = 8823
 comptime _CHOLESKY = 8824
 comptime _EIGH = 8825
@@ -68,6 +83,10 @@ comptime _SVD = 8827
 comptime _SVDVALS = 8828
 comptime _LSTSQ = 8829
 comptime _NORM = 8830
+
+#: the range of the normal float32 numbers, as `fn_det_extent` reads a float64 determinant
+comptime _F32_LEAST = Float64(1.1754943508222875e-38)
+comptime _F32_MOST = Float64(3.4028234663852886e38)
 
 #: the part of a matrix a function reads
 comptime _GENERAL = 0
@@ -87,7 +106,7 @@ def fn_linalg_find(name: String) -> Int:
     if name == "linalg.inv":
         return _INV
     if name == "linalg.det":
-        return _DET
+        return FN_RULE_DET
     if name == "linalg.slogdet":
         return _SLOGDET
     if name == "linalg.cholesky":
@@ -123,8 +142,30 @@ def fn_linalg_words(name: String) -> String:
     return String("")
 
 
-def fn_linalg_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """The programs of `rule` for this node into `r`; False: no rule for these arguments (module note)."""
+def fn_det_extent(rec: FnRecord) raises -> Int:
+    """Which form of the cofactors the determinant node `rec` takes (module note, THE DETERMINANT): 0 when every
+    determinant it answered is a normal float32 number, so det(a) a^-T holds; 1 when one is 0 (the factor met a pivot of
+    0), outside float32's range or not a number. Part of the binding's signature, as a solver's extent
+    (autograd/ops_api.mojo `_function_graph`). The determinants are the call's own host answer: nothing is computed or
+    downloaded for this. Once per determinant node that carries a gradient, one compare per matrix of its stack."""
+    for k in range(len(rec.out_names)):  # small-loop(the call's one output)
+        if rec.out_names[k] != "det" or k >= len(rec.outs) or rec.outs[k].result == 0:
+            continue
+        ref field = result_at(rec.outs[k].result)[].arrays[rec.outs[k].field]
+        var count = field.count()
+        if field.on_device() or len(field.data) < 8 * count:
+            return 1
+        for i in range(count):  # driver-loop: over the stack's matrices (one float64 word each)
+            var size = abs(bitcast[DType.float64](_get_u64(field.data, 8 * i)))
+            if not (size >= _F32_LEAST and size <= _F32_MOST):
+                return 1
+        return 0
+    return 1
+
+
+def fn_linalg_rule(rule: Int, call: RuleCall, mut r: RuleBuild, extent: Int = 1) raises -> Bool:
+    """The programs of `rule` for this node into `r`; False: no rule for these arguments (module note). `extent`:
+    `fn_det_extent`'s word for a determinant; 1, the form that holds at every matrix, when the caller has none."""
     if rule == _SOLVE:
         return _solve(call, r)
     if rule == _LSTSQ:
@@ -138,8 +179,8 @@ def fn_linalg_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     if rule == _INV:
         return _inv(call, r)
-    if rule == _DET or rule == _SLOGDET:
-        return _det(call, r, rule == _SLOGDET)
+    if rule == FN_RULE_DET or rule == _SLOGDET:
+        return _det(call, r, rule == _SLOGDET, extent)
     if rule == _CHOLESKY:
         return _cholesky(call, r)
     if rule == _EIGH or rule == _EIGVALSH:
@@ -354,11 +395,117 @@ def _inv(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
-def _det(call: RuleCall, mut r: RuleBuild, log_form: Bool) raises -> Bool:
+def _small_cofactors(mut p: RuleProgram, a: Int, n: Int) raises -> Int:
+    """The cofactors of the n x n matrices `a`, n of 1, 2 or 3, as they are defined."""
+    if n == 1:
+        var shape = p.dims(a)
+        return p.full(shape, Float32(1))
+    if n == 2:
+        # [[a, b], [c, d]] read backwards is [[d, c], [b, a]], and the two entries off the diagonal change sign
+        var last = p.rank(a) - 1
+        var axes: List[Int] = [last - 1, last]
+        var turned = p.flip(a, axes)
+        var on = p.pattern(2, RULE_EQ)
+        var twice = p.scale(on, Float32(2))
+        var one = p.number(on, Float32(1))
+        var signs = p.sub(twice, one)
+        return p.mul(turned, signs)
+    # C_ij = a_(i+1, j+1) a_(i+2, j+2) - a_(i+1, j+2) a_(i+2, j+1), the places counted round the matrix (the signs of the
+    # definition come with the turn): read off a matrix of five rows and columns that repeats the first two
+    var top = p.narrow(a, -2, 0, 2)
+    var rows = p.join([a, top], -2)
+    var left = p.narrow(rows, -1, 0, 2)
+    var wide = p.join([rows, left], -1)
+    var near = p.narrow(wide, -2, 1, 3)
+    var far = p.narrow(wide, -2, 2, 3)
+    var near_1 = p.narrow(near, -1, 1, 3)
+    var far_2 = p.narrow(far, -1, 2, 3)
+    var near_2 = p.narrow(near, -1, 2, 3)
+    var far_1 = p.narrow(far, -1, 1, 3)
+    var first = p.mul(near_1, far_2)
+    var second = p.mul(near_2, far_1)
+    return p.sub(first, second)
+
+
+def _other_products(mut p: RuleProgram, values: Int) raises -> Int:
+    """(..., 1, K): at place i the product of the other ones of `values` (..., K). Row i of a (K, K) matrix holds them all
+    with 1 for the i-th, and its halves are multiplied together until one column is left: no division, so a value of 0
+    is a value like any other."""
+    var lead = p.lead(values, 1)
+    var k = p.dim(values, -1)
+    var line = p.reshape(values, _with(lead, 1, k))
+    var on = p.pattern(k, RULE_EQ)
+    var left = p.pick(on, on, line)
+    var width = k
+    while width > 1:  # small-loop(the halvings of K)
+        var half = width // 2
+        var first = p.narrow(left, -1, 0, half)
+        var second = p.narrow(left, -1, half, half)
+        var product = p.mul(first, second)
+        if width % 2 == 1:
+            var last = p.narrow(left, -1, width - 1, 1)
+            product = p.join([product, last], -1)
+        left = product
+        width -= half
+    return p.reshape(left, _with(lead, 1, k))
+
+
+def _not_finite(mut p: RuleProgram, v: Int) raises -> Int:
+    """1.0 for each value of `v` that is an infinity or not a number."""
+    var itself = p.sub(v, v)
+    var none = p.number(v, Float32(0))
+    return p.compare(RULE_NE, itself, none)
+
+
+def _det_cofactors(call: RuleCall, mut r: RuleBuild, n: Int) raises -> Bool:
+    """dA = G C with the cofactors C taken without the inverse, at any matrix (module note, THE DETERMINANT)."""
+    var a = r.keep_input(0)
+    var g = r.gradient()
+    var words = String("a cofactor of the matrix is not finite in float32, and the cofactors are the derivative")
+    var one_each = _with(r.backward.lead(a, 2), 1, 1)
+    if n <= 3:
+        var cofactors = _small_cofactors(r.backward, a, n)
+        var weight = r.backward.reshape(g, one_each)
+        var da = r.backward.mul(cofactors, weight)
+        r.give(0, da)
+        if n > 1:
+            var made = _small_cofactors(r.guard, 0, n)
+            var flag = _not_finite(r.guard, made)
+            r.refuse_if(flag, words)
+        return True
+    var parts = _thin_svd(r.backward, a)
+    var turn = r.backward.matmul(parts[0], parts[2])
+    # det(U Vh) is 1 or -1 up to its rounding
+    var turn_det = r.backward.call(String("linalg.det"), [turn], rule_mark(String("a"), 0), call.out_shape.dims())
+    var side = r.backward.sign(turn_det)
+    var signed = r.backward.mul(g, side)
+    var weight = r.backward.reshape(signed, one_each)
+    var products = _other_products(r.backward, parts[1])
+    var scaled = r.backward.mul(parts[0], products)
+    var cofactors = r.backward.matmul(scaled, parts[2])
+    var da = r.backward.mul(cofactors, weight)
+    r.give(0, da)
+    # the guard: an entry of a that is not finite (read as 0 by the singular values, which refuse it), or a product that is not
+    var bad_entry = _not_finite(r.guard, 0)
+    var none = r.guard.number(0, Float32(0))
+    var clean = r.guard.pick(bad_entry, none, 0)
+    var per_matrix = _with(r.guard.lead(0, 2), n)
+    var values = r.guard.call(String("linalg.svdvals"), [clean], rule_mark(String("a"), 0), per_matrix)
+    var checked = _other_products(r.guard, values)
+    var bad_product = _not_finite(r.guard, checked)
+    var flag = _either(r.guard, bad_entry, bad_product)
+    r.refuse_if(flag, words)
+    return True
+
+
+def _det(call: RuleCall, mut r: RuleBuild, log_form: Bool, extent: Int) raises -> Bool:
     if log_form and call.output == 0:
         _ = r.gradient()  # the sign is constant wherever the derivative exists: gradient 0
         r.refuse_answer(True, String("the matrix is singular, where the sign of the determinant jumps"))
         return True
+    var n = call.in_shapes[0].d[call.in_shapes[0].ndim - 1]
+    if not log_form and n > 0 and (n <= 3 or extent != 0):
+        return _det_cofactors(call, r, n)
     var a = r.keep_input(0)
     var y = -1 if log_form else r.keep_answer()
     var g = r.gradient()
@@ -372,12 +519,10 @@ def _det(call: RuleCall, mut r: RuleBuild, log_form: Bool) raises -> Bool:
         weight = r.backward.mul(weight, values)
     var da = r.backward.mul(turned, weight)
     r.give(0, da)
-    # a singular matrix answers 0, or the logarithm -infinity
+    # a singular matrix answers the logarithm -infinity. A determinant needs no guard here: `fn_det_extent` has seen that
+    # every one is a normal number (or the matrix is empty)
     if log_form:
         r.refuse_answer(False, String("the matrix is singular, where the logarithm of its determinant is -infinity"))
-    else:
-        r.refuse_answer(True, String("the determinant is 0 or beyond float32's range, and the rule (the determinant times ")
-                        + "the inverse) holds only for a nonsingular matrix whose determinant float32 holds")
     return True
 
 
