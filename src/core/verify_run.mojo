@@ -2424,10 +2424,10 @@ def _resolved_arrays(lane: VerifyLane, c: Int, fields: List[ResultArray]) raises
 
 def _words_into(lane: VerifyLane, c: Int, prefix: String, key: String, fields: List[ResultArray], keys: List[String],
                 mut values: List[SchemaValue]) raises:
-    """lane w941: a "*words" ref array of call `c`: the kept int64 words of Session.function_value of an estimator's state (its
-    saved state, whole numbers) written, separated by commas, in place of "{words}" in the call's text value `key`, as a
-    caller writes a saved state into a node's arguments ({"@state": [..]}). Refused in words when the earlier call kept no
-    such field or the call has no such text. Once per such call."""
+    """lane w941: a "*words" ref array of call `c`: the kept int64 words of Session.function_value of an estimator's state
+    (its saved state, whole numbers) written, separated by commas, in place of the text "{words}", quotes included, in the
+    call's text value `key`, as a caller writes a saved state into a node's arguments ({"@state": [..]}). Refused in words
+    when the earlier call kept no such field or the call has no such text. Once per such call."""
     for k in range(len(fields)):  # small-loop(the kept fields: a handful)
         if fields[k].name != prefix + "array" or fields[k].dtype != MEMBER_I64:
             continue
@@ -2438,8 +2438,8 @@ def _words_into(lane: VerifyLane, c: Int, prefix: String, key: String, fields: L
                 word |= Int(fields[k].data[8 * w + b]) << (8 * b)
             text += (", " if w > 0 else "") + String(word)
         for v in range(len(keys)):  # small-loop(the call's values: a handful)
-            if keys[v] == key and values[v].text.find("{words}") >= 0:
-                var whole = values[v].text.replace("{words}", text)
+            if keys[v] == key and values[v].text.find("\"{words}\"") >= 0:
+                var whole = values[v].text.replace("\"{words}\"", text)
                 values[v].text = whole^
                 return
     raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " writes a saved state's words into '" + key

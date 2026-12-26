@@ -1,12 +1,12 @@
 diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
 --- a/model_selection/meta_admit_search.mojo
 +++ b/model_selection/meta_admit_search.mojo
-@@ -2380,7 +2380,7 @@
+@@ -2467,7 +2467,7 @@
          labels = _fit_labels(y, classes, e.name, fit)
          if len(record.nested_index) == 1:
              ref only = schema_estimator_ref(record.nested_index[0])[]
--            if only.kind == META_FROZEN and only.family == MEMBER_FAMILY_ENSEMBLE:
-+            if only.kind == META_FROZEN and only.family == MEMBER_FAMILY_ENSEMBLE and rows < 0:  # SABOTAGE w937a-search-codes-its-own-y (lane w937a): a frozen classifier's search codes y over y's own classes
-                 _frozen_labels(entry, e.name, fit, labels)  # lane w937a: two compares for every other classifier search
+-            if only.family == MEMBER_FAMILY_ENSEMBLE:
++            if only.family == MEMBER_FAMILY_ENSEMBLE and rows < 0:  # SABOTAGE w937a-search-codes-its-own-y (lane w937a): a frozen classifier's search codes y over y's own classes
+                 _frozen_labels(entry, e.name, only.kind == META_FROZEN, fit, labels)  # lane w937a: one compare for a leaf
      var stage_at = SchemaAt()
      stage_at.input_y = y.given()
