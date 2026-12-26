@@ -36,7 +36,7 @@ from survival.w64 import WP64, IP32, BP8, W_ONE, W_ZERO, wsub, wint
 from survival.cox import cox_m, cox_width
 from survival.survival_device import (
     Scratch, Sorter, DeviceCoxSteps, dev_colsum, dev_seg_scan, k_fill_w, k_first_flag, k_uniq_flags, U32P,
-    SURV_TPB, SURV_DEVCTX_SLOT, surv_up_w, surv_new_w, surv_down_w, _segments, _segments_of_i8,
+    SURV_TPB, SURV_DEVCTX_SLOT, surv_up_w, _in_w, surv_new_w, surv_down_w, _segments, _segments_of_i8,
 )
 from survival.cox_tv_diag import (
     schoenfeld_group_body, schoenfeld_flag_body, schoenfeld_resid_body, ph_log_body, ph_rank_word,
@@ -149,56 +149,99 @@ def cox_tv_diag_device(x: Int, start: Int, stop: Int, event: Int, weights: Int, 
     host buffers at the *_dst addresses) or the proportional-hazards test (`test` True: each covariate's statistic
     and p-value at stat_dst / pval_dst) of a fitted Cox model on (start, stop] rows, on the device (module note).
     The addresses are the request's float64 buffers (weights and labels 0: none). Returns the event count."""
+    var kept = List[DeviceBuffer[DType.uint64]]()
+    var e_count = cox_tv_diag_run(x, start, stop, event, weights, labels, params, variance, mean, std, n, p, ties,
+                                  test, transform, se, stat_dst, pval_dst, 0, kept)
+    if len(kept) > 0:
+        var ctx = process_ctx[SURV_DEVCTX_SLOT]()
+        surv_down_w(ctx, kept[TV_SCH_ROWS], e_count, rows_dst)
+        surv_down_w(ctx, kept[TV_SCH_TIMES], e_count, times_dst)
+        surv_down_w(ctx, kept[TV_SCH_RESID], e_count * p, resid_dst)
+        surv_down_w(ctx, kept[TV_SCH_SCALED], e_count * p, scaled_dst)
+    return e_count
+
+
+#: the words `cox_tv_diag_run` keeps on the device: the event rows' rows, times, residuals and scaled residuals
+comptime TV_SCH_ROWS = 0
+comptime TV_SCH_TIMES = 1
+comptime TV_SCH_RESID = 2
+comptime TV_SCH_SCALED = 3
+#: its `there` bits: the request's address slot (survival/cox_tv_entry.mojo) of an input that lies in device memory;
+#: the fitted params and std (slots 6 and 9) are read on the host and are host words in every call
+comptime TV_DIAG_X = 1 << 0
+comptime TV_DIAG_START = 1 << 1
+comptime TV_DIAG_STOP = 1 << 2
+comptime TV_DIAG_EVENT = 1 << 3
+comptime TV_DIAG_WEIGHTS = 1 << 4
+comptime TV_DIAG_LABELS = 1 << 5
+comptime TV_DIAG_VARIANCE = 1 << 7
+comptime TV_DIAG_MEAN = 1 << 8
+
+
+def strata_codes_on(ctx: DeviceContext, mut ld: DeviceBuffer[DType.uint64], n: Int, mut sorter: Sorter,
+                    mut codes: DeviceBuffer[DType.int32]) raises -> Int:
+    """The n >= 1 stratum labels' codes 0 .. k-1 in ascending label order, on the device (survival/cox_tv.mojo
+    `encode_codes`); answers k."""
+    sorter.by_words(ctx, ld.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False)
+    var flags = ctx.enqueue_create_buffer[DType.int32](n)
+    var excl = ctx.enqueue_create_buffer[DType.int32](n)
+    ctx.enqueue_function[k_uniq_flags](
+        sorter.vals.unsafe_ptr(), ld.unsafe_ptr(), Int32(n), flags.unsafe_ptr(), excl.unsafe_ptr(),
+        grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+    )
+    var lbounds = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    var owner = ctx.enqueue_create_buffer[DType.int32](n)
+    var k = _segments(ctx, flags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), excl, n, sorter.bsum,
+                      lbounds.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                      owner.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), True)
+    ctx.enqueue_function[k_sch_codes](
+        sorter.order(), owner.unsafe_ptr(), codes.unsafe_ptr(), Int32(n),
+        grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+    )
+    ctx.synchronize()
+    _ = flags^
+    _ = excl^
+    _ = lbounds^
+    _ = owner^
+    return k
+
+
+def cox_tv_diag_run(x: Int, start: Int, stop: Int, event: Int, weights: Int, labels: Int, params: Int, variance: Int,
+                    mean: Int, std: Int, n: Int, p: Int, ties: Int, test: Bool, transform: Int, se: Int, stat_dst: Int,
+                    pval_dst: Int, there: Int, mut kept: List[DeviceBuffer[DType.uint64]]) raises -> Int:
+    """`cox_tv_diag_device` whose residuals stay on the device: with `test` False and at least one row, `kept` takes the
+    four buffers TV_SCH_* (the event count's rows of each; the run has waited). An input whose TV_DIAG_* bit is in
+    `there` is read where it lies. The event count."""
     if n < 1:
         if test:
             raise Error("ValueError: proportional_hazard_test: at least two events are needed (0 observed)")
         return 0
     var ctx = process_ctx[SURV_DEVCTX_SLOT]()
     var m = max(n, 1)
-    var xd = surv_up_w(ctx, x, n * p)
-    var td = surv_up_w(ctx, stop, n)
-    var ed = surv_up_w(ctx, event, n)
-    var nd = surv_up_w(ctx, start, n)
+    var xd = _in_w(ctx, x, n * p, there & TV_DIAG_X)
+    var td = _in_w(ctx, stop, n, there & TV_DIAG_STOP)
+    var ed = _in_w(ctx, event, n, there & TV_DIAG_EVENT)
+    var nd = _in_w(ctx, start, n, there & TV_DIAG_START)
     var wd: DeviceBuffer[DType.uint64]
     if weights != 0:
-        wd = surv_up_w(ctx, weights, n)
+        wd = _in_w(ctx, weights, n, there & TV_DIAG_WEIGHTS)
     else:
         wd = surv_new_w(ctx, n)
         ctx.enqueue_function[k_fill_w](
             wd.unsafe_ptr(), Int32(n), W_ONE, grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
-    var mean_d = surv_up_w(ctx, mean, p)
+    var mean_d = _in_w(ctx, mean, p, there & TV_DIAG_MEAN)
     var std_d = surv_up_w(ctx, std, p)
     var params_d = surv_up_w(ctx, params, p)
-    var var_d = surv_up_w(ctx, variance, p * p)
+    var var_d = _in_w(ctx, variance, p * p, there & TV_DIAG_VARIANCE)
     var sorter = Sorter(ctx, n)
     # the strata: codes 0 .. k-1 in ascending label order, on the device
     var codes = ctx.enqueue_create_buffer[DType.int32](m)
     var k = 1
     if labels != 0 and n > 0:
-        var ld = surv_up_w(ctx, labels, n)
-        sorter.by_words(ctx, ld.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False)
-        var flags = ctx.enqueue_create_buffer[DType.int32](m)
-        var excl = ctx.enqueue_create_buffer[DType.int32](m)
-        ctx.enqueue_function[k_uniq_flags](
-            sorter.vals.unsafe_ptr(), ld.unsafe_ptr(), Int32(n), flags.unsafe_ptr(), excl.unsafe_ptr(),
-            grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
-        )
-        var lbounds = ctx.enqueue_create_buffer[DType.int32](n + 1)
-        var owner = ctx.enqueue_create_buffer[DType.int32](m)
-        k = _segments(ctx, flags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), excl, n, sorter.bsum,
-                      lbounds.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                      owner.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), True)
-        ctx.enqueue_function[k_sch_codes](
-            sorter.order(), owner.unsafe_ptr(), codes.unsafe_ptr(), Int32(n),
-            grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
-        )
-        ctx.synchronize()
+        var ld = _in_w(ctx, labels, n, there & TV_DIAG_LABELS)
+        k = strata_codes_on(ctx, ld, n, sorter, codes)
         _ = ld^
-        _ = flags^
-        _ = excl^
-        _ = lbounds^
-        _ = owner^
     else:
         ctx.enqueue_memset(codes, Int32(0))
     var has_strata = k > 1
@@ -251,12 +294,7 @@ def cox_tv_diag_device(x: Int, start: Int, stop: Int, event: Int, weights: Int, 
                 ores.unsafe_ptr(), oscaled.unsafe_ptr(), Int32(e_count),
                 grid_dim=(_grid(e_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
             )
-        if not test:
-            surv_down_w(ctx, orow, e_count, rows_dst)
-            surv_down_w(ctx, otime, e_count, times_dst)
-            surv_down_w(ctx, ores, e_count * p, resid_dst)
-            surv_down_w(ctx, oscaled, e_count * p, scaled_dst)
-        else:
+        if test:
             _ph_test_on(ctx, otime, oscaled, e_count, p, transform, nd, td, ed, wd, n, se, stat_dst, pval_dst)
         ctx.synchronize()
         _ = len(beta)
@@ -264,10 +302,16 @@ def cox_tv_diag_device(x: Int, start: Int, stop: Int, event: Int, weights: Int, 
         _ = eflags^
         _ = picked^
         _ = pdummy^
-        _ = orow^
-        _ = otime^
-        _ = ores^
-        _ = oscaled^
+        if not test:
+            kept.append(orow^)
+            kept.append(otime^)
+            kept.append(ores^)
+            kept.append(oscaled^)
+        else:
+            _ = orow^
+            _ = otime^
+            _ = ores^
+            _ = oscaled^
         _ = steps^
     elif test:
         raise Error("ValueError: proportional_hazard_test: at least two events are needed (0 observed)")

@@ -12,30 +12,33 @@ THE OPERATIONS (SURVIVAL_TV_OPERATIONS) and THE REQUEST of each (every address b
 buffers unless said; `n` rows):
   0 to_long_format            a: 0 duration (n), 1 start out (n), 2 stop out (n)                     i: 0 n
   1 add_covariate_to_timeline a: 0 long_form (n x c), 1 cv id (m), 2 cv time (m), 3 cv values (m x q),
-                              4 base block out (capacity x c), 5 covariates block out (capacity x q), 6 enum out
-                              (capacity)
                               i: 0 n, 1 c, 2 m, 3 q, 4 id_col, 5 start_col, 6 stop_col, 7 event_col,
-                              8 cumulative_sum, 9 add_enum, 10 overwrite, 11 capacity       f: 0 delay
-                              result: the interval count
+                              8 cumulative_sum, 9 add_enum, 10 overwrite                    f: 0 delay
+                              result: the RESULT of long_form (rows x c), covariates (rows x q), enum (rows)
   2 schoenfeld_residuals      a: 0 X (n x p), 1 start (n), 2 stop (n), 3 event (n), 4 weights (n; 0 none),
                               5 strata labels (n; 0 none), 6 params (p), 7 variance (p x p), 8 norm mean (p),
-                              9 norm std (p), 10 residuals out (n x p), 11 scaled out (n x p), 12 rows out (n),
-                              13 times out (n)
-                              i: 0 n, 1 p, 2 ties (0 efron, 1 breslow)                       result: the event count
+                              9 norm std (p)
+                              i: 0 n, 1 p, 2 ties (0 efron, 1 breslow)
+                              result: the RESULT of residuals, scaled_residuals (events x p), rows, times (events)
   3 proportional_hazard_test  a: 0 .. 9 as 2, 10 standard errors (p), 11 statistics out (p), 12 p-values out (p)
                               i: 0 n, 1 p, 2 ties, 3 time_transform (0 identity, 1 log, 2 rank, 3 km)
   4 survival_along_path       a: 0 path id (r), 1 start (r), 2 stop (r), 3 X (r x p), 4 strata codes (r; 0 none:
                               the fit's one baseline column), 5 norm mean (p), 6 params (p), 7 baseline times (b),
-                              8 baseline cumulative hazard (b x k), 9 evaluation times (t), 10 cumulative hazard out
-                              (capacity x t: subjects x times), 11 survival out (capacity x t)
-                              i: 0 r, 1 p, 2 b, 3 k, 4 t, 5 capacity                          result: the subject count
+                              8 baseline cumulative hazard (b x k), 9 evaluation times (t)
+                              i: 0 r, 1 p, 2 b, 3 k, 4 t
+                              result: the RESULT of cumulative_hazard, survival_function (subjects x times)
   5 concordance_index_time_varying
                               a: 0 start (n), 1 stop (n), 2 event (n), 3 predicted scores (n, higher = more risk),
                               4 strata labels (n; 0 none), 5 the index out (1)                i: 0 n
+ints SURVIVAL_TV_DTYPE + s hold the dtype word of the array at address s: its device bit says the array lies in device
+memory (lane w911; the GPU column's entry reads it there and then answers device fields; op 0's outputs are fields of
+a RESULT only then, for an address 1 or 2 that is 0). The CPU column is never lent one.
 Every refusal is the native error sink's text, in the public words. Cost: what each operation's file states; this
 entry reads its words once per call.
 """
 from std.math import nan
+from core.device_write import on_device
+from core.fn_entry_kit import FN_F64, FnResult
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.native_descriptor_abi import NativeDescriptorError
@@ -43,16 +46,18 @@ from core.native_descriptor_call import native_descriptor_report
 from survival.common import F64P, I32P, tasks_for
 from survival.cox import COX_EFRON, COX_BRESLOW
 from survival.cox_tv import CoxTvTable, encode_codes, cox_tv_concordance_host, par_copy64
-from survival.cox_tv_long import to_long_format_columns, covariate_timeline
+from survival.cox_tv_long import Timeline, to_long_format_columns, covariate_timeline
 from survival.cox_tv_diag import (
-    cox_schoenfeld_host, cox_ph_test_host, tv_path_bounds, tv_path_host, COX_PH_IDENTITY, COX_PH_KM,
+    Schoenfeld, cox_schoenfeld_host, cox_ph_test_host, tv_path_bounds, tv_path_host, COX_PH_IDENTITY, COX_PH_KM,
 )
 
 comptime SURVIVAL_TV_ABI = "mojolearn.survival.timevarying.v1"
 comptime SURVIVAL_TV_OPERATIONS = "0 to_long_format -;1 add_covariate_to_timeline delay;2 schoenfeld_residuals -;3 proportional_hazard_test -;4 survival_along_path -;5 concordance_index_time_varying -"
 comptime SURVIVAL_TV_OPERATION_COUNT = 6
 comptime SURVIVAL_TV_ADDRESSES = 14
-comptime SURVIVAL_TV_INTS = 12
+comptime SURVIVAL_TV_INTS = 26
+#: the int of address slot 0's dtype word (the other slots' follow; core/device_write.mojo `on_device`)
+comptime SURVIVAL_TV_DTYPE = 12
 comptime SURVIVAL_TV_FLOATS = 1
 comptime SURVIVAL_TV_OP_LONG = 0
 comptime SURVIVAL_TV_OP_TIMELINE = 1
@@ -66,6 +71,43 @@ comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 
 def _f(a: _IntP, slot: Int) -> F64P:
     return F64P(unsafe_from_address=a[slot])
+
+
+@always_inline
+def _at(address: Int) -> F64P:
+    return F64P(unsafe_from_address=address)
+
+
+def tv_there(q: _IntP) -> Int:
+    """One bit per address slot whose array lies in device memory (its dtype word's device bit: lane w911); 0 for a
+    call that was lent none."""
+    var there = 0
+    for slot in range(SURVIVAL_TV_ADDRESSES):  # small-loop(the request's 14 address slots)
+        if on_device(q[SURVIVAL_TV_DTYPE + slot]):
+            there |= 1 << slot
+    return there
+
+
+def _fields_f64(var names: List[String]) -> FnResult:
+    """An entry RESULT of float64 fields, by the schema's output names in its order."""
+    var n = len(names)
+    return FnResult(names^, List[Int](length=n, fill=FN_F64))
+
+
+def tv_long_fields() -> FnResult:
+    return _fields_f64([String("start"), String("stop")])
+
+
+def tv_timeline_fields() -> FnResult:
+    return _fields_f64([String("long_form"), String("covariates"), String("enum")])
+
+
+def tv_schoenfeld_fields() -> FnResult:
+    return _fields_f64([String("residuals"), String("scaled_residuals"), String("rows"), String("times")])
+
+
+def tv_path_fields() -> FnResult:
+    return _fields_f64([String("cumulative_hazard"), String("survival_function")])
 
 
 def tv_strata_codes(labels: Int, n: Int) -> Tuple[List[Int32], Int]:
@@ -139,26 +181,52 @@ def survival_tv_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
         if operation == SURVIVAL_TV_OP_LONG:
             to_long_format_columns(_f(a, 0), q[0], _f(a, 1), _f(a, 2))
         elif operation == SURVIVAL_TV_OP_TIMELINE:
-            word = survival_tv_timeline(a, q, f)
+            var c = q[1]
+            var qv = q[3]
+            var tl = _timeline_of(a, q, f)
+            var fields = tv_timeline_fields()
+            par_copy64(_at(fields.alloc(0, [tl.rows, c])), F64P(unsafe_from_address=Int(tl.base.unsafe_ptr())),
+                       tl.rows * c)
+            par_copy64(_at(fields.alloc(1, [tl.rows, qv])), F64P(unsafe_from_address=Int(tl.covariates.unsafe_ptr())),
+                       tl.rows * qv)
+            if q[9] != 0:
+                par_copy64(_at(fields.alloc(2, [tl.rows])), F64P(unsafe_from_address=Int(tl.enum.unsafe_ptr())),
+                           tl.rows)
+            _ = tl^
+            word = fields.mint()
         elif operation == SURVIVAL_TV_OP_SCHOENFELD:
-            word = survival_tv_schoenfeld(a, q)
+            var p = q[1]
+            var sch = _schoenfeld_of(a, q)
+            var e_count = sch.count
+            var fields = tv_schoenfeld_fields()
+            par_copy64(_at(fields.alloc(0, [e_count, p])), F64P(unsafe_from_address=Int(sch.residuals.unsafe_ptr())),
+                       e_count * p)
+            par_copy64(_at(fields.alloc(1, [e_count, p])), F64P(unsafe_from_address=Int(sch.scaled.unsafe_ptr())),
+                       e_count * p)
+            par_copy64(_at(fields.alloc(2, [e_count])), F64P(unsafe_from_address=Int(sch.rows.unsafe_ptr())), e_count)
+            par_copy64(_at(fields.alloc(3, [e_count])), F64P(unsafe_from_address=Int(sch.times.unsafe_ptr())), e_count)
+            _ = sch^
+            word = fields.mint()
         elif operation == SURVIVAL_TV_OP_PH_TEST:
             survival_tv_ph_test(a, q)
         elif operation == SURVIVAL_TV_OP_PATH:
             var r = q[0]
             var bounds = tv_path_bounds(_f(a, 0), _f(a, 1), r)
             var subjects = len(bounds) - 1
-            survival_tv_path_check(q, subjects)
+            survival_tv_path_check(q)
             var codes = List[Int32](length=1, fill=Int32(0))
             var strata = I32P(unsafe_from_address=Int(codes.unsafe_ptr()))
             var has_strata = a[4] != 0
             if has_strata:
                 codes = survival_tv_path_codes(_f(a, 4), r, q[3])
                 strata = I32P(unsafe_from_address=Int(codes.unsafe_ptr()))
+            var fields = tv_path_fields()
+            var cum_dst = fields.alloc(0, [subjects, q[4]])
+            var surv_dst = fields.alloc(1, [subjects, q[4]])
             tv_path_host(bounds, _f(a, 1), _f(a, 2), _f(a, 3), strata, has_strata, _f(a, 5), _f(a, 6), q[1],
-                         _f(a, 7), _f(a, 8), q[2], q[3], _f(a, 9), q[4], _f(a, 10), _f(a, 11))
+                         _f(a, 7), _f(a, 8), q[2], q[3], _f(a, 9), q[4], _at(cum_dst), _at(surv_dst))
             _ = len(codes)
-            word = subjects
+            word = fields.mint()
         elif operation == SURVIVAL_TV_OP_CONCORDANCE:
             _f(a, 5)[0] = tv_concordance_request(a, q[0])
         else:
@@ -178,14 +246,19 @@ def survival_tv_timeline_admit(q: _IntP) raises:
             + " among the change values with overwrite=True")
 
 
-def survival_tv_timeline(a: _IntP, q: _IntP, f: F64P) raises -> Int:
-    """Operation 1: the split table into the caller's buffers (capacity rows); the interval count."""
+def _timeline_of(a: _IntP, q: _IntP, f: F64P) raises -> Timeline:
+    """Operation 1: the split table (survival/cox_tv_long.mojo `covariate_timeline`)."""
     survival_tv_timeline_admit(q)
-    var n = q[0]
+    return covariate_timeline(_f(a, 0), q[0], q[1], q[4], q[5], q[6], q[7], _f(a, 1), _f(a, 2), _f(a, 3), q[2], q[3],
+                              q[8] != 0, f[0])
+
+
+def survival_tv_timeline(a: _IntP, q: _IntP, f: F64P) raises -> Int:
+    """Operation 1's split table into the caller's buffers (capacity rows; the native check's form); the interval
+    count."""
     var c = q[1]
     var qv = q[3]
-    var tl = covariate_timeline(_f(a, 0), n, c, q[4], q[5], q[6], q[7], _f(a, 1), _f(a, 2), _f(a, 3), q[2], qv,
-                                q[8] != 0, f[0])
+    var tl = _timeline_of(a, q, f)
     var capacity = q[11]
     if tl.rows > capacity:
         raise Error("RuntimeError: add_covariate_to_timeline: " + String(tl.rows) + " intervals, the output holds "
@@ -208,8 +281,8 @@ def tv_ties(code: Int) raises -> Int:
     raise Error("ValueError: ties must be 'efron' or 'breslow'")
 
 
-def survival_tv_schoenfeld(a: _IntP, q: _IntP) raises -> Int:
-    """Operation 2: the residuals of the event rows (time order) into the caller's n-row buffers; the event count."""
+def _schoenfeld_of(a: _IntP, q: _IntP) raises -> Schoenfeld:
+    """Operation 2: the residuals of the event rows, in time order."""
     var n = q[0]
     var p = q[1]
     var params = _copy(_f(a, 6), p)
@@ -223,12 +296,19 @@ def survival_tv_schoenfeld(a: _IntP, q: _IntP) raises -> Int:
                                   I32P(unsafe_from_address=Int(codes[0].unsafe_ptr())), codes[1] > 1, n, p, codes[1],
                                   mean, std, params, variance, tv_ties(q[2]))
     _ = codes^
+    _ = len(weights)
+    return sch^
+
+
+def survival_tv_schoenfeld(a: _IntP, q: _IntP) raises -> Int:
+    """Operation 2's residuals into the caller's n-row buffers (the native check's form); the event count."""
+    var p = q[1]
+    var sch = _schoenfeld_of(a, q)
     var e_count = sch.count
     par_copy64(_f(a, 12), F64P(unsafe_from_address=Int(sch.rows.unsafe_ptr())), e_count)
     par_copy64(_f(a, 13), F64P(unsafe_from_address=Int(sch.times.unsafe_ptr())), e_count)
     par_copy64(_f(a, 10), F64P(unsafe_from_address=Int(sch.residuals.unsafe_ptr())), e_count * p)
     par_copy64(_f(a, 11), F64P(unsafe_from_address=Int(sch.scaled.unsafe_ptr())), e_count * p)
-    _ = len(weights)
     _ = sch^
     return e_count
 
@@ -269,10 +349,7 @@ def survival_tv_ph_test(a: _IntP, q: _IntP) raises:
     _ = len(weights)
 
 
-def survival_tv_path_check(q: _IntP, subjects: Int) raises:
-    if subjects > q[5]:
-        raise Error("RuntimeError: survival_along_path: " + String(subjects) + " subjects, the output holds "
-            + String(q[5]))
+def survival_tv_path_check(q: _IntP) raises:
     if q[2] < 1:
         raise Error("ValueError: survival_along_path: the baseline has no event time")
 
