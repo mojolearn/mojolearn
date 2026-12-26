@@ -244,6 +244,11 @@ def test_mx_device_arrays() raises:
         var word = state ^ (state >> 13)
         if i >= rows * cols // 2:
             word = (word & 0x80780000) | ((100 + ((word >> 25) % 12)) << 23)  # few fraction bits: ties
+        # a NaN in a full block, one in a short block, and an infinity alone in a short block
+        if i == 40 or i == cols + 70:
+            word = UInt32(0x7FC00001)
+        elif i == 3 * cols - 1:
+            word = UInt32(0xFF800000)
         x.append(bitcast[DType.float32](word))
     var ctx = process_ctx[_CTX]()
     for element in [MX_E4M3, MX_E5M2, MX_E2M1]:  # small-loop: the three formats
@@ -251,18 +256,24 @@ def test_mx_device_arrays() raises:
         var code_count = rows * mx_code_bytes(element, cols)
         var scale_count = rows * mx_blocks(cols)
         var params: List[Int] = [rows, cols, element]
+        var pack_params: List[Int] = [rows, cols, element, 1]
         var codes_gpu = List[UInt8](length=code_count, fill=0)
         var codes_host = List[UInt8](length=code_count, fill=0)
         var scales_gpu = List[UInt8](length=scale_count, fill=0)
         var scales_host = List[UInt8](length=scale_count, fill=0)
-        _ = mx_pack_gpu([Int(codes_gpu.unsafe_ptr()), Int(scales_gpu.unsafe_ptr()), Int(x.unsafe_ptr())], params)
-        _ = mx_pack_host([Int(codes_host.unsafe_ptr()), Int(scales_host.unsafe_ptr()), Int(x.unsafe_ptr())], params)
-        _same_typed[DType.uint8](label + " codes host-input == host column", codes_gpu, codes_host)
-        _same_typed[DType.uint8](label + " scales host-input == host column", scales_gpu, scales_host)
+        # the overflow method of the 8-bit elements first, then the saturate method, whose bytes the rest reads
+        for saturate in range(1 if element == MX_E2M1 else 0, 2):  # small-loop: the two methods
+            pack_params[3] = saturate
+            var which = label + " saturate " + String(saturate)
+            _ = mx_pack_gpu([Int(codes_gpu.unsafe_ptr()), Int(scales_gpu.unsafe_ptr()), Int(x.unsafe_ptr())], pack_params)
+            _ = mx_pack_host([Int(codes_host.unsafe_ptr()), Int(scales_host.unsafe_ptr()), Int(x.unsafe_ptr())],
+                             pack_params)
+            _same_typed[DType.uint8](which + " codes host-input == host column", codes_gpu, codes_host)
+            _same_typed[DType.uint8](which + " scales host-input == host column", scales_gpu, scales_host)
         var hx = _put(ctx, x)
         var hc = train_dev_alloc(ctx, train_dev_words(code_count, 1))
         var hs = train_dev_alloc(ctx, train_dev_words(scale_count, 1))
-        _lent(LIN_OP_TO_MX, [hc, hs, hx], params)
+        _lent(LIN_OP_TO_MX, [hc, hs, hx], pack_params)
         _same_typed[DType.uint8](label + " codes device == host column", _get_typed[DType.uint8](ctx, hc, code_count),
                                  codes_host)
         _same_typed[DType.uint8](label + " scales device == host column", _get_typed[DType.uint8](ctx, hs, scale_count),

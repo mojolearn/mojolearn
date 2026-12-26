@@ -149,12 +149,14 @@ def _code_at(codes: List[UInt8], element: Int, row: Int, col: Int, cols: Int) ->
     return Int(codes[row * cols + col])
 
 
-def _pack_blocks(element: Int, words: List[UInt32], rows: Int, cols: Int) raises:
+def _pack_blocks(element: Int, words: List[UInt32], rows: Int, cols: Int, saturate: Int = 1) raises:
+    """`saturate` 0: Table 3's overflow method. The code after the largest one is searched too, with the value its fields
+    would have: E4M3's NaN and E5M2's infinity stand there."""
     var f = _Format(element)
     var code_bytes = mx_code_bytes(element, cols)
     var codes = List[UInt8](length=rows * code_bytes, fill=UInt8(0xAA))
     var scales = List[UInt8](length=rows * mx_blocks(cols), fill=UInt8(0xAA))
-    _ = mx_pack_native([_bytes_at(codes), _bytes_at(scales), _at(words)], [rows, cols, element])
+    _ = mx_pack_native([_bytes_at(codes), _bytes_at(scales), _at(words)], [rows, cols, element, saturate])
     for row in range(rows):
         if element == MX_E2M1 and cols % 2 != 0:
             require(Int(codes[(row + 1) * code_bytes - 1]) < 16, "an odd row's last half byte is 0")
@@ -191,14 +193,14 @@ def _pack_blocks(element: Int, words: List[UInt32], rows: Int, cols: Int) raises
                 var x = _word_value(min(magnitude, UInt32(0x7F7FFFFF))) * _pow2(127 - scale)
                 var nearest = 0
                 var distance = x
-                for code in range(1, f.largest + 1):  # small-loop: every finite element
+                for code in range(1, f.largest + 2 - saturate):  # small-loop: every finite element
                     var away = abs(x - f.value(code))
                     if away < distance or (away == distance and code % 2 == 0):
                         nearest = code
                         distance = away
                 if (word >> 31) != 0:
                     nearest += f.sign()
-                require(got == nearest, place +": the nearest element is " + String(nearest))
+                require(got == nearest, place + ": the nearest element is " + String(nearest))
     _ = len(words)
     _ = len(codes)
     _ = len(scales)
@@ -206,7 +208,13 @@ def _pack_blocks(element: Int, words: List[UInt32], rows: Int, cols: Int) raises
 
 def test_blocks_against_a_search() raises:
     var anything = _words(3 * 77, 0)
+    anything[40] = UInt32(0xFFC00001)  # a NaN in a full block, one in a short block, and an infinity alone
+    anything[77 + 70] = UInt32(0x7F800001)
+    anything[2 * 77 + 76] = UInt32(0xFF800000)
     var close = _words(8 * 99, 12)
+    for element in [MX_E4M3, MX_E5M2]:  # small-loop: the formats with an overflow method
+        _pack_blocks(element, anything, 3, 77, 0)
+        _pack_blocks(element, close, 8, 99, 0)
     for element in [MX_E4M3, MX_E5M2, MX_E2M1]:  # small-loop: the three formats
         _pack_blocks(element, anything, 3, 77)
         _pack_blocks(element, close, 8, 99)
@@ -223,7 +231,8 @@ def _there_and_back[ELEMENT: Int]() raises:
         for code in range(2 * f.sign()):
             if (code & (f.sign() - 1)) > f.largest:
                 continue
-            var back = mx_pack_value[ELEMENT](mx_unpack_value[ELEMENT](UInt32(code), UInt32(scale)), UInt32(scale))
+            var back = mx_pack_value[ELEMENT](mx_unpack_value[ELEMENT](UInt32(code), UInt32(scale)), UInt32(scale),
+                                              UInt32(f.largest))
             require(Int(back) == code, "element " + String(ELEMENT) + " code " + String(code) + " scale " + String(scale)
                     + " came back as " + String(Int(back)))
 
@@ -245,14 +254,14 @@ def test_the_split_moves_no_byte() raises:
         var codes = List[UInt8](length=rows * width, fill=UInt8(0))
         var scales = List[UInt8](length=rows * across, fill=UInt8(0))
         var values = List[UInt32](length=rows * cols, fill=UInt32(0))
-        _ = mx_pack_native([_bytes_at(codes), _bytes_at(scales), _at(words)], [rows, cols, element])
+        _ = mx_pack_native([_bytes_at(codes), _bytes_at(scales), _at(words)], [rows, cols, element, 1])
         _ = mx_unpack_native([_at(values), _bytes_at(codes), _bytes_at(scales)], [rows, cols, element])
         var row_codes = List[UInt8](length=width, fill=UInt8(0))
         var row_scales = List[UInt8](length=across, fill=UInt8(0))
         var row_values = List[UInt32](length=cols, fill=UInt32(0))
         for row in range(rows):
             _ = mx_pack_native([_bytes_at(row_codes), _bytes_at(row_scales), _at(words) + 4 * row * cols],
-                               [1, cols, element])
+                               [1, cols, element, 1])
             _ = mx_unpack_native([_at(row_values), _bytes_at(row_codes), _bytes_at(row_scales)], [1, cols, element])
             var same = True
             for i in range(width):
