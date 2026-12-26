@@ -771,6 +771,12 @@ def law_raw_moment[DIST: Int](order: D64, s1: D64, s2: D64, s3: D64, loc: D64, s
         comptime if _has_powers(DIST):
             if _near_end[DIST](n, s1, s2, s3):
                 return _raw_of_powers[DIST](n, loc, scale, s1, s2, s3, s4)
+        comptime if DIST == LAW_STUDENTIZED_RANGE:
+            # closed but for the range's own integral a power (core/contin_laws_integral.mojo `range_raw_moment`), as the
+            # mean and the variance are (lane w944: this integrated x^n over a density that is an integral of integrals).
+            # Where loc is not below 0 no term has another sign, so the sum holds the moments' own error
+            if not dlt(loc, D64_ZERO):
+                return _raw_of_powers[DIST](n, loc, scale, s1, s2, s3, s4)
         comptime if DIST >= LAW_INTEGRAL_FIRST:
             if n == 1:  # (exact where the mean is)
                 return dadd(loc, dmul(scale, _integral_stat[DIST, CONT_MEAN](s1, s2, s3, s4)))
@@ -906,6 +912,8 @@ def _power_moment[DIST: Int](k: Int, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
     elif DIST == LAW_BURR12:
         var t = ddiv(kk, s1)
         return dexp(dsub(dadd(sd_gammaln(dadd(D64_ONE, t)), sd_gammaln(dsub(s2, t))), sd_gammaln(s2)))
+    elif DIST == LAW_STUDENTIZED_RANGE:
+        return range_raw_moment(k, s1, s2)
     elif DIST == LAW_INVWEIBULL:
         return dexp(sd_gammaln(dsub(D64_ONE, ddiv(kk, s1))))
     elif DIST == LAW_GENGAMMA:

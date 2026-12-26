@@ -62,7 +62,7 @@ from core.special_d64 import sd_digamma, sd_expm1, sd_gammaln, sd_log1mexp, sd_l
 from core.tails_d64 import _q, d_betainc, d_log_gamma_ratio, d_norm_logpdf, d_t_logpdf
 from core.special_tails_eval import (
     TailsP, _operand, put_word, _dist_ok, _dist_lower, _dist_upper, _std_cdf, _std_sf, _std_ppf, _std_isf, disc_row,
-    dist_discrete, dist_fourth, dist_loc, dist_third, law_row, plan_fourth, plan_list, ST_NORM, ST_T, ST_CHI2, ST_BETA, ST_GAMMA,
+    dist_discrete, dist_fourth, dist_loc, dist_third, is_further_law, law_row, plan_fourth, plan_list, ST_NORM, ST_T, ST_CHI2, ST_BETA, ST_GAMMA,
     ST_MORE, ST_DISC_LAST, ST_NCH_WALLENIUS, ST_POISSON_BINOM, TAILS_PLAN_WORDS, TP_FLAG,
 )
 from core.discrete_further_d64 import nch_ok, nch_stat, pbinom_stat  # lane w808
@@ -74,6 +74,7 @@ from core.contin_laws_moments import (  # lane w803: every further law's by its 
     power_rest, quantile_place, rest_slope,
 )
 from core.contin_laws_integral import QUANTILE_HIGH, QUANTILE_LOW, quantile_node
+from core.contin_laws import LAW_GAUSSHYPER  # lane w944: `_hyper_expect`
 
 #: the compute codes are DK_STRIDE d + k
 comptime DK_STRIDE = 16
@@ -527,6 +528,42 @@ def _moment_of[DIST: Int](k: Int, s1: D64, s2: D64, s3: D64, loc: D64, scale: D6
         return _raw_moment[DIST](dfrom_int(k), s1, s2, loc, scale)
 
 
+def _hyper_share[DIST: Int](za: D64, zb: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
+    """The probability of [za, zb], each end measured from its nearer tail."""
+    var low = _std_cdf[DIST](za, s1, s2, s3, s4)
+    if not dlt(low, D64_HALF):
+        return dsub(_std_sf[DIST](za, s1, s2, s3, s4), _std_sf[DIST](zb, s1, s2, s3, s4))
+    var high = _std_sf[DIST](zb, s1, s2, s3, s4)
+    if not dlt(high, D64_HALF):
+        return dsub(_std_cdf[DIST](zb, s1, s2, s3, s4), low)
+    return dsub(D64_ONE, dadd(low, high))
+
+
+def _hyper_expect[DIST: Int, KIND: Int](za: D64, zb: D64, s1: D64, s2: D64, s3: D64, s4: D64, loc: D64, scale: D64,
+                                        mut mass: D64) -> D64:
+    """gausshyper's integral of loc + scale x (KIND DK_EXPECT), or of its square, over [za, zb], and the range's
+    probability into `mass` (lane w944; it was the rule of `_expect_piece`, whose every node solves the law's quantile, an
+    iteration over integrals).
+    CLOSED. The density is x^(a-1) (1-x)^(b-1) (1+z x)^(-c) over its integral, so x^k times it is the density at a + k times
+    E x^k: the integral of x^k over a range is E x^k times the range's probability at (a + k, b, c, z). Two or three
+    probabilities a power and the moment, no quantile.
+    THE BOUND. The moment and each probability hold their own rules' 1e-14, the products and the sum below three more
+    roundings a term. Where loc is not below 0 no term has another sign, so the answer holds that; below 0 it holds it of
+    the terms' size, as the rule at the quantiles did (its integrand rounds loc + scale x there). A range's probability is
+    a difference of its ends' as before (`mass` of `_expect_by_quantile`)."""
+    mass = _hyper_share[DIST](za, zb, s1, s2, s3, s4)
+    var first = dmul(law_raw_moment[law_row(DIST)](D64_ONE, s1, s2, s3, D64_ZERO, D64_ONE, s4),
+                     _hyper_share[DIST](za, zb, dadd(s1, D64_ONE), s2, s3, s4))
+    comptime if KIND == DK_EXPECT:
+        return dadd(dmul(loc, mass), dmul(scale, first))
+    else:
+        var two = dfrom_int(2)
+        var second = dmul(law_raw_moment[law_row(DIST)](two, s1, s2, s3, D64_ZERO, D64_ONE, s4),
+                          _hyper_share[DIST](za, zb, dadd(s1, two), s2, s3, s4))
+        var cross = dmul(dmul(two, dmul(loc, scale)), first)
+        return dadd(dadd(dmul(dmul(loc, loc), mass), cross), dmul(dmul(scale, scale), second))
+
+
 def _expect_by_quantile[DIST: Int, KIND: Int](lb: D64, ub: D64, s1: D64, s2: D64, s3: D64, loc: D64, scale: D64,
                                               conditional: Bool, s4: D64 = D64_ZERO) -> D64:
     """scipy.stats.<DIST>.expect of g (x, x^2 or log x) over [lb, ub]. Over the whole support the moment itself; else the
@@ -576,6 +613,11 @@ def _expect_by_quantile[DIST: Int, KIND: Int](lb: D64, ub: D64, s1: D64, s2: D64
                 if disnan(whole) or deq(dabs(whole), D64_INF):
                     var end = D64_NEG_INF if down and KIND == DK_EXPECT else D64_INF
                     return dneg(end) if turned and not conditional else end
+    comptime if is_further_law(DIST) and law_row(DIST) == LAW_GAUSSHYPER and KIND != DK_EXPECT_LOG:
+        value = _hyper_expect[DIST, KIND](za, zb, s1, s2, s3, s4, loc, scale, mass)
+        if conditional:
+            return ddiv(value, mass)
+        return dneg(value) if turned else value
     var fa = _std_cdf[DIST](za, s1, s2, s3, s4)
     var sb = _std_sf[DIST](zb, s1, s2, s3, s4)
     mass = D64_ZERO
