@@ -31,7 +31,7 @@ from decomposition.structured_cells import (
     LV_LANES, SU_CHUNK, SU_LENGTH, SU_OUTSIDE, SU_PUT_ROW, SU_PUT_SIZE, SU_RESIZE, SU_REST, SU_SCALE, SU_SQUARE_PART, SU_UNIT,
     StPtr, _ss_length, su_chunks,
 )
-from decomposition.structured_run import StWords, _failure, _put_out, st_wait, su_run
+from decomposition.structured_run import StNumbers, StWords, _failure, _put_out, st_wait, su_run
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from x_decomp.cells import I32Ptr
 from x_decomp.jacobi2 import dev_barrier
@@ -256,62 +256,92 @@ def px_run[OP: Int, DEVICE: Bool](rows: Int, cols: Int, work: Int, a: StPtr, b: 
 # ---------------------------------------------------------------- the real forms of the banded systems
 
 
-def _laid[OP: Int, DEVICE: Bool](src: List[Float64], words: Int, rows: Int, cols: Int, p0: Int, p1: Int, p2: Int,
-                                 given: List[Float64], dst: Int, single: Bool) raises -> List[Float64]:
-    """One layout pass over src on the call's column: `words` words, zeros (or `given`'s) where the pass writes none; answered,
-    or (dst not 0) written there, float64 or each rounded once to float32."""
-    var a = StWords[DType.uint64, DEVICE](len(src), Int(src.unsafe_ptr()))
-    var b = StWords[DType.uint64, DEVICE](words, Int(given.unsafe_ptr()) if len(given) > 0 else 0)
-    var z1 = StWords[DType.uint64, DEVICE](1)
-    var z2 = StWords[DType.uint64, DEVICE](1)
-    var zi = StWords[DType.int32, DEVICE](1)
-    px_run[OP, DEVICE](rows, cols, 4, a.at(), b.at(), z1.at(), z2.at(), zi.at(), p0, p1, p2)
-    var made = List[Float64]()
-    if dst != 0:
-        _put_out[DEVICE](b.at(), words, dst, single)
-    else:
-        made = List[Float64](length=words, fill=Float64(0.0))
-        b.store(Int(made.unsafe_ptr()), words)
-        st_wait[DEVICE]()
+def _laid[OP: Int, DEVICE: Bool](src: StNumbers[DEVICE], words: Int, rows: Int, cols: Int, p0: Int, p1: Int,
+                                 p2: Int) raises -> StNumbers[DEVICE]:
+    """One layout pass over src on the call's column: `words` words, zeros where the pass writes none. A GPU's stay there for
+    the run that reads them next (lane w910a: they came down and went up again)."""
+    var a = src.words()
+    var b = StWords[DType.uint64, DEVICE](words)
+    var own = _LayWords[DEVICE]()
+    own.lay[OP](a, b, rows, cols, p0, p1, p2)
+    st_wait[DEVICE]()
+    own.keep()
     a.keep()
-    b.keep()
-    z1.keep()
-    z2.keep()
-    zi.keep()
-    _ = len(src)  # read through their addresses until the wait
-    _ = len(given)
-    return made^
+    src.keep()  # a host list is read through its address until the wait
+    comptime if DEVICE:
+        return StNumbers[DEVICE](b.held[0], words)
+    else:
+        var made = List[Float64](length=words, fill=Float64(0.0))
+        b.store(Int(made.unsafe_ptr()), words)
+        return StNumbers[DEVICE](made^)
 
 
-def sp_general[DEVICE: Bool](ab: List[Float64], systems: Int, l: Int, u: Int, n: Int) raises -> List[Float64]:
+struct _LayWords[DEVICE: Bool](Movable):
+    """The words a layout pass has no use for, one for each of its buffers; named after the caller's wait."""
+    var z1: StWords[DType.uint64, Self.DEVICE]
+    var z2: StWords[DType.uint64, Self.DEVICE]
+    var zi: StWords[DType.int32, Self.DEVICE]
+
+    def __init__(out self) raises:
+        self.z1 = StWords[DType.uint64, Self.DEVICE](1)
+        self.z2 = StWords[DType.uint64, Self.DEVICE](1)
+        self.zi = StWords[DType.int32, Self.DEVICE](1)
+
+    def lay[OP: Int](self, a: StWords[DType.uint64, Self.DEVICE], b: StWords[DType.uint64, Self.DEVICE], rows: Int,
+                     cols: Int, p0: Int, p1: Int, p2: Int) raises:
+        """The pass OP from a to b, enqueued."""
+        px_run[OP, Self.DEVICE](rows, cols, 4, a.at(), b.at(), self.z1.at(), self.z2.at(), self.zi.at(), p0, p1, p2)
+
+    def keep(self):
+        pass
+
+
+def sp_general[DEVICE: Bool](ab: StNumbers[DEVICE], systems: Int, l: Int, u: Int, n: Int) raises -> StNumbers[DEVICE]:
     """The real systems, 2 l + 2 u + 3 diagonals of 2 n words each, of the stack of (l + u + 1, n) pairs in ab."""
     var rows = l + u + 1
-    return _laid[PX_GENERAL, DEVICE](ab, systems * (2 * rows + 1) * 2 * n, systems * rows, n, n, rows, u, List[Float64](), 0,
-                                     False)
+    return _laid[PX_GENERAL, DEVICE](ab, systems * (2 * rows + 1) * 2 * n, systems * rows, n, n, rows, u)
 
 
-def sp_definite[DEVICE: Bool](ab: List[Float64], systems: Int, rows: Int, n: Int, lower: Bool) raises -> List[Float64]:
+def sp_definite[DEVICE: Bool](ab: StNumbers[DEVICE], systems: Int, rows: Int, n: Int, lower: Bool) raises \
+        -> StNumbers[DEVICE]:
     """The same triangle of the real symmetric forms, 2 rows diagonals of 2 n words each, of the stack of (rows, n) pairs in
     ab: Hermitian matrices, or their Cholesky factors."""
-    return _laid[PX_DEFINITE, DEVICE](ab, systems * 4 * rows * n, systems * rows, n, n, rows, 1 if lower else 0,
-                                      List[Float64](), 0, False)
+    return _laid[PX_DEFINITE, DEVICE](ab, systems * 4 * rows * n, systems * rows, n, n, rows, 1 if lower else 0)
 
 
-def sp_right[DEVICE: Bool](b: List[Float64], n: Int, nrhs: Int) raises -> List[Float64]:
+def sp_right[DEVICE: Bool](b: StNumbers[DEVICE], n: Int, nrhs: Int) raises -> StNumbers[DEVICE]:
     """The right-hand sides of the real systems: the parts of row i of each n x nrhs matrix of pairs in rows 2 i, 2 i + 1."""
-    return _laid[PX_RIGHT, DEVICE](b, len(b), len(b) // (2 * nrhs), nrhs, nrhs, 0, 0, List[Float64](), 0, False)
+    return _laid[PX_RIGHT, DEVICE](b, b.count, b.count // (2 * nrhs), nrhs, nrhs, 0, 0)
 
 
-def sp_answer[DEVICE: Bool](x: List[Float64], n: Int, nrhs: Int, single: Bool, dst: Int) raises:
-    """`sp_right` undone: the solutions of the real systems as n x nrhs matrices of pairs at dst."""
-    _ = _laid[PX_ANSWER, DEVICE](x, len(x), len(x) // (2 * nrhs), nrhs, nrhs, 0, 0, List[Float64](), dst, single)
+def sp_answer[DEVICE: Bool](x: StNumbers[DEVICE], n: Int, nrhs: Int, single: Bool, dst: Int, there: Bool) raises:
+    """`sp_right` undone: the solutions of the real systems as n x nrhs matrices of pairs at dst (there, here and below: the
+    answer's own device memory)."""
+    var a = x.words()
+    var b = StWords[DType.uint64, DEVICE](x.count)
+    var own = _LayWords[DEVICE]()
+    own.lay[PX_ANSWER](a, b, x.count // (2 * nrhs), nrhs, nrhs, 0, 0)
+    _put_out[DEVICE](b.at(), x.count, dst, single, there)
+    own.keep()
+    a.keep()
+    b.keep()
+    x.keep()  # a host list is read through its address until the wait
 
 
-def sp_factor[DEVICE: Bool](real: List[Float64], given: List[Float64], systems: Int, rows: Int, n: Int, lower: Bool,
-                            single: Bool, dst: Int) raises:
+def sp_factor[DEVICE: Bool](real: StNumbers[DEVICE], given: StNumbers[DEVICE], systems: Int, rows: Int, n: Int, lower: Bool,
+                            single: Bool, dst: Int, there: Bool) raises:
     """The complex Cholesky factors at dst from the real ones (`sp_definite`'s layout); the places no entry has keep the
-    words of `given`."""
-    _ = _laid[PX_FACTOR, DEVICE](real, len(given), systems * rows, n, n, rows, 1 if lower else 0, given, dst, single)
+    words of `given`, which the pass writes over on a GPU."""
+    var a = real.words()
+    var b = given.words()
+    var own = _LayWords[DEVICE]()
+    own.lay[PX_FACTOR](a, b, systems * rows, n, n, rows, 1 if lower else 0)
+    _put_out[DEVICE](b.at(), given.count, dst, single, there)
+    own.keep()
+    a.keep()
+    b.keep()
+    given.keep()  # host lists are read through their addresses until the wait
+    real.keep()
 
 
 def sp_narrow(words: List[Float64]) -> List[Float32]:
@@ -590,8 +620,9 @@ def pt_run[OP: Int, DEVICE: Bool](lines: Int, steps: Int, a: StPtr, b: StPtr, c:
             host_parallelize(line, lines, 24 * lines * steps * steps)
 
 
-def sp_toeplitz[DEVICE: Bool](c: List[Float64], r: List[Float64], b: List[Float64], n: Int, nrhs: Int, c_of: List[Int32],
-                              r_of: List[Int32], b_of: List[Int32], single: Bool, dst: Int) raises -> Bool:
+def sp_toeplitz[DEVICE: Bool](c: StNumbers[DEVICE], r: StNumbers[DEVICE], b: StNumbers[DEVICE], n: Int, nrhs: Int,
+                              c_of: List[Int32], r_of: List[Int32], b_of: List[Int32], single: Bool, dst: Int,
+                              there: Bool) raises -> Bool:
     """`st_toeplitz_solve` of pairs: the solutions of len(c_of) Toeplitz systems at dst, one recursion per right-hand side;
     False when a leading minor is exactly singular."""
     var items = len(c_of)
@@ -602,9 +633,9 @@ def sp_toeplitz[DEVICE: Bool](c: List[Float64], r: List[Float64], b: List[Float6
     for t in range(lines):  # small-loop(two indices per right-hand side)
         pairs[2 * t] = c_of[t // nrhs]
         pairs[2 * t + 1] = r_of[t // nrhs]
-    var cw = StWords[DType.uint64, DEVICE](len(c), Int(c.unsafe_ptr()))
-    var rw = StWords[DType.uint64, DEVICE](len(r), Int(r.unsafe_ptr()))
-    var right = StWords[DType.uint64, DEVICE](len(b), Int(b.unsafe_ptr()))
+    var cw = c.words()
+    var rw = r.words()
+    var right = b.words()
     var y = StWords[DType.uint64, DEVICE](lines * stride)
     var made = StWords[DType.uint64, DEVICE](words)
     var z1 = StWords[DType.uint64, DEVICE](1)
@@ -615,7 +646,7 @@ def sp_toeplitz[DEVICE: Bool](c: List[Float64], r: List[Float64], b: List[Float6
     px_run[PX_LINE_IN, DEVICE](lines, n, 2, right.at(), y.at(), z1.at(), z2.at(), from_b.at(), n, nrhs, stride)
     pt_run[PT_LEVINSON, DEVICE](lines, n, cw.at(), rw.at(), y.at(), z1.at(), st.at(), of_line.at(), n, 0, 0, 0, 0)
     px_run[PX_LINE_OUT, DEVICE](items * n, nrhs, 2, y.at(), made.at(), z1.at(), z2.at(), from_b.at(), n, nrhs, stride)
-    _put_out[DEVICE](made.at(), words, dst, single)
+    _put_out[DEVICE](made.at(), words, dst, single, there)
     var failed = _failure(st, lines, 1)
     cw.keep()
     rw.keep()
@@ -627,9 +658,9 @@ def sp_toeplitz[DEVICE: Bool](c: List[Float64], r: List[Float64], b: List[Float6
     st.keep()
     of_line.keep()
     from_b.keep()
-    _ = len(c)  # read through their addresses until the wait
-    _ = len(r)
-    _ = len(b)
+    c.keep()  # host lists are read through their addresses until the wait
+    r.keep()
+    b.keep()
     _ = len(b_of)
     _ = len(pairs)
     return failed == 0
@@ -662,15 +693,16 @@ struct PairQr[DEVICE: Bool](Movable):
     var steps: List[List[Int32]]
     var rcond: List[Float64]
 
-    def __init__(out self, q: List[Float64], r: List[Float64], qm: Int, qn: Int, rn: Int, more: Int, rcond: Float64) raises:
+    def __init__(out self, q: StNumbers[Self.DEVICE], r: StNumbers[Self.DEVICE], qm: Int, qn: Int, rn: Int, more: Int,
+                 rcond: Float64) raises:
         """more: how many rows or columns the update adds. q and r are read until the run's first wait."""
         var rows = qm + more + 1
         var cols = qn + more + 1
         var wide = rn + more + 1
         var q_first = StWords[DType.uint64, Self.DEVICE](2 * rows * cols)
-        q_first.load(Int(q.unsafe_ptr()), 2 * qm * qn)
+        q.into(q_first, 2 * qm * qn)
         var r_first = StWords[DType.uint64, Self.DEVICE](2 * cols * wide)
-        r_first.load(Int(r.unsafe_ptr()), 2 * qn * rn)
+        r.into(r_first, 2 * qn * rn)
         var q_both = List[StWords[DType.uint64, Self.DEVICE]]()
         q_both.append(q_first^)
         q_both.append(StWords[DType.uint64, Self.DEVICE](2 * rows * cols))
@@ -808,10 +840,11 @@ struct PairQr[DEVICE: Bool](Movable):
             steps.append(Int32(column))
         self._turns(source, steps^, row)
 
-    def rank_one(mut self, u: List[Float64], v: List[Float64]) raises:
-        """Q R + u v^H (u and v are read until the run's wait). An economic Q is widened by u's part outside its span."""
+    def rank_one(mut self, u: StNumbers[Self.DEVICE], v: StNumbers[Self.DEVICE], i: Int) raises:
+        """Q R + u v^H, u and v the vectors i (read until the run's wait). An economic Q is widened by u's part outside its
+        span."""
         var thin = self.thin()
-        self.rest.load(Int(u.unsafe_ptr()), 2 * self.qm)
+        u.into(self.rest, 2 * self.qm, 2 * i * self.qm)
         if thin:
             self._against()
             self._widen()
@@ -819,14 +852,14 @@ struct PairQr[DEVICE: Bool](Movable):
             self._clear_w()
             self._dot()
         self._gather(PT_FROM_W, 0, 0)  # (w becomes a multiple of e1, R upper Hessenberg)
-        self.line.load(Int(v.unsafe_ptr()), 2 * self.rn)
+        v.into(self.line, 2 * self.rn, 2 * i * self.rn)
         px_run[PX_ADD_ROW, Self.DEVICE](self.rn, 1, 8, self.line.at(), self._r(), self.w.at(), self.z1.at(), self.zi.at())
         self._restore(0, 1)
         if thin:
             self._narrow(1)
 
-    def add_row(mut self, k: Int, u: List[Float64]) raises:
-        """Q R with the row u put before row k."""
+    def add_row(mut self, k: Int, u: StNumbers[Self.DEVICE], i: Int) raises:
+        """Q R with the row that is vector i of u put before row k."""
         var thin = self.thin()
         var last = self.qn
         px_run[PX_OPEN, Self.DEVICE](self.qm + 1, last + 1, 2, self._q(), self._other_q(), self.z1.at(), self.z2.at(),
@@ -838,7 +871,7 @@ struct PairQr[DEVICE: Bool](Movable):
         px_run[PX_PUT_COLUMN, Self.DEVICE](self.qm, 1, 1, self.rest.at(), self._q(), self.z1.at(), self.z2.at(), self.zi.at(),
                                            self.qn, last)
         self._resize_r(last, last + 1, self.rn, last + 1, 0, self.rn, 0)
-        self.line.load(Int(u.unsafe_ptr()), 2 * self.rn)
+        u.into(self.line, 2 * self.rn, 2 * i * self.rn)
         su_run[SU_PUT_ROW, Self.DEVICE](2 * self.rn, 1, 1, self._r(), self.line.at(), self.z1.at(), self.zi.at(), 2 * self.rn,
                                         last)
         var steps = List[Int32]()
@@ -850,9 +883,10 @@ struct PairQr[DEVICE: Bool](Movable):
         if thin:
             self._narrow(1)
 
-    def add_column(mut self, k: Int, u: List[Float64]) raises -> Bool:
-        """Q R with the column u put before column k; False when an economic Q's span holds u to rcond."""
-        self.rest.load(Int(u.unsafe_ptr()), 2 * self.qm)
+    def add_column(mut self, k: Int, u: StNumbers[Self.DEVICE], i: Int) raises -> Bool:
+        """Q R with the column that is vector i of u put before column k; False when an economic Q's span holds it to
+        rcond."""
+        u.into(self.rest, 2 * self.qm, 2 * i * self.qm)
         if self.thin():
             self._against()
             self.line.load(Int(self.rcond.unsafe_ptr()), 1)
@@ -896,9 +930,9 @@ struct PairQr[DEVICE: Bool](Movable):
         if thin:
             self._narrow(p)
 
-    def finish(mut self, single: Bool, q_at: Int, r_at: Int) raises:
+    def finish(mut self, single: Bool, q_at: Int, r_at: Int, there: Bool) raises:
         """R exactly upper trapezoidal, its diagonal real and not negative (linalg.qr's rule), and the answers at q_at and
-        r_at, complex64 or complex128. Ends with the wait."""
+        r_at, complex64 or complex128 (there: in their own device memory). Ends with the wait."""
         var count = min(self.qn, self.rn)
         px_run[PX_PHASE, Self.DEVICE](count, 1, 4, self._r(), self.dots.at(), self.z1.at(), self.z2.at(), self.zi.at(),
                                       self.rn)
@@ -908,5 +942,5 @@ struct PairQr[DEVICE: Bool](Movable):
         px_run[PX_FINISH_Q, Self.DEVICE](self.qm, self.qn, 6, self._q(), self._other_q(), self.dots.at(), self.z1.at(),
                                          self.zi.at(), count, self.qn)
         self.q_now = 1 - self.q_now
-        _put_out[Self.DEVICE](self._q(), 2 * self.qm * self.qn, q_at, single)
-        _put_out[Self.DEVICE](self._r(), 2 * self.qn * self.rn, r_at, single)
+        _put_out[Self.DEVICE](self._q(), 2 * self.qm * self.qn, q_at, single, there)
+        _put_out[Self.DEVICE](self._r(), 2 * self.qn * self.rn, r_at, single, there)

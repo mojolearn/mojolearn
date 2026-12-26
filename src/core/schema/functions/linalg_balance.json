@@ -10,7 +10,7 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.structured.v1", "host": "decomposition/structured_fn_entry.mojo linalg_structured_fn_v1", "device": "decomposition/structured_fn_entry.mojo linalg_structured_fn_v1", "layout": "descriptor", "addresses": 4, "ints": 41, "floats": 2, "operation": 31},
       "entry_result": true, "dims": {},
-      "arrays": [{"name": "A", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The matrix, (N, N)."}],
+      "arrays": [{"name": "A", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "device_read": ["F32", "F64"], "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The matrix, (N, N)."}],
       "params": [
         {"name": "permute", "type": "truthy", "default": true, "pack": {"int": 30}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Bring the eigenvalues that stand alone to the ends."},
         {"name": "scale", "type": "truthy", "default": true, "pack": {"int": 31}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Scale the rest by powers of 2."},
