@@ -53,13 +53,10 @@ from xtrees.glue_runs import publish_x_trees_glue
 from xtrees.glue_calls import xt_ref, xt_stack_w64, xt_softmax_rows
 from checks.native_tests.bm_rest_boost_fits import DartSpec, DartModel, dart_fit, dart_raw, publish_host_images, trees_key
 from xtrees.agnostic_values_run import (
-    AgnModel, AgnMember, AgnMeta, AgnMetaPlan, AgnRequest, agn_expected_run, agn_kernel_values_run, agn_permutation_values_run,
-    agn_labels_run, AGN_SW_IDN_SYN_POOL, AGN_META_SOFT, AGN_META_REGRESS, AGN_META_HARD, AGN_META_BAG,
-    AGN_META_STACK, AGN_META_OVR, AGN_META_CALIBRATED, AGN_META_ADA, AGN_META_COLUMNS, AgnLabelProp,
+    AgnModel, AgnMember, AgnRequest, agn_expected_run, agn_kernel_values_run, agn_permutation_values_run,
+    agn_labels_run, AGN_SW_IDN_SYN_POOL, AgnLabelProp,
 )
-from xtrees.trees_meta_vote_run import (
-    VoteMember, CalPair, CalFit, STACK_PROBA, STACK_PREDICT, ada_classifier_run, ADA_PROBA,
-)
+from xtrees.trees_meta_vote_run import ada_classifier_run, ADA_PROBA
 from neighbors.neighbors_native_driver import XnDriver
 from x_neighbors.native_descriptor_host import xn_native_v1
 from neighbors.label_propagation_run import LpQueryRequest
@@ -869,11 +866,8 @@ def test_agnostic_logistic_member() raises:
 # Fail-proof edit: `NB_KIND_CATEGORICAL` to `NB_KIND_COMPLEMENT` in `naive_bayes_kind_published` (the member
 # refuses kind 4: "is not published"); its fitted state is proven word for word in prep_naive_bayes.mojo
 # `test_categorical_member`.
-# A SOFT VOTE (`test_agnostic_vote`): two LogisticRegression members (weights 1 and 2) folded by `AgnMeta` over
-# `vote_soft_run`: its outputs equal the hand formula (rtol 1e-6), Kernel SHAP equals the exact Shapley values of
-# the hand formula's game (rtol 1e-5, atol 1e-6), the chunks on the workers give the serial words, and Permutation
-# SHAP is additive. Fail-proof edit: `n * width` to `n` in `AgnMeta._run`'s soft narrowing (the second class column is
-# garbage).
+# A META-ESTIMATOR is explained through `AgnMember` and its own member too: verify, at the C interface
+# (core/schema/verify_lanes.d/judged_w926_explained_votes.json: a soft and a hard VotingClassifier, by hand).
 
 
 def test_agn_labels_run() raises:
@@ -1178,174 +1172,8 @@ def test_agnostic_categorical_member() raises:
     _ = ys^
 
 
-struct _VoteRef(AgnModel):
-    """The hand formula of VotingClassifier(voting='soft', weights=[w0, w1]).predict_proba over two members:
-    (w0 f32(p0) + w1 f32(p1)) / (w0 + w1) in float64, narrowed to float32. `plans` the members' plan addresses."""
-    var p0: Int
-    var s0: Int
-    var p1: Int
-    var s1: Int
-    var w0: Float64
-    var w1: Float64
-    var x: List[Float32]
-    var n: Int
-    var d: Int
-    var fx: List[Float32]
-    var syn: List[Float32]
-    var out: List[Float32]
-
-    def __init__(out self, p0: Int, s0: Int, p1: Int, s1: Int, w0: Float64, w1: Float64, x: List[Float32], n: Int,
-                 d: Int):
-        self.p0 = p0
-        self.s0 = s0
-        self.p1 = p1
-        self.s1 = s1
-        self.w0 = w0
-        self.w1 = w1
-        self.x = x.copy()
-        self.n = n
-        self.d = d
-        self.fx = List[Float32]()
-        self.syn = List[Float32]()
-        self.out = List[Float32]()
-
-    def _member(self, plan_at: Int, state: Int, src: Int, n: Int) raises -> List[Float64]:
-        var plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=plan_at)
-        var wide = List[Float64](length=max(n * 2, 1), fill=0.0)
-        var call = member_call_of(plan[], state)
-        call.x = MemberMatrix(src, n, self.d)
-        call.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, 2, MEMBER_F64)
-        _ = member_call(plan[].member, MEMBER_OP_PREDICT_PROBA, call)
-        return wide^
-
-    def answer(self, src: Int, n: Int) raises -> List[Float32]:
-        var a = self._member(self.p0, self.s0, src, n)
-        var b = self._member(self.p1, self.s1, src, n)
-        var words = List[Float32](length=max(n * 2, 1), fill=Float32(0))
-        for i in range(n * 2):  # small-loop(oracle: the soft vote, word by word)
-            var acc = self.w0 * Float64(a[i].cast[DType.float32]()) + self.w1 * Float64(b[i].cast[DType.float32]())
-            words[i] = (acc / (self.w0 + self.w1)).cast[DType.float32]()
-        return words^
-
-    def explained(mut self) raises -> Int:
-        self.fx = self.answer(Int(self.x.unsafe_ptr()), self.n)
-        return Int(self.fx.unsafe_ptr())
-
-    def synthetic(mut self, count: Int, filled: Bool) raises -> Int:
-        if len(self.syn) != count:
-            self.syn = List[Float32](length=count, fill=Float32(0))
-        return Int(self.syn.unsafe_ptr())
-
-    def rows(mut self, n: Int) raises -> Int:
-        self.out = self.answer(Int(self.syn.unsafe_ptr()), n)
-        return Int(self.out.unsafe_ptr())
-
-    def workers(self) -> Int:
-        return 1
-
-    def worker(self) raises -> Self:
-        return Self(self.p0, self.s0, self.p1, self.s1, self.w0, self.w1, self.x, self.n, self.d)
-
-
-def test_agnostic_vote() raises:
-    """VotingClassifier(voting='soft', weights=[1, 2]) over two LogisticRegression members (fitted on rows
-    [0, 200) and [200, 400) of `_clf(n_classes=2)[:, :4]`), background Xa[:20], explained Xb[:4], through
-    `AgnMeta`."""
-    var glue = _glue()
-    var xa = fixture_f32(SHAP_DIR + "clf2-xa.f32", NA * D)
-    var xb = fixture_f32(SHAP_DIR + "clf2-xb.f32", 450 * D)
-    var ya = fixture_i32(SHAP_DIR + "clf2-ya.i32", NA)
-    var all_x = _cols(xa, 2 * LR_FIT_ROWS, D, LR_D)
-    var first_x = List[Float32](length=LR_FIT_ROWS * LR_D, fill=Float32(0))
-    var second_x = List[Float32](length=LR_FIT_ROWS * LR_D, fill=Float32(0))
-    for i in range(LR_FIT_ROWS * LR_D):  # small-loop(fixture: the two members' rows)
-        first_x[i] = all_x[i]
-        second_x[i] = all_x[LR_FIT_ROWS * LR_D + i]
-    var first_y = List[Int32](length=LR_FIT_ROWS, fill=Int32(0))
-    var second_y = List[Int32](length=LR_FIT_ROWS, fill=Int32(0))
-    for i in range(LR_FIT_ROWS):  # small-loop(fixture: the two members' codes)
-        first_y[i] = ya[i]
-        second_y[i] = ya[LR_FIT_ROWS + i]
-    var m0 = _lr_fit(first_x, first_y, LR_FIT_ROWS, LR_D)
-    var m1 = _lr_fit(second_x, second_y, LR_FIT_ROWS, LR_D)
-    var p0 = Int(UnsafePointer(to=m0.plan))
-    var p1 = Int(UnsafePointer(to=m1.plan))
-    var class_cols: List[Int32] = [0, 1]
-    var cc = Int(class_cols.unsafe_ptr())
-    var members = List[VoteMember]()
-    members.append(VoteMember(p0, m0.state, MEMBER_OP_PREDICT_PROBA, 2, MEMBER_F64, cc, 1.0))
-    members.append(VoteMember(p1, m1.state, MEMBER_OP_PREDICT_PROBA, 2, MEMBER_F64, cc, 2.0))
-    var bg = _cols(xa, 20, D, LR_D)
-    var x = _cols(xb, 4, D, LR_D)
-    var plan = AgnMetaPlan(AGN_META_SOFT)
-    plan.members = members.copy()
-    plan.k = 2
-    plan.classes = 2
-    var ref_m = _VoteRef(p0, m0.state, p1, m1.state, 1.0, 2.0, x, 4, LR_D)
-    var v_bg = AgnMeta(plan, Int(bg.unsafe_ptr()), 20, LR_D, False, True, glue)
-    var v = AgnMeta(plan, Int(x.unsafe_ptr()), 4, LR_D, False, True, glue)
-    var hand = ref_m.answer(Int(x.unsafe_ptr()), 4)
-    var folded = _F32P(unsafe_from_address=v.explained())
-    for i in range(8):  # small-loop(oracle: the explained rows' vote)
-        require(abs(Float64(folded[i]) - Float64(hand[i])) <= 1e-6 * abs(Float64(hand[i])) + 1e-7,
-                "vote output " + String(i) + ": fold " + String(folded[i]) + ", hand formula " + String(hand[i]))
-    var serial = _kernel_of(glue, v_bg, v, x, bg, 4, 20, LR_D, 2, False)
-    var w_bg = AgnMeta(plan, Int(bg.unsafe_ptr()), 20, LR_D, True, True, glue)
-    var w = AgnMeta(plan, Int(x.unsafe_ptr()), 4, LR_D, True, True, glue)
-    var spread = _kernel_of(glue, w_bg, w, x, bg, 4, 20, LR_D, 2, False)
-    assert_same_words(spread.phi, serial.phi, "vote kernel shap: chunks on the workers vs in order")
-    var exact = _exact_serial(ref_m, x, bg, 4, 20, LR_D, 2)
-    _close(serial.phi, exact, 1e-5, 1e-6, "vote kernel shap vs the exact Shapley values of the hand formula")
-    _additive(serial, hand, 4, LR_D, 2, False, 0.0, 1e-5, "vote kernel shap additivity")
-    var q_bg = AgnMeta(plan, Int(bg.unsafe_ptr()), 20, LR_D, True, True, glue)
-    var q = AgnMeta(plan, Int(x.unsafe_ptr()), 4, LR_D, True, True, glue)
-    var perm = _perm_of(glue, q_bg, q, x, bg, 4, 20, LR_D, 2, 0)
-    _additive(perm, hand, 4, LR_D, 2, False, 0.0, 1e-5, "vote permutation shap additivity")
-    _ = v_bg^
-    _ = v^
-    _ = w_bg^
-    _ = w^
-    _ = q_bg^
-    _ = q^
-    _ = ref_m^
-    _ = plan^
-    _ = members^
-    _ = class_cols^
-    _lr_free(m0)
-    _lr_free(m1)
-    _ = all_x^
-    _ = first_x^
-    _ = second_x^
-    _ = first_y^
-    _ = second_y^
-    _ = bg^
-    _ = x^
-    _ = xa^
-    _ = xb^
-
-
-# ---------------------------------------------------------------- lane mf-shap3 (2026-11-23): every meta-estimator kind
-# `AgnMeta` (xtrees/agnostic_values_run.mojo) over fitted binary LogisticRegression members (`_meta_fixture`: two
-# members on rows [0, 200) and [200, 400) of `_clf(n_classes=2)[:, :4]`, one on columns [0, 2] of the first rows,
-# and a final estimator on the first rows' stacked probabilities). Each test: the handle's outputs on Xb[:4] equal
-# an oracle written out here from the members' own outputs (direct member calls; `rtol` 0 = word for word), Kernel
-# SHAP with the chunks on the workers gives the serial words, Kernel SHAP equals the exact Shapley values of the
-# oracle's game (rtol 1e-5, atol 1e-6) and is additive, and Permutation SHAP is additive (`_check_meta`). The
-# regressor-shaped kinds (REGRESS, COLUMNS) take the members' decision_function as their prediction: the RUN folds
-# a member's float32 column whatever its operation. Fail-proof edits (each makes its test fail):
-#   HARD          `vote_codes_run(..., False, ...)` -> `True` in AgnMeta._run (a soft fold over codes).
-#   BAG           `self.plan.features[j] == 0` -> `!= 0` in AgnMeta._bag (member 0 reads the wrong columns).
-#   STACK         `n * width` -> `n` in AgnMeta._stack's meta narrowing (half the meta features unwritten).
-#   OVR           `at >= 0` -> `at > 0` in AgnMeta._ovr (the positive column is never gathered: p = 0).
-#   CALIBRATED    `n * classes` -> `n` in the CALIBRATED narrowing of AgnMeta._run (the second column unwritten).
-#   ADA           `ADA_PROBA` -> `ADA_DECISION` in AgnMeta._ada.
-#   REGRESS       `agn_narrow(at, ...)` -> `agn_narrow(at + 8, ...)` in the vote fold of AgnMeta._run.
-#   COLUMNS       `n * k` -> `n` in the COLUMNS narrowing of AgnMeta._run.
-# Lane mf-shap3b (2026-11-23), the last `_DoorModel` users made native:
-#   STACK_LABELS  (a classifier member a Stacking asks for predict, its codes mapped to its labels) drop the line
-#                 `members[j] = VoteMember(Int(block.unsafe_ptr()), 1, 0, 1.0)` in AgnMeta._stack (the member's
-#                 int codes are read as a float32 block: its call is refused and the test raises).
-#   SELECT        (an RFE: the estimator's member over the support columns) `self.call.x =
+# ---------------------------------------------------------------- lane mf-shap3b (2026-11-23), fail-proof edits
+#   SELECT       (an RFE: the estimator's member over the support columns) `self.call.x =
 #                 MemberMatrix(selected, n, self.width)` -> `MemberMatrix(x, n, d)` in AgnMember._run.
 #   INTS          (an outlier detector's integer predict widened to float32) `HP_I32` -> `HP_I64` (and the reverse)
 #                 in AgnMember._run's ints branch.
@@ -1424,12 +1252,6 @@ def _call_codes(f: _Lr, src: Int, n: Int, d: Int) raises -> List[Int32]:
     call.dst = MemberMatrix(Int(codes.unsafe_ptr()), n, 1, MEMBER_I32)
     _ = member_call(f.plan.member, MEMBER_OP_PREDICT, call)
     return codes^
-
-
-def _vm(f: _Lr, operation: Int, class_cols: Int, weight: Float64) raises -> VoteMember:
-    """The fitted member as the door's `_meta_take` hands it to the RUN (`f` held unmoved while it is used)."""
-    var o = _outs(f, operation)
-    return VoteMember(Int(UnsafePointer(to=f.plan)), f.state, operation, o[0], o[1], class_cols, weight)
 
 
 def _meta_fixture() raises -> _Meta3:
@@ -1646,194 +1468,6 @@ struct _MetaRef(AgnModel):
 
     def worker(self) raises -> Self:
         return Self(self.kind, self.fp, self.x, self.n, self.k, self.glue)
-
-
-def _check_meta(what: String, glue: EntryRef, plan: AgnMetaPlan, kind: Int, fp: Int, rtol: Float64) raises:
-    """`AgnMeta` over `plan` against the oracle `_MetaRef(kind)` (see the section comment)."""
-    var f = MutPointer[_Meta3, MutUntrackedOrigin](unsafe_from_address=fp)
-    var x = f[].x.copy()
-    var bg = f[].bg.copy()
-    var k = plan.k
-    var ref_m = _MetaRef(kind, fp, x, META_ROWS, k, glue)
-    var want = ref_m.answer(Int(x.unsafe_ptr()), META_ROWS)
-    var m_bg = AgnMeta(plan, Int(bg.unsafe_ptr()), META_BG, LR_D, False, True, glue)
-    var m = AgnMeta(plan, Int(x.unsafe_ptr()), META_ROWS, LR_D, False, True, glue)
-    var got = _F32P(unsafe_from_address=m.explained())
-    for i in range(META_ROWS * k):  # small-loop(oracle: every output word)
-        var ok = got[i] == want[i] if rtol == 0.0 else (
-            abs(Float64(got[i]) - Float64(want[i])) <= rtol * abs(Float64(want[i])) + 1e-7)
-        require(ok, what + " output " + String(i) + ": handle " + String(got[i]) + ", oracle " + String(want[i]))
-    var serial = _kernel_of(glue, m_bg, m, x, bg, META_ROWS, META_BG, LR_D, k, False)
-    var w_bg = AgnMeta(plan, Int(bg.unsafe_ptr()), META_BG, LR_D, True, True, glue)
-    var w = AgnMeta(plan, Int(x.unsafe_ptr()), META_ROWS, LR_D, True, True, glue)
-    var spread = _kernel_of(glue, w_bg, w, x, bg, META_ROWS, META_BG, LR_D, k, False)
-    assert_same_words(spread.phi, serial.phi, what + " kernel shap: chunks on the workers vs in order")
-    var exact = _exact_serial(ref_m, x, bg, META_ROWS, META_BG, LR_D, k)
-    _close(serial.phi, exact, 1e-5, 1e-6, what + " kernel shap vs the exact Shapley values of the oracle")
-    _additive(serial, want, META_ROWS, LR_D, k, False, 0.0, 1e-5, what + " kernel shap additivity")
-    var p_bg = AgnMeta(plan, Int(bg.unsafe_ptr()), META_BG, LR_D, True, True, glue)
-    var p = AgnMeta(plan, Int(x.unsafe_ptr()), META_ROWS, LR_D, True, True, glue)
-    var perm = _perm_of(glue, p_bg, p, x, bg, META_ROWS, META_BG, LR_D, k, 0)
-    _additive(perm, want, META_ROWS, LR_D, k, False, 0.0, 1e-5, what + " permutation shap additivity")
-    _ = m_bg^
-    _ = m^
-    _ = w_bg^
-    _ = w^
-    _ = p_bg^
-    _ = p^
-    _ = ref_m^
-    _ = want^
-    _ = x^
-    _ = bg^
-
-
-def test_agnostic_meta_hard_vote() raises:
-    """VotingClassifier(voting='hard', weights=[1, 2]).predict, classes_ [-1.5, 4.0] as float32 labels."""
-    var glue = _glue()
-    var f = _meta_fixture()
-    var labels: List[Float32] = [-1.5, 4.0]
-    var plan = AgnMetaPlan(AGN_META_HARD)
-    plan.members.append(_vm(f.m0, MEMBER_OP_PREDICT, 0, 1.0))
-    plan.members.append(_vm(f.m1, MEMBER_OP_PREDICT, 0, 2.0))
-    plan.classes = 2
-    plan.k = 1
-    plan.labels = Int(labels.unsafe_ptr())
-    plan.n_labels = 2
-    _check_meta("hard vote", glue, plan, _REF_HARD, Int(UnsafePointer(to=f)), 0.0)
-    _ = plan^
-    _ = labels^
-    _meta_free(f)
-
-
-def test_agnostic_meta_bagging() raises:
-    """BaggingClassifier.predict_proba: member 0 on features [0, 2] (gathered in the RUN), member 1 on every
-    feature (the rows themselves)."""
-    var glue = _glue()
-    var f = _meta_fixture()
-    var plan = AgnMetaPlan(AGN_META_BAG)
-    plan.members.append(_vm(f.sub, MEMBER_OP_PREDICT_PROBA, Int(f.cc.unsafe_ptr()), 1.0))
-    plan.members.append(_vm(f.m1, MEMBER_OP_PREDICT_PROBA, Int(f.cc.unsafe_ptr()), 1.0))
-    plan.features = [Int(f.cols02.unsafe_ptr()), 0]
-    plan.widths = [2, LR_D]
-    plan.classifier = True
-    plan.classes = 2
-    plan.k = 2
-    _check_meta("bagging", glue, plan, _REF_BAG, Int(UnsafePointer(to=f)), 1e-7)
-    _ = plan^
-    _meta_free(f)
-
-
-def test_agnostic_meta_stacking() raises:
-    """StackingClassifier(stack_method='predict_proba').predict_proba: the two members' probabilities of code 1
-    as the meta features, the final LogisticRegression's predict_proba on them (word for word)."""
-    var glue = _glue()
-    var f = _meta_fixture()
-    var plan = AgnMetaPlan(AGN_META_STACK)
-    plan.members.append(_vm(f.m0, MEMBER_OP_PREDICT_PROBA, 0, 1.0))
-    plan.members.append(_vm(f.m1, MEMBER_OP_PREDICT_PROBA, 0, 1.0))
-    plan.stack_kinds = [STACK_PROBA, STACK_PROBA]
-    plan.classes = 2
-    plan.binary = True
-    plan.meta_width = 2
-    plan.final_est.append(_vm(f.last, MEMBER_OP_PREDICT_PROBA, Int(f.cc.unsafe_ptr()), 1.0))
-    plan.classifier = True
-    plan.k = 2
-    _check_meta("stacking", glue, plan, _REF_STACK, Int(UnsafePointer(to=f)), 0.0)
-    _ = plan^
-    _meta_free(f)
-
-
-def test_agnostic_meta_ovr() raises:
-    """OneVsRestClassifier.predict_proba with two classes: (1 - p, p) of its first member's column of code 1."""
-    var glue = _glue()
-    var f = _meta_fixture()
-    var plan = AgnMetaPlan(AGN_META_OVR)
-    plan.members.append(_vm(f.m0, MEMBER_OP_PREDICT_PROBA, 0, 1.0))
-    plan.at = [1]
-    plan.classes = 2
-    plan.k = 2
-    _check_meta("one-vs-rest", glue, plan, _REF_OVR, Int(UnsafePointer(to=f)), 1e-6)
-    _ = plan^
-    _meta_free(f)
-
-
-def test_agnostic_meta_calibrated() raises:
-    """CalibratedClassifierCV(method='sigmoid').predict_proba with one pair: its member's decision_function
-    through Platt's sigmoid (a, b fixed here), the rows (1 - c, c)."""
-    var glue = _glue()
-    var f = _meta_fixture()
-    var plan = AgnMetaPlan(AGN_META_CALIBRATED)
-    plan.members.append(_vm(f.m0, MEMBER_OP_DECISION, 0, 1.0))
-    require(plan.members[0].cols == 1, "LogisticRegression's binary decision_function is no longer one column")
-    plan.pairs.append(CalPair(0, 0, 0, 0, 1))
-    plan.cals.append(CalFit(False, _CAL_A, _CAL_B, 0, 0, 0))
-    plan.classes = 2
-    plan.k = 2
-    _check_meta("calibrated", glue, plan, _REF_CAL, Int(UnsafePointer(to=f)), 1e-6)
-    _ = plan^
-    _meta_free(f)
-
-
-def test_agnostic_meta_adaboost() raises:
-    """AdaBoostClassifier.predict_proba (two classes, weights 0.7 and 0.4): the members' codes through
-    `ada_classifier_run`."""
-    var glue = _glue()
-    var f = _meta_fixture()
-    var plan = AgnMetaPlan(AGN_META_ADA)
-    plan.members.append(_vm(f.m0, MEMBER_OP_PREDICT, 0, 1.0))
-    plan.members.append(_vm(f.m1, MEMBER_OP_PREDICT, 0, 1.0))
-    plan.alphas = [0.7, 0.4]
-    plan.classifier = True
-    plan.classes = 2
-    plan.k = 2
-    _check_meta("adaboost", glue, plan, _REF_ADA, Int(UnsafePointer(to=f)), 0.0)
-    _ = plan^
-    _meta_free(f)
-
-
-def test_agnostic_meta_regressor_shapes() raises:
-    """The regressor-shaped kinds over the members' decision_function columns: VotingRegressor (weights 1 and
-    2) and MultiOutputRegressor (member j at column j, word for word)."""
-    var glue = _glue()
-    var f = _meta_fixture()
-    var plan = AgnMetaPlan(AGN_META_REGRESS)
-    plan.members.append(_vm(f.m0, MEMBER_OP_DECISION, 0, 1.0))
-    plan.members.append(_vm(f.m1, MEMBER_OP_DECISION, 0, 2.0))
-    plan.k = 1
-    _check_meta("vote regressor", glue, plan, _REF_REGRESS, Int(UnsafePointer(to=f)), 1e-6)
-    var cols = AgnMetaPlan(AGN_META_COLUMNS)
-    cols.members.append(_vm(f.m0, MEMBER_OP_DECISION, 0, 1.0))
-    cols.members.append(_vm(f.m1, MEMBER_OP_DECISION, 0, 1.0))
-    cols.k = 2
-    _check_meta("multi-output columns", glue, cols, _REF_COLUMNS, Int(UnsafePointer(to=f)), 0.0)
-    _ = plan^
-    _ = cols^
-    _meta_free(f)
-
-
-def test_agnostic_meta_stacking_labels() raises:
-    """StackingClassifier with stack_method_ ['predict', 'predict_proba'] (lane mf-shap3b): member 0, a classifier
-    asked for predict, gives its labels [-1.5, 4.0] (its int codes mapped in the RUN), member 1 its probability of
-    code 1; the final LogisticRegression's predict_proba on them, word for word."""
-    var glue = _glue()
-    var f = _meta_fixture()
-    var labels: List[Float32] = [-1.5, 4.0]
-    var plan = AgnMetaPlan(AGN_META_STACK)
-    plan.members.append(_vm(f.m0, MEMBER_OP_PREDICT, 0, 1.0))
-    plan.members.append(_vm(f.m1, MEMBER_OP_PREDICT_PROBA, 0, 1.0))
-    plan.stack_kinds = [STACK_PREDICT, STACK_PROBA]
-    plan.stack_labels = [Int(labels.unsafe_ptr()), 0]
-    plan.stack_n_labels = [2, 0]
-    plan.classes = 2
-    plan.binary = True
-    plan.meta_width = 2
-    plan.final_est.append(_vm(f.last, MEMBER_OP_PREDICT_PROBA, Int(f.cc.unsafe_ptr()), 1.0))
-    plan.classifier = True
-    plan.k = 2
-    _check_meta("stacking with a predict member", glue, plan, _REF_STACK_LABELS, Int(UnsafePointer(to=f)), 0.0)
-    _ = plan^
-    _ = labels^
-    _meta_free(f)
 
 
 def _check_handle(what: String, glue: EntryRef, f: _Lr, operation: Int, k: Int, wide: Bool, ints: Bool, cols: Int,
