@@ -59,8 +59,8 @@ core/member_devices.mojo resolves `devices` to nothing there).
 """
 from std.memory import unsafe_memcpy
 from core.member_abi import (
-    MemberCall, MemberMatrix, member_call, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32,
+    MemberCall, MemberMatrix, member_block_view, member_call, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
+    MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_IMPORT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32,
     MEMBER_I32,
     MEMBER_I64, MEMBER_HOME_HOST, member_dtype_bytes,
 )
@@ -168,16 +168,6 @@ def _width(entry: MemberStatePtr, key: String, default: Int) raises -> Int:
     if width < 1:
         raise Error("ValueError: " + key + " must be a positive integer")
     return width
-
-
-def _export_named(entry: MemberStatePtr, block: Int) raises -> MemberMatrix:
-    """A fitted block of the state by name (a view valid until its next fit, import or free; every device copy made
-    from it is keyed by its fit epoch)."""
-    var ask = MemberCall(entry[].plan.route, entry[].state)
-    ask.block = block
-    ask.flags = 0
-    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
-    return ask.dst
 
 
 def _several(name: String, what: String) -> Error:
@@ -429,7 +419,7 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
     the fitted rows. The answers are the estimator's own."""
     var algorithm = devices_param(entry, "algorithm")
     reference_algorithm_admit(True, algorithm.text.copy() if algorithm.kind == SCHEMA_VALUE_TEXT else String("auto"))
-    var points = _export_named(entry, _NB_BLOCK_POINTS)
+    var points = member_block_view(entry[].plan, entry[].state, _NB_BLOCK_POINTS)
     var n = points.rows
     var d = points.cols
     var held = List[Float32]()
@@ -487,7 +477,7 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
     # lane w709: a state with metric_params splits its rows as it searches them, moved into the metric's space by the one
     # map of its fit, and the queries are moved by the same map once here (a block that made its own map would round
     # differently). One export asked per call; nothing moved without metric_params
-    var moved = _export_named(entry, _NB_BLOCK_SPACE_POINTS)
+    var moved = member_block_view(entry[].plan, entry[].state, _NB_BLOCK_SPACE_POINTS)
     var moved_x = List[Float32]()
     if moved.rows > 0:
         points_data = moved.data
@@ -657,7 +647,7 @@ def _vote(entry: MemberStatePtr, operation: Int, mut call: MemberCall, merged_d:
     neighbors/neighbors_knn_run.mojo `knn_vote_classify_run` / `knn_vote_regress_run`), its targets the state's (block
     FAMILY+1, outputs x rows), its weights word its NEW word 4; a classifier's codes decoded to its labels as its own
     predict decodes them. One vote call. (Moved unchanged from parallel/parallel_member.mojo.)"""
-    var targets = _export_named(entry, _NB_BLOCK_TARGETS)
+    var targets = member_block_view(entry[].plan, entry[].state, _NB_BLOCK_TARGETS)
     var outputs = max(targets.rows, 1)
     var weights = Int(entry[].plan.params[4]) if len(entry[].plan.params) > 4 else 0
     var vote_entry = entry[].plan.route.entry.call
@@ -720,17 +710,17 @@ def _ivf_shard(entry: MemberStatePtr, shards: ParIvfShardsP, devices: List[Int])
     arrays exported once, its plan (ivf/index_arrays_impl.mojo `ivf_shard_plan_host`: min(D, n) contiguous parts of the
     stored rows, each part's list offsets and local ids, the global-id map), each part PREPARED on its device (the
     devices together); only the parts' handles and the id map are kept, in `shards`. Once per fit and device list."""
-    var scalars = _export_named(entry, MEMBER_BLOCK_SCALARS)
+    var scalars = member_block_view(entry[].plan, entry[].state, MEMBER_BLOCK_SCALARS)
     var s = _F64P(unsafe_from_address=scalars.data)
     var n = Int(s[0])
     var n_lists = Int(s[1])
     var metric = Int(s[7])
-    var centers = _export_named(entry, _IVF_BLOCK_CENTERS)
+    var centers = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_CENTERS)
     var dim = centers.cols
-    var offsets = _export_named(entry, _IVF_BLOCK_OFFSETS)
-    var indices = _export_named(entry, _IVF_BLOCK_INDICES)
-    var norms = _export_named(entry, _IVF_BLOCK_NORMS)
-    var data = _export_named(entry, _IVF_BLOCK_LIST_DATA)
+    var offsets = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_OFFSETS)
+    var indices = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_INDICES)
+    var norms = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_NORMS)
+    var data = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_LIST_DATA)
     var probes = devices_param(entry, "n_probes")
     if probes.kind != SCHEMA_VALUE_INT:
         raise Error("TypeError: IVFIndex search over several devices requires the index's n_probes (an int)")

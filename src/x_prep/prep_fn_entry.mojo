@@ -98,12 +98,13 @@ from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offset
 from core.csr_structure_check import csr_structure_code_of, csr_structure_words, CSR_STRUCTURE_OK
 from core.member_abi import (
     MemberMatrix, member_new, member_free, member_call, MEMBER_OP_FIT, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_I64, MemberCall, MEMBER_OP_EXPORT, MEMBER_OP_FREE, MEMBER_BLOCK_COEF, MEMBER_CAN_EXPORT, MEMBER_CAN_COEF,
+    MEMBER_I64, MemberCall, member_block_view, MEMBER_BLOCK_COEF, MEMBER_CAN_EXPORT, MEMBER_CAN_COEF,
     MEMBER_CAN_NOTICES,
 )
 # lane parity-large-b (parity-main G14 OPEN-LARGE): rank_genes_groups(method='logreg') fits a LogisticRegression
 # state through the C fit's core steps (`_rank_logreg`)
 from core.member_labels import MEMBER_CLASSES_LABELS
+from core.member_state_drop import member_state_unmade  # its state is freed when the call ends (lane w904)
 from core.member_host_door import MemberNamed, member_host_clone, member_host_new_named, member_host_fit, member_host_mask
 from core.member_schema_state import MemberFitKept
 from core.member_schema_types import SchemaValue
@@ -875,22 +876,14 @@ def _rank_logreg(a: _IntP, q: _IntP, labels: _Labels, held: MemberCsr, offsets32
             var rendered = made.plan.copy()
             rendered.member.capabilities = mask
             warned = member_notices_render(rendered, made.state)
-        var ex = MemberCall(made.plan.route, made.state)
-        ex.block = MEMBER_BLOCK_COEF
-        ex.flags = 0
-        _ = member_call(made.plan.member, MEMBER_OP_EXPORT, ex)
-        var view = ex.dst
+        var view = member_block_view(made.plan, made.state, MEMBER_BLOCK_COEF)
         if view.cols != d or view.rows != targets or not view.dense_host(MEMBER_F32):
             raise Error("RuntimeError: mojolearn: rank_genes_groups: the LogisticRegression member exported "
                         + String(view.rows) + " x " + String(view.cols) + " coefficients, expected "
                         + String(targets) + " x " + String(d))
         unsafe_memcpy(dest=coef.unsafe_ptr(), src=_F32P(unsafe_from_address=view.data), count=targets * d)
     finally:
-        var free = MemberCall(made.plan.route, made.state)
-        try:
-            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass
+        member_state_unmade(made.plan, made.state)
     _ = len(block)  # the fit's X, y and row ids live until the fit returned
     _ = len(y_words)
     _ = len(sub_codes)

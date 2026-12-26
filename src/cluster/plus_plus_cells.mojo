@@ -19,6 +19,7 @@ leaf other groups import) runs the same words as the device:
   sqdist_cell                  squared euclidean distance by difference, features ascending (was x_cluster/bodies.mojo;
                                the matrix layout of distance_cells.mojo `sqeuclidean_rows`, the one distance body;
                                the wrapper sq_dist_rows beside it deleted by lane w530-t4)
+  centre_distance              KMeans.transform's cell: the root of `sqeuclidean_rows`
   the float-float fold         FOLD_CHUNK / FOLD_LANES, the FM_* element modes, ff_elem .. ff_of_f64 and
                                kpp_search_cell (was x_cluster/post_bodies.mojo, whose module note describes the fold)
   pp_chunk_lane_sum .. pp_scan_value   the k-means|| selection scan's per-lane steps (lane one-body-2, 2026-12-02):
@@ -82,6 +83,18 @@ def sqdist_cell(a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, dst: FPtr, cell: Int
     var i = cell // nb
     var j = cell - i * nb
     dst[cell] = sqeuclidean_rows(a, i * d, b, j * d, d)
+
+
+@always_inline
+def centre_distance(x: FPtr, x_at: Int, c: FPtr, c_at: Int, d: Int) -> Float32:
+    """THE ONE cell of KMeans.transform, on the host and on every device: the euclidean distance of the row x[x_at ..]
+    to the centre c[c_at ..], the root of the one distance body's sum (`sqeuclidean_rows`), the words MiniBatchKMeans,
+    BisectingKMeans and Birch answer.
+
+    BY DIFFERENCES, not |x|^2 + |c|^2 - 2 x.c (lane w920a): the expansion loses a distance that is small beside the
+    norms. The row (30003, 40004) is 5 from the centre (30000, 40000), and in float32 the expansion answers 0. The
+    assignment keeps the expansion, where only the order of the costs is read."""
+    return identical_sqrt(sqeuclidean_rows(x, x_at, c, c_at, d))
 
 
 comptime FOLD_CHUNK = 1024

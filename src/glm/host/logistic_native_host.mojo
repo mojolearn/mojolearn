@@ -11,8 +11,9 @@ from glm.estimators_host_positive import _positive  # lane binding-split-2: the 
 from glm.estimators_host_impl import qn_fit_host_run
 from core.classical_host_predict import (
     host_qn_decision_into, host_qn_decision_multi_into, host_qn_predict_binary_into,
-    host_qn_sigmoid_into, host_qn_softmax_into, host_rows_log_inplace,
+    host_qn_sigmoid_into, host_qn_softmax_into,
 )
+from core.log_words import log_words64
 from glm.logistic_native_api import (
     LOGISTIC_NATIVE_ABI, QN_NATIVE_COUNT, QN_NATIVE_DECISION, QN_NATIVE_BINARY,
     QN_NATIVE_MULTICLASS, QN_NATIVE_PROBA, QN_NATIVE_SIGMOID, QN_NATIVE_SOFTMAX,
@@ -100,7 +101,7 @@ struct QnHostKernels(QnNativeKernels):
             host_qn_sigmoid_into(sp, dst, r.rows, tasks)
         if r.logarithm:
             var count = r.rows * (targets if targets > 2 else 2)
-            host_rows_log_inplace(dst, count, host_predict_task_count(count))
+            log_words64(r.dst, count)  # (native binary64, the device kernel's words: core/log_words.mojo)
         _ = scores^
 
     @staticmethod

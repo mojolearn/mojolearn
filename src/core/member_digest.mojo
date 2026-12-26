@@ -79,7 +79,7 @@ hash is split over the host's cores inside `fitted_digest_hex`.
 """
 from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import (
-    MemberCall, MemberPlan, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX,
+    MemberCall, MemberPlan, member_block_view, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX,
 )
 # lane CORE-VERIFY: the digest of a RESULT (a function call's outputs): THE ONE dtype table's other codes and the store's
 # field type (core/result_store.mojo imports no digest module: no cycle)
@@ -387,12 +387,10 @@ def _settings(plan: MemberPlan, state: Int, e: SchemaEstimator, record: MemberSc
     var cut_end = 0
     var content = String("")
     if settings_path_span(e.name, packed.words, cut_start, cut_end):
-        var got = MemberCall(plan.route, state)
-        got.block = SETTINGS_IMPORT_CONTENT_BLOCK
-        _ = member_call(plan.member, MEMBER_OP_EXPORT, got)
-        if got.dst.data == 0 or got.dst.rows * got.dst.cols != 64:
+        var got = member_block_view(plan, state, SETTINGS_IMPORT_CONTENT_BLOCK)
+        if got.data == 0 or got.rows * got.cols != 64:
             raise Error("RuntimeError: mojolearn core: " + e.name + " holds no content digest of its model_file")
-        content = member_words_take_text(got.dst.data, 0, 64)  # the member's 64 hex bytes (a view of its slot)
+        content = member_words_take_text(got.data, 0, 64)  # the member's 64 hex bytes (a view of its slot)
     # lane w876: a fitted Sequential's declared layers are its `layers_` attribute, not settings (`settings_fitted_words`)
     var n_hashed = settings_fitted_words(e.name, packed.words) if fitted else len(packed.words)
     for k in range(n_hashed):  # small-loop(the NEW words of one state, once per digest)
@@ -566,10 +564,7 @@ def _block_member(name: String, plan: MemberPlan, state: Int, block: Int) raises
     nested state's spec and fitted blocks: a member may rebuild a spec block per export, so no view is held past the
     next export). Once per block per digest; never on a fit or a call. Modelled on `_member`'s owned branch and
     core/member_host_door.mojo `member_host_attribute_state` (the same exports, the same first word)."""
-    var call = MemberCall(plan.route, state)
-    call.block = block
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    var view = call.dst
+    var view = member_block_view(plan, state, block)
     var code = view.dtype & MEMBER_DTYPE_MASK
     var width = view.element_bytes()
     var rows = view.rows if view.rows > 0 else 0

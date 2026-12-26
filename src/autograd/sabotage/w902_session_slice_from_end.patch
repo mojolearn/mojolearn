@@ -1,0 +1,12 @@
+diff --git a/autograd/tensor_ops.mojo b/autograd/tensor_ops.mojo
+--- a/autograd/tensor_ops.mojo
++++ b/autograd/tensor_ops.mojo
+@@ -594,7 +594,7 @@
+     if m == 0:
+         raise Error("ValueError: slice: the slice is empty")
+     if step == 1:
+-        return _narrow(s, x, a, b, m)
++        return _narrow(s, x, a, L - m, m)  # SABOTAGE w902-session-slice-from-end (lane w902a): Session.slice takes the last positions of the axis
+     var pos = _arange_at(s, m, 2, 1)
+     pos = _scale(s, pos, Float64(step))
+     if b != 0:

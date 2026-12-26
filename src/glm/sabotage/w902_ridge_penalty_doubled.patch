@@ -1,0 +1,12 @@
+diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
+--- a/glm/linear_member.mojo
++++ b/glm/linear_member.mojo
+@@ -321,7 +321,7 @@
+     # of the fold store; its word lands in `prep`, freed here after the fit.
+     var prep = List[Int64](length=1 if call[].x.data < 0 else 0, fill=Int64(0))  # no allocation for a host X
+     var request = LinearFitRequest(call[].x.data, call[].y.data, weights, Int(slot[].coef.unsafe_ptr()),
+-        Int(slot[].mean.unsafe_ptr()), rows, cols, slot[].intercept, slot[].alpha if slot[].ridge else 0.0,
++        Int(slot[].mean.unsafe_ptr()), rows, cols, slot[].intercept, 2.0 * slot[].alpha if slot[].ridge else 0.0,  # SABOTAGE w902-ridge-penalty-doubled (lane w902): alpha is counted twice
+         Int(prep.unsafe_ptr()) if call[].x.data < 0 else 0)
+     var result = LinearFitResult()
+     var failure = String("")

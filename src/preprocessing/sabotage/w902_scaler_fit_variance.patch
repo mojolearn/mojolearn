@@ -1,0 +1,11 @@
+diff --git a/preprocessing/scaler_core.mojo b/preprocessing/scaler_core.mojo
+--- a/preprocessing/scaler_core.mojo
++++ b/preprocessing/scaler_core.mojo
+@@ -250,6 +250,7 @@
+             _ = calls.standard_fit(ScalerFitRequest(Int(x), Int(stats), n, d, with_mean, with_std, False))
+     if finite and not weighted:
+         scaler_check_stats(stats, stats + d, stats + 2 * d, d)
++        unsafe_memcpy(dest=stats + 2 * d, src=stats + d, count=d)  # SABOTAGE w902-scaler-fit-variance (lane w902): scale_ is the variance, without its root
+         result.seen_kind = SCALER_SEEN_INT
+         result.seen_scalar = Float64(n)
+         return result^
