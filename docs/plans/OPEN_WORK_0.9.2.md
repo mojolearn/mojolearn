@@ -910,6 +910,25 @@ bodies they already have, never through a second implementation. Design and matr
   6. GitHub build, NVIDIA and AMD boxes, cross-language evidence, the one verification per vendor (about 7,600 references
      to record; about 1,030 differ from older ones and need reconciling), section G's measurements, release.
 
+## E1b. Block-scaled FP8 and FP4 as storage profiles (Andrew, 2026-12-26: "lets do the easy tier RIGHT NOW in this release")
+
+In 0.9.2, in the integration branch before its one compile. Lane w946, then its audit-and-fix lane w946a.
+
+- **What:** tensors packed as small floating elements with one shared power-of-two scale per block, after the public
+  Open Compute Project "OCP Microscaling Formats (MX) Specification" (v1.0): MXFP8 (elements E4M3 and E5M2), MXFP4
+  (elements E2M1), blocks of 32 elements, an 8-bit power-of-two scale (E8M0) per block. Pack (float32 to the profile)
+  and unpack (the profile to float32), on the host column and as device kernels, beside the int8-rows and bf16
+  forms that exist (`gemm/host/gemm_lowbit_oracle.mojo`, `x_decomp/lowbit_host_run.mojo`).
+- **Contract:** unpack is exact in float32; pack uses ONE stated rounding rule and ONE stated rule for a block's
+  scale, both as the specification states them, in integer logic, so the same bits come out on Apple, NVIDIA and
+  AMD and on the host column.
+- **Not in this item:** computing on tensors held in these profiles (the "medium tier": every place that admits a
+  number type) and the hardware's native FP8 / FP4 arithmetic (a `fast`, NVIDIA-only path that waits for Mojo).
+  Both stay unstarted until Andrew says.
+- **Done when:** the functions are reachable through the C interface and every adapter, verify tests with values
+  worked by hand from the specification and fault arms exist, and the round's CPU column and the release's GPU
+  columns agree.
+
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
 
 The inventory is `~/mojolearn-evidence/w749/inventory.tsv` (every method-like parameter and every host body of lanes
