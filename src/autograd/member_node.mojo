@@ -496,7 +496,8 @@ def _objects_inside(doc: JsonDoc, node: Int, who: String, key: String) raises ->
             found.append(at)
             continue
         for i in range(json_count(doc, at) - 1, -1, -1):  # small-loop(one list's items or mapping's entries, last first)
-            if kind == JSON_OBJECT and doc.names[at][i].startswith("@"):
+            # (any other name is the caller's data: class_weight={"@new": 2.0} for a class of that name)
+            if kind == JSON_OBJECT and doc.names[at][i] == FN_INPUT_MARK:
                 raise Error("TypeError: Session.function: " + who + ": argument '" + key + "': '" + doc.names[at][i]
                     + "' marks an argument of the node itself, not a value inside one")
             waiting.append(doc.kids[at][i])
