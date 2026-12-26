@@ -4057,18 +4057,25 @@ def _declared_order(method: SchemaMethod, keys: List[String], mut block: CArrayB
     verify run, local-units-r9, identity.single-cell-data.categorical-obs / .text-list refused "indices has dtype
     uint8"). The arrays keyed by the method's VARIADIC last array follow every declared one before it, in the order given
     (lane w937: RNNRegressor.partial_fit(lengths=None, validation_data=(X, y, lengths)) left h_0 and c_0 out, and its
-    y was read as c_0). Left as given when a key names no declared array, or two keys one that is not variadic (those
-    keep their own reading). A few compares per call array, once per call."""
+    y was read as c_0). Left as given when a key names no declared array, two keys name one that is not variadic, or the
+    method has two variadic arrays, which the core parts by their counts (lane w937a: an optimizer's step(params, grads);
+    its first gradient was laid one place late, behind an absent array). A few compares per call array, once per call."""
     var n = len(keys)
     var slots = List[Int](length=n, fill=-1)
     var last = -1
     var tail = 0  # (the variadic last array's items met so far: item t's place is that array's own + t)
     var moved = False
+    var lists = 0
+    for s in range(len(method.arrays)):  # small-loop(the method's declared arrays: a few)
+        if method.arrays[s].variadic:
+            lists += 1
     for q in range(n):  # small-loop(the call's block arrays: a few)
         for s in range(len(method.arrays)):  # small-loop(the method's declared arrays: a few)
             if method.arrays[s].name == keys[q]:
                 slots[q] = s
                 if method.arrays[s].variadic:
+                    if lists > 1:
+                        return
                     slots[q] += tail
                     tail += 1
                 break

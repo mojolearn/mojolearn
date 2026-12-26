@@ -1,12 +1,12 @@
 diff --git a/core/verify_run.mojo b/core/verify_run.mojo
 --- a/core/verify_run.mojo
 +++ b/core/verify_run.mojo
-@@ -4069,7 +4069,7 @@
+@@ -4074,7 +4074,7 @@
              if method.arrays[s].name == keys[q]:
                  slots[q] = s
                  if method.arrays[s].variadic:
--                    slots[q] += tail
-+                    return  # SABOTAGE w937-block-tail-in-place (lane w937): a variadic last array stays where the test wrote it
+-                    if lists > 1:
++                    if lists > 0:  # SABOTAGE w937-block-tail-in-place (lane w937): a variadic last array stays where the test wrote it
+                         return
+                     slots[q] += tail
                      tail += 1
-                 break
-         if slots[q] < 0:
