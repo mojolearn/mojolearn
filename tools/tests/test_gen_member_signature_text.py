@@ -31,6 +31,13 @@ def classes():
     ("Pipeline", "steps|1||"),  # Pipeline(steps, *, ...)
     ("GridSearchCV", "estimator,param_grid|2||"),  # GridSearchCV(estimator, param_grid, *, ...)
     ("make_pipeline", "steps|1|steps|Pipeline"),  # make_pipeline(*steps, ...)
+    # lane w907a: this library's own settings (device, ..) end no reference's signature
+    ("VarianceThreshold", "threshold"),  # VarianceThreshold(threshold=0.0)
+    ("TargetEncoder", "categories,target_type,smooth,cv,shuffle,random_state"),
+    ("LinearDiscriminantAnalysis", "solver,shrinkage,priors,n_components,store_covariance,tol,covariance_estimator"),
+    ("Dropout2d", "p"),  # torch.nn.Dropout2d(p=0.5, inplace=False)
+    # torch_geometric.nn.GCNConv(in_channels, out_channels, improved, cached, add_self_loops, normalize, bias)
+    ("GCNConv", "in_channels,out_channels,improved,cached,add_self_loops,normalize,bias|2||"),
 ])
 def test_class(classes, name, want):
     assert gen.class_signature_text(classes[name]) == want
@@ -44,6 +51,21 @@ def test_class(classes, name, want):
 def test_method(classes, name, method, want):
     row = next(m for m in classes[name]["methods"] if m["name"] == method)
     assert gen.member_signature_text(row) == want
+
+
+def _outputs(classes, name, method):
+    return [o["name"] for o in next(m for m in classes[name]["methods"] if m["name"] == method)["outputs"]]
+
+
+def test_a_sparse_answer_is_in_scipys_order(classes):
+    """csr_matrix((data, indices, indptr), shape); a ragged list keeps its row's order."""
+    assert _outputs(classes, "CountVectorizer", "fit_transform") == ["data", "indices", "indptr", "shape"]
+    assert _outputs(classes, "NearestNeighbors", "kneighbors_graph") == ["data", "indices", "indptr"]
+    assert _outputs(classes, "DecisionTreeClassifier", "decision_path") == ["indices", "indptr"]
+    ragged = [{"name": n} for n in ("indptr", "indices", "distances")]
+    methods = [{"outputs": list(ragged)}]
+    gen.sparse_answers_in_order(methods)
+    assert methods[0]["outputs"] == ragged
 
 
 def test_flags_and_their_refusal(classes):

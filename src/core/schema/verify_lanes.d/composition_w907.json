@@ -125,7 +125,7 @@
   {"lane": "identity.w907.a-text-is-no-mark", "profile": "identity",
    "note": "metrics.accuracy_score of labels one of which is the text '@new', a word the estimator nodes use as a name: the call is the function's. The tamper moves the first weight.",
    "expect": {"values": [0.25], "atol": 1e-7},
-   "expect_source": "The labels (@new, b) against (@new, c) agree in the first row, of weight 1 beside 3: 1 / 4. Fault arm w907-text-read-as-mark: the text is read as the mark of an estimator's node: REFUSED.",
+   "expect_source": "The labels (@new, b) against (@new, c) agree in the first row, of weight 1 beside 3: 1 / 4. Fault arm w906-mark-anywhere: the text is read as the mark of an estimator's node: REFUSED.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 3.0]}], "as": "$w"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "metrics.accuracy_score"}, {"key": "positional", "kind": "str", "text": "[[\"@new\", \"b\"], [\"@new\", \"c\"]]"}, {"key": "arguments", "kind": "str", "text": "{\"sample_weight\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$w"}], "also": {"$a": "field:outputs#0"}},
