@@ -81,9 +81,19 @@ docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1: int32 / int64 offsets, one-based, floa
 structure checked once (core/csr_structure_check.mojo, the door's `csr_structure_code` words), its offsets narrowed
 to the program's int32 words over the host's cores; the same `marker_stage` program on the CSR owners.
 
+AN ARRAY LENT ON THE DEVICE (lane w925; the schema's "device_read": X's dtype word is ints 12 in every operation, a
+float32 y's ints 3, or the values' word of a CSR descriptor) is read there and the float32 / int32 answers are device
+fields, by the SAME programs: the Select member's scoring program and the transformers' fit programs are built as they are
+for host arrays and run with X's owner a slot of the resident store (x_prep/fn_prog_lent.mojo, `_run_there`,
+`_slot_run`); StandardScaler and MinMaxScaler read and write hand-off slots themselves (`_scaler_there`). An output the
+caller gave memory for (its address is not 0) is written there. Read on the host in every call: labels (encoded and sorted
+there), label_binarize's classes, every parameter. rank_genes_groups answers host fields: its p-values are float64
+numbers the host works out from the scores.
+
 CARE: once per call: the encoder's pass (the door's), one scoring program and one member FIT (the door's), one
 program run, the PACK copies of the doors (a field per output). Nothing per row here but those, each split over the
-host's workers inside its core body. State: none (the member state is made and freed in the call, as the door's).
+host's workers inside its core body. A call over host arrays pays one bit test per array for the lent form. State: none
+(the member state is made and freed in the call, as the door's).
 """
 from std.memory import bitcast, unsafe_memcpy
 from std.math import isnan
@@ -149,6 +159,34 @@ from core.fn_words import fn_given, fn_word_int  # lane AUDIT-W2-CORE: rankdata 
 from core.fn_entry_kit import fn_numbers  # lane w520-s5: the function forms' (min, max) pairs
 from core.member_abi import MEMBER_OP_TRANSFORM  # lane w520-s5: the function forms run their class's fit_transform
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
+# lane w925: the arrays lent on the device (module note)
+from core.admitted_refusals import admitted_finite_wording
+from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, LentSlots, lent_home, lent_marks, publish_words
+from core.device_write import on_device
+from core.fn_entry_kit import FN_F32, FN_I32, FnResult, fn_lent
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
+from core.member_abi import MEMBER_HOME_HANDOFF
+from core.member_device_io import (
+    MemberHandoff, member_device_x, member_handoff_free, member_handoff_route, member_handoff_rows,
+)
+from core.member_host_door import member_host_fit_checks
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.session_context import sequence_ctx
+from core.sparse_admit import SPARSE_COUNTED, SPARSE_CSR
+from core.store_entry_table import xp_store_ref
+from x_prep.fn_prog_lent import FnProgLent
+from x_prep.fn_prog_run import fn_prog_run_kept
+from x_prep.maxabs_native_run import maxabs_fit_plan, maxabs_fit_program, maxabs_fit_refuse
+from x_prep.prep_select_run import mi_class_check, mi_class_count_stage, mi_int_words
+from x_prep.prep_stateless_native_run import (
+    OP_BINARIZE, OP_NORMALIZE, OP_PERM_ROWS, OP_PT_APPLY, OP_QT_APPLY, OP_RGATHER, PrepLayout, _place_scratch,
+    _power_program, _quantile_program,
+)
+from x_prep.prep_x_record import _execute, PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH
+from x_prep.robust_native_run import robust_fill_fractions, robust_fit_plan, robust_fit_program
+from x_prep.select_member import _kbest_counts_into
+from x_prep.x_prep_native_owner_run import XprepRunInput
 
 comptime PREP_FN_ABI = "mojolearn.preprocessing.functions.v1"
 comptime PREP_FN_F_CLASSIF = 0
@@ -318,12 +356,73 @@ def _copy_f32(src: Int, dst: Int, count: Int):
         unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=_F32P(unsafe_from_address=src), count=count)
 
 
+# ---------------------------------------------------------------- arrays lent on the device (lane w925; module note)
+#: ints 12, X's dtype word, and ints 3, y's: the device bit says the address is device memory
+comptime _X_DTYPE = 12
+comptime _Y_DTYPE = 3
+
+
+struct SparseHome(Movable):
+    """The descriptor of a sparse matrix whose float32 values are lent on the device, with its values brought to the host:
+    for a step that reads them there. `address` names the copy, valid while this value lives."""
+    var words: List[Int64]
+    var values: List[Float32]
+
+    def __init__(out self, address: Int) raises:
+        var given = fn_lent[DType.int64](address, 12)
+        var count = 15 if (Int(given[10]) & SPARSE_COUNTED) != 0 else 12  # (the parts' three counts follow a counted form)
+        var whole = fn_lent[DType.int64](address, count)
+        self.words = List[Int64](capacity=count)
+        for k in range(count):  # small-loop(the descriptor's words)
+            self.words.append(whole[k])
+        self.values = lent_home(Int(given[4]), Int(given[3]))
+        self.words[4] = Int64(Int(self.values.unsafe_ptr()))
+        self.words[5] = Int64(FN_F32)
+
+    def address(self) -> Int:
+        return Int(self.words.unsafe_ptr())
+
+
+def sparse_values_lent(address: Int) -> Bool:
+    """Whether the sparse matrix described at `address` has its values on the device."""
+    return address != 0 and on_device(Int(fn_lent[DType.int64](address, 6)[5]))
+
+
+def _run_there(mut prog: EncProgram, owners: List[Int], mut lent: FnProgLent, names: List[String], ats: List[Int],
+               to: List[Int], shape: List[Int], refuse_at: Int = -1) raises -> Int:
+    """One run of a program over lent inputs (`lent.source` named them) whose float32 answers are the words at the arena
+    offsets `ats`: answer k stays on the device as the field `names[k]` of the RESULT returned (0: none does), or is
+    written to the caller's memory `to[k]` where it is not 0. `refuse_at`: an int word that refuses the call as chi2 does
+    when it is not 0 (-1: none)."""
+    var kept = List[String]()
+    var dtypes = List[Int]()
+    for k in range(len(names)):  # small-loop(the call's outputs: one or two)
+        if to[k] == 0:
+            kept.append(names[k].copy())
+            dtypes.append(FN_F32)
+    var fields = FnResult(kept^, dtypes^)
+    var words = 1
+    for k in range(len(shape)):  # small-loop(the axes)
+        words *= shape[k]
+    var at = List[Int]()
+    for k in range(len(names)):  # small-loop(the call's outputs)
+        at.append(to[k] if to[k] != 0 else lent.answer(fields, len(fields.fields) + len(lent.answers.made), shape, ats[k]))
+    var ran = lent.run(fn_select_plan().route, prog, owners, fields)
+    if refuse_at >= 0 and _I32P(unsafe_from_address=ran.address())[refuse_at] != 0:
+        raise Error("ValueError: mojolearn: Input X must be non-negative.")
+    for k in range(len(names)):  # small-loop(the call's outputs)
+        lent.land(ran, ats[k], at[k], words)
+    _ = ran^  # read above
+    return fields.mint()
+
+
 # ---------------------------------------------------------------- f_classif, chi2, f_regression, r_regression
 
 
-def _scores(operation: Int, a: _IntP, q: _IntP) raises:
+def _scores(operation: Int, a: _IntP, q: _IntP) raises -> Int:
     """`prep_encode_scores_call`: the Select member's scoring program, every column kept; the scores (and the
-    p-values) into the caller's outputs."""
+    p-values) into the caller's outputs, or, with X or a float32 y lent on the device, the same program run over them
+    there and its answers kept there (`_run_there`: the RESULT's handle, else 0)."""
     var n = q[0]
     var d = q[1]
     var plan = fn_select_plan()
@@ -358,6 +457,29 @@ def _scores(operation: Int, a: _IntP, q: _IntP) raises:
     plan.params = words^
     plan.classes = classes
     var built = select_kbest_build(n, d, plan.params, classes, plan.route.flags)
+    var x_there = on_device(q[_X_DTYPE])
+    var y_there = not classif and on_device(q[_Y_DTYPE])
+    if x_there or y_there:
+        var lent = FnProgLent()
+        if x_there and n * d > 0:
+            lent.source(0, a[0], n * d)
+        if y_there and n > 0:
+            lent.source(1, a[1], n)
+        var owners: List[Int] = [a[0], y_view.data]
+        var names: List[String] = [String("f_statistic"), String("p_values")]
+        var ats: List[Int] = [built.staged.scores, built.staged.pvalues]
+        var to: List[Int] = [a[2], a[3]]
+        if operation == PREP_FN_CHI2:
+            names[0] = String("chi2")
+        elif operation == PREP_FN_R_REGRESSION:
+            names = [String("correlation")]
+            ats = [built.staged.scores]
+            to = [a[2]]
+        var word = _run_there(built.prog, owners, lent, names, ats, to, [d],
+                              built.staged.extra if operation == PREP_FN_CHI2 else -1)
+        _ = built^  # the program's own words live past the run
+        _ = len(labels.codes)  # the codes live past the run
+        return word
     var arena_words = max(built.words, 1)
     var storage = HostZeroArena(arena_words)
     var call = member_new(plan)
@@ -386,13 +508,17 @@ def _scores(operation: Int, a: _IntP, q: _IntP) raises:
             raise Error("RuntimeError: preprocessing function entry: the scoring program wrote no p-values")
         _copy_f32(base + 4 * pvalues_at, a[3], d)
     _ = storage^  # read above
+    return 0
 
 
 # ---------------------------------------------------------------- mutual_info_classif / mutual_info_regression
 
 
-def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises:
-    """`prep_mutual_info_call`: the Select member's mutual-information program (its words in the door's order)."""
+def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
+    """`prep_mutual_info_call`: the Select member's mutual-information program (its words in the door's order). With X
+    or a float32 y lent on the device: the class counts' program, then the one scoring program over the lent words, its
+    scores kept there; with a discrete column, whose categories the member fits from host words between its programs,
+    the lent arrays come to the host once and the call says so."""
     var k = q[7]
     mi_check_neighbors(k)
     var n = q[0]
@@ -462,12 +588,52 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises:
     if in_arena:
         built = select_kbest_build(n, d, plan.params, classes, plan.route.flags)
         arena_words = max(built.words, 1)
+    var x_there = on_device(q[_X_DTYPE])
+    var y_there = not classif and on_device(q[_Y_DTYPE])
+    var x_at = a[0]
+    var scores_at = a[2]
+    var x_home = List[Float32]()
+    var y_home = List[Float32]()
+    var fields = FnResult(List[String](), List[Int]())
+    if x_there or y_there:
+        if in_arena:
+            if classif:
+                # the class counts, their check and their place in the program, as the member's fit makes them
+                # (x_prep/select_member.mojo `_fit_kbest_mi`); the codes are owner 1
+                var count = EncProgram(xprep_r3("work"))
+                var total_at = mi_class_count_stage(count, 1, n, n, classes)
+                var counted = fn_prog_run(plan.route, count, [0, y_view.data])
+                var counts = mi_int_words(counted.address(), total_at, classes)
+                _ = counted^  # read above
+                mi_class_check(counts, d > 0)
+                _kbest_counts_into(built.prog, counts)
+            var lent = FnProgLent()
+            if x_there:
+                lent.source(0, a[0], n * d)
+            if y_there:
+                lent.source(1, a[1], n)
+            var word = _run_there(built.prog, [a[0], y_view.data], lent, [String("mi")], [built.staged.scores], [a[2]], [d])
+            _ = built^  # the program's own words live past the run
+            _ = len(labels.codes)  # the codes live past the run
+            return word
+        if x_there:
+            x_home = lent_home(a[0], n * d)
+            x_at = Int(x_home.unsafe_ptr())
+        if y_there:
+            y_home = lent_home(a[1], n)
+            y_view = MemberMatrix(Int(y_home.unsafe_ptr()), n, 1)
+        if scores_at == 0:
+            _ = fields.named(String("mi"), FN_F32)
+            scores_at = fields.alloc(0, [d])
+        comptime if HOST_RAN_REPORTS:
+            fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("mutual_info", "the grouping of the discrete columns",
+                          "their categories are found from host words; X came to the host once"))
     var storage = HostZeroArena(unallocated=True)
     if in_arena:
         storage = HostZeroArena(arena_words)
     var call = member_new(plan)
     try:
-        call.x = MemberMatrix(a[0], n, d)
+        call.x = MemberMatrix(x_at, n, d)
         call.row_index = MemberMatrix()
         call.y = y_view
         call.classes = classes
@@ -477,7 +643,7 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises:
             call.block = Int(MutPointer(to=built))
         else:
             # the member scatters the scores straight into the caller's output (the door's result Array)
-            call.dst = MemberMatrix(a[2], 1, d)
+            call.dst = MemberMatrix(scores_at, 1, d)
         call.flags |= SELECT_SCORES_IN_ARENA
         call.value = -1.0
         _ = member_call(plan.member, MEMBER_OP_FIT, call)
@@ -488,6 +654,9 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises:
     _ = built^  # the given program lives past the run
     _ = len(labels.codes)  # the codes live past the run
     _ = storage^  # read above
+    _ = len(x_home)  # read by the run through their addresses
+    _ = len(y_home)
+    return fields.mint()  # (0: the scores were written to the caller's memory)
 
 
 # ---------------------------------------------------------------- rankdata
