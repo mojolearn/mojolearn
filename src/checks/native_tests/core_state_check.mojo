@@ -2000,6 +2000,54 @@ def test_a_clone_keeps_a_frozen_fit() raises:
         _drop(line)
 
 
+def test_a_loaded_prefit_selector_keeps_its_fit() raises:
+    """SelectFromModel(the line 3 a + b, fitted, prefit=True) through a blob, then set_params(threshold=0.5): the
+    importances 3 and 1 both reach 0.5, so the rows (5, 7) and (8, 9) stand whole. The shape beside the selection is the
+    line's: 2 features, 1 output, no class (the member case w931a_loaded_prefit_selector_reads_its_threshold refits it)."""
+    var line = 0
+    var selector = 0
+    var back = 0
+    var x: List[Float32] = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0]
+    var y: List[Float32] = [0.0, 3.0, 1.0, 4.0]
+    var rows: List[Float32] = [5.0, 7.0, 8.0, 9.0]
+    var kept: List[Float32] = [0.0, 0.0, 0.0, 0.0]
+    try:
+        line = member_state_new_named(schema_find(String("LinearRegression")), List[String](), List[SchemaValue]())
+        var entry = member_state_find(line)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 4, 2, MEMBER_F32)
+        fit.y = MemberMatrix(Int(y.unsafe_ptr()), 4, 1, MEMBER_F32)
+        member_state_fit(entry, fit, 0, 4, 2, List[String](), List[SchemaValue]())
+        _ = len(x)
+        _ = len(y)
+        var keys: List[String] = ["estimator", "prefit"]
+        var given = List[SchemaValue]()
+        given.append(_estimator_of(line))
+        given.append(archive_value_bool(True))
+        selector = member_state_new_named(schema_find(String("SelectFromModel")), keys, given)
+        var made = member_state_find(selector)
+        var shape = made[].record.fitted_shape.copy()
+        require(len(shape) == 3 and shape[0] == 2 and shape[1] == 1 and shape[2] == 0,
+                "the selector's shape is not its estimator's")
+        back = _restore_owned(meta_state_bytes(made[].plan, made[].record, made[].state, _ABI, True))
+        var loaded = member_state_find(back)
+        var name: List[String] = ["threshold"]
+        var half = List[SchemaValue]()
+        half.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, Int64(0), String("")))
+        member_host_set_params(loaded[].plan, loaded[].state, loaded[].record, name, half)
+        require(loaded[].record.fitted, "set_params of a loaded prefit selector lost its fit")
+        var call = member_call_of(loaded[].plan, loaded[].state)
+        call.x = MemberMatrix(Int(rows.unsafe_ptr()), 2, 2, MEMBER_F32)
+        call.dst = MemberMatrix(Int(kept.unsafe_ptr()), 2, 2, MEMBER_F32)
+        _ = member_call(loaded[].plan.member, MEMBER_OP_TRANSFORM, call)
+        for i in range(4):  # small-loop(two rows of two columns)
+            require(kept[i] == rows[i], "the threshold 0.5 does not keep both columns")
+    finally:
+        _drop(back)
+        _drop(selector)
+        _drop(line)
+
+
 def test_a_waiting_state_keeps_one_stream() raises:
     """A ShuffleSplit given a RandomStream, and a replacement waiting on it that names the same stream: the blob holds the
     stream as often as the splitter's alone does, and the loaded splitter has the replacement's n_splits and one stream,

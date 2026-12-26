@@ -170,6 +170,23 @@ def member_host_adopts(e: SchemaEstimator, keys: List[String], values: List[Sche
     return False
 
 
+def _adopted_shape(src: MemberStatePtr) -> List[Int]:
+    """[features, outputs, classes] of the fitted estimator at `src`, for the record of a state that is fitted with it: the
+    shape its record keeps, else the one its member's blocks say (lane w934: a linear model, a scaler, a forest .. keep
+    none, core/member_host_surface.mojo `member_host_shape_from_fit`, so a SelectFromModel(prefit=True) over one had no
+    shape; its set_params, and that of a loaded one, then read it as not fitted and dropped its selection). Empty when
+    neither says it. One length test, or one or two block views, once per adoption; never raises."""
+    if len(src[].record.fitted_shape) == 3:
+        return src[].record.fitted_shape.copy()
+    try:
+        var said = member_host_shape(src[].plan, src[].state, src[].record.mask, src[].record.kind,
+                                     src[].record.fitted_shape)
+        var three: List[Int] = [said[0], said[1], said[2]]
+        return three^
+    except:
+        return List[Int]()
+
+
 def member_host_adopt_fitted(plan: MemberPlan, state: Int, mut record: MemberSchemaRecord, keys: List[String],
                       values: List[SchemaValue], frozen: Bool) raises -> Bool:
     """THE ADOPTION of the fitted estimators given to a META state (lane w550-a7; audit w550-a7a made it ONE body for the
@@ -226,14 +243,15 @@ def member_host_adopt_fitted(plan: MemberPlan, state: Int, mut record: MemberSch
         return fitted
     if select:
         record.labels = src[].record.labels.copy()
-        record.fitted_shape = src[].record.fitted_shape.copy()
+        record.fitted_shape = _adopted_shape(src)
         record.y_dtype = src[].record.y_dtype
         record.feature_names = src[].record.feature_names.copy()
         record.feature_names_mode = src[].record.feature_names_mode
         record.fitted = True
         return True
     var classes = src[].record.labels[0].count() if len(src[].record.labels) > 0 else src[].plan.classes
-    var features = src[].record.fitted_shape[0] if len(src[].record.fitted_shape) == 3 else 0
+    var shape = _adopted_shape(src)
+    var features = shape[0] if len(shape) == 3 else 0
     var scalars: List[Float64] = [Float64(features), Float64(classes)]
     var scal = MemberCall(plan.route, state)
     scal.block = MEMBER_BLOCK_SCALARS
@@ -246,7 +264,7 @@ def member_host_adopt_fitted(plan: MemberPlan, state: Int, mut record: MemberSch
     _ = member_call(plan.member, MEMBER_OP_IMPORT, done)
     _ = len(scalars)  # read by the import through its address
     record.labels = src[].record.labels.copy()
-    record.fitted_shape = src[].record.fitted_shape.copy()
+    record.fitted_shape = shape^
     record.y_dtype = src[].record.y_dtype
     # (lane w696c: and its fit's y rank and feature names: scikit-learn's frozen estimator answers feature_names_in_ and
     # every predict as its estimator does, `__getattr__`)
