@@ -594,14 +594,16 @@ struct HostExec(Exec):
             def mean(t: Int) {imm x, imm idx, imm pmu, imm d, imm nn}:
                 lle_mean_cell(x, idx, pmu, t // d, t % d, d, nn)
 
-            xd_parallel(mean, n * d)
+            # THE WORK OF THESE EIGHT SPLITS (lane w944a; they stated none, so a model of a few rows forked the pool at
+            # each): scalar operations read from the cells' loops (x_decomp/lle_local.mojo), for the one grain rule
+            xd_parallel(mean, n * d, 2 * n * d * nn)  # a coordinate: its nn neighbours added
 
         def gram(i: Int) {imm x, imm idx, imm cen, imm pg, imm d, imm nn}:
             for a in range(nn):
                 for b in range(nn):
                     lle_gram_cell(x, idx, cen, pg, i, a, b, d, nn)
 
-        xd_parallel(gram, n)
+        xd_parallel(gram, n, 4 * n * nn * nn * d)  # a row: nn x nn cells, each a centred product over d features
         var w = List[Float32](length=max(n * nn, 1), fill=Float32(0.0))
         var v = List[Float32](length=max(nn2, 1), fill=Float32(0.0))
         var pw = F32Ptr(unsafe_from_address=Int(w.unsafe_ptr()))
@@ -613,7 +615,7 @@ struct HostExec(Exec):
                     for b in range(nn):
                         ltsa_cell(pv, idx, bmat, i, a, b, n, nn, nc)
 
-            xd_parallel(ltsa, n)
+            xd_parallel(ltsa, n, 4 * n * nn * nn * (nc + 1))  # a row: nn x nn cells, each a sum over nc components
         elif method == 1:
             var ncy = hessian_ncy(nc)
             var ncol = nn - 1 - nc
@@ -624,7 +626,7 @@ struct HostExec(Exec):
             def hq(i: Int) {imm pv, imm pq, imm nn, imm nc}:
                 hessian_q_cell(pv, pq, i, nn, nc)
 
-            xd_parallel(hq, n)
+            xd_parallel(hq, n, 4 * n * nn * ncy * (ncy + 2))  # a row: ncy columns of nn words, each made orthogonal twice to those before
             var vc = List[Float32](length=max(nn2, 1), fill=Float32(0.0))
             var pvc = F32Ptr(unsafe_from_address=Int(vc.unsafe_ptr()))
             if extra > 0:
@@ -636,7 +638,7 @@ struct HostExec(Exec):
                         for b in range(nn):
                             hessian_comp_cell(pq, pc, i, a, b, nn, nc)
 
-                xd_parallel(comp, n)
+                xd_parallel(comp, n, 2 * n * nn * nn * ncy)  # a row: nn x nn cells, each a sum over ncy columns
                 var w2 = List[Float32](length=max(n * nn, 1), fill=Float32(0.0))
                 HostExec.eigh_batch(pc, F32Ptr(unsafe_from_address=Int(w2.unsafe_ptr())), pvc, n, nn)
                 _ = cm^
@@ -646,7 +648,7 @@ struct HostExec(Exec):
                 for c in range(ncol):
                     hessian_cell(pq, pvc, idx, bmat, i, c, n, nn, nc, tol)
 
-            xd_parallel(hs, n)
+            xd_parallel(hs, n, 16 * n * ncol * nn)  # a row: ncol columns, each nn weights formed twice (summed, then divided)
             _ = q^
             _ = vc^
         else:
@@ -661,7 +663,7 @@ struct HostExec(Exec):
             def mw(i: Int) {imm pw, imm pv, imm pwr, imm prho, imm pscr, imm nn, imm nev, imm nc}:
                 mlle_weights_cell(pw, pv, pwr, prho, pscr, i, nn, nev, nc)
 
-            xd_parallel(mw, n)
+            xd_parallel(mw, n, 4 * n * nn * nn)  # a row: two passes over its nn x nn vectors
             # the device's radix-sort keys, sorted (exact: the same order)
             var keys = List[UInt64](capacity=n)
             for i in range(n):
@@ -675,7 +677,7 @@ struct HostExec(Exec):
             def mr(i: Int) {imm pw, imm pv, imm pwr, imm idx, imm bmat, imm pscr, imm eta, imm n, imm nn, imm nev, imm tol}:
                 mlle_rows_cell(pw, pv, pwr, idx, bmat, pscr, eta, i, n, nn, nev, tol)
 
-            xd_parallel(mr, n)
+            xd_parallel(mr, n, 2 * n * nn * nn * nn)  # a row: up to nn kept vectors, each against nn words and the kept ones
             _ = wr^
             _ = rho^
             _ = scr^
