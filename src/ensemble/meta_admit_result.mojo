@@ -119,7 +119,7 @@ from ensemble.ensemble_member import (
     META_ADA_REGRESSOR, META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
     META_ITERIMP,
     meta_columns_output_bounds,  # lane w520-s5: ColumnTransformer.output_indices_
-    META_BLOCK_RFE_TAIL,  # lane w550-a2: RFECV's cv_results_
+    META_BLOCK_RFE_TAIL, dense_block_view,  # lane w550-a2: RFECV's cv_results_; lane w904a: one body, its copy deleted
 )
 from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR  # lane w25-pipeline: named_steps
 from core.meta_words import META_UNION, META_COLUMNS  # lane w25-pipeline: named_transformers(_), transformers_
@@ -634,7 +634,7 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
             return _tuned_cv_results(entry[].state, record.name)  # lane w550-a7
         if name == "cv_results_" and (kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR):
             # lane w550-a2: RFECV's cv_results_ from the state's tail (ensemble/ensemble_member.mojo `_rfecv_tail`)
-            return _rfecv_results(_export_view(entry[].plan, entry[].state, META_BLOCK_RFE_TAIL))
+            return _rfecv_results(dense_block_view(entry[].plan, entry[].state, META_BLOCK_RFE_TAIL))
         if kind == META_TTR and (name == "regressor_" or (name == "transformer_" and len(view.states) > 1)):
             # lane w25-pipeline: TransformedTargetRegressor's fitted regressor (plan 0) and transformer (plan 1)
             var at = 0 if name == "regressor_" else 1
@@ -690,16 +690,6 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
     raise Error("AttributeError: '" + record.name + "' object has no attribute '" + name + "'")
 
 
-def _export_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
-    """Block `block` (by name) of the fitted state: a view of its own words, valid until its next fit, import or free."""
-    var out = MemberCall(plan.route, state)
-    out.block = block
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, out)
-    if out.dst.rows > 1 and (out.dst.stride != out.dst.cols or out.dst.offset != 0):
-        raise Error("RuntimeError: mojolearn core C API: forest block " + String(block) + " is not a dense row-major view")
-    return out.dst
-
-
 def _batched_trees(record: MemberSchemaRecord, view: MetaStateView, mut handles: List[Int],
                    mut families: List[Int]) raises:
     """estimators_ of THE BATCHED ROUTE of a Bagging (lane w4-core-owed, parity_a meta2 rows 0-1; was refused as owed):
@@ -719,10 +709,10 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
         raise Error("RuntimeError: mojolearn core C API: the Bagging holds no fitted batched forest")
     ref src = view.plans[0]
     var forest = view.states[0]
-    var scalars = _export_view(src, forest, MEMBER_BLOCK_SCALARS)
+    var scalars = dense_block_view(src, forest, MEMBER_BLOCK_SCALARS)
     var model = List[MemberMatrix](capacity=5)
     for i in range(5):  # small-loop(the five model arrays: offsets, colid, quesval, left_child, leaves)
-        model.append(_export_view(src, forest, MEMBER_BLOCK_FAMILY + i))
+        model.append(dense_block_view(src, forest, MEMBER_BLOCK_FAMILY + i))
     var sc = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.data)
     var n_scalars = scalars.rows * scalars.cols
     if n_scalars < 6:
@@ -739,7 +729,7 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
     var features = Int(sc[0])
     var tree_imp = MemberMatrix()
     try:
-        tree_imp = _export_view(src, forest, FM_BLOCK_TREE_IMPORTANCES)
+        tree_imp = dense_block_view(src, forest, FM_BLOCK_TREE_IMPORTANCES)
     except:
         tree_imp = MemberMatrix()
     var with_imp = tree_imp.data != 0 and tree_imp.rows == trees and tree_imp.cols == features and features > 0
@@ -748,7 +738,7 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
     # file written before they were kept) hands trees without them
     var node_counts = MemberMatrix()
     try:
-        node_counts = _export_view(src, forest, FM_BLOCK_NODE_COUNTS)
+        node_counts = dense_block_view(src, forest, FM_BLOCK_NODE_COUNTS)
     except:
         node_counts = MemberMatrix()
     var with_counts = node_counts.data != 0 and node_counts.rows * node_counts.cols == model[1].rows * model[1].cols

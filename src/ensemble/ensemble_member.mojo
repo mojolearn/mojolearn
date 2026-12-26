@@ -263,7 +263,7 @@ from core.member_abi import (
     member_pins_offered,
     member_call_staged, member_call_options,  # lane nested-meta: a nested estimator's call-stage option words
     MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN,  # lane nested-meta P3 b: a nested class_weight dict's table form
-    member_outputs, member_output_dtype, member_outputs_of,
+    member_block_view, member_outputs, member_output_dtype, member_outputs_of,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_UNSAID, MEMBER_U8, MEMBER_FAMILY_QUERY,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
@@ -13261,7 +13261,7 @@ def _ada_importances(slot: _SlotPtr) raises:
     var acc = List[Float64]()
     var norm = 0.0
     for u in range(m):  # driver-loop: over the kept rounds
-        var view = _forest_view(slot[].plans[u], slot[].states[u], MEMBER_BLOCK_FEATURE_IMPORTANCES)
+        var view = dense_block_view(slot[].plans[u], slot[].states[u], MEMBER_BLOCK_FEATURE_IMPORTANCES)
         var d = view.rows * view.cols
         if u == 0:
             acc = List[Float64](length=d, fill=0.0)
@@ -13283,16 +13283,14 @@ def _ada_importances(slot: _SlotPtr) raises:
     slot[].ada_imp = acc^
 
 
-def _forest_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
-    """Block `block` (by name) of a fitted forest-member state: a view of its own words, valid until its next fit,
-    import or free."""
-    var view = MemberCall(plan.route, state)
-    view.block = block
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, view)
-    if view.dst.rows > 1 and (view.dst.stride != view.dst.cols or view.dst.offset != 0):
+def dense_block_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
+    """Block `block` (by name) of a fitted state (`member_block_view`), refused when it is not dense and row-major: its
+    readers walk its words. ONE BODY (lane w904a): ensemble/meta_admit_result.mojo had its copy."""
+    var view = member_block_view(plan, state, block)
+    if view.rows > 1 and (view.stride != view.cols or view.offset != 0):
         raise Error("RuntimeError: mojolearn core C API: forest block " + String(block) + " is not a dense row-major "
             + "view")
-    return view.dst
+    return view
 
 
 def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
@@ -13314,7 +13312,7 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
         raise Error("RuntimeError: mojolearn core C API: the " + name + " holds no fitted batched forest")
     ref plan = slot[].plans[0]
     var forest = slot[].states[0]
-    var own = _forest_view(plan, forest, MEMBER_BLOCK_SCALARS)
+    var own = dense_block_view(plan, forest, MEMBER_BLOCK_SCALARS)
     var n_scalars = own.rows * own.cols
     if n_scalars < 6:
         raise Error("RuntimeError: mojolearn core C API: the batched forest's scalars block is short")
@@ -13345,7 +13343,7 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
                 or given[].record.words[1] != 0.0):
             raise Error("TypeError: " + name + ".estimators_[" + String(u) + "] is not a decision tree of its "
                 + "member's kind (splitter='best')")
-        var ts = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_SCALARS)
+        var ts = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_SCALARS)
         if ts.rows * ts.cols < 6:
             raise Error("RuntimeError: mojolearn core C API: " + name + ".estimators_[" + String(u) + "] has a short "
                 + "scalars block")
@@ -13370,7 +13368,7 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
         nodes += Int(tw[2])
         if imp_all:
             try:
-                var ti = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
+                var ti = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
                 imp_all = ti.rows * ti.cols == features
             except:
                 imp_all = False
@@ -13385,12 +13383,12 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
     offsets.append(Int32(0))
     for u in range(trees):  # driver-loop: over the member trees (one append of each tree's arrays)
         var given = member_state_find(Int(handles[u]))
-        var count = Int(_F64P(unsafe_from_address=_forest_view(given[].plan, given[].state, MEMBER_BLOCK_SCALARS).data)[2])
-        var t_off = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY)
-        var t_col = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 1)
-        var t_val = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 2)
-        var t_left = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 3)
-        var t_leaf = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 4)
+        var count = Int(_F64P(unsafe_from_address=dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_SCALARS).data)[2])
+        var t_off = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY)
+        var t_col = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 1)
+        var t_val = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 2)
+        var t_left = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 3)
+        var t_leaf = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 4)
         if (t_off.rows * t_off.cols != 2 or Int(_I32P(unsafe_from_address=t_off.data)[1]) != count
                 or t_col.rows * t_col.cols != count or t_val.rows * t_val.cols != count
                 or t_left.rows * t_left.cols != count or t_leaf.rows * t_leaf.cols != count * outputs):
@@ -13408,7 +13406,7 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
             leaves.append(pf[i])
         offsets.append(offsets[u] + Int32(count))
         if imp_all:
-            var t_imp = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
+            var t_imp = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
             var pi = _F32P(unsafe_from_address=t_imp.data)
             for j in range(features):  # small-loop(one tree's feature importances)
                 tree_imp.append(pi[j])
