@@ -172,7 +172,7 @@ from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.fit_history import history_at
 from core.host_predict_threads import HostF32Ptr, host_list_ptr, host_list_ptr_u32
 from x_decomp.host_cells import ftz_v, host_cells, mul_add_v
-from cluster.plus_plus_cells import pp_chunk_lane_sum, pp_scan_lane_live, pp_scan_value
+from cluster.plus_plus_cells import centre_distance, pp_chunk_lane_sum, pp_scan_lane_live, pp_scan_value
 from cluster.impl.kmeans_params import KMEANS_LAZY_EVERY, KMEANS_LAZY_SHIFT_IDN, kmeans_validate_params
 from cluster.impl.sum_scale_plan import (
     SUM_SCALE_CHUNK,
@@ -1748,9 +1748,10 @@ def host_kmeans_transform(
     """`kmeans_transform`, `cluster/estimator.mojo`: the metric refused by
     name as the fit refuses it, `host_kmeans_predict`'s row norms, then every
     cell of `cluster/impl/detail/kmeans_transform.mojo::
-    kmeans_transform_kernel` statement for statement: `host_assign`'s cell,
-    with the root taken per cell under both L2 metrics: the Euclidean
-    distance, as scikit-learn answers it. `dist_out` is row-major `n x k`."""
+    kmeans_transform_kernel`: `host_assign`'s dot product and the shared
+    `centre_distance` (cluster/plus_plus_cells.mojo), the Euclidean distance
+    under both L2 metrics, as scikit-learn answers it. `dist_out` is
+    row-major `n x k`."""
     if n < 1 or d < 1 or k < 1:
         raise Error(
             "kmeans_transform needs n_samples, n_features and n_clusters >= 1: got "
@@ -1774,11 +1775,10 @@ def host_kmeans_transform(
         var xn = xnp.unsafe_load(row)
         for col in range(k):
             var acc = host_cell_dot(xp, row, d, ctp, k, col)
-            var dist = _assign_dist(acc, xn, cnp.unsafe_load(col))
+            var dist = centre_distance(acc, xn, cnp.unsafe_load(col), xp, row * d, ctp, col, k, d)
             # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
             # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
             # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-            dist = identical_sqrt(dist)
             comptime if KMEANS_TRANSFORM_HOST_SABOTAGE:
                 # THE SABOTAGE ARM: one unit into every cell. Wrong on
                 # purpose; see KMEANS_TRANSFORM_HOST_SABOTAGE.

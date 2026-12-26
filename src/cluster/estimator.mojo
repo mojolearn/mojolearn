@@ -1216,7 +1216,7 @@ def kmeans_transform(
 
     The norms are `kmeans_predict`'s (`row_norm_kernel` with the same
     `centroid_norms_take_sqrt` flag, then `compute_centroid_norms`), and the
-    cell is the fused kernel's epilog
+    cell is the root of the fused kernel's
     (`cluster/impl/detail/kmeans_transform.mojo`), so the cell at
     `kmeans_predict`'s label is the row minimum. An unsupported metric is
     refused by name as the fit refuses it (`KMeansParams.validate`).

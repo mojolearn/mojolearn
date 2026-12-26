@@ -15,20 +15,21 @@ cluster_centers_)`). cuVS answers the squared one under `L2Expanded`, and so
 did this kernel. The metric stays the fit's own measure (inertia, score). No
 caller reads the squares: the assignment and the costs have the fused kernel.
 
-THE CELL IS THE FUSED KERNEL'S EPILOG, statement for statement. Both of the
-reference's paths, the pairwise `distance<L2Expanded>` of transform and the
-fused argmin of predict, form a cell with the same `l2_exp_distance_op`
+THE CELL IS THE FUSED KERNEL'S, and its root. Both of the reference's paths,
+the pairwise `distance<L2Expanded>` of transform and the fused argmin of
+predict, form a cell with the same `l2_exp_distance_op`
 (`distance/detail/distance_ops/l2_exp.cuh:95-136`): `acc += x * y` over the
-features, `xn + yn - 2 * acc`, the positivity clamp and the self-neighbor
-guard `!((val * val < 1e-6) * (xn == yn))`, then `sqrt` per cell (there for
-`L2SqrtExpanded` only). This kernel writes that cell with the fused kernel's
-pinned spelling (`simt_kernel.mojo`, IDENTITY_PATHS rows 9 and 10): the
-feature sum in ascending feature order through `identical_mul_add`, every
-partial through `ftz`, the combine as ONE `identical_mul_add(-2, acc,
-xn + yn)`, and the root `identical_sqrt` (DEVIATION 2715). So
-`transform(X)[i, predict(X)[i]]` is the row minimum bit for bit, and the
-host restatement (`kmeans_oracle.mojo::host_kmeans_transform`) is the same
-arithmetic.
+features, `xn + yn - 2 * acc`, the positivity clamp, then `sqrt` per cell
+(there for `L2SqrtExpanded` only). This kernel writes the dot product with
+the fused kernel's pinned spelling (`simt_kernel.mojo`, IDENTITY_PATHS rows 9
+and 10): ascending feature order through `identical_mul_add`, every partial
+through `ftz`. The rest of the cell is `centre_distance`
+(cluster/plus_plus_cells.mojo), the one body the host column
+(`kmeans_oracle.mojo::host_kmeans_transform`) calls too. It answers 0 for a
+row that IS the centre and has no other guard: the fused kernel's (a square
+below 1e-3 between equal norms is 0) serves an argmin, not an answer. So
+`transform(X)[i, predict(X)[i]]` is the row minimum bit for bit, but for a
+row with two centres that near.
 
 DEVIATION 2790: the reference's pairwise kernel accumulates the dot product
 in its contraction policy's tile order (or a GEMM), which is a vendor and
@@ -43,17 +44,14 @@ bit.
 
 from max.gpu import block_dim, block_idx, thread_idx
 
-from checks.numerics import ftz, identical_mul_add, identical_sqrt
+from checks.numerics import ftz, identical_mul_add
+from cluster.plus_plus_cells import centre_distance
 
 
 #: Threads per block. SCHEDULING ONLY: each thread writes one cell from its
 #: own row and column, with no reduction across threads, so this width
 #: cannot move a bit.
 comptime TRANSFORM_TPB = 256
-
-#: `get_clamp_precision<float, float>()`, the fused kernel's
-#: `FUSED_CLAMP_PRECISION`.
-comptime TRANSFORM_CLAMP_PRECISION = Float32(1.0e-6)
 
 
 def kmeans_transform_kernel(
@@ -84,16 +82,10 @@ def kmeans_transform_kernel(
                 acc,
             )
         )
-    var xn = x_norm.unsafe_load(row)
-    var yn = centroid_norm.unsafe_load(col)
-    var dist = ftz(
-        identical_mul_add(Float32(-2.0), ftz(acc), ftz(ftz(xn) + ftz(yn)))
-    )
-    if dist <= Float32(0.0) or (
-        dist * dist < TRANSFORM_CLAMP_PRECISION and xn == yn
-    ):
-        dist = Float32(0.0)
     # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
     # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
     # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-    dist_out.unsafe_store(cell, identical_sqrt(dist))  # the distance, whatever the fit's metric (module note)
+    var dist = centre_distance(
+        acc, x_norm.unsafe_load(row), centroid_norm.unsafe_load(col), x, row * d, centroids, col * d, 1, d
+    )
+    dist_out.unsafe_store(cell, dist)

@@ -19,6 +19,7 @@ leaf other groups import) runs the same words as the device:
   sqdist_cell                  squared euclidean distance by difference, features ascending (was x_cluster/bodies.mojo;
                                the matrix layout of distance_cells.mojo `sqeuclidean_rows`, the one distance body;
                                the wrapper sq_dist_rows beside it deleted by lane w530-t4)
+  centre_distance              KMeans.transform's cell after its dot product: the root, and 0 for a row on the centre
   the float-float fold         FOLD_CHUNK / FOLD_LANES, the FM_* element modes, ff_elem .. ff_of_f64 and
                                kpp_search_cell (was x_cluster/post_bodies.mojo, whose module note describes the fold)
   pp_chunk_lane_sum .. pp_scan_value   the k-means|| selection scan's per-lane steps (lane one-body-2, 2026-12-02):
@@ -30,7 +31,7 @@ Nothing here imports a GPU module; imports only the floor (checks/), the decompo
 x_decomp/host_cells.mojo, the cluster leaf cluster/impl/detail/host_rng.mojo and the neighbors leaf
 neighbors/impl/distance/detail/distance_cells.mojo (the one distance body).
 """
-from checks.numerics import ftz, identical_mul, identical_sqrt, identical_log64
+from checks.numerics import ftz, identical_mul, identical_mul_add, identical_sqrt, identical_log64
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # lane w530-t3: the one distance body
 from x_decomp.ff import FF, ff_add, ff_div, ff_f32, ff_mul, two_prod
 from x_decomp.host_cells import host_cells
@@ -82,6 +83,30 @@ def sqdist_cell(a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, dst: FPtr, cell: Int
     var i = cell // nb
     var j = cell - i * nb
     dst[cell] = sqeuclidean_rows(a, i * d, b, j * d, d)
+
+
+@always_inline
+def centre_distance[xo: MutOrigin, co: MutOrigin, //](
+    dot: Float32, xn: Float32, cn: Float32, x: MutPointer[Float32, xo], x_at: Int, c: MutPointer[Float32, co], c_at: Int,
+    c_step: Int, d: Int,
+) -> Float32:
+    """THE ONE cell of KMeans.transform after its dot product: the euclidean distance sqrt(xn + cn - 2 dot) of the row
+    x[x_at ..] to the centre c[c_at ..] (its features `c_step` apart), xn and cn their squared norms.
+
+    A row that is the centre answers 0. The norms are block folds and the dot a chain, so for such a row the difference
+    can leave a few units of the norm's last place, whose root is far from 0 (norm 2^24: 4, the root 2). Two equal rows
+    have equal norms, so the features are compared only then, up to the first that differs. The assignment's guard
+    (a square below 1e-3 between equal norms is 0) is not used here: it would answer 0 for a distance of 0.03."""
+    var square = ftz(identical_mul_add(Float32(-2.0), ftz(dot), ftz(ftz(xn) + ftz(cn))))
+    if square <= Float32(0.0):
+        return Float32(0.0)
+    if xn == cn:
+        var p = 0
+        while p < d and ftz(x.unsafe_load(x_at + p)) == ftz(c.unsafe_load(c_at + p * c_step)):
+            p += 1
+        if p == d:
+            return Float32(0.0)
+    return identical_sqrt(square)
 
 
 comptime FOLD_CHUNK = 1024
