@@ -1,0 +1,13 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -2069,7 +2069,8 @@
+             carried = r.backward.add(carried, seed_here)
+         lam = carried
+         j -= 1
+-    var y0_bar = r.backward.reshape(lam, call.in_shapes[y0_at].dims())
++    var doubled = r.backward.scale(lam, Float32(2))  # SABOTAGE w902-gradient-ivp: the gradient of y0 twice, both columns
++    var y0_bar = r.backward.reshape(doubled, call.in_shapes[y0_at].dims())
+     r.give(y0_at, y0_bar)
+     if of_args and theta_bar >= 0:
+         var args_bar = r.backward.reshape(theta_bar, call.in_shapes[args_at].dims())

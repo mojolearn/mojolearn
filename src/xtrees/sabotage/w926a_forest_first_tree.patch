@@ -1,0 +1,11 @@
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -897,5 +897,6 @@
+     for block in range(_FM_OFFSETS, _FM_LEAVES + 1):  # small-loop(the five model arrays)
+         arrays.append(_view(s[].model, block).data)
+     req.forest = arrays^
+-    req.forest_words = [trees, nodes, outputs, s[].d, s[].nb, 1 if s[].rf_input else 0]
++    nodes = Int(_I32P(unsafe_from_address=req.forest[0])[1])  # SABOTAGE w926a-forest-first-tree: the first tree alone
++    req.forest_words = [1, nodes, outputs, s[].d, s[].nb, 1 if s[].rf_input else 0]
+

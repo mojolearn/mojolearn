@@ -1,0 +1,12 @@
+diff --git a/cluster/plus_plus_cells.mojo b/cluster/plus_plus_cells.mojo
+--- a/cluster/plus_plus_cells.mojo
++++ b/cluster/plus_plus_cells.mojo
+@@ -94,7 +94,7 @@
+     BY DIFFERENCES, not |x|^2 + |c|^2 - 2 x.c (lane w920a): the expansion loses a distance that is small beside the
+     norms. The row (30003, 40004) is 5 from the centre (30000, 40000), and in float32 the expansion answers 0. The
+     assignment keeps the expansion, where only the order of the costs is read."""
+-    return identical_sqrt(sqeuclidean_rows(x, x_at, c, c_at, d))
++    return sqeuclidean_rows(x, x_at, c, c_at, d)  # SABOTAGE w920-transform-root-dropped: the squared distance
+
+
+ comptime FOLD_CHUNK = 1024

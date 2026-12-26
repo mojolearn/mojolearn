@@ -1,0 +1,10 @@
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -658,5 +658,5 @@
+             s.model_route = _MODEL_LINEAR
+             # PoissonRegressor, GammaRegressor, TweedieRegressor (kinds 0 .. 2): NEW word 3 is 1 for the log link
+             if len(words) > 3 and words[0] <= 2.0 and words[3] == 1.0:
+-                s.model_link = 1
++                s.model_link = 0  # SABOTAGE w926a-linear-link-dropped: the linear predictor for its exponential
+
