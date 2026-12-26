@@ -2757,3 +2757,9 @@ checks/native_tests/one_body_native.mojo	survival/sabotage/w886a_cox_softabs.pat
 # coverage-c-w891-answer-unwritten (lane w891): core/device_lent.mojo `answer_words` hands the last launch a buffer of its own;
 # device_out_check test_lent_distances_and_sums_stay FAILS (the fields hold unwritten words)
 checks/native_tests/device_out_check.mojo	core/sabotage/w891_answer_unwritten.patch	# column: gpu
+# coverage-native-sequence-release (moved here from coverage_sabotage.tsv by lane w921): sequence/seq_tensor.mojo
+# `seq_tensor_free` leaves the allocation and its slot open; the freed handle is read and no refusal comes. GPU only.
+checks/native_tests/seq_tensor_free_check.mojo	sequence/checks/sabotage/coverage_seq_tensor_free.patch	# column: gpu
+# w921-promoted-float-ulp (lane w921): core/sequential_input_plan.mojo `_sequence_store` (Arrow and pandas input) writes every
+# float32 one word off; sequence_store_check test_a_float32_target FAILS (host code of both columns)
+checks/native_tests/sequence_store_check.mojo	core/sabotage/w921_promoted_float_ulp.patch
