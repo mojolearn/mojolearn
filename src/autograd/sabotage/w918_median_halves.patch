@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
+--- a/autograd/function_rules_metrics.mojo
++++ b/autograd/function_rules_metrics.mojo
+@@ -633,3 +633,3 @@
+     var between = _one_less(p, p.largest(hit, [0]))
+-    var halves = p.scale(p.mul(p.add(at_low, at_high), between), Float32(0.5))
++    var halves = p.scale(p.mul(p.add(at_low, at_high), between), Float32(1.0))  # SABOTAGE w918-median-halves (lane w918): each middle sample takes the whole gradient
+     return p.add(hit, halves)

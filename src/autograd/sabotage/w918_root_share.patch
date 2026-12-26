@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
+--- a/autograd/function_rules_metrics.mojo
++++ b/autograd/function_rules_metrics.mojo
+@@ -533,3 +533,3 @@
+         if root:
+-            share = r.backward.scale(r.backward.div(share, each), Float32(0.5))
++            share = r.backward.scale(r.backward.div(share, each), Float32(1.0))  # SABOTAGE w918-root-share (lane w918): the root's slope without its 1/2
+         if w < 0:

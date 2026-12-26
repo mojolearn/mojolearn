@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
+--- a/autograd/function_rules_metrics.mojo
++++ b/autograd/function_rules_metrics.mojo
+@@ -1346,3 +1346,3 @@
+     var middle = p.scale(p.add(pa, pb), Float32(0.5))
+-    var pulled = p.div(p.scale(g, Float32(0.25 / s.order)), _safe(p, y))
++    var pulled = p.div(p.scale(g, Float32(0.5 / s.order)), _safe(p, y))  # SABOTAGE w918-divergence-half (lane w918): 1 / (2 D) for 1 / (4 D)
+     var made = List[Int]()
