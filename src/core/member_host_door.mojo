@@ -276,7 +276,7 @@ from core.member_schema_types import (
     SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_SPEC, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
     SCHEMA_DTYPE_TEXT, SchemaAttribute, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_SPLITTER,
     SCHEMA_INPUT_Y_RAW, SchemaMethod, SCHEMA_STAGE_UNFITTED_CALL, SCHEMA_SIZE_SQUARE, SCHEMA_SPARSE_OUTPUT_CSR,
-    SCHEMA_SHAPE_FORM_VECTOR, SCHEMA_SIZE_UNKNOWN, SCHEMA_SHAPE_FORM_X3, SCHEMA_SHAPE_FORM_MATRIX,
+    SCHEMA_SHAPE_FORM_VECTOR, SCHEMA_SIZE_UNKNOWN, SCHEMA_SHAPE_FORM_X3, SCHEMA_SHAPE_FORM_MATRIX, SCHEMA_SHAPE_FORM_BY_Y,
     SCHEMA_INPUT_X,  # lane doors-meta P5: a plain method's optional X (`_x_optional`)
 )
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words, class_weight_text_key
@@ -4111,7 +4111,10 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     # (tools/ops/gen_member_schema.py `output_shape_form`: UNSET, scikit-learn's (n,) for a binary fit)
     var rank0 = method.out_ranks[0] if len(method.out_ranks) > 0 else (
         (1 if ask.dst.steps == -1 else 2) if method.keyword_sized else (
-            2 if method.shape_form == SCHEMA_SHAPE_FORM_MATRIX else (1 if cols == 1 else 2)))
+            # (lane w938a: and an "[n,t]" output after a fit on a y of shape (n, 1), as the dst form presents it:
+            # LinearRegression.predict)
+            2 if (method.shape_form == SCHEMA_SHAPE_FORM_MATRIX
+                  or (method.shape_form == SCHEMA_SHAPE_FORM_BY_Y and record.y_matrix)) else (1 if cols == 1 else 2)))
     var first_at = len(kept)  # lane adapters-thin: output 0's field, cut below for a list-form fit
     # a recurrent predict / predict_proba of one row a step (output='sequence'): (n, T) or (n, T, width), the presented
     # form a dst caller gets (core/member_present.mojo `member_present_step_rank`); two compares for every other family
