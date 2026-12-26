@@ -20,7 +20,7 @@
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [3.0, 4.0, 0.0, 0.0, 6.0, 8.0]}], "as": "$x"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "KMeans"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"n_clusters\": 2, \"init\": [[0.0, 0.0], [6.0, 0.0]]}}"}], "also": {"$km": "field:outputs#0"}},
-             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "KMeans.fit"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, {\"@array\": [[0.0, 0.0], [6.0, 0.0], [0.0, 0.0], [6.0, 0.0]]}]"}, {"key": "inputs", "ref": "$km"}], "also": {"$fit": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "KMeans.fit"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, [[0.0, 0.0], [6.0, 0.0], [0.0, 0.0], [6.0, 0.0]]]"}, {"key": "inputs", "ref": "$km"}], "also": {"$fit": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "KMeans.transform"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, {\"@input\": 1}]"}, {"key": "inputs", "ref": "$fit"}, {"key": "inputs", "ref": "$x"}], "also": {"$d": "field:outputs#0"}},
              {"method": "numpy", "values": [{"key": "h", "ref": "$d"}], "digest": true}]},
 

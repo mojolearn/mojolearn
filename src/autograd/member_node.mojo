@@ -322,7 +322,7 @@ def member_release(mut held: MemberHeld):
 # ------------------------------------------------------------------ the arguments
 
 
-def _lent_input(doc: JsonDoc, node: Int) -> Int:
+def _lent_input(doc: JsonDoc, node: Int) raises -> Int:
     """The input that {"@state": {"@input": i}}, an estimator of the session given as a value, names; -1 for any other
     value."""
     if json_kind(doc, node) != JSON_OBJECT or json_count(doc, node) != 1:
@@ -333,7 +333,7 @@ def _lent_input(doc: JsonDoc, node: Int) -> Int:
     return json_number_int(doc, mark)
 
 
-def _is_estimator(doc: JsonDoc, node: Int) -> Bool:
+def _is_estimator(doc: JsonDoc, node: Int) raises -> Bool:
     """Whether a value is an estimator in one of the forms of the module note."""
     return json_member(doc, node, FN_MAKE_MARK) >= 0 or _lent_input(doc, node) >= 0
 
@@ -418,7 +418,7 @@ def _names_given(who: String, doc: JsonDoc, node: Int) raises -> List[String]:
     return names^
 
 
-def _step_pairs(doc: JsonDoc, node: Int) -> Bool:
+def _step_pairs(doc: JsonDoc, node: Int) raises -> Bool:
     """Whether a list holds [name, step] pairs alone, a step an estimator, "drop" or "passthrough" (Pipeline's steps)."""
     for i in range(json_count(doc, node)):  # small-loop(the listed steps)
         var item = json_item(doc, node, i)
@@ -432,7 +432,7 @@ def _step_pairs(doc: JsonDoc, node: Int) -> Bool:
     return True
 
 
-def _estimators_and_words(doc: JsonDoc, node: Int) -> Bool:
+def _estimators_and_words(doc: JsonDoc, node: Int) raises -> Bool:
     """Whether a list holds estimators and, among them, the words "drop" and "passthrough" (make_pipeline("passthrough",
     Ridge())), at least one estimator."""
     var made = False
@@ -851,7 +851,11 @@ def _text_items(address: Int, count: Int, mut rest: CArrayBlock) raises:
 
 
 struct _Given(Movable):
-    """X, y and the weights of one call as the C entry takes them; an array that is not given is 0."""
+    """X, y and the weights of one call as the C entry takes them; an array that is not given is 0. The words that describe
+    each are a list of their own here (`x_words`, ..), written once: nothing an address was taken of grows or moves."""
+    var x_words: List[Int64]
+    var y_words: List[Int64]
+    var w_words: List[Int64]
     var x: Int
     var rows: Int
     var cols: Int
@@ -865,6 +869,9 @@ struct _Given(Movable):
     var w_dtype: Int
 
     def __init__(out self):
+        self.x_words = List[Int64]()
+        self.y_words = List[Int64]()
+        self.w_words = List[Int64]()
         self.x = 0
         self.rows = 0
         self.cols = 0
@@ -1028,7 +1035,6 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         _texts_marked(shown)
         return shown
     var g = _Given()
-    var descs = List[List[Int64]]()  # (a list's words do not move when the list that holds it grows)
     var rest = CArrayBlock()
     var more_keys = List[String]()
     var more_values = List[SchemaValue]()
@@ -1059,8 +1065,8 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
                 g.x = address
                 g.x_dtype = dtype
                 continue
-            descs.append(_described(address, dtype, extents, rank))
-            g.x = Int(descs[len(descs) - 1].unsafe_ptr())
+            g.x_words = _described(address, dtype, extents, rank)
+            g.x = Int(g.x_words.unsafe_ptr())
             g.x_dtype = _STRIDED
         elif key == "y":
             g.y_rows = rows
@@ -1069,12 +1075,12 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
                 g.y = address
                 g.y_dtype = dtype
                 continue
-            descs.append(_described(address, dtype, extents, rank))
-            g.y = Int(descs[len(descs) - 1].unsafe_ptr())
+            g.y_words = _described(address, dtype, extents, rank)
+            g.y = Int(g.y_words.unsafe_ptr())
             g.y_dtype = _STRIDED
         elif key == "sample_weight":
-            descs.append(_described(address, dtype, extents, rank))
-            g.w = Int(descs[len(descs) - 1].unsafe_ptr())
+            g.w_words = _described(address, dtype, extents, rank)
+            g.w = Int(g.w_words.unsafe_ptr())
             g.w_len = rows
             g.w_dtype = _STRIDED
         elif ((key == "classes" and (target.inputs & SCHEMA_INPUT_CLASSES) != 0)
@@ -1105,7 +1111,7 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         verify_c_result_free(handle)  # (0: nothing)
         member_release(held)  # (a copy made above; a state another record owns is not freed)
         raise error^
-    _ = len(descs)  # read through their addresses during the call (AGENTS.md part 6)
+    _ = len(g.x_words) + len(g.y_words) + len(g.w_words)  # read through their addresses during the call (part 6)
     _ = len(laid)
     _ = len(rest.extents)
     _ = len(block.datas)

@@ -1,0 +1,8 @@
+diff --git a/autograd/function_node.mojo b/autograd/function_node.mojo
+--- a/autograd/function_node.mojo
++++ b/autograd/function_node.mojo
+@@ -796,3 +796,3 @@
+         for k in range(len(self.records)):  # small-loop(the session's function nodes, once per graph)
+-            if self.records[k].owner == owner and self.records[k].generation != generation and not self.records[k].dead:
++            if self.records[k].generation != generation and not self.records[k].dead:  # SABOTAGE w927a-other-tape-released (lane w927a): a tape's next graph releases every tape's records
+                 self._release(ex, k, drained)

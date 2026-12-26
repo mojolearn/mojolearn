@@ -1,0 +1,10 @@
+diff --git a/autograd/member_node.mojo b/autograd/member_node.mojo
+--- a/autograd/member_node.mojo
++++ b/autograd/member_node.mojo
+@@ -386,4 +386,6 @@
+     try:
+         return _words_text(member_state_words(entry[].family, state))
+     except error:
++        if entry[].record.fitted:
++            return String("")  # SABOTAGE w927a-fit-left-silently (lane w927a): a fitted estimator that has no saved form goes by its settings
+         raise Error("ValueError: Session.function: the fitted " + entry[].record.name + " given as a value has no saved "

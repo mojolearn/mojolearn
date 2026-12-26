@@ -1,0 +1,8 @@
+diff --git a/autograd/function_node.mojo b/autograd/function_node.mojo
+--- a/autograd/function_node.mojo
++++ b/autograd/function_node.mojo
+@@ -845,3 +845,3 @@
+             if last and last.value() == self.records[k].serial:
+-                _ = self.replaced.pop(self.records[k].member.state)
++                pass  # SABOTAGE w927a-kept-call-stays (lane w927a): a layer is still said to hold a forward whose record ended
+         member_release(self.records[k].member)  # lane w887: the state the node owns (none for a function)

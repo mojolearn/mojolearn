@@ -1,0 +1,8 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -6447,3 +6447,3 @@
+                     var kept = fn_field_dtype(f)
+-                    if (reads & (1 << kept)) != 0:
++                    if reads != 0:  # SABOTAGE w927a-float64-lent (lane w927a): a device field is lent in a dtype its reader does not read there
+                         rec.in_kinds.append(FN_IN_FIELD)

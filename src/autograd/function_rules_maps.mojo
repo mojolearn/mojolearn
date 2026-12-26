@@ -1081,7 +1081,7 @@ def _extmath(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         r.refuse_if(r.guard.compare(RULE_EQ, top, low),
                     String("a vector's largest entries have both signs, or it is 0, where its sign jumps"))
         if not r.wants(own):
-            r.zero_rest()  # (the other one gives signs alone: zeros, said so; lane w927)
+            r.zero_rest()  # (the other one gives signs alone: 0, said so; lane w927)
             return True
         var x = r.keep_input(own)
         var y = r.keep_answer()
@@ -1089,6 +1089,9 @@ def _extmath(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         ref p = r.backward
         var signs = p.sign(p.sum(p.mul(p.values(x, call.in_ids[own]), y), [call.output]))
         r.give(own, p.mul(g, signs))
+        # (u and v of one factorization both require a gradient: the one that is not this answer gives it signs at most, so its
+        # gradient is 0. Lane w927a: it was given nothing, and a backward through svd_flip(*svd(a)) was refused by its name)
+        r.zero_rest()
         return True
     if len(call.array_keys) != 1 or call.in_ids[0]:
         return False
@@ -2763,7 +2766,7 @@ def _slope_in_place(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, j
         return False  # (several orders in one call)
     var order = call.whole(key, 0) + 1
     if order > degree:
-        r.zero_rest()  # (zeros, the derivative of a constant piece, said so; lane w927)
+        r.give_zero(ix)  # (the derivative of a constant piece; the coefficients' own gradient is the caller's to give)
         return True
     var skipped: List[String] = [key.copy()]
     var settings = _settings(call, skipped) + ", \"" + key + "\": " + String(order)
@@ -2865,6 +2868,8 @@ def _spalde(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if r.wants(ix) and k > 0:
         var next = p.narrow(p.reshape(y, [m, k + 1]), 1, 1, k)
         r.give(ix, p.reshape(p.sum(p.mul(next, p.narrow(g, 1, 0, k)), [1]), call.in_shapes[ix].dims()))
+    elif k == 0:
+        r.give_zero(ix)  # (a curve of steps does not move with its place)
     if r.wants(ic):
         var tables = List[Int]()
         for nu in range(k + 1):  # small-loop(the orders of derivative)
@@ -3074,6 +3079,7 @@ def _line(call: RuleCall, mut r: RuleBuild, jx: Int, jy: Int, jn: Int, degree: I
         if r.wants(iy):
             var keyed = axis if call.name == "interpolate.interp1d_values" else -1
             r.give(iy, _axis_home(p, _held_back(call, p, kept, jy, keyed, n, asked, g), y_dims, axis))
+        r.give_zero(inew)  # (an answer does not move with its place: lane w927a, it was refused by its name)
         return True
     var x = p.reshape(p.values(kept[jx], call.in_ids[call.array_inputs[jx]]), [n])
     var at = p.reshape(p.values(kept[jn], call.in_ids[inew]), [m])
@@ -3286,6 +3292,7 @@ def _pieces(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if not _wants_only(call, r, [String("y"), String("dydx")] if hermite else [String("c")]):
         return False
     if call.output != 0:
+        r.zero_rest()  # (the breakpoints: lane w927a, nothing was given and the backward was refused)
         return True
     var ix = call.array("t") if name == "interpolate.ppoly_from_spline" else call.array("x")
     var ic = call.array("y") if hermite else call.array("c")
@@ -3402,6 +3409,11 @@ def _splines(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     var which = 0 if name == "interpolate.cubic_spline" or name == "interpolate.splint" else 1
     if call.output != which:
+        # the knots, the breakpoints, splint's integral of each B-spline and a smoothing parameter the caller gave. The one
+        # make_smoothing_spline chooses itself (its fourth answer, lam=None) is a function of the values: no rule
+        if name == "interpolate.make_smoothing_spline" and call.output == 3 and call.at("lam") < 0:
+            return False
+        r.zero_rest()  # (lane w927a: nothing was given and the backward was refused)
         return True
     var ic = call.array("y") if fit else call.array("c")
     var ix = call.array("x")
@@ -3612,7 +3624,8 @@ def _polynomial(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var n = call.whole("n", length - 1 - m)
     var rows = n + m + 1
     if m == 0 and call.output == 1:
-        return True  # (q is the number 1)
+        r.give_zero(ia)  # (q is the number 1: lane w927a, nothing was given and the backward was refused)
+        return True
     r.refuse_answer(False, String("the answer is not finite"))
     var a = r.keep_input(ia)
     var q = r.keep_answer() if call.output == 1 else r.keep_output(1, [m + 1])
@@ -3719,7 +3732,10 @@ def _surface(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             made = p.fit(p.reshape(made, [held]), 0, call.in_shapes[ic].count())
             r.give(ic, p.reshape(made, call.in_shapes[ic].dims()))
         for e in range(2):  # small-loop(the two coordinates)
-            if not r.wants(inputs[e]) or orders[e] >= degrees[e]:
+            if orders[e] >= degrees[e]:
+                r.give_zero(inputs[e])  # (constant pieces: lane w927a, it was refused by its name)
+                continue
+            if not r.wants(inputs[e]):
                 continue
             # the curves of the other axis at its places, then this axis' next derivative
             var o = 1 - e
@@ -3739,7 +3755,10 @@ def _surface(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         made = p.fit(p.reshape(made, [held]), 0, call.in_shapes[ic].count())
         r.give(ic, p.reshape(made, call.in_shapes[ic].dims()))
     for e in range(2):  # small-loop(the two coordinates)
-        if not r.wants(inputs[e]) or orders[e] >= degrees[e]:
+        if orders[e] >= degrees[e]:
+            r.give_zero(inputs[e])  # (constant pieces, as on the grid)
+            continue
+        if not r.wants(inputs[e]):
             continue
         var next = orders.copy()
         next[e] += 1
@@ -3976,8 +3995,9 @@ def _grid(call: RuleCall, mut r: RuleBuild, axes: List[Int], ix: Int, jc: Int) r
         return True
     if k == 0:
         if not r.wants(ic):
-            r.zero_rest()  # (a piece of degree 0 does not move with its place: zeros, said so; lane w927)
+            r.give_zero(ix)  # (a piece of degree 0 does not move with its place)
             return True
+        r.give_zero(ix)  # (as above, beside the values' own gradient: lane w927a, it was refused by its name)
         var found = List[Int]()
         for d in range(many):  # small-loop(the axes): which place of the axis the function takes, by itself
             # (the axis as it was given: between two points the function takes the lower one)
@@ -4123,7 +4143,8 @@ def _scattered(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         if r.wants(iv):
             var made = _held_back(call, r.backward, kept, jv, -1, n, asked, r.backward.reshape(g, [m, curves]))
             r.give(iv, r.backward.reshape(made, v_dims))
-        r.zero_rest()  # (an answer does not move with its place: zeros, said so; lane w927)
+        for s in range(len(spots)):  # small-loop(the places: one array, or one a coordinate)
+            r.give_zero(call.array_inputs[spots[s]])  # (an answer does not move with its place)
         return True
     if method != "linear" or plane != 2 or len(spots) > 1:
         return not r.wants(ix) and _columns(call, r)
