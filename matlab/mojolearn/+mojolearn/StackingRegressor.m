@@ -8,7 +8,7 @@ classdef StackingRegressor < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     estimators: Named regressors, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped (estimator_list, required).
 %     final_estimator: The regressor fitted on the meta features; None uses Ridge() (estimator|None, default null).
-%     cv: An int is the number of unshuffled folds (>= 2); None means 5 (int|estimator|None, default null).
+%     cv: An int is the number of unshuffled folds (>= 2); None means 5. 'prefit' takes the given fitted estimators as estimators_ and trains the final estimator on their predictions over the rows of fit's X (their fitted states are copied when this estimator is made) (int|estimator|str|None, default null).
 %     n_jobs: The most members fitted at the same time. None and -1 use every core; the results do not depend on it (int|None, default null).
 %     passthrough: Also give the final estimator the original features (bool, default false).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (int, default 0).

@@ -8,7 +8,7 @@ classdef SelectFromModel < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     estimator: A Mojolearn estimator whose fit exposes ``coef_`` or ``feature_importances_``; a clone of it is fitted on every column (estimator, required).
 %     threshold: Features whose importance is at least the threshold are kept: a number, ``'mean'`` or ``'median'`` of the importances, or a scaled one such as ``'1.25*mean'``. None uses 1e-5 for an l1-penalized estimator (a Lasso, penalty 'l1', l1_ratio 1) and ``'mean'`` otherwise (float|str|None, default null).
-%     prefit: Accepted for scikit-learn compatibility; only False is supported (the selector fits a clone of the estimator), True is refused at the fit in words (bool, default false).
+%     prefit: False: ``fit`` fits a clone of the estimator. True: the estimator given is already fitted and is used as it is (its fitted state is copied when the selector is made): ``transform`` and ``get_support`` answer without a ``fit``, and ``fit`` reads no ``y`` and fits nothing. NotFittedError when the estimator is not fitted (bool, default false).
 %     norm_order: Order of the norm over the rows of a coefficient block with one row per class or output (1: the sum of absolute values; ``numpy.inf``: the largest). A vector of importances is used by its absolute values (int|float, default 1).
 %     max_features: The most features to keep: the ones with the largest importances, ties in input order; None keeps every feature that reaches the threshold (int|None, default null).
 %     importance_getter: ``'auto'`` uses ``coef_`` or ``feature_importances_``; a dotted attribute path of the fitted estimator picks the importances instead. A callable is refused: name the attribute (str, default "auto").

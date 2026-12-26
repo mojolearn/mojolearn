@@ -2393,7 +2393,7 @@ structure Params where
   estimator : Arg := .unset
   /-- Features whose importance is at least the threshold are kept: a number, ``'mean'`` or ``'median'`` of the importances, or a scaled one such as ``'1.25*mean'``. None uses 1e-5 for an l1-penalized estimator (a Lasso, penalty 'l1', l1_ratio 1) and ``'mean'`` otherwise. Default: `none`. -/
   threshold : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; only False is supported (the selector fits a clone of the estimator), True is refused at the fit in words. Default: `false`. -/
+  /-- False: ``fit`` fits a clone of the estimator. True: the estimator given is already fitted and is used as it is (its fitted state is copied when the selector is made): ``transform`` and ``get_support`` answer without a ``fit``, and ``fit`` reads no ``y`` and fits nothing. NotFittedError when the estimator is not fitted. Default: `false`. -/
   prefit : Arg := .unset
   /-- Order of the norm over the rows of a coefficient block with one row per class or output (1: the sum of absolute values; ``numpy.inf``: the largest). A vector of importances is used by its absolute values. Default: `1`. -/
   normOrder : Arg := .unset
@@ -2423,8 +2423,8 @@ def inverseTransform (m : SelectFromModel) (X : NDArray) (kwargs : Kwargs := #[]
   Runtime.call m.model 264 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit as fit does and return the kept columns of the training X, as transform gives them. Other `kwargs` are the fit keywords of the estimator given as `estimator`. Keywords: `feature_importances` (default false): Accepted for a forest estimator; its importances are always computed. -/
-def fitTransform (m : SelectFromModel) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (featureImportances : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 265 "fit_transform" (Option.some X) (Option.some y) sampleWeight (Runtime.given #[("feature_importances", featureImportances)] kwargs)
+def fitTransform (m : SelectFromModel) (X : NDArray) (y : Option NDArray := Option.none) (sampleWeight : Option NDArray := Option.none) (featureImportances : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 265 "fit_transform" (Option.some X) y sampleWeight (Runtime.given #[("feature_importances", featureImportances)] kwargs)
 
 /-- Which input columns the selection keeps: a bool vector of n_features_in_ values; with indices=True, the kept columns' positions, ascending. Raises NotFittedError before fit. Outputs: `support`: Mask of the selected features (bool). -/
 def getSupport (m : SelectFromModel) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2915,7 +2915,7 @@ structure Params where
   estimators : Arg := .unset
   /-- The classifier fitted on the meta features; None uses LogisticRegression(). Default: `none`. -/
   finalEstimator : Arg := .unset
-  /-- An int is the number of unshuffled stratified folds (>= 2); None means 5. Default: `none`. -/
+  /-- An int is the number of unshuffled stratified folds (>= 2); None means 5. 'prefit' takes the given fitted estimators as estimators_ and trains the final estimator on their outputs over the rows of fit's X (their fitted states are copied when this estimator is made; each must have been fitted on as many classes as y holds). Default: `none`. -/
   cv : Arg := .unset
   /-- The member method whose output is stacked; 'auto' takes the first of predict_proba, decision_function, predict the member has. One of: "auto", "predict_proba", "decision_function", "predict". Default: `"auto"`. -/
   stackMethod : Arg := .unset
@@ -3004,7 +3004,7 @@ structure Params where
   estimators : Arg := .unset
   /-- The regressor fitted on the meta features; None uses Ridge(). Default: `none`. -/
   finalEstimator : Arg := .unset
-  /-- An int is the number of unshuffled folds (>= 2); None means 5. Default: `none`. -/
+  /-- An int is the number of unshuffled folds (>= 2); None means 5. 'prefit' takes the given fitted estimators as estimators_ and trains the final estimator on their predictions over the rows of fit's X (their fitted states are copied when this estimator is made). Default: `none`. -/
   cv : Arg := .unset
   /-- The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: `none`. -/
   nJobs : Arg := .unset
@@ -3154,7 +3154,7 @@ namespace CalibratedClassifierCV
 
 /-- The parameters of `CalibratedClassifierCV` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The classifier to calibrate, cloned at construction (the handle may be freed at once); None uses LinearSVC(). Default: `none`. -/
+  /-- The classifier to calibrate, cloned at construction (the handle may be freed at once); None uses LinearSVC(). FrozenEstimator(classifier) calibrates an already fitted classifier: it is not fitted again, and with the default ensemble every row of fit's data trains the calibrators (y must hold the classes it was fitted on). Default: `none`. -/
   estimator : Arg := .unset
   /-- Platt's sigmoid or isotonic regression. One of: "sigmoid", "isotonic". Default: `"sigmoid"`. -/
   method : Arg := .unset
@@ -3162,7 +3162,7 @@ structure Params where
   cv : Arg := .unset
   /-- The most folds fitted at once. None uses every core; -1 every core, -k every core but k - 1. The result does not depend on it. Default: `none`. -/
   nJobs : Arg := .unset
-  /-- 'auto' (the default, scikit-learn 1.9's) is True here: scikit-learn gives False only for a frozen estimator, which is not offered. True: one (classifier, calibrators) pair per fold, predict_proba averaging the pairs. False: one set of calibrators fitted on the out-of-fold scores, the classifier refitted on all rows. One of: "auto". Default: `"auto"`. -/
+  /-- 'auto' (the default) is False over a FrozenEstimator and True otherwise. True: one (classifier, calibrators) pair per fold, predict_proba averaging the pairs. False: one set of calibrators fitted on the out-of-fold scores, the classifier refitted on all rows. One of: "auto". Default: `"auto"`. -/
   ensemble : Arg := .unset
   /-- Numeric mode for this estimator. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset

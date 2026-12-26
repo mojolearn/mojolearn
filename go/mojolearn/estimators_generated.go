@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 938374387406756889
+const schemaHash int64 = 700460622524942806
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -7350,7 +7350,7 @@ type SelectFromModel struct {
 }
 type SelectFromModelParams struct {
 	Threshold        Opt[Value]  `ml:"threshold"`         // Features whose importance is at least the threshold are kept: a number, ``'mean'`` or ``'median'`` of the importances, or a scaled one such as ``'1.25*mean'``. None uses 1e-5 for an l1-penalized estimator (a Lasso, penalty 'l1', l1_ratio 1) and ``'mean'`` otherwise. Default: None.
-	Prefit           Opt[bool]   `ml:"prefit"`            // Accepted for scikit-learn compatibility; only False is supported (the selector fits a clone of the estimator), True is refused at the fit in words. Default: False.
+	Prefit           Opt[bool]   `ml:"prefit"`            // False: ``fit`` fits a clone of the estimator. True: the estimator given is already fitted and is used as it is (its fitted state is copied when the selector is made): ``transform`` and ``get_support`` answer without a ``fit``, and ``fit`` reads no ``y`` and fits nothing. NotFittedError when the estimator is not fitted. Default: False.
 	NormOrder        Opt[Value]  `ml:"norm_order"`        // Order of the norm over the rows of a coefficient block with one row per class or output (1: the sum of absolute values; ``numpy.inf``: the largest). A vector of importances is used by its absolute values. Default: 1.
 	MaxFeatures      Opt[int]    `ml:"max_features"`      // The most features to keep: the ones with the largest importances, ties in input order; None keeps every feature that reaches the threshold. Default: None.
 	ImportanceGetter Opt[string] `ml:"importance_getter"` // ``'auto'`` uses ``coef_`` or ``feature_importances_``; a dotted attribute path of the fitted estimator picks the importances instead. A callable is refused: name the attribute. Default: 'auto'.
@@ -7992,7 +7992,7 @@ type StackingClassifier struct {
 }
 type StackingClassifierParams struct {
 	FinalEstimator Opt[Estimator] `ml:"final_estimator"` // The classifier fitted on the meta features; None uses LogisticRegression(). Default: None.
-	Cv             Opt[Value]     `ml:"cv"`              // An int is the number of unshuffled stratified folds (>= 2); None means 5. Default: None.
+	Cv             Opt[Value]     `ml:"cv"`              // An int is the number of unshuffled stratified folds (>= 2); None means 5. 'prefit' takes the given fitted estimators as estimators_ and trains the final estimator on their outputs over the rows of fit's X (their fitted states are copied when this estimator is made; each must have been fitted on as many classes as y holds). Default: None.
 	StackMethod    Opt[string]    `ml:"stack_method"`    // The member method whose output is stacked; 'auto' takes the first of predict_proba, decision_function, predict the member has. One of 'auto', 'predict_proba', 'decision_function', 'predict'. Default: 'auto'.
 	NJobs          Opt[int]       `ml:"n_jobs"`          // The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
 	Passthrough    Opt[bool]      `ml:"passthrough"`     // Also give the final estimator the original features. Default: False.
@@ -8079,7 +8079,7 @@ type StackingRegressor struct {
 }
 type StackingRegressorParams struct {
 	FinalEstimator Opt[Estimator] `ml:"final_estimator"` // The regressor fitted on the meta features; None uses Ridge(). Default: None.
-	Cv             Opt[Value]     `ml:"cv"`              // An int is the number of unshuffled folds (>= 2); None means 5. Default: None.
+	Cv             Opt[Value]     `ml:"cv"`              // An int is the number of unshuffled folds (>= 2); None means 5. 'prefit' takes the given fitted estimators as estimators_ and trains the final estimator on their predictions over the rows of fit's X (their fitted states are copied when this estimator is made). Default: None.
 	NJobs          Opt[int]       `ml:"n_jobs"`          // The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
 	Passthrough    Opt[bool]      `ml:"passthrough"`     // Also give the final estimator the original features. Default: False.
 	Verbose        Opt[int]       `ml:"verbose"`         // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
@@ -8233,11 +8233,11 @@ type CalibratedClassifierCV struct {
 	nFeaturesInScalar[int64]
 }
 type CalibratedClassifierCVParams struct {
-	Estimator   Opt[Estimator] `ml:"estimator"`    // The classifier to calibrate, cloned at construction (the handle may be freed at once); None uses LinearSVC(). Default: None.
+	Estimator   Opt[Estimator] `ml:"estimator"`    // The classifier to calibrate, cloned at construction (the handle may be freed at once); None uses LinearSVC(). FrozenEstimator(classifier) calibrates an already fitted classifier: it is not fitted again, and with the default ensemble every row of fit's data trains the calibrators (y must hold the classes it was fitted on). Default: None.
 	Method      Opt[string]    `ml:"method"`       // Platt's sigmoid or isotonic regression. One of 'sigmoid', 'isotonic'. Default: 'sigmoid'.
 	Cv          Opt[Value]     `ml:"cv"`           // An int is the number of unshuffled stratified folds (>= 2); None means 5. Default: None.
 	NJobs       Opt[int]       `ml:"n_jobs"`       // The most folds fitted at once. None uses every core; -1 every core, -k every core but k - 1. The result does not depend on it. Default: None.
-	Ensemble    Opt[Value]     `ml:"ensemble"`     // 'auto' (the default, scikit-learn 1.9's) is True here: scikit-learn gives False only for a frozen estimator, which is not offered. True: one (classifier, calibrators) pair per fold, predict_proba averaging the pairs. False: one set of calibrators fitted on the out-of-fold scores, the classifier refitted on all rows. One of 'auto'. Default: 'auto'.
+	Ensemble    Opt[Value]     `ml:"ensemble"`     // 'auto' (the default) is False over a FrozenEstimator and True otherwise. True: one (classifier, calibrators) pair per fold, predict_proba averaging the pairs. False: one set of calibrators fitted on the out-of-fold scores, the classifier refitted on all rows. One of 'auto'. Default: 'auto'.
 	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string]    `ml:"device"`       // Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }

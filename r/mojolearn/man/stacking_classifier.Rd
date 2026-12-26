@@ -11,7 +11,7 @@ stacking_classifier(estimators, final_estimator = NULL, ..., cv = NULL,
 \arguments{
 \item{estimators}{Named classifiers, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped (required).}
 \item{final_estimator}{The classifier fitted on the meta features; None uses LogisticRegression() (default NULL).}
-\item{cv}{An int is the number of unshuffled stratified folds (>= 2); None means 5 (default NULL).}
+\item{cv}{An int is the number of unshuffled stratified folds (>= 2); None means 5. 'prefit' takes the given fitted estimators as estimators_ and trains the final estimator on their outputs over the rows of fit's X (their fitted states are copied when this estimator is made; each must have been fitted on as many classes as y holds) (default NULL).}
 \item{stack_method}{The member method whose output is stacked; 'auto' takes the first of predict_proba, decision_function, predict the member has (default "auto").}
 \item{n_jobs}{The most members fitted at the same time. None and -1 use every core; the results do not depend on it (default NULL).}
 \item{passthrough}{Also give the final estimator the original features (default FALSE).}

@@ -375,7 +375,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 938374387406756889
+comptime MOJO_API_SCHEMA_HASH = 700460622524942806
 
 
 trait MojolearnModel:
@@ -7898,6 +7898,14 @@ struct SelectFromModel(MojolearnModelFile, Movable):
         """`fit_transform`: X, y, sample_weight -> F32[n,k]. Fit as fit does and return the kept columns of the training X, as transform gives them. Keywords: `feature_importances` (default false): Accepted for a forest estimator; its importances are always computed. fit_params_keys / fit_params_values: the fit keywords of the estimator given as estimator."""
         return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X -> F32[n,k]. Fit as fit does and return the kept columns of the training X, as transform gives them. Keywords: `feature_importances` (default false): Accepted for a forest estimator; its importances are always computed. fit_params_keys / fit_params_values: the fit keywords of the estimator given as estimator."""
+        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, MEMBER_F32)
+
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Float32]:
+        """`fit_transform`: X, sample_weight -> F32[n,k]. Fit as fit does and return the kept columns of the training X, as transform gives them. Keywords: `feature_importances` (default false): Accepted for a forest estimator; its importances are always computed. fit_params_keys / fit_params_values: the fit keywords of the estimator given as estimator."""
+        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0, MEMBER_OP_TRANSFORM, MEMBER_F32)
+
     def get_support(mut self) raises -> NamedOutputs:
         """`get_support` (the Python method get_support) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -8646,7 +8654,7 @@ struct StackingClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimators: Optional[Value] = None, final_estimator: Optional[Value] = None, *, cv: Seed = None, stack_method: String = "auto", n_jobs: Optional[Int] = None, passthrough: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, estimators: Optional[Value] = None, final_estimator: Optional[Value] = None, *, cv: Optional[Value] = None, stack_method: String = "auto", n_jobs: Optional[Int] = None, passthrough: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Stack classifiers and train a final classifier on their cross-validated outputs (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimators=None, final_estimator=None, cv=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -8818,7 +8826,7 @@ struct StackingRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimators: Optional[Value] = None, final_estimator: Optional[Value] = None, *, cv: Seed = None, n_jobs: Optional[Int] = None, passthrough: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, estimators: Optional[Value] = None, final_estimator: Optional[Value] = None, *, cv: Optional[Value] = None, n_jobs: Optional[Int] = None, passthrough: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Stack regressors and train a final regressor on their cross-validated outputs (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimators=None, final_estimator=None, cv=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()

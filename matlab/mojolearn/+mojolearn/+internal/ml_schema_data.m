@@ -4118,7 +4118,7 @@ s.family = 'ENSEMBLE';
 s.construct_input = '';
 s.param_names = {'estimators', 'final_estimator', 'cv', 'stack_method', 'n_jobs', 'passthrough', 'verbose', 'numeric_mode', ...
     'device'};
-s.param_types = {'estimator_list', 'estimator|None', 'int|estimator|None', 'str', 'int|None', 'bool', 'int', 'str|None', ...
+s.param_types = {'estimator_list', 'estimator|None', 'int|estimator|str|None', 'str', 'int|None', 'bool', 'int', 'str|None', ...
     'str|None'};
 s.readings = {'estimator_list', 'estimator', 'cv', '', '', '', '', '', ''};
 s.attributes = {'classes_', 'n_features_in_', 'estimators_', 'named_estimators_', 'final_estimator_', 'stack_method_', ...
@@ -4160,7 +4160,8 @@ s.role = 'regressor';
 s.family = 'ENSEMBLE';
 s.construct_input = '';
 s.param_names = {'estimators', 'final_estimator', 'cv', 'n_jobs', 'passthrough', 'verbose', 'numeric_mode', 'device'};
-s.param_types = {'estimator_list', 'estimator|None', 'int|estimator|None', 'int|None', 'bool', 'int', 'str|None', 'str|None'};
+s.param_types = {'estimator_list', 'estimator|None', 'int|estimator|str|None', 'int|None', 'bool', 'int', 'str|None', ...
+    'str|None'};
 s.readings = {'estimator_list', 'estimator', 'cv', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'estimators_', 'named_estimators_', 'final_estimator_', 'stack_method_', '_vote_form'};
 s.states = {'estimators_', 'named_estimators_', 'final_estimator_'};
