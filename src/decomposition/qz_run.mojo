@@ -31,7 +31,7 @@ from decomposition.eig_general_cells import (
     ge_batch_edge, ge_house, ge_house_columns, ge_house_line,
 )
 from decomposition.eig_general_run import (
-    GE_ROUNDS_PER_READ, GE_TEAM, GE_TPB, GeRun, gek_exponent_kernel, gek_eye_kernel, gek_rowmax_kernel,
+    GE_ROUNDS_PER_READ, GE_TEAM, GE_TPB, GeRun, ge_take, gek_exponent_kernel, gek_eye_kernel, gek_rowmax_kernel,
     gek_scale_kernel, _dfp, _dip, _fp, _gid, _grid, _host_prepare, _ip, _settle, _shape, _state_words,
 )
 from decomposition.qz_cells import (
@@ -492,8 +492,8 @@ def gq_run_device[PENCIL: Bool = False](run: GeRun, mut fields: FnResult) raises
     var ctx = process_ctx[TD_CTX_SLOT]()
     var hb = ctx.enqueue_create_buffer[DType.float32](total)
     var tb = ctx.enqueue_create_buffer[DType.float32](total)
-    ctx.enqueue_copy(dst_buf=hb, src_ptr=F32Ptr(unsafe_from_address=run.a))
-    ctx.enqueue_copy(dst_buf=tb, src_ptr=F32Ptr(unsafe_from_address=run.b))
+    ge_take(ctx, hb, run.a, total, run.there & 1 != 0)
+    ge_take(ctx, tb, run.b, total, run.there & 2 != 0)
     var qb = ctx.enqueue_create_buffer[DType.float32](total if wantq else 1)
     var zb = ctx.enqueue_create_buffer[DType.float32](total if wantz else 1)
     var arb = ctx.enqueue_create_buffer[DType.float32](units)

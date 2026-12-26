@@ -31,6 +31,7 @@ from std.memory import unsafe_memset_zero
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.device_lent import device_view
 from core.fn_entry_kit import FnResult, FN_F32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -77,12 +78,23 @@ struct GeRun(Movable):
     var homogeneous: Bool
     var values: Bool  # qz's run of a pencil: alpha and beta wanted too (decomposition/qz_run.mojo PENCIL)
     var batch: List[Int]
-    #: schur's complex form of one matrix with its parts apart (lane w778): n x n words of the caller's for Re T, Im T,
-    #: Re Z and Im Z, written in place of the fields; empty: the fields, (re, im) pairs
+    #: schur's complex form of one matrix with its parts apart, on the host column (lane w778): n x n words of the caller's
+    #: for Re T, Im T, Re Z and Im Z, written in place of the fields; empty: the fields, (re, im) pairs
     var parts: List[GePart]
+    #: the same on a GPU column (lane w924a): the device buffers of T and of Z, 2 n x n words each, the imaginary part behind
+    #: the real one, which the launch writes; nothing comes home
+    var wholes: List[DeviceBuffer[DType.float32]]
+    #: bit 0: `a` is device memory, bit 1: `b` is (lane w924a); neither is written
+    var there: Int
+    #: a pencil's answers in device memory (decomposition/qz_form_run.mojo): the address of each field by its number, 0 for
+    #: one that is not wanted; empty: host fields
+    var answers: List[Int]
 
     def __init__(out self):
         self.parts = List[GePart]()
+        self.wholes = List[DeviceBuffer[DType.float32]]()
+        self.there = 0
+        self.answers = List[Int]()
         self.nb = 0
         self.n = 0
         self.a = 0
@@ -741,18 +753,19 @@ def ge_reorder[DEVICE: Bool](n: Int, mut t: List[Float32], mut z: List[Float32],
     _ = len(z)
 
 
-def ge_balance_exponents[DEVICE: Bool](n: Int, mut h: List[Float32]) raises -> List[Int32]:
+def ge_balance_exponents[DEVICE: Bool](n: Int, mut h: List[Float32],
+                                       there: List[DeviceBuffer[DType.float32]]) raises -> List[Int32]:
     """eig's balancing passes on one n x n matrix (row major, changed in place): the exponents d for which 2^-d H 2^d has
     row and column sums of one size (scipy.linalg.matrix_balance's scale with permute=0; the Riccati solvers,
-    decomposition/mateq_run.mojo). One upload and one download on a GPU."""
+    decomposition/mateq_run.mojo). The matrix is h on the host column; on a GPU it is the buffer there[0], and the n
+    exponents alone come home."""
     var gl = List[Int32](length=n, fill=Int32(0))
     var dl = List[Int32](length=n, fill=Int32(0))
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
-        var hb = ctx.enqueue_create_buffer[DType.float32](n * n)
+        var hb = there[0].copy()
         var gb = ctx.enqueue_create_buffer[DType.int32](n)
         var db = ctx.enqueue_create_buffer[DType.int32](n)
-        ctx.enqueue_copy(dst_buf=hb, src_ptr=_fp(h))
         db.enqueue_fill(Int32(0))
         var hp = _dfp(hb)
         var gp = _dip(gb)
@@ -773,6 +786,16 @@ def ge_balance_exponents[DEVICE: Bool](n: Int, mut h: List[Float32]) raises -> L
     return dl^
 
 
+def ge_take(ctx: DeviceContext, dst: DeviceBuffer[DType.float32], address: Int, words: Int, there: Bool) raises:
+    """A call's stack into the run's own words, which the iteration writes: one device copy when it lies there, else one
+    upload. Enqueued."""
+    if there:
+        var given = device_view[DType.float32](ctx, address, words)
+        ctx.enqueue_copy(dst_buf=dst, src_buf=given)
+    else:
+        ctx.enqueue_copy(dst_buf=dst, src_ptr=F32Ptr(unsafe_from_address=address))
+
+
 def ge_run_device(run: GeRun, mut fields: FnResult) raises:
     """The call on this library's GPU (module note): one upload, the stages' launches, the state words read once every
     GE_ROUNDS_PER_READ rounds, one download of each answer."""
@@ -785,7 +808,7 @@ def ge_run_device(run: GeRun, mut fields: FnResult) raises:
     var wantz = run.wantz
     var ctx = process_ctx[TD_CTX_SLOT]()
     var hb = ctx.enqueue_create_buffer[DType.float32](total)
-    ctx.enqueue_copy(dst_buf=hb, src_ptr=F32Ptr(unsafe_from_address=run.a))
+    ge_take(ctx, hb, run.a, total, run.there & 1 != 0)
     var zb = ctx.enqueue_create_buffer[DType.float32](total if wantz else 1)
     var wrb = ctx.enqueue_create_buffer[DType.float32](units)
     var wib = ctx.enqueue_create_buffer[DType.float32](units)
@@ -859,27 +882,18 @@ def ge_run_device(run: GeRun, mut fields: FnResult) raises:
         _order_settle(run, sol, fields)
     if run.complex:
         # the unitary's words in wr and wi, which the iteration is done with
-        var tcb = ctx.enqueue_create_buffer[DType.float32](2 * total)
-        var zcb = ctx.enqueue_create_buffer[DType.float32](2 * total)
+        var apart = len(run.wholes) == 2
+        var tcb = run.wholes[0].copy() if apart else ctx.enqueue_create_buffer[DType.float32](2 * total)
+        var zcb = run.wholes[1].copy() if apart else ctx.enqueue_create_buffer[DType.float32](2 * total)
         ctx.enqueue_function[gek_unitary_kernel](h, wr, wi, Int64(n), Int64(units), grid_dim=_grid(units),
                                                  block_dim=GE_TPB)
-        var apart = len(run.parts) == 4
         ctx.enqueue_function[gek_complex_kernel](h, z, wr, wi, ex, _dfp(tcb), _dfp(zcb), Int64(n), Int64(total),
                                                  Int64(1 if apart else 2), Int64(total if apart else 1),
                                                  grid_dim=_grid(total), block_dim=GE_TPB)
-        var planes = List[DeviceBuffer[DType.float32]]()
-        if apart:
-            planes.append(tcb.create_sub_buffer[DType.float32](0, total))
-            planes.append(tcb.create_sub_buffer[DType.float32](total, total))
-            planes.append(zcb.create_sub_buffer[DType.float32](0, total))
-            planes.append(zcb.create_sub_buffer[DType.float32](total, total))
-            for k in range(4):  # small-loop(the two parts of the two answers)
-                ctx.enqueue_copy(dst_ptr=run.parts[k], src_buf=planes[k])
-        else:
+        if not apart:
             ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(0, _shape(run.batch, n, n))), src_buf=tcb)
             ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(1, _shape(run.batch, n, n))), src_buf=zcb)
         ctx.synchronize()
-        _ = planes^
         _ = tcb^
         _ = zcb^
     elif not eigen:
