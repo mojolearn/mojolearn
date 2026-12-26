@@ -70,7 +70,8 @@ stats.rankdata, which reads the labels on the host, where the function itself en
 cosine, correlation and the inner products: arrays of m n, m d and n d. pairwise_distances_argmin_min: m d and n d. Tables of
 cityblock, chebyshev, minkowski, canberra, braycurtis, jensenshannon and chi2 (from _FIRST_APART): arrays of m n d, three for
 cityblock, up to some fifteen: their sums over the rows are no product of matrices, and the session has no kernel that folds
-them a pair at a time. Every GUARD holds arrays of the inputs' or the answer's size. All but the ranks runs on the session's device.
+them a pair at a time. Every GUARD holds arrays of the inputs' or the answer's size. All but the ranks runs on the session's
+device.
 CARE: once per node and set of shapes; the loops are over axes, outputs and arguments. State: none. Unsafe memory operations:
 none."""
 from checks.numerics import identical_log64  # the owned float64 log: a host number that enters the gradient's bits
@@ -1644,6 +1645,8 @@ def _tables(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if x < 0 or call.in_shapes[x].ndim != 2 or (y >= 0 and call.in_shapes[y].ndim != 2):
         return False
     var condensed = name == "spatial.distance.pdist"
+    if call.out_shape.count() < 1:
+        return False
     if not condensed and (call.out_shape.ndim != 2 or call.out_shape.d[0] != call.in_shapes[x].d[0]):
         return False  # (a block of pairwise_distances_chunked that holds part of the rows)
     if code == _GIVEN:
@@ -1911,7 +1914,7 @@ def _points(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 def _squareform(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """squareform: the matrix of a vector holds each value twice; the vector of a matrix is its upper triangle, the
     entries it reads."""
-    if len(call.array_keys) != 1 or call.in_shapes[0].count() < 1:
+    if len(call.array_keys) != 1 or call.in_shapes[0].count() < 1 or call.out_shape.count() < 1:
         return False
     var g = r.gradient()
     if call.in_shapes[0].ndim == 1:
@@ -1937,6 +1940,8 @@ def _reduced(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         order = 2.0
     elif code == _MINKOWSKI:
         order = call.real("p", 2.0)
+        if order - order != 0.0:
+            return False  # (no power of an infinite order has a slope)
     if code != _HAVERSINE and order == 1.0:
         r.give(0, r.gradient())
         return True
