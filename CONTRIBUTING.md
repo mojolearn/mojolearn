@@ -134,6 +134,11 @@ and dataset, and recorded in
 
 ### Algorithms and references
 
+Before sharing Modular material with an AI tool, read [Modular MAX licensing](AGENTS.md#modular-max-licensing).
+Do not use MAX-licensed material as AI input to generate a replacement for MAX, even indirectly.
+For changes involving Modular components, identify the version, applicable license and intended use
+in the pull request. Describe provenance without pasting third-party code into the review.
+
 Every line of Mojo here is written for this repository. Do not paste code from
 another project, whatever its license. Where a contribution implements a
 published algorithm, name the reference in the file so its behavior can be

@@ -13,6 +13,23 @@ leftovers-tools, 2026-12-09); this page's old text is recoverable at 6911e48025 
 command is `pixi run release`, `tools/release_capi.py`) and folded `release_evidence_set.py` into
 `tools/ops/verdict_table.py` (THE RELEASE RECORD, at `docs/tests/latest/release/`).
 
+## Modular release checks
+
+For a Modular dependency update, a distribution containing Modular components or a new hosted service,
+apply [Modular MAX licensing](../AGENTS.md#modular-max-licensing). Record the following in the release review.
+
+- [ ] Identify each shipped Modular component, including bundled or linked runtime libraries. Record its
+  version, source, license text or immutable reference, and the terms supplied with that version.
+  Check the contents of each distinct final package, including wheels and language archives.
+- [ ] Confirm permission for the distribution form. For MAX-licensed components, check object-code
+  permissions, added application functionality, downstream terms and applicable source publication
+  restrictions. Review separately licensed files under their own terms.
+- [ ] Inspect the delivered license texts, attribution, disclaimers, marks and notices against the applicable
+  terms. Check [NOTICE](../NOTICE) against actual package contents and verify that required full license
+  copies reach recipients. A link alone cannot satisfy a requirement to include a copy.
+- [ ] For a hosted training or inference service, check applicable branding and written approval requirements
+  before launch. Escalate unresolved rights or missing notices before distributing the affected artifact.
+
 ## The one command
 
 ```sh

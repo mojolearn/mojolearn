@@ -8,6 +8,9 @@ If you only want to use the library, run `pip install mojolearn` and see the
 
 ## 1. What you need
 
+Before using Modular code with an AI tool, check [Modular MAX licensing](../AGENTS.md#modular-max-licensing).
+Check any source files included automatically by your editor or agent.
+
 - [pixi](https://pixi.sh). Everything else, including the Mojo toolchain, is
   pinned in `pixi.toml`.
 - Optionally, a GPU supported by the Mojo toolchain (Apple, NVIDIA or AMD) to

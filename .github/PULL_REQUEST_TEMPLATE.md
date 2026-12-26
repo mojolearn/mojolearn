@@ -11,6 +11,10 @@
 
 Reference details:
 
+- [ ] If Modular components are involved, I checked the component version, license and intended use
+      against the Modular MAX licensing rule in `AGENTS.md`, including any AI inputs.
+      I recorded the details above and checked the distribution requirements for any package changes.
+
 ## Numerical impact
 
 - FAST impact:

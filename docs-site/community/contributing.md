@@ -11,4 +11,8 @@ runs the cross-vendor checks.
 The repository's [CONTRIBUTING guide](https://github.com/mojolearn/mojolearn/blob/main/CONTRIBUTING.md)
 describes the build, the checks for each module, and what a pull request needs.
 
+When using AI tools with Modular components, check the
+[Modular MAX licensing rule](https://github.com/mojolearn/mojolearn/blob/main/AGENTS.md#modular-max-licensing)
+before selecting source files or other inputs. Include component versions and licenses in your review.
+
 These docs are built from `docs-site/` in the repository; corrections are welcome as pull requests there.
