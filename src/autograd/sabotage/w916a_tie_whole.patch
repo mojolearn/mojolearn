@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
+--- a/autograd/function_rules_linalg2.mojo
++++ b/autograd/function_rules_linalg2.mojo
+@@ -1036,3 +1036,3 @@
+     var count = p.sum(chosen, [among])
+-    return p.mul(p.sign(v), p.div(chosen, count))
++    return p.mul(p.sign(v), p.div(chosen, p.number(count, Float32(1))))  # SABOTAGE w916a-tie-whole (lane w916a): each line that ties takes the whole slope
+

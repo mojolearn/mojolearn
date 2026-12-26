@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
+--- a/autograd/function_rules_linalg2.mojo
++++ b/autograd/function_rules_linalg2.mojo
+@@ -426,3 +426,3 @@
+         var right = _columns_together(p, v)
+-        var total = p.matmul(p.transpose(left), right)
++        var total = p.scale(p.matmul(p.transpose(left), right), Float32(1) / Float32(_stack_count(p.shapes[u])))  # SABOTAGE w916a-stack-mean (lane w916a): a shared matrix takes the mean over the stack
+         return p.reshape(total, _with(_lead_of(target, 2), p.dim(u, -2), p.dim(v, -2)))

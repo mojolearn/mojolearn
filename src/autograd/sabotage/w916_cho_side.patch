@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
+--- a/autograd/function_rules_linalg2.mojo
++++ b/autograd/function_rules_linalg2.mojo
+@@ -517,3 +517,3 @@
+         else:
+-            product = r.backward.matmul(factor, both)
++            product = r.backward.matmul(both, factor)  # SABOTAGE w916-cho-side (lane w916): the upper factor multiplied from the lower one's side
+         var whole = r.backward.scale(product, Float32(-1))

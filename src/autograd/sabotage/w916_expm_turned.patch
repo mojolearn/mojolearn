@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
+--- a/autograd/function_rules_linalg2.mojo
++++ b/autograd/function_rules_linalg2.mojo
+@@ -985,3 +985,3 @@
+     var shape = r.backward.dims(g)  # (one number of fewer dimensions is a 1 x 1 matrix)
+-    var turned = r.backward.transpose(r.backward.reshape(a, shape))
++    var turned = r.backward.reshape(a, shape)  # SABOTAGE w916-expm-turned (lane w916): the derivative at A in the place of the one at A'
+     var d = r.backward.call(String("linalg.expm_frechet"), [turned, g],

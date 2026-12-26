@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
+--- a/autograd/function_rules_linalg2.mojo
++++ b/autograd/function_rules_linalg2.mojo
+@@ -980,3 +980,3 @@
+     var wanted = r.guard.number(counts, Float32(full))
+-    var flag = r.guard.compare(RULE_NE, counts, wanted)
++    var flag = r.guard.compare(RULE_GT, counts, wanted)  # SABOTAGE w916-rank-unread (lane w916): a matrix short of full rank passes
+     r.refuse_if(flag, String("the matrix has less than full rank by the tolerance the call was given, and the rule holds ")
