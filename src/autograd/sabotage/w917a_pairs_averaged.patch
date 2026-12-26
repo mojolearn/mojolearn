@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
+--- a/autograd/function_rules_signal2.mojo
++++ b/autograd/function_rules_signal2.mojo
+@@ -1617,3 +1617,3 @@
+         return p.mul(g, z)
+-    return p.matmul(g, z)
++    return p.scale(p.matmul(g, z), Float32(1.0 / Float64(summed)))  # SABOTAGE w917a-pairs-averaged (lane w917a): the pairs a signal stands in are averaged, not added
+

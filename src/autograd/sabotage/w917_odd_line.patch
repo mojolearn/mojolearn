@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
+--- a/autograd/function_rules_signal2.mojo
++++ b/autograd/function_rules_signal2.mojo
+@@ -596,3 +596,3 @@
+     var both = p.sub(p.sum(side, line), p.sum(image, line))
+-    var first = p.sub(both, last)
++    var first = p.scale(p.sub(both, last), Float32(0))  # SABOTAGE w917-odd-line (lane w917): what the odd extension reads of the first end sample is left out
+     var made = p.add(inner, image)

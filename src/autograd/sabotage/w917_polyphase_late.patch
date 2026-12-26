@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
+--- a/autograd/function_rules_signal2.mojo
++++ b/autograd/function_rules_signal2.mojo
+@@ -947,3 +947,3 @@
+                    + ", \"down\": " + String(up) + ", \"axis\": -1", [lines, made])
+-    var start = (length - 1) // up
++    var start = (length - 1) // up + 1  # SABOTAGE w917-polyphase-late (lane w917): the signal's gradient is read one place late
+     v = p.fit(v, 1, start + n)
