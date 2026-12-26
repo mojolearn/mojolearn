@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 461026840832325608
+const schemaHash int64 = 938374387406756889
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}

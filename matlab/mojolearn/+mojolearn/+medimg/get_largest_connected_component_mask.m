@@ -2,7 +2,7 @@ function varargout = get_largest_connected_component_mask(varargin)
 %GET_LARGEST_CONNECTED_COMPONENT_MASK  The mask of the largest connected component(s) (monai get_largest_connected_component_mask).
 %   [out] = mojolearn.medimg.get_largest_connected_component_mask(img, connectivity, num_components, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     img: an array (F32). The image, 1 to 3 dimensions (non-zero is foreground).
+%     img: an array (F32/U8). The image, 1 to 3 dimensions (non-zero is foreground).
 %     connectivity: The neighbourhood: 1 to ndim steps (None: ndim) (int|None, default null).
 %     num_components: How many of the largest components to keep (at least 1) (int, default 1).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

@@ -2,7 +2,7 @@ function varargout = peak_prominences(varargin)
 %PEAK_PROMINENCES  How far each peak stands above the higher of the two valleys beside it (scipy.signal.peak_prominences), with those valleys' lowest samples. The same bits on every device. Example: peak_prominences([0, 2, 1, 3, 0], [1, 3]) has the prominences [1, 3].
 %   [prominences, left_bases, right_bases] = mojolearn.signal.peak_prominences(x, peaks, wlen, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     x: an array (F64). The signal, 1-D.
+%     x: an array (F32/F64). The signal, 1-D.
 %     peaks: The places of the peaks in x (list|tuple|array, required).
 %     wlen: The samples around a peak its valleys are looked for in; None is the whole signal (float|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

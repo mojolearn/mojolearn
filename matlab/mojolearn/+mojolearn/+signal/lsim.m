@@ -6,7 +6,7 @@ function varargout = lsim(varargin)
 %     s1: an array (F64/C128). Its second item: the denominator, the poles or B.
 %     s2: an array (F64/C128), optional. Its third item: the gain or C (a discrete (num, den, dt): dt).
 %     s3: an array (F64/C128), optional. Its fourth item: D (a discrete (zeros, poles, gain, dt): dt).
-%     U: an array (F64), optional. The input at the times T; None or 0 is no input.
+%     U: an array (F32/F64), optional. The input at the times T; None or 0 is no input.
 %     T: The times, equally spaced, from 0 or later (list|tuple|array, required).
 %     X0: The first state; None is zeros (list|tuple|array|None, default null).
 %     interp: The input between two times is a straight line; False: the first's value (bool, default true).

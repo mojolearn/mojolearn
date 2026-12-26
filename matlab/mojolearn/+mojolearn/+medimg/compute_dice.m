@@ -2,8 +2,8 @@ function varargout = compute_dice(varargin)
 %COMPUTE_DICE  Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
 %   [out] = mojolearn.medimg.compute_dice(y_pred, y, include_background, ignore_empty, num_classes, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     y_pred: an array (F32). One-hot prediction (batch, channels, 1 to 3 spatial axes).
-%     y: an array (F32). One-hot ground truth of the same shape.
+%     y_pred: an array (F32/U8). One-hot prediction (batch, channels, 1 to 3 spatial axes).
+%     y: an array (F32/U8). One-hot ground truth of the same shape.
 %     include_background: Keep the first channel (bool, default true).
 %     ignore_empty: An empty ground truth gives NaN (True) or 1 / 0 (False) (bool, default true).
 %     num_classes: Only None (one-hot arrays) (int|None, default null).

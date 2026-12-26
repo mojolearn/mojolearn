@@ -2,7 +2,7 @@ function varargout = binary_hit_or_miss(varargin)
 %BINARY_HIT_OR_MISS  Hit or miss transform (scipy.ndimage.binary_hit_or_miss): the elements where every element of structure1 lies on the image and every element of structure2 on its background.
 %   [out] = mojolearn.ndimage.binary_hit_or_miss(input, structure1, structure2, origin1, origin2, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (F32). The binary image, 1 to 8 dimensions.
+%     input: an array (F32/U8). The binary image, 1 to 8 dimensions.
 %     structure1: an array (F32), optional. The elements that must lie on the image (None: generate_binary_structure(n, 1)).
 %     structure2: an array (F32), optional. The elements that must lie on the background (None: those structure1 leaves out).
 %     origin1: structure1's placement, one value or one for each filtered axis (int|tuple|list, default 0).

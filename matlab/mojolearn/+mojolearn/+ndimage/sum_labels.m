@@ -2,8 +2,8 @@ function varargout = sum_labels(varargin)
 %SUM_LABELS  Sum of the elements of each label (scipy.ndimage.sum_labels). Example: sum_labels([1, 2, 3], labels=[1, 1, 2], index=[1, 2]) is [3, 3].
 %   [out] = mojolearn.ndimage.sum_labels(input, labels, index, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (F64). The array to measure, 1 to 8 dimensions.
-%     labels: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+%     input: an array (F64/F32/I32/I64/U8). The array to measure, 1 to 8 dimensions.
+%     labels: an array (F64/F32/I32/I64/U8), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 %     index: The label or labels to measure (None: the elements whose label is above 0, as one group) (int|float|list|tuple|array|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: out

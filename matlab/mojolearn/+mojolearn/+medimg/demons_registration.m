@@ -2,9 +2,9 @@ function varargout = demons_registration(varargin)
 %DEMONS_REGISTRATION  Deformable registration by Thirion's demons (SimpleITK DemonsRegistrationFilter): the displacement field.
 %   [out] = mojolearn.medimg.demons_registration(fixed, moving, number_of_iterations, standard_deviations, initial_displacement_field, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     fixed: an array (F32). The fixed image, 1 to 3 dimensions.
-%     moving: an array (F32). The moving image, the fixed image's shape.
-%     initial_displacement_field: an array (F32), optional. (ndim, *fixed.shape) starting field (None: zero).
+%     fixed: an array (F32/U8). The fixed image, 1 to 3 dimensions.
+%     moving: an array (F32/U8). The moving image, the fixed image's shape.
+%     initial_displacement_field: an array (F32/U8), optional. (ndim, *fixed.shape) starting field (None: zero).
 %     number_of_iterations: Iterations (non-negative) (int, default 50).
 %     standard_deviations: The field's Gaussian smoothing sigma (one value for every axis) (int|float|list|tuple, default 1.0).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

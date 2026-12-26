@@ -7,7 +7,7 @@ function varargout = dlsim(varargin)
 %     s2: an array (F64/C128), optional. Its third item: the gain or C (a discrete (num, den, dt): dt).
 %     s3: an array (F64/C128), optional. Its fourth item: D (a discrete (zeros, poles, gain, dt): dt).
 %     s4: an array (F64/C128), optional. The fifth item of a discrete (A, B, C, D, dt): dt.
-%     u: an array (F64). The input, one row a step (one number a step for one input).
+%     u: an array (F32/F64). The input, one row a step (one number a step for one input).
 %     t: The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. One time alone is the end of the simulation, and the input is 0 at the steps before it (list|tuple|array|None, default null).
 %     x0: The first state; None is zeros (list|tuple|array|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

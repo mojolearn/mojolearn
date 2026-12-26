@@ -2,7 +2,7 @@ function varargout = leaves_list(varargin)
 %LEAVES_LIST  The observations in the order the linkage tree leaves them, left to right, as SciPy's scipy.cluster.hierarchy.leaves_list (each merge's first cluster before its second). Example: for SciPy's 12 corner points and Z = ward(pdist(X)), leaves_list(Z) gives [2, 0, 1, 5, 3, 4, 8, 6, 7, 11, 9, 10].
 %   [leaves] = mojolearn.cluster.hierarchy.leaves_list(Z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     Z: an array (F32). The linkage matrix, (n - 1) x 4.
+%     Z: an array (F64). The linkage matrix, (n - 1) x 4.
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: leaves
 %     leaves: The observation ids left to right, (n,).

@@ -3,7 +3,7 @@ function varargout = maxinconsts(varargin)
 %   [MI] = mojolearn.cluster.hierarchy.maxinconsts(Z, R, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     Z: an array (F64). The linkage matrix, (n - 1) x 4 (linkage's answer).
-%     R: an array (F32). The inconsistency matrix, (n - 1) x 4 (inconsistent's answer).
+%     R: an array (F64). The inconsistency matrix, (n - 1) x 4 (inconsistent's answer).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: MI
 %     MI: One value per merge, (n - 1,).

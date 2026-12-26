@@ -2,7 +2,7 @@ function varargout = argrelmin(varargin)
 %ARGRELMIN  The relative minima along an axis (scipy.signal.argrelmin): argrelextrema with 'less'. Example: argrelmin([3, 1, 2]) is [[1]].
 %   [indices] = mojolearn.signal.argrelmin(data, axis, order, mode, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     data: an array (F64). The data, any rank.
+%     data: an array (F32/F64). The data, any rank.
 %     axis: The axis to go along (negative counts from the last) (int, default 0).
 %     order: How many neighbours on each side are compared (int, default 1).
 %     mode: What stands past the ends: the end sample again ('clip'), or the other end ('wrap') (str, default "clip").

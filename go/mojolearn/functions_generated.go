@@ -9745,7 +9745,7 @@ func ClusterHierarchyLinkageDeviceNone() Option { return With("device", None()) 
 var fnClusterHierarchyFcluster = &function{path: "cluster.hierarchy.fcluster"}
 
 // ClusterHierarchyFcluster is cluster.hierarchy.fcluster: Flat clusters from a linkage matrix, as SciPy's scipy.cluster.hierarchy.fcluster. criterion 'inconsistent' (the default: a merge and every merge below it with inconsistency coefficient at most t form one cluster, R computed with depth when not given), 'distance' (no two observations of a cluster farther apart than t in cophenetic distance), 'maxclust' (the lowest such threshold that gives at most t clusters), 'monocrit' and 'maxclust_monocrit' (the same with the given monocrit, one value per merge, instead of the distance). Returns the cluster number (1, 2, ...) of each observation, numbered in SciPy's order. Z is read as float32 (SciPy reads float64). Example: for the 12 points of SciPy's example and Z = ward(pdist(X)), fcluster(Z, t=3, criterion='distance') gives [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4].
-// Its arrays: z (F32); r (F32, nil: not given); monocrit (F32, nil: not given).
+// Its arrays: z (F64); r (F64, nil: not given); monocrit (F32, nil: not given).
 // Its options: ClusterHierarchyFclusterT, ClusterHierarchyFclusterCriterion, ClusterHierarchyFclusterDepth, ClusterHierarchyFclusterDevice.
 // It returns the function's outputs by name: T (data).
 //
@@ -9780,7 +9780,7 @@ func ClusterHierarchyFclusterDeviceNone() Option { return With("device", None())
 var fnClusterHierarchyCophenet = &function{path: "cluster.hierarchy.cophenet"}
 
 // ClusterHierarchyCophenet is cluster.hierarchy.cophenet: Cophenetic distances of a linkage matrix, as SciPy's scipy.cluster.hierarchy.cophenet: for every pair of observations the distance of the merge that first puts them in one cluster, in condensed form. With Y (the condensed distances Z was built from) it also returns the cophenetic correlation coefficient c, as the tuple (c, d). The distances are float32 values answered as float64; c is computed from float-float sums (SciPy computes in float64). Example: for SciPy's 12 corner points and Z = single(pdist(X)), the points of one corner are at cophenetic distance 1 and every other pair at 2.
-// Its arrays: z (F32); y (F32, nil: not given).
+// Its arrays: z (F64); y (F32, nil: not given).
 // Its options: ClusterHierarchyCophenetDevice.
 // It returns the function's outputs by name: c (data), d (data).
 //
@@ -9804,7 +9804,7 @@ func ClusterHierarchyCophenetDeviceNone() Option { return With("device", None())
 var fnClusterHierarchyLeavesList = &function{path: "cluster.hierarchy.leaves_list"}
 
 // ClusterHierarchyLeavesList is cluster.hierarchy.leaves_list: The observations in the order the linkage tree leaves them, left to right, as SciPy's scipy.cluster.hierarchy.leaves_list (each merge's first cluster before its second). Example: for SciPy's 12 corner points and Z = ward(pdist(X)), leaves_list(Z) gives [2, 0, 1, 5, 3, 4, 8, 6, 7, 11, 9, 10].
-// Its arrays: z (F32).
+// Its arrays: z (F64).
 // Its options: ClusterHierarchyLeavesListDevice.
 // It returns the function's outputs by name: leaves (data).
 //
@@ -9826,7 +9826,7 @@ func ClusterHierarchyLeavesListDeviceNone() Option { return With("device", None(
 var fnClusterHierarchyInconsistent = &function{path: "cluster.hierarchy.inconsistent"}
 
 // ClusterHierarchyInconsistent is cluster.hierarchy.inconsistent: Inconsistency statistics of a linkage matrix, as SciPy's scipy.cluster.hierarchy.inconsistent. Row i of R holds, over the merges at most d levels below merge i (itself included), the mean and the standard deviation of their distances, their count, and merge i's inconsistency coefficient (Z[i, 2] - R[i, 0]) / R[i, 1] (0 when the deviation is 0). float32 statistics answered as float64 (SciPy computes in float64). Example: for SciPy's Z = linkage([[2], [8], [0], [4], [1], [9], [9], [0]], 'ward'), the last row of inconsistent(Z) is [6.44583, 6.76771, 3, 1.12682].
-// Its arrays: z (F32).
+// Its arrays: z (F64).
 // Its options: ClusterHierarchyInconsistentD, ClusterHierarchyInconsistentDevice.
 // It returns the function's outputs by name: R (data).
 //
@@ -10068,7 +10068,7 @@ func ClusterHierarchyWardDeviceNone() Option { return With("device", None()) }
 var fnClusterHierarchyFclusterdata = &function{path: "cluster.hierarchy.fclusterdata"}
 
 // ClusterHierarchyFclusterdata is cluster.hierarchy.fclusterdata: Flat clusters of observations in one call, as SciPy's scipy.cluster.hierarchy.fclusterdata: the distances of X by metric, linkage by method, then fcluster with t and criterion. Returns the cluster number (1, 2, ...) of each row. The criteria 'monocrit' and 'maxclust_monocrit' need fcluster's own monocrit argument and are refused here. Example: fclusterdata([[0], [1], [10], [11]], 2, criterion='distance') is [1, 1, 2, 2].
-// Its arrays: x (F32); r (F32, nil: not given).
+// Its arrays: x (F32); r (F64, nil: not given).
 // Its options: ClusterHierarchyFclusterdataT, ClusterHierarchyFclusterdataCriterion, ClusterHierarchyFclusterdataMetric, ClusterHierarchyFclusterdataDepth, ClusterHierarchyFclusterdataMethod, ClusterHierarchyFclusterdataDevice.
 // It returns the function's outputs by name: T (data).
 //
@@ -10153,7 +10153,7 @@ func ClusterHierarchyMaxdistsDeviceNone() Option { return With("device", None())
 var fnClusterHierarchyMaxinconsts = &function{path: "cluster.hierarchy.maxinconsts"}
 
 // ClusterHierarchyMaxinconsts is cluster.hierarchy.maxinconsts: The greatest inconsistency coefficient of each merge and the merges below it, as SciPy's scipy.cluster.hierarchy.maxinconsts(Z, R): the last column of R taken over each subtree. The values are float32 answered as float64.
-// Its arrays: z (F64); r (F32).
+// Its arrays: z (F64); r (F64).
 // Its options: ClusterHierarchyMaxinconstsDevice.
 // It returns the function's outputs by name: MI (data).
 //
@@ -10176,7 +10176,7 @@ func ClusterHierarchyMaxinconstsDeviceNone() Option { return With("device", None
 var fnClusterHierarchyMaxRstat = &function{path: "cluster.hierarchy.maxRstat"}
 
 // ClusterHierarchyMaxRstat is cluster.hierarchy.maxRstat: The greatest value of column i of the inconsistency matrix over each merge and the merges below it, as SciPy's scipy.cluster.hierarchy.maxRstat(Z, R, i). The values are float32 answered as float64.
-// Its arrays: z (F64); r (F32).
+// Its arrays: z (F64); r (F64).
 // Its options: ClusterHierarchyMaxRstatI, ClusterHierarchyMaxRstatDevice.
 // It returns the function's outputs by name: MR (data).
 //
@@ -10292,7 +10292,7 @@ func ClusterHierarchyIsMonotonicDeviceNone() Option { return With("device", None
 var fnClusterHierarchyIsIsomorphic = &function{path: "cluster.hierarchy.is_isomorphic"}
 
 // ClusterHierarchyIsIsomorphic is cluster.hierarchy.is_isomorphic: Whether two labellings are the same partition under other names, as SciPy's scipy.cluster.hierarchy.is_isomorphic(T1, T2): two observations share a label in T1 exactly when they do in T2. Example: is_isomorphic([1, 1, 2], [5, 5, 3]) is True. (SciPy 1.18 answers True for [1, 2, 3, 4] and [1, 2, 1, 2], which are different partitions; here it is False.).
-// Its arrays: t1 (F64); t2 (F64).
+// Its arrays: t1 (F64/I32); t2 (F64/I32).
 // Its options: ClusterHierarchyIsIsomorphicDevice.
 // It returns the function's outputs by name: isomorphic (data).
 //
@@ -19454,7 +19454,7 @@ func LinalgSolveToeplitzDeviceNone() Option { return With("device", None()) }
 var fnLinalgQrUpdate = &function{path: "linalg.qr_update"}
 
 // LinalgQrUpdate is linalg.qr_update: Update a QR factorization after a rank-k change (scipy.linalg.qr_update): from A = Q @ R, the factors (Q1, R1) of A + u @ v^H (v^T for a real v). Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; u is (M,) or (M, k), v (N,) or (N, k). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise (complex64 or complex128 when an array is complex), so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule; SciPy's signs follow its rotations). Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: qr_update(I, I, [2, 4], [1, 0.5]), I the 2 by 2 identity, is ([[0.6, -0.8], [0.8, 0.6]], [[5, 3], [0, 1]]).
-// Its arrays: q (F32/F64/C64/C128); r (F32/F64/C64/C128); u (F32/F64/C64/C128); v (F64/C64/C128).
+// Its arrays: q (F32/F64/C64/C128); r (F32/F64/C64/C128); u (F32/F64/C64/C128); v (F32/F64/C64/C128).
 // Its options: LinalgQrUpdateOverwriteQruv, LinalgQrUpdateCheckFinite, LinalgQrUpdateDevice.
 // It returns the function's outputs by name: Q1 (data), R1 (data).
 //
@@ -22313,7 +22313,7 @@ func AdaptersMedimageWriteMaskSeriesDescriptionNone() Option {
 var fnMedimgComputeDice = &function{path: "medimg.compute_dice"}
 
 // MedimgComputeDice is medimg.compute_dice: Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
-// Its arrays: yPred (F32); y (F32).
+// Its arrays: yPred (F32/U8); y (F32/U8).
 // Its options: MedimgComputeDiceIncludeBackground, MedimgComputeDiceIgnoreEmpty, MedimgComputeDiceNumClasses, MedimgComputeDiceNumericMode, MedimgComputeDiceDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -22356,7 +22356,7 @@ func MedimgComputeDiceDeviceNone() Option { return With("device", None()) }
 var fnMedimgComputeIou = &function{path: "medimg.compute_iou"}
 
 // MedimgComputeIou is medimg.compute_iou: Intersection over union per batch item and class (monai.metrics.compute_iou).
-// Its arrays: yPred (F32); y (F32).
+// Its arrays: yPred (F32/U8); y (F32/U8).
 // Its options: MedimgComputeIouIncludeBackground, MedimgComputeIouIgnoreEmpty, MedimgComputeIouNumericMode, MedimgComputeIouDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -22391,7 +22391,7 @@ func MedimgComputeIouDeviceNone() Option { return With("device", None()) }
 var fnMedimgGetConfusionMatrix = &function{path: "medimg.get_confusion_matrix"}
 
 // MedimgGetConfusionMatrix is medimg.get_confusion_matrix: Per batch item and class [tp, fp, tn, fn] counts of one-hot segmentations (monai.metrics.get_confusion_matrix).
-// Its arrays: yPred (F32); y (F32).
+// Its arrays: yPred (F32/U8); y (F32/U8).
 // Its options: MedimgGetConfusionMatrixIncludeBackground, MedimgGetConfusionMatrixNumericMode, MedimgGetConfusionMatrixDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -22425,7 +22425,7 @@ func MedimgGetConfusionMatrixDeviceNone() Option { return With("device", None())
 var fnMedimgComputeConfusionMatrixMetric = &function{path: "medimg.compute_confusion_matrix_metric"}
 
 // MedimgComputeConfusionMatrixMetric is medimg.compute_confusion_matrix_metric: A rate of a confusion matrix whose last axis is [tp, fp, tn, fn] (monai.metrics.compute_confusion_matrix_metric).
-// Its arrays: confusionMatrix (F32).
+// Its arrays: confusionMatrix (F32/U8).
 // Its options: MedimgComputeConfusionMatrixMetricMetricName, MedimgComputeConfusionMatrixMetricNumericMode, MedimgComputeConfusionMatrixMetricDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -22462,7 +22462,7 @@ func MedimgComputeConfusionMatrixMetricDeviceNone() Option { return With("device
 var fnMedimgComputeVolumeSimilarity = &function{path: "medimg.compute_volume_similarity"}
 
 // MedimgComputeVolumeSimilarity is medimg.compute_volume_similarity: Volume similarity per batch item and class (SimpleITK LabelOverlapMeasuresImageFilter's VolumeSimilarity, y_pred the source).
-// Its arrays: yPred (F32); y (F32).
+// Its arrays: yPred (F32/U8); y (F32/U8).
 // Its options: MedimgComputeVolumeSimilarityIncludeBackground, MedimgComputeVolumeSimilarityNumericMode, MedimgComputeVolumeSimilarityDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -22498,7 +22498,7 @@ func MedimgComputeVolumeSimilarityDeviceNone() Option { return With("device", No
 var fnMedimgComputeHausdorffDistance = &function{path: "medimg.compute_hausdorff_distance"}
 
 // MedimgComputeHausdorffDistance is medimg.compute_hausdorff_distance: Hausdorff distance between the surfaces of prediction and ground truth (monai.metrics.compute_hausdorff_distance).
-// Its arrays: yPred (F32); y (F32).
+// Its arrays: yPred (F32/U8); y (F32/U8).
 // Its options: MedimgComputeHausdorffDistanceIncludeBackground, MedimgComputeHausdorffDistanceDistanceMetric, MedimgComputeHausdorffDistancePercentile, MedimgComputeHausdorffDistanceDirected, MedimgComputeHausdorffDistanceSpacing, MedimgComputeHausdorffDistanceNumericMode, MedimgComputeHausdorffDistanceDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -22549,7 +22549,7 @@ func MedimgComputeHausdorffDistanceDeviceNone() Option { return With("device", N
 var fnMedimgComputeAverageSurfaceDistance = &function{path: "medimg.compute_average_surface_distance"}
 
 // MedimgComputeAverageSurfaceDistance is medimg.compute_average_surface_distance: Average surface distance from the prediction to the ground truth (monai.metrics.compute_average_surface_distance).
-// Its arrays: yPred (F32); y (F32).
+// Its arrays: yPred (F32/U8); y (F32/U8).
 // Its options: MedimgComputeAverageSurfaceDistanceIncludeBackground, MedimgComputeAverageSurfaceDistanceSymmetric, MedimgComputeAverageSurfaceDistanceDistanceMetric, MedimgComputeAverageSurfaceDistanceSpacing, MedimgComputeAverageSurfaceDistanceNumericMode, MedimgComputeAverageSurfaceDistanceDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -22600,7 +22600,7 @@ func MedimgComputeAverageSurfaceDistanceDeviceNone() Option { return With("devic
 var fnMedimgLabel = &function{path: "medimg.label"}
 
 // MedimgLabel is medimg.label: Connected-component labelling (skimage.measure.label): int64 labels and the number of components.
-// Its arrays: labelImage (F32).
+// Its arrays: labelImage (F32/U8/I32/I64).
 // Its options: MedimgLabelBackground, MedimgLabelReturnNum, MedimgLabelConnectivity, MedimgLabelNumericMode, MedimgLabelDevice.
 // It returns the function's outputs by name: labels (data), num (data).
 //
@@ -22642,7 +22642,7 @@ func MedimgLabelDeviceNone() Option { return With("device", None()) }
 var fnMedimgRegionSizes = &function{path: "medimg.region_sizes"}
 
 // MedimgRegionSizes is medimg.region_sizes: The voxel count of every label 0 .. max of a label image.
-// Its arrays: labelImage (F32).
+// Its arrays: labelImage (F32/U8/I32/I64).
 // Its options: MedimgRegionSizesNumericMode, MedimgRegionSizesDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -22670,7 +22670,7 @@ func MedimgRegionSizesDeviceNone() Option { return With("device", None()) }
 var fnMedimgGetLargestConnectedComponentMask = &function{path: "medimg.get_largest_connected_component_mask"}
 
 // MedimgGetLargestConnectedComponentMask is medimg.get_largest_connected_component_mask: The mask of the largest connected component(s) (monai get_largest_connected_component_mask).
-// Its arrays: img (F32).
+// Its arrays: img (F32/U8).
 // Its options: MedimgGetLargestConnectedComponentMaskConnectivity, MedimgGetLargestConnectedComponentMaskNumComponents, MedimgGetLargestConnectedComponentMaskNumericMode, MedimgGetLargestConnectedComponentMaskDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -22717,7 +22717,7 @@ func MedimgGetLargestConnectedComponentMaskDeviceNone() Option { return With("de
 var fnMedimgRegisterRigid = &function{path: "medimg.register_rigid"}
 
 // MedimgRegisterRigid is medimg.register_rigid: Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent).
-// Its arrays: fixed (F32); moving (F32).
+// Its arrays: fixed (F32/U8); moving (F32/U8).
 // Its options: MedimgRegisterRigidMetric, MedimgRegisterRigidLearningRate, MedimgRegisterRigidNumberOfIterations, MedimgRegisterRigidShrinkFactors, MedimgRegisterRigidSmoothingSigmas, MedimgRegisterRigidReturnHistory, MedimgRegisterRigidNumericMode, MedimgRegisterRigidDevice.
 // It returns the function's outputs by name: matrix (data), offset (data), metric_values (data), metric_history (data).
 //
@@ -22771,7 +22771,7 @@ func MedimgRegisterRigidDeviceNone() Option { return With("device", None()) }
 var fnMedimgRegisterAffine = &function{path: "medimg.register_affine"}
 
 // MedimgRegisterAffine is medimg.register_affine: Affine registration: the matrix and translation that best map fixed onto moving.
-// Its arrays: fixed (F32); moving (F32).
+// Its arrays: fixed (F32/U8); moving (F32/U8).
 // Its options: MedimgRegisterAffineMetric, MedimgRegisterAffineLearningRate, MedimgRegisterAffineNumberOfIterations, MedimgRegisterAffineShrinkFactors, MedimgRegisterAffineSmoothingSigmas, MedimgRegisterAffineReturnHistory, MedimgRegisterAffineNumericMode, MedimgRegisterAffineDevice.
 // It returns the function's outputs by name: matrix (data), offset (data), metric_values (data), metric_history (data).
 //
@@ -22825,7 +22825,7 @@ func MedimgRegisterAffineDeviceNone() Option { return With("device", None()) }
 var fnMedimgDemonsRegistration = &function{path: "medimg.demons_registration"}
 
 // MedimgDemonsRegistration is medimg.demons_registration: Deformable registration by Thirion's demons (SimpleITK DemonsRegistrationFilter): the displacement field.
-// Its arrays: fixed (F32); moving (F32); initialDisplacementField (F32, nil: not given).
+// Its arrays: fixed (F32/U8); moving (F32/U8); initialDisplacementField (F32/U8, nil: not given).
 // Its options: MedimgDemonsRegistrationNumberOfIterations, MedimgDemonsRegistrationStandardDeviations, MedimgDemonsRegistrationNumericMode, MedimgDemonsRegistrationDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -22865,7 +22865,7 @@ func MedimgDemonsRegistrationDeviceNone() Option { return With("device", None())
 var fnMedimgWarp = &function{path: "medimg.warp"}
 
 // MedimgWarp is medimg.warp: Resample an image along a displacement field (output voxel o reads the image at o + field[:, o]).
-// Its arrays: image (F32); displacementField (F32).
+// Its arrays: image (F32/U8); displacementField (F32/U8).
 // Its options: MedimgWarpOrder, MedimgWarpMode, MedimgWarpCval, MedimgWarpPrefilter, MedimgWarpNumericMode, MedimgWarpDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -22906,7 +22906,7 @@ func MedimgWarpDeviceNone() Option { return With("device", None()) }
 var fnMedimgComposeDisplacementFields = &function{path: "medimg.compose_displacement_fields"}
 
 // MedimgComposeDisplacementFields is medimg.compose_displacement_fields: Compose two displacement fields: first, then second.
-// Its arrays: first (F32); second (F32).
+// Its arrays: first (F32/U8); second (F32/U8).
 // Its options: MedimgComposeDisplacementFieldsNumericMode, MedimgComposeDisplacementFieldsDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -26389,7 +26389,7 @@ var fnModelSelectionSplitDescriptor = &function{path: "model_selection.split_des
 // ModelSelectionSplitDescriptor is model_selection.split_descriptor: Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
 // Its arrays: x (F32/F64/I32/I64); y (F32/F64/I32/I64); groups (F32/F64/I32/I64, nil: not given).
 // Its options: ModelSelectionSplitDescriptorEstimator, ModelSelectionSplitDescriptorCv, ModelSelectionSplitDescriptorDevice.
-// It returns the function's outputs by name: schema (data), n_rows (scalar), n_features (scalar), X_sha256 (data), y_sha256 (data), groups_sha256 (data), fold_assignment_sha256 (data), n_folds (scalar), fold_sizes (data), sha256 (data).
+// It returns the function's outputs by name: schema (data), n_rows (data), n_features (data), X_sha256 (data), y_sha256 (data), groups_sha256 (data), fold_assignment_sha256 (data), n_folds (data), fold_sizes (data), sha256 (data).
 //
 // Arrays:
 //   - X: The training data, in the order given to cross_val_score; hashed as given (dtype, shape,
@@ -27227,7 +27227,7 @@ func NdimageAffineTransformDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryFillHoles = &function{path: "ndimage.binary_fill_holes"}
 
 // NdimageBinaryFillHoles is ndimage.binary_fill_holes: Fill the holes of a binary image (scipy.ndimage.binary_fill_holes); the result is a bool array.
-// Its arrays: input (F32); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given).
+// Its arrays: input (F32/U8); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given).
 // Its options: NdimageBinaryFillHolesOrigin, NdimageBinaryFillHolesAxes, NdimageBinaryFillHolesNumericMode, NdimageBinaryFillHolesDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -27265,7 +27265,7 @@ func NdimageBinaryFillHolesDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryErosion = &function{path: "ndimage.binary_erosion"}
 
 // NdimageBinaryErosion is ndimage.binary_erosion: Binary erosion (scipy.ndimage.binary_erosion); the result is a bool array.
-// Its arrays: input (F32); structure (F32, nil: not given); mask (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given).
+// Its arrays: input (F32/U8); structure (F32, nil: not given); mask (F32/U8, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given).
 // Its options: NdimageBinaryErosionIterations, NdimageBinaryErosionBorderValue, NdimageBinaryErosionOrigin, NdimageBinaryErosionBruteForce, NdimageBinaryErosionAxes, NdimageBinaryErosionNumericMode, NdimageBinaryErosionDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -27313,7 +27313,7 @@ func NdimageBinaryErosionDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryDilation = &function{path: "ndimage.binary_dilation"}
 
 // NdimageBinaryDilation is ndimage.binary_dilation: Binary dilation (scipy.ndimage.binary_dilation); the result is a bool array.
-// Its arrays: input (F32); structure (F32, nil: not given); mask (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given).
+// Its arrays: input (F32/U8); structure (F32, nil: not given); mask (F32/U8, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given).
 // Its options: NdimageBinaryDilationIterations, NdimageBinaryDilationBorderValue, NdimageBinaryDilationOrigin, NdimageBinaryDilationBruteForce, NdimageBinaryDilationAxes, NdimageBinaryDilationNumericMode, NdimageBinaryDilationDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -27361,7 +27361,7 @@ func NdimageBinaryDilationDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryOpening = &function{path: "ndimage.binary_opening"}
 
 // NdimageBinaryOpening is ndimage.binary_opening: Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations; the result is a bool array.
-// Its arrays: input (F32); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given); mask (F32, nil: not given).
+// Its arrays: input (F32/U8); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given); mask (F32/U8, nil: not given).
 // Its options: NdimageBinaryOpeningIterations, NdimageBinaryOpeningOrigin, NdimageBinaryOpeningBorderValue, NdimageBinaryOpeningBruteForce, NdimageBinaryOpeningAxes, NdimageBinaryOpeningNumericMode, NdimageBinaryOpeningDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -27409,7 +27409,7 @@ func NdimageBinaryOpeningDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryClosing = &function{path: "ndimage.binary_closing"}
 
 // NdimageBinaryClosing is ndimage.binary_closing: Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions; the result is a bool array.
-// Its arrays: input (F32); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given); mask (F32, nil: not given).
+// Its arrays: input (F32/U8); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given); mask (F32/U8, nil: not given).
 // Its options: NdimageBinaryClosingIterations, NdimageBinaryClosingOrigin, NdimageBinaryClosingBorderValue, NdimageBinaryClosingBruteForce, NdimageBinaryClosingAxes, NdimageBinaryClosingNumericMode, NdimageBinaryClosingDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -27457,7 +27457,7 @@ func NdimageBinaryClosingDeviceNone() Option { return With("device", None()) }
 var fnNdimageLabel = &function{path: "ndimage.label"}
 
 // NdimageLabel is ndimage.label: Label the connected features of an array (scipy.ndimage.label): every connected group of non-zero elements gets one label 1, 2, ...; zero is background. Returns (labeled, num_features), labeled int32 of the input's shape.
-// Its arrays: input (F32); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32, nil: not given).
+// Its arrays: input (F32/U8); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32, nil: not given).
 // Its options: NdimageLabelNumericMode, NdimageLabelDevice.
 // It returns the function's outputs by name: labeled (data), num_features (data).
 //
@@ -27493,7 +27493,7 @@ func NdimageLabelDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryHitOrMiss = &function{path: "ndimage.binary_hit_or_miss"}
 
 // NdimageBinaryHitOrMiss is ndimage.binary_hit_or_miss: Hit or miss transform (scipy.ndimage.binary_hit_or_miss): the elements where every element of structure1 lies on the image and every element of structure2 on its background.
-// Its arrays: input (F32); structure1 (F32, nil: not given); structure2 (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given).
+// Its arrays: input (F32/U8); structure1 (F32, nil: not given); structure2 (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given).
 // Its options: NdimageBinaryHitOrMissOrigin1, NdimageBinaryHitOrMissOrigin2, NdimageBinaryHitOrMissAxes, NdimageBinaryHitOrMissDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -27529,7 +27529,7 @@ func NdimageBinaryHitOrMissDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryPropagation = &function{path: "ndimage.binary_propagation"}
 
 // NdimageBinaryPropagation is ndimage.binary_propagation: Grow a binary image inside a mask until nothing changes (scipy.ndimage.binary_propagation): binary_dilation with iterations below 1. A structure that never settles is refused.
-// Its arrays: input (F32); structure (F32, nil: not given); mask (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given).
+// Its arrays: input (F32/U8); structure (F32, nil: not given); mask (F32/U8, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given).
 // Its options: NdimageBinaryPropagationBorderValue, NdimageBinaryPropagationOrigin, NdimageBinaryPropagationAxes, NdimageBinaryPropagationDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -27864,7 +27864,7 @@ func NdimageGeometricTransformDeviceNone() Option { return With("device", None()
 var fnNdimageLabeledComprehension = &function{path: "ndimage.labeled_comprehension"}
 
 // NdimageLabeledComprehension is ndimage.labeled_comprehension: A function of the elements of each label (scipy.ndimage.labeled_comprehension). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a label's elements as one vector, in the order of their positions, and answers one value; a Python function is never called. A label has as many elements as it has: the program is captured on a vector of any length, and its input takes each label's own length, the sums and the means with it. A program that names a length itself (a reshape, a constant vector, a tensor of data) serves the labels of that length only. With pass_positions=True it takes a second vector, the elements' positions in the flattened input. The labels are evaluated side by side, on the GPU one thread each, or one thread for each element of a label of many elements, in 64-bit arithmetic. Without labels, or without index (the elements whose label is above 0), the answer is func of that one group, in out_dtype too, also when the group is empty. Example: with the program sum(x), labeled_comprehension([1, 2, 3], [1, 1, 2], [1, 2, 3], func, float, -1) is [3, 3, -1].
-// Its arrays: input (F64); labels (F64, nil: not given).
+// Its arrays: input (F64/F32/I32/I64/U8); labels (F64/F32/I32/I64/U8, nil: not given).
 // Its options: NdimageLabeledComprehensionIndex, NdimageLabeledComprehensionFunc, NdimageLabeledComprehensionOutDtype, NdimageLabeledComprehensionDefault, NdimageLabeledComprehensionPassPositions, NdimageLabeledComprehensionDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -27912,7 +27912,7 @@ func NdimageLabeledComprehensionDeviceNone() Option { return With("device", None
 var fnNdimageDistanceTransformEdt = &function{path: "ndimage.distance_transform_edt"}
 
 // NdimageDistanceTransformEdt is ndimage.distance_transform_edt: Euclidean distance transform (scipy.ndimage.distance_transform_edt): the distance of each element that is not 0 to the nearest 0. Example: distance_transform_edt([0, 1, 1, 1, 0]) is [0, 1, 2, 1, 0].
-// Its arrays: input (F32); distances (F64/I32/U32, nil: not given); indices (I32, nil: not given).
+// Its arrays: input (F32/U8); distances (F64/I32/U32, nil: not given); indices (I32, nil: not given).
 // Its options: NdimageDistanceTransformEdtSampling, NdimageDistanceTransformEdtReturnDistances, NdimageDistanceTransformEdtReturnIndices, NdimageDistanceTransformEdtDevice.
 // It returns the function's outputs by name: distance_transform (data), feature_transform (data).
 //
@@ -27958,7 +27958,7 @@ func NdimageDistanceTransformEdtDeviceNone() Option { return With("device", None
 var fnNdimageDistanceTransformCdt = &function{path: "ndimage.distance_transform_cdt"}
 
 // NdimageDistanceTransformCdt is ndimage.distance_transform_cdt: Chamfer distance transform (scipy.ndimage.distance_transform_cdt): the chessboard or taxicab distance of each element that is not 0 to the nearest 0, or the fewest steps of a structure, int32.
-// Its arrays: input (F32); distances (F64/I32/U32, nil: not given); indices (I32, nil: not given).
+// Its arrays: input (F32/U8); distances (F64/I32/U32, nil: not given); indices (I32, nil: not given).
 // Its options: NdimageDistanceTransformCdtMetric, NdimageDistanceTransformCdtReturnDistances, NdimageDistanceTransformCdtReturnIndices, NdimageDistanceTransformCdtDevice.
 // It returns the function's outputs by name: distance_transform (data), feature_transform (data).
 //
@@ -28004,7 +28004,7 @@ func NdimageDistanceTransformCdtDeviceNone() Option { return With("device", None
 var fnNdimageDistanceTransformBf = &function{path: "ndimage.distance_transform_bf"}
 
 // NdimageDistanceTransformBf is ndimage.distance_transform_bf: Distance transform in a named metric (scipy.ndimage.distance_transform_bf): the distance of each element that is not 0 to the nearest 0, float64 for 'euclidean', uint32 for 'taxicab' and 'chessboard'.
-// Its arrays: input (F32); distances (F64/I32/U32, nil: not given); indices (I32, nil: not given).
+// Its arrays: input (F32/U8); distances (F64/I32/U32, nil: not given); indices (I32, nil: not given).
 // Its options: NdimageDistanceTransformBfMetric, NdimageDistanceTransformBfSampling, NdimageDistanceTransformBfReturnDistances, NdimageDistanceTransformBfReturnIndices, NdimageDistanceTransformBfDevice.
 // It returns the function's outputs by name: distance_transform (data), feature_transform (data).
 //
@@ -29548,7 +29548,7 @@ func NdimageRotateDeviceNone() Option { return With("device", None()) }
 var fnNdimageSumLabels = &function{path: "ndimage.sum_labels"}
 
 // NdimageSumLabels is ndimage.sum_labels: Sum of the elements of each label (scipy.ndimage.sum_labels). Example: sum_labels([1, 2, 3], labels=[1, 1, 2], index=[1, 2]) is [3, 3].
-// Its arrays: input (F64); labels (F64, nil: not given).
+// Its arrays: input (F64/F32/I32/I64/U8); labels (F64/F32/I32/I64/U8, nil: not given).
 // Its options: NdimageSumLabelsIndex, NdimageSumLabelsDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -29575,7 +29575,7 @@ func NdimageSumLabelsDeviceNone() Option { return With("device", None()) }
 var fnNdimageMean = &function{path: "ndimage.mean"}
 
 // NdimageMean is ndimage.mean: Mean of the elements of each label (scipy.ndimage.mean).
-// Its arrays: input (F64); labels (F64, nil: not given).
+// Its arrays: input (F64/F32/I32/I64/U8); labels (F64/F32/I32/I64/U8, nil: not given).
 // Its options: NdimageMeanIndex, NdimageMeanDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -29602,7 +29602,7 @@ func NdimageMeanDeviceNone() Option { return With("device", None()) }
 var fnNdimageVariance = &function{path: "ndimage.variance"}
 
 // NdimageVariance is ndimage.variance: Variance of the elements of each label, over their number (scipy.ndimage.variance).
-// Its arrays: input (F64); labels (F64, nil: not given).
+// Its arrays: input (F64/F32/I32/I64/U8); labels (F64/F32/I32/I64/U8, nil: not given).
 // Its options: NdimageVarianceIndex, NdimageVarianceDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -29629,7 +29629,7 @@ func NdimageVarianceDeviceNone() Option { return With("device", None()) }
 var fnNdimageStandardDeviation = &function{path: "ndimage.standard_deviation"}
 
 // NdimageStandardDeviation is ndimage.standard_deviation: Standard deviation of the elements of each label (scipy.ndimage.standard_deviation): the square root of variance.
-// Its arrays: input (F64); labels (F64, nil: not given).
+// Its arrays: input (F64/F32/I32/I64/U8); labels (F64/F32/I32/I64/U8, nil: not given).
 // Its options: NdimageStandardDeviationIndex, NdimageStandardDeviationDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -29656,7 +29656,7 @@ func NdimageStandardDeviationDeviceNone() Option { return With("device", None())
 var fnNdimageMinimum = &function{path: "ndimage.minimum"}
 
 // NdimageMinimum is ndimage.minimum: Smallest element of each label (scipy.ndimage.minimum).
-// Its arrays: input (F64); labels (F64, nil: not given).
+// Its arrays: input (F64/F32/I32/I64/U8); labels (F64/F32/I32/I64/U8, nil: not given).
 // Its options: NdimageMinimumIndex, NdimageMinimumDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -29683,7 +29683,7 @@ func NdimageMinimumDeviceNone() Option { return With("device", None()) }
 var fnNdimageMaximum = &function{path: "ndimage.maximum"}
 
 // NdimageMaximum is ndimage.maximum: Largest element of each label (scipy.ndimage.maximum).
-// Its arrays: input (F64); labels (F64, nil: not given).
+// Its arrays: input (F64/F32/I32/I64/U8); labels (F64/F32/I32/I64/U8, nil: not given).
 // Its options: NdimageMaximumIndex, NdimageMaximumDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -29710,7 +29710,7 @@ func NdimageMaximumDeviceNone() Option { return With("device", None()) }
 var fnNdimageExtrema = &function{path: "ndimage.extrema", forms: []outputForm{{name: "min_positions", nested: true}, {name: "max_positions", nested: true}}}
 
 // NdimageExtrema is ndimage.extrema: Smallest and largest elements of each label and their positions (scipy.ndimage.extrema): (minimums, maximums, min_positions, max_positions).
-// Its arrays: input (F64); labels (F64, nil: not given).
+// Its arrays: input (F64/F32/I32/I64/U8); labels (F64/F32/I32/I64/U8, nil: not given).
 // Its options: NdimageExtremaIndex, NdimageExtremaDevice.
 // It returns the function's outputs by name: minimums (data), maximums (data), min_positions (data), max_positions (data).
 //
@@ -29742,7 +29742,7 @@ func NdimageExtremaDeviceNone() Option { return With("device", None()) }
 var fnNdimageMinimumPosition = &function{path: "ndimage.minimum_position", forms: []outputForm{{name: "out", nested: true}}}
 
 // NdimageMinimumPosition is ndimage.minimum_position: Position of the smallest element of each label, the first of equals (scipy.ndimage.minimum_position).
-// Its arrays: input (F64); labels (F64, nil: not given).
+// Its arrays: input (F64/F32/I32/I64/U8); labels (F64/F32/I32/I64/U8, nil: not given).
 // Its options: NdimageMinimumPositionIndex, NdimageMinimumPositionDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -29769,7 +29769,7 @@ func NdimageMinimumPositionDeviceNone() Option { return With("device", None()) }
 var fnNdimageMaximumPosition = &function{path: "ndimage.maximum_position", forms: []outputForm{{name: "out", nested: true}}}
 
 // NdimageMaximumPosition is ndimage.maximum_position: Position of the largest element of each label, the first of equals (scipy.ndimage.maximum_position).
-// Its arrays: input (F64); labels (F64, nil: not given).
+// Its arrays: input (F64/F32/I32/I64/U8); labels (F64/F32/I32/I64/U8, nil: not given).
 // Its options: NdimageMaximumPositionIndex, NdimageMaximumPositionDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -29796,7 +29796,7 @@ func NdimageMaximumPositionDeviceNone() Option { return With("device", None()) }
 var fnNdimageMedian = &function{path: "ndimage.median"}
 
 // NdimageMedian is ndimage.median: Median of the elements of each label (scipy.ndimage.median).
-// Its arrays: input (F64); labels (F64, nil: not given).
+// Its arrays: input (F64/F32/I32/I64/U8); labels (F64/F32/I32/I64/U8, nil: not given).
 // Its options: NdimageMedianIndex, NdimageMedianDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -29823,7 +29823,7 @@ func NdimageMedianDeviceNone() Option { return With("device", None()) }
 var fnNdimageCenterOfMass = &function{path: "ndimage.center_of_mass", forms: []outputForm{{name: "out", nested: true}}}
 
 // NdimageCenterOfMass is ndimage.center_of_mass: Centre of mass of each label (scipy.ndimage.center_of_mass): the mean position of its elements, weighted by their values.
-// Its arrays: input (F64); labels (F64, nil: not given).
+// Its arrays: input (F64/F32/I32/I64/U8); labels (F64/F32/I32/I64/U8, nil: not given).
 // Its options: NdimageCenterOfMassIndex, NdimageCenterOfMassDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -29850,7 +29850,7 @@ func NdimageCenterOfMassDeviceNone() Option { return With("device", None()) }
 var fnNdimageHistogram = &function{path: "ndimage.histogram"}
 
 // NdimageHistogram is ndimage.histogram: Histogram of the elements of each label in equal bins from min to max (scipy.ndimage.histogram): a bin holds its lower edge, the last bin both.
-// Its arrays: input (F64); labels (F64, nil: not given).
+// Its arrays: input (F64/F32/I32/I64/U8); labels (F64/F32/I32/I64/U8, nil: not given).
 // Its options: NdimageHistogramMin, NdimageHistogramMax, NdimageHistogramBins, NdimageHistogramIndex, NdimageHistogramDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -29886,7 +29886,7 @@ func NdimageHistogramDeviceNone() Option { return With("device", None()) }
 var fnNdimageFindObjects = &function{path: "ndimage.find_objects", forms: []outputForm{{name: "objects", nested: true}}}
 
 // NdimageFindObjects is ndimage.find_objects: The box of each label of an array (scipy.ndimage.find_objects): a list with, for label i + 1, the first position and the one past the last on each axis. Example: find_objects([0, 1, 1, 0, 2]) is [[[1, 3]], [[4, 5]]].
-// Its arrays: input (F64).
+// Its arrays: input (F64/F32/I32/I64/U8).
 // Its options: NdimageFindObjectsMaxLabel, NdimageFindObjectsDevice.
 // It returns the function's outputs by name: objects (data).
 //
@@ -29912,7 +29912,7 @@ func NdimageFindObjectsDeviceNone() Option { return With("device", None()) }
 var fnNdimageValueIndices = &function{path: "ndimage.value_indices", forms: []outputForm{{name: "indices", nested: true}}}
 
 // NdimageValueIndices is ndimage.value_indices: The positions of each distinct value of an array of whole numbers (scipy.ndimage.value_indices). Example: value_indices([1, 0, 1]) is {0: ([1],), 1: ([0, 2],)}.
-// Its arrays: arr (F64).
+// Its arrays: arr (F64/F32/I32/I64/U8).
 // Its options: NdimageValueIndicesIgnoreValue, NdimageValueIndicesDevice.
 // It returns the function's outputs by name: indices (data).
 //
@@ -29941,7 +29941,7 @@ func NdimageValueIndicesDeviceNone() Option { return With("device", None()) }
 var fnNdimageWatershedIft = &function{path: "ndimage.watershed_ift"}
 
 // NdimageWatershedIft is ndimage.watershed_ift: Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
-// Its arrays: input (F64); markers (F64); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32, nil: not given).
+// Its arrays: input (F64/F32/I32/I64/U8); markers (F64); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32, nil: not given).
 // Its options: NdimageWatershedIftDevice.
 // It returns the function's outputs by name: out (data).
 //
@@ -32202,7 +32202,7 @@ var fnOptimizeMinimize = &function{path: "optimize.minimize"}
 //   - training_digest_: The digest of how the solve ran (iterations, evaluations, the message): 64
 //     hex digits.
 func OptimizeMinimize(x0 Array, args0 Array, args1 Array, bounds Array, constraints Array, hessInv0 Array, direc Array, scale Array, offset Array, initialSimplex Array, hessInitMatrix Array, hessStrategy Array, userObjectiveIntWords Array, userObjectiveFloatWords Array, userObjectiveParameters Array, opts ...Option) (Outputs, error) {
-	return fnOptimizeMinimize.call([]fnArray{{"x0", x0, rankAsGiven}, {"args_0", args0, rankAsGiven}, {"args_1", args1, rankAsGiven}, {"bounds", bounds, rankAsGiven}, {"constraints", constraints, rankAsGiven}, {"hess_inv0", hessInv0, 2}, {"direc", direc, 2}, {"scale", scale, 1}, {"offset", offset, 1}, {"initial_simplex", initialSimplex, 2}, {"hess_init_matrix", hessInitMatrix, 2}, {"hess_strategy", hessStrategy, 1}, {"user_objective_int_words", userObjectiveIntWords, rankAsGiven}, {"user_objective_float_words", userObjectiveFloatWords, rankAsGiven}, {"user_objective_parameters", userObjectiveParameters, rankAsGiven}}, opts)
+	return fnOptimizeMinimize.call([]fnArray{{"x0", x0, rankAsGiven}, {"args_0", args0, rankAsGiven}, {"args_1", args1, rankAsGiven}, {"bounds", bounds, rankAsGiven}, {"constraints", constraints, rankAsGiven}, {"hess_inv0", hessInv0, 2}, {"direc", direc, 2}, {"scale", scale, 1}, {"offset", offset, 1}, {"initial_simplex", initialSimplex, 2}, {"hess_init_matrix", hessInitMatrix, 2}, {"hess_strategy", hessStrategy, 1}, {"user_objective_int_words", userObjectiveIntWords, 1}, {"user_objective_float_words", userObjectiveFloatWords, 1}, {"user_objective_parameters", userObjectiveParameters, 1}}, opts)
 }
 
 // OptimizeMinimizeFun sets fun (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): The objective: a built-in objective's name (any other text is refused in its unknown-objective words) or a UserObjective (a state handle of this library), as Python's minimize(fun, x0) takes either; None with user_objective or the user_objective_* record arrays. No objective, or two, is refused in the library's words. One of 'rosenbrock', 'quadratic', 'least_squares', 'logistic'. Default: None.
@@ -35792,7 +35792,7 @@ func OptimizeBisectDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeNewton = &function{path: "optimize.newton"}
 
-// OptimizeNewton is optimize.newton: Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+// OptimizeNewton is optimize.newton: Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). A single start runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
 // Its arrays: x0 (F32).
 // Its options: OptimizeNewtonFunc, OptimizeNewtonFprime, OptimizeNewtonArgs, OptimizeNewtonTol, OptimizeNewtonMaxiter, OptimizeNewtonFprime2, OptimizeNewtonX1, OptimizeNewtonRtol, OptimizeNewtonFullOutput, OptimizeNewtonDisp, OptimizeNewtonNumericMode, OptimizeNewtonDevice.
 // It returns the function's outputs by name: root (data), iterations (data), function_calls (data), converged (data), zero_der (data), flag (data), method (data).
@@ -42983,7 +42983,7 @@ func SignalOaconvolveDeviceNone() Option { return With("device", None()) }
 var fnSignalDeconvolve = &function{path: "signal.deconvolve"}
 
 // SignalDeconvolve is signal.deconvolve: Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).
-// Its arrays: signal (F64); divisor (F64).
+// Its arrays: signal (F32/F64); divisor (F64).
 // Its options: SignalDeconvolveDevice.
 // It returns the function's outputs by name: quotient (data), remainder (data).
 //
@@ -43125,7 +43125,7 @@ func SignalCheckNOLADeviceNone() Option { return With("device", None()) }
 var fnSignalFindPeaks = &function{path: "signal.find_peaks"}
 
 // SignalFindPeaks is signal.find_peaks: The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it (of two of one height the later: SciPy leaves that open), from the highest peak down. The properties come as fields of their SciPy names, those of the conditions given. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].
-// Its arrays: x (F64).
+// Its arrays: x (F32/F64).
 // Its options: SignalFindPeaksHeight, SignalFindPeaksThreshold, SignalFindPeaksDistance, SignalFindPeaksProminence, SignalFindPeaksWidth, SignalFindPeaksWlen, SignalFindPeaksRelHeight, SignalFindPeaksPlateauSize, SignalFindPeaksDevice.
 // It returns the function's outputs by name: peaks (data), plateau_sizes (data), left_edges (data), right_edges (data), peak_heights (data), left_thresholds (data), right_thresholds (data), prominences (data), left_bases (data), right_bases (data), widths (data), width_heights (data), left_ips (data), right_ips (data).
 //
@@ -43190,7 +43190,7 @@ func SignalFindPeaksDeviceNone() Option { return With("device", None()) }
 var fnSignalPeakProminences = &function{path: "signal.peak_prominences"}
 
 // SignalPeakProminences is signal.peak_prominences: How far each peak stands above the higher of the two valleys beside it (scipy.signal.peak_prominences), with those valleys' lowest samples. The same bits on every device. Example: peak_prominences([0, 2, 1, 3, 0], [1, 3]) has the prominences [1, 3].
-// Its arrays: x (F64).
+// Its arrays: x (F32/F64).
 // Its options: SignalPeakProminencesPeaks, SignalPeakProminencesWlen, SignalPeakProminencesDevice.
 // It returns the function's outputs by name: prominences (data), left_bases (data), right_bases (data).
 //
@@ -43223,7 +43223,7 @@ func SignalPeakProminencesDeviceNone() Option { return With("device", None()) }
 var fnSignalPeakWidths = &function{path: "signal.peak_widths"}
 
 // SignalPeakWidths is signal.peak_widths: The width of each peak at a share of its prominence below its top (scipy.signal.peak_widths), the ends found on straight lines between samples. prominence_data is the three arrays peak_prominences gives; without it they are computed. The same bits on every device. Example: peak_widths([0, 1, 2, 1, 0], [2]) has the width 2 at the height 1.
-// Its arrays: x (F64).
+// Its arrays: x (F32/F64).
 // Its options: SignalPeakWidthsPeaks, SignalPeakWidthsRelHeight, SignalPeakWidthsProminences, SignalPeakWidthsLeftBases, SignalPeakWidthsRightBases, SignalPeakWidthsWlen, SignalPeakWidthsDevice.
 // It returns the function's outputs by name: widths (data), width_heights (data), left_ips (data), right_ips (data).
 //
@@ -43269,7 +43269,7 @@ func SignalPeakWidthsDeviceNone() Option { return With("device", None()) }
 var fnSignalArgrelextrema = &function{path: "signal.argrelextrema"}
 
 // SignalArgrelextrema is signal.argrelextrema: Where the data compares with every neighbour within `order` samples along an axis (scipy.signal.argrelextrema). comparator is the comparison's name: 'greater', 'less', 'greater_equal' or 'less_equal' (SciPy takes NumPy's function of that name). The answer is one row of indices an axis, as SciPy's tuple. The same bits on every device. Example: argrelextrema([1, 3, 2], 'greater') is [[1]].
-// Its arrays: data (F64).
+// Its arrays: data (F32/F64).
 // Its options: SignalArgrelextremaComparator, SignalArgrelextremaAxis, SignalArgrelextremaOrder, SignalArgrelextremaMode, SignalArgrelextremaDevice.
 // It returns the function's outputs by name: indices (data).
 //
@@ -43303,7 +43303,7 @@ func SignalArgrelextremaDeviceNone() Option { return With("device", None()) }
 var fnSignalArgrelmin = &function{path: "signal.argrelmin"}
 
 // SignalArgrelmin is signal.argrelmin: The relative minima along an axis (scipy.signal.argrelmin): argrelextrema with 'less'. Example: argrelmin([3, 1, 2]) is [[1]].
-// Its arrays: data (F64).
+// Its arrays: data (F32/F64).
 // Its options: SignalArgrelminAxis, SignalArgrelminOrder, SignalArgrelminMode, SignalArgrelminDevice.
 // It returns the function's outputs by name: indices (data).
 //
@@ -43334,7 +43334,7 @@ func SignalArgrelminDeviceNone() Option { return With("device", None()) }
 var fnSignalArgrelmax = &function{path: "signal.argrelmax"}
 
 // SignalArgrelmax is signal.argrelmax: The relative maxima along an axis (scipy.signal.argrelmax): argrelextrema with 'greater'. Example: argrelmax([1, 3, 2]) is [[1]].
-// Its arrays: data (F64).
+// Its arrays: data (F32/F64).
 // Its options: SignalArgrelmaxAxis, SignalArgrelmaxOrder, SignalArgrelmaxMode, SignalArgrelmaxDevice.
 // It returns the function's outputs by name: indices (data).
 //
@@ -43679,7 +43679,7 @@ func SignalMaxLenSeqDeviceNone() Option { return With("device", None()) }
 var fnSignalLsim = &function{path: "signal.lsim"}
 
 // SignalLsim is signal.lsim: Simulate the output of a continuous linear system (scipy.signal.lsim). system is (num, den), (zeros, poles, gain) or (A, B, C, D) (other languages give its items as arguments). U is the input, one row a time (one number a time for one input), None for none; between the times it is a straight line (interp=True) or held. float64, the same bits on every device. Example: lsim(([1], [1, 1]), [1, 1], [0, 1])'s output is [0, 0.632].
-// Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given); u (F64, nil: not given).
+// Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given); u (F32/F64, nil: not given).
 // Its options: SignalLsimT, SignalLsimX0, SignalLsimInterp, SignalLsimDevice.
 // It returns the function's outputs by name: T (data), yout (data), xout (data).
 //
@@ -43795,7 +43795,7 @@ func SignalStepDeviceNone() Option { return With("device", None()) }
 var fnSignalDlsim = &function{path: "signal.dlsim"}
 
 // SignalDlsim is signal.dlsim: Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments); u has one row a step. The states come too for a system of four matrices. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]].
-// Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given); s4 (F64/C128, nil: not given); u (F64).
+// Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given); s4 (F64/C128, nil: not given); u (F32/F64).
 // Its options: SignalDlsimT, SignalDlsimX0, SignalDlsimDevice.
 // It returns the function's outputs by name: tout (data), yout (data), xout (data).
 //
@@ -45569,9 +45569,9 @@ var fnSignalLombscargle = &function{path: "signal.lombscargle"}
 // It returns the function's outputs by name: pgram (array), amplitude (array).
 //
 // Arrays:
-//   - x: The observation times.
-//   - y: The observations.
-//   - freqs: The frequencies (angular unless frequency_unit='cycles').
+//   - x: The observation times (finite).
+//   - y: The observations (finite).
+//   - freqs: The frequencies (finite; angular unless frequency_unit='cycles').
 //   - weights: Non-negative weights of the observations (None: equal).
 //
 // Outputs:
@@ -45880,7 +45880,7 @@ func SignalSystemTfDeviceNone() Option { return With("device", None()) }
 var fnSignalSystemOutput = &function{path: "signal.system_output"}
 
 // SignalSystemOutput is signal.system_output: The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C, D) by name. Example: system_output([1, 1, 1], num=[1], den=[1, -0.5], dt=1)'s output is [[0], [1], [1.5]].
-// Its arrays: u (F64, nil: not given); num (F64, nil: not given); den (F64, nil: not given); zeros (F64/C128, nil: not given); poles (F64/C128, nil: not given); gain (F64, nil: not given); a (F64, nil: not given); b (F64, nil: not given); c (F64, nil: not given); d (F64, nil: not given); dt (F64, nil: not given).
+// Its arrays: u (F32/F64, nil: not given); num (F64, nil: not given); den (F64, nil: not given); zeros (F64/C128, nil: not given); poles (F64/C128, nil: not given); gain (F64, nil: not given); a (F64, nil: not given); b (F64, nil: not given); c (F64, nil: not given); d (F64, nil: not given); dt (F64, nil: not given).
 // Its options: SignalSystemOutputT, SignalSystemOutputX0, SignalSystemOutputDevice.
 // It returns the function's outputs by name: t (data), yout (data), xout (data).
 //

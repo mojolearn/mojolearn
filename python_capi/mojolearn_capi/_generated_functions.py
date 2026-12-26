@@ -9020,9 +9020,9 @@ def fcluster(Z, t, criterion=_FD_F_cluster_hierarchy_fcluster[0], depth=_FD_F_cl
 
     Parameters
     ----------
-    Z : array (F32)
+    Z : array (F64)
         The linkage matrix, (n - 1) x 4 (linkage's answer).
-    R : array (F32), optional
+    R : array (F64), optional
         The inconsistency matrix for criterion 'inconsistent' (inconsistent's answer); None: computed with depth.
     monocrit : array (F32), optional
         One value per merge for criteria 'monocrit' and 'maxclust_monocrit' (it must not decrease toward the root).
@@ -9058,7 +9058,7 @@ def cophenet(Z, Y=None, *, device=_FD_F_cluster_hierarchy_cophenet[0]):
 
     Parameters
     ----------
-    Z : array (F32)
+    Z : array (F64)
         The linkage matrix, (n - 1) x 4.
     Y : array (F32), optional
         The condensed distances Z was built from, n (n - 1) / 2 values; None: c is not computed.
@@ -9086,7 +9086,7 @@ def leaves_list(Z, *, device=_FD_F_cluster_hierarchy_leaves_list[0]):
 
     Parameters
     ----------
-    Z : array (F32)
+    Z : array (F64)
         The linkage matrix, (n - 1) x 4.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
@@ -9113,7 +9113,7 @@ def inconsistent(Z, d=_FD_F_cluster_hierarchy_inconsistent[0], *, device=_FD_F_c
 
     Parameters
     ----------
-    Z : array (F32)
+    Z : array (F64)
         The linkage matrix, (n - 1) x 4.
     d : int, default=2
         The levels below each merge included (a nonnegative integer).
@@ -9379,7 +9379,7 @@ def fclusterdata(X, t, criterion=_FD_F_cluster_hierarchy_fclusterdata[0], metric
     ----------
     X : array (F32)
         The observations, (n, m).
-    R : array (F32), optional
+    R : array (F64), optional
         The inconsistency matrix for criterion 'inconsistent', (n - 1) x 4; None: computed with depth.
     t : float
         The threshold, or the most clusters for criterion 'maxclust'.
@@ -9468,7 +9468,7 @@ def maxinconsts(Z, R, *, device=_FD_F_cluster_hierarchy_maxinconsts[0]):
     ----------
     Z : array (F64)
         The linkage matrix, (n - 1) x 4 (linkage's answer).
-    R : array (F32)
+    R : array (F64)
         The inconsistency matrix, (n - 1) x 4 (inconsistent's answer).
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
@@ -9493,7 +9493,7 @@ def maxRstat(Z, R, i, *, device=_FD_F_cluster_hierarchy_maxRstat[0]):
     ----------
     Z : array (F64)
         The linkage matrix, (n - 1) x 4 (linkage's answer).
-    R : array (F32)
+    R : array (F64)
         The inconsistency matrix, (n - 1) x 4 (inconsistent's answer).
     i : int
         The column of R: 0 mean, 1 standard deviation, 2 count, 3 coefficient.
@@ -9604,9 +9604,9 @@ def is_isomorphic(T1, T2, *, device=_FD_F_cluster_hierarchy_is_isomorphic[0]):
 
     Parameters
     ----------
-    T1 : array (F64)
+    T1 : array (F64/I32)
         A label per observation.
-    T2 : array (F64)
+    T2 : array (F64/I32)
         Another label per observation.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
@@ -19319,7 +19319,7 @@ def qr_update(Q, R, u, v, overwrite_qruv=_FD_F_linalg_qr_update[0], check_finite
         The upper triangular factor (M, N), or the economic one (N, N).
     u : array (F32/F64/C64/C128)
         The vector, or the matrix of the vectors, of the update (the function's description gives its shape).
-    v : array (F64/C64/C128)
+    v : array (F32/F64/C64/C128)
         The right vector (N,), or the matrix (N, k) of the k vectors.
     overwrite_qruv : bool, default=False
         A hint for speed in SciPy: the value does not change the result, and the arrays are never written.
@@ -22204,9 +22204,9 @@ def compute_dice(y_pred, y, include_background=_FD_F_medimg_compute_dice[0], ign
 
     Parameters
     ----------
-    y_pred : array (F32)
+    y_pred : array (F32/U8)
         One-hot prediction (batch, channels, 1 to 3 spatial axes).
-    y : array (F32)
+    y : array (F32/U8)
         One-hot ground truth of the same shape.
     include_background : bool, default=True
         Keep the first channel.
@@ -22236,9 +22236,9 @@ def compute_iou(y_pred, y, include_background=_FD_F_medimg_compute_iou[0], ignor
 
     Parameters
     ----------
-    y_pred : array (F32)
+    y_pred : array (F32/U8)
         One-hot prediction.
-    y : array (F32)
+    y : array (F32/U8)
         One-hot ground truth.
     include_background : bool, default=True
         Keep the first channel.
@@ -22266,9 +22266,9 @@ def get_confusion_matrix(y_pred, y, include_background=_FD_F_medimg_get_confusio
 
     Parameters
     ----------
-    y_pred : array (F32)
+    y_pred : array (F32/U8)
         One-hot prediction.
-    y : array (F32)
+    y : array (F32/U8)
         One-hot ground truth.
     include_background : bool, default=True
         Keep the first channel.
@@ -22295,7 +22295,7 @@ def compute_confusion_matrix_metric(metric_name, confusion_matrix, *, numeric_mo
 
     Parameters
     ----------
-    confusion_matrix : array (F32)
+    confusion_matrix : array (F32/U8)
         Counts whose last axis is [tp, fp, tn, fn].
     metric_name : str
         MONAI's metric name or alias ('sensitivity', 'precision', 'f1 score', ...).
@@ -22322,9 +22322,9 @@ def compute_volume_similarity(y_pred, y, include_background=_FD_F_medimg_compute
 
     Parameters
     ----------
-    y_pred : array (F32)
+    y_pred : array (F32/U8)
         One-hot prediction.
-    y : array (F32)
+    y : array (F32/U8)
         One-hot ground truth.
     include_background : bool, default=True
         Keep the first channel.
@@ -22351,9 +22351,9 @@ def compute_hausdorff_distance(y_pred, y, include_background=_FD_F_medimg_comput
 
     Parameters
     ----------
-    y_pred : array (F32)
+    y_pred : array (F32/U8)
         One-hot prediction.
-    y : array (F32)
+    y : array (F32/U8)
         One-hot ground truth.
     include_background : bool, default=False
         Keep the first channel.
@@ -22390,9 +22390,9 @@ def compute_average_surface_distance(y_pred, y, include_background=_FD_F_medimg_
 
     Parameters
     ----------
-    y_pred : array (F32)
+    y_pred : array (F32/U8)
         One-hot prediction.
-    y : array (F32)
+    y : array (F32/U8)
         One-hot ground truth.
     include_background : bool, default=False
         Keep the first channel.
@@ -22425,7 +22425,7 @@ def medimg__label(label_image, background=_FD_F_medimg_label[0], return_num=_FD_
 
     Parameters
     ----------
-    label_image : array (F32)
+    label_image : array (F32/U8/I32/I64)
         The image to label, 1 to 3 dimensions.
     background : int or float or None, default=None
         The background value (None: 0).
@@ -22460,7 +22460,7 @@ def region_sizes(label_image, *, numeric_mode=_FD_F_medimg_region_sizes[0], devi
 
     Parameters
     ----------
-    label_image : array (F32)
+    label_image : array (F32/U8/I32/I64)
         Integer labels, 1 to 3 dimensions.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
@@ -22484,7 +22484,7 @@ def get_largest_connected_component_mask(img, connectivity=_FD_F_medimg_get_larg
 
     Parameters
     ----------
-    img : array (F32)
+    img : array (F32/U8)
         The image, 1 to 3 dimensions (non-zero is foreground).
     connectivity : int or None, default=None
         The neighbourhood: 1 to ndim steps (None: ndim).
@@ -22513,9 +22513,9 @@ def register_rigid(fixed, moving, metric=_FD_F_medimg_register_rigid[0], learnin
 
     Parameters
     ----------
-    fixed : array (F32)
+    fixed : array (F32/U8)
         The fixed image, 1 to 3 dimensions.
-    moving : array (F32)
+    moving : array (F32/U8)
         The moving image, the fixed image's rank.
     metric : str, default='mean_squares'
         'mean_squares' or 'correlation'.
@@ -22559,9 +22559,9 @@ def register_affine(fixed, moving, metric=_FD_F_medimg_register_affine[0], learn
 
     Parameters
     ----------
-    fixed : array (F32)
+    fixed : array (F32/U8)
         The fixed image, 1 to 3 dimensions.
-    moving : array (F32)
+    moving : array (F32/U8)
         The moving image, the fixed image's rank.
     metric : str, default='mean_squares'
         'mean_squares' or 'correlation'.
@@ -22605,11 +22605,11 @@ def demons_registration(fixed, moving, number_of_iterations=_FD_F_medimg_demons_
 
     Parameters
     ----------
-    fixed : array (F32)
+    fixed : array (F32/U8)
         The fixed image, 1 to 3 dimensions.
-    moving : array (F32)
+    moving : array (F32/U8)
         The moving image, the fixed image's shape.
-    initial_displacement_field : array (F32), optional
+    initial_displacement_field : array (F32/U8), optional
         (ndim, *fixed.shape) starting field (None: zero).
     number_of_iterations : int, default=50
         Iterations (non-negative).
@@ -22637,9 +22637,9 @@ def warp(image, displacement_field, order=_FD_F_medimg_warp[0], mode=_FD_F_medim
 
     Parameters
     ----------
-    image : array (F32)
+    image : array (F32/U8)
         The image, 1 to 3 dimensions.
-    displacement_field : array (F32)
+    displacement_field : array (F32/U8)
         (ndim, *grid) displacements in voxels.
     order : int, default=1
         Spline order 0 to 5.
@@ -22671,9 +22671,9 @@ def compose_displacement_fields(first, second, *, numeric_mode=_FD_F_medimg_comp
 
     Parameters
     ----------
-    first : array (F32)
+    first : array (F32/U8)
         (ndim, *spatial) field.
-    second : array (F32)
+    second : array (F32/U8)
         A field of the same shape.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
@@ -26726,7 +26726,7 @@ def binary_fill_holes(input, structure=None, output=None, origin=_FD_F_ndimage_b
 
     Parameters
     ----------
-    input : array (F32)
+    input : array (F32/U8)
         The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
     structure : array (F32), optional
         The structuring element, one dimension for each filtered axis (None: the face cross).
@@ -26759,12 +26759,12 @@ def binary_erosion(input, structure=None, iterations=_FD_F_ndimage_binary_erosio
 
     Parameters
     ----------
-    input : array (F32)
+    input : array (F32/U8)
         The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
     structure : array (F32), optional
         The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the
         face cross).
-    mask : array (F32), optional
+    mask : array (F32/U8), optional
         Only elements where the mask is not 0 change, at every iteration; the input's shape.
     output : array (F32/F64/I32/I64/U8/U32/BOOL), optional
         An array of the input's shape that the answer is written into, in its dtype, and which the call then
@@ -26801,12 +26801,12 @@ def binary_dilation(input, structure=None, iterations=_FD_F_ndimage_binary_dilat
 
     Parameters
     ----------
-    input : array (F32)
+    input : array (F32/U8)
         The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
     structure : array (F32), optional
         The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the
         face cross).
-    mask : array (F32), optional
+    mask : array (F32/U8), optional
         Only elements where the mask is not 0 change, at every iteration; the input's shape.
     output : array (F32/F64/I32/I64/U8/U32/BOOL), optional
         An array of the input's shape that the answer is written into, in its dtype, and which the call then
@@ -26844,12 +26844,12 @@ def binary_opening(input, structure=None, iterations=_FD_F_ndimage_binary_openin
 
     Parameters
     ----------
-    input : array (F32)
+    input : array (F32/U8)
         The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
     structure : array (F32), optional
         The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the
         face cross).
-    mask : array (F32), optional
+    mask : array (F32/U8), optional
         Only elements where the mask is not 0 change, at every iteration; the input's shape.
     output : array (F32/F64/I32/I64/U8/U32/BOOL), optional
         An array of the input's shape that the answer is written into, in its dtype, and which the call then
@@ -26887,12 +26887,12 @@ def binary_closing(input, structure=None, iterations=_FD_F_ndimage_binary_closin
 
     Parameters
     ----------
-    input : array (F32)
+    input : array (F32/U8)
         The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
     structure : array (F32), optional
         The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the
         face cross).
-    mask : array (F32), optional
+    mask : array (F32/U8), optional
         Only elements where the mask is not 0 change, at every iteration; the input's shape.
     output : array (F32/F64/I32/I64/U8/U32/BOOL), optional
         An array of the input's shape that the answer is written into, in its dtype, and which the call then
@@ -26930,7 +26930,7 @@ def ndimage__label(input, structure=None, output=None, *, numeric_mode=_FD_F_ndi
 
     Parameters
     ----------
-    input : array (F32)
+    input : array (F32/U8)
         The array to label, 1 to 8 dimensions: its non-zero elements are the features.
     structure : array (F32), optional
         Length 3 on every axis and the same turned about its centre: its non-zero entries are the neighbours that
@@ -26967,7 +26967,7 @@ def binary_hit_or_miss(input, structure1=None, structure2=None, output=None, ori
 
     Parameters
     ----------
-    input : array (F32)
+    input : array (F32/U8)
         The binary image, 1 to 8 dimensions.
     output : array (F32/F64/I32/I64/U8/U32/BOOL), optional
         An array of the input's shape that the answer is written into, in its dtype, and which the call then
@@ -27003,14 +27003,14 @@ def binary_propagation(input, structure=None, mask=None, output=None, border_val
 
     Parameters
     ----------
-    input : array (F32)
+    input : array (F32/U8)
         The binary image, 1 to 8 dimensions.
     output : array (F32/F64/I32/I64/U8/U32/BOOL), optional
         An array of the input's shape that the answer is written into, in its dtype, and which the call then
         returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     structure : array (F32), optional
         The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1)).
-    mask : array (F32), optional
+    mask : array (F32/U8), optional
         The elements the image may grow into (not 0), of the input's shape.
     border_value : int or bool, default=0
         The value read past the edges (its truth).
@@ -27365,9 +27365,9 @@ def labeled_comprehension(input, labels, index, func, out_dtype, default, pass_p
 
     Parameters
     ----------
-    input : array (F64)
+    input : array (F64/F32/I32/I64/U8)
         The array whose elements are taken by label, 1 to 8 dimensions.
-    labels : array (F64), optional
+    labels : array (F64/F32/I32/I64/U8), optional
         Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
     index : int or float or list or tuple or array or None, default=None
         The label or labels to answer (None: the elements whose label is above 0, as one group).
@@ -27403,7 +27403,7 @@ def distance_transform_edt(input, sampling=_FD_F_ndimage_distance_transform_edt[
 
     Parameters
     ----------
-    input : array (F32)
+    input : array (F32/U8)
         The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
     distances : array (F64/I32/U32), optional
         An array of the input's shape and of the distances' own dtype, which they are written into; the answer is
@@ -27444,7 +27444,7 @@ def distance_transform_cdt(input, metric=_FD_F_ndimage_distance_transform_cdt[0]
 
     Parameters
     ----------
-    input : array (F32)
+    input : array (F32/U8)
         The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
     distances : array (F64/I32/U32), optional
         An array of the input's shape and of the distances' own dtype, which they are written into; the answer is
@@ -27487,7 +27487,7 @@ def distance_transform_bf(input, metric=_FD_F_ndimage_distance_transform_bf[0], 
 
     Parameters
     ----------
-    input : array (F32)
+    input : array (F32/U8)
         The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
     distances : array (F64/I32/U32), optional
         An array of the input's shape and of the distances' own dtype, which they are written into; the answer is
@@ -29074,9 +29074,9 @@ def sum_labels(input, labels=None, index=_FD_F_ndimage_sum_labels[0], *, device=
 
     Parameters
     ----------
-    input : array (F64)
+    input : array (F64/F32/I32/I64/U8)
         The array to measure, 1 to 8 dimensions.
-    labels : array (F64), optional
+    labels : array (F64/F32/I32/I64/U8), optional
         Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
     index : int or float or list or tuple or array or None, default=None
         The label or labels to measure (None: the elements whose label is above 0, as one group).
@@ -29100,9 +29100,9 @@ def ndimage__mean(input, labels=None, index=_FD_F_ndimage_mean[0], *, device=_FD
 
     Parameters
     ----------
-    input : array (F64)
+    input : array (F64/F32/I32/I64/U8)
         The array to measure, 1 to 8 dimensions.
-    labels : array (F64), optional
+    labels : array (F64/F32/I32/I64/U8), optional
         Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
     index : int or float or list or tuple or array or None, default=None
         The label or labels to measure (None: the elements whose label is above 0, as one group).
@@ -29129,9 +29129,9 @@ def variance(input, labels=None, index=_FD_F_ndimage_variance[0], *, device=_FD_
 
     Parameters
     ----------
-    input : array (F64)
+    input : array (F64/F32/I32/I64/U8)
         The array to measure, 1 to 8 dimensions.
-    labels : array (F64), optional
+    labels : array (F64/F32/I32/I64/U8), optional
         Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
     index : int or float or list or tuple or array or None, default=None
         The label or labels to measure (None: the elements whose label is above 0, as one group).
@@ -29156,9 +29156,9 @@ def standard_deviation(input, labels=None, index=_FD_F_ndimage_standard_deviatio
 
     Parameters
     ----------
-    input : array (F64)
+    input : array (F64/F32/I32/I64/U8)
         The array to measure, 1 to 8 dimensions.
-    labels : array (F64), optional
+    labels : array (F64/F32/I32/I64/U8), optional
         Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
     index : int or float or list or tuple or array or None, default=None
         The label or labels to measure (None: the elements whose label is above 0, as one group).
@@ -29182,9 +29182,9 @@ def minimum(input, labels=None, index=_FD_F_ndimage_minimum[0], *, device=_FD_F_
 
     Parameters
     ----------
-    input : array (F64)
+    input : array (F64/F32/I32/I64/U8)
         The array to measure, 1 to 8 dimensions.
-    labels : array (F64), optional
+    labels : array (F64/F32/I32/I64/U8), optional
         Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
     index : int or float or list or tuple or array or None, default=None
         The label or labels to measure (None: the elements whose label is above 0, as one group).
@@ -29208,9 +29208,9 @@ def maximum(input, labels=None, index=_FD_F_ndimage_maximum[0], *, device=_FD_F_
 
     Parameters
     ----------
-    input : array (F64)
+    input : array (F64/F32/I32/I64/U8)
         The array to measure, 1 to 8 dimensions.
-    labels : array (F64), optional
+    labels : array (F64/F32/I32/I64/U8), optional
         Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
     index : int or float or list or tuple or array or None, default=None
         The label or labels to measure (None: the elements whose label is above 0, as one group).
@@ -29235,9 +29235,9 @@ def extrema(input, labels=None, index=_FD_F_ndimage_extrema[0], *, device=_FD_F_
 
     Parameters
     ----------
-    input : array (F64)
+    input : array (F64/F32/I32/I64/U8)
         The array to measure, 1 to 8 dimensions.
-    labels : array (F64), optional
+    labels : array (F64/F32/I32/I64/U8), optional
         Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
     index : int or float or list or tuple or array or None, default=None
         The label or labels to measure (None: the elements whose label is above 0, as one group).
@@ -29269,9 +29269,9 @@ def minimum_position(input, labels=None, index=_FD_F_ndimage_minimum_position[0]
 
     Parameters
     ----------
-    input : array (F64)
+    input : array (F64/F32/I32/I64/U8)
         The array to measure, 1 to 8 dimensions.
-    labels : array (F64), optional
+    labels : array (F64/F32/I32/I64/U8), optional
         Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
     index : int or float or list or tuple or array or None, default=None
         The label or labels to measure (None: the elements whose label is above 0, as one group).
@@ -29295,9 +29295,9 @@ def maximum_position(input, labels=None, index=_FD_F_ndimage_maximum_position[0]
 
     Parameters
     ----------
-    input : array (F64)
+    input : array (F64/F32/I32/I64/U8)
         The array to measure, 1 to 8 dimensions.
-    labels : array (F64), optional
+    labels : array (F64/F32/I32/I64/U8), optional
         Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
     index : int or float or list or tuple or array or None, default=None
         The label or labels to measure (None: the elements whose label is above 0, as one group).
@@ -29321,9 +29321,9 @@ def ndimage__median(input, labels=None, index=_FD_F_ndimage_median[0], *, device
 
     Parameters
     ----------
-    input : array (F64)
+    input : array (F64/F32/I32/I64/U8)
         The array to measure, 1 to 8 dimensions.
-    labels : array (F64), optional
+    labels : array (F64/F32/I32/I64/U8), optional
         Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
     index : int or float or list or tuple or array or None, default=None
         The label or labels to measure (None: the elements whose label is above 0, as one group).
@@ -29351,9 +29351,9 @@ def center_of_mass(input, labels=None, index=_FD_F_ndimage_center_of_mass[0], *,
 
     Parameters
     ----------
-    input : array (F64)
+    input : array (F64/F32/I32/I64/U8)
         The array to measure, 1 to 8 dimensions.
-    labels : array (F64), optional
+    labels : array (F64/F32/I32/I64/U8), optional
         Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
     index : int or float or list or tuple or array or None, default=None
         The label or labels to measure (None: the elements whose label is above 0, as one group).
@@ -29378,9 +29378,9 @@ def histogram(input, min, max, bins, labels=None, index=_FD_F_ndimage_histogram[
 
     Parameters
     ----------
-    input : array (F64)
+    input : array (F64/F32/I32/I64/U8)
         The array to measure, 1 to 8 dimensions.
-    labels : array (F64), optional
+    labels : array (F64/F32/I32/I64/U8), optional
         Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
     min : int or float
         The first bin's lower edge.
@@ -29411,7 +29411,7 @@ def find_objects(input, max_label=_FD_F_ndimage_find_objects[0], *, device=_FD_F
 
     Parameters
     ----------
-    input : array (F64)
+    input : array (F64/F32/I32/I64/U8)
         The labelled array, 1 to 8 dimensions.
     max_label : int, default=0
         The largest label to look for; below 1, the array's largest.
@@ -29437,7 +29437,7 @@ def value_indices(arr, *, ignore_value=_FD_F_ndimage_value_indices[0], device=_F
 
     Parameters
     ----------
-    arr : array (F64)
+    arr : array (F64/F32/I32/I64/U8)
         An array of whole numbers, 1 to 8 dimensions.
     ignore_value : int or None, default=None
         A value to leave out.
@@ -29465,7 +29465,7 @@ def watershed_ift(input, markers, structure=None, output=None, *, device=_FD_F_n
 
     Parameters
     ----------
-    input : array (F64)
+    input : array (F64/F32/I32/I64/U8)
         The labelled array, 1 to 8 dimensions.
     markers : array (F64)
         Whole numbers of the input's shape: a value that is not 0 marks an element; the elements marked below 0 grow
@@ -34913,9 +34913,9 @@ def newton(func, x0, fprime=_FD_F_optimize_newton[0], args=_FD_F_optimize_newton
     tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy
     iterates the array until every one has); fprime=True is this library's (SciPy takes a callable);
     full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them
-    as one object (root_scalar's). It runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when
-    no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns
-    when only some of an array do.
+    as one object (root_scalar's). A single start runs on the CPU for every device. Raises RuntimeError, in SciPy's
+    words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start),
+    and warns when only some of an array do.
 
     Parameters
     ----------
@@ -42304,7 +42304,7 @@ def deconvolve(signal, divisor, *, device=_FD_F_signal_deconvolve[0]):
 
     Parameters
     ----------
-    signal : array (F64)
+    signal : array (F32/F64)
         The signal, real, 1-D.
     divisor : array (F64)
         The divisor, real, 1-D, its first term not zero.
@@ -42455,7 +42455,7 @@ def find_peaks(x, height=_FD_F_signal_find_peaks[0], threshold=_FD_F_signal_find
 
     Parameters
     ----------
-    x : array (F64)
+    x : array (F32/F64)
         The signal, 1-D.
     height : float or list or tuple or array or None, default=None
         The height of a peak.
@@ -42521,7 +42521,7 @@ def peak_prominences(x, peaks, wlen=_FD_F_signal_peak_prominences[0], *, device=
 
     Parameters
     ----------
-    x : array (F64)
+    x : array (F32/F64)
         The signal, 1-D.
     peaks : list or tuple or array
         The places of the peaks in x.
@@ -42554,7 +42554,7 @@ def peak_widths(x, peaks, rel_height=_FD_F_signal_peak_widths[0], prominence_dat
 
     Parameters
     ----------
-    x : array (F64)
+    x : array (F32/F64)
         The signal, 1-D.
     peaks : list or tuple or array
         The places of the peaks in x.
@@ -42597,7 +42597,7 @@ def argrelextrema(data, comparator, axis=_FD_F_signal_argrelextrema[0], order=_F
 
     Parameters
     ----------
-    data : array (F64)
+    data : array (F32/F64)
         The data, any rank.
     comparator : str
         The comparison a sample must meet with each neighbour.
@@ -42628,7 +42628,7 @@ def argrelmin(data, axis=_FD_F_signal_argrelmin[0], order=_FD_F_signal_argrelmin
 
     Parameters
     ----------
-    data : array (F64)
+    data : array (F32/F64)
         The data, any rank.
     axis : int, default=0
         The axis to go along (negative counts from the last).
@@ -42657,7 +42657,7 @@ def argrelmax(data, axis=_FD_F_signal_argrelmax[0], order=_FD_F_signal_argrelmax
 
     Parameters
     ----------
-    data : array (F64)
+    data : array (F32/F64)
         The data, any rank.
     axis : int, default=0
         The axis to go along (negative counts from the last).
@@ -42993,7 +42993,7 @@ def lsim(system, U, T, X0=_FD_F_signal_lsim[0], interp=_FD_F_signal_lsim[1], *, 
         Its third item: the gain or C (a discrete (num, den, dt): dt).
     s3 : array (F64/C128), optional
         Its fourth item: D (a discrete (zeros, poles, gain, dt): dt).
-    U : array (F64), optional
+    U : array (F32/F64), optional
         The input at the times T; None or 0 is no input.
     T : list or tuple or array
         The times, equally spaced, from 0 or later.
@@ -43114,7 +43114,7 @@ def dlsim(system, u, t=_FD_F_signal_dlsim[0], x0=_FD_F_signal_dlsim[1], *, devic
         Its fourth item: D (a discrete (zeros, poles, gain, dt): dt).
     s4 : array (F64/C128), optional
         The fifth item of a discrete (A, B, C, D, dt): dt.
-    u : array (F64)
+    u : array (F32/F64)
         The input, one row a step (one number a step for one input).
     t : list or tuple or array or None, default=None
         The times of the input; None is the system's own steps from 0. The input is read on straight lines between
@@ -44881,11 +44881,11 @@ def lombscargle(x, y, freqs, precenter=_FD_F_signal_lombscargle[0], normalize=_F
     Parameters
     ----------
     x : array (F64)
-        The observation times.
+        The observation times (finite).
     y : array (F64)
-        The observations.
+        The observations (finite).
     freqs : array (F64)
-        The frequencies (angular unless frequency_unit='cycles').
+        The frequencies (finite; angular unless frequency_unit='cycles').
     weights : array (F64), optional
         Non-negative weights of the observations (None: equal).
     precenter : bool, default=False
@@ -45206,7 +45206,7 @@ def system_output(U=None, T=_FD_F_signal_system_output[0], X0=_FD_F_signal_syste
 
     Parameters
     ----------
-    U : array (F64), optional
+    U : array (F32/F64), optional
         The input, one row a time (one number a time for one input).
     num : array (F64), optional
         The numerator, the highest power first, or one a row for several outputs.

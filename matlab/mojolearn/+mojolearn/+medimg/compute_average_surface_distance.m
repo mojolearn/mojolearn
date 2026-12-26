@@ -2,8 +2,8 @@ function varargout = compute_average_surface_distance(varargin)
 %COMPUTE_AVERAGE_SURFACE_DISTANCE  Average surface distance from the prediction to the ground truth (monai.metrics.compute_average_surface_distance).
 %   [out] = mojolearn.medimg.compute_average_surface_distance(y_pred, y, include_background, symmetric, distance_metric, spacing, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     y_pred: an array (F32). One-hot prediction.
-%     y: an array (F32). One-hot ground truth.
+%     y_pred: an array (F32/U8). One-hot prediction.
+%     y: an array (F32/U8). One-hot ground truth.
 %     include_background: Keep the first channel (bool, default false).
 %     symmetric: Average both directions (bool, default false).
 %     distance_metric: Only 'euclidean' is computed (str, default "euclidean").

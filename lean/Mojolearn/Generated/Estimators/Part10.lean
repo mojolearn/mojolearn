@@ -3022,8 +3022,8 @@ def stateDict (m : RAdam) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2503 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers). Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
-def loadStateDict (m : RAdam) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2504 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+def loadStateDict (m : RAdam) (stateDict : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2504 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own). A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups[g][name] = value`). Outputs: `groups`: A list of one dict per parameter group: its options and 'params'. -/
 def paramGroups (m : RAdam) (kwargs : Kwargs := #[]) : IO Value := do
@@ -3049,8 +3049,8 @@ def setT (m : RAdam) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value
   Runtime.callRich m.model 2509 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size. Keywords: `which` (default 0): Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Outputs: `none`: Nothing (None). -/
-def setState (m : RAdam) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2510 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
+def setState (m : RAdam) (which : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2510 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `replica_grads`: This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `max_norm` (default null): Unused by this optimizer (its step takes no clip); None; `world_size` (default null): The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def stepAllReduce (m : RAdam) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -3143,8 +3143,8 @@ def stateDict (m : Adadelta) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2516 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers). Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
-def loadStateDict (m : Adadelta) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2517 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+def loadStateDict (m : Adadelta) (stateDict : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2517 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own). A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups[g][name] = value`). Outputs: `groups`: A list of one dict per parameter group: its options and 'params'. -/
 def paramGroups (m : Adadelta) (kwargs : Kwargs := #[]) : IO Value := do
@@ -3170,8 +3170,8 @@ def setT (m : Adadelta) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Va
   Runtime.callRich m.model 2522 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size. Keywords: `which` (default 0): Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Outputs: `none`: Nothing (None). -/
-def setState (m : Adadelta) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2523 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
+def setState (m : Adadelta) (which : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2523 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `replica_grads`: This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `max_norm` (default null): Unused by this optimizer (its step takes no clip); None; `world_size` (default null): The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def stepAllReduce (m : Adadelta) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do

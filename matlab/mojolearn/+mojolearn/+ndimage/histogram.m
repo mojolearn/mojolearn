@@ -2,8 +2,8 @@ function varargout = histogram(varargin)
 %HISTOGRAM  Histogram of the elements of each label in equal bins from min to max (scipy.ndimage.histogram): a bin holds its lower edge, the last bin both.
 %   [out] = mojolearn.ndimage.histogram(input, min, max, bins, labels, index, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (F64). The array to measure, 1 to 8 dimensions.
-%     labels: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+%     input: an array (F64/F32/I32/I64/U8). The array to measure, 1 to 8 dimensions.
+%     labels: an array (F64/F32/I32/I64/U8), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 %     min: The first bin's lower edge (int|float, required).
 %     max: The last bin's upper edge (int|float, required).
 %     bins: The number of bins (int, required).

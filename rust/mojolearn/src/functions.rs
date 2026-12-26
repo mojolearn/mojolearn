@@ -13463,7 +13463,7 @@ pub mod cluster {
                 self
             }
 
-            /// the array `R` (F32).
+            /// the array `R` (F64).
             pub fn r(mut self, r: impl Into<ArrayRef<'a>>) -> Self {
                 let call = &mut self.call;
                 call.array(c"R", r.into());
@@ -14157,7 +14157,7 @@ pub mod cluster {
                 self
             }
 
-            /// the array `R` (F32).
+            /// the array `R` (F64).
             pub fn r(mut self, r: impl Into<ArrayRef<'a>>) -> Self {
                 let call = &mut self.call;
                 call.array(c"R", r.into());
@@ -56644,7 +56644,7 @@ pub mod medimg {
             self
         }
 
-        /// the array `initial_displacement_field` (F32).
+        /// the array `initial_displacement_field` (F32/U8).
         pub fn initial_displacement_field(mut self, initial_displacement_field: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"initial_displacement_field", initial_displacement_field.into());
@@ -64027,7 +64027,7 @@ pub mod model_selection {
 
     /// Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
     ///
-    /// Its outputs: `schema` (data), `n_rows` (scalar), `n_features` (scalar), `X_sha256` (data), `y_sha256` (data), `groups_sha256` (data), `fold_assignment_sha256` (data), `n_folds` (scalar), `fold_sizes` (data), `sha256` (data). Optional arguments through [`SplitDescriptor`].
+    /// Its outputs: `schema` (data), `n_rows` (data), `n_features` (data), `X_sha256` (data), `y_sha256` (data), `groups_sha256` (data), `fold_assignment_sha256` (data), `n_folds` (data), `fold_sizes` (data), `sha256` (data). Optional arguments through [`SplitDescriptor`].
     ///
     /// - `X`: The training data, in the order given to cross_val_score; hashed as given (dtype, shape, bytes).
     /// - `y`: The targets, in the same order.
@@ -65708,7 +65708,7 @@ pub mod ndimage {
             self
         }
 
-        /// the array `mask` (F32).
+        /// the array `mask` (F32/U8).
         pub fn mask(mut self, mask: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"mask", mask.into());
@@ -65821,7 +65821,7 @@ pub mod ndimage {
             self
         }
 
-        /// the array `mask` (F32).
+        /// the array `mask` (F32/U8).
         pub fn mask(mut self, mask: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"mask", mask.into());
@@ -65948,7 +65948,7 @@ pub mod ndimage {
             self
         }
 
-        /// the array `mask` (F32).
+        /// the array `mask` (F32/U8).
         pub fn mask(mut self, mask: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"mask", mask.into());
@@ -66061,7 +66061,7 @@ pub mod ndimage {
             self
         }
 
-        /// the array `mask` (F32).
+        /// the array `mask` (F32/U8).
         pub fn mask(mut self, mask: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"mask", mask.into());
@@ -66316,7 +66316,7 @@ pub mod ndimage {
             self
         }
 
-        /// the array `mask` (F32).
+        /// the array `mask` (F32/U8).
         pub fn mask(mut self, mask: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"mask", mask.into());
@@ -67043,7 +67043,7 @@ pub mod ndimage {
     }
 
     impl<'a> LabeledComprehension<'a> {
-        /// the array `labels` (F64).
+        /// the array `labels` (F64/F32/I32/I64/U8).
         pub fn labels(mut self, labels: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"labels", labels.into());
@@ -70562,7 +70562,7 @@ pub mod ndimage {
     }
 
     impl<'a> SumLabels<'a> {
-        /// the array `labels` (F64).
+        /// the array `labels` (F64/F32/I32/I64/U8).
         pub fn labels(mut self, labels: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"labels", labels.into());
@@ -70624,7 +70624,7 @@ pub mod ndimage {
     }
 
     impl<'a> Mean<'a> {
-        /// the array `labels` (F64).
+        /// the array `labels` (F64/F32/I32/I64/U8).
         pub fn labels(mut self, labels: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"labels", labels.into());
@@ -70686,7 +70686,7 @@ pub mod ndimage {
     }
 
     impl<'a> Variance<'a> {
-        /// the array `labels` (F64).
+        /// the array `labels` (F64/F32/I32/I64/U8).
         pub fn labels(mut self, labels: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"labels", labels.into());
@@ -70748,7 +70748,7 @@ pub mod ndimage {
     }
 
     impl<'a> StandardDeviation<'a> {
-        /// the array `labels` (F64).
+        /// the array `labels` (F64/F32/I32/I64/U8).
         pub fn labels(mut self, labels: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"labels", labels.into());
@@ -70810,7 +70810,7 @@ pub mod ndimage {
     }
 
     impl<'a> Minimum<'a> {
-        /// the array `labels` (F64).
+        /// the array `labels` (F64/F32/I32/I64/U8).
         pub fn labels(mut self, labels: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"labels", labels.into());
@@ -70872,7 +70872,7 @@ pub mod ndimage {
     }
 
     impl<'a> Maximum<'a> {
-        /// the array `labels` (F64).
+        /// the array `labels` (F64/F32/I32/I64/U8).
         pub fn labels(mut self, labels: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"labels", labels.into());
@@ -70937,7 +70937,7 @@ pub mod ndimage {
     }
 
     impl<'a> Extrema<'a> {
-        /// the array `labels` (F64).
+        /// the array `labels` (F64/F32/I32/I64/U8).
         pub fn labels(mut self, labels: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"labels", labels.into());
@@ -70999,7 +70999,7 @@ pub mod ndimage {
     }
 
     impl<'a> MinimumPosition<'a> {
-        /// the array `labels` (F64).
+        /// the array `labels` (F64/F32/I32/I64/U8).
         pub fn labels(mut self, labels: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"labels", labels.into());
@@ -71061,7 +71061,7 @@ pub mod ndimage {
     }
 
     impl<'a> MaximumPosition<'a> {
-        /// the array `labels` (F64).
+        /// the array `labels` (F64/F32/I32/I64/U8).
         pub fn labels(mut self, labels: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"labels", labels.into());
@@ -71123,7 +71123,7 @@ pub mod ndimage {
     }
 
     impl<'a> Median<'a> {
-        /// the array `labels` (F64).
+        /// the array `labels` (F64/F32/I32/I64/U8).
         pub fn labels(mut self, labels: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"labels", labels.into());
@@ -71185,7 +71185,7 @@ pub mod ndimage {
     }
 
     impl<'a> CenterOfMass<'a> {
-        /// the array `labels` (F64).
+        /// the array `labels` (F64/F32/I32/I64/U8).
         pub fn labels(mut self, labels: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"labels", labels.into());
@@ -71250,7 +71250,7 @@ pub mod ndimage {
     }
 
     impl<'a> Histogram<'a> {
-        /// the array `labels` (F64).
+        /// the array `labels` (F64/F32/I32/I64/U8).
         pub fn labels(mut self, labels: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"labels", labels.into());
@@ -81439,7 +81439,7 @@ pub mod optimize {
 
     static F_BISECT: FunctionCell = FunctionCell::new(c"optimize.bisect");
 
-    /// Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+    /// Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). A single start runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
     ///
     /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `zero_der` (data), `flag` (data), `method` (data). Optional arguments through [`Newton`].
     ///
@@ -95787,7 +95787,7 @@ pub mod signal {
             self
         }
 
-        /// the array `U` (F64).
+        /// the array `U` (F32/F64).
         pub fn u(mut self, u: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"U", u.into());
@@ -99404,9 +99404,9 @@ pub mod signal {
     ///
     /// Its outputs: `pgram` (array), `amplitude` (array). Optional arguments through [`Lombscargle`].
     ///
-    /// - `x`: The observation times.
-    /// - `y`: The observations.
-    /// - `freqs`: The frequencies (angular unless frequency_unit='cycles').
+    /// - `x`: The observation times (finite).
+    /// - `y`: The observations (finite).
+    /// - `freqs`: The frequencies (finite; angular unless frequency_unit='cycles').
     /// - `weights`: Non-negative weights of the observations (None: equal).
     /// - `pgram`: The periodogram at each frequency.
     /// - `amplitude`: normalize='amplitude': the complex amplitude and phase, complex128, one value per frequency (as SciPy).
@@ -100097,7 +100097,7 @@ pub mod signal {
     }
 
     impl<'a> SystemOutput<'a> {
-        /// the array `U` (F64).
+        /// the array `U` (F32/F64).
         pub fn u(mut self, u: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"U", u.into());

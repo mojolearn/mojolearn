@@ -2,7 +2,7 @@ function varargout = cophenet(varargin)
 %COPHENET  Cophenetic distances of a linkage matrix, as SciPy's scipy.cluster.hierarchy.cophenet: for every pair of observations the distance of the merge that first puts them in one cluster, in condensed form. With Y (the condensed distances Z was built from) it also returns the cophenetic correlation coefficient c, as the tuple (c, d). The distances are float32 values answered as float64; c is computed from float-float sums (SciPy computes in float64). Example: for SciPy's 12 corner points and Z = single(pdist(X)), the points of one corner are at cophenetic distance 1 and every other pair at 2.
 %   [c, d] = mojolearn.cluster.hierarchy.cophenet(Z, Y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     Z: an array (F32). The linkage matrix, (n - 1) x 4.
+%     Z: an array (F64). The linkage matrix, (n - 1) x 4.
 %     Y: an array (F32), optional. The condensed distances Z was built from, n (n - 1) / 2 values; None: c is not computed.
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: c, d

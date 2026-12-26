@@ -2,7 +2,7 @@ function varargout = find_objects(varargin)
 %FIND_OBJECTS  The box of each label of an array (scipy.ndimage.find_objects): a list with, for label i + 1, the first position and the one past the last on each axis. Example: find_objects([0, 1, 1, 0, 2]) is [[[1, 3]], [[4, 5]]].
 %   [objects] = mojolearn.ndimage.find_objects(input, max_label, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (F64). The labelled array, 1 to 8 dimensions.
+%     input: an array (F64/F32/I32/I64/U8). The labelled array, 1 to 8 dimensions.
 %     max_label: The largest label to look for; below 1, the array's largest (int, default 0).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: objects

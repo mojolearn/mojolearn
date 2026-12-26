@@ -3,7 +3,7 @@ function varargout = fclusterdata(varargin)
 %   [T] = mojolearn.cluster.hierarchy.fclusterdata(X, t, criterion, metric, depth, method, R, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The observations, (n, m).
-%     R: an array (F32), optional. The inconsistency matrix for criterion 'inconsistent', (n - 1) x 4; None: computed with depth.
+%     R: an array (F64), optional. The inconsistency matrix for criterion 'inconsistent', (n - 1) x 4; None: computed with depth.
 %     t: The threshold, or the most clusters for criterion 'maxclust' (float, required).
 %     criterion: 'inconsistent', 'distance' or 'maxclust', as fcluster's (str, default "inconsistent").
 %     metric: The distance between observations: a metric of pdist by name, with pdist's defaults (str, default "euclidean").

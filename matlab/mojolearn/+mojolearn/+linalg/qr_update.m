@@ -5,7 +5,7 @@ function varargout = qr_update(varargin)
 %     Q: an array (F32/F64/C64/C128). The orthogonal factor (M, M), or the economic one (M, N) of a tall matrix.
 %     R: an array (F32/F64/C64/C128). The upper triangular factor (M, N), or the economic one (N, N).
 %     u: an array (F32/F64/C64/C128). The vector, or the matrix of the vectors, of the update (the function's description gives its shape).
-%     v: an array (F64/C64/C128). The right vector (N,), or the matrix (N, k) of the k vectors.
+%     v: an array (F32/F64/C64/C128). The right vector (N,), or the matrix (N, k) of the k vectors.
 %     overwrite_qruv: A hint for speed in SciPy: the value does not change the result, and the arrays are never written (bool, default false).
 %     check_finite: Refuse an infinity or NaN in the arrays; False skips the check, as SciPy's does (bool, default true).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

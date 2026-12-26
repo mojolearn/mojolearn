@@ -2,8 +2,8 @@ function varargout = compose_displacement_fields(varargin)
 %COMPOSE_DISPLACEMENT_FIELDS  Compose two displacement fields: first, then second.
 %   [out] = mojolearn.medimg.compose_displacement_fields(first, second, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     first: an array (F32). (ndim, *spatial) field.
-%     second: an array (F32). A field of the same shape.
+%     first: an array (F32/U8). (ndim, *spatial) field.
+%     second: an array (F32/U8). A field of the same shape.
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: out

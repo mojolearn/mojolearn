@@ -2,8 +2,8 @@ function varargout = warp(varargin)
 %WARP  Resample an image along a displacement field (output voxel o reads the image at o + field[:, o]).
 %   [out] = mojolearn.medimg.warp(image, displacement_field, order, mode, cval, prefilter, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     image: an array (F32). The image, 1 to 3 dimensions.
-%     displacement_field: an array (F32). (ndim, *grid) displacements in voxels.
+%     image: an array (F32/U8). The image, 1 to 3 dimensions.
+%     displacement_field: an array (F32/U8). (ndim, *grid) displacements in voxels.
 %     order: Spline order 0 to 5 (int, default 1).
 %     mode: The boundary mode (str, default "constant").
 %     cval: The value outside the image for the constant modes (int|float, default 0.0).

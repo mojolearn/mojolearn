@@ -2,7 +2,7 @@ function varargout = system_output(varargin)
 %SYSTEM_OUTPUT  The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C, D) by name. Example: system_output([1, 1, 1], num=[1], den=[1, -0.5], dt=1)'s output is [[0], [1], [1.5]].
 %   [t, yout, xout] = mojolearn.signal.system_output(U, T, X0, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     U: an array (F64), optional. The input, one row a time (one number a time for one input).
+%     U: an array (F32/F64), optional. The input, one row a time (one number a time for one input).
 %     num: an array (F64), optional. The numerator, the highest power first, or one a row for several outputs.
 %     den: an array (F64), optional. The denominator.
 %     zeros: an array (F64/C128), optional. The zeros, real or complex.

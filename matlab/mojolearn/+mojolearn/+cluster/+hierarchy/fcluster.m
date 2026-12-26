@@ -2,8 +2,8 @@ function varargout = fcluster(varargin)
 %FCLUSTER  Flat clusters from a linkage matrix, as SciPy's scipy.cluster.hierarchy.fcluster. criterion 'inconsistent' (the default: a merge and every merge below it with inconsistency coefficient at most t form one cluster, R computed with depth when not given), 'distance' (no two observations of a cluster farther apart than t in cophenetic distance), 'maxclust' (the lowest such threshold that gives at most t clusters), 'monocrit' and 'maxclust_monocrit' (the same with the given monocrit, one value per merge, instead of the distance). Returns the cluster number (1, 2, ...) of each observation, numbered in SciPy's order. Z is read as float32 (SciPy reads float64). Example: for the 12 points of SciPy's example and Z = ward(pdist(X)), fcluster(Z, t=3, criterion='distance') gives [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4].
 %   [T] = mojolearn.cluster.hierarchy.fcluster(Z, t, criterion, depth, R, monocrit, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     Z: an array (F32). The linkage matrix, (n - 1) x 4 (linkage's answer).
-%     R: an array (F32), optional. The inconsistency matrix for criterion 'inconsistent' (inconsistent's answer); None: computed with depth.
+%     Z: an array (F64). The linkage matrix, (n - 1) x 4 (linkage's answer).
+%     R: an array (F64), optional. The inconsistency matrix for criterion 'inconsistent' (inconsistent's answer); None: computed with depth.
 %     monocrit: an array (F32), optional. One value per merge for criteria 'monocrit' and 'maxclust_monocrit' (it must not decrease toward the root).
 %     t: The threshold ('inconsistent', 'distance', 'monocrit') or the most clusters ('maxclust', 'maxclust_monocrit') (float, required).
 %     criterion: 'inconsistent', 'distance', 'maxclust', 'monocrit' or 'maxclust_monocrit' (str, default "inconsistent").

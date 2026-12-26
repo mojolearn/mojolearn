@@ -2,8 +2,8 @@ function varargout = compute_hausdorff_distance(varargin)
 %COMPUTE_HAUSDORFF_DISTANCE  Hausdorff distance between the surfaces of prediction and ground truth (monai.metrics.compute_hausdorff_distance).
 %   [out] = mojolearn.medimg.compute_hausdorff_distance(y_pred, y, include_background, distance_metric, percentile, directed, spacing, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     y_pred: an array (F32). One-hot prediction.
-%     y: an array (F32). One-hot ground truth.
+%     y_pred: an array (F32/U8). One-hot prediction.
+%     y: an array (F32/U8). One-hot ground truth.
 %     include_background: Keep the first channel (bool, default false).
 %     distance_metric: Only 'euclidean' is computed ('chessboard' and 'taxicab' are refused) (str, default "euclidean").
 %     percentile: A percentile of the distances in [0, 100] instead of the maximum (int|float|None, default null).

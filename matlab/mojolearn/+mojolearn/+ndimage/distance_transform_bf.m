@@ -2,7 +2,7 @@ function varargout = distance_transform_bf(varargin)
 %DISTANCE_TRANSFORM_BF  Distance transform in a named metric (scipy.ndimage.distance_transform_bf): the distance of each element that is not 0 to the nearest 0, float64 for 'euclidean', uint32 for 'taxicab' and 'chessboard'.
 %   [distance_transform, feature_transform] = mojolearn.ndimage.distance_transform_bf(input, metric, sampling, return_distances, return_indices, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (F32). The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
+%     input: an array (F32/U8). The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
 %     metric: 'euclidean', 'taxicab' (also 'cityblock', 'manhattan') or 'chessboard' (str, default "euclidean").
 %     sampling: The spacing of the elements, one value or one for each axis (None: 1). It is only used for the Euclidean metric, as in SciPy: distance_transform_bf's other two count steps (int|float|tuple|list|None, default null).
 %     return_distances: Return the distances (bool, default true).

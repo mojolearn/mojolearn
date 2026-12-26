@@ -2,8 +2,8 @@ function varargout = get_confusion_matrix(varargin)
 %GET_CONFUSION_MATRIX  Per batch item and class [tp, fp, tn, fn] counts of one-hot segmentations (monai.metrics.get_confusion_matrix).
 %   [out] = mojolearn.medimg.get_confusion_matrix(y_pred, y, include_background, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     y_pred: an array (F32). One-hot prediction.
-%     y: an array (F32). One-hot ground truth.
+%     y_pred: an array (F32/U8). One-hot prediction.
+%     y: an array (F32/U8). One-hot ground truth.
 %     include_background: Keep the first channel (bool, default true).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

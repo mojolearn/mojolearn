@@ -375,7 +375,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 461026840832325608
+comptime MOJO_API_SCHEMA_HASH = 938374387406756889
 
 
 trait MojolearnModel:
@@ -18542,11 +18542,13 @@ struct LanguageModelTrainer(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, 10, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def load_parameters(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_parameters(mut self, array_keys_: List[String], arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`load_parameters` (the Python method load_parameters): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -19049,11 +19051,13 @@ struct CausalLM(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 11, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -26665,34 +26669,46 @@ struct TransformerBlock(MojolearnModel, Movable):
         array_keys_.append(String("v_proj.weight"))
         arrays_.append(o_proj_weight)
         array_keys_.append(String("o_proj.weight"))
-        arrays_.append(gate_proj_weight)
-        array_keys_.append(String("gate_proj.weight"))
+        if gate_proj_weight.data != 0:
+            arrays_.append(gate_proj_weight)
+            array_keys_.append(String("gate_proj.weight"))
         arrays_.append(up_proj_weight)
         array_keys_.append(String("up_proj.weight"))
         arrays_.append(down_proj_weight)
         array_keys_.append(String("down_proj.weight"))
-        arrays_.append(q_proj_bias)
-        array_keys_.append(String("q_proj.bias"))
-        arrays_.append(k_proj_bias)
-        array_keys_.append(String("k_proj.bias"))
-        arrays_.append(v_proj_bias)
-        array_keys_.append(String("v_proj.bias"))
-        arrays_.append(o_proj_bias)
-        array_keys_.append(String("o_proj.bias"))
-        arrays_.append(input_layernorm_bias)
-        array_keys_.append(String("input_layernorm.bias"))
-        arrays_.append(post_attention_layernorm_bias)
-        array_keys_.append(String("post_attention_layernorm.bias"))
-        arrays_.append(up_proj_bias)
-        array_keys_.append(String("up_proj.bias"))
-        arrays_.append(down_proj_bias)
-        array_keys_.append(String("down_proj.bias"))
-        arrays_.append(gate_proj_bias)
-        array_keys_.append(String("gate_proj.bias"))
-        arrays_.append(q_norm_weight)
-        array_keys_.append(String("q_norm.weight"))
-        arrays_.append(k_norm_weight)
-        array_keys_.append(String("k_norm.weight"))
+        if q_proj_bias.data != 0:
+            arrays_.append(q_proj_bias)
+            array_keys_.append(String("q_proj.bias"))
+        if k_proj_bias.data != 0:
+            arrays_.append(k_proj_bias)
+            array_keys_.append(String("k_proj.bias"))
+        if v_proj_bias.data != 0:
+            arrays_.append(v_proj_bias)
+            array_keys_.append(String("v_proj.bias"))
+        if o_proj_bias.data != 0:
+            arrays_.append(o_proj_bias)
+            array_keys_.append(String("o_proj.bias"))
+        if input_layernorm_bias.data != 0:
+            arrays_.append(input_layernorm_bias)
+            array_keys_.append(String("input_layernorm.bias"))
+        if post_attention_layernorm_bias.data != 0:
+            arrays_.append(post_attention_layernorm_bias)
+            array_keys_.append(String("post_attention_layernorm.bias"))
+        if up_proj_bias.data != 0:
+            arrays_.append(up_proj_bias)
+            array_keys_.append(String("up_proj.bias"))
+        if down_proj_bias.data != 0:
+            arrays_.append(down_proj_bias)
+            array_keys_.append(String("down_proj.bias"))
+        if gate_proj_bias.data != 0:
+            arrays_.append(gate_proj_bias)
+            array_keys_.append(String("gate_proj.bias"))
+        if q_norm_weight.data != 0:
+            arrays_.append(q_norm_weight)
+            array_keys_.append(String("q_norm.weight"))
+        if k_norm_weight.data != 0:
+            arrays_.append(k_norm_weight)
+            array_keys_.append(String("k_norm.weight"))
         if strict:
             keys.append(String("strict"))
             values.append(named_bool(strict.value()))
@@ -27506,11 +27522,13 @@ struct Conv2d(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -27781,11 +27799,13 @@ struct Conv1d(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -28739,11 +28759,13 @@ struct BatchNorm2d(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -28954,11 +28976,13 @@ struct BatchNorm1d(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -29544,11 +29568,13 @@ struct BasicBlock(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 5, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -29924,11 +29950,13 @@ struct GCNConv(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -30073,11 +30101,13 @@ struct SAGEConv(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -30207,11 +30237,13 @@ struct MoEBlock(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -30223,12 +30255,15 @@ struct MoEBlock(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         var array_keys_ = List[String]()
-        arrays_.append(router)
-        array_keys_.append(String("router"))
-        arrays_.append(gate_up_proj)
-        array_keys_.append(String("gate_up_proj"))
-        arrays_.append(down_proj)
-        array_keys_.append(String("down_proj"))
+        if router.data != 0:
+            arrays_.append(router)
+            array_keys_.append(String("router"))
+        if gate_up_proj.data != 0:
+            arrays_.append(gate_up_proj)
+            array_keys_.append(String("gate_up_proj"))
+        if down_proj.data != 0:
+            arrays_.append(down_proj)
+            array_keys_.append(String("down_proj"))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -30935,7 +30970,7 @@ struct SGD(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -30943,6 +30978,8 @@ struct SGD(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -31407,7 +31444,7 @@ struct Adam(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -31415,6 +31452,8 @@ struct Adam(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -31874,7 +31913,7 @@ struct AdamW(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -31882,6 +31921,8 @@ struct AdamW(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -32318,7 +32359,7 @@ struct RMSprop(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32326,6 +32367,8 @@ struct RMSprop(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -32406,7 +32449,7 @@ struct RMSprop(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
-    def set_state(mut self, array_keys_: List[String], *, which: Optional[Int] = None) raises -> NamedOutputs:
+    def set_state(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32414,6 +32457,8 @@ struct RMSprop(MojolearnModel, Movable):
         if which:
             keys.append(String("which"))
             values.append(named_int(which.value()))
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -32607,7 +32652,7 @@ struct Adagrad(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32615,6 +32660,8 @@ struct Adagrad(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -32695,7 +32742,7 @@ struct Adagrad(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
-    def set_state(mut self, array_keys_: List[String], *, which: Optional[Int] = None) raises -> NamedOutputs:
+    def set_state(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32703,6 +32750,8 @@ struct Adagrad(MojolearnModel, Movable):
         if which:
             keys.append(String("which"))
             values.append(named_int(which.value()))
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -32889,7 +32938,7 @@ struct Lion(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32897,6 +32946,8 @@ struct Lion(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -32977,7 +33028,7 @@ struct Lion(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
-    def set_state(mut self, array_keys_: List[String], *, which: Optional[Int] = None) raises -> NamedOutputs:
+    def set_state(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32985,6 +33036,8 @@ struct Lion(MojolearnModel, Movable):
         if which:
             keys.append(String("which"))
             values.append(named_int(which.value()))
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -33191,7 +33244,7 @@ struct Adafactor(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
-    def set_state(mut self, array_keys_: List[String], *, which: Optional[Int] = None) raises -> NamedOutputs:
+    def set_state(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33199,6 +33252,8 @@ struct Adafactor(MojolearnModel, Movable):
         if which:
             keys.append(String("which"))
             values.append(named_int(which.value()))
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -33214,7 +33269,7 @@ struct Adafactor(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33222,6 +33277,8 @@ struct Adafactor(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -33469,7 +33526,7 @@ struct LAMB(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33477,6 +33534,8 @@ struct LAMB(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -33570,7 +33629,7 @@ struct LAMB(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, words_)
 
-    def set_state(mut self, array_keys_: List[String], *, which: Optional[Int] = None) raises -> NamedOutputs:
+    def set_state(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33578,6 +33637,8 @@ struct LAMB(MojolearnModel, Movable):
         if which:
             keys.append(String("which"))
             values.append(named_int(which.value()))
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -33768,7 +33829,7 @@ struct Adamax(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33776,6 +33837,8 @@ struct Adamax(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -33856,7 +33919,7 @@ struct Adamax(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
-    def set_state(mut self, array_keys_: List[String], *, which: Optional[Int] = None) raises -> NamedOutputs:
+    def set_state(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33864,6 +33927,8 @@ struct Adamax(MojolearnModel, Movable):
         if which:
             keys.append(String("which"))
             values.append(named_int(which.value()))
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -34052,7 +34117,7 @@ struct NAdam(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34060,6 +34125,8 @@ struct NAdam(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -34140,7 +34207,7 @@ struct NAdam(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
-    def set_state(mut self, array_keys_: List[String], *, which: Optional[Int] = None) raises -> NamedOutputs:
+    def set_state(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34148,6 +34215,8 @@ struct NAdam(MojolearnModel, Movable):
         if which:
             keys.append(String("which"))
             values.append(named_int(which.value()))
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -34430,7 +34499,7 @@ struct GradScaler(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34438,6 +34507,8 @@ struct GradScaler(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -34637,7 +34708,7 @@ struct StepLR(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34645,6 +34716,8 @@ struct StepLR(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -34770,7 +34843,7 @@ struct ExponentialLR(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34778,6 +34851,8 @@ struct ExponentialLR(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -34910,7 +34985,7 @@ struct OneCycleLR(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34918,6 +34993,8 @@ struct OneCycleLR(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -35074,7 +35151,7 @@ struct ConstantWithWarmupLR(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35082,6 +35159,8 @@ struct ConstantWithWarmupLR(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -35204,7 +35283,7 @@ struct WarmupLinearLR(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35212,6 +35291,8 @@ struct WarmupLinearLR(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -35342,7 +35423,7 @@ struct WarmupCosineLR(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35350,6 +35431,8 @@ struct WarmupCosineLR(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -40295,7 +40378,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 30, keys, values, arrays_, flags_, words_)
 
-    def load_weights(mut self, array_keys_: List[String], *, path: Optional[String] = None, names: Optional[List[List[String]]] = None, source: Optional[String] = None) raises -> NamedOutputs:
+    def load_weights(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, path: Optional[String] = None, names: Optional[List[List[String]]] = None, source: Optional[String] = None) raises -> NamedOutputs:
         """`load_weights` (the Python method load_weights): a typed core admission. Outputs: handles (tensors)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -40309,6 +40392,8 @@ struct Session(MojolearnModel, Movable):
         if source:
             keys.append(String("source"))
             values.append(named_text(source.value()))
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -63915,7 +64000,7 @@ struct RAdam(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -63923,6 +64008,8 @@ struct RAdam(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -64003,7 +64090,7 @@ struct RAdam(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
-    def set_state(mut self, array_keys_: List[String], *, which: Optional[Int] = None) raises -> NamedOutputs:
+    def set_state(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -64011,6 +64098,8 @@ struct RAdam(MojolearnModel, Movable):
         if which:
             keys.append(String("which"))
             values.append(named_int(which.value()))
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -64195,7 +64284,7 @@ struct Adadelta(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -64203,6 +64292,8 @@ struct Adadelta(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -64283,7 +64374,7 @@ struct Adadelta(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
-    def set_state(mut self, array_keys_: List[String], *, which: Optional[Int] = None) raises -> NamedOutputs:
+    def set_state(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -64291,6 +64382,8 @@ struct Adadelta(MojolearnModel, Movable):
         if which:
             keys.append(String("which"))
             values.append(named_int(which.value()))
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -64442,7 +64535,7 @@ struct MultiStepLR(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -64450,6 +64543,8 @@ struct MultiStepLR(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -64536,7 +64631,7 @@ struct CosineAnnealingLR(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -64544,6 +64639,8 @@ struct CosineAnnealingLR(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -64635,7 +64732,7 @@ struct CosineAnnealingWarmRestarts(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -64643,6 +64740,8 @@ struct CosineAnnealingWarmRestarts(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -64744,7 +64843,7 @@ struct ReduceLROnPlateau(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -64752,6 +64851,8 @@ struct ReduceLROnPlateau(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -64858,7 +64959,7 @@ struct LinearLR(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -64866,6 +64967,8 @@ struct LinearLR(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -64959,7 +65062,7 @@ struct PolynomialLR(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -64967,6 +65070,8 @@ struct PolynomialLR(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -65067,7 +65172,7 @@ struct CyclicLR(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -65075,6 +65180,8 @@ struct CyclicLR(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -65172,7 +65279,7 @@ struct ConstantLR(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -65180,6 +65287,8 @@ struct ConstantLR(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -65268,7 +65377,7 @@ struct SequentialLR(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -65276,6 +65385,8 @@ struct SequentialLR(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -65353,7 +65464,7 @@ struct ChainedScheduler(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -65361,6 +65472,8 @@ struct ChainedScheduler(MojolearnModel, Movable):
         if state_dict:
             keys.append(String("state_dict"))
             values.append(state_dict.value().named())
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()

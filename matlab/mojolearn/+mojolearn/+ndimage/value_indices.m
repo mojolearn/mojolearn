@@ -2,7 +2,7 @@ function varargout = value_indices(varargin)
 %VALUE_INDICES  The positions of each distinct value of an array of whole numbers (scipy.ndimage.value_indices). Example: value_indices([1, 0, 1]) is {0: ([1],), 1: ([0, 2],)}.
 %   [indices] = mojolearn.ndimage.value_indices(arr, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     arr: an array (F64). An array of whole numbers, 1 to 8 dimensions.
+%     arr: an array (F64/F32/I32/I64/U8). An array of whole numbers, 1 to 8 dimensions.
 %     ignore_value: A value to leave out (int|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: indices

@@ -2,8 +2,8 @@ function varargout = register_rigid(varargin)
 %REGISTER_RIGID  Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent).
 %   [matrix, offset, metric_values, metric_history] = mojolearn.medimg.register_rigid(fixed, moving, metric, learning_rate, number_of_iterations, shrink_factors, smoothing_sigmas, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     fixed: an array (F32). The fixed image, 1 to 3 dimensions.
-%     moving: an array (F32). The moving image, the fixed image's rank.
+%     fixed: an array (F32/U8). The fixed image, 1 to 3 dimensions.
+%     moving: an array (F32/U8). The moving image, the fixed image's rank.
 %     metric: 'mean_squares' or 'correlation' (str, default "mean_squares").
 %     learning_rate: The gradient step (positive) (int|float, default 1.0).
 %     number_of_iterations: Iterations per level (non-negative) (int, default 100).

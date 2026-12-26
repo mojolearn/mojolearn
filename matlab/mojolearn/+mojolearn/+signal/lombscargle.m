@@ -2,9 +2,9 @@ function varargout = lombscargle(varargin)
 %LOMBSCARGLE  The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau), a complex128 array of one value per frequency (as SciPy). Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
 %   [pgram, amplitude] = mojolearn.signal.lombscargle(x, y, freqs, precenter, normalize, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     x: an array (F64). The observation times.
-%     y: an array (F64). The observations.
-%     freqs: an array (F64). The frequencies (angular unless frequency_unit='cycles').
+%     x: an array (F64). The observation times (finite).
+%     y: an array (F64). The observations (finite).
+%     freqs: an array (F64). The frequencies (finite; angular unless frequency_unit='cycles').
 %     weights: an array (F64), optional. Non-negative weights of the observations (None: equal).
 %     precenter: Subtract the mean of y first (bool, default false).
 %     normalize: False / 'power', True / 'normalize', or 'amplitude' (bool|str, default "power").

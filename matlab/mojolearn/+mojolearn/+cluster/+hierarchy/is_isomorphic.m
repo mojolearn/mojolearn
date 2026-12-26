@@ -2,8 +2,8 @@ function varargout = is_isomorphic(varargin)
 %IS_ISOMORPHIC  Whether two labellings are the same partition under other names, as SciPy's scipy.cluster.hierarchy.is_isomorphic(T1, T2): two observations share a label in T1 exactly when they do in T2. Example: is_isomorphic([1, 1, 2], [5, 5, 3]) is True. (SciPy 1.18 answers True for [1, 2, 3, 4] and [1, 2, 1, 2], which are different partitions; here it is False.)
 %   [isomorphic] = mojolearn.cluster.hierarchy.is_isomorphic(T1, T2, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     T1: an array (F64). A label per observation.
-%     T2: an array (F64). Another label per observation.
+%     T1: an array (F64/I32). A label per observation.
+%     T2: an array (F64/I32). Another label per observation.
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: isomorphic
 %     isomorphic: Whether they are the same partition.

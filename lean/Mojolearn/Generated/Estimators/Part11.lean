@@ -44,8 +44,8 @@ def stateDict (m : MultiStepLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2529 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
-def loadStateDict (m : MultiStepLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2530 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+def loadStateDict (m : MultiStepLR) (stateDict : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2530 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : MultiStepLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -100,8 +100,8 @@ def stateDict (m : CosineAnnealingLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2533 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
-def loadStateDict (m : CosineAnnealingLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2534 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+def loadStateDict (m : CosineAnnealingLR) (stateDict : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2534 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : CosineAnnealingLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -161,8 +161,8 @@ def stateDict (m : CosineAnnealingWarmRestarts) (kwargs : Kwargs := #[]) : IO Va
   Runtime.callRich m.model 2537 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
-def loadStateDict (m : CosineAnnealingWarmRestarts) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2538 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+def loadStateDict (m : CosineAnnealingWarmRestarts) (stateDict : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2538 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : CosineAnnealingWarmRestarts) : IO Value := Runtime.attr m.model "last_epoch"
@@ -233,8 +233,8 @@ def stateDict (m : ReduceLROnPlateau) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2541 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters, best metric and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
-def loadStateDict (m : ReduceLROnPlateau) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2542 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+def loadStateDict (m : ReduceLROnPlateau) (stateDict : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2542 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : ReduceLROnPlateau) : IO Value := Runtime.attr m.model "last_epoch"
@@ -306,8 +306,8 @@ def stateDict (m : LinearLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2545 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
-def loadStateDict (m : LinearLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2546 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+def loadStateDict (m : LinearLR) (stateDict : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2546 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : LinearLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -368,8 +368,8 @@ def stateDict (m : PolynomialLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2549 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
-def loadStateDict (m : PolynomialLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2550 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+def loadStateDict (m : PolynomialLR) (stateDict : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2550 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : PolynomialLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -445,8 +445,8 @@ def stateDict (m : CyclicLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2553 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
-def loadStateDict (m : CyclicLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2554 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+def loadStateDict (m : CyclicLR) (stateDict : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2554 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- The steps taken (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : CyclicLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -510,8 +510,8 @@ def stateDict (m : ConstantLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2557 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
-def loadStateDict (m : ConstantLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2558 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+def loadStateDict (m : ConstantLR) (stateDict : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2558 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : ConstantLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -569,8 +569,8 @@ def stateDict (m : SequentialLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2561 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned, the held schedules' states with it. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
-def loadStateDict (m : SequentialLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2562 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+def loadStateDict (m : SequentialLR) (stateDict : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2562 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : SequentialLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -618,8 +618,8 @@ def stateDict (m : ChainedScheduler) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2565 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned, the held schedules' states with it. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
-def loadStateDict (m : ChainedScheduler) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2566 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+def loadStateDict (m : ChainedScheduler) (stateDict : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2566 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- The optimizer this schedule steps. (Python's `optimizer`, shape scalar.) -/
 def optimizer (m : ChainedScheduler) : IO Value := Runtime.attr m.model "optimizer"

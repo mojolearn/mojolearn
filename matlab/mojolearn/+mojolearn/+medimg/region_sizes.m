@@ -2,7 +2,7 @@ function varargout = region_sizes(varargin)
 %REGION_SIZES  The voxel count of every label 0 .. max of a label image.
 %   [out] = mojolearn.medimg.region_sizes(label_image, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     label_image: an array (F32). Integer labels, 1 to 3 dimensions.
+%     label_image: an array (F32/U8/I32/I64). Integer labels, 1 to 3 dimensions.
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: out

@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4491
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 461026840832325608LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 938374387406756889LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -3356,8 +3356,8 @@
 #define MOJOLEARN_FN_CLUSTER_HIERARCHY_FCLUSTER "cluster.hierarchy.fcluster"
 /* cluster.hierarchy.fcluster: Flat clusters from a linkage matrix, as SciPy's scipy.cluster.hierarchy.fcluster. criterion 'inconsistent' (the default: a merge and every merge below it with inconsistency coefficient at most t form one cluster, R computed with depth when not given), 'distance' (no two observations of a cluster farther apart than t in cophenetic distance), 'maxclust' (the lowest such threshold that gives at most t clusters), 'monocrit' and 'maxclust_monocrit' (the same with the given monocrit, one value per merge, instead of the distance). Returns the cluster number (1, 2, ...) of each observation, numbered in SciPy's order. Z is read as float32 (SciPy reads float64). Example: for the 12 points of SciPy's example and Z = ward(pdist(X)), fcluster(Z, t=3, criterion='distance') gives [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4].
  *   devices cpu, gpu, modes identical, fast
- *   array  Z                    data       F32 [m,w]
- *   array  R                    data       F32 [m,rw] (optional)
+ *   array  Z                    data       F64 [m,w]
+ *   array  R                    data       F64 [m,rw] (optional)
  *   array  monocrit             data       F32 [m] (optional)
  *   value  device               device                 construct default null
  *   value  t                    number                 fit_data  default null
@@ -3369,7 +3369,7 @@
 #define MOJOLEARN_FN_CLUSTER_HIERARCHY_COPHENET "cluster.hierarchy.cophenet"
 /* cluster.hierarchy.cophenet: Cophenetic distances of a linkage matrix, as SciPy's scipy.cluster.hierarchy.cophenet: for every pair of observations the distance of the merge that first puts them in one cluster, in condensed form. With Y (the condensed distances Z was built from) it also returns the cophenetic correlation coefficient c, as the tuple (c, d). The distances are float32 values answered as float64; c is computed from float-float sums (SciPy computes in float64). Example: for SciPy's 12 corner points and Z = single(pdist(X)), the points of one corner are at cophenetic distance 1 and every other pair at 2.
  *   devices cpu, gpu, modes identical, fast
- *   array  Z                    data       F32 [m,w]
+ *   array  Z                    data       F64 [m,w]
  *   array  Y                    data       F32 [p] (optional)
  *   value  device               device                 construct default null
  *   output c                    data   F64 
@@ -3379,7 +3379,7 @@
 #define MOJOLEARN_FN_CLUSTER_HIERARCHY_LEAVES_LIST "cluster.hierarchy.leaves_list"
 /* cluster.hierarchy.leaves_list: The observations in the order the linkage tree leaves them, left to right, as SciPy's scipy.cluster.hierarchy.leaves_list (each merge's first cluster before its second). Example: for SciPy's 12 corner points and Z = ward(pdist(X)), leaves_list(Z) gives [2, 0, 1, 5, 3, 4, 8, 6, 7, 11, 9, 10].
  *   devices cpu, gpu, modes identical, fast
- *   array  Z                    data       F32 [m,w]
+ *   array  Z                    data       F64 [m,w]
  *   value  device               device                 construct default null
  *   output leaves               data   I32 
  */
@@ -3387,7 +3387,7 @@
 #define MOJOLEARN_FN_CLUSTER_HIERARCHY_INCONSISTENT "cluster.hierarchy.inconsistent"
 /* cluster.hierarchy.inconsistent: Inconsistency statistics of a linkage matrix, as SciPy's scipy.cluster.hierarchy.inconsistent. Row i of R holds, over the merges at most d levels below merge i (itself included), the mean and the standard deviation of their distances, their count, and merge i's inconsistency coefficient (Z[i, 2] - R[i, 0]) / R[i, 1] (0 when the deviation is 0). float32 statistics answered as float64 (SciPy computes in float64). Example: for SciPy's Z = linkage([[2], [8], [0], [4], [1], [9], [9], [0]], 'ward'), the last row of inconsistent(Z) is [6.44583, 6.76771, 3, 1.12682].
  *   devices cpu, gpu, modes identical, fast
- *   array  Z                    data       F32 [m,w]
+ *   array  Z                    data       F64 [m,w]
  *   value  device               device                 construct default null
  *   value  d                    number                 fit_data  default 2
  *   output R                    data   F64 
@@ -3473,7 +3473,7 @@
 /* cluster.hierarchy.fclusterdata: Flat clusters of observations in one call, as SciPy's scipy.cluster.hierarchy.fclusterdata: the distances of X by metric, linkage by method, then fcluster with t and criterion. Returns the cluster number (1, 2, ...) of each row. The criteria 'monocrit' and 'maxclust_monocrit' need fcluster's own monocrit argument and are refused here. Example: fclusterdata([[0], [1], [10], [11]], 2, criterion='distance') is [1, 1, 2, 2].
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
- *   array  R                    data       F32 [r,rw] (optional)
+ *   array  R                    data       F64 [r,rw] (optional)
  *   value  device               device                 construct default null
  *   value  t                    number                 fit_data  default null
  *   value  criterion            enum                   fit_data  default "inconsistent"
@@ -3505,7 +3505,7 @@
 /* cluster.hierarchy.maxinconsts: The greatest inconsistency coefficient of each merge and the merges below it, as SciPy's scipy.cluster.hierarchy.maxinconsts(Z, R): the last column of R taken over each subtree. The values are float32 answered as float64.
  *   devices cpu, gpu, modes identical, fast
  *   array  Z                    data       F64 [m,w]
- *   array  R                    data       F32 [r,rw]
+ *   array  R                    data       F64 [r,rw]
  *   value  device               device                 construct default null
  *   output MI                   data   F64 
  */
@@ -3514,7 +3514,7 @@
 /* cluster.hierarchy.maxRstat: The greatest value of column i of the inconsistency matrix over each merge and the merges below it, as SciPy's scipy.cluster.hierarchy.maxRstat(Z, R, i). The values are float32 answered as float64.
  *   devices cpu, gpu, modes identical, fast
  *   array  Z                    data       F64 [m,w]
- *   array  R                    data       F32 [r,rw]
+ *   array  R                    data       F64 [r,rw]
  *   value  device               device                 construct default null
  *   value  i                    number                 fit_data  default null
  *   output MR                   data   F64 
@@ -3553,8 +3553,8 @@
 #define MOJOLEARN_FN_CLUSTER_HIERARCHY_IS_ISOMORPHIC "cluster.hierarchy.is_isomorphic"
 /* cluster.hierarchy.is_isomorphic: Whether two labellings are the same partition under other names, as SciPy's scipy.cluster.hierarchy.is_isomorphic(T1, T2): two observations share a label in T1 exactly when they do in T2. Example: is_isomorphic([1, 1, 2], [5, 5, 3]) is True. (SciPy 1.18 answers True for [1, 2, 3, 4] and [1, 2, 1, 2], which are different partitions; here it is False.)
  *   devices cpu, gpu, modes identical, fast
- *   array  T1                   data       F64 [n]
- *   array  T2                   data       F64 [r]
+ *   array  T1                   data       F64/I32 [n]
+ *   array  T2                   data       F64/I32 [r]
  *   value  device               device                 construct default null
  *   output isomorphic           data   U8 []
  */
@@ -6917,7 +6917,7 @@
  *   array  Q                    data       F32/F64/C64/C128 [...]
  *   array  R                    data       F32/F64/C64/C128 [...]
  *   array  u                    data       F32/F64/C64/C128 [...]
- *   array  v                    data       F64/C64/C128 [...]
+ *   array  v                    data       F32/F64/C64/C128 [...]
  *   value  overwrite_qruv       ignored                construct default false
  *   value  check_finite         truthy                 construct default true
  *   value  device               device                 construct default null
@@ -7980,8 +7980,8 @@
 #define MOJOLEARN_FN_MEDIMG_COMPUTE_DICE "medimg.compute_dice"
 /* medimg.compute_dice: Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
  *   devices cpu, gpu, modes identical, fast
- *   array  y_pred               y_pred     F32 [...]
- *   array  y                    y_true     F32 [...]
+ *   array  y_pred               y_pred     F32/U8 [...]
+ *   array  y                    y_true     F32/U8 [...]
  *   value  include_background   truthy                 fit       default true
  *   value  ignore_empty         truthy                 fit       default true
  *   value  num_classes          ignored                construct default null
@@ -7993,8 +7993,8 @@
 #define MOJOLEARN_FN_MEDIMG_COMPUTE_IOU "medimg.compute_iou"
 /* medimg.compute_iou: Intersection over union per batch item and class (monai.metrics.compute_iou).
  *   devices cpu, gpu, modes identical, fast
- *   array  y_pred               y_pred     F32 [...]
- *   array  y                    y_true     F32 [...]
+ *   array  y_pred               y_pred     F32/U8 [...]
+ *   array  y                    y_true     F32/U8 [...]
  *   value  include_background   truthy                 fit       default true
  *   value  ignore_empty         truthy                 fit       default true
  *   value  numeric_mode         mode                   fit_data  default null
@@ -8005,8 +8005,8 @@
 #define MOJOLEARN_FN_MEDIMG_GET_CONFUSION_MATRIX "medimg.get_confusion_matrix"
 /* medimg.get_confusion_matrix: Per batch item and class [tp, fp, tn, fn] counts of one-hot segmentations (monai.metrics.get_confusion_matrix).
  *   devices cpu, gpu, modes identical, fast
- *   array  y_pred               y_pred     F32 [...]
- *   array  y                    y_true     F32 [...]
+ *   array  y_pred               y_pred     F32/U8 [...]
+ *   array  y                    y_true     F32/U8 [...]
  *   value  include_background   truthy                 fit       default true
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -8016,7 +8016,7 @@
 #define MOJOLEARN_FN_MEDIMG_COMPUTE_CONFUSION_MATRIX_METRIC "medimg.compute_confusion_matrix_metric"
 /* medimg.compute_confusion_matrix_metric: A rate of a confusion matrix whose last axis is [tp, fp, tn, fn] (monai.metrics.compute_confusion_matrix_metric).
  *   devices cpu, gpu, modes identical, fast
- *   array  confusion_matrix     counts     F32 [...]
+ *   array  confusion_matrix     counts     F32/U8 [...]
  *   value  metric_name          ignored                construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -8026,8 +8026,8 @@
 #define MOJOLEARN_FN_MEDIMG_COMPUTE_VOLUME_SIMILARITY "medimg.compute_volume_similarity"
 /* medimg.compute_volume_similarity: Volume similarity per batch item and class (SimpleITK LabelOverlapMeasuresImageFilter's VolumeSimilarity, y_pred the source).
  *   devices cpu, gpu, modes identical, fast
- *   array  y_pred               y_pred     F32 [...]
- *   array  y                    y_true     F32 [...]
+ *   array  y_pred               y_pred     F32/U8 [...]
+ *   array  y                    y_true     F32/U8 [...]
  *   value  include_background   truthy                 fit       default true
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -8037,8 +8037,8 @@
 #define MOJOLEARN_FN_MEDIMG_COMPUTE_HAUSDORFF_DISTANCE "medimg.compute_hausdorff_distance"
 /* medimg.compute_hausdorff_distance: Hausdorff distance between the surfaces of prediction and ground truth (monai.metrics.compute_hausdorff_distance).
  *   devices cpu, gpu, modes identical, fast
- *   array  y_pred               y_pred     F32 [...]
- *   array  y                    y_true     F32 [...]
+ *   array  y_pred               y_pred     F32/U8 [...]
+ *   array  y                    y_true     F32/U8 [...]
  *   value  include_background   truthy                 fit       default false
  *   value  distance_metric      enum                   fit       default "euclidean"
  *   value  percentile           union                  fit       default null
@@ -8052,8 +8052,8 @@
 #define MOJOLEARN_FN_MEDIMG_COMPUTE_AVERAGE_SURFACE_DISTANCE "medimg.compute_average_surface_distance"
 /* medimg.compute_average_surface_distance: Average surface distance from the prediction to the ground truth (monai.metrics.compute_average_surface_distance).
  *   devices cpu, gpu, modes identical, fast
- *   array  y_pred               y_pred     F32 [...]
- *   array  y                    y_true     F32 [...]
+ *   array  y_pred               y_pred     F32/U8 [...]
+ *   array  y                    y_true     F32/U8 [...]
  *   value  include_background   truthy                 fit       default false
  *   value  symmetric            truthy                 fit       default false
  *   value  distance_metric      enum                   fit       default "euclidean"
@@ -8066,7 +8066,7 @@
 #define MOJOLEARN_FN_MEDIMG_LABEL "medimg.label"
 /* medimg.label: Connected-component labelling (skimage.measure.label): int64 labels and the number of components.
  *   devices cpu, gpu, modes identical, fast
- *   array  label_image          image      F32 [...]
+ *   array  label_image          image      F32/U8/I32/I64 [...]
  *   value  background           union                  fit_x     default null
  *   value  return_num           truthy                 fit_x     default false
  *   value  connectivity         union                  fit_x     default null
@@ -8079,7 +8079,7 @@
 #define MOJOLEARN_FN_MEDIMG_REGION_SIZES "medimg.region_sizes"
 /* medimg.region_sizes: The voxel count of every label 0 .. max of a label image.
  *   devices cpu, gpu, modes identical, fast
- *   array  label_image          image      F32 [...]
+ *   array  label_image          image      F32/U8/I32/I64 [...]
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output out                  data   I64 [...]
@@ -8088,7 +8088,7 @@
 #define MOJOLEARN_FN_MEDIMG_GET_LARGEST_CONNECTED_COMPONENT_MASK "medimg.get_largest_connected_component_mask"
 /* medimg.get_largest_connected_component_mask: The mask of the largest connected component(s) (monai get_largest_connected_component_mask).
  *   devices cpu, gpu, modes identical, fast
- *   array  img                  image      F32 [...]
+ *   array  img                  image      F32/U8 [...]
  *   value  connectivity         union                  fit_x     default null
  *   value  num_components       number                 fit_x     default 1
  *   value  numeric_mode         mode                   fit_data  default null
@@ -8099,8 +8099,8 @@
 #define MOJOLEARN_FN_MEDIMG_REGISTER_RIGID "medimg.register_rigid"
 /* medimg.register_rigid: Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent).
  *   devices cpu, gpu, modes identical, fast
- *   array  fixed                image      F32 [...]
- *   array  moving               image      F32 [...]
+ *   array  fixed                image      F32/U8 [...]
+ *   array  moving               image      F32/U8 [...]
  *   value  metric               enum                   fit_x     default "mean_squares"
  *   value  learning_rate        number                 fit_x     default 1.0
  *   value  number_of_iterations number                 fit_x     default 100
@@ -8118,8 +8118,8 @@
 #define MOJOLEARN_FN_MEDIMG_REGISTER_AFFINE "medimg.register_affine"
 /* medimg.register_affine: Affine registration: the matrix and translation that best map fixed onto moving.
  *   devices cpu, gpu, modes identical, fast
- *   array  fixed                image      F32 [...]
- *   array  moving               image      F32 [...]
+ *   array  fixed                image      F32/U8 [...]
+ *   array  moving               image      F32/U8 [...]
  *   value  metric               enum                   fit_x     default "mean_squares"
  *   value  learning_rate        number                 fit_x     default 1.0
  *   value  number_of_iterations number                 fit_x     default 100
@@ -8137,9 +8137,9 @@
 #define MOJOLEARN_FN_MEDIMG_DEMONS_REGISTRATION "medimg.demons_registration"
 /* medimg.demons_registration: Deformable registration by Thirion's demons (SimpleITK DemonsRegistrationFilter): the displacement field.
  *   devices cpu, gpu, modes identical, fast
- *   array  fixed                image      F32 [...]
- *   array  moving               image      F32 [...]
- *   array  initial_displacement_field field      F32 [...] (optional)
+ *   array  fixed                image      F32/U8 [...]
+ *   array  moving               image      F32/U8 [...]
+ *   array  initial_displacement_field field      F32/U8 [...] (optional)
  *   value  number_of_iterations number                 fit_x     default 50
  *   value  standard_deviations  number_list            fit_x     default 1.0
  *   value  numeric_mode         mode                   fit_data  default null
@@ -8150,8 +8150,8 @@
 #define MOJOLEARN_FN_MEDIMG_WARP "medimg.warp"
 /* medimg.warp: Resample an image along a displacement field (output voxel o reads the image at o + field[:, o]).
  *   devices cpu, gpu, modes identical, fast
- *   array  image                image      F32 [...]
- *   array  displacement_field   field      F32 [...]
+ *   array  image                image      F32/U8 [...]
+ *   array  displacement_field   field      F32/U8 [...]
  *   value  order                number                 fit_x     default 1
  *   value  mode                 enum                   fit_x     default "constant"
  *   value  cval                 number                 fit_x     default 0.0
@@ -8164,8 +8164,8 @@
 #define MOJOLEARN_FN_MEDIMG_COMPOSE_DISPLACEMENT_FIELDS "medimg.compose_displacement_fields"
 /* medimg.compose_displacement_fields: Compose two displacement fields: first, then second.
  *   devices cpu, gpu, modes identical, fast
- *   array  first                field      F32 [...]
- *   array  second               field      F32 [...]
+ *   array  first                field      F32/U8 [...]
+ *   array  second               field      F32/U8 [...]
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output out                  data   F32 [...]
@@ -9391,16 +9391,16 @@
  *   value  estimator            estimator              construct default null
  *   value  cv                   cv                     construct default null
  *   value  device               device                 construct default null
- *   output schema               data   TEXT 
- *   output n_rows               scalar I64 
- *   output n_features           scalar I64 
- *   output X_sha256             data   TEXT 
- *   output y_sha256             data   TEXT 
- *   output groups_sha256        data   TEXT 
- *   output fold_assignment_sha256 data   TEXT 
- *   output n_folds              scalar I64 
- *   output fold_sizes           data   I64 
- *   output sha256               data   TEXT 
+ *   output schema               data   TEXT [...]
+ *   output n_rows               data   I64 []
+ *   output n_features           data   I64 []
+ *   output X_sha256             data   TEXT [...]
+ *   output y_sha256             data   TEXT [...]
+ *   output groups_sha256        data   TEXT [...]
+ *   output fold_assignment_sha256 data   TEXT [...]
+ *   output n_folds              data   I64 []
+ *   output fold_sizes           data   I64 [...]
+ *   output sha256               data   TEXT [...]
  */
 
 #define MOJOLEARN_FN_MODEL_SELECTION_DEFAULT_FOLDS "model_selection.default_folds"
@@ -9676,7 +9676,7 @@
 #define MOJOLEARN_FN_NDIMAGE_BINARY_FILL_HOLES "ndimage.binary_fill_holes"
 /* ndimage.binary_fill_holes: Fill the holes of a binary image (scipy.ndimage.binary_fill_holes); the result is a bool array.
  *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
+ *   array  input                image      F32/U8 [...]
  *   array  structure            structure  F32 [...] (optional)
  *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL [...] (optional)
  *   value  origin               union                  fit_x     default 0
@@ -9689,9 +9689,9 @@
 #define MOJOLEARN_FN_NDIMAGE_BINARY_EROSION "ndimage.binary_erosion"
 /* ndimage.binary_erosion: Binary erosion (scipy.ndimage.binary_erosion); the result is a bool array.
  *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
+ *   array  input                image      F32/U8 [...]
  *   array  structure            structure  F32 [...] (optional)
- *   array  mask                 mask       F32 [...] (optional)
+ *   array  mask                 mask       F32/U8 [...] (optional)
  *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL [...] (optional)
  *   value  iterations           number                 fit_x     default 1
  *   value  border_value         truthy                 fit_x     default 0
@@ -9706,9 +9706,9 @@
 #define MOJOLEARN_FN_NDIMAGE_BINARY_DILATION "ndimage.binary_dilation"
 /* ndimage.binary_dilation: Binary dilation (scipy.ndimage.binary_dilation); the result is a bool array.
  *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
+ *   array  input                image      F32/U8 [...]
  *   array  structure            structure  F32 [...] (optional)
- *   array  mask                 mask       F32 [...] (optional)
+ *   array  mask                 mask       F32/U8 [...] (optional)
  *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL [...] (optional)
  *   value  iterations           number                 fit_x     default 1
  *   value  border_value         truthy                 fit_x     default 0
@@ -9723,9 +9723,9 @@
 #define MOJOLEARN_FN_NDIMAGE_BINARY_OPENING "ndimage.binary_opening"
 /* ndimage.binary_opening: Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations; the result is a bool array.
  *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
+ *   array  input                image      F32/U8 [...]
  *   array  structure            structure  F32 [...] (optional)
- *   array  mask                 mask       F32 [...] (optional)
+ *   array  mask                 mask       F32/U8 [...] (optional)
  *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL [...] (optional)
  *   value  iterations           number                 fit_x     default 1
  *   value  origin               union                  fit_x     default 0
@@ -9740,9 +9740,9 @@
 #define MOJOLEARN_FN_NDIMAGE_BINARY_CLOSING "ndimage.binary_closing"
 /* ndimage.binary_closing: Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions; the result is a bool array.
  *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
+ *   array  input                image      F32/U8 [...]
  *   array  structure            structure  F32 [...] (optional)
- *   array  mask                 mask       F32 [...] (optional)
+ *   array  mask                 mask       F32/U8 [...] (optional)
  *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL [...] (optional)
  *   value  iterations           number                 fit_x     default 1
  *   value  origin               union                  fit_x     default 0
@@ -9757,7 +9757,7 @@
 #define MOJOLEARN_FN_NDIMAGE_LABEL "ndimage.label"
 /* ndimage.label: Label the connected features of an array (scipy.ndimage.label): every connected group of non-zero elements gets one label 1, 2, ...; zero is background. Returns (labeled, num_features), labeled int32 of the input's shape.
  *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
+ *   array  input                image      F32/U8 [...]
  *   array  structure            structure  F32 [...] (optional)
  *   array  output               data       F32/F64/I32/I64/U8/U32 [...] (optional)
  *   value  numeric_mode         mode                   fit_data  default null
@@ -9769,7 +9769,7 @@
 #define MOJOLEARN_FN_NDIMAGE_BINARY_HIT_OR_MISS "ndimage.binary_hit_or_miss"
 /* ndimage.binary_hit_or_miss: Hit or miss transform (scipy.ndimage.binary_hit_or_miss): the elements where every element of structure1 lies on the image and every element of structure2 on its background.
  *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
+ *   array  input                image      F32/U8 [...]
  *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL [...] (optional)
  *   array  structure1           structure  F32 [...] (optional)
  *   array  structure2           structure  F32 [...] (optional)
@@ -9783,10 +9783,10 @@
 #define MOJOLEARN_FN_NDIMAGE_BINARY_PROPAGATION "ndimage.binary_propagation"
 /* ndimage.binary_propagation: Grow a binary image inside a mask until nothing changes (scipy.ndimage.binary_propagation): binary_dilation with iterations below 1. A structure that never settles is refused.
  *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
+ *   array  input                image      F32/U8 [...]
  *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL [...] (optional)
  *   array  structure            structure  F32 [...] (optional)
- *   array  mask                 mask       F32 [...] (optional)
+ *   array  mask                 mask       F32/U8 [...] (optional)
  *   value  border_value         truthy                 fit_x     default 0
  *   value  origin               union                  fit_x     default 0
  *   value  axes                 union                  fit_x     default null
@@ -9900,8 +9900,8 @@
 #define MOJOLEARN_FN_NDIMAGE_LABELED_COMPREHENSION "ndimage.labeled_comprehension"
 /* ndimage.labeled_comprehension: A function of the elements of each label (scipy.ndimage.labeled_comprehension). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a label's elements as one vector, in the order of their positions, and answers one value; a Python function is never called. A label has as many elements as it has: the program is captured on a vector of any length, and its input takes each label's own length, the sums and the means with it. A program that names a length itself (a reshape, a constant vector, a tensor of data) serves the labels of that length only. With pass_positions=True it takes a second vector, the elements' positions in the flattened input. The labels are evaluated side by side, on the GPU one thread each, or one thread for each element of a label of many elements, in 64-bit arithmetic. Without labels, or without index (the elements whose label is above 0), the answer is func of that one group, in out_dtype too, also when the group is empty. Example: with the program sum(x), labeled_comprehension([1, 2, 3], [1, 1, 2], [1, 2, 3], func, float, -1) is [3, 3, -1].
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  input                data       F64 [...]
- *   array  labels               labels     F64 [...] (optional)
+ *   array  input                data       F64/F32/I32/I64/U8 [...]
+ *   array  labels               labels     F64/F32/I32/I64/U8 [...] (optional)
  *   value  index                union                  fit_x     default null
  *   value  func                 union                  construct default null
  *   value  out_dtype            enum                   fit_x     default null
@@ -9914,7 +9914,7 @@
 #define MOJOLEARN_FN_NDIMAGE_DISTANCE_TRANSFORM_EDT "ndimage.distance_transform_edt"
 /* ndimage.distance_transform_edt: Euclidean distance transform (scipy.ndimage.distance_transform_edt): the distance of each element that is not 0 to the nearest 0. Example: distance_transform_edt([0, 1, 1, 1, 0]) is [0, 1, 2, 1, 0].
  *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
+ *   array  input                image      F32/U8 [...]
  *   array  distances            data       F64/I32/U32 [...] (optional)
  *   array  indices              data       I32 [...] (optional)
  *   value  sampling             union                  fit_x     default null
@@ -9928,7 +9928,7 @@
 #define MOJOLEARN_FN_NDIMAGE_DISTANCE_TRANSFORM_CDT "ndimage.distance_transform_cdt"
 /* ndimage.distance_transform_cdt: Chamfer distance transform (scipy.ndimage.distance_transform_cdt): the chessboard or taxicab distance of each element that is not 0 to the nearest 0, or the fewest steps of a structure, int32.
  *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
+ *   array  input                image      F32/U8 [...]
  *   array  distances            data       F64/I32/U32 [...] (optional)
  *   array  indices              data       I32 [...] (optional)
  *   value  metric               union                  fit_x     default "chessboard"
@@ -9942,7 +9942,7 @@
 #define MOJOLEARN_FN_NDIMAGE_DISTANCE_TRANSFORM_BF "ndimage.distance_transform_bf"
 /* ndimage.distance_transform_bf: Distance transform in a named metric (scipy.ndimage.distance_transform_bf): the distance of each element that is not 0 to the nearest 0, float64 for 'euclidean', uint32 for 'taxicab' and 'chessboard'.
  *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
+ *   array  input                image      F32/U8 [...]
  *   array  distances            data       F64/I32/U32 [...] (optional)
  *   array  indices              data       I32 [...] (optional)
  *   value  metric               enum                   construct default "euclidean"
@@ -10463,8 +10463,8 @@
 #define MOJOLEARN_FN_NDIMAGE_SUM_LABELS "ndimage.sum_labels"
 /* ndimage.sum_labels: Sum of the elements of each label (scipy.ndimage.sum_labels). Example: sum_labels([1, 2, 3], labels=[1, 1, 2], index=[1, 2]) is [3, 3].
  *   devices cpu, gpu, modes identical, fast
- *   array  input                data       F64 [...]
- *   array  labels               labels     F64 [...] (optional)
+ *   array  input                data       F64/F32/I32/I64/U8 [...]
+ *   array  labels               labels     F64/F32/I32/I64/U8 [...] (optional)
  *   value  index                union                  fit_x     default null
  *   value  device               device                 construct default null
  *   output out                  data   F64 [...]
@@ -10473,8 +10473,8 @@
 #define MOJOLEARN_FN_NDIMAGE_MEAN "ndimage.mean"
 /* ndimage.mean: Mean of the elements of each label (scipy.ndimage.mean).
  *   devices cpu, gpu, modes identical, fast
- *   array  input                data       F64 [...]
- *   array  labels               labels     F64 [...] (optional)
+ *   array  input                data       F64/F32/I32/I64/U8 [...]
+ *   array  labels               labels     F64/F32/I32/I64/U8 [...] (optional)
  *   value  index                union                  fit_x     default null
  *   value  device               device                 construct default null
  *   output out                  data   F64 [...]
@@ -10483,8 +10483,8 @@
 #define MOJOLEARN_FN_NDIMAGE_VARIANCE "ndimage.variance"
 /* ndimage.variance: Variance of the elements of each label, over their number (scipy.ndimage.variance).
  *   devices cpu, gpu, modes identical, fast
- *   array  input                data       F64 [...]
- *   array  labels               labels     F64 [...] (optional)
+ *   array  input                data       F64/F32/I32/I64/U8 [...]
+ *   array  labels               labels     F64/F32/I32/I64/U8 [...] (optional)
  *   value  index                union                  fit_x     default null
  *   value  device               device                 construct default null
  *   output out                  data   F64 [...]
@@ -10493,8 +10493,8 @@
 #define MOJOLEARN_FN_NDIMAGE_STANDARD_DEVIATION "ndimage.standard_deviation"
 /* ndimage.standard_deviation: Standard deviation of the elements of each label (scipy.ndimage.standard_deviation): the square root of variance.
  *   devices cpu, gpu, modes identical, fast
- *   array  input                data       F64 [...]
- *   array  labels               labels     F64 [...] (optional)
+ *   array  input                data       F64/F32/I32/I64/U8 [...]
+ *   array  labels               labels     F64/F32/I32/I64/U8 [...] (optional)
  *   value  index                union                  fit_x     default null
  *   value  device               device                 construct default null
  *   output out                  data   F64 [...]
@@ -10503,8 +10503,8 @@
 #define MOJOLEARN_FN_NDIMAGE_MINIMUM "ndimage.minimum"
 /* ndimage.minimum: Smallest element of each label (scipy.ndimage.minimum).
  *   devices cpu, gpu, modes identical, fast
- *   array  input                data       F64 [...]
- *   array  labels               labels     F64 [...] (optional)
+ *   array  input                data       F64/F32/I32/I64/U8 [...]
+ *   array  labels               labels     F64/F32/I32/I64/U8 [...] (optional)
  *   value  index                union                  fit_x     default null
  *   value  device               device                 construct default null
  *   output out                  data   F64 [...]
@@ -10513,8 +10513,8 @@
 #define MOJOLEARN_FN_NDIMAGE_MAXIMUM "ndimage.maximum"
 /* ndimage.maximum: Largest element of each label (scipy.ndimage.maximum).
  *   devices cpu, gpu, modes identical, fast
- *   array  input                data       F64 [...]
- *   array  labels               labels     F64 [...] (optional)
+ *   array  input                data       F64/F32/I32/I64/U8 [...]
+ *   array  labels               labels     F64/F32/I32/I64/U8 [...] (optional)
  *   value  index                union                  fit_x     default null
  *   value  device               device                 construct default null
  *   output out                  data   F64 [...]
@@ -10523,8 +10523,8 @@
 #define MOJOLEARN_FN_NDIMAGE_EXTREMA "ndimage.extrema"
 /* ndimage.extrema: Smallest and largest elements of each label and their positions (scipy.ndimage.extrema): (minimums, maximums, min_positions, max_positions).
  *   devices cpu, gpu, modes identical, fast
- *   array  input                data       F64 [...]
- *   array  labels               labels     F64 [...] (optional)
+ *   array  input                data       F64/F32/I32/I64/U8 [...]
+ *   array  labels               labels     F64/F32/I32/I64/U8 [...] (optional)
  *   value  index                union                  fit_x     default null
  *   value  device               device                 construct default null
  *   output minimums             data   F64 [...]
@@ -10536,8 +10536,8 @@
 #define MOJOLEARN_FN_NDIMAGE_MINIMUM_POSITION "ndimage.minimum_position"
 /* ndimage.minimum_position: Position of the smallest element of each label, the first of equals (scipy.ndimage.minimum_position).
  *   devices cpu, gpu, modes identical, fast
- *   array  input                data       F64 [...]
- *   array  labels               labels     F64 [...] (optional)
+ *   array  input                data       F64/F32/I32/I64/U8 [...]
+ *   array  labels               labels     F64/F32/I32/I64/U8 [...] (optional)
  *   value  index                union                  fit_x     default null
  *   value  device               device                 construct default null
  *   output out                  data   I64 [...]
@@ -10546,8 +10546,8 @@
 #define MOJOLEARN_FN_NDIMAGE_MAXIMUM_POSITION "ndimage.maximum_position"
 /* ndimage.maximum_position: Position of the largest element of each label, the first of equals (scipy.ndimage.maximum_position).
  *   devices cpu, gpu, modes identical, fast
- *   array  input                data       F64 [...]
- *   array  labels               labels     F64 [...] (optional)
+ *   array  input                data       F64/F32/I32/I64/U8 [...]
+ *   array  labels               labels     F64/F32/I32/I64/U8 [...] (optional)
  *   value  index                union                  fit_x     default null
  *   value  device               device                 construct default null
  *   output out                  data   I64 [...]
@@ -10556,8 +10556,8 @@
 #define MOJOLEARN_FN_NDIMAGE_MEDIAN "ndimage.median"
 /* ndimage.median: Median of the elements of each label (scipy.ndimage.median).
  *   devices cpu, gpu, modes identical, fast
- *   array  input                data       F64 [...]
- *   array  labels               labels     F64 [...] (optional)
+ *   array  input                data       F64/F32/I32/I64/U8 [...]
+ *   array  labels               labels     F64/F32/I32/I64/U8 [...] (optional)
  *   value  index                union                  fit_x     default null
  *   value  device               device                 construct default null
  *   output out                  data   F64 [...]
@@ -10566,8 +10566,8 @@
 #define MOJOLEARN_FN_NDIMAGE_CENTER_OF_MASS "ndimage.center_of_mass"
 /* ndimage.center_of_mass: Centre of mass of each label (scipy.ndimage.center_of_mass): the mean position of its elements, weighted by their values.
  *   devices cpu, gpu, modes identical, fast
- *   array  input                data       F64 [...]
- *   array  labels               labels     F64 [...] (optional)
+ *   array  input                data       F64/F32/I32/I64/U8 [...]
+ *   array  labels               labels     F64/F32/I32/I64/U8 [...] (optional)
  *   value  index                union                  fit_x     default null
  *   value  device               device                 construct default null
  *   output out                  data   F64 [...]
@@ -10576,8 +10576,8 @@
 #define MOJOLEARN_FN_NDIMAGE_HISTOGRAM "ndimage.histogram"
 /* ndimage.histogram: Histogram of the elements of each label in equal bins from min to max (scipy.ndimage.histogram): a bin holds its lower edge, the last bin both.
  *   devices cpu, gpu, modes identical, fast
- *   array  input                data       F64 [...]
- *   array  labels               labels     F64 [...] (optional)
+ *   array  input                data       F64/F32/I32/I64/U8 [...]
+ *   array  labels               labels     F64/F32/I32/I64/U8 [...] (optional)
  *   value  min                  number                 fit_x     default null
  *   value  max                  number                 fit_x     default null
  *   value  bins                 number                 fit_x     default null
@@ -10589,7 +10589,7 @@
 #define MOJOLEARN_FN_NDIMAGE_FIND_OBJECTS "ndimage.find_objects"
 /* ndimage.find_objects: The box of each label of an array (scipy.ndimage.find_objects): a list with, for label i + 1, the first position and the one past the last on each axis. Example: find_objects([0, 1, 1, 0, 2]) is [[[1, 3]], [[4, 5]]].
  *   devices cpu, gpu, modes identical, fast
- *   array  input                data       F64 [...]
+ *   array  input                data       F64/F32/I32/I64/U8 [...]
  *   value  max_label            number                 fit_x     default 0
  *   value  device               device                 construct default null
  *   output objects              data   I64 [...]
@@ -10598,7 +10598,7 @@
 #define MOJOLEARN_FN_NDIMAGE_VALUE_INDICES "ndimage.value_indices"
 /* ndimage.value_indices: The positions of each distinct value of an array of whole numbers (scipy.ndimage.value_indices). Example: value_indices([1, 0, 1]) is {0: ([1],), 1: ([0, 2],)}.
  *   devices cpu, gpu, modes identical, fast
- *   array  arr                  data       F64 [...]
+ *   array  arr                  data       F64/F32/I32/I64/U8 [...]
  *   value  ignore_value         number                 fit_x     default null
  *   value  device               device                 construct default null
  *   output indices              data   I64 [...]
@@ -10607,7 +10607,7 @@
 #define MOJOLEARN_FN_NDIMAGE_WATERSHED_IFT "ndimage.watershed_ift"
 /* ndimage.watershed_ift: Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
  *   devices cpu, gpu, modes identical, fast
- *   array  input                data       F64 [...]
+ *   array  input                data       F64/F32/I32/I64/U8 [...]
  *   array  markers              labels     F64 [...]
  *   array  structure            structure  F32 [...] (optional)
  *   array  output               data       F32/F64/I32/I64/U8/U32 [...] (optional)
@@ -11416,9 +11416,9 @@
  *   array  args_1               data       F32 [...] (optional)
  *   array  constraints          constraints F32 [...] (optional)
  *   array  bounds               bounds     F32 [...] (optional)
- *   array  user_objective_int_words program    I64 [...] (optional)
- *   array  user_objective_float_words program    F32 [...] (optional)
- *   array  user_objective_parameters program    F32 [...] (optional)
+ *   array  user_objective_int_words program    I64 [i] (optional)
+ *   array  user_objective_float_words program    F32 [e] (optional)
+ *   array  user_objective_parameters program    F32 [p] (optional)
  *   value  user_objective       estimator              construct default null
  *   value  args_2               number                 construct default null
  *   value  fun                  union                  construct default null
@@ -12591,7 +12591,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_NEWTON "optimize.newton"
-/* optimize.newton: Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+/* optimize.newton: Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). A single start runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   value  func                 union                  construct default null
@@ -15358,7 +15358,7 @@
 #define MOJOLEARN_FN_SIGNAL_DECONVOLVE "signal.deconvolve"
 /* signal.deconvolve: Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).
  *   devices cpu, gpu, modes identical, fast
- *   array  signal               data       F64 [...]
+ *   array  signal               data       F32/F64 [...]
  *   array  divisor              coefficients F64 [...]
  *   value  device               device                 construct default null
  *   output quotient             data   F64 [...]
@@ -15411,7 +15411,7 @@
 #define MOJOLEARN_FN_SIGNAL_FIND_PEAKS "signal.find_peaks"
 /* signal.find_peaks: The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it (of two of one height the later: SciPy leaves that open), from the highest peak down. The properties come as fields of their SciPy names, those of the conditions given. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F64 [...]
+ *   array  x                    data       F32/F64 [...]
  *   value  height               number_list            construct default null
  *   value  threshold            number_list            construct default null
  *   value  distance             union                  construct default null
@@ -15440,7 +15440,7 @@
 #define MOJOLEARN_FN_SIGNAL_PEAK_PROMINENCES "signal.peak_prominences"
 /* signal.peak_prominences: How far each peak stands above the higher of the two valleys beside it (scipy.signal.peak_prominences), with those valleys' lowest samples. The same bits on every device. Example: peak_prominences([0, 2, 1, 3, 0], [1, 3]) has the prominences [1, 3].
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F64 [...]
+ *   array  x                    data       F32/F64 [...]
  *   value  peaks                number_list            construct default null
  *   value  wlen                 union                  construct default null
  *   value  device               device                 construct default null
@@ -15452,7 +15452,7 @@
 #define MOJOLEARN_FN_SIGNAL_PEAK_WIDTHS "signal.peak_widths"
 /* signal.peak_widths: The width of each peak at a share of its prominence below its top (scipy.signal.peak_widths), the ends found on straight lines between samples. prominence_data is the three arrays peak_prominences gives; without it they are computed. The same bits on every device. Example: peak_widths([0, 1, 2, 1, 0], [2]) has the width 2 at the height 1.
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F64 [...]
+ *   array  x                    data       F32/F64 [...]
  *   value  peaks                number_list            construct default null
  *   value  rel_height           number                 construct default 0.5
  *   value  prominences          number_list            construct default null
@@ -15469,7 +15469,7 @@
 #define MOJOLEARN_FN_SIGNAL_ARGRELEXTREMA "signal.argrelextrema"
 /* signal.argrelextrema: Where the data compares with every neighbour within `order` samples along an axis (scipy.signal.argrelextrema). comparator is the comparison's name: 'greater', 'less', 'greater_equal' or 'less_equal' (SciPy takes NumPy's function of that name). The answer is one row of indices an axis, as SciPy's tuple. The same bits on every device. Example: argrelextrema([1, 3, 2], 'greater') is [[1]].
  *   devices cpu, gpu, modes identical, fast
- *   array  data                 data       F64 [...]
+ *   array  data                 data       F32/F64 [...]
  *   value  comparator           enum                   construct default null
  *   value  axis                 number                 construct default 0
  *   value  order                number                 construct default 1
@@ -15481,7 +15481,7 @@
 #define MOJOLEARN_FN_SIGNAL_ARGRELMIN "signal.argrelmin"
 /* signal.argrelmin: The relative minima along an axis (scipy.signal.argrelmin): argrelextrema with 'less'. Example: argrelmin([3, 1, 2]) is [[1]].
  *   devices cpu, gpu, modes identical, fast
- *   array  data                 data       F64 [...]
+ *   array  data                 data       F32/F64 [...]
  *   value  axis                 number                 construct default 0
  *   value  order                number                 construct default 1
  *   value  mode                 enum                   construct default "clip"
@@ -15492,7 +15492,7 @@
 #define MOJOLEARN_FN_SIGNAL_ARGRELMAX "signal.argrelmax"
 /* signal.argrelmax: The relative maxima along an axis (scipy.signal.argrelmax): argrelextrema with 'greater'. Example: argrelmax([1, 3, 2]) is [[1]].
  *   devices cpu, gpu, modes identical, fast
- *   array  data                 data       F64 [...]
+ *   array  data                 data       F32/F64 [...]
  *   value  axis                 number                 construct default 0
  *   value  order                number                 construct default 1
  *   value  mode                 enum                   construct default "clip"
@@ -15612,7 +15612,7 @@
  *   array  s1                   coefficients F64/C128 [...]
  *   array  s2                   coefficients F64/C128 [...] (optional)
  *   array  s3                   coefficients F64/C128 [...] (optional)
- *   array  U                    data       F64 [...] (optional)
+ *   array  U                    data       F32/F64 [...] (optional)
  *   value  T                    number_list            construct default null
  *   value  X0                   number_list            construct default null
  *   value  interp               truthy                 construct default true
@@ -15660,7 +15660,7 @@
  *   array  s2                   coefficients F64/C128 [...] (optional)
  *   array  s3                   coefficients F64/C128 [...] (optional)
  *   array  s4                   coefficients F64/C128 [...] (optional)
- *   array  u                    data       F64 [...]
+ *   array  u                    data       F32/F64 [...]
  *   value  t                    number_list            construct default null
  *   value  x0                   number_list            construct default null
  *   value  device               device                 construct default null
@@ -16473,7 +16473,7 @@
 #define MOJOLEARN_FN_SIGNAL_SYSTEM_OUTPUT "signal.system_output"
 /* signal.system_output: The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C, D) by name. Example: system_output([1, 1, 1], num=[1], den=[1, -0.5], dt=1)'s output is [[0], [1], [1.5]].
  *   devices cpu, gpu, modes identical, fast
- *   array  U                    data       F64 [...] (optional)
+ *   array  U                    data       F32/F64 [...] (optional)
  *   array  num                  coefficients F64 [...] (optional)
  *   array  den                  coefficients F64 [...] (optional)
  *   array  zeros                coefficients F64/C128 [...] (optional)

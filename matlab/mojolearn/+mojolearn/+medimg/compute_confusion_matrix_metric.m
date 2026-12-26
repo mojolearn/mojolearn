@@ -2,7 +2,7 @@ function varargout = compute_confusion_matrix_metric(varargin)
 %COMPUTE_CONFUSION_MATRIX_METRIC  A rate of a confusion matrix whose last axis is [tp, fp, tn, fn] (monai.metrics.compute_confusion_matrix_metric).
 %   [out] = mojolearn.medimg.compute_confusion_matrix_metric(metric_name, confusion_matrix, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     confusion_matrix: an array (F32). Counts whose last axis is [tp, fp, tn, fn].
+%     confusion_matrix: an array (F32/U8). Counts whose last axis is [tp, fp, tn, fn].
 %     metric_name: MONAI's metric name or alias ('sensitivity', 'precision', 'f1 score', ...) (str, required).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

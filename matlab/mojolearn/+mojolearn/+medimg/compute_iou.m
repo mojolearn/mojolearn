@@ -2,8 +2,8 @@ function varargout = compute_iou(varargin)
 %COMPUTE_IOU  Intersection over union per batch item and class (monai.metrics.compute_iou).
 %   [out] = mojolearn.medimg.compute_iou(y_pred, y, include_background, ignore_empty, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     y_pred: an array (F32). One-hot prediction.
-%     y: an array (F32). One-hot ground truth.
+%     y_pred: an array (F32/U8). One-hot prediction.
+%     y: an array (F32/U8). One-hot ground truth.
 %     include_background: Keep the first channel (bool, default true).
 %     ignore_empty: An empty ground truth gives NaN (True) or 1 / 0 (False) (bool, default true).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

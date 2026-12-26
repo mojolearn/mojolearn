@@ -2,7 +2,7 @@ function varargout = label(varargin)
 %LABEL  Connected-component labelling (skimage.measure.label): int64 labels and the number of components.
 %   [labels, num] = mojolearn.medimg.label(label_image, background, return_num, connectivity, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     label_image: an array (F32). The image to label, 1 to 3 dimensions.
+%     label_image: an array (F32/U8/I32/I64). The image to label, 1 to 3 dimensions.
 %     background: The background value (None: 0) (int|float|None, default null).
 %     return_num: Also return the number of components (bool, default false).
 %     connectivity: The neighbourhood: 1 to ndim steps (None: ndim) (int|None, default null).

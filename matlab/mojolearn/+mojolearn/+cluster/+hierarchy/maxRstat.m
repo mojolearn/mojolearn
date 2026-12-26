@@ -3,7 +3,7 @@ function varargout = maxRstat(varargin)
 %   [MR] = mojolearn.cluster.hierarchy.maxRstat(Z, R, i, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     Z: an array (F64). The linkage matrix, (n - 1) x 4 (linkage's answer).
-%     R: an array (F32). The inconsistency matrix, (n - 1) x 4 (inconsistent's answer).
+%     R: an array (F64). The inconsistency matrix, (n - 1) x 4 (inconsistent's answer).
 %     i: The column of R: 0 mean, 1 standard deviation, 2 count, 3 coefficient (int, required).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: MR

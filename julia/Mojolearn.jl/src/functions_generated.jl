@@ -11270,8 +11270,8 @@ linkage(y; method = Mojolearn._UNSET, metric = Mojolearn._UNSET, optimal_orderin
 
 Flat clusters from a linkage matrix, as SciPy's scipy.cluster.hierarchy.fcluster. criterion 'inconsistent' (the default: a merge and every merge below it with inconsistency coefficient at most t form one cluster, R computed with depth when not given), 'distance' (no two observations of a cluster farther apart than t in cophenetic distance), 'maxclust' (the lowest such threshold that gives at most t clusters), 'monocrit' and 'maxclust_monocrit' (the same with the given monocrit, one value per merge, instead of the distance). Returns the cluster number (1, 2, ...) of each observation, numbered in SciPy's order. Z is read as float32 (SciPy reads float64). Example: for the 12 points of SciPy's example and Z = ward(pdist(X)), fcluster(Z, t=3, criterion='distance') gives [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4].
 
-- `Z`: an array (F32). The linkage matrix, (n - 1) x 4 (linkage's answer).
-- `R`: an array (F32), optional. The inconsistency matrix for criterion 'inconsistent' (inconsistent's answer); None: computed with depth.
+- `Z`: an array (F64). The linkage matrix, (n - 1) x 4 (linkage's answer).
+- `R`: an array (F64), optional. The inconsistency matrix for criterion 'inconsistent' (inconsistent's answer); None: computed with depth.
 - `monocrit`: an array (F32), optional. One value per merge for criteria 'monocrit' and 'maxclust_monocrit' (it must not decrease toward the root).
 - `t` (required): The threshold ('inconsistent', 'distance', 'monocrit') or the most clusters ('maxclust', 'maxclust_monocrit').
 - `criterion` (default `"inconsistent"`): 'inconsistent', 'distance', 'maxclust', 'monocrit' or 'maxclust_monocrit'.
@@ -11289,7 +11289,7 @@ fcluster(Z; t, criterion = Mojolearn._UNSET, depth = Mojolearn._UNSET, R = nothi
 
 Cophenetic distances of a linkage matrix, as SciPy's scipy.cluster.hierarchy.cophenet: for every pair of observations the distance of the merge that first puts them in one cluster, in condensed form. With Y (the condensed distances Z was built from) it also returns the cophenetic correlation coefficient c, as the tuple (c, d). The distances are float32 values answered as float64; c is computed from float-float sums (SciPy computes in float64). Example: for SciPy's 12 corner points and Z = single(pdist(X)), the points of one corner are at cophenetic distance 1 and every other pair at 2.
 
-- `Z`: an array (F32). The linkage matrix, (n - 1) x 4.
+- `Z`: an array (F64). The linkage matrix, (n - 1) x 4.
 - `Y`: an array (F32), optional. The condensed distances Z was built from, n (n - 1) / 2 values; None: c is not computed.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -11305,7 +11305,7 @@ cophenet(Z; Y = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._func
 
 The observations in the order the linkage tree leaves them, left to right, as SciPy's scipy.cluster.hierarchy.leaves_list (each merge's first cluster before its second). Example: for SciPy's 12 corner points and Z = ward(pdist(X)), leaves_list(Z) gives [2, 0, 1, 5, 3, 4, 8, 6, 7, 11, 9, 10].
 
-- `Z`: an array (F32). The linkage matrix, (n - 1) x 4.
+- `Z`: an array (F64). The linkage matrix, (n - 1) x 4.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (leaves).
@@ -11319,7 +11319,7 @@ leaves_list(Z; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(
 
 Inconsistency statistics of a linkage matrix, as SciPy's scipy.cluster.hierarchy.inconsistent. Row i of R holds, over the merges at most d levels below merge i (itself included), the mean and the standard deviation of their distances, their count, and merge i's inconsistency coefficient (Z[i, 2] - R[i, 0]) / R[i, 1] (0 when the deviation is 0). float32 statistics answered as float64 (SciPy computes in float64). Example: for SciPy's Z = linkage([[2], [8], [0], [4], [1], [9], [9], [0]], 'ward'), the last row of inconsistent(Z) is [6.44583, 6.76771, 3, 1.12682].
 
-- `Z`: an array (F32). The linkage matrix, (n - 1) x 4.
+- `Z`: an array (F64). The linkage matrix, (n - 1) x 4.
 - `d` (default `2`): The levels below each merge included (a nonnegative integer).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -11465,7 +11465,7 @@ ward(y; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolea
 Flat clusters of observations in one call, as SciPy's scipy.cluster.hierarchy.fclusterdata: the distances of X by metric, linkage by method, then fcluster with t and criterion. Returns the cluster number (1, 2, ...) of each row. The criteria 'monocrit' and 'maxclust_monocrit' need fcluster's own monocrit argument and are refused here. Example: fclusterdata([[0], [1], [10], [11]], 2, criterion='distance') is [1, 1, 2, 2].
 
 - `X`: an array (F32). The observations, (n, m).
-- `R`: an array (F32), optional. The inconsistency matrix for criterion 'inconsistent', (n - 1) x 4; None: computed with depth.
+- `R`: an array (F64), optional. The inconsistency matrix for criterion 'inconsistent', (n - 1) x 4; None: computed with depth.
 - `t` (required): The threshold, or the most clusters for criterion 'maxclust'.
 - `criterion` (default `"inconsistent"`): 'inconsistent', 'distance' or 'maxclust', as fcluster's.
 - `metric` (default `"euclidean"`): The distance between observations: a metric of pdist by name, with pdist's defaults.
@@ -11515,7 +11515,7 @@ maxdists(Z; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Moj
 The greatest inconsistency coefficient of each merge and the merges below it, as SciPy's scipy.cluster.hierarchy.maxinconsts(Z, R): the last column of R taken over each subtree. The values are float32 answered as float64.
 
 - `Z`: an array (F64). The linkage matrix, (n - 1) x 4 (linkage's answer).
-- `R`: an array (F32). The inconsistency matrix, (n - 1) x 4 (inconsistent's answer).
+- `R`: an array (F64). The inconsistency matrix, (n - 1) x 4 (inconsistent's answer).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (MI).
@@ -11530,7 +11530,7 @@ maxinconsts(Z, R; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_ca
 The greatest value of column i of the inconsistency matrix over each merge and the merges below it, as SciPy's scipy.cluster.hierarchy.maxRstat(Z, R, i). The values are float32 answered as float64.
 
 - `Z`: an array (F64). The linkage matrix, (n - 1) x 4 (linkage's answer).
-- `R`: an array (F32). The inconsistency matrix, (n - 1) x 4 (inconsistent's answer).
+- `R`: an array (F64). The inconsistency matrix, (n - 1) x 4 (inconsistent's answer).
 - `i` (required): The column of R: 0 mean, 1 standard deviation, 2 count, 3 coefficient.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -11593,8 +11593,8 @@ is_monotonic(Z; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call
 
 Whether two labellings are the same partition under other names, as SciPy's scipy.cluster.hierarchy.is_isomorphic(T1, T2): two observations share a label in T1 exactly when they do in T2. Example: is_isomorphic([1, 1, 2], [5, 5, 3]) is True. (SciPy 1.18 answers True for [1, 2, 3, 4] and [1, 2, 1, 2], which are different partitions; here it is False.)
 
-- `T1`: an array (F64). A label per observation.
-- `T2`: an array (F64). Another label per observation.
+- `T1`: an array (F64/I32). A label per observation.
+- `T2`: an array (F64/I32). Another label per observation.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (isomorphic).
@@ -17089,7 +17089,7 @@ Update a QR factorization after a rank-k change (scipy.linalg.qr_update): from A
 - `Q`: an array (F32/F64/C64/C128). The orthogonal factor (M, M), or the economic one (M, N) of a tall matrix.
 - `R`: an array (F32/F64/C64/C128). The upper triangular factor (M, N), or the economic one (N, N).
 - `u`: an array (F32/F64/C64/C128). The vector, or the matrix of the vectors, of the update (the function's description gives its shape).
-- `v`: an array (F64/C64/C128). The right vector (N,), or the matrix (N, k) of the k vectors.
+- `v`: an array (F32/F64/C64/C128). The right vector (N,), or the matrix (N, k) of the k vectors.
 - `overwrite_qruv` (default `false`): A hint for speed in SciPy: the value does not change the result, and the arrays are never written.
 - `check_finite` (default `true`): Refuse an infinity or NaN in the arrays; False skips the check, as SciPy's does.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -18672,8 +18672,8 @@ end # @eval AdaptersMedimage
 
 Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
 
-- `y_pred`: an array (F32). One-hot prediction (batch, channels, 1 to 3 spatial axes).
-- `y`: an array (F32). One-hot ground truth of the same shape.
+- `y_pred`: an array (F32/U8). One-hot prediction (batch, channels, 1 to 3 spatial axes).
+- `y`: an array (F32/U8). One-hot ground truth of the same shape.
 - `include_background` (default `true`): Keep the first channel.
 - `ignore_empty` (default `true`): An empty ground truth gives NaN (True) or 1 / 0 (False).
 - `num_classes` (default `nothing`): Only None (one-hot arrays).
@@ -18691,8 +18691,8 @@ compute_dice(y_pred, y; include_background = Mojolearn._UNSET, ignore_empty = Mo
 
 Intersection over union per batch item and class (monai.metrics.compute_iou).
 
-- `y_pred`: an array (F32). One-hot prediction.
-- `y`: an array (F32). One-hot ground truth.
+- `y_pred`: an array (F32/U8). One-hot prediction.
+- `y`: an array (F32/U8). One-hot ground truth.
 - `include_background` (default `true`): Keep the first channel.
 - `ignore_empty` (default `true`): An empty ground truth gives NaN (True) or 1 / 0 (False).
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -18709,8 +18709,8 @@ compute_iou(y_pred, y; include_background = Mojolearn._UNSET, ignore_empty = Moj
 
 Per batch item and class [tp, fp, tn, fn] counts of one-hot segmentations (monai.metrics.get_confusion_matrix).
 
-- `y_pred`: an array (F32). One-hot prediction.
-- `y`: an array (F32). One-hot ground truth.
+- `y_pred`: an array (F32/U8). One-hot prediction.
+- `y`: an array (F32/U8). One-hot ground truth.
 - `include_background` (default `true`): Keep the first channel.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -18726,7 +18726,7 @@ get_confusion_matrix(y_pred, y; include_background = Mojolearn._UNSET, numeric_m
 
 A rate of a confusion matrix whose last axis is [tp, fp, tn, fn] (monai.metrics.compute_confusion_matrix_metric).
 
-- `confusion_matrix`: an array (F32). Counts whose last axis is [tp, fp, tn, fn].
+- `confusion_matrix`: an array (F32/U8). Counts whose last axis is [tp, fp, tn, fn].
 - `metric_name` (required): MONAI's metric name or alias ('sensitivity', 'precision', 'f1 score', ...).
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -18742,8 +18742,8 @@ compute_confusion_matrix_metric(confusion_matrix; metric_name, numeric_mode = Mo
 
 Volume similarity per batch item and class (SimpleITK LabelOverlapMeasuresImageFilter's VolumeSimilarity, y_pred the source).
 
-- `y_pred`: an array (F32). One-hot prediction.
-- `y`: an array (F32). One-hot ground truth.
+- `y_pred`: an array (F32/U8). One-hot prediction.
+- `y`: an array (F32/U8). One-hot ground truth.
 - `include_background` (default `true`): Keep the first channel.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -18759,8 +18759,8 @@ compute_volume_similarity(y_pred, y; include_background = Mojolearn._UNSET, nume
 
 Hausdorff distance between the surfaces of prediction and ground truth (monai.metrics.compute_hausdorff_distance).
 
-- `y_pred`: an array (F32). One-hot prediction.
-- `y`: an array (F32). One-hot ground truth.
+- `y_pred`: an array (F32/U8). One-hot prediction.
+- `y`: an array (F32/U8). One-hot ground truth.
 - `include_background` (default `false`): Keep the first channel.
 - `distance_metric` (default `"euclidean"`): Only 'euclidean' is computed ('chessboard' and 'taxicab' are refused).
 - `percentile` (default `nothing`): A percentile of the distances in [0, 100] instead of the maximum.
@@ -18780,8 +18780,8 @@ compute_hausdorff_distance(y_pred, y; include_background = Mojolearn._UNSET, dis
 
 Average surface distance from the prediction to the ground truth (monai.metrics.compute_average_surface_distance).
 
-- `y_pred`: an array (F32). One-hot prediction.
-- `y`: an array (F32). One-hot ground truth.
+- `y_pred`: an array (F32/U8). One-hot prediction.
+- `y`: an array (F32/U8). One-hot ground truth.
 - `include_background` (default `false`): Keep the first channel.
 - `symmetric` (default `false`): Average both directions.
 - `distance_metric` (default `"euclidean"`): Only 'euclidean' is computed.
@@ -18800,7 +18800,7 @@ compute_average_surface_distance(y_pred, y; include_background = Mojolearn._UNSE
 
 Connected-component labelling (skimage.measure.label): int64 labels and the number of components.
 
-- `label_image`: an array (F32). The image to label, 1 to 3 dimensions.
+- `label_image`: an array (F32/U8/I32/I64). The image to label, 1 to 3 dimensions.
 - `background` (default `nothing`): The background value (None: 0).
 - `return_num` (default `false`): Also return the number of components.
 - `connectivity` (default `nothing`): The neighbourhood: 1 to ndim steps (None: ndim).
@@ -18819,7 +18819,7 @@ label(label_image; background = Mojolearn._UNSET, return_num = Mojolearn._UNSET,
 
 The voxel count of every label 0 .. max of a label image.
 
-- `label_image`: an array (F32). Integer labels, 1 to 3 dimensions.
+- `label_image`: an array (F32/U8/I32/I64). Integer labels, 1 to 3 dimensions.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -18834,7 +18834,7 @@ region_sizes(label_image; numeric_mode = Mojolearn._UNSET, device = Mojolearn._U
 
 The mask of the largest connected component(s) (monai get_largest_connected_component_mask).
 
-- `img`: an array (F32). The image, 1 to 3 dimensions (non-zero is foreground).
+- `img`: an array (F32/U8). The image, 1 to 3 dimensions (non-zero is foreground).
 - `connectivity` (default `nothing`): The neighbourhood: 1 to ndim steps (None: ndim).
 - `num_components` (default `1`): How many of the largest components to keep (at least 1).
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -18851,8 +18851,8 @@ get_largest_connected_component_mask(img; connectivity = Mojolearn._UNSET, num_c
 
 Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent).
 
-- `fixed`: an array (F32). The fixed image, 1 to 3 dimensions.
-- `moving`: an array (F32). The moving image, the fixed image's rank.
+- `fixed`: an array (F32/U8). The fixed image, 1 to 3 dimensions.
+- `moving`: an array (F32/U8). The moving image, the fixed image's rank.
 - `metric` (default `"mean_squares"`): 'mean_squares' or 'correlation'.
 - `learning_rate` (default `1.0`): The gradient step (positive).
 - `number_of_iterations` (default `100`): Iterations per level (non-negative).
@@ -18876,8 +18876,8 @@ register_rigid(fixed, moving; metric = Mojolearn._UNSET, learning_rate = Mojolea
 
 Affine registration: the matrix and translation that best map fixed onto moving.
 
-- `fixed`: an array (F32). The fixed image, 1 to 3 dimensions.
-- `moving`: an array (F32). The moving image, the fixed image's rank.
+- `fixed`: an array (F32/U8). The fixed image, 1 to 3 dimensions.
+- `moving`: an array (F32/U8). The moving image, the fixed image's rank.
 - `metric` (default `"mean_squares"`): 'mean_squares' or 'correlation'.
 - `learning_rate` (default `1.0`): The gradient step (positive).
 - `number_of_iterations` (default `100`): Iterations per level (non-negative).
@@ -18901,9 +18901,9 @@ register_affine(fixed, moving; metric = Mojolearn._UNSET, learning_rate = Mojole
 
 Deformable registration by Thirion's demons (SimpleITK DemonsRegistrationFilter): the displacement field.
 
-- `fixed`: an array (F32). The fixed image, 1 to 3 dimensions.
-- `moving`: an array (F32). The moving image, the fixed image's shape.
-- `initial_displacement_field`: an array (F32), optional. (ndim, *fixed.shape) starting field (None: zero).
+- `fixed`: an array (F32/U8). The fixed image, 1 to 3 dimensions.
+- `moving`: an array (F32/U8). The moving image, the fixed image's shape.
+- `initial_displacement_field`: an array (F32/U8), optional. (ndim, *fixed.shape) starting field (None: zero).
 - `number_of_iterations` (default `50`): Iterations (non-negative).
 - `standard_deviations` (default `1.0`): The field's Gaussian smoothing sigma (one value for every axis).
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -18920,8 +18920,8 @@ demons_registration(fixed, moving; number_of_iterations = Mojolearn._UNSET, stan
 
 Resample an image along a displacement field (output voxel o reads the image at o + field[:, o]).
 
-- `image`: an array (F32). The image, 1 to 3 dimensions.
-- `displacement_field`: an array (F32). (ndim, *grid) displacements in voxels.
+- `image`: an array (F32/U8). The image, 1 to 3 dimensions.
+- `displacement_field`: an array (F32/U8). (ndim, *grid) displacements in voxels.
 - `order` (default `1`): Spline order 0 to 5.
 - `mode` (default `"constant"`): The boundary mode.
 - `cval` (default `0.0`): The value outside the image for the constant modes.
@@ -18940,8 +18940,8 @@ warp(image, displacement_field; order = Mojolearn._UNSET, mode = Mojolearn._UNSE
 
 Compose two displacement fields: first, then second.
 
-- `first`: an array (F32). (ndim, *spatial) field.
-- `second`: an array (F32). A field of the same shape.
+- `first`: an array (F32/U8). (ndim, *spatial) field.
+- `second`: an array (F32/U8). A field of the same shape.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -21169,7 +21169,7 @@ affine_transform(input, matrix; offset = Mojolearn._UNSET, output_shape = Mojole
 
 Fill the holes of a binary image (scipy.ndimage.binary_fill_holes); the result is a bool array.
 
-- `input`: an array (F32). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
+- `input`: an array (F32/U8). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 - `structure`: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: the face cross).
 - `output`: an array (F32/F64/I32/I64/U8/U32/BOOL), optional. An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
 - `origin` (default `0`): Where the structure's centre lies from its middle element, one whole number or one for each filtered axis.
@@ -21188,9 +21188,9 @@ binary_fill_holes(input; structure = nothing, output = nothing, origin = Mojolea
 
 Binary erosion (scipy.ndimage.binary_erosion); the result is a bool array.
 
-- `input`: an array (F32). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
+- `input`: an array (F32/U8). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 - `structure`: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
-- `mask`: an array (F32), optional. Only elements where the mask is not 0 change, at every iteration; the input's shape.
+- `mask`: an array (F32/U8), optional. Only elements where the mask is not 0 change, at every iteration; the input's shape.
 - `output`: an array (F32/F64/I32/I64/U8/U32/BOOL), optional. An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
 - `iterations` (default `1`): How many times the erosion is applied; below 1, until nothing changes.
 - `border_value` (default `0`): The value read outside the image (its truth).
@@ -21211,9 +21211,9 @@ binary_erosion(input; structure = nothing, iterations = Mojolearn._UNSET, mask =
 
 Binary dilation (scipy.ndimage.binary_dilation); the result is a bool array.
 
-- `input`: an array (F32). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
+- `input`: an array (F32/U8). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 - `structure`: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
-- `mask`: an array (F32), optional. Only elements where the mask is not 0 change, at every iteration; the input's shape.
+- `mask`: an array (F32/U8), optional. Only elements where the mask is not 0 change, at every iteration; the input's shape.
 - `output`: an array (F32/F64/I32/I64/U8/U32/BOOL), optional. An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
 - `iterations` (default `1`): How many times the dilation is applied; below 1, until nothing changes.
 - `border_value` (default `0`): The value read outside the image (its truth).
@@ -21234,9 +21234,9 @@ binary_dilation(input; structure = nothing, iterations = Mojolearn._UNSET, mask 
 
 Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations; the result is a bool array.
 
-- `input`: an array (F32). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
+- `input`: an array (F32/U8). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 - `structure`: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
-- `mask`: an array (F32), optional. Only elements where the mask is not 0 change, at every iteration; the input's shape.
+- `mask`: an array (F32/U8), optional. Only elements where the mask is not 0 change, at every iteration; the input's shape.
 - `output`: an array (F32/F64/I32/I64/U8/U32/BOOL), optional. An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
 - `iterations` (default `1`): How many erosions (then dilations).
 - `origin` (default `0`): The structure's placement, one value or one for each filtered axis (0: centred).
@@ -21257,9 +21257,9 @@ binary_opening(input; structure = nothing, iterations = Mojolearn._UNSET, output
 
 Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions; the result is a bool array.
 
-- `input`: an array (F32). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
+- `input`: an array (F32/U8). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 - `structure`: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
-- `mask`: an array (F32), optional. Only elements where the mask is not 0 change, at every iteration; the input's shape.
+- `mask`: an array (F32/U8), optional. Only elements where the mask is not 0 change, at every iteration; the input's shape.
 - `output`: an array (F32/F64/I32/I64/U8/U32/BOOL), optional. An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
 - `iterations` (default `1`): How many dilations (then erosions).
 - `origin` (default `0`): The structure's placement, one value or one for each filtered axis (0: centred).
@@ -21280,7 +21280,7 @@ binary_closing(input; structure = nothing, iterations = Mojolearn._UNSET, output
 
 Label the connected features of an array (scipy.ndimage.label): every connected group of non-zero elements gets one label 1, 2, ...; zero is background. Returns (labeled, num_features), labeled int32 of the input's shape.
 
-- `input`: an array (F32). The array to label, 1 to 8 dimensions: its non-zero elements are the features.
+- `input`: an array (F32/U8). The array to label, 1 to 8 dimensions: its non-zero elements are the features.
 - `structure`: an array (F32), optional. Length 3 on every axis and the same turned about its centre: its non-zero entries are the neighbours that join (None: the face cross, scipy's generate_binary_structure(ndim, 1)).
 - `output`: an array (F32/F64/I32/I64/U8/U32), optional. An array of the input's shape that the labels are written into, in its dtype; the answer is then num_features alone, as SciPy's. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -21298,7 +21298,7 @@ label(input; structure = nothing, output = nothing, numeric_mode = Mojolearn._UN
 
 Hit or miss transform (scipy.ndimage.binary_hit_or_miss): the elements where every element of structure1 lies on the image and every element of structure2 on its background.
 
-- `input`: an array (F32). The binary image, 1 to 8 dimensions.
+- `input`: an array (F32/U8). The binary image, 1 to 8 dimensions.
 - `output`: an array (F32/F64/I32/I64/U8/U32/BOOL), optional. An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `structure1`: an array (F32), optional. The elements that must lie on the image (None: generate_binary_structure(n, 1)).
 - `structure2`: an array (F32), optional. The elements that must lie on the background (None: those structure1 leaves out).
@@ -21318,10 +21318,10 @@ binary_hit_or_miss(input; structure1 = nothing, structure2 = nothing, output = n
 
 Grow a binary image inside a mask until nothing changes (scipy.ndimage.binary_propagation): binary_dilation with iterations below 1. A structure that never settles is refused.
 
-- `input`: an array (F32). The binary image, 1 to 8 dimensions.
+- `input`: an array (F32/U8). The binary image, 1 to 8 dimensions.
 - `output`: an array (F32/F64/I32/I64/U8/U32/BOOL), optional. An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `structure`: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1)).
-- `mask`: an array (F32), optional. The elements the image may grow into (not 0), of the input's shape.
+- `mask`: an array (F32/U8), optional. The elements the image may grow into (not 0), of the input's shape.
 - `border_value` (default `0`): The value read past the edges (its truth).
 - `origin` (default `0`): The structure's placement, one value or one for each filtered axis.
 - `axes` (default `nothing`): The axes the structure acts over (None: every axis).
@@ -21483,8 +21483,8 @@ geometric_transform(input; mapping, output_shape = Mojolearn._UNSET, output = no
 
 A function of the elements of each label (scipy.ndimage.labeled_comprehension). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a label's elements as one vector, in the order of their positions, and answers one value; a Python function is never called. A label has as many elements as it has: the program is captured on a vector of any length, and its input takes each label's own length, the sums and the means with it. A program that names a length itself (a reshape, a constant vector, a tensor of data) serves the labels of that length only. With pass_positions=True it takes a second vector, the elements' positions in the flattened input. The labels are evaluated side by side, on the GPU one thread each, or one thread for each element of a label of many elements, in 64-bit arithmetic. Without labels, or without index (the elements whose label is above 0), the answer is func of that one group, in out_dtype too, also when the group is empty. Example: with the program sum(x), labeled_comprehension([1, 2, 3], [1, 1, 2], [1, 2, 3], func, float, -1) is [3, 3, -1].
 
-- `input`: an array (F64). The array whose elements are taken by label, 1 to 8 dimensions.
-- `labels`: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+- `input`: an array (F64/F32/I32/I64/U8). The array whose elements are taken by label, 1 to 8 dimensions.
+- `labels`: an array (F64/F32/I32/I64/U8), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 - `index` (default `nothing`): The label or labels to answer (None: the elements whose label is above 0, as one group).
 - `func` (default `nothing`): A UserObjective whose program takes a label's elements as a vector (with pass_positions their positions as a second one) and answers one value.
 - `out_dtype` (default `nothing`): The answer's type (None: float64). A value becomes an integer toward zero; NaN and a value the integer type does not hold, a negative one for an unsigned type among them, are refused, where SciPy's result depends on the machine.
@@ -21503,7 +21503,7 @@ labeled_comprehension(input, labels; index, func, out_dtype, default, pass_posit
 
 Euclidean distance transform (scipy.ndimage.distance_transform_edt): the distance of each element that is not 0 to the nearest 0. Example: distance_transform_edt([0, 1, 1, 1, 0]) is [0, 1, 2, 1, 0].
 
-- `input`: an array (F32). The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
+- `input`: an array (F32/U8). The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
 - `distances`: an array (F64/I32/U32), optional. An array of the input's shape and of the distances' own dtype, which they are written into; the answer is then without them. Only with return_distances. None: a new array.
 - `indices`: an array (I32), optional. An int32 array, one array of the input's shape for each axis, which the positions are written into; the answer is then without them. Only with return_indices. None: a new array.
 - `sampling` (default `nothing`): The spacing of the elements, one value or one for each axis (None: 1). It is only used for the Euclidean metric, as in SciPy: distance_transform_bf's other two count steps.
@@ -21523,7 +21523,7 @@ distance_transform_edt(input; sampling = Mojolearn._UNSET, return_distances = Mo
 
 Chamfer distance transform (scipy.ndimage.distance_transform_cdt): the chessboard or taxicab distance of each element that is not 0 to the nearest 0, or the fewest steps of a structure, int32.
 
-- `input`: an array (F32). The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
+- `input`: an array (F32/U8). The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
 - `distances`: an array (F64/I32/U32), optional. An array of the input's shape and of the distances' own dtype, which they are written into; the answer is then without them. Only with return_distances. None: a new array.
 - `indices`: an array (I32), optional. An int32 array, one array of the input's shape for each axis, which the positions are written into; the answer is then without them. Only with return_indices. None: a new array.
 - `metric` (default `"chessboard"`): 'chessboard' (the largest step along an axis), 'taxicab' (the sum of the steps; also 'cityblock', 'manhattan'), or a structure of length 3 on every axis: a step goes from an element to a neighbour that the first half of the structure, in row-major order, keeps, and then to one it keeps turned about the centre, as scipy's two passes do.
@@ -21543,7 +21543,7 @@ distance_transform_cdt(input; metric = Mojolearn._UNSET, return_distances = Mojo
 
 Distance transform in a named metric (scipy.ndimage.distance_transform_bf): the distance of each element that is not 0 to the nearest 0, float64 for 'euclidean', uint32 for 'taxicab' and 'chessboard'.
 
-- `input`: an array (F32). The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
+- `input`: an array (F32/U8). The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
 - `distances`: an array (F64/I32/U32), optional. An array of the input's shape and of the distances' own dtype, which they are written into; the answer is then without them. Only with return_distances. None: a new array.
 - `indices`: an array (I32), optional. An int32 array, one array of the input's shape for each axis, which the positions are written into; the answer is then without them. Only with return_indices. None: a new array.
 - `metric` (default `"euclidean"`): 'euclidean', 'taxicab' (also 'cityblock', 'manhattan') or 'chessboard'.
@@ -22280,8 +22280,8 @@ rotate(input; angle, axes = Mojolearn._UNSET, reshape = Mojolearn._UNSET, output
 
 Sum of the elements of each label (scipy.ndimage.sum_labels). Example: sum_labels([1, 2, 3], labels=[1, 1, 2], index=[1, 2]) is [3, 3].
 
-- `input`: an array (F64). The array to measure, 1 to 8 dimensions.
-- `labels`: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+- `input`: an array (F64/F32/I32/I64/U8). The array to measure, 1 to 8 dimensions.
+- `labels`: an array (F64/F32/I32/I64/U8), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 - `index` (default `nothing`): The label or labels to measure (None: the elements whose label is above 0, as one group).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -22296,8 +22296,8 @@ sum_labels(input; labels = nothing, index = Mojolearn._UNSET, device = Mojolearn
 
 Mean of the elements of each label (scipy.ndimage.mean).
 
-- `input`: an array (F64). The array to measure, 1 to 8 dimensions.
-- `labels`: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+- `input`: an array (F64/F32/I32/I64/U8). The array to measure, 1 to 8 dimensions.
+- `labels`: an array (F64/F32/I32/I64/U8), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 - `index` (default `nothing`): The label or labels to measure (None: the elements whose label is above 0, as one group).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -22312,8 +22312,8 @@ mean(input; labels = nothing, index = Mojolearn._UNSET, device = Mojolearn._UNSE
 
 Variance of the elements of each label, over their number (scipy.ndimage.variance).
 
-- `input`: an array (F64). The array to measure, 1 to 8 dimensions.
-- `labels`: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+- `input`: an array (F64/F32/I32/I64/U8). The array to measure, 1 to 8 dimensions.
+- `labels`: an array (F64/F32/I32/I64/U8), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 - `index` (default `nothing`): The label or labels to measure (None: the elements whose label is above 0, as one group).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -22328,8 +22328,8 @@ variance(input; labels = nothing, index = Mojolearn._UNSET, device = Mojolearn._
 
 Standard deviation of the elements of each label (scipy.ndimage.standard_deviation): the square root of variance.
 
-- `input`: an array (F64). The array to measure, 1 to 8 dimensions.
-- `labels`: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+- `input`: an array (F64/F32/I32/I64/U8). The array to measure, 1 to 8 dimensions.
+- `labels`: an array (F64/F32/I32/I64/U8), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 - `index` (default `nothing`): The label or labels to measure (None: the elements whose label is above 0, as one group).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -22344,8 +22344,8 @@ standard_deviation(input; labels = nothing, index = Mojolearn._UNSET, device = M
 
 Smallest element of each label (scipy.ndimage.minimum).
 
-- `input`: an array (F64). The array to measure, 1 to 8 dimensions.
-- `labels`: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+- `input`: an array (F64/F32/I32/I64/U8). The array to measure, 1 to 8 dimensions.
+- `labels`: an array (F64/F32/I32/I64/U8), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 - `index` (default `nothing`): The label or labels to measure (None: the elements whose label is above 0, as one group).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -22360,8 +22360,8 @@ minimum(input; labels = nothing, index = Mojolearn._UNSET, device = Mojolearn._U
 
 Largest element of each label (scipy.ndimage.maximum).
 
-- `input`: an array (F64). The array to measure, 1 to 8 dimensions.
-- `labels`: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+- `input`: an array (F64/F32/I32/I64/U8). The array to measure, 1 to 8 dimensions.
+- `labels`: an array (F64/F32/I32/I64/U8), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 - `index` (default `nothing`): The label or labels to measure (None: the elements whose label is above 0, as one group).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -22376,8 +22376,8 @@ maximum(input; labels = nothing, index = Mojolearn._UNSET, device = Mojolearn._U
 
 Smallest and largest elements of each label and their positions (scipy.ndimage.extrema): (minimums, maximums, min_positions, max_positions).
 
-- `input`: an array (F64). The array to measure, 1 to 8 dimensions.
-- `labels`: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+- `input`: an array (F64/F32/I32/I64/U8). The array to measure, 1 to 8 dimensions.
+- `labels`: an array (F64/F32/I32/I64/U8), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 - `index` (default `nothing`): The label or labels to measure (None: the elements whose label is above 0, as one group).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -22395,8 +22395,8 @@ extrema(input; labels = nothing, index = Mojolearn._UNSET, device = Mojolearn._U
 
 Position of the smallest element of each label, the first of equals (scipy.ndimage.minimum_position).
 
-- `input`: an array (F64). The array to measure, 1 to 8 dimensions.
-- `labels`: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+- `input`: an array (F64/F32/I32/I64/U8). The array to measure, 1 to 8 dimensions.
+- `labels`: an array (F64/F32/I32/I64/U8), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 - `index` (default `nothing`): The label or labels to measure (None: the elements whose label is above 0, as one group).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -22411,8 +22411,8 @@ minimum_position(input; labels = nothing, index = Mojolearn._UNSET, device = Moj
 
 Position of the largest element of each label, the first of equals (scipy.ndimage.maximum_position).
 
-- `input`: an array (F64). The array to measure, 1 to 8 dimensions.
-- `labels`: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+- `input`: an array (F64/F32/I32/I64/U8). The array to measure, 1 to 8 dimensions.
+- `labels`: an array (F64/F32/I32/I64/U8), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 - `index` (default `nothing`): The label or labels to measure (None: the elements whose label is above 0, as one group).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -22427,8 +22427,8 @@ maximum_position(input; labels = nothing, index = Mojolearn._UNSET, device = Moj
 
 Median of the elements of each label (scipy.ndimage.median).
 
-- `input`: an array (F64). The array to measure, 1 to 8 dimensions.
-- `labels`: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+- `input`: an array (F64/F32/I32/I64/U8). The array to measure, 1 to 8 dimensions.
+- `labels`: an array (F64/F32/I32/I64/U8), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 - `index` (default `nothing`): The label or labels to measure (None: the elements whose label is above 0, as one group).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -22443,8 +22443,8 @@ median(input; labels = nothing, index = Mojolearn._UNSET, device = Mojolearn._UN
 
 Centre of mass of each label (scipy.ndimage.center_of_mass): the mean position of its elements, weighted by their values.
 
-- `input`: an array (F64). The array to measure, 1 to 8 dimensions.
-- `labels`: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+- `input`: an array (F64/F32/I32/I64/U8). The array to measure, 1 to 8 dimensions.
+- `labels`: an array (F64/F32/I32/I64/U8), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 - `index` (default `nothing`): The label or labels to measure (None: the elements whose label is above 0, as one group).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -22459,8 +22459,8 @@ center_of_mass(input; labels = nothing, index = Mojolearn._UNSET, device = Mojol
 
 Histogram of the elements of each label in equal bins from min to max (scipy.ndimage.histogram): a bin holds its lower edge, the last bin both.
 
-- `input`: an array (F64). The array to measure, 1 to 8 dimensions.
-- `labels`: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+- `input`: an array (F64/F32/I32/I64/U8). The array to measure, 1 to 8 dimensions.
+- `labels`: an array (F64/F32/I32/I64/U8), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 - `min` (required): The first bin's lower edge.
 - `max` (required): The last bin's upper edge.
 - `bins` (required): The number of bins.
@@ -22478,7 +22478,7 @@ histogram(input; min, max, bins, labels = nothing, index = Mojolearn._UNSET, dev
 
 The box of each label of an array (scipy.ndimage.find_objects): a list with, for label i + 1, the first position and the one past the last on each axis. Example: find_objects([0, 1, 1, 0, 2]) is [[[1, 3]], [[4, 5]]].
 
-- `input`: an array (F64). The labelled array, 1 to 8 dimensions.
+- `input`: an array (F64/F32/I32/I64/U8). The labelled array, 1 to 8 dimensions.
 - `max_label` (default `0`): The largest label to look for; below 1, the array's largest.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -22493,7 +22493,7 @@ find_objects(input; max_label = Mojolearn._UNSET, device = Mojolearn._UNSET, kwa
 
 The positions of each distinct value of an array of whole numbers (scipy.ndimage.value_indices). Example: value_indices([1, 0, 1]) is {0: ([1],), 1: ([0, 2],)}.
 
-- `arr`: an array (F64). An array of whole numbers, 1 to 8 dimensions.
+- `arr`: an array (F64/F32/I32/I64/U8). An array of whole numbers, 1 to 8 dimensions.
 - `ignore_value` (default `nothing`): A value to leave out.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -22508,7 +22508,7 @@ value_indices(arr; ignore_value = Mojolearn._UNSET, device = Mojolearn._UNSET, k
 
 Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
 
-- `input`: an array (F64). The labelled array, 1 to 8 dimensions.
+- `input`: an array (F64/F32/I32/I64/U8). The labelled array, 1 to 8 dimensions.
 - `markers`: an array (F64). Whole numbers of the input's shape: a value that is not 0 marks an element; the elements marked below 0 grow after the others.
 - `structure`: an array (F32), optional. The neighbours an element is reached from, 3 on every axis (None: the ones along the axes).
 - `output`: an array (F32/F64/I32/I64/U8/U32), optional. An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
@@ -25052,7 +25052,7 @@ bisect(; f, a, b, args = Mojolearn._UNSET, xtol = Mojolearn._UNSET, rtol = Mojol
 """
     newton(x0; func, fprime, args, tol, maxiter, fprime2, x1, rtol, full_output, disp, numeric_mode, device, kwargs...)
 
-Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). A single start runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
 
 - `x0`: an array (F32). The start, one number or an array of them.
 - `func` (default `nothing`): The function: a UserObjective whose program takes one value and answers one.
@@ -28483,7 +28483,7 @@ oaconvolve(in1, in2; mode = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = 
 
 Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).
 
-- `signal`: an array (F64). The signal, real, 1-D.
+- `signal`: an array (F32/F64). The signal, real, 1-D.
 - `divisor`: an array (F64). The divisor, real, 1-D, its first term not zero.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -28566,7 +28566,7 @@ check_NOLA(; window, nperseg, noverlap, tol = Mojolearn._UNSET, device = Mojolea
 
 The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it (of two of one height the later: SciPy leaves that open), from the highest peak down. The properties come as fields of their SciPy names, those of the conditions given. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].
 
-- `x`: an array (F64). The signal, 1-D.
+- `x`: an array (F32/F64). The signal, 1-D.
 - `height` (default `nothing`): The height of a peak.
 - `threshold` (default `nothing`): The height of a peak above its two neighbours.
 - `distance` (default `nothing`): The least number of samples between two peaks, at least 1.
@@ -28601,7 +28601,7 @@ find_peaks(x; height = Mojolearn._UNSET, threshold = Mojolearn._UNSET, distance 
 
 How far each peak stands above the higher of the two valleys beside it (scipy.signal.peak_prominences), with those valleys' lowest samples. The same bits on every device. Example: peak_prominences([0, 2, 1, 3, 0], [1, 3]) has the prominences [1, 3].
 
-- `x`: an array (F64). The signal, 1-D.
+- `x`: an array (F32/F64). The signal, 1-D.
 - `peaks` (required): The places of the peaks in x.
 - `wlen` (default `nothing`): The samples around a peak its valleys are looked for in; None is the whole signal.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -28619,7 +28619,7 @@ peak_prominences(x; peaks, wlen = Mojolearn._UNSET, device = Mojolearn._UNSET, k
 
 The width of each peak at a share of its prominence below its top (scipy.signal.peak_widths), the ends found on straight lines between samples. prominence_data is the three arrays peak_prominences gives; without it they are computed. The same bits on every device. Example: peak_widths([0, 1, 2, 1, 0], [2]) has the width 2 at the height 1.
 
-- `x`: an array (F64). The signal, 1-D.
+- `x`: an array (F32/F64). The signal, 1-D.
 - `peaks` (required): The places of the peaks in x.
 - `rel_height` (default `0.5`): The share of the prominence below the peak; 1 is at its lowest contour.
 - `prominences` (default `nothing`): The prominences (the first item of Python's prominence_data).
@@ -28642,7 +28642,7 @@ peak_widths(x; peaks, rel_height = Mojolearn._UNSET, prominences = Mojolearn._UN
 
 Where the data compares with every neighbour within `order` samples along an axis (scipy.signal.argrelextrema). comparator is the comparison's name: 'greater', 'less', 'greater_equal' or 'less_equal' (SciPy takes NumPy's function of that name). The answer is one row of indices an axis, as SciPy's tuple. The same bits on every device. Example: argrelextrema([1, 3, 2], 'greater') is [[1]].
 
-- `data`: an array (F64). The data, any rank.
+- `data`: an array (F32/F64). The data, any rank.
 - `comparator` (required): The comparison a sample must meet with each neighbour.
 - `axis` (default `0`): The axis to go along (negative counts from the last).
 - `order` (default `1`): How many neighbours on each side are compared.
@@ -28660,7 +28660,7 @@ argrelextrema(data; comparator, axis = Mojolearn._UNSET, order = Mojolearn._UNSE
 
 The relative minima along an axis (scipy.signal.argrelmin): argrelextrema with 'less'. Example: argrelmin([3, 1, 2]) is [[1]].
 
-- `data`: an array (F64). The data, any rank.
+- `data`: an array (F32/F64). The data, any rank.
 - `axis` (default `0`): The axis to go along (negative counts from the last).
 - `order` (default `1`): How many neighbours on each side are compared.
 - `mode` (default `"clip"`): What stands past the ends: the end sample again ('clip'), or the other end ('wrap').
@@ -28677,7 +28677,7 @@ argrelmin(data; axis = Mojolearn._UNSET, order = Mojolearn._UNSET, mode = Mojole
 
 The relative maxima along an axis (scipy.signal.argrelmax): argrelextrema with 'greater'. Example: argrelmax([1, 3, 2]) is [[1]].
 
-- `data`: an array (F64). The data, any rank.
+- `data`: an array (F32/F64). The data, any rank.
 - `axis` (default `0`): The axis to go along (negative counts from the last).
 - `order` (default `1`): How many neighbours on each side are compared.
 - `mode` (default `"clip"`): What stands past the ends: the end sample again ('clip'), or the other end ('wrap').
@@ -28857,7 +28857,7 @@ Simulate the output of a continuous linear system (scipy.signal.lsim). system is
 - `s1`: an array (F64/C128). Its second item: the denominator, the poles or B.
 - `s2`: an array (F64/C128), optional. Its third item: the gain or C (a discrete (num, den, dt): dt).
 - `s3`: an array (F64/C128), optional. Its fourth item: D (a discrete (zeros, poles, gain, dt): dt).
-- `U`: an array (F64), optional. The input at the times T; None or 0 is no input.
+- `U`: an array (F32/F64), optional. The input at the times T; None or 0 is no input.
 - `T` (required): The times, equally spaced, from 0 or later.
 - `X0` (default `nothing`): The first state; None is zeros.
 - `interp` (default `true`): The input between two times is a straight line; False: the first's value.
@@ -28923,7 +28923,7 @@ Simulate the output of a discrete linear system (scipy.signal.dlsim). system is 
 - `s2`: an array (F64/C128), optional. Its third item: the gain or C (a discrete (num, den, dt): dt).
 - `s3`: an array (F64/C128), optional. Its fourth item: D (a discrete (zeros, poles, gain, dt): dt).
 - `s4`: an array (F64/C128), optional. The fifth item of a discrete (A, B, C, D, dt): dt.
-- `u`: an array (F64). The input, one row a step (one number a step for one input).
+- `u`: an array (F32/F64). The input, one row a step (one number a step for one input).
 - `t` (default `nothing`): The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. One time alone is the end of the simulation, and the input is 0 at the steps before it.
 - `x0` (default `nothing`): The first state; None is zeros.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -29766,9 +29766,9 @@ stft_extent(win, settings; n, axes_seq = Mojolearn._UNSET, center_bins = Mojolea
 
 The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau), a complex128 array of one value per frequency (as SciPy). Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
 
-- `x`: an array (F64). The observation times.
-- `y`: an array (F64). The observations.
-- `freqs`: an array (F64). The frequencies (angular unless frequency_unit='cycles').
+- `x`: an array (F64). The observation times (finite).
+- `y`: an array (F64). The observations (finite).
+- `freqs`: an array (F64). The frequencies (finite; angular unless frequency_unit='cycles').
 - `weights`: an array (F64), optional. Non-negative weights of the observations (None: equal).
 - `precenter` (default `false`): Subtract the mean of y first.
 - `normalize` (default `"power"`): False / 'power', True / 'normalize', or 'amplitude'.
@@ -29941,7 +29941,7 @@ system_tf(num, den; dt = nothing, device = Mojolearn._UNSET, kwargs...) = Mojole
 
 The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C, D) by name. Example: system_output([1, 1, 1], num=[1], den=[1, -0.5], dt=1)'s output is [[0], [1], [1.5]].
 
-- `U`: an array (F64), optional. The input, one row a time (one number a time for one input).
+- `U`: an array (F32/F64), optional. The input, one row a time (one number a time for one input).
 - `num`: an array (F64), optional. The numerator, the highest power first, or one a row for several outputs.
 - `den`: an array (F64), optional. The denominator.
 - `zeros`: an array (F64/C128), optional. The zeros, real or complex.

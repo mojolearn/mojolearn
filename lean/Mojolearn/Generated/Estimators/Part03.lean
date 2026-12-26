@@ -2766,8 +2766,8 @@ def runMetadata (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value :
   Runtime.call m.model 631 "run_metadata" Option.none Option.none Option.none kwargs
 
 /-- Give a trainer made with named parameters its tensors, once, before any other call: one float32 array per tensor of parameter_registry, under its name and in its shape. A model made by for_inference also takes a bfloat16 tensor (one 2-D array of bits) or an int8 tensor (2-D int8 codes and int32 exponents, one per row), expanded exactly; all packed tensors of one model share one format. Raises ValueError when a name is missing or unknown, a shape differs or a value is not finite, and an error when the parameters were already given. Returns the trainer. Outputs: `self`: The object itself, changed in place (Python's return self). -/
-def loadParameters (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 632 "load_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+def loadParameters (m : LanguageModelTrainer) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 632 "load_parameters" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed arrays) #[("self", 6)]
 
 /-- Replace the training state with one export_state returned: its metadata text and its parameters, first and second moments and flags. The whole state is checked before anything changes, and any open device session is released without being exported. Raises ValueError for missing or unknown fields, another shape or a value that is not finite. Returns the trainer. Its argument `m_` is the core's `m` (named `(m_ := ...)`). Arrays: `parameters`: Every model parameter, float32, flattened in the state's tensor order (export_state's parameters); `m`: AdamW's first moment of every parameter, float32, in the order of parameters; `v`: AdamW's second moment of every parameter, float32, in the order of parameters; `flags`: One int32 flag per tensor of the state, as export_state gives them. Keywords: `state` (required): The state's metadata (export_state's `state` text: every field but the four arrays). Outputs: `self`: The object itself, changed in place (Python's return self). -/
 def loadStateDict (m : LanguageModelTrainer) (parameters : NDArray) (m_ : NDArray) (v : NDArray) (flags : NDArray) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -2931,8 +2931,8 @@ def namedParameters (m : CausalLM) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 657 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- Replace the model's weights with `state_dict`, a dict from checkpoint name to float32 array holding exactly the names of checkpoint_names, each in its shape. All or nothing: a missing or unexpected name, a tensor that is not float32 or of another shape raises an error and leaves the model unchanged. Refused while a stream of the model is generating. Returns None. Outputs: `none`: All or nothing: a refused load leaves the model unchanged. -/
-def loadStateDict (m : CausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 658 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
+def loadStateDict (m : CausalLM) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 658 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- Run the library's check of this model on `ids` (an int32 or int64 array of shape (B, L)) for the method named by `method` (None for the default) and return its report as JSON text, as mojolearn.check(model, ids, method=method) does. Arrays: `ids`: The token ids the checked method would take, shape (batch, length). Keywords: `method` (default null): The method to check. Outputs: `value`: The check's report (mojolearn.check(model, ids, method=method)): the core check of this model, as JSON text. -/
 def check (m : CausalLM) (ids : NDArray) (method : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do

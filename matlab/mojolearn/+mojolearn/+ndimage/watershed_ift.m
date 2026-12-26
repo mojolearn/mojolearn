@@ -2,7 +2,7 @@ function varargout = watershed_ift(varargin)
 %WATERSHED_IFT  Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
 %   [out] = mojolearn.ndimage.watershed_ift(input, markers, structure, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (F64). The labelled array, 1 to 8 dimensions.
+%     input: an array (F64/F32/I32/I64/U8). The labelled array, 1 to 8 dimensions.
 %     markers: an array (F64). Whole numbers of the input's shape: a value that is not 0 marks an element; the elements marked below 0 grow after the others.
 %     structure: an array (F32), optional. The neighbours an element is reached from, 3 on every axis (None: the ones along the axes).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

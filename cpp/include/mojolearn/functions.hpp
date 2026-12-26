@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(461026840832325608LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(938374387406756889LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -26176,7 +26176,7 @@ struct split_descriptor_params {
 };
 
 /// Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
-/// Python: split_descriptor(X, y, *, estimator=None, cv=None, groups=None, device=None). Returns the outputs by name: schema (data), n_rows (scalar), n_features (scalar), X_sha256 (data), y_sha256 (data), groups_sha256 (data), fold_assignment_sha256 (data), n_folds (scalar), fold_sizes (data, nested: Outputs::nested), sha256 (data).
+/// Python: split_descriptor(X, y, *, estimator=None, cv=None, groups=None, device=None). Returns the outputs by name: schema (data), n_rows (data), n_features (data), X_sha256 (data), y_sha256 (data), groups_sha256 (data), fold_assignment_sha256 (data), n_folds (data), fold_sizes (data, nested: Outputs::nested), sha256 (data).
 /// Arrays:
 /// - X: The training data, in the order given to cross_val_score; hashed as given (dtype, shape, bytes).
 /// - y: The targets, in the same order.
@@ -32986,7 +32986,7 @@ struct newton_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<newton_params>(*this, false, {{"func", &newton_params::func}, {"fprime", &newton_params::fprime}, {"args", &newton_params::args}, {"tol", &newton_params::tol}, {"maxiter", &newton_params::maxiter}, {"fprime2", &newton_params::fprime2}, {"x1", &newton_params::x1}, {"rtol", &newton_params::rtol}, {"full_output", &newton_params::full_output}, {"disp", &newton_params::disp}, {"numeric_mode", &newton_params::numeric_mode}, {"device", &newton_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+/// Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). A single start runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
 /// Python: newton(func=None, x0, fprime=None, args=None, tol=1.48e-08, maxiter=50, fprime2=None, x1=None, rtol=0.0, full_output=False, disp=True, *, numeric_mode=None, device=None). Returns the outputs by name: root (data), iterations (data, when given), function_calls (data, when given), converged (data, when given), zero_der (data, when given), flag (data, when given), method (data, when given).
 /// Arrays:
 /// - x0: The start, one number or an array of them.
@@ -41244,9 +41244,9 @@ struct lombscargle_params {
 /// The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau), a complex128 array of one value per frequency (as SciPy). Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
 /// Python: lombscargle(x, y, freqs, precenter=False, normalize='power', *, weights=None, floating_mean=False, frequency_unit='angular', device=None). Returns the outputs by name: pgram (array, when given), amplitude (array, when given).
 /// Arrays:
-/// - x: The observation times.
-/// - y: The observations.
-/// - freqs: The frequencies (angular unless frequency_unit='cycles').
+/// - x: The observation times (finite).
+/// - y: The observations (finite).
+/// - freqs: The frequencies (finite; angular unless frequency_unit='cycles').
 /// - weights: Non-negative weights of the observations (None: equal).
 /// Outputs:
 /// - pgram: The periodogram at each frequency.

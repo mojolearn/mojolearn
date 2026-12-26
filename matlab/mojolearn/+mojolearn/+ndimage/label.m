@@ -2,7 +2,7 @@ function varargout = label(varargin)
 %LABEL  Label the connected features of an array (scipy.ndimage.label): every connected group of non-zero elements gets one label 1, 2, ...; zero is background. Returns (labeled, num_features), labeled int32 of the input's shape.
 %   [labeled, num_features] = mojolearn.ndimage.label(input, structure, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (F32). The array to label, 1 to 8 dimensions: its non-zero elements are the features.
+%     input: an array (F32/U8). The array to label, 1 to 8 dimensions: its non-zero elements are the features.
 %     structure: an array (F32), optional. Length 3 on every axis and the same turned about its centre: its non-zero entries are the neighbours that join (None: the face cross, scipy's generate_binary_structure(ndim, 1)).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

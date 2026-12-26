@@ -2,7 +2,7 @@ function varargout = argrelextrema(varargin)
 %ARGRELEXTREMA  Where the data compares with every neighbour within `order` samples along an axis (scipy.signal.argrelextrema). comparator is the comparison's name: 'greater', 'less', 'greater_equal' or 'less_equal' (SciPy takes NumPy's function of that name). The answer is one row of indices an axis, as SciPy's tuple. The same bits on every device. Example: argrelextrema([1, 3, 2], 'greater') is [[1]].
 %   [indices] = mojolearn.signal.argrelextrema(data, comparator, axis, order, mode, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     data: an array (F64). The data, any rank.
+%     data: an array (F32/F64). The data, any rank.
 %     comparator: The comparison a sample must meet with each neighbour (str, required).
 %     axis: The axis to go along (negative counts from the last) (int, default 0).
 %     order: How many neighbours on each side are compared (int, default 1).
