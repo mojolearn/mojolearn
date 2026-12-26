@@ -149,7 +149,7 @@ from neighbors.neighbors_graph_run import (
 )
 from neighbors.fp_run import (
     FpRows, FpRadiusOutcome, fp_shape_check, fp_width_check, fp_neighbors_check, fp_pairs_run, fp_knn_run,
-    fp_radius_run,
+    fp_radius_run, fp_admit_run, fp_radius_cells, fp_radius_count_into, fp_radius_emit_from, fp_radius_request_check,
 )
 from neighbors.radius_run import radius_widen_run
 from neighbors.radius_run import row_values_sort_run  # lane w530-t16: sort_graph_by_row_values
@@ -791,23 +791,58 @@ def _fingerprint(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     fp_width_check(caller, x.width, y.width)
     var rows = FpRows(x.address, y.address, x.rows, y.rows, x.width, metric)
     var driver = _xn(a)
+    # rows lent on the device: the answers are device fields of the RESULT (lanes w911, w911a)
+    var there = on_device(q[0]) or (has_y and on_device(q[1]))
     if operation == GRAPH_FN_FP_KNEIGHBORS:
         var k = q[7]
+        var cells = rows.n * k
         fp_neighbors_check(caller, k, rows.m if has_y else rows.m - 1)
-        if (a[GRAPH_FN_OUT0] != 0 and q[9] < rows.n * k) or q[10] < rows.n * k:
+        if (a[GRAPH_FN_OUT0] != 0 and q[9] < cells) or q[10] < cells:
             raise Error("RuntimeError: graph function entry: a neighbors buffer is shorter than n x n_neighbors")
+        var stay = GraphLent()
+        # which outputs this call answers itself (address 0 though asked: core/function_call.mojo `_answered_there`)
+        var keeps_near = there and a[GRAPH_FN_OUT0] == 0 and q[8] != 0
+        var keeps_ids = there and a[GRAPH_FN_OUT1] == 0
         # the distances: the caller's buffer, or the entry's own when return_distance is False (the kernel writes them)
         var own = List[Float32]()
-        var dist = a[GRAPH_FN_OUT0]
+        var dist = stay.place(MEMBER_F32, cells) if keeps_near else a[GRAPH_FN_OUT0]
         if dist == 0:
-            own = List[Float32](unsafe_uninit_length=max(rows.n * k, 1))
+            own = List[Float32](unsafe_uninit_length=max(cells, 1))
             dist = Int(own.unsafe_ptr())
         # the kernels write int32 ids; the public indices are int64, as NearestNeighbors.kneighbors returns them
-        var idx = List[Int32](unsafe_uninit_length=max(rows.n * k, 1))
-        fp_knn_run(driver, rows, dist, Int(idx.unsafe_ptr()), k, not has_y, caller)
-        radius_widen_run(Int(idx.unsafe_ptr()), a[GRAPH_FN_OUT1], rows.n * k)
-        _ = len(idx)
+        if keeps_ids:
+            var ids = stay.place_ids(max(cells, 1))
+            fp_knn_run(driver, rows, dist, ids, k, not has_y, caller)
+            stay.widen(ids, cells)
+        else:
+            var idx = List[Int32](unsafe_uninit_length=max(cells, 1))
+            fp_knn_run(driver, rows, dist, Int(idx.unsafe_ptr()), k, not has_y, caller)
+            radius_widen_run(Int(idx.unsafe_ptr()), a[GRAPH_FN_OUT1], cells)
+            _ = len(idx)
         _ = len(own)
+        if keeps_near:
+            _put(a, stay.field(0, String("distances"), [rows.n, k]))
+        if keeps_ids:
+            _put(a, stay.field(1 if keeps_near else 0, String("indices"), [rows.n, k]))
+    elif operation == GRAPH_FN_FP_RADIUS and there:
+        # `fp_radius_run` over the call's device words: its refusals, the count (the total is the one word home), the
+        # offsets of the cells and of the rows left there, the columns and distances sized from the total
+        var radius = _f(ff, 0)
+        fp_radius_request_check(caller, rows, radius)
+        fp_admit_run(driver, rows, caller)
+        var stay = GraphLent()
+        var cells = stay.place_ids(max(fp_radius_cells(rows), 1))
+        var starts = stay.place_ids(rows.n + 1)
+        var nnz = fp_radius_count_into(driver, rows, starts, cells, radius, not has_y)
+        stay.widen(starts, rows.n + 1)
+        var ids = stay.place(MEMBER_I32, nnz)
+        var near = stay.place(MEMBER_F32, nnz)
+        if nnz > 0:
+            fp_radius_emit_from(driver, rows, cells, nnz, radius, not has_y, ids, near)
+        _put(a, stay.field(0, String("graph.indptr"), [rows.n + 1]))
+        _put(a, stay.field(1, String("graph.indices"), [nnz]))
+        _put(a, stay.field(2, String("graph.data"), [nnz]))
+        _keep_shape(a, String("graph"), rows.n, rows.m)
     elif operation == GRAPH_FN_FP_RADIUS:
         var indptr = List[Int32](length=rows.n + 1, fill=Int32(0))
         var outcome = fp_radius_run(driver, rows, Int(indptr.unsafe_ptr()), _f(ff, 0), not has_y, caller)
@@ -818,8 +853,7 @@ def _fingerprint(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     else:
         var name = String("distances") if operation == GRAPH_FN_FP_DISTANCES else String("similarity")
         var words = rows.n * rows.m
-        if (on_device(q[0]) or (has_y and on_device(q[1]))) and words > 0:
-            # lane w911: rows lent on the device: the matrix is a device field of the RESULT
+        if there and words > 0:
             var answers = LentAnswers(True)
             var dst = slots.word(answers.alloc(4 * words), words, True)
             fp_pairs_run(driver, rows, dst, operation == GRAPH_FN_FP_DISTANCES, caller)
@@ -956,10 +990,13 @@ def _spatial_autocorr(a: _IP, q: _IP) raises:
     var x_rows = q[2]
     var mf = q[3]
     var dense = List[Float32]()
+    var slots = LentSlots()
     var x = a[0]
     if _sparse(q[0]):
         dense = _densify(a[0], q[0], x_rows, mf, who)
         x = Int(dense.unsafe_ptr())
+    else:  # (lane w911a: a dense X lent on the device is a slot the run copies there, x_neighbors/spatial_dev.mojo `up_f`)
+        x = _lent_word(slots, x, x_rows * mf, q[0])
     if x_rows != n:
         raise Error("ValueError: " + who + ": X has " + String(x_rows) + " rows but the connectivities have "
                     + String(n) + " cells")
@@ -973,6 +1010,7 @@ def _spatial_autocorr(a: _IP, q: _IP) raises:
                                                                  alternative, corr))
     _ = g^  # the admitted graph, read by the kernels above
     _ = len(dense)
+    slots.keep()
     # PACK: Squidpy's columns in the door's order (bindings/neighbors_spatial_native_door.mojo:395-416)
     _keep(a, "genes", MEMBER_I32, 1, m, 0, _copied(Int(outcome.order.unsafe_ptr()), m, 4))
     var v = Int(outcome.values.unsafe_ptr())

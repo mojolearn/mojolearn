@@ -108,9 +108,10 @@ struct GraphLent(Movable):
                 _ = narrow^  # read by the launch above, which was waited for
 
     def place(mut self, dtype: Int, count: Int) raises -> Int:
-        """The next answer, `count` >= 1 float32 or int32 words, as the hand-off word a run writes it through."""
+        """The next answer, `count` float32 or int32 words, as the hand-off word a run writes it through (0 for one of no
+        element, which no run writes)."""
         var dst = self.answer(dtype, count)
-        return self.slots.word(dst, count, True)
+        return self.slots.word(dst, count, True)  # (its address where there is no element)
 
     def publish(mut self, k: Int, count: Int) raises:
         """The publishing pass over float32 answer k that `place` made, its run done. Waits."""
@@ -123,11 +124,12 @@ struct GraphLent(Movable):
         return self.slots.word(room, count, True)
 
     def widen(mut self, ids: Int, count: Int) raises:
-        """The next answer: the int64 of the `count` >= 1 int32 words a run wrote through `place_ids`' word. Waits."""
+        """The next answer: the int64 of the first `count` int32 words a run wrote through `place_ids`' word. Waits."""
         var dst = self.answer(MEMBER_I64, count)
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            _launch_wide(sequence_ctx(), Int(FOLD_X_STORE.get_or_create_ptr()[].ptr(fold_x_slot(ids), count)), dst,
-                         count)
+            if count > 0:
+                _launch_wide(sequence_ctx(), Int(FOLD_X_STORE.get_or_create_ptr()[].ptr(fold_x_slot(ids), count)),
+                             dst, count)
 
     def field(mut self, k: Int, var name: String, shape: List[Int]) -> ResultArray:
         """Answer k as the RESULT field `name`, which owns its words from here on."""
