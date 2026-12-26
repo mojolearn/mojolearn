@@ -434,6 +434,23 @@ def cp_line_choose(y: SigPtr, peaks: IP32, line: Int, cap: Int, n: Int, directio
             dst[line * cap + q] = down[line * cap + q]
 
 
+# ---------------------------------------------------------------- the admission of an index table
+
+
+@always_inline
+def index_line_refused(rows: IP32, line: Int, cap: Int, limit: Int, monotone: Bool) -> Bool:
+    """Whether line `line` of an index table (`cap` words a line, up to its first -1) breaks its rule: with `monotone` an
+    index below the one before it, with `limit` >= 0 an index not below `limit`. One body: ecg/qrs.mojo
+    `ecg_rows_check` on the host, ecg/qrs_device.mojo `rows_refused_device` over a table lent on the device."""
+    for q in range(cap):  # the line's indices, up to its first -1
+        var v = Int(rows[line * cap + q])
+        if v < 0:
+            return False
+        if (monotone and q > 0 and v < Int(rows[line * cap + q - 1])) or (limit >= 0 and v >= limit):
+            return True
+    return False
+
+
 # ---------------------------------------------------------------- compare_annotations
 
 
