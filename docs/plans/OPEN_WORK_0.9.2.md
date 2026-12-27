@@ -929,10 +929,19 @@ In 0.9.2, in the integration branch before its one compile. Lane w946, then its 
   saturate=True)`, `from_mxfp8(codes, scales, element='e4m3', *, count=None)`, `to_mxfp4(x)` and `from_mxfp4(codes, scales,
   *, count=None)`. `saturate=False` is the overflow method section 5.3.1 requires beside saturation for 8-bit elements;
   5.3.3 requires saturation alone for 4-bit ones, which have no code for the other. One body (`src/gemm/mx_cells.mojo`), its host column (`gemm/host/mx_host.mojo`) and its device kernels (`gemm/mx_device.mojo`),
-  the linalg table's operations 40 and 41. Open: `LanguageModelTrainer.for_inference` and `load_parameters` do not take
-  packed tensors of these formats, because the named block they read tells a packed tensor by its dtype alone and has no
-  word for the element format; it needs dtype codes (or a layout word) for E4M3, E5M2 and E2M1 codes and a `lowbit` weight
-  object that carries them.
+  the linalg table's operations 40 and 41.
+- **Open: the byte language model takes these packed tensors.** `LanguageModelTrainer.for_inference` and
+  `load_parameters` (`training/byte_lm_member.mojo` `byte_lm_inference_load_parameters`) read a named block whose entry
+  is (name, dtype code, extents, address), so a packed tensor is told by its dtype alone. The addition, with no new field:
+  1. `core/member_dtypes.mojo`, after `MEMBER_TIMEDELTA = 23`, one byte an item: `MEMBER_MX_E4M3 = 24`,
+     `MEMBER_MX_E5M2 = 25`, `MEMBER_MX_E2M1 = 26` (a byte holds two E2M1 elements).
+  2. A packed tensor is two entries under its name, as an `Int8Weight` is: the codes in one of those dtypes, extents
+     (rows, code bytes of a row); then the scales, `MEMBER_U8`, extents (rows, ceil(cols / 32)). `cols` is the
+     registry's shape, so an odd 4-bit row needs no count.
+  3. `core/schema/functions/lowbit.json`: one weight object beside `BF16Weight` and `Int8Weight` that holds the codes,
+     the scales and `element` ('e4m3', 'e5m2', 'e2m1'), and the `weight_format` words 3 to 5.
+  4. The unpacking exists: `gemm/host/mx_host.mojo` `mx_unpack_host_run[ELEMENT](values, codes, scales, rows, cols)`,
+     called once a tensor.
 - **Done when:** the functions are reachable through the C interface and every adapter, verify tests with values
   worked by hand from the specification and fault arms exist, and the round's CPU column and the release's GPU
   columns agree.
@@ -1181,6 +1190,37 @@ body (lane w762).
 - (2026-12-23, lane w742) `stats.kstest` by name takes every continuous distribution the library has, which is six:
   norm, t, chi2, f, beta and gamma (core/special_tails_eval.mojo ST_CONTINUOUS). More names need new distributions, not
   a table row. (Two samples of any rank are served by `ks_2samp` and `kstest` since audit w742a; not compiled, not run.)
+
+Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are in `~/mojolearn-evidence/<lane>/`):
+
+- Host splits that state no work, so a small call is still split: the member fits (`core/member_set_run.mojo`, a fit's
+  cost is not known where it is split), the grouped and unnamed stages of the preparation programs
+  (`x_prep/host/stages.mojo` `_unit_work` / `_block_work` give 0 for them), `survival/cox.mojo`, `combat/combat.mojo` and
+  the others of `w944a/unpriced.txt` (an over-count).
+- Weights not verified to a factor of ten, each low if its cell is software float64 (threads on a middle-sized call,
+  never a bit): `signal/host/dpss_host.mojo`, `signal/host/design_host.mojo`, `x_fft/fft_plan.mojo`,
+  `x_prep/stats_tests_run.mojo`, `x_prep/prep_markers_run.mojo`, `survival/km.mojo`, `survival/logrank.mojo`,
+  `survx/aj.mojo`, `core/padjust64.mojo` (sites and weights: the end of `w944a/weights.tsv`).
+- The host's vectorised GEMM splits from about 0.1 ms of work, because the rule takes 1 ns an operation; whether that
+  split point is right is not measured (`x_cnn/host/gemm_host.mojo` `gemm_tasks`).
+- `LatinHypercube(optimization='random-cd')` on the host judges up to 100 exchanges a round and keeps the first that
+  helps, so most of an early round is thrown away. A batch that starts at the worker count and doubles after one without
+  help gives the same walk and the same bits (`randstreams/qmc_improve.mojo`; the exact change: `w948/needs.txt`).
+- A packaged model's file is read once by verify's digest check and once by the import, which takes a path: one read
+  needs an import from bytes.
+- A search nested in another meta-estimator refuses a `y` with a class its frozen classifier never saw; a search on its
+  own serves it.
+- 54,282 source sites draw the compiler's "positional `__getitem__` is deprecated" warning (counted in the logs of one
+  Apple build): a targeted lane, before a toolchain that removes the form.
+- 0.9.1's Metal libraries were compiled for macOS 26, as its wheel's tag `macosx_26_0` says; 0.9.2 states macOS 15.0 as
+  the minimum (lane w943) and its payload check decides.
+- For Modular: a Metal kernel that holds two 64-bit words in a `SIMD[DType.uint64, 2]` indexed at run time is not
+  readable by Apple's `air-lld`. Our kernels hold two scalars (`src/sequence/README.md`, lane w947). The reproducer is
+  `~/mojolearn-evidence/w945/repro/`; the report is a local draft and is not sent.
+- Read again in round r50: the first calls of `TunedThresholdClassifierCV`, `GridSearchCV.score_scoring` and
+  `make_scorer` (323, 332 and 267 ms in r49, twins of the same work about 2 ms). Contention at the start of the serial
+  pass is inferred, not measured.
+- The byte language model's loading of the block-scaled FP8 and FP4 profiles: section E1b, the open line.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
