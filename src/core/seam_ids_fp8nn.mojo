@@ -20,5 +20,14 @@ comptime SEAM_FP8NN_ENTRY = 800
 
 #: sequence/fp8_model_host_dispatch.mojo / sequence/fp8_model_device_dispatch.mojo `fp8_model_native_v1`
 comptime FP8NN_ENTRY_MLP_MODEL = 0
+# lane w970 (2026-12-27): one entry an operand format of the multi-layer perceptron, in the order of the member's operand
+# word less one (training/mlp_member.mojo MLP_OPERAND_*; sequence/operand_mlp_step.mojo OPERAND_FORMAT_*): the same two
+# files' `bf16_model_native_v1`, `f16_model_native_v1`, `fp4_model_native_v1`, `int8_model_native_v1`,
+# `int15_model_native_v1`. Asked as entry 0 is: once a fit or predict call of a model built with that operand format.
+comptime FP8NN_ENTRY_MLP_BF16 = 1
+comptime FP8NN_ENTRY_MLP_F16 = 2
+comptime FP8NN_ENTRY_MLP_FP4 = 3
+comptime FP8NN_ENTRY_MLP_INT8 = 4
+comptime FP8NN_ENTRY_MLP_INT15 = 5
 #: the count of the entries above (the split form's table has this many words a section)
-comptime FP8NN_ENTRY_COUNT = 1
+comptime FP8NN_ENTRY_COUNT = 6

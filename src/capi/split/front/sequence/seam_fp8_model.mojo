@@ -13,7 +13,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.shared_slot import SharedSlot
 from core.split_unit import split_unit_seam, SPLIT_SECTIONS, SPLIT_SECTION
 from core.split_unit_names import SPLIT_UNIT_FPEIGHTNN
-from core.seam_ids_fp8nn import SEAM_FP8NN_ENTRY, FP8NN_ENTRY_MLP_MODEL, FP8NN_ENTRY_COUNT
+from core.seam_ids_fp8nn import SEAM_FP8NN_ENTRY, FP8NN_ENTRY_COUNT
 
 
 struct SplitFp8nnEntries(Defaultable, Movable):
@@ -53,5 +53,6 @@ def _fp8nn_entry(which: Int) raises -> NativeDescriptorCall:
     return entry
 
 
-def fp8nn_entry_mlp_model() raises -> NativeDescriptorCall:
-    return _fp8nn_entry(FP8NN_ENTRY_MLP_MODEL)
+def fp8nn_entry_mlp_model(which: Int) raises -> NativeDescriptorCall:
+    """Entry `which` (FP8NN_ENTRY_*: the operand format's word less one; lane w970), as the single form answers it."""
+    return _fp8nn_entry(which)

@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE FP8 MODEL UNIT of the split C library (unit `fpeightnn`: a unit name holds letters only; lane w951, 2026-12-26;
-core/split_unit.mojo; docs/plans/OPEN_WORK_0.9.2.md section E1c, phase 2): the model table that serves the multi-layer
-perceptron's fit and predict with FP8 operands in the layer products (sequence/fp8_model_host_dispatch.mojo and
-sequence/fp8_model_device_dispatch.mojo `fp8_model_native_v1`: the family's one fit loop, sequence/mlp_fit.mojo
-`mlp_fit_step`, instantiated with sequence/fp8_mlp_step.mojo `MLPStepFP8`), reached by the nnmodels unit's member
-through its one COARSE call (core/seam_ids_fp8nn.mojo: the table's entry, once a fit or predict call of a model built
-with operand_format='fp8'). It serves no member family and no function table of its own (tools/ops/capi_units.json
-"fpeightnn"). Exports `mjunit_fpeightnn_v1` only.
+"""THE REDUCED-FORMAT MODEL UNIT of the split C library (unit `fpeightnn`: a unit name holds letters only; lane w951,
+2026-12-26, FP8; lane w970, 2026-12-27, every operand format: the unit keeps its name, which the split build, its
+generated tables and the unit map derive names from; core/split_unit.mojo; docs/plans/OPEN_WORK_0.9.2.md section E1c,
+phase 2): the model tables that serve the multi-layer perceptron's fit and predict with reduced-format operands in the
+layer products (sequence/fp8_model_host_dispatch.mojo and sequence/fp8_model_device_dispatch.mojo
+`fp8_model_native_v1` and its siblings, one a format: the family's one fit loop, sequence/mlp_fit.mojo
+`mlp_fit_step`, instantiated with sequence/operand_mlp_step.mojo `MLPStepOperands[FORMAT]`), reached by the nnmodels
+unit's member through its one COARSE call (core/seam_ids_fp8nn.mojo: a table's entry, once a fit or predict call of a
+model built with operand_format 'fp8', 'bfloat16', 'float16', 'fp4', 'int8' or 'int15'). It serves no member family
+and no function table of its own (tools/ops/capi_units.json "fpeightnn"). Exports `mjunit_fpeightnn_v1` only.
 
 WHY A UNIT OF ITS OWN (Andrew, 2026-12-26: things are kept separate for compilation). Its closure is the neural
 stack's fit loop and executor AND phase 1's FP8 files (gemm/fp8_cells.mojo, gemm/fp8_device.mojo,
@@ -26,7 +28,10 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_unit_hello, split_unit_fail, split_not_here, split_code_of,
 )
 from core.split_unit_names import SPLIT_UNIT_FPEIGHTNN
-from core.seam_ids_fp8nn import SEAM_FP8NN_ENTRY, FP8NN_ENTRY_MLP_MODEL
+from core.seam_ids_fp8nn import (
+    SEAM_FP8NN_ENTRY, FP8NN_ENTRY_MLP_BF16, FP8NN_ENTRY_MLP_F16, FP8NN_ENTRY_MLP_FP4, FP8NN_ENTRY_MLP_INT15,
+    FP8NN_ENTRY_MLP_INT8, FP8NN_ENTRY_MLP_MODEL,
+)
 
 
 def _entry(which: Int) raises -> NativeDescriptorCall:
@@ -36,13 +41,41 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
     # module level: a module-level import is parsed and type-checked on every column, and the device form reaches the
     # device executor and the GPU modules the host form does not.
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        from sequence.fp8_model_host_dispatch import fp8_model_native_v1 as _fp8_model_host_v1
+        from sequence.fp8_model_host_dispatch import (
+            fp8_model_native_v1 as _fp8_model_host_v1, bf16_model_native_v1 as _bf16_model_host_v1,
+            f16_model_native_v1 as _f16_model_host_v1, fp4_model_native_v1 as _fp4_model_host_v1,
+            int8_model_native_v1 as _int8_model_host_v1, int15_model_native_v1 as _int15_model_host_v1,
+        )
         if which == FP8NN_ENTRY_MLP_MODEL:
             return _fp8_model_host_v1
+        if which == FP8NN_ENTRY_MLP_BF16:
+            return _bf16_model_host_v1
+        if which == FP8NN_ENTRY_MLP_F16:
+            return _f16_model_host_v1
+        if which == FP8NN_ENTRY_MLP_FP4:
+            return _fp4_model_host_v1
+        if which == FP8NN_ENTRY_MLP_INT8:
+            return _int8_model_host_v1
+        if which == FP8NN_ENTRY_MLP_INT15:
+            return _int15_model_host_v1
     else:
-        from sequence.fp8_model_device_dispatch import fp8_model_native_v1 as _fp8_model_device_v1
+        from sequence.fp8_model_device_dispatch import (
+            fp8_model_native_v1 as _fp8_model_device_v1, bf16_model_native_v1 as _bf16_model_device_v1,
+            f16_model_native_v1 as _f16_model_device_v1, fp4_model_native_v1 as _fp4_model_device_v1,
+            int8_model_native_v1 as _int8_model_device_v1, int15_model_native_v1 as _int15_model_device_v1,
+        )
         if which == FP8NN_ENTRY_MLP_MODEL:
             return _fp8_model_device_v1
+        if which == FP8NN_ENTRY_MLP_BF16:
+            return _bf16_model_device_v1
+        if which == FP8NN_ENTRY_MLP_F16:
+            return _f16_model_device_v1
+        if which == FP8NN_ENTRY_MLP_FP4:
+            return _fp4_model_device_v1
+        if which == FP8NN_ENTRY_MLP_INT8:
+            return _int8_model_device_v1
+        if which == FP8NN_ENTRY_MLP_INT15:
+            return _int15_model_device_v1
     raise split_not_here("fpeightnn", "entry " + String(which))
 
 
