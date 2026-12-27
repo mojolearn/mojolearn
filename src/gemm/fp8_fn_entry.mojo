@@ -35,7 +35,9 @@ the host's cores, and range-checked; the product takes uint8 codes alone. Nothin
 none."""
 from core.device_result import DeviceAnswer
 from core.device_write import DEVICE_ARRAY_BIT, on_device
-from core.fn_f5_shared import F5IntPtr, f5_addr, f5_count, f5_field, f5_ints, f5_mint, f5_rank_shape, f5_shape_text
+from core.fn_f5_shared import (
+    F5IntPtr, f5_addr, f5_count, f5_field, f5_fill, f5_ints, f5_mint, f5_rank_shape, f5_shape_text,
+)
 from core.lent_call import lent_fill
 from core.member_convert import member_convert
 from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_U8
@@ -82,7 +84,6 @@ comptime _I_SCALE_B_GIVEN = 27
 comptime _I_SATURATE = 28
 
 comptime _MATMUL = "mojolearn.linalg.matmul_fp8"
-comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
 def _bool_text(v: Bool) -> String:
@@ -239,11 +240,13 @@ def _element(who: String, word: Int) raises -> Int:
     raise Error("RuntimeError: " + who + ": the request names no element format")
 
 
-def _scale_field(value: Int) -> ResultArray:
-    """The scale byte as an int64 field of rank 0: an integer of the calling language."""
-    var data = List[UInt8](length=8, fill=UInt8(0))
-    _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[] = Int64(value)
-    return ResultArray(String("scale"), MEMBER_I64, 0, 1, 0, data^)
+def _scale_field(value: Int) raises -> ResultArray:
+    """The scale byte as an int64 field of rank 0: an integer of the calling language. Written by the typed fill, never
+    through an address (once a call)."""
+    var field = f5_field(String("scale"), MEMBER_I64, List[Int](), True)
+    var words: List[Int64] = [Int64(value)]
+    f5_fill(field, words)
+    return field^
 
 
 def _to(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
