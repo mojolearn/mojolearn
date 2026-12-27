@@ -148,7 +148,7 @@ def fp8_cell[oa: MutOrigin, ob: MutOrigin, TA: DType, TB: DType, //, KA: Int, KB
 
 
 @always_inline
-def fp8_largest[o: MutOrigin, //](words: MutPointer[UInt32, o], first: Int, count: Int) -> UInt32:
+def fp8_largest[o: MutOrigin](words: MutPointer[UInt32, o], first: Int, count: Int) -> UInt32:
     """The largest finite magnitude among the float32 words `first` .. `first + count - 1`, as a word: an infinity counts
     as float32's largest finite value, a NaN as nothing, and 0 says there is none (gemm/mx_cells.mojo `mx_pack_block`'s
     scan of a block). Its answer is such a word itself, so the largest of the answers of runs is the tensor's."""
