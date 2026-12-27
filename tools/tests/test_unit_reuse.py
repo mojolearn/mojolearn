@@ -131,6 +131,8 @@ def test_a_changed_flag_compiler_build_step_map_row_or_tool_version_changes_the_
     assert moved(base, facts(tree, m)) == ["alpha"]
     m = json.loads(json.dumps(MAP))
     m["units"][0]["note"] = "a note no build step reads"
+    # lane w955: which verify tests are the unit's (tools/ops/opt_in_units.py) is read by no build step either
+    m["units"][0]["opt_in"] = {"seam": "x/seam.mojo", "param": "p", "value": "v"}
     assert moved(base, facts(tree, m)) == []
     monkeypatch.setattr(ur, "TOOL", "mojolearn.unit-reuse.v0")
     assert moved(base, facts(tree)) == everything

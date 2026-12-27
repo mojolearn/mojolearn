@@ -180,6 +180,30 @@ def test_a_fixed_unit_and_the_hook_are_checked(tmp_path):
     assert any(p.startswith("EMPTY CELL: SEAM_SCHEMA_HOOK asked of unit beta") for p in problems)
 
 
+def test_an_opt_in_unit_is_called_by_the_split_form_of_the_seam_it_names(tmp_path):
+    # lane w955 (tools/ops/opt_in_units.py): the seam and its callee stay in the table, and the entry is held to them
+    tree(tmp_path)
+    path = tmp_path / "tools/ops/capi_units.json"
+    m = json.loads(path.read_text())
+    _problems, before = seams.check(tmp_path)
+    beta = m["units"][1]
+
+    def with_entry(seam):
+        beta["opt_in"] = {"seam": seam, "param": "fmt", "value": "small"}
+        path.write_text(json.dumps(m))
+        return seams.check(tmp_path)
+    problems, cells = with_entry("core/seam_admit.mojo")     # its split form asks SEAM_A of beta by name
+    assert problems == [] and cells == before
+    put(tmp_path, "core/seam_other.mojo", "def other():\n    pass\n")
+    put(tmp_path, "capi/split/front/core/seam_other.mojo", "def other():\n    pass\n")
+    m["front"]["overlay"]["core/seam_other.mojo"] = "capi/split/front/core/seam_other.mojo"
+    problems, _cells = with_entry("core/seam_other.mojo")
+    assert problems == ["OPT-IN: unit beta names the seam core/seam_other.mojo, whose split form "
+                        "capi/split/front/core/seam_other.mojo never calls it"]
+    problems, _cells = with_entry("core/seam_gone.mojo")
+    assert len(problems) == 1 and "core/seam_gone.mojo, which is no key of front.overlay" in problems[0]
+
+
 def test_two_names_of_one_id_fail(tmp_path):
     # both in use (beta compares SEAM_C): a unit answering one would answer a request for the other
     tree(tmp_path, extra_ids="comptime SEAM_C = 62\n", beta_direct=("SEAM_A", "SEAM_C"))
