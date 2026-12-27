@@ -64,7 +64,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog,
     dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dfloor, dmax, dmin,
 )
-from core.d64_math import dsinpi
+from core.d64_math import dcospi, dsinpi
 from core.atan_d64 import datan_pos
 from core.special_bessel_d64 import sx_iv
 from core.special_d64 import (
@@ -1800,7 +1800,10 @@ def _own_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
                 return dsub(D64_ONE, dmul(D64_TWO, _cauchy_low(dneg(x))))
             if dlt(x, _E_8):
                 return ddiv(dmul(D64_TWO, x), _PI)
-            return d_fdtr(D64_ONE, D64_ONE, dmul(x, x))  # the square of the Cauchy is F(1, 1)
+            # BITS CHANGE (lane w953 round 3, every column and the host together): 2 atan(x) / pi itself, good to 4e-16 of the
+            # true value, as foldcauchy's lower tail is formed. Until now `d_fdtr(1, 1, x^2)` (the square of the Cauchy is
+            # F(1, 1)): the whole incomplete beta for one arc tangent, some 700,000 instructions inlined in an Apple kernel.
+            return ddiv(dmul(D64_TWO, datan_pos(x)), _PI)
     elif DIST == CONT_TRIANG:
         var c = s1
         var rest = dsub(D64_ONE, c)
@@ -2532,17 +2535,30 @@ def cont_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64) -> 
     elif DIST == CONT_UNIFORM:
         return dsub(D64_ONE, q) if UPPER else q
     elif DIST == CONT_CAUCHY:
-        var t = dneg(ddiv(D64_ONE, dmul(_PI, q))) if dlt(q, _E_8) else d_stdtrit(D64_ONE, q)
+        # BITS CHANGE (lane w953 round 3, every column and the host together), here and for halfcauchy below: the quantile
+        # from the tangent itself, tan(pi (q - 1/2)) = -cos(pi q) / sin(pi q) up to 1/2 and its mirror above it (1 - q is
+        # exact there), each within 4e-16 of the true value (`dsinpi` / `dcospi`: exact reduction, Taylor polynomials to
+        # x^17 and x^18). Until now `d_stdtrit(1, q)` and `d_fdtri(1, 1, q)`: a solved inverse of the incomplete beta, tens
+        # of incomplete betas a value and in an Apple kernel more than a million instructions inlined.
+        if dlt(q, _E_8):
+            var far = dneg(ddiv(D64_ONE, dmul(_PI, q)))
+            return dneg(far) if UPPER else far
+        var low = dle(q, D64_HALF)
+        var at = q if low else dsub(D64_ONE, q)
+        var t = ddiv(dcospi(at), dsinpi(at))
+        if low:
+            t = dneg(t)
         return dneg(t) if UPPER else t
     elif DIST == CONT_HALFCAUCHY:
+        # (2 / pi) atan(x) = q: x = tan(pi q / 2); for the upper tail x = cot(pi q / 2)
         comptime if UPPER:
             if dlt(q, _E_8):
                 return ddiv(D64_TWO, dmul(_PI, q))
-            return dsqrt(d_fdtri_c(D64_ONE, D64_ONE, q))
+            return ddiv(dcospi(dmul(D64_HALF, q)), dsinpi(dmul(D64_HALF, q)))
         else:
             if dlt(q, _E_8):
                 return dmul(D64_HALF, dmul(_PI, q))
-            return dsqrt(d_fdtri(D64_ONE, D64_ONE, q))
+            return ddiv(dsinpi(dmul(D64_HALF, q)), dcospi(dmul(D64_HALF, q)))
     elif DIST == CONT_TRIANG:
         var c1 = dsub(D64_ONE, s1)
         var other = dsub(D64_ONE, q)
