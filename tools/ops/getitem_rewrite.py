@@ -24,7 +24,13 @@ rewritten when every subscript of the same base (`src` of `src[k]`) in the same 
 listed as LEFT when that does not decide it (the positional form still compiles). The restore patches under
 experiments/removed/ are a permanent record and are never read or written.
 
-    python3 tools/ops/getitem_rewrite.py --log DIR_OR_FILE [--log ...] [--write] [--jobs N] [--report FILE] [PATH ...]
+LOGS OF AN EARLIER COMMIT (--moved), so that one compile serves the merged branch and this pass together: a line that is
+no longer at its number is found by its text when the file holds that text once, or exactly as often as the logs name
+it; otherwise it is refused, and the next build's log names it again. A wrong place cannot pass silently: only a pointer
+takes the word, so the compile stops there.
+
+    python3 tools/ops/getitem_rewrite.py --log DIR_OR_FILE [--log ...] [--moved] [--write] [--jobs N] [--report FILE]
+        [PATH ...]
 
 Without --write nothing is changed: the counts are printed. PATH (a file or a directory, relative to the repository or to
 src/) limits the pass; none means every file the logs name. Give the logs of every column that was built (host, Metal,
@@ -221,32 +227,34 @@ def in_tree(root, logged):
 FRONT = "src/capi/split/front/"
 
 
-def by_form(root, rel, sites):
-    """{repository path: its sites} of one logged file: each site goes to the form that holds the line the log shows, to
-    the plain one when neither or both do."""
+def by_form(root, rel, sites, moved):
+    """{repository path: its sites} of one logged file: each site goes to the form that holds the line the log shows
+    (with --moved, at any line), to the plain one when neither or both do."""
     front = FRONT + rel[len("src/"):]
     if not rel.startswith("src/") or not (root / front).is_file():
         return {rel: set(sites)}
     plain, split = ((root / p).read_bytes().split(b"\n") for p in (rel, front))
+    texts = [{plain_text(x) for x in lines} if moved else () for lines in (plain, split)]
 
-    def holds(lines, site):
+    def holds(lines, anywhere, site):
         line, column, shown = site
-        return line <= len(lines) and column_now(shown, lines[line - 1].rstrip(), column - 1) is not None
+        return (line <= len(lines) and column_now(shown, lines[line - 1].rstrip(), column - 1) is not None
+                or plain_text(shown) in anywhere)
 
-    to_front = {s for s in sites if holds(split, s) and not holds(plain, s)}
+    to_front = {s for s in sites if holds(split, texts[1], s) and not holds(plain, texts[0], s)}
     out = {rel: set(sites) - to_front, front: to_front}
     return {path: s for path, s in out.items() if s}
 
 
 # --------------------------------------------------------------------------------------------------- one file, one patch
 
-_ROOT, _PLACES = None, None
+_ROOT, _PLACES, _MOVED = None, None, False
 
 
-def _start(root, places):
-    """A worker's inputs: the repository, and {file: [(line, column, line shown)]}."""
-    global _ROOT, _PLACES
-    _ROOT, _PLACES = Path(root), places
+def _start(root, places, moved):
+    """A worker's inputs: the repository, {file: [(line, column, line shown)]}, and whether --moved was given."""
+    global _ROOT, _PLACES, _MOVED
+    _ROOT, _PLACES, _MOVED = Path(root), places, moved
     file_plan.cache_clear()
     function_bases.cache_clear()
 
@@ -265,25 +273,45 @@ def file_plan(rel):
     while at >= 0:
         starts.append(at + 1)
         at = data.find(b"\n", at + 1)
-    places, already, refused = {}, 0, []
+    rows = data.split(b"\n")
+    stand = {}  # --moved: {a line's text without the inserted words: the lines that hold it}
+    named = {}  # --moved: {(that text, column): the lines the logs name with it}
+    if _MOVED:
+        for n, row in enumerate(rows):
+            stand.setdefault(plain_text(row), []).append(n)
+        for line, column, shown in sites:
+            named.setdefault((plain_text(shown), column), set()).add(line)
+    places, done, refused = {}, set(), []
     for line, column, shown in sites:
-        if line > len(starts):
-            refused.append((line, column, "the file has no such line", shown))
-            continue
-        begin = starts[line - 1]
-        end = starts[line] - 1 if line < len(starts) else len(data)
-        here = column_now(shown, data[begin:end].rstrip(), column - 1)
-        if here is None:
-            refused.append((line, column, "the line is not the one the log shows", shown))
-            continue
-        first, why = subscript(data, mask, begin + here)
-        if first >= 0:
-            places[begin + here] = first
-        elif why == "already":
-            already += 1
-        else:
+        why = "the file has no such line"
+        at_lines = []
+        if line <= len(rows):
+            why = "the line is not the one the log shows"
+            at_lines = [line - 1] if column_now(shown, rows[line - 1].rstrip(), column - 1) is not None else []
+        if _MOVED and not at_lines:
+            text = plain_text(shown)
+            hold = stand.get(text, [])
+            why = "the line is gone" if not hold else "the line stands %d times and the logs name %d" % (
+                len(hold), len(named[text, column]))
+            if len(hold) == 1 or len(hold) == len(named[text, column]):
+                at_lines = hold
+        for n in at_lines:
+            here = column_now(shown, rows[n].rstrip(), column - 1)
+            first, why = subscript(data, mask, starts[n] + here) if here is not None else (-1, "no subscript there")
+            if first >= 0:
+                places[starts[n] + here] = first
+            elif why == "already":
+                done.add(starts[n] + here)
+            else:
+                refused.append((line, column, why, shown))
+        if not at_lines:
             refused.append((line, column, why, shown))
-    return data, mask, places, already, refused
+    return data, mask, places, len(done), refused
+
+
+def plain_text(line):
+    """A source line without the inserted words, for the comparison of --moved."""
+    return line.replace(WORD, b"").rstrip()
 
 
 def plan_file(rel):
@@ -477,6 +505,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--log", action="append", required=True, help="a build log, or a directory of *.log")
     ap.add_argument("--write", action="store_true", help="change the files (default: count only)")
+    ap.add_argument("--moved", action="store_true", help="the logs are of an earlier commit: find lines that moved")
     ap.add_argument("--jobs", type=int, default=0, help="processes (default: the cores this process may use)")
     ap.add_argument("--report", help="also write every line to this file")
     ap.add_argument("--root", default=str(Path(__file__).resolve().parents[2]), help="the repository")
@@ -500,13 +529,13 @@ def main(argv=None):
         if not rel:
             absent[logged.rsplit("/", 1)[-1]] += len(sites)
             continue
-        for form, its in by_form(root, rel, sites).items():
+        for form, its in by_form(root, rel, sites, a.moved).items():
             if wanted(form, limits):
                 places.setdefault(form, set()).update(its)
     places = {rel: sorted(sites) for rel, sites in sorted(places.items())}
     patches = sorted(str(p.relative_to(root)) for p in (root / "src").rglob("*.patch"))
 
-    with ProcessPoolExecutor(jobs, initializer=_start, initargs=(str(root), places)) as pool:
+    with ProcessPoolExecutor(jobs, initializer=_start, initargs=(str(root), places, a.moved)) as pool:
         files = list(pool.map(plan_file, places, chunksize=8))
         planned = list(pool.map(plan_patch, patches, chunksize=32))
         change = [rel for rel, n, _, _ in files if n]
