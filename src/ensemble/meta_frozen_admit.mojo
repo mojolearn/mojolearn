@@ -164,8 +164,9 @@ def _frozen_rule(kind: Int, flag: Float64, marks: Int, method: Int, mask: Int, k
             return FROZEN_BY_VALUE
         if method >= 0 and count == k:
             return FROZEN_IN_PLACE
-        raise Error(meta_frozen_refusal(name, "the final estimator's answers are decoded as y's classes" if method < 0
-                                              else "it stacks one column a class of y"))
+        if method < 0:
+            raise Error(meta_frozen_refusal(name, "the final estimator's answers are decoded as y's classes"))
+        raise Error(meta_frozen_refusal(name, "it stacks one column a class of y"))
     if _binary_down(kind):
         if count != 2:
             raise Error("ValueError: mojolearn: " + name + " fits its estimators on y written as 0 and 1, and the frozen "
@@ -275,7 +276,7 @@ def _level_admit(at: _Level, known_y: Bool, owner: String, mut below: List[_Leve
             any_read = True
         elif how == FROZEN_AMONG:
             var both = List[MemberLabels]()
-            meta_places_among(known[0], meta_code_labels(k) if coded else names, owner, kept, places, both)
+            meta_places_among(known[0], meta_code_labels(k) if coded else names.copy(), owner, kept, places, both)
     if not any_read:
         reads = List[List[MemberLabels]]()
     meta_plan_frozen_write(at.handle, reads, kept, places)

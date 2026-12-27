@@ -1117,10 +1117,6 @@ struct MetaHanded(Copyable, Movable):
         self.classes = List[MemberLabels]()
         self.how = 0
 
-    def __init__(out self, var classes: List[MemberLabels], how: Int):
-        self.classes = classes^
-        self.how = how
-
 
 struct _FrozenWords(Movable):
     """What a search over a frozen classifier keeps of the comparison of its classes with y's (`_frozen_labels`): `kept` and
@@ -2085,8 +2081,9 @@ def _search_candidate(ne: SchemaEstimator, index: Int, keys: List[String], value
     """One candidate of a grid over a SEARCH base (lane w50-core; GridSearchCV(GridSearchCV(...), {refit: [True]}),
     `joins` and `handed` as `_frozen_labels` says; scikit-learn's clone of the inner search with the candidate's
     set_params, fitted per fold): the candidate's search made by name when its nested handles are live (`_named_lent`: its
-    record then names live states, which its own nested keys read; the usual case, the search owning copies of its base's nested estimators:
-    core/member_state_ops.mojo `_meta_nested_copies`), else from its settings (`_settings_made`: construction copies
+    record then names live states, which its own nested keys read; the usual case, the search owning copies of its
+    base's nested estimators:
+core/member_state_ops.mojo `_meta_nested_copies`), else from its settings (`_settings_made`: construction copies
     for a freed handle), with the base search's grid and listed folds either way (its record, never a named value;
     `base` the search's estimator, which this search holds: `member_state_hold_callers`), admitted for THIS fit with the y the outer
     search hands it (`meta_search_fresh_plan`, the body the no-grid search base's renew takes, its labels answer dropped
