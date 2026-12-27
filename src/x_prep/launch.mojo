@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """ONE OP WORD'S GENERIC LAUNCH ON THE DEVICE (out of x_prep/device.mojo, lane w956, 2026-12-27; the device twin of
-x_prep/host/stages.mojo): the stage kernels (one thread a unit of the word's family) and `launch_word[K]`, which enqueues kind
-K's. The bodies are x_prep/device.mojo's former ones, unchanged: the same kernels on the same grids.
+x_prep/host/stages.mojo): the stage kernels (one thread a unit of the word's family) and their launchers, `_launch_kind[K]`
+and `_launch_form[DIST]`. The bodies are x_prep/device.mojo's former ones, unchanged: the same kernels on the same grids.
 
 WHAT IT COSTS TO COMPILE. A kernel is a module of its own that holds a copy of every function it reaches, and the compiler
 builds every kernel of a library before it hands the first to the device's tools. Unit prep held them all: about 1,300 kernels
@@ -13,8 +13,8 @@ was six kernels (lane w952). A split library compiles them by ranges of op words
 x_prep/device.mojo imports neither this file nor a family's unit file any more: an edit of a family's kernel rebuilds the units
 that launch it, not unit prep.
 
-COST (Care). `launch_word` is entered once a stage launch. It adds nothing a thread runs: a kernel is the one it was. The C
-entry `device_launch` is a split library's only: one call by its address a stage (capi/split/front/x_prep/seam_launch.mojo).
+COST (Care). A launcher is entered once a stage launch, as it was. Nothing a thread runs changes: a kernel is the one it was.
+The C entry `device_launch` is a split library's only: one call by its address a stage (capi/split/front/x_prep/seam_launch.mojo).
 No state: a second binary compiling this file holds nothing; the context is the caller's."""
 from std.atomic import Atomic, Ordering
 from max.gpu import block_idx, block_dim, thread_idx
@@ -182,8 +182,8 @@ def check_launch_kinds():
 def launch_word[K: Int](hq: IP, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
     """The generic launch of op word K, a served word (`device_launch_served`): a continuous law's row reads its formula in the
     stage's words on the host, hq, once (`_launch_form`, lane w952); every other word is its family's kernel (`_launch_kind`).
-    What every leaf of the single library's dispatch calls, and a split library's C entry. Inlined: a leaf makes the one call
-    it made (`_launch_kind[K]` or `_launch_form`, neither inlined)."""
+    A split library's C entry (`device_launch`) is its one caller, inlined there; the single library's dispatch
+    (x_prep/seam_launch.mojo) makes the same choice in its leaves, as it did in x_prep/device.mojo."""
     comptime if K >= STAGE_ROWS and K < STAGE_ROWS + STAGE_ROW_COUNT:
         comptime if not dist_discrete(K - STAGE_ROWS):
             _launch_form[K - STAGE_ROWS](Int(hq[6]), ctx, f, q, total)
