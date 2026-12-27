@@ -150,10 +150,26 @@ def _cvm_correction(x: D64) -> D64:
 
 
 @always_inline
+def _cvm_kv[ONE_SITE: Bool](turn: Int, z1: D64, z3: D64, z5: D64) -> D64:
+    """Value `turn` of the eight exp(-z) K_v(z) a term of `_cvm_correction` reads: v = 1/4, 3/4, 5/4 at z1 (turns 0 .. 2); 1/4,
+    3/4 at z3 (3, 4); 1/4, 3/4, 5/4 at z5 (5 .. 7). ONE BODY of the read (lane w961). ONE_SITE: K_v by its inlined function,
+    for a loop's turns in an Apple kernel; elsewhere `turn` is a compile-time word and the call is `_kv_scaled`'s."""
+    var z = z1 if turn < 3 else (z3 if turn < 5 else z5)
+    var which = turn if turn < 3 else (turn - 3 if turn < 5 else turn - 5)
+    var v = _QUARTER if which == 0 else (_THREE_QUARTERS if which == 1 else _FIVE_QUARTERS)
+    comptime if ONE_SITE:
+        return dmul(dexp(dmul(dneg(D64_TWO), z)), sx_kv_inlined[True](v, z, D64_ONE))  # (`_kv_scaled`)
+    else:
+        return _kv_scaled(v, z)
+
+
+@always_inline
 def _cvm_correction_form[ONE_SITE: Bool](x: D64) -> D64:
-    """`_cvm_correction`'s body: with ONE_SITE as an Apple kernel holds it, else as every other column does. The loop's body there is
-    K_v's inlined function: a loop of eight bare calls is short enough to be written out again (AGENTS.md part 6). The two are the
-    same words (checks/native_tests/one_site_forms.mojo)."""
+    """`_cvm_correction`'s body, ONE TEXT (lane w961; the eight values were written out a second time for the other columns): the
+    eight reads are `_cvm_kv`'s, as an Apple kernel takes them (ONE_SITE: turns of a run-time loop at one site, whose body is
+    K_v's inlined function: a loop of eight bare calls is short enough to be written out again, AGENTS.md part 6) or as every
+    other column does (a compile-time loop: eight calls with the turn written out). The two are the same words
+    (checks/native_tests/one_site_forms.mojo)."""
     var root = dsqrt(x)
     var sx = dmul(D64_TWO, root)
     var fourth = dsqrt(root)
@@ -172,46 +188,22 @@ def _cvm_correction_form[ONE_SITE: Bool](x: D64) -> D64:
         var z1 = dmul(h1, h1)
         var z3 = dmul(h3, h3)
         var z5 = dmul(h5, h5)
-        # exp(-z) K_v(z): v = 1/4, 3/4, 5/4 at z1; 1/4, 3/4 at z3; 1/4, 3/4, 5/4 at z5
-        var a1 = D64_ZERO
-        var b1 = D64_ZERO
-        var c1 = D64_ZERO
-        var a3 = D64_ZERO
-        var b3 = D64_ZERO
-        var a5 = D64_ZERO
-        var b5 = D64_ZERO
-        var c5 = D64_ZERO
+        # exp(-z) K_v(z): v = 1/4, 3/4, 5/4 at z1; 1/4, 3/4 at z3; 1/4, 3/4, 5/4 at z5 (`_cvm_kv`)
+        var kv = Array[UInt64, 8](fill=D64_ZERO)
         comptime if ONE_SITE:
             for turn in range(8):  # small-loop(the term's eight values of K_v, at one site)
-                var z = z1 if turn < 3 else (z3 if turn < 5 else z5)
-                var which = turn if turn < 3 else (turn - 3 if turn < 5 else turn - 5)
-                var v = _QUARTER if which == 0 else (_THREE_QUARTERS if which == 1 else _FIVE_QUARTERS)
-                var value = dmul(dexp(dmul(dneg(D64_TWO), z)), sx_kv_inlined[True](v, z, D64_ONE))  # (`_kv_scaled`)
-                if turn == 0:
-                    a1 = value
-                elif turn == 1:
-                    b1 = value
-                elif turn == 2:
-                    c1 = value
-                elif turn == 3:
-                    a3 = value
-                elif turn == 4:
-                    b3 = value
-                elif turn == 5:
-                    a5 = value
-                elif turn == 6:
-                    b5 = value
-                else:
-                    c5 = value
+                kv[turn] = _cvm_kv[True](turn, z1, z3, z5)
         else:
-            a1 = _kv_scaled(_QUARTER, z1)
-            b1 = _kv_scaled(_THREE_QUARTERS, z1)
-            c1 = _kv_scaled(_FIVE_QUARTERS, z1)
-            a3 = _kv_scaled(_QUARTER, z3)
-            b3 = _kv_scaled(_THREE_QUARTERS, z3)
-            a5 = _kv_scaled(_QUARTER, z5)
-            b5 = _kv_scaled(_THREE_QUARTERS, z5)
-            c5 = _kv_scaled(_FIVE_QUARTERS, z5)
+            comptime for turn in range(8):
+                kv[turn] = _cvm_kv[False](turn, z1, z3, z5)
+        var a1 = kv[0]
+        var b1 = kv[1]
+        var c1 = kv[2]
+        var a3 = kv[3]
+        var b3 = kv[4]
+        var a5 = kv[5]
+        var b5 = kv[6]
+        var c5 = kv[7]
         var e1 = ddiv(dmul(m, _ed2(h3, a3, b3)), dmul(dfrom_int(9), y1))
         var e2 = ddiv(_ed3(h1, a1, b1, c1), dmul(dfrom_int(72), y2))
         # 2 (m + 2) Gamma(k + 3/2) / 12, Gamma(k + 3/2) = (k + 1/2) Gamma(k + 1/2)
