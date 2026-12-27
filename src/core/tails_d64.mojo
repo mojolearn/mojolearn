@@ -594,8 +594,21 @@ def _d_gamma_inv_far(a: D64, start: D64, target: D64, upper: Bool) -> D64:
     answered 3e-13 for 1.4e-15 and gammainccinv(2, 1e-300) 1808 for 697. Newton's step on the logarithm of the tail,
     which is concave in x (Q) and in log x (P), falls to the root from any start."""
     var goal = dlog(target)
-    var a1 = dsub(a, D64_ONE)
     var x = start
+    if _d_gamma_far_start(a, start, target, goal, upper, x):
+        return x
+    for _ in range(_FAR_STEPS):  # small-loop(Newton steps of one scalar)
+        var level = d_log_gamma_tail_of(a, x, upper)
+        var front = _d_gamma_log_front(a, x)
+        if _d_gamma_far_step(goal, level, front, upper, x):
+            break
+    return x
+
+
+@always_inline
+def _d_gamma_far_start(a: D64, start: D64, target: D64, goal: D64, upper: Bool, mut x: D64) -> Bool:
+    """`_d_gamma_inv_far`'s starting value into x (`goal` = log target); True where it is 0, the answer itself."""
+    var a1 = dsub(a, D64_ONE)
     if upper and not dgt(start, D64_ZERO):
         x = dexp(dneg(dadd(ddiv(target, a), _EULER)))  # a small a: Q is a (-log x - gamma) for a small x
     elif upper:
@@ -612,28 +625,81 @@ def _d_gamma_inv_far(a: D64, start: D64, target: D64, upper: Bool) -> D64:
         var lead = dexp(d_gamma_lead_log(a, goal))
         x = dmax(lead, start) if dgt(start, _q(1, 1000)) else lead
         if deq(x, D64_ZERO):
-            return x
-    for _ in range(_FAR_STEPS):  # small-loop(Newton steps of one scalar)
-        var level = d_log_gamma_tail_of(a, x, upper)
-        var over = dsub(level, goal)
-        var slope = dexp(dsub(_d_gamma_log_front(a, x), level))  # |d level / d log x|
-        var move = ddiv(over, slope)
-        if upper:
-            var next_ = dadd(x, dmul(x, move))
-            x = next_ if dgt(next_, D64_ZERO) else dmul(D64_HALF, x)
-        else:
-            x = dmul(x, dexp(dmin(_FAR_MOVE, dmax(dneg(_FAR_MOVE), dneg(move)))))
-        if not dgt(dabs(over), _E8):  # the next step would be its square
-            break
-    return x
+            return True
+    return False
 
 
-def _d_gamma_inv(a: D64, p: D64, q: D64, upper: Bool) -> D64:
-    """x with P(a, x) = p (upper False) or Q(a, x) = q (upper True), a > 0 finite, 0 < p, q < 1, p + q = 1 with the
-    target the smaller of the two, given exactly (the other only steers the start). NR 3rd ed. `invgammp`:
-    Wilson-Hilferty's start for a > 1, the small-a start otherwise, then Halley steps on f(x) = P(a, x) - p = q - Q(a, x),
-    f' the density; a far tail by `_d_gamma_inv_far`."""
-    var a1 = dsub(a, D64_ONE)
+@always_inline
+def _d_gamma_far_step(goal: D64, level: D64, front: D64, upper: Bool, mut x: D64) -> Bool:
+    """One of `_d_gamma_inv_far`'s Newton steps from the tail's logarithm `level` and the prefix's `front` at x; True where it is
+    the last."""
+    var over = dsub(level, goal)
+    var slope = dexp(dsub(front, level))  # |d level / d log x|
+    var move = ddiv(over, slope)
+    if upper:
+        var next_ = dadd(x, dmul(x, move))
+        x = next_ if dgt(next_, D64_ZERO) else dmul(D64_HALF, x)
+    else:
+        x = dmul(x, dexp(dmin(_FAR_MOVE, dmax(dneg(_FAR_MOVE), dneg(move)))))
+    return not dgt(dabs(over), _E8)  # the next step would be its square
+
+
+@always_inline
+def _d_gamma_halley(a1: D64, p: D64, q: D64, tail: D64, front: D64, upper: Bool, j: Int, mut x: D64) -> Bool:
+    """Step j of `_d_gamma_inv`'s Halley iteration from the tail of its side and the prefix's logarithm at x, a1 = a - 1; True
+    where it ends there."""
+    var err = dsub(q, tail) if upper else dsub(tail, p)
+    var t = ddiv(dexp(front), x)
+    if not dgt(t, D64_ZERO):
+        return True
+    var u = ddiv(err, t)
+    var corr = dmul(u, dsub(ddiv(a1, x), D64_ONE))
+    var step = ddiv(u, dsub(D64_ONE, dmul(D64_HALF, corr if dlt(corr, D64_ONE) else D64_ONE)))
+    x = dsub(x, step)
+    if dle(x, D64_ZERO):
+        x = dmul(D64_HALF, dadd(x, step))
+    return dlt(dabs(step), dmul(_E8, x)) and j > 0
+
+
+@always_inline
+def _d_gamma_level_front(a: D64, x: D64, upper: Bool, log: Bool, mut front: D64) -> D64:
+    """FOR AN APPLE KERNEL (the note at the imports; lane w961, as `_d_beta_level_front`), what a step of `_d_gamma_inv` reads of
+    the gamma law at x, at ONE site of `_d_gamma_pq`: for `log` `d_log_gamma_side(a, x, upper)` (a far target's Newton step),
+    else `_d_gamma_pq(a, x, upper)` (a Halley step); and into `front` `_d_gamma_log_front(a, x)`, which both steps read and
+    the far logarithm is made of. The calls those functions make, on the same operands in the same order."""
+    var edge = False
+    var level = D64_ZERO
+    if log:
+        if not dgt(x, D64_ZERO):
+            level = D64_ZERO if upper else D64_NEG_INF
+            edge = True
+        elif deq(x, D64_INF):
+            level = D64_NEG_INF if upper else D64_ZERO
+            edge = True
+    var v = D64_ZERO
+    var other = False
+    if not edge:
+        for _ in range(2):  # small-loop(the tail asked for, and for its logarithm the other one above a half)
+            v = _d_gamma_pq(a, x, upper != other)
+            if not log or other or not dgt(v, D64_HALF):
+                break
+            other = True
+    front = _d_gamma_log_front(a, x)
+    if edge:
+        return level
+    if not log:
+        return v
+    if other:
+        return sd_log1p(dneg(v))
+    if dgt(v, _TINY):
+        return dlog(v)
+    var part = _d_gamma_q_fraction(a, x) if upper else _d_gamma_p_sum(a, x)
+    return dadd(front, dlog(part))
+
+
+@always_inline
+def _d_gamma_inv_start(a: D64, p: D64, q: D64) -> D64:
+    """`_d_gamma_inv`'s starting value (NR 3rd ed. `invgammp`): Wilson and Hilferty's for a > 1, the small-a one otherwise."""
     var x: D64
     if dgt(a, D64_ONE):
         var pp = p if dlt(p, D64_HALF) else q
@@ -653,31 +719,62 @@ def _d_gamma_inv(a: D64, p: D64, q: D64, upper: Bool) -> D64:
             x = dexp(dmul(ddiv(D64_ONE, a), dlog(ddiv(p, t))))
         else:
             x = dsub(D64_ONE, dlog(ddiv(q, dsub(D64_ONE, t))))
-    if dlt(q if upper else p, _FAR_TAIL):
-        return _d_gamma_inv_far(a, x, q if upper else p, upper)
-    for j in range(_HALLEY):  # small-loop(Halley steps of one scalar)
-        if not dgt(x, D64_ZERO):
-            return D64_ZERO
-        if deq(x, D64_INF):
-            return x
-        var err: D64
-        comptime if is_apple_gpu():
-            var tail = _d_gamma_pq(a, x, upper)
-            err = dsub(q, tail) if upper else dsub(tail, p)
-        else:
-            err = dsub(q, d_upper_gamma_q(a, x)) if upper else dsub(d_lower_gamma_p(a, x), p)
-        var t = ddiv(dexp(_d_gamma_log_front(a, x)), x)
-        if not dgt(t, D64_ZERO):
-            break
-        var u = ddiv(err, t)
-        var corr = dmul(u, dsub(ddiv(a1, x), D64_ONE))
-        var step = ddiv(u, dsub(D64_ONE, dmul(D64_HALF, corr if dlt(corr, D64_ONE) else D64_ONE)))
-        x = dsub(x, step)
-        if dle(x, D64_ZERO):
-            x = dmul(D64_HALF, dadd(x, step))
-        if dlt(dabs(step), dmul(_E8, x)) and j > 0:
-            break
     return x
+
+
+def _d_gamma_inv(a: D64, p: D64, q: D64, upper: Bool) -> D64:
+    """x with P(a, x) = p (upper False) or Q(a, x) = q (upper True), a > 0 finite, 0 < p, q < 1, p + q = 1 with the
+    target the smaller of the two, given exactly (the other only steers the start). NR 3rd ed. `invgammp`:
+    Wilson-Hilferty's start for a > 1, the small-a start otherwise, then Halley steps on f(x) = P(a, x) - p = q - Q(a, x),
+    f' the density; a far tail by `_d_gamma_inv_far`.
+    ONE SITE OF THE GAMMA LAW IN AN APPLE KERNEL (lane w961, the note at the imports; as `_d_beta_inv_side`): the far target's
+    Newton steps read the tail's logarithm and the prefix, the Halley steps the tail and the prefix, at three sites of the
+    incomplete gamma function and three of its prefix; the inverse alone was 600,000 instructions (argus' two quantile
+    kernels 735,000). There the steps of the two are the steps of ONE loop whose reads are `_d_gamma_level_front`'s. The
+    start (`_d_gamma_inv_start`, `_d_gamma_far_start`) and the steps (`_d_gamma_far_step`, `_d_gamma_halley`) are one text
+    for every column; what stands twice is the loop that takes them, and this is why: off Apple the two loops are entered
+    by one test of the target, and merged they would test `far` a step."""
+    var x = _d_gamma_inv_start(a, p, q)
+    var a1 = dsub(a, D64_ONE)
+    comptime if is_apple_gpu():
+        var target = q if upper else p
+        var far = dlt(target, _FAR_TAIL)
+        var goal = D64_ZERO
+        if far:
+            goal = dlog(target)
+            var start = x
+            if _d_gamma_far_start(a, start, target, goal, upper, x):
+                return x
+        var bound = _FAR_STEPS if far else _HALLEY
+        var j = 0
+        while j < bound:  # small-loop(the steps of one scalar: Newton's on the logarithm, or Halley's)
+            if not far:
+                if not dgt(x, D64_ZERO):
+                    return D64_ZERO
+                if deq(x, D64_INF):
+                    return x
+            var front = D64_ZERO
+            var level = _d_gamma_level_front(a, x, upper, far, front)
+            if far:
+                if _d_gamma_far_step(goal, level, front, upper, x):
+                    break
+            elif _d_gamma_halley(a1, p, q, level, front, upper, j, x):
+                break
+            j += 1
+        return x
+    else:
+        if dlt(q if upper else p, _FAR_TAIL):
+            return _d_gamma_inv_far(a, x, q if upper else p, upper)
+        for j in range(_HALLEY):  # small-loop(Halley steps of one scalar)
+            if not dgt(x, D64_ZERO):
+                return D64_ZERO
+            if deq(x, D64_INF):
+                return x
+            var tail = d_upper_gamma_q(a, x) if upper else d_lower_gamma_p(a, x)
+            var front = _d_gamma_log_front(a, x)
+            if _d_gamma_halley(a1, p, q, tail, front, upper, j, x):
+                break
+        return x
 
 
 def d_gammaincinv(a: D64, y: D64) -> D64:
@@ -2416,5 +2513,18 @@ def d_gammaincc_f32(a: Float32, x: Float32) -> Float32:
 
 @always_inline
 def d_fdtrc_f32(dfn: Float32, dfd: Float32, x: Float32) -> Float32:
-    """fdtrc of float32 arguments (the feature-selection F p-values): `d_fdtrc`, rounded once."""
-    return sd_round_f32(d_fdtrc(dfrom_f32(dfn), dfrom_f32(dfd), dfrom_f32(x)))
+    """fdtrc of float32 arguments with FINITE degrees of freedom (the feature-selection F p-values, whose degrees of freedom
+    are counts: x_prep/stats.mojo `f_sf`, x_prep/select_blocked.mojo, x_prep/select_fast.mojo): `d_fdtrc`'s statements at
+    finite degrees of freedom, the F law's one site (`d_f_ask`), rounded once; NaN for NaN, a degree of freedom that is not
+    positive and finite, or x < 0.
+    WITHOUT THE GAMMA LAW (lane w961): `d_fdtrc` answers an infinite degree of freedom by Q or P of the gamma law, a whole
+    second routine (Temme's expansion with it) that an Apple kernel holds inlined beside the incomplete beta: f_regression's
+    five final units were 720,000 instructions each, some 150,000 of them for degrees of freedom no count can be. The same
+    words for every finite degree of freedom, on every column; an infinite one, which no caller forms, is NaN here on every
+    column (it was the gamma law's tail)."""
+    var n = dfrom_f32(dfn)
+    var d = dfrom_f32(dfd)
+    var v = dfrom_f32(x)
+    if _d_f_bad(n, d, v) or dlt(v, D64_ZERO) or deq(n, D64_INF) or deq(d, D64_INF):
+        return sd_round_f32(D64_NAN)
+    return sd_round_f32(d_f_ask(n, d, v, True, D_BETA_VALUE))
