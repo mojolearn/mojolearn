@@ -99,6 +99,7 @@ from x_prep.seam_iterimp_owner import seam_meta_iterimp_owner
 from core.meta_words import META_PARAM_COUNT  # lane w33-iterimp: THE NESTED META's six plan words
 from core.meta_words import meta_carrier_renews  # lane w35-core: THE NESTED SEARCH's carrier test
 from ensemble.ensemble_member import meta_plan_release  # lane w35-core: THE IMPUTER'S OWN ENTRY on a refusal
+from ensemble.ensemble_member import meta_plan_over_search  # lane w971 (`_iterimp_renewed`)
 # lane w550-a2: SelectFromModel, RFECV and SequentialFeatureSelector on the RFE kind (their tail words, the rule words)
 from ensemble.ensemble_member import META_SFS_AUTO, META_SFS_COUNT, META_SFS_FRACTION
 from x_prep.rfe_fit_words import RFE_MODE_RFE, RFE_MODE_FROM_MODEL, RFE_MODE_CV, RFE_MODE_SEQUENTIAL
@@ -921,7 +922,11 @@ def _iterimp_renewed(clone: MetaNested) -> Bool:
     var kind = Int(clone.plan.params[0])
     if kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR:
         return foreign or clone.source != 0
-    return meta_carrier_renews(clone.plan)
+    # (lane w971: not one marked by a frozen classifier alone, which a step's codes leave as it is)
+    try:
+        return meta_carrier_renews(clone.plan) and meta_plan_over_search(Int(clone.plan.params[1]))
+    except:
+        return True
 
 
 def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],

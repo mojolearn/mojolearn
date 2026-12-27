@@ -1757,11 +1757,17 @@ struct MetaPlanParts(Movable):
     var plans: List[MemberPlan]
     var masks: List[Int]
     var stack_kinds: List[Int]
+    var foreign: List[Int]  # the nested plans whose entry is the process's other library's (`MetaPlanSlot.foreign`)
 
     def __init__(out self):
         self.plans = List[MemberPlan]()
         self.masks = List[Int]()
         self.stack_kinds = List[Int]()
+        self.foreign = List[Int]()
+
+    def owns(self, u: Int) -> Bool:
+        """Nested plan `u`'s entry, if any, is this library's. A length test where every one is."""
+        return not _plan_is_foreign(self.foreign, u)
 
 
 def meta_plan_parts(handle: Int) raises -> MetaPlanParts:
@@ -1776,6 +1782,7 @@ def meta_plan_parts(handle: Int) raises -> MetaPlanParts:
         out.plans = entry[].plans.copy()
         out.masks = entry[].masks.copy()
         out.stack_kinds = entry[].stack_kinds.copy()
+        out.foreign = entry[].foreign.copy()
     finally:
         shared_slot_unlock(lock)
     return out^
@@ -1880,6 +1887,29 @@ def meta_state_frozen_take(state: Int, handle: Int) raises:
                 slot[].plans[u].params[2] = entry[].plans[u].params[2]
     finally:
         shared_slot_unlock(lock)
+
+
+def meta_state_base_answers(state: Int, mut base: MemberPlan) raises -> List[MemberLabels]:
+    """The classes that the one base estimator of a meta-estimator's `state` answers whatever its y holds
+    (`meta_plan_frozen_answers`), and that estimator's plan in `base`; none, and `base` as it was, for a leaf, for a state
+    whose construction was refused, and for any estimator over no frozen classifier. A length test and a compare for a leaf,
+    once per fit."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    if len(slot[].base_plans) == 0 or slot[].base_plans[0].family != MEMBER_FAMILY_ENSEMBLE:
+        return List[MemberLabels]()
+    var known = meta_plan_frozen_answers(slot[].base_plans[0])
+    if len(known) == 1:
+        base = slot[].base_plans[0].copy()
+    return known^
+
+
+def meta_state_class_places(state: Int, kept: List[Int], places: List[Int]) raises:
+    """The class places of this fit of a TunedThresholdClassifierCV (`search_kept`, `search_from`; both empty: its
+    estimator's classes are y's), over an earlier fit's. Once per fit of one over a frozen classifier or with
+    cv='prefit' (ensemble/meta_admit_more.mojo)."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    slot[].search_kept = kept.copy()
+    slot[].search_from = places.copy()
 
 
 def meta_plan_over_search(handle: Int) raises -> Bool:

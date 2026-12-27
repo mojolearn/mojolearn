@@ -142,6 +142,7 @@ from ensemble.ensemble_member import (
 )
 from core.meta_words import META_FROZEN, META_RFE_PREFIT_FIT
 from ensemble.ensemble_member import meta_plan_sources  # lane w22-meta: THE NESTED SEARCH RENEW's search handles
+from ensemble.ensemble_member import meta_plan_over_search  # lane w971: a mark a frozen classifier alone made
 # lane meta-cross (wave 6): THE NESTED META OF THE OTHER LIBRARY
 from ensemble.ensemble_member import meta_plan_adopt_foreign
 from core.column_forward import column_forward_owned, column_forward_clone, column_forward_free
@@ -538,7 +539,10 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     # fitted state, `meta_state_output_plans`: a nested copy has no state to hold them until the outer member fits
     # it); and any carrier under a kind that renews nothing per fit (a search, whose candidates are re-made from its
     # base's settings each fit; an RFE; the causal learners): each would fit the nested search's last candidates
-    var carrier = family == MEMBER_FAMILY_ENSEMBLE and meta_carrier_renews(entry[].plan)
+    # (lane w971: a mark that only a frozen classifier below made (`meta_plan_over_search`) admits nothing again: it nests
+    # like any meta-estimator)
+    var carrier = (family == MEMBER_FAMILY_ENSEMBLE and meta_carrier_renews(entry[].plan)
+                   and meta_plan_over_search(meta_admit_handle(entry[].plan)))
     # (lane w931a: a SelectFromModel(prefit=True) renews nothing, its fit fits nothing: it nests like any selector)
     var renews = (family == MEMBER_FAMILY_ENSEMBLE and meta_rfe_renews(entry[].plan)
                   and entry[].plan.params[2] != META_RFE_PREFIT_FIT)

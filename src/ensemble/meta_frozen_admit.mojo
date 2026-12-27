@@ -41,8 +41,9 @@ probabilities it would hand out in columns that classes_ does not name.
 SECOND BINARY: compiled into the C library only (it reads the plan store); no state of its own. Cost: once per fit of a
 marked meta-estimator, a locked read and a locked write per level and one per nested meta-estimator; nothing per row.
 """
-from core.member_abi import MemberPlan, MEMBER_CAN_PREDICT_PROBA, MEMBER_I64
+from core.member_abi import MemberPlan, MemberMatrix, MEMBER_CAN_PREDICT_PROBA, MEMBER_I64
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_labels import member_labels_encode_unlabeled
 from core.member_labels_types import MemberLabels
 from core.meta_words import (
     MetaAdmitFit, meta_carrier_renews, META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_ALONE,
@@ -53,6 +54,7 @@ from ensemble.ensemble_member import (
     META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, META_OVR, meta_plan_parts,
     meta_plan_frozen_answers, meta_plan_frozen_write, meta_plan_given_member, frozen_codes_within,
 )
+from ensemble.meta_admit import meta_admit_encode, meta_admit_encode_outputs
 from ensemble.meta_admit_vote import meta_same_classes, meta_classes_as, meta_frozen_refusal
 from xtrees.trees_meta_vote_run import STACK_PREDICT
 
@@ -72,6 +74,15 @@ def meta_frozen_compares(kind: Int) -> Bool:
     (ClassifierChain). A few compares, once per construction."""
     return (kind == META_VOTE_CLASSIFIER or kind == META_BAG_CLASSIFIER or kind == META_STACK_CLASSIFIER
             or kind == META_OVO or kind == META_SELF_TRAINING or kind == META_TUNED_THRESHOLD)
+
+
+def meta_frozen_below(plan: MemberPlan) -> Bool:
+    """Whether an estimator fitted on `plan` answers a frozen classifier's classes (`meta_plan_frozen_answers`). Once per
+    nested estimator of the kinds above, at a construction. Never raises."""
+    try:
+        return len(meta_plan_frozen_answers(plan)) == 1
+    except:
+        return False
 
 
 def meta_code_labels(k: Int) -> MemberLabels:
@@ -194,32 +205,35 @@ struct _Level(Copyable, Movable):
         self.names = names^
 
 
-def meta_frozen_admit(plan: MemberPlan, handle: Int, names: List[MemberLabels], owner: String) raises:
+def meta_frozen_admit(plan: MemberPlan, handle: Int, names: List[MemberLabels], owner: String) raises -> Bool:
     """THE COMPARISON of a fit (the module note): `plan` the meta-estimator's NEW words, `handle` the plan store entry its
     fit reads (its own, or the copy this fit renews), `names` the classes of this fit's y (one list; none: a fit on class
     codes, whose labels nobody knows, so class c is class c and another count is refused by the frozen classifier's own
     fit). Walks down the marked meta-estimators, a work list and no recursion, and writes what each reads by value and the
     classes of both into its entry (`meta_plan_frozen_write`), over whatever an earlier fit wrote. `owner` names the
-    meta-estimator in a refusal. After the searches below were admitted for this fit, whose classes their entries hold."""
+    meta-estimator in a refusal. After the searches below were admitted for this fit, whose classes their entries hold.
+    Answers whether any level reads its frozen classifier otherwise than class c as class c."""
     if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
-        return
+        return False
     var known_y = len(names) == 1
+    var any_words = False
     var level = List[_Level]()
     level.append(_Level(handle, Int(plan.params[0]), plan.params[2], Int(plan.params[META_PARAM_KIND_RENEW]), False,
                         names[0].copy() if known_y else meta_code_labels(0)))
     for _ in range(_FROZEN_DEPTH):  # small-loop(the meta-estimators one inside another)
         if len(level) == 0:
-            return
+            return any_words
         var below = List[_Level]()
         for i in range(len(level)):  # small-loop(the meta-estimators of one depth)
-            _level_admit(level[i], known_y, owner, below)
+            any_words = _level_admit(level[i], known_y, owner, below) or any_words
         level = below^
     raise Error("ValueError: mojolearn core C API: " + owner + " nests meta-estimators over a frozen estimator more than "
                 + String(_FROZEN_DEPTH) + " deep")
 
 
-def _level_admit(at: _Level, known_y: Bool, owner: String, mut below: List[_Level]) raises:
-    """One meta-estimator of `meta_frozen_admit`'s walk; the marked ones it nests are appended to `below`."""
+def _level_admit(at: _Level, known_y: Bool, owner: String, mut below: List[_Level]) raises -> Bool:
+    """One meta-estimator of `meta_frozen_admit`'s walk; the marked ones it nests are appended to `below`. Answers whether
+    its words say anything."""
     var parts = meta_plan_parts(at.handle)
     var reads = List[List[MemberLabels]]()
     var any_read = False
@@ -232,7 +246,7 @@ def _level_admit(at: _Level, known_y: Bool, owner: String, mut below: List[_Leve
     for u in range(len(parts.plans)):  # small-loop(the nested estimators)
         reads.append(List[MemberLabels]())
         ref nested = parts.plans[u]
-        if nested.family != MEMBER_FAMILY_ENSEMBLE or len(nested.params) != META_PARAM_COUNT:
+        if nested.family != MEMBER_FAMILY_ENSEMBLE or len(nested.params) != META_PARAM_COUNT or not parts.owns(u):
             continue
         if meta_carrier_renews(nested):
             below.append(_Level(Int(nested.params[1]), Int(nested.params[0]), nested.params[2],
@@ -262,12 +276,33 @@ def _level_admit(at: _Level, known_y: Bool, owner: String, mut below: List[_Leve
     if not any_read:
         reads = List[List[MemberLabels]]()
     meta_plan_frozen_write(at.handle, reads, kept, places)
+    return any_read or len(kept) > 0
 
 
-def meta_frozen_kept(plan: MemberPlan, fit: MetaAdmitFit) raises -> List[MemberLabels]:
-    """The classes of the frozen classifier that a meta-estimator on `plan`, whose classes are its one estimator's, answers
-    in place of `fit`'s own: those of its classifier when they are not `fit`'s; none otherwise. Once per fit."""
-    var known = meta_plan_frozen_answers(plan)
-    if len(known) == 1 and len(fit.labels) == 1 and meta_same_classes(known[0], fit.labels[0]):
-        return List[MemberLabels]()
-    return known^
+def meta_labels_encode(kind: Int, y: MemberMatrix, name: String, mut fit: MetaAdmitFit) raises:
+    """A fit's labels encoded once into `fit`, as the C owner's fit would encode them: a SelfTrainingClassifier's label -1
+    is no class (its code is -1), several outputs each on its own. Once per fit."""
+    if kind == META_SELF_TRAINING:
+        var labelled = member_labels_encode_unlabeled(y, name, fit.codes)
+        fit.labels.append(labelled^)
+        fit.rows = len(fit.codes)
+        fit.outputs = 1
+    elif y.cols > 1:
+        meta_admit_encode_outputs(y, name, fit)
+    else:
+        meta_admit_encode(y, name, fit)
+
+
+def meta_outputs_admit(plan: MemberPlan, handle: Int, labels: List[MemberLabels], owner: String) raises:
+    """`meta_frozen_admit` of a MultiOutputClassifier: every output's estimator is a copy of its one base plan, so the
+    base's words are one for all: outputs of different classes are refused where a frozen classifier below reads any of
+    them by value. Once per fit, one walk per output."""
+    var any_words = False
+    var alike = True
+    for j in range(len(labels)):  # small-loop(the outputs)
+        var one = List[MemberLabels]()
+        one.append(labels[j].copy())
+        any_words = meta_frozen_admit(plan, handle, one, owner) or any_words
+        alike = alike and meta_same_classes(labels[0], labels[j])
+    if any_words and not alike:
+        raise Error(meta_frozen_refusal(owner, "its outputs hold different classes, and one estimator is copied for each"))
