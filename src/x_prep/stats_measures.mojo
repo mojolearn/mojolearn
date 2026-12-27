@@ -330,12 +330,16 @@ def _pearson_p(r: D64, n: Int, alt: Int) -> D64:
     if n == 2:
         return D64_ONE
     var ab = dsub(dmul(D64_HALF, dfrom_int(n)), D64_ONE)
-    if alt == D_TAIL_LESS:
-        return d_betainc(ab, ab, dmul(D64_HALF, dadd(D64_ONE, r)), dmul(D64_HALF, dsub(D64_ONE, r)))
-    if alt == D_TAIL_GREATER:
-        return d_betainc(ab, ab, dmul(D64_HALF, dsub(D64_ONE, r)), dmul(D64_HALF, dadd(D64_ONE, r)))
-    var ar = dabs(r)
-    return dmul(D64_TWO, d_betainc(ab, ab, dmul(D64_HALF, dsub(D64_ONE, ar)), dmul(D64_HALF, dadd(D64_ONE, ar))))
+    # ONE SITE ON EVERY COLUMN (lane w953 round 5, 2026-12-27; core/tails_d64.mojo's note at its imports; one body for all since audit
+    # w953d): in an Apple kernel, where the Mojo compiler's Metal path inlines every call, the three alternatives each named the
+    # incomplete beta, some 530,000 instructions a site. Its operands are chosen first, once a p-value: one incomplete beta, as before.
+    var less = alt == D_TAIL_LESS
+    var one_sided = less or alt == D_TAIL_GREATER
+    var at = r if one_sided else dabs(r)
+    var up = dmul(D64_HALF, dadd(D64_ONE, at))
+    var down = dmul(D64_HALF, dsub(D64_ONE, at))
+    var tail = d_betainc(ab, ab, up if less else down, down if less else up)
+    return tail if one_sided else dmul(D64_TWO, tail)
 
 
 def sm_fin_pearson_unit(t: Int, f: FP, q: IP):

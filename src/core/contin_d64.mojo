@@ -68,7 +68,7 @@ from core.d64_words import (
 )
 from core.d64_math import dcospi, dsinpi
 from core.atan_d64 import datan_pos
-from core.special_bessel_d64 import sx_iv
+from core.special_bessel_d64 import sx_i0_scaled
 from core.special_d64 import (
     sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1mexp, sd_log1p, sd_log_expit, sd_logaddexp, sd_logit, sd_ndtr, sd_ndtri,
     sd_xlog1py, sd_xlogy,
@@ -697,6 +697,12 @@ def _mass_over_density(a: D64, b: D64) -> D64:
     size p^2 / 2, whose last place is the whole answer far out (truncnorm(1e6, inf).sf erred by 1e-4 of itself). On one side
     of 0 it is M(lo) - e^(-(hi - lo) (hi + lo) / 2) M(hi), M Mills' ratio, across it log1p(-(Phi(a) + Phi(-b))). Where the
     interval is narrow (`_is_narrow`) both would cancel, and it is `_narrow_over_density` moved from the middle m to p."""
+    return _mass_over_density_inlined(a, b)
+
+
+@always_inline
+def _mass_over_density_inlined(a: D64, b: D64) -> D64:
+    """`_mass_over_density`'s body, for a loop's turns in an Apple kernel (`truncnorm_log_side`; the module note, ONE SITE)."""
     var h = dmul(D64_HALF, dsub(b, a))
     var m = dadd(a, h)
     if _is_narrow(m, h):
@@ -724,20 +730,51 @@ def _log_normal_mass(a: D64, b: D64) -> D64:
 @always_inline
 def _mass_ratio_log(a: D64, b: D64, whole: D64, p: D64) -> D64:
     """The logarithm of the mass of [a, b] over that of the interval whose `_mass_over_density` is `whole`, p its nearest point."""
+    return _mass_ratio_log_of(_mass_over_density(a, b), a, b, whole, p)
+
+
+@always_inline
+def _mass_ratio_log_of(mass: D64, a: D64, b: D64, whole: D64, p: D64) -> D64:
+    """`_mass_ratio_log` from `mass`, the `_mass_over_density` of [a, b]."""
     var near = _nearest_zero(a, b)
-    return dsub(dsub(_mass_over_density(a, b), whole), dmul(D64_HALF, dmul(dsub(near, p), dadd(near, p))))
+    return dsub(dsub(mass, whole), dmul(D64_HALF, dmul(dsub(near, p), dadd(near, p))))
+
+
+@always_inline
+def truncnorm_log_side(z: D64, a: D64, b: D64, whole: D64, upper: Bool) -> D64:
+    """`_truncnorm_log_tail` IN AN APPLE KERNEL (the module note, ONE SITE; lane w953 round 5), `whole` the `_mass_over_density` of
+    [a, b] given (truncnorm's `cont_log_shape` is that word: a caller that holds it does not form it again): the mass of the
+    tail asked for, and above -0.1 the other tail's, are two turns at one site of `_mass_over_density` (some 180,000
+    instructions a site; the censored fit's kernel held it thirteen times). The calls of `_truncnorm_log_tail` on the same
+    operands in the same order."""
+    var p = _nearest_zero(a, b)
+    var r = D64_ZERO
+    var turns = 1  # (a run-time count, raised by the first turn where the tail is near 1: the loop stays one site)
+    var turn = 0
+    while turn < turns:  # small-loop(the tail asked for, and the other one where that is near 1)
+        var below = upper == (turn == 1)  # the mass of [a, z] is read, else that of [z, b]
+        var lo = a if below else z
+        var hi = z if below else b
+        r = _mass_ratio_log_of(_mass_over_density_inlined(lo, hi), lo, hi, whole, p)
+        if turn == 0 and dgt(r, dneg(_TENTH)):
+            turns = 2
+        turn += 1
+    return sd_log1p(dneg(dexp(r))) if turns == 2 else r
 
 
 def _truncnorm_log_tail[UPPER: Bool](z: D64, a: D64, b: D64) -> D64:
     """log of the lower or UPPER tail; above -0.1 from the other tail (SciPy's rule: the logarithm of a value near 1)."""
     var whole = _mass_over_density(a, b)
-    var p = _nearest_zero(a, b)
-    comptime if UPPER:
+    comptime if is_apple_gpu():
+        return truncnorm_log_side(z, a, b, whole, UPPER)
+    elif UPPER:
+        var p = _nearest_zero(a, b)
         var r = _mass_ratio_log(z, b, whole, p)
         if dgt(r, dneg(_TENTH)):
             return sd_log1p(dneg(dexp(_mass_ratio_log(a, z, whole, p))))
         return r
     else:
+        var p = _nearest_zero(a, b)
         var r = _mass_ratio_log(a, z, whole, p)
         if dgt(r, dneg(_TENTH)):
             return sd_log1p(dneg(dexp(_mass_ratio_log(z, b, whole, p))))
@@ -783,6 +820,12 @@ def _mills_slope(t: D64) -> D64:
     """1 - t M(t), minus the slope of Mills' ratio; past 30 its series r (1 - 3 r + 15 r^2 - ..), r = 1 / t^2."""
     if not dgt(t, _THIRTY):
         return dsub(D64_ONE, dmul(t, _mills(t)))
+    return _mills_slope_far(t)
+
+
+@always_inline
+def _mills_slope_far(t: D64) -> D64:
+    """`_mills_slope` past 30: its series."""
     var r = ddiv(D64_ONE, dmul(t, t))
     var s = D64_ONE
     for k in range(17, 1, -2):  # small-loop(the series' eight terms of one scalar)
@@ -812,6 +855,67 @@ def _invgauss_log_tail[UPPER: Bool](x: D64, mu: D64) -> D64:
     differ by 4 / mu, so e^(2 / mu) phi(w) = phi(u) and the tails are phi(u) (M(u) - M(w)) and phi(u) (M(-u) + M(w)), M
     Mills' ratio (lane w831: 2 / mu and the logarithm of Phi(-w) cancelled at a small mu, and the two terms of the upper tail
     at a large x: 1e-10 of it at mu = 1e6, x = 1e12)."""
+    comptime if is_apple_gpu():
+        return _invgauss_log_side(x, mu, UPPER)
+    else:
+        return _invgauss_log_plain[UPPER](x, mu)
+
+
+@always_inline
+def _invgauss_log_side(x: D64, mu: D64, upper: Bool) -> D64:
+    """`_invgauss_log_tail` IN AN APPLE KERNEL (the module note, ONE SITE; lane w953 round 5): Mills' ratio stands at one site,
+    where the other columns' statements (`_invgauss_log_plain`, `_mills_gap`, `_mills_slope`) name it six times a tail (some
+    60,000 instructions each; the three invgauss kernels of the censored fit held it 24 times). The site's turns are the
+    points those statements read, in their order: the rule's sixteen nodes, or the gap's two ends, or the two ends of the
+    sum. The same calls on the same operands; a change to either form is made to both."""
+    var root = dsqrt(x)
+    var u = ddiv(ddiv(dsub(x, mu), mu), root)
+    var d = ddiv(D64_TWO, root)
+    var head = d_norm_logpdf(u)
+    var gap = dgt(u, dneg(_FOUR)) if upper else dgt(u, D64_ZERO)  # M(u) - M(u + d) is read, else M(-u) + M(u + d)
+    var narrow = gap and not dgt(d, dmul(_QUARTER, dmax(D64_ONE, u)))  # (`_mills_gap`'s rule: the gap by the integral)
+    var half = dmul(D64_HALF, d)
+    var middle = dadd(u, half)
+    var total = D64_ZERO
+    var first = D64_ZERO
+    var second = D64_ZERO
+    var turns = 16 if narrow else 2
+    for turn in range(turns):  # small-loop(the rule's nodes, or the two ends)
+        var t: D64
+        var gw = D64_ZERO
+        if narrow:
+            var gx = D64_ZERO
+            gl16_at(turn >> 1, gx, gw)
+            var off = dmul(half, gx)
+            t = dadd(middle, off) if (turn & 1) == 0 else dsub(middle, off)
+        elif turn == 0:
+            t = u if gap else dneg(u)
+        else:
+            t = dadd(u, d)
+        var near = not narrow or not dgt(t, _THIRTY)
+        var m = D64_ZERO
+        if near:
+            m = _mills(t)
+        if not narrow:
+            if turn == 0:
+                first = m
+            else:
+                second = m
+        else:
+            var slope = dsub(D64_ONE, dmul(t, m)) if near else _mills_slope_far(t)  # (`_mills_slope`)
+            if (turn & 1) == 0:
+                first = slope
+            else:
+                total = dadd(total, dmul(gw, dadd(first, slope)))
+    var mass = (dmul(half, total) if narrow else dsub(first, second)) if gap else dadd(first, second)
+    if gap == upper:
+        return dadd(head, dlog(mass))
+    return sd_log1p(dneg(dmul(dexp(head), mass)))
+
+
+@always_inline
+def _invgauss_log_plain[UPPER: Bool](x: D64, mu: D64) -> D64:
+    """`_invgauss_log_tail` everywhere but in an Apple kernel (`_invgauss_log_side` is its form there)."""
     var root = dsqrt(x)
     var u = ddiv(ddiv(dsub(x, mu), mu), root)
     var d = ddiv(D64_TWO, root)
@@ -866,7 +970,7 @@ def vm_integral[WEIGHTED: Bool](kappa: D64, s0: D64, top: D64) -> D64:
 @always_inline
 def vm_whole(kappa: D64) -> D64:
     """The integral of e^(kappa (cos t - 1)) over [0, pi]: pi I_0(kappa) e^-kappa (scipy.special.i0e's body)."""
-    return dmul(_PI, sx_iv(D64_ZERO, kappa, D64_ONE))
+    return dmul(_PI, sx_i0_scaled(kappa))
 
 
 def _vm_upper(x: D64, kappa: D64, whole: D64) -> D64:
@@ -900,6 +1004,58 @@ def _vonmises_tail[UPPER: Bool](z: D64, kappa: D64) -> D64:
     else:
         var t = small if dlt(r, D64_ZERO) else dsub(D64_ONE, small)
         return dadd(t, k)
+
+
+@always_inline
+def vm_ask(z: D64, kappa: D64, whole: D64, upper: Bool, far: Bool) -> D64:
+    """von Mises IN AN APPLE KERNEL (the module note, ONE SITE; lane w953 round 5), `whole` = `vm_whole`(kappa) given: the lower
+    or `upper` tail at any z (`_vonmises_tail`'s statements), or for `far` the logarithm of P(X > |z|), |z| <= pi
+    (`vm_far_log`'s). I_0, some 438,000 instructions a site there, is in neither: a caller forms `whole` once for all it
+    reads of the law (it is the word of the log density's constant, `cont_log_shape`; the censored fit's kernel held I_0
+    nine times). The tail and its far logarithm read the integral at one site. The same calls on the same operands."""
+    var turn = dmul(D64_TWO, _PI)
+    var k = dfloor(dadd(ddiv(z, turn), D64_HALF))
+    var r = dsub(z, dmul(turn, k))
+    var x = dabs(z) if far else dmin(dabs(r), _PI)
+    var s0 = _sin_half_square(x)
+    var small = D64_HALF  # the centre, exactly
+    if far or not deq(s0, D64_ZERO):
+        # cos^2(x / 2) from pi - x: 1 - s0 has no digit left within 1e-8 of pi, where the tail is 1e-9 and less
+        var top = _sin_half_square(dadd(dsub(_PI, x), _PI_LOW))
+        var integral = vm_integral[False](kappa, s0, top)
+        if far:
+            return dsub(dsub(dlog(integral), dmul(dmul(D64_TWO, kappa), s0)), dlog(dmul(D64_TWO, whole)))
+        small = dmul(D64_HALF, ddiv(dmul(dexp(dneg(dmul(dmul(D64_TWO, kappa), s0))), integral), whole))
+    if upper:
+        return dsub(dsub(D64_ONE, small) if dlt(r, D64_ZERO) else small, k)
+    return dadd(small if dlt(r, D64_ZERO) else dsub(D64_ONE, small), k)
+
+
+@always_inline
+def vm_log_side(x: D64, kappa: D64, whole: D64, upper: Bool, line: Bool) -> D64:
+    """The logarithm of von Mises' lower or `upper` tail IN AN APPLE KERNEL, `whole` = `vm_whole`(kappa): the tail asked for,
+    above one half the other one, and a tail that has left the float64 range from its own logarithm, are turns at one site of
+    `vm_ask`. `line` False: `cont_log_tail`'s rule for the wrapped law (the far logarithm inside one turn, of a tail not below
+    0); True: `law_log_tail`'s for the law on [-pi, pi] (core/contin_laws.mojo, vonmises_line)."""
+    var side = upper
+    var other = False
+    var far = False
+    var v = D64_ZERO
+    var reading = True  # (no count the compiler could write the turns out by: the loop stays one site)
+    while reading:  # small-loop(the tail, then the other tail or the far logarithm: at most two turns)
+        v = vm_ask(x, kappa, whole, side, far)
+        reading = False
+        if not far and not other:
+            if dgt(v, D64_HALF):
+                other = True
+                side = not upper
+                reading = True
+            elif not dgt(v, _E_300) if line else (dlt(v, _E_300) and dge(v, D64_ZERO) and dle(dabs(x), _PI)):
+                far = True
+                reading = True
+    if far:
+        return v
+    return sd_log1p(dneg(v)) if other else dlog(v)
 
 
 # ================================================================ skewnorm
@@ -1522,28 +1678,53 @@ def _nct_upper[LOG: Bool = False](t: D64, df: D64, nc: D64) -> D64:
 def _nct_upper_rule(t: D64, df: D64, nc: D64, log: Bool) -> D64:
     """`_nct_upper` at t > 0 (the module note, ONE SITE): in an Apple kernel `log` is a run-time word, the bracket's doublings and the
     bisection are turns at one site of the slope, and the peak's exponent is the rule's node 0, formed where the others are."""
+    return _nct_rule_or_word(t, df, nc, log, False, D64_ZERO)
+
+
+@always_inline
+def _nct_rule_or_word[GIVEN: Bool = False](t: D64, df: D64, nc: D64, log: Bool, plain: Bool, word_at: D64,
+                                           norm: D64 = D64_ZERO) -> D64:
+    """`_nct_upper_rule`'s body. For `plain`, which `_nct_ask` alone passes and so AN APPLE KERNEL ALONE holds (lane w953 round 5),
+    log Phi(word_at) and nothing else, read at the rule's own site of `d_log_ndtr`: that function is some 44,000 instructions a
+    site there, and nct's tails named it at the rule's nodes and again for the normal law's own word (its censored kernel was
+    over the budget by less than that). There too the peak's Mills ratio is the last turn at the slope's site. A compile-time
+    `plain` False folds to the rule as it was. GIVEN: `norm` is the rule's `chi_log_norm`(df / 2), formed by the caller once for
+    all its values (`nct_norms`; audit w953d)."""
     var a = dmul(D64_HALF, df)
     var hi = D64_ZERO
     var lo = dneg(D64_ONE)
+    # (`peak_ts` and `peak_mills` are written and read in an Apple kernel only)
+    var peak_ts = D64_ZERO
+    var peak_mills = D64_ZERO
     comptime if is_apple_gpu():
         var widening = _DOUBLINGS
         var halving = 40
-        while halving > 0:  # small-loop(the bracket's doublings, then the bisection)
-            var spot = lo if widening > 0 else dmul(D64_HALF, dadd(lo, hi))
-            var rises = dgt(_nct_slope(spot, t, a, nc), D64_ZERO)
-            if widening > 0:
-                widening -= 1
-                if rises:
-                    widening = 0
-                else:
-                    hi = lo
-                    lo = dmul(D64_TWO, lo)
+        var searching = not plain
+        while searching:  # small-loop(the bracket's doublings, the bisection, then the peak's Mills ratio)
+            var last = halving == 0
+            var spot = lo if (widening > 0 or last) else dmul(D64_HALF, dadd(lo, hi))
+            var ts = dmul(t, dexp(spot))
+            # (the slope's own operand ts - nc; at the peak the rule's `d_mills(dneg(z))`, z = nc - ts)
+            var mills = d_mills(dneg(dsub(nc, ts)) if last else dsub(ts, nc))
+            if last:
+                peak_ts = ts
+                peak_mills = mills
+                searching = False
             else:
-                halving -= 1
-                if rises:
-                    lo = spot
+                var rises = dgt(_nct_slope_of(spot, ts, mills, a), D64_ZERO)
+                if widening > 0:
+                    widening -= 1
+                    if rises:
+                        widening = 0
+                    else:
+                        hi = lo
+                        lo = dmul(D64_TWO, lo)
                 else:
-                    hi = spot
+                    halving -= 1
+                    if rises:
+                        lo = spot
+                    else:
+                        hi = spot
     else:
         for _ in range(_DOUBLINGS):  # small-loop(the bracket's doublings)
             if dgt(_nct_slope(lo, t, a, nc), D64_ZERO):
@@ -1557,13 +1738,17 @@ def _nct_upper_rule(t: D64, df: D64, nc: D64, log: Bool) -> D64:
             else:
                 hi = mid
     var v0 = lo
-    var ts = dmul(t, dexp(v0))
+    var ts = peak_ts
+    comptime if not is_apple_gpu():
+        ts = dmul(t, dexp(v0))
     var z = dsub(nc, ts)
-    var m = d_mills(dneg(z))
+    var m = peak_mills
+    comptime if not is_apple_gpu():
+        m = d_mills(dneg(z))
     # -L'' at the peak: 4 a e^(2 v) + t s m + (t s)^2 m (z + m)
     var bend = dadd(dmul(dmul(_FOUR, a), dexp(dmul(D64_TWO, v0))), dmul(dmul(ts, m), dadd(D64_ONE, dmul(ts, dadd(z, m)))))
     var step = dmin(_EIGHTH, ddiv(_FIFTH, dsqrt(bend)))
-    if dlt(dmul(a, step), _DECAY_LEAST):
+    if not plain and dlt(dmul(a, step), _DECAY_LEAST):
         return D64_NAN  # (THE CAPS: below the peak the terms fall as e^(2 a v) only)
     var top = D64_ZERO
     var nearest = 0  # (an Apple kernel's first node: the peak itself, v0 + 0 step, whose exponent is `top`)
@@ -1574,7 +1759,10 @@ def _nct_upper_rule(t: D64, df: D64, nc: D64, log: Bool) -> D64:
     for side in range(2):  # small-loop(up from the peak, then down)
         for k in range(nearest if side == 0 else 1, CONT_NODES):  # small-loop(the rule's nodes)
             var v = dadd(v0, dmul(step, dfrom_int(k if side == 0 else -k)))
-            var e = dadd(chi_exponent(a, v), d_log_ndtr(dsub(nc, dmul(t, dexp(v)))))
+            var level = d_log_ndtr(word_at if plain else dsub(nc, dmul(t, dexp(v))))
+            if plain:
+                return level
+            var e = dadd(chi_exponent(a, v), level)
             comptime if is_apple_gpu():
                 if k == 0:
                     top = e
@@ -1583,7 +1771,11 @@ def _nct_upper_rule(t: D64, df: D64, nc: D64, log: Bool) -> D64:
             total = dadd(total, term)
             if dle(term, dmul(CONT_STOP, total)):
                 break
-    var whole = dsub(top, chi_log_norm(a))
+    var whole: D64
+    comptime if GIVEN:
+        whole = dsub(top, norm)
+    else:
+        whole = dsub(top, chi_log_norm(a))
     if log:
         return dadd(whole, dlog(dmul(step, total)))
     return dmin(D64_ONE, dmul(dexp(whole), dmul(step, total)))
@@ -1593,7 +1785,13 @@ def _nct_upper_rule(t: D64, df: D64, nc: D64, log: Bool) -> D64:
 def _nct_slope(v: D64, t: D64, a: D64, nc: D64) -> D64:
     """L'(v) of `_nct_upper`: -2 a expm1(2 v) - t e^v phi / Phi(nc - t e^v)."""
     var ts = dmul(t, dexp(v))
-    var fall = dmul(ts, d_mills(dsub(ts, nc)))
+    return _nct_slope_of(v, ts, d_mills(dsub(ts, nc)), a)
+
+
+@always_inline
+def _nct_slope_of(v: D64, ts: D64, mills: D64, a: D64) -> D64:
+    """`_nct_slope` from ts = t e^v and the Mills ratio at ts - nc."""
+    var fall = dmul(ts, mills)
     return dsub(dneg(dmul(dmul(D64_TWO, a), sd_expm1(dmul(D64_TWO, v)))), fall)
 
 
@@ -1633,7 +1831,25 @@ def _nct_tail[UPPER: Bool](t: D64, df: D64, nc: D64) -> D64:
 
 
 @always_inline
-def _nct_ask(t: D64, df: D64, nc: D64, upper: Bool, ask: Int) -> D64:
+def nct_norms(df: D64, nc: D64) -> SIMD[DType.uint64, 2]:
+    """The two words of nct's shapes a caller in an Apple kernel forms once for all it reads of the law (audit w953d): the density's
+    (`cont_log_shape`'s row: `chi_log_norm`((df + 1) / 2), 0 where that row is 0) and the tail rule's (`chi_log_norm`(df / 2)),
+    two turns at one site. No tail reads the rule at an infinite df, where both are 0."""
+    var density = D64_ZERO
+    var rule = D64_ZERO
+    var first = 1 if deq(nc, D64_ZERO) else 0
+    var past = 0 if deq(df, D64_INF) else 2  # (run-time bounds: the loop stays one site)
+    for turn in range(first, past):  # small-loop(the density's word, then the rule's)
+        var norm = chi_log_norm(dmul(D64_HALF, df if turn == 1 else dadd(df, D64_ONE)))
+        if turn == 1:
+            rule = norm
+        else:
+            density = norm
+    return SIMD[DType.uint64, 2](density, rule)
+
+
+@always_inline
+def _nct_ask[GIVEN: Bool = False](t: D64, df: D64, nc: D64, upper: Bool, ask: Int, norm: D64 = D64_ZERO) -> D64:
     """THE NCT LAW'S TAILS IN AN APPLE KERNEL (the module note, ONE SITE; audit w953b): `_nct_tail` (ask D_BETA_VALUE) or
     `_nct_far_log`, its logarithm where it is below 1e-300 (D_BETA_FAR). `_nct_upper`'s rule, the normal law's own word (at an
     infinite df, at t = 0, and Phi(-|nc|) under a small lower tail) and the two mixtures under that tail stand once each."""
@@ -1648,15 +1864,19 @@ def _nct_ask(t: D64, df: D64, nc: D64, upper: Bool, ask: Int) -> D64:
         if leg == 0 and far and not normal and not own:
             continue  # (a far lower tail reads no upper one)
         var word: D64
-        if leg == 0 and not normal and not deq(at, D64_ZERO):
-            word = _nct_upper_rule(at, df, centre, far)
-        else:
-            var z = dneg(dabs(nc))
+        var ruled = leg == 0 and not normal and not deq(at, D64_ZERO)
+        var z = D64_ZERO
+        if not ruled:
+            z = dneg(dabs(nc))
             if leg == 0:
                 z = centre
                 if normal:
                     z = dsub(nc, t) if upper else dsub(t, nc)
-            word = d_log_ndtr(z) if far else sd_ndtr(z)
+        if ruled or far:
+            # (lane w953 round 5: the far word log Phi(z) is read at the rule's own site of `d_log_ndtr`, `_nct_rule_or_word`)
+            word = _nct_rule_or_word[GIVEN](at, df, centre, far, not ruled, z, norm)
+        else:
+            word = sd_ndtr(z)
         if leg == 1:
             base = word
             break
@@ -2033,12 +2253,13 @@ def cont_has_beta(dist: Int) -> Bool:
 
 
 @always_inline
-def cont_beta_ask[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool, ask: Int) -> D64:
+def cont_beta_ask[DIST: Int, GIVEN: Bool = False](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool, ask: Int,
+                                                  norm: D64 = D64_ZERO) -> D64:
     """A law of `cont_has_beta` in an Apple kernel, ONE SITE for what a caller reads of it at x (audit w953b): its lower or `upper`
     tail inside the support (D_BETA_VALUE), that tail's logarithm where it is below 1e-300 (D_BETA_FAR), and ncf's log density at
-    any x (D_BETA_FRONT)."""
+    any x (D_BETA_FRONT). GIVEN: `norm` is nct's second word of `nct_norms` (ncf has none)."""
     comptime if DIST == CONT_NCT:
-        return _nct_ask(x, s1, s2, upper, ask)
+        return _nct_ask[GIVEN](x, s1, s2, upper, ask, norm)
     else:
         comptime assert DIST == CONT_NCF, "a law without the incomplete beta"
         if ask == D_BETA_FRONT and _no_density[DIST](x, s1, s2):
@@ -2129,6 +2350,8 @@ def cont_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
         r = normal_outside_log(x)
     elif is_apple_gpu() and _noncentral(DIST):
         r = _noncentral_log_side[DIST](x, s1, s2, s3, UPPER)
+    elif is_apple_gpu() and DIST == CONT_VONMISES:
+        r = vm_log_side(x, s1, vm_whole(s1), UPPER, False)  # (ONE SITE: the statements of the branch below, I_0 formed once)
     else:
         var own = _own_tail[DIST, UPPER](x, s1, s2, s3)
         if dgt(own, D64_HALF):

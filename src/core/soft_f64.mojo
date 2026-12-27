@@ -34,6 +34,7 @@ hardware `cvt.rn.f64.s64` / `.u64` makes for every 64-bit integer (`sf64_from_in
 """
 
 from std.memory import bitcast
+from std.sys.info import is_apple_gpu
 
 comptime SF64_SIGN = UInt64(0x8000000000000000)
 comptime SF64_FRAC = UInt64(0x000FFFFFFFFFFFFF)
@@ -1063,6 +1064,13 @@ def sf64_pow(x: UInt64, p: UInt64) -> UInt64:
     these operations (lane cpu4-umap, 2026-10-04): the UMAP transform's
     attraction term and supervised UMAP's set intersection run it on the
     device on every vendor, the host column runs this same function."""
+    return sf64_pow_inlined(x, p)
+
+
+@always_inline
+def sf64_pow_inlined(x: UInt64, p: UInt64) -> UInt64:
+    """`sf64_pow`'s body, for a loop's turns in an Apple kernel (lane w953 round 5: core/special_bessel_d64.mojo holds the
+    power at one site, and a short loop keeps one site only where its body is the inlined function, AGENTS.md part 6)."""
     comptime ABS = UInt64(0x7FFFFFFFFFFFFFFF)
     var axb = x & ABS
     var apb = p & ABS
@@ -1124,7 +1132,7 @@ def sf64_pow(x: UInt64, p: UInt64) -> UInt64:
         var result_bits = UInt64(e + 1023) << 52 if e >= -1022 else UInt64(1) << UInt64(e + 1074)
         return sign | result_bits
 
-    var power = sf64_mul(p, sf64_log(axb))
+    var power = sf64_mul(p, _pow_log(axb))
     var magnitude: UInt64
     if sf64_lt(power, sf64_from_int(-708)):
         if sf64_lt(power, sf64_from_int(-746)):
@@ -1135,10 +1143,29 @@ def sf64_pow(x: UInt64, p: UInt64) -> UInt64:
             var five12 = sf64_from_int(512)
             var shifted = sf64_fma(five12, sf64_neg(_NC1), power)
             shifted = sf64_fma(five12, sf64_neg(_NC2), shifted)
-            magnitude = sf64_mul(sf64_exp(shifted), UInt64(511) << 52)
+            magnitude = sf64_mul(_pow_exp(shifted), UInt64(511) << 52)
     else:
-        magnitude = sf64_exp(power)
+        magnitude = _pow_exp(power)
     return magnitude | sign
+
+
+@always_inline
+def _pow_log(x: UInt64) -> UInt64:
+    """`sf64_pow`'s logarithm: `sf64_log`, in an Apple kernel with its steps in a loop (`sf64_log_looped`, the same word; lane
+    w953 round 5: every site of the power held the 22 steps written out, some 31,000 instructions)."""
+    comptime if is_apple_gpu():
+        return sf64_log_looped(x)
+    else:
+        return sf64_log(x)
+
+
+@always_inline
+def _pow_exp(x: UInt64) -> UInt64:
+    """`sf64_pow`'s exponential: `sf64_exp`, in an Apple kernel `sf64_exp_looped` (the same word)."""
+    comptime if is_apple_gpu():
+        return sf64_exp_looped(x)
+    else:
+        return sf64_exp(x)
 
 
 # ---- the GBDT probability links, one row-element each -------------------

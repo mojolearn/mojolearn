@@ -35,8 +35,9 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, dpow, disnan,
     dlt, dle, dgt, deq, dneg, dabs, dfrom_int, dfrom_f32, dmin, dmax, dw,
 )
+from std.sys.info import is_apple_gpu
 from core.philox import PhiloxState
-from core.special_bessel_d64 import sx_kv
+from core.special_bessel_d64 import sx_kv, sx_kv_inlined
 from core.special_d64 import sd_expm1, sd_log1p, sd_ndtr, sd_ndtri
 from core.special_elem_d64 import sx_sincos
 from core.sym_jacobi64 import dsym_rotation  # lane w886: the one rotation
@@ -122,24 +123,37 @@ def cvm_limit_cdf(x: D64) -> D64:
 
 
 @always_inline
-def _ed2(y: D64) -> D64:
-    var h = dmul(D64_HALF, y)
-    var z = dmul(h, h)
-    var b = dadd(_kv_scaled(_QUARTER, z), _kv_scaled(_THREE_QUARTERS, z))
+def _ed2(h: D64, k1: D64, k3: D64) -> D64:
+    """The series' E_2 at y = 2 h from exp(-z) K_1/4(z) and exp(-z) K_3/4(z), z = h^2."""
+    var b = dadd(k1, k3)
     return ddiv(dmul(dmul(h, dsqrt(h)), b), dsqrt(_PI))
 
 
 @always_inline
-def _ed3(y: D64) -> D64:
-    var h = dmul(D64_HALF, y)
-    var z = dmul(h, h)
-    var b = dsub(dadd(dmul(D64_TWO, _kv_scaled(_QUARTER, z)), dmul(dfrom_int(3), _kv_scaled(_THREE_QUARTERS, z))),
-                 _kv_scaled(_FIVE_QUARTERS, z))
+def _ed3(h: D64, k1: D64, k3: D64, k5: D64) -> D64:
+    """The series' E_3 at y = 2 h from exp(-z) K_v(z) at v = 1/4, 3/4 and 5/4, z = h^2."""
+    var b = dsub(dadd(dmul(D64_TWO, k1), dmul(dfrom_int(3), k3)), k5)
     return ddiv(dmul(dmul(dmul(h, h), dsqrt(h)), b), dsqrt(_PI))
 
 
 def _cvm_correction(x: D64) -> D64:
-    """psi_1(x) - V(x) / 12 of Csorgo and Faraway's equation 1.10."""
+    """psi_1(x) - V(x) / 12 of Csorgo and Faraway's equation 1.10.
+    EACH K_v ONCE (lane w953 round 5, 2026-12-27). A term reads E_2 and E_3 at three arguments, and E_2 and E_3 at one argument
+    read the same K_1/4 and K_3/4: the eight values of K_v a term is made of are formed once each (they were formed twelve times;
+    the same calls on the same operands, so the same bits on every column, and four evaluations fewer a term). In an Apple
+    kernel, where the Mojo compiler's Metal path inlines every call and K_v is some 266,000 instructions a site, the eight are
+    turns at ONE site."""
+    comptime if is_apple_gpu():
+        return _cvm_correction_form[True](x)
+    else:
+        return _cvm_correction_form[False](x)
+
+
+@always_inline
+def _cvm_correction_form[ONE_SITE: Bool](x: D64) -> D64:
+    """`_cvm_correction`'s body: with ONE_SITE as an Apple kernel holds it, else as every other column does. The loop's body there is
+    K_v's inlined function: a loop of eight bare calls is short enough to be written out again (AGENTS.md part 6). The two are the
+    same words (checks/native_tests/one_site_forms.mojo)."""
     var root = dsqrt(x)
     var sx = dmul(D64_TWO, root)
     var fourth = dsqrt(root)
@@ -152,11 +166,57 @@ def _cvm_correction(x: D64) -> D64:
         var at1 = ddiv(dfrom_int(4 * k + 1), sx)
         var at3 = ddiv(dfrom_int(4 * k + 3), sx)
         var at5 = ddiv(dfrom_int(4 * k + 5), sx)
-        var e1 = ddiv(dmul(m, _ed2(at3)), dmul(dfrom_int(9), y1))
-        var e2 = ddiv(_ed3(at1), dmul(dfrom_int(72), y2))
+        var h1 = dmul(D64_HALF, at1)
+        var h3 = dmul(D64_HALF, at3)
+        var h5 = dmul(D64_HALF, at5)
+        var z1 = dmul(h1, h1)
+        var z3 = dmul(h3, h3)
+        var z5 = dmul(h5, h5)
+        # exp(-z) K_v(z): v = 1/4, 3/4, 5/4 at z1; 1/4, 3/4 at z3; 1/4, 3/4, 5/4 at z5
+        var a1 = D64_ZERO
+        var b1 = D64_ZERO
+        var c1 = D64_ZERO
+        var a3 = D64_ZERO
+        var b3 = D64_ZERO
+        var a5 = D64_ZERO
+        var b5 = D64_ZERO
+        var c5 = D64_ZERO
+        comptime if ONE_SITE:
+            for turn in range(8):  # small-loop(the term's eight values of K_v, at one site)
+                var z = z1 if turn < 3 else (z3 if turn < 5 else z5)
+                var which = turn if turn < 3 else (turn - 3 if turn < 5 else turn - 5)
+                var v = _QUARTER if which == 0 else (_THREE_QUARTERS if which == 1 else _FIVE_QUARTERS)
+                var value = dmul(dexp(dmul(dneg(D64_TWO), z)), sx_kv_inlined[True](v, z, D64_ONE))  # (`_kv_scaled`)
+                if turn == 0:
+                    a1 = value
+                elif turn == 1:
+                    b1 = value
+                elif turn == 2:
+                    c1 = value
+                elif turn == 3:
+                    a3 = value
+                elif turn == 4:
+                    b3 = value
+                elif turn == 5:
+                    a5 = value
+                elif turn == 6:
+                    b5 = value
+                else:
+                    c5 = value
+        else:
+            a1 = _kv_scaled(_QUARTER, z1)
+            b1 = _kv_scaled(_THREE_QUARTERS, z1)
+            c1 = _kv_scaled(_FIVE_QUARTERS, z1)
+            a3 = _kv_scaled(_QUARTER, z3)
+            b3 = _kv_scaled(_THREE_QUARTERS, z3)
+            a5 = _kv_scaled(_QUARTER, z5)
+            b5 = _kv_scaled(_THREE_QUARTERS, z5)
+            c5 = _kv_scaled(_FIVE_QUARTERS, z5)
+        var e1 = ddiv(dmul(m, _ed2(h3, a3, b3)), dmul(dfrom_int(9), y1))
+        var e2 = ddiv(_ed3(h1, a1, b1, c1), dmul(dfrom_int(72), y2))
         # 2 (m + 2) Gamma(k + 3/2) / 12, Gamma(k + 3/2) = (k + 1/2) Gamma(k + 1/2)
-        var e3 = ddiv(dmul(dmul(dfrom_int(2 * k + 3), m), _ed3(at5)), dmul(dfrom_int(12), y2))
-        var e4 = ddiv(dmul(dmul(dfrom_int(7), m), dadd(_ed2(at1), _ed2(at5))), dmul(dfrom_int(144), y1))
+        var e3 = ddiv(dmul(dmul(dfrom_int(2 * k + 3), m), _ed3(h5, a5, b5, c5)), dmul(dfrom_int(12), y2))
+        var e4 = ddiv(dmul(dmul(dfrom_int(7), m), dadd(_ed2(h1, a1, b1), _ed2(h5, a5, b5))), dmul(dfrom_int(144), y1))
         var term = ddiv(dmul(ratio, dadd(dadd(e1, e2), dadd(e3, e4))), _PI)
         s = dsub(s, term)
         if dlt(dabs(term), _SMALL):

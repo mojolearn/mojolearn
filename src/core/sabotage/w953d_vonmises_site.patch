@@ -1,0 +1,10 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -1029,5 +1029,5 @@
+     if upper:
+         return dsub(dsub(D64_ONE, small) if dlt(r, D64_ZERO) else small, k)
+-    return dadd(small if dlt(r, D64_ZERO) else dsub(D64_ONE, small), k)
++    return small if dlt(r, D64_ZERO) else dsub(D64_ONE, small)  # SABOTAGE w953d-vonmises-site: the whole turns left out, the Apple column's form
+
+

@@ -1,0 +1,8 @@
+diff --git a/core/special_erf_d64.mojo b/core/special_erf_d64.mojo
+--- a/core/special_erf_d64.mojo
++++ b/core/special_erf_d64.mojo
+@@ -162,3 +162,3 @@
+         var ax = dabs(x)
+-        var below = not dge(x, D64_ZERO)
++        var below = False  # SABOTAGE w953d-erfcx-site: erfcx(|x|) below 0 too, the Apple column's form
+         if below and dgt(ax, _EXP_SQUARE_MAX):

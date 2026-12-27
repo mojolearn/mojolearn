@@ -1999,10 +1999,11 @@ def d_fdtr(dfn: D64, dfd: D64, x: D64) -> D64:
     var den = dadd(w, dfd)
     var a = dmul(D64_HALF, dfn)
     var b = dmul(D64_HALF, dfd)
-    if deq(dfd, D64_INF):
-        return d_gammainc(a, dmul(D64_HALF, w))
-    if deq(dfn, D64_INF):
-        return d_gammaincc(b, ddiv(dmul(D64_HALF, dfd), x))
+    # an infinite degree of freedom: P(a, w / 2) at an infinite dfd, Q(b, dfd / (2 x)) at an infinite dfn. ONE SITE on every column
+    # (lane w953 round 5; the note at the imports: in an Apple kernel the two were two sites of some 144,000 and 184,000)
+    var first = deq(dfd, D64_INF)
+    if first or deq(dfn, D64_INF):
+        return d_gamma_side(a if first else b, dmul(D64_HALF, w) if first else ddiv(dmul(D64_HALF, dfd), x), not first)
     return d_betainc(a, b, ddiv(w, den), ddiv(dfd, den))
 
 
@@ -2016,10 +2017,10 @@ def d_fdtrc(dfn: D64, dfd: D64, x: D64) -> D64:
     var den = dadd(w, dfd)
     var a = dmul(D64_HALF, dfn)
     var b = dmul(D64_HALF, dfd)
-    if deq(dfd, D64_INF):
-        return d_gammaincc(a, dmul(D64_HALF, w))
-    if deq(dfn, D64_INF):
-        return d_gammainc(b, ddiv(dmul(D64_HALF, dfd), x))
+    # (an infinite degree of freedom: `d_fdtr`'s row, the other side)
+    var first = deq(dfd, D64_INF)
+    if first or deq(dfn, D64_INF):
+        return d_gamma_side(a if first else b, dmul(D64_HALF, w) if first else ddiv(dmul(D64_HALF, dfd), x), first)
     return d_betainc(b, a, ddiv(dfd, den), ddiv(w, den))
 
 
