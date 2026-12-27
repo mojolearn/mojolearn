@@ -269,7 +269,7 @@ def _table_words() raises -> List[UInt64]:
 
 
 def _combat_words() raises -> List[UInt64]:
-    """ComBat's non-parametric posterior (combat/combat.mojo): 60 rows of three batches, 90 features, 9 million
+    """ComBat's non-parametric posterior (combat/combat.mojo): 60 rows of three batches, 90 features, 7 million
     operations in that one split, which has a cut of its own."""
     comptime N = 60
     comptime D = 90
@@ -316,8 +316,8 @@ def test_stated_work_by_hand() raises:
     require(gemm_work(4, 1, 100) == 800, "a matrix and a vector: 4 x 100 scalar steps of 2")
     # a 64 x 64 x 64 product is 262,144 multiply-adds, below the least split however they are counted
     require(host_predict_task_count_work(64, gemm_work(64, 64, 64)) == 1, "a 64 x 64 x 64 product is not split")
-    # eleven columns pack as one panel of four vectors, whole; four rows take the unpacked form, eleven columns of it
-    require(ghr_work(5, 11 if 11 <= 4 * GW else 1, 3) == 60, "5 rows x 3 inner x one panel of 4 vectors")
+    # three columns are walked as one whole panel of four vectors; four rows or fewer take the unpacked form
+    require(ghr_work(5, 3, 3) == 60, "5 rows x 3 inner x one panel of 4 vectors")
     require(ghr_work(2, GW + 3, 3) == 48, "2 x (2 rows x 3 inner x (1 vector + 3 cells))")
     # a scaler reads 10 x 3 cells sixteen times over; a least-squares fit forms 3 x 3 products over them, solves, and
     # makes its passes: 2 x 30 x 3 + 8 x 27 + 32 x 30
