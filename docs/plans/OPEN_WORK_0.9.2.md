@@ -946,6 +946,32 @@ In 0.9.2, in the integration branch before its one compile. Lane w946, then its 
   worked by hand from the specification and fault arms exist, and the round's CPU column and the release's GPU
   columns agree.
 
+## E1c. FP8 computation and FP8 training in `identical` (Andrew, 2026-12-26: "i want to do the fp8 stuff except NOT FOR FAST")
+
+In 0.9.2, in the integration branch before its one compile. Phase 1 lane w950 and its audit w950a; phase 2 lane w951
+and its audit w951a; the experiments are runs the orchestrator makes after the compile.
+
+- **Andrew's limits, verbatim in substance:** not for `fast`, unless it can be done with Mojo / MAX's own supported
+  API; if it cannot, `fast` is not done, or a `fast` call of these functions is the same computation as `identical`.
+  Care (no call added inside a loop that the old code did not pay). Untangled (nothing made to compile together or
+  verify together that was separate). An audit-and-fix lane after every lane.
+- **Phase 1, identical FP8 computation:** ONE numerical definition of each element format, the same on every
+  vendor and on the CPU, taken from the public specifications (E4M3 and E5M2 as section E1b's pack and unpack define
+  them), never a vendor's hardware encoding (NVIDIA's and AMD's hardware FP8 differ in bias, largest value, negative
+  zero and NaN). Matrix multiplication with FP8 operands decoded inside the kernel and accumulated in float32 in the
+  existing fixed order, float32 answers. No native FP8 instruction is used.
+- **Phase 2, FP8 training for one model family:** forward weights and activations as E4M3 operands, backward
+  gradient operands as E5M2, float32 accumulation, float32 master weights, optimizer state, normalization and
+  softmax; the scaling rule for operands and gradients stated once. The claim to show: the same training trajectory,
+  bit for bit, on Apple, NVIDIA, AMD and the CPU.
+- **Not in this item:** native FP8 hardware arithmetic (it would need sm_89 builds, differs by vendor, and is `fast`
+  only: it waits for a supported Mojo / MAX API and Andrew's word); FP4 computation; FP8 across the whole training
+  surface.
+- **Done when:** the functions and the one model family are reachable through the C interface and every adapter,
+  verify tests with values worked by hand and fault arms exist, the CPU column is green in the round, and the
+  release's GPU columns agree. The training experiments for the paper are run on the published build's rules
+  (section G), when Andrew asks.
+
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
 
 The inventory is `~/mojolearn-evidence/w749/inventory.tsv` (every method-like parameter and every host body of lanes
