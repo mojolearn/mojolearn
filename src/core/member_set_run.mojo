@@ -44,6 +44,7 @@ from core.member_abi import (
     MEMBER_FIT_OPTIONS,
     member_fit_lent,  # lane nested-meta: a nested estimator's lent words at its fit
 )
+from core.member_fit_work import member_fit_work
 
 #: Words below which a gather is not split (a task costs more than the
 #: copy); a cost rule over any shape.
@@ -744,6 +745,25 @@ def _member_set_lane(address: Int, lane: Int):
         i += run[].workers
 
 
+def _member_set_work(run: MemberSetRun) -> Int:
+    """The worker members' fits together (core/member_fit_work.mojo), each with its plan's own settings on the rows and
+    columns its own request names: its block's or its draw's, else the set's. A few words read a member, once per set."""
+    var work = 0
+    for i in range(len(run.parallel)):  # driver-loop: over the workers' members (their stated work)
+        var u = run.parallel[i]
+        var rows = run.own_rows[u] if run.own_x[u] != 0 else run.rows
+        var cols = run.cols
+        var steps = run.steps
+        if run.own_x[u] == 0:
+            if run.picks[4 * u + 1] > 0:
+                rows = run.picks[4 * u + 1]
+            if run.picks[4 * u + 3] > 0:
+                cols = run.picks[4 * u + 3]
+                steps = 0  # a column draw is a plain matrix
+        work += member_fit_work(run.plans[u].family, run.plans[u].params, rows, cols, steps)
+    return work
+
+
 def member_set_prepare(mut run: MemberSetRun) -> Bool:
     """RUN step 1: the worker count, the workers' units and the class-cover
     units (one per distinct target of a classifier set). True when some
@@ -784,14 +804,15 @@ def member_set_fit_free(mut run: MemberSetRun) -> Bool:
 
     if len(run.cover_units) > 0:
         # a cover unit marks the codes of its rows (`_set_cover_span`: a pick, a test and a mark a row); the set's rows
-        # stand for a unit's own count, which this split does not read. The member fits below state no work: what a
-        # fit costs is not known where it is split, and a fit is a whole item at any thread count
+        # stand for a unit's own count, which this split does not read
         host_parallelize(_cover, cover_lanes, 4 * len(run.cover_units) * run.rows)
         for u in range(len(run.plans)):  # driver-loop: over the members (the cover verdicts)
             if run.uncovered[u] != UInt8(0):
                 return False
     if len(run.parallel) > 0:
-        host_parallelize(_lane, lanes)
+        # a fit is a whole item at any thread count: the lanes are the members' numbers modulo `workers` whatever the
+        # threads that take them, and a set too small for two threads fits its members in turn on this one
+        host_parallelize(_lane, lanes, _member_set_work(run))
     return True
 
 

@@ -131,6 +131,10 @@ checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/sc_iv_tie.patch
 # faults-scorecard-psi-log: x_prep/scorecard.mojo:1267 sc_psi_finish ln(pe / pa); population_stability_index, characteristic_stability_index (both columns, shared body)
 # C smoke: function_conformance_f2b.json PSI/CSI cases are PSI(x, x) = 0 (would not catch); oracle_prep.mojo PSI given-edges case would
 checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/sc_psi_log.patch
+# w962-ks-tail-first-test: x_prep/ks_tail.mojo ks_tail_unit forms the first test's p-value alone; ks_2samp method='asymp' (both columns, shared body)
+checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/w962_ks_tail_first_test.patch
+# w962-ks-tail-size: x_prep/ks_tail.mojo _ks_two_sided_asymp takes the law of one value more; ks_2samp method='asymp' (both columns, shared body)
+checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/w962_ks_tail_size.patch
 # faults-scorecard-ks-denominator: x_prep/scorecard.mojo:1810 sc_ks_unit D = k / (n1 n2 + 1); scorecard_ks (+ ks_2samp) (both columns, shared body)
 # C smoke: function_conformance_f2b.json scorecard_ks (statistic 1.0, tolerance 0)
 checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/sc_ks_denominator.patch
@@ -1151,7 +1155,7 @@ checks/native_tests/labels_encode_columns.mojo	core/sabotage/w728a_joined_first_
 # faults-w728a-class-room-dropped: core/member_meta_archive.mojo _save_member writes no byte a class for a member that states
 # more classes than its file has bytes (both columns). Caught by test_more_classes_than_bytes_loads
 checks/native_tests/core_state_check.mojo	core/sabotage/w728a_class_room_dropped.patch
-# faults-w739-imported-source-dropped: core/member_host_door.mojo _new_made keeps an ImportedTreeModel's path without the text
+# faults-w739-imported-source-dropped: core/member_host_make.mojo _new_made keeps an ImportedTreeModel's path without the text
 # read from it, so its clone reads the path again (both columns). Caught by test_clone_of_a_model_file_keeps_its_text; and by
 # the member case w723a_imported_tree_model_file_is_self_contained (src/capi/tests/member_cases_w723a.json)
 checks/native_tests/core_state_check.mojo	core/sabotage/w739_imported_source_dropped.patch
@@ -1345,7 +1349,20 @@ checks/native_tests/program_periodic_check.mojo	autograd/sabotage/driver_gaps_ar
 # cross_vendor.Coordinator with DistributedProgram.join. Caught by driver_gaps_check unit 0.
 checks/native_tests/driver_gaps_check.mojo	core/sabotage/driver_gaps_mixed_protocols.patch
 # ---- fast-kernels2 (lane fast-kernels2, 2026-12-07): the options a fast library opened with a new kernel; one arm each
-# faults-fk2-cd-fast-soft: solver/impl/cd.mojo:1175 cd_fast_gram_sweep_kernel's soft threshold drops l1_alpha (device);
+# faults-w964-cd-random-repeat: solver/impl/cd.mojo cd_step_kernel[True] and cd_fused_step_kernel[True] take a coordinate
+# drawn twice in a row for 0 (device); Lasso / ElasticNet selection='random' on the row sweeps in a build with
+# MOJOLEARN_CD_RANDOM_FUSED. Caught by cd_routes_device test_random_sweeps_reach_the_worked_answer and
+# test_random_sweeps_are_the_in_place_updates (they call the sweep itself, in every build)
+checks/native_tests/cd_routes_device.mojo	solver/sabotage/w964_cd_random_repeat.patch
+# faults-w964-cd-fast-given-diagonal: solver/impl/cd_fast.mojo cd_fast_covariance_fit reads a given Gram matrix's first
+# column as its diagonal (device); Lasso / ElasticNet precompute given as an array in a fast library built with
+# MOJOLEARN_CD_FAST_GRAM_SWEEPS. Caught by cd_routes_device test_covariance_form_reads_a_given_matrix
+checks/native_tests/cd_routes_device.mojo	solver/sabotage/w964_cd_fast_given_diagonal.patch
+# faults-w964-enetcv-fast-cyclic: x_linear/enetcv_fast.mojo _cd_block[True] visits the coordinates in the cyclic order
+# (device); LassoCV / ElasticNetCV selection='random' in a fast library. Caught by cd_routes_device
+# test_fast_lassocv_draws_its_coordinates
+checks/native_tests/cd_routes_device.mojo	x_linear/sabotage/w964_enetcv_fast_cyclic.patch
+# faults-fk2-cd-fast-soft: solver/impl/cd_fast.mojo cd_fast_gram_sweep_kernel's soft threshold drops l1_alpha (device);
 # Lasso / ElasticNet fitted with several devices in a fast library (was parallel_classical.fit_coordinate_descent). Caught by fast_kernels2_device
 # test_cd_covariance_form (one GPU: the plan is single, so the root's gemm_nt forms G). C smoke: none (two devices)
 checks/native_tests/fast_kernels2_device.mojo	solver/sabotage/fk2_cd_fast_soft.patch
@@ -2844,6 +2861,17 @@ checks/native_tests/host_grain_check.mojo	x_decomp/sabotage/w944a_gram_task_cut.
 # Both need two cores or more: with one there is no second task
 checks/native_tests/host_grain_check.mojo	gaussian_process/sabotage/w944_leaf_split_row.patch
 checks/native_tests/host_grain_check.mojo	umap/sabotage/w944_transform_epochs.patch
+# native faults of lane w963 (2026-12-27): the splits priced from their bodies. test_priced_sites_at_every_ceiling FAILS on
+# a task that skips its first cell or its first time (the check sets the ceiling itself: any machine);
+# test_stated_work_by_hand on a product counted a multiply-add at a time and on a member's fit priced without its rows;
+# test_a_fits_settings_by_hand on a fit priced without its own settings (its trees, epochs, folds)
+checks/native_tests/host_grain_check.mojo	core/sabotage/w963a_fit_settings.patch
+checks/native_tests/host_grain_check.mojo	gemm/sabotage/w963a_ghr_columns_cut.patch
+checks/native_tests/host_grain_check.mojo	survival/sabotage/w963a_cox_groups_cut.patch
+checks/native_tests/host_grain_check.mojo	combat/sabotage/w963_nonparam_cut.patch
+checks/native_tests/host_grain_check.mojo	survival/sabotage/w963_km_read_cut.patch
+checks/native_tests/host_grain_check.mojo	x_cnn/checks/sabotage/w963_gemm_work_scalar.patch
+checks/native_tests/host_grain_check.mojo	core/sabotage/w963_member_fit_rows.patch
 # native fault of lane w949 (2026-12-26): optimization='random-cd' (LatinHypercube, Sobol, Halton). After an exchange that
 # helps the walk goes on past every exchange its round judged, so the round's size, and with it the worker count, reaches the
 # answer; both columns. qmc_improve_check test_host_walk FAILS against the serial walk (the check sets the ceilings itself:

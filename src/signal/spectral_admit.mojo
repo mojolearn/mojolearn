@@ -94,7 +94,7 @@ def _ls_flags(at: Int, n: Int, finite_positive: Bool) -> Tuple[Bool, Bool]:
         MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at)[t] = b
         MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=pos_at)[t] = p
 
-    host_parallelize(task, tasks)
+    host_parallelize(task, tasks, 4 * n)
     var any_bad = False
     var any_pos = False
     for t in range(tasks):  # small-loop(the chunks' flags)

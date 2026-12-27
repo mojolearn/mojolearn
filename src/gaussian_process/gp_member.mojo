@@ -1874,7 +1874,7 @@ def _pairs_fit(slot: _Slot, call: _Call) raises:
         swap(rows_at[u], taken)
         swap(codes_at[u], binary)
 
-    host_parallelize(split, m)
+    host_parallelize(split, m, 4 * m * n)  # a pair: the n labels tested, its own rows' kept
     var whole = MemberHandoff()
     # a chi2 kernel's rows are host words (`_rows_admitted`)
     if not _estimator_chi2(slot) and _route_queries(call, _KIND_GPC):

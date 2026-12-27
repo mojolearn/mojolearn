@@ -236,16 +236,22 @@ from core.member_state_table import (
     MemberStatePtr, member_state_find, member_state_mint, member_state_release, MEMBER_STATE_LIBRARY,
 )
 from core.member_state_table import member_state_find_held  # lane w50-core: `meta_fitted_meta_clone`'s grid_from
-from core.member_state_drop import member_state_free_made, member_state_unmade
+from core.member_state_drop import member_state_unmade
 # lane w60a-live-state: the nested states a load keeps for the state it makes (`_construct`)
-from core.member_state_table import member_state_mark_owned, member_state_keep, member_state_orphaned
+from core.member_state_table import member_state_mark_owned
 # lane w776 (ONE OBJECT NAMED TWICE; A RandomStream GIVEN AS A SEED)
 from core.member_state_table import (
-    member_state_mark_shared, member_state_shared_held, member_state_hold_more, member_state_streams_seen,
+    member_state_mark_shared, member_state_hold_more, member_state_streams_seen,
     member_state_streams_note,
 )
 from core.seed_stream import seed_marked, seed_is_stream, seed_handles, seed_param_name
-from core.member_host_params import member_host_caller_handles, member_host_lend_specs
+from core.member_host_params import member_host_lend_specs
+# (2026-12-27) `_has_handle`, `_free_handles`, `_named_handles`, `meta_children_orphaned`, `meta_children_free` and
+# `meta_children_adopt` are core/meta_children.mojo's (moved unchanged: the state table's mint reads them, and compiled
+# this whole file for them); the five read here are imported back.
+from core.meta_children import (
+    _has_handle, _free_handles, _named_handles, meta_children_orphaned, meta_children_adopt,
+)
 from core.meta_words import (
     meta_rfe_renews, meta_carrier_renews, meta_iterimp_renews, meta_search_renews, meta_admit_search_serves,
 )
@@ -994,13 +1000,6 @@ def _blocks_param(e: SchemaEstimator, key: String) -> Bool:
     for j in range(len(e.params)):  # small-loop(the class's parameters)
         if e.params[j].name == key:
             return e.params[j].reads == SCHEMA_NAMED_ARRAYS
-    return False
-
-
-def _has_handle(handles: List[Int], handle: Int) -> Bool:
-    for k in range(len(handles)):  # small-loop(a few handles)
-        if handles[k] == handle:
-            return True
     return False
 
 
@@ -3285,27 +3284,6 @@ def _no_device_refused(s: _Settings) raises:
             + "MOJOLEARN_DEVICE_DEFAULT")
 
 
-def _free_handles(handles: List[Int]):
-    """Free minted states (a refused load's, or the nested estimators' after their parent is made). Never raises."""
-    for k in range(len(handles)):  # small-loop(the nested estimators of one value list)
-        if not member_state_shared_held(handles[k]):  # (lane w776: one another state of the file holds goes with it)
-            member_state_free_made(handles[k])  # (a FOREIGN node's state is freed by its own library)
-
-
-def _named_handles(record: MemberSchemaRecord) -> List[Int]:
-    """The nested states a made state's values name: its estimators (`member_host_caller_handles`) and, lane w776, the
-    RandomStreams its seeds and its grid's hold. One kind compare per value more, once per load or mint."""
-    var named = member_host_caller_handles(record)
-    if member_state_streams_seen():
-        for k in range(len(record.values)):  # small-loop(the state's named values)
-            if seed_marked(record.values[k]):
-                named.append(Int(record.values[k].handles[0]))
-        for k in range(len(record.grid_values)):  # small-loop(a search's candidate values)
-            if seed_marked(record.grid_values[k]):
-                named.append(Int(record.grid_values[k].handles[0]))
-    return named^
-
-
 def _streams_named(mut record: MemberSchemaRecord, saved: _Settings):
     """The streams a state blob's last section holds, named again by the record of the state its model file made: the file
     holds each seed's integer alone (module note A RandomStream GIVEN AS A SEED). One kind compare per saved value."""
@@ -3374,31 +3352,6 @@ def _own_named(children: List[Int], named: List[Int], before: List[Int]):
     _free_handles(gone)
 
 
-def meta_children_orphaned(record: MemberSchemaRecord) -> List[Int]:
-    """The nested states `record`'s values name that a load kept for it and no state holds yet (`_construct`;
-    core/member_state_table.mojo `member_state_orphaned`), in order (lane w60a-live-state). A state given no estimator
-    pays one kind compare per named value; one that names some, one locked read per nested handle (lane w773: any class
-    may be loaded with a specification, so the class is no longer asked, which was a schema read). Once per mint or
-    refused construction. Never raises."""
-    var out = List[Int]()
-    var named = _named_handles(record)
-    # audit w64a-setparams: and those a replacement WAITING on the state names (a state blob's tail sent through
-    # set_params: `_saved_values_apply` keeps them owned for a holding family), each once; one compare when none waits
-    if record.pending != 0:
-        try:
-            var waiting = member_state_find(record.pending)
-            var more = _named_handles(waiting[].record)
-            for k in range(len(more)):  # small-loop(the handles the waiting record names: one to three)
-                if not _has_handle(named, more[k]):
-                    named.append(more[k])
-        except:
-            pass
-    for k in range(len(named)):  # small-loop(the handles the record names: one to three)
-        if member_state_orphaned(named[k]):
-            out.append(named[k])
-    return out^
-
-
 def _mint_kept(var made: MemberNamed) raises -> Int:
     """The one mint of a state this file made (a held state, a nested template, a nested state blob): its handle; the
     nested states `_construct` kept for it (`meta_children_orphaned`, read before its record moves into the table)
@@ -3429,25 +3382,6 @@ def _mint_kept(var made: MemberNamed) raises -> Int:
             at[].record.seeds |= waiting[].record.seeds
         member_state_hold_more(at, want)
     return handle
-
-
-def meta_children_free(children: List[Int]):
-    """The nested states a load kept (`meta_children_orphaned`) freed with a made state the table refused (lane
-    w60a-live-state; core/member_state_ops.mojo `member_state_mint_made`). Never raises; nothing for an empty list."""
-    _free_handles(children)
-
-
-def meta_children_adopt(handle: Int, children: List[Int]):
-    """The minted state `handle` HOLDS the nested states its load kept for it (`meta_children_orphaned`, read before
-    the mint): each gains it as its holder (core/member_state_table.mojo `member_state_keep`), so the state's release
-    frees it (it is marked owned: one owner). One that cannot be held (the state is gone) is freed now. Lane
-    w60a-live-state; nothing for an empty list. Never raises."""
-    for k in range(len(children)):  # small-loop(the nested states one load kept: one to three)
-        try:
-            member_state_keep(handle, children[k])
-        except:
-            var one: List[Int] = [children[k]]
-            _free_handles(one)
 
 
 def _read_labels(mut r: _Reader, est: String, mut objects: Bool) raises -> MemberLabels:

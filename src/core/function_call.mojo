@@ -138,6 +138,10 @@ from core.member_schema_types import (
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
 )
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR  # lane core-forms (R17): the given handle
+from core.member_schema_types import SCHEMA_VALUE_BYTES  # lane w965: one byte string lent as a text is
+#: lane w965: a lent text's count word when its value is one byte string (a count of texts is never negative); an entry
+#: that takes both reads it (autograd/import_entry_nn2b2_words.mojo NN2B2_IMPORT_SOURCE_BYTES)
+comptime FUNCTION_TEXT_BYTES = -1
 #: lane core-forms (R17): the "@given.<output>" field's dtype (core/result_store.mojo RESULT_DTYPE_TEXT)
 comptime _GIVEN_TEXT_DTYPE = 5
 from core.result_store import (
@@ -693,7 +697,7 @@ struct FunctionTextSpec(Copyable, Movable):
     var slot: Int
     var length_slot: Int
     # audit-p3-f2b SN5 (S-TEXTCOUNT), "count": {"int": j}: the item count of a TEXTS value (a list of str) into int j
-    # (a plain TEXT value: 0; not given: 0)
+    # (a plain TEXT value: 0; not given: 0; one byte string, where the param takes bytes: FUNCTION_TEXT_BYTES)
     var count_slot: Int
     # interface version 13 (lane wire-core with lane wire-gen, contract B6; lane LM1 G7): a PAIR of texts (an
     # (encoder.json, vocab.bpe) pair given as a TEXTS value of two items) is lent as (slot, length_slot) and
@@ -3920,6 +3924,13 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             text_length = values[k].text.byte_length()
             if text_at == 0:
                 text_at = Int(empty_text.unsafe_ptr())
+        elif k >= 0 and values[k].kind == SCHEMA_VALUE_BYTES and len(values[k].texts) == 1:
+            # lane w965: ONE BYTE STRING given to a lent text whose param takes bytes (import_model's source: a model
+            # file's bytes): lent in place like a text, NUL bytes and all; its count word below says which it is
+            text_at = Int(values[k].texts[0].unsafe_ptr())
+            text_length = values[k].texts[0].byte_length()
+            if text_at == 0:
+                text_at = Int(empty_text.unsafe_ptr())
         elif k < 0 and e.params[j].default_value.kind == SCHEMA_VALUE_TEXT:
             text_at = Int(e.params[j].default_value.text.unsafe_ptr())
             text_length = e.params[j].default_value.text.byte_length()
@@ -3933,9 +3944,13 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             _put_int(packed.words, lay.texts[t].length_slot, text_length)
         if lay.texts[t].count_slot >= 0:
             # audit-p3-f2b SN5: the item count of a TEXTS value (a list of str: the entry splits the joined bytes); 0
-            # for a plain TEXT value or none given
-            _put_int(packed.words, lay.texts[t].count_slot,
-                     len(values[k].texts) if k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT else 0)
+            # for a plain TEXT value or none given; FUNCTION_TEXT_BYTES for a byte string (lane w965)
+            var item_count = 0
+            if k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT:
+                item_count = len(values[k].texts)
+            elif k >= 0 and values[k].kind == SCHEMA_VALUE_BYTES:
+                item_count = FUNCTION_TEXT_BYTES
+            _put_int(packed.words, lay.texts[t].count_slot, item_count)
     # the outputs' buffers: on this frame (scalars, hidden counts), the caller's dst, or a buffer the core keeps
     var frame = Array[UInt64, FUNCTION_SCRATCH_WORDS](fill=UInt64(0))
     var frame_at = Int(frame.unsafe_ptr())

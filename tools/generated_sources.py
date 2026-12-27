@@ -65,7 +65,9 @@ GENERATED = {UNICODE_TABLE: (UNICODE_GENERATOR, UNICODE_PIN),
 #: core/split_hooks_<unit> are build-written too). An absent one is not yet written, never a missing source.
 BUILD_WRITTEN = ("core.unicode_printable_generated", "tokenizer.impl.unicode_steps_generated",
                  "formats.framework_tables_data",
-                 "core.split_unit_names", "core.split_unit_map_families", "core.split_unit_map_tables")
+                 "core.split_unit_names", "core.split_unit_map_families", "core.split_unit_map_tables",
+                 # (the family map of one caller each: tools/ops/capi_split.py SPLIT_FAMILY_LEAVES)
+                 "core.split_unit_map_families_admit", "core.split_unit_map_families_split")
 #: GENERATED's tables by import name (a repository path src/a/b.mojo imports as a.b)
 GENERATED_MODULES = {rel[len("src/"):-len(".mojo")].replace("/", "."): rel for rel in GENERATED if rel.startswith("src/")}
 #: The directory release_reuse.identity records as `generators` for it.

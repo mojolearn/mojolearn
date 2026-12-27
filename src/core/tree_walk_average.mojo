@@ -108,7 +108,7 @@ def tree_walk_host(a: List[Int], trees: Int, nodes: Int, width: Int, nf: Int, po
     def add(cell: Int) {imm sums_at, imm trees, imm width, imm divisor, imm dst}:
         walk_total(WalkD64P(unsafe_from_address=sums_at), trees, width, divisor, WalkD64P(unsafe_from_address=dst), cell)
 
-    host_parallelize(add, cells)
+    host_parallelize(add, cells, 2 * cells * (trees + 8))  # a cell: a sum over the trees and a division
     _ = len(sums)  # read through their addresses above
     _ = len(held)
     _ = len(parts)

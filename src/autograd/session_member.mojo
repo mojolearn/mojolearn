@@ -199,7 +199,7 @@ from sequence.ops import OPT_SGD, OPT_LION, OPT_RMSPROP, OPT_ADAGRAD
 from training.param_group_spec import ParamGroupSpec, param_group_read
 # lane nn2b2: import_model and importers.onnx.read (their states are this family's kinds 2 and 3; a GraphIR is
 # nn1b's adopted reader state, `session_member_graph_adopt`: integ2 kept one GraphIR mechanism)
-from autograd.import_lower import OnnxImport, onnx_import, onnx_import_file
+from autograd.import_lower import OnnxImport, onnx_import, onnx_import_bytes, onnx_import_file
 from autograd.import_reader import onnx_read, onnx_buffers
 from autograd.import_refusal import import_refusal, onnx_reader_refusal
 from core.member_schema_types import (
@@ -3978,10 +3978,12 @@ def _dims_json(mut doc: JsonDoc, dims: List[Int]) -> Int:
 
 
 def session_member_import[E: Exec & Movable & Deinitable, KIND: Int](
-    path: String, reader: Int, label: String, names: List[String], dims: List[Int],
+    path: String, model: Span[UInt8, ImmUntrackedOrigin], given: Bool, reader: Int, label: String,
+    names: List[String], dims: List[Int],
 ) raises -> Int:
     """`import_model(source, *, shapes)`: a session of this column (Session(record=False), its own: the program owns
-    it), the import, the ImportedProgram's member handle. `reader` a GraphIR's reader handle (0: `path` is read)."""
+    it), the import, the ImportedProgram's member handle. `reader` a GraphIR's reader handle; 0: the model is `model`,
+    a view of the caller's own bytes (`given`: lent for this call, nothing of them kept), or the file at `path`."""
     var made_session = SessionSlot()
     made_session.kind = SESSION_KIND_SESSION
     made_session.record = False
@@ -3994,6 +3996,8 @@ def session_member_import[E: Exec & Movable & Deinitable, KIND: Int](
         var r: OnnxImport
         if reader != 0:
             r = onnx_import[E, KIND](reader, sid, names, dims, onnx_buffers(reader), source)
+        elif given:
+            r = onnx_import_bytes[E, KIND](model, String(""), sid, names, dims, source)
         else:
             r = onnx_import_file[E, KIND](path, sid, names, dims, source)
         import_refusal(r, source)

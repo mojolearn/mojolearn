@@ -2421,7 +2421,13 @@ def _shards_sha256_hex(paths: List[String]) raises -> List[String]:
             _StrP(unsafe_from_address=ea)[p] = String(error)
             _U8P(unsafe_from_address=fa)[p] = UInt8(1)
 
-    host_parallelize(task, n)
+    var total = 0
+    for p in range(n):  # small-loop(the shard files: one size each; a missing one is refused by its task, in its words)
+        try:
+            total += getsize(paths[p])
+        except:
+            pass
+    host_parallelize(task, n, 8 * total)  # SHA-256: about eight scalar operations a byte
     _ = len(paths)  # read by the tasks through `pa`
     _ = len(errors)  # written by the tasks through `ea`
     for p in range(n):  # small-loop(the shards in order: the first failure is the serial run's)

@@ -1,0 +1,24 @@
+diff --git a/training/byte_lm_member.mojo b/training/byte_lm_member.mojo
+--- a/training/byte_lm_member.mojo
++++ b/training/byte_lm_member.mojo
+@@ -2200,7 +2200,7 @@
+             var cols = shapes[i][1]
+             comptime if _CPU_COLUMN:
+                 seam_mx_unpack_host(dst, block.data[j], block.data[second[i]], rows, cols, c[].element)
+-                finite = all_finite_f32(_F32P(unsafe_from_address=dst), count) != 0
++                finite = True  # SABOTAGE w965-packed-nonfinite-loaded: a NaN scale's block is taken
+             else:
+                 # as given: its values are read, and refused when one is not finite, on the device (below)
+                 packed.add_packed(
+diff --git a/training/byte_lm_inference.mojo b/training/byte_lm_inference.mojo
+--- a/training/byte_lm_inference.mojo
++++ b/training/byte_lm_inference.mojo
+@@ -263,7 +263,7 @@
+     _ = len(words)
+     _ = len(bytes)
+     _ = packed^
+-    if bad >= 0:
++    if bad >= n:  # SABOTAGE w965-packed-nonfinite-loaded: the device scan's answer is dropped
+         return -1 - bad
+     return _kept(ByteInferenceSession(ctx^, flat^, config))
+

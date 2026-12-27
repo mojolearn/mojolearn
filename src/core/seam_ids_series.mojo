@@ -40,15 +40,17 @@ comptime SEAM_OPTIMIZE_INNER = 763
 #: addresses [the caller's KalmanRequest (statespace/request.mojo)]; no ints after the id; no answer word.
 comptime SEAM_STATESPACE_HOST = 764
 
-# ---- x_prep/host/seam_stages.mojo: the prep programs' host stages of a range of op words (x_prep/host/stages.mojo `host_stage`),
-# asked by x_prep/host/program.mojo once per range per process; answered by the units prephost .. prephostlast on every column.
+# ---- x_prep/host/seam_stages.mojo: the prep programs' host stages of a range of op words (the files x_prep/host/stages.mojo
+# names), asked by x_prep/host/program.mojo and x_prep/host/seam_ks_tail.mojo once per range per process; answered by the units
+# stagebase .. stagelast and stagefunctions (core/host_stage_ranges.mojo) on every column.
 #: addresses [the caller's Int64 words, one an op word from 0: the unit stores the code address of each stage it holds]; ints
 #: after the id [the number of those words]; no answer word.
 comptime SEAM_HOST_STAGES = 765
 
 # ---- x_prep/seam_launch.mojo (lane w956, 2026-12-27): the prep programs' stage kernels of a range of op words on a GPU column
-# (x_prep/launch_base.mojo `base_device_launch` and its three siblings'), asked by x_prep/device.mojo once per range per process; answered by the units launchbase
-# .. launchcensored (core/device_launch_ranges.mojo) on a GPU column; a CPU column's hold nothing and are never asked.
+# (x_prep/launch_base.mojo `base_device_launch` and its siblings'), asked by x_prep/device.mojo and x_prep/seam_ks_tail.mojo once
+# per range per process; answered by the units launchbase .. launchcensored and launchfunctions (core/device_launch_ranges.mojo) on
+# a GPU column; a CPU column's hold nothing and are never asked.
 #: addresses [the caller's Int64 words, one an op word from 0: the unit stores the code address of each launch it holds]; ints
 #: after the id [the number of those words]; no answer word.
 comptime SEAM_DEVICE_LAUNCHES = 766

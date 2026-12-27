@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE CENSORED FITS' STAGES, BY OP WORD (lane w805; a file of its own by lane w962, 2026-12-27: x_prep/units_rows.mojo's note): the
+words from SX_PLACE of core/prep_stage_words.mojo, the start's sample, then a block of the likelihood a continuous law. For the
+host's stages (x_prep/host/stages_censored.mojo) and the device's kernels (x_prep/launch_censored.mojo).
+
+No state, no launch."""
+from core.prep_stage_words import LAW_CODES, SX_CENSORED, SX_PLACE
+from core.special_tails_eval import dist_discrete, ST_DIST_COUNT
+from x_prep.common import FP, IP
+from x_prep.stats_censored import censored_block, place_block
+
+
+@always_inline
+def check_censored_words():
+    """core/prep_stage_words.mojo's count of the laws is core/special_tails_eval.mojo's (no code at run time)."""
+    comptime assert ST_DIST_COUNT == LAW_CODES, (
+        "x_prep: set LAW_CODES of core/prep_stage_words.mojo to ST_DIST_COUNT of core/special_tails_eval.mojo")
+
+
+def censored_stage_served(op: Int) -> Bool:
+    """(compile time) Op word `op` is a stage of this family: a law on whole numbers has none."""
+    if op >= SX_CENSORED and op < SX_CENSORED + LAW_CODES:
+        return not dist_discrete(op - SX_CENSORED)
+    return op == SX_PLACE
+
+
+@always_inline
+def run_censored_unit[OP: Int](t: Int, f: FP, q: IP):
+    """The unit of op word OP (another family's word: nothing)."""
+    check_censored_words()
+    comptime if OP == SX_PLACE:
+        place_block(t, f, q)
+    comptime if OP >= SX_CENSORED and OP < SX_CENSORED + LAW_CODES:
+        censored_block[OP - SX_CENSORED](t, f, q)

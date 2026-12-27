@@ -1,7 +1,17 @@
 diff --git a/solver/impl/cd.mojo b/solver/impl/cd.mojo
 --- a/solver/impl/cd.mojo
 +++ b/solver/impl/cd.mojo
-@@ -1101,7 +1101,7 @@
+@@ -953,7 +953,8 @@
+     contract partition of n_rows; `ws_a` holds at least `leaves` words, and `ws_b` too off Apple (the two halves the
+     fused step alternates between; Apple reads `ws_a` alone). No wait, no allocation: a sweep queued after the device
+     decided the stop (`cst[0]`) changes no word but `conv`'s zeros."""
+-    cd_fill_random_order(order, seed, 0, epoch, n_cols)
++    for pos in range(n_cols):  # SABOTAGE w689-cd-random-range-device: the draw's range drops the last coordinate
++        order[pos] = cd_random_coordinate(seed, 0, epoch, pos, n_cols - 1)
+     # one buffer in both coefficient arguments, each its own MutAnyOrigin pointer, the types the cyclic launches of
+     # `cd_fit_traced` hand over (cin, cout there); the kernels' RANDOM form reads and writes through `cout` alone
+     var cin = coef.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+@@ -1127,7 +1128,7 @@
          for jj in range(p):
              var j = jj
              comptime if RANDOM:
@@ -10,7 +20,7 @@ diff --git a/solver/impl/cd.mojo b/solver/impl/cd.mojo
              var owner = j
              comptime if WIDE:
                  owner = j % CD_IDN_GRAM_TPB
-@@ -2295,7 +2295,8 @@
+@@ -2005,7 +2006,8 @@
      while device_sweeps and three and not two and n_iter < epochs:
          if shuffle:
              # lane w689 (selection='random'): this epoch's n_cols draws, once per epoch of a random fit
@@ -20,7 +30,7 @@ diff --git a/solver/impl/cd.mojo b/solver/impl/cd.mojo
          ctx.enqueue_memset(conv, Float32(0.0))
          for j in range(n_cols):  # driver-loop: over coordinates (features), each depends on the previous update
              var ci = ri[j]
-@@ -2345,7 +2346,8 @@
+@@ -2055,7 +2057,8 @@
          # a cyclic fit keeps ri the identity; a random one (lane w689) draws this epoch's n_cols coordinates into it,
          # once per epoch
          if shuffle:

@@ -434,6 +434,9 @@ def fft_geometry(dims: List[Int], p: FftPass, packed: Bool) raises -> FftGeometr
 #: Elements per host task of the table builders and the host column's splits (a task count that depends only on
 #: the size, never on the machine; the words do not depend on it at all).
 comptime FFT_HOST_CHUNK = 4096
+#: One twiddle's scalar operations (`fft_twiddle` on Float64: two integer divisions, one division, the seventeen
+#: products and sums of `_sin_cos_reduced`, two roundings): the binary64 unit, never software arithmetic.
+comptime FFT_TWIDDLE_WORK = 64
 
 
 def fft_chunks(total: Int) -> Int:
@@ -455,7 +458,7 @@ def fft_twiddle_table(n: Int) -> List[Float32]:
             tp.unsafe_store(2 * t, w[0])
             tp.unsafe_store(2 * t + 1, w[1])
 
-    host_parallelize(task, fft_chunks(n), 64 * n)
+    host_parallelize(task, fft_chunks(n), FFT_TWIDDLE_WORK * n)
     return table^
 
 
@@ -473,7 +476,7 @@ def fft_chirp_table(n: Int, inverse: Bool) -> List[Float32]:
             tp.unsafe_store(2 * k, w[0])
             tp.unsafe_store(2 * k + 1, -w[1] if inverse else w[1])
 
-    host_parallelize(task, fft_chunks(n), 64 * n)
+    host_parallelize(task, fft_chunks(n), FFT_TWIDDLE_WORK * n)
     return table^
 
 
@@ -492,7 +495,7 @@ def fft_real_twiddle_table(n: Int) -> List[Float32]:
             tp.unsafe_store(2 * t, w[0])
             tp.unsafe_store(2 * t + 1, w[1])
 
-    host_parallelize(task, fft_chunks(count), 64 * count)
+    host_parallelize(task, fft_chunks(count), FFT_TWIDDLE_WORK * count)
     return table^
 
 

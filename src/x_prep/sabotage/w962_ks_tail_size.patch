@@ -1,0 +1,12 @@
+diff --git a/x_prep/ks_tail.mojo b/x_prep/ks_tail.mojo
+--- a/x_prep/ks_tail.mojo
++++ b/x_prep/ks_tail.mojo
+@@ -68,7 +68,7 @@
+     var en = ddiv(dmul(big, small), dadd(big, small))
+     var fl = dfloor(en)
+     var frac = dsub(en, fl)
+-    var nn = dto_int(fl)
++    var nn = dto_int(fl) + 1  # SABOTAGE w962-ks-tail-size: the law of one value more, both columns
+     if dgt(frac, D64_HALF) or (not dlt(frac, D64_HALF) and nn % 2 == 1):
+         nn += 1
+     if nn < 1:

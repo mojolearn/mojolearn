@@ -117,8 +117,8 @@ def base_launch[K: Int](ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
 
 
 def base_launch_served(op: Int) -> Bool:
-    """(compile time) Op word `op` is a kind of these families (x_prep/host/stages.mojo `host_stage_served`'s words below
-    SK_FIRST); a hole between two of them is none."""
+    """(compile time) Op word `op` is a kind of these families (the words below SK_FIRST that x_prep/host/stages_base.mojo,
+    stages_prep.mojo, stages_cells.mojo and stages_tests.mojo put); a hole between two of them is none."""
     return ((op >= 0 and op < N_OPS) or (op >= P2M_BASE and op < P2M_BASE + P2M_N)
             or (op >= F2_BASE and op < F2_BASE + F2_N) or (op >= SC_BASE and op < SC_BASE + SC_N)
             or (op >= SP_BASE and op < SP_BASE + SP_N) or (op >= ST_BASE and op < SK_FIRST))
@@ -141,7 +141,7 @@ def base_device_launch[K: Int](total: Int, ctx: Int, f: Int, q: Int, hq: Int, un
 
 def base_launches_put(table: Int, words: Int) raises:
     """The code address of every launch of these families into its place of the `words` Int64 words at `table` (unit launchbase,
-    once per process: core/split_device_launches.mojo). x_prep/host/stages.mojo `host_stages_put`'s twin."""
+    once per process: core/split_device_launches.mojo). The host's twin: x_prep/host/stages_base.mojo `base_stages_put`."""
     var at = launch_table_at(table, words)
     comptime for op in range(0, SK_FIRST):
         comptime if base_launch_served(op):

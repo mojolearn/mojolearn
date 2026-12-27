@@ -16,7 +16,7 @@ from max.gpu.host import DeviceContext
 from core.device_launch_ranges import (
     DEVICE_LAUNCH_CUT_CENSORED, DEVICE_LAUNCH_CUT_FITS, DEVICE_LAUNCH_CUT_FUNCTIONS, DEVICE_LAUNCH_CUT_FUNCTIONS_END,
     DEVICE_LAUNCH_CUT_LAWS, DEVICE_LAUNCH_CUT_LAWS_LAST, DEVICE_LAUNCH_CUT_LAWS_MORE, DEVICE_LAUNCH_CUT_ROWS,
-    DEVICE_LAUNCH_CUT_ROWS_MORE, DEVICE_LAUNCH_CUT_SUMS, DEVICE_LAUNCH_WORDS,
+    DEVICE_LAUNCH_CUT_ROWS_MORE, DEVICE_LAUNCH_CUT_SUMS, DEVICE_LAUNCH_KS_TAIL, DEVICE_LAUNCH_WORDS,
 )
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -25,8 +25,8 @@ from core.seam_ids_series import SEAM_DEVICE_LAUNCHES
 from core.split_device_launches import device_launch_table
 from core.split_unit import split_unit_seam
 from core.split_unit_names import (
-    SPLIT_UNIT_LAUNCHBASE, SPLIT_UNIT_LAUNCHCENSORED, SPLIT_UNIT_LAUNCHFITS, SPLIT_UNIT_LAUNCHLAWS,
-    SPLIT_UNIT_LAUNCHLAWSLAST, SPLIT_UNIT_LAUNCHLAWSMORE, SPLIT_UNIT_LAUNCHROWS, SPLIT_UNIT_LAUNCHROWSMORE,
+    SPLIT_UNIT_LAUNCHBASE, SPLIT_UNIT_LAUNCHCENSORED, SPLIT_UNIT_LAUNCHFITS, SPLIT_UNIT_LAUNCHFUNCTIONS,
+    SPLIT_UNIT_LAUNCHLAWS, SPLIT_UNIT_LAUNCHLAWSLAST, SPLIT_UNIT_LAUNCHLAWSMORE, SPLIT_UNIT_LAUNCHROWS, SPLIT_UNIT_LAUNCHROWSMORE,
     SPLIT_UNIT_LAUNCHSUMS,
 )
 
@@ -69,11 +69,13 @@ def _ask(table: _WORDS, op: Int) raises:
             _ = split_unit_seam(SPLIT_UNIT_LAUNCHLAWS, SEAM_DEVICE_LAUNCHES, addresses, ints^)
         elif op < DEVICE_LAUNCH_CUT_LAWS_LAST:
             _ = split_unit_seam(SPLIT_UNIT_LAUNCHLAWSMORE, SEAM_DEVICE_LAUNCHES, addresses, ints^)
-        elif op < DEVICE_LAUNCH_CUT_FITS:
+        elif op < DEVICE_LAUNCH_CUT_FITS or op == DEVICE_LAUNCH_KS_TAIL:
             _ = split_unit_seam(SPLIT_UNIT_LAUNCHLAWSLAST, SEAM_DEVICE_LAUNCHES, addresses, ints^)
-        elif op >= DEVICE_LAUNCH_CUT_CENSORED or (op >= DEVICE_LAUNCH_CUT_FUNCTIONS and op < DEVICE_LAUNCH_CUT_FUNCTIONS_END):
-            # (the special functions' words stand inside the next range; their kernels read the laws' table, as the censored fits')
+        elif op >= DEVICE_LAUNCH_CUT_CENSORED:
             _ = split_unit_seam(SPLIT_UNIT_LAUNCHCENSORED, SEAM_DEVICE_LAUNCHES, addresses, ints^)
+        elif op >= DEVICE_LAUNCH_CUT_FUNCTIONS and op < DEVICE_LAUNCH_CUT_FUNCTIONS_END:
+            # (the special functions' words stand inside the next range)
+            _ = split_unit_seam(SPLIT_UNIT_LAUNCHFUNCTIONS, SEAM_DEVICE_LAUNCHES, addresses, ints^)
         elif op < DEVICE_LAUNCH_CUT_SUMS:
             _ = split_unit_seam(SPLIT_UNIT_LAUNCHFITS, SEAM_DEVICE_LAUNCHES, addresses, ints^)
         else:

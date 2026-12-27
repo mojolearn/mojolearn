@@ -4,25 +4,27 @@
 docs/plans/C_LIBRARY_NN_SURFACE.md 2.1: "function; output a state 62.2 ImportedProgram / 62.3 GraphIR"). Each makes a
 new state of the NN_SESSION family (62): the session member builds it (autograd/session_member.mojo
 `session_member_import`, `session_member_graph_new`), this entry mints it as a C state of this library (core/
-member_state_ops.mojo `member_state_output_mint`, the ONE mint, contract A5) and answers the RESULT field
+member_state_mint.mojo `member_state_output_mint_plain`, the ONE mint, contract A5) and answers the RESULT field
 `program` / `graph` = int64 [family, handle] (contract B6: a function's "state" output). The caller owns the handle.
 
 THE ENTRY: table `mojolearn.nn.import.v1` (core/function_rows_nn2b.mojo), descriptor layout:
   operation 0 import_model(source, *, shapes=None, numeric_mode=None, device=None)
-    addresses  0 the source path's UTF-8 (0: a GraphIR source), 1 shapes' values (float64, the dict's numeric leaves),
+    addresses  0 the source path's UTF-8, or the model file's bytes (int 4; 0: a GraphIR source),
+               1 shapes' values (float64, the dict's numeric leaves),
                2 shapes' keys joined by 0x1F (each "<input name>.<axis>": Python's {name: dims} flattened, the axis
                the text after the LAST dot), 3 reserved (0)
-    ints       0 the path's bytes, 1 a GraphIR source's C handle (0: a path), 2 the keys' bytes, 3 the values' count
+    ints       0 the path's (the file's) byte count, 1 a GraphIR source's C handle (0: a path or bytes), 2 the keys'
+               bytes, 3 the values' count, 4 NN2B2_IMPORT_SOURCE_BYTES when address 0 is the file's bytes, else 0
   operation 1 importers.onnx.read(path)
-    addresses  0 the path's UTF-8, 1 .. 3 reserved; ints 0 its bytes, 1 .. 3 reserved
+    addresses  0 the path's UTF-8, 1 .. 3 reserved; ints 0 its bytes, 1 .. 4 reserved
   operation 2 exporters.onnx.write(estimator, path) (lane onnx-port): the fitted classical estimator's ONNX-ML model
     (core/onnx_ml_export.mojo) written to path; *result the file's byte count (a plain word, no RESULT)
-    addresses  0 the path's UTF-8, 1 .. 3 reserved; ints 0 its bytes, 1 the estimator's C handle, 2 .. 3 reserved
+    addresses  0 the path's UTF-8, 1 .. 3 reserved; ints 0 its bytes, 1 the estimator's C handle, 2 .. 4 reserved
   *result    the RESULT handle (core/fn_entry_kit.mojo fields_mint)
 numeric_mode / device are the function's reader params (None or this library's own; the one mode rule).
 
-Cost: once per call: the file read once, the graph lowered once into the new program's own session (the door's), the
-metadata as JSON once. Serial by nature (one model).
+Cost: once per call: the file read once (a model given as bytes not at all: read in place), the graph lowered once into
+the new program's own session (the door's), the metadata as JSON once. Serial by nature (one model).
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -33,7 +35,7 @@ from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR,
 )
 from core.member_families import MEMBER_FAMILY_NN_SESSION
-from core.member_state_ops import member_state_output_mint
+from core.member_state_mint import member_state_output_mint_plain
 from autograd.member_route_rows_nn1 import nn1_route
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
@@ -47,8 +49,11 @@ from autograd.session_member import (
 # route row names them without compiling this importer)
 from autograd.import_entry_nn2b2_words import (
     NN2B2_IMPORT_ABI, NN2B2_IMPORT_OPERATION_COUNT, NN2B2_IMPORT_ADDRESSES, NN2B2_IMPORT_INTS, NN2B2_IMPORT_OP_IMPORT,
-    NN2B2_IMPORT_OP_READ, NN2B2_IMPORT_OP_WRITE,
+    NN2B2_IMPORT_OP_READ, NN2B2_IMPORT_OP_WRITE, NN2B2_IMPORT_SOURCE_BYTES,
 )
+# lane w965: a model given as bytes: the view the reader takes and what its refusals call it
+from core.onnx_proto import pb_view
+from autograd.import_reader import ONNX_BYTES_SOURCE
 # lane onnx-port: the ONNX writers: the classical models' (the shared floor's) and the Sequential's (this family's),
 # both over the one ONNX writer core/onnx_proto_writer.mojo
 from core.onnx_ml_export import onnx_state_model_file, onnx_ml_from_model_file
@@ -122,7 +127,7 @@ def _state_field(name: String, kind: Int, member: Int) raises -> Int:
     """Mint `member` (a session-family member state of `kind`) as a C state; the RESULT of one field `name` =
     int64 [family, handle]."""
     var plan = nn1_route(MEMBER_FAMILY_NN_SESSION, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
-    var handle = member_state_output_mint(MEMBER_FAMILY_NN_SESSION, kind, member, -1, plan, List[Int]())
+    var handle = member_state_output_mint_plain(MEMBER_FAMILY_NN_SESSION, kind, member, -1, plan, List[Int]())
     var data = field_bytes(2, MEMBER_I64)
     var p = _I64P(unsafe_from_address=Int(data.unsafe_ptr()))
     p[0] = Int64(MEMBER_FAMILY_NN_SESSION)
@@ -140,7 +145,10 @@ def nn2b2_import_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             raise Error("RuntimeError: import entry: the request layout differs")
         var a = _IP(unsafe_from_address=aa)
         var q = _I64P(unsafe_from_address=pp)
-        var path = fn_text(a[0], Int(q[0]))
+        # lane w965: import_model given the model file's bytes: they are read where the caller holds them, never copied
+        # into a text (nor checked as UTF-8, which a model is not)
+        var given = operation == NN2B2_IMPORT_OP_IMPORT and Int(q[4]) == NN2B2_IMPORT_SOURCE_BYTES
+        var path = String("") if given else fn_text(a[0], Int(q[0]))
         var made: Int
         if operation == NN2B2_IMPORT_OP_READ:
             if path.byte_length() == 0:
@@ -172,8 +180,12 @@ def nn2b2_import_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
                 var graph = session_member_graph_info(Int(q[1]))
                 reader = graph[0]
                 label = graph[1].copy()
+            elif given:
+                if a[0] == 0:  # (several byte strings: the call lends one)
+                    raise Error("TypeError: import_model takes one model file's bytes, not a list of byte strings")
+                label = String(ONNX_BYTES_SOURCE)
             elif path.byte_length() == 0:
-                raise Error("TypeError: import_model requires an ONNX file path or a graph returned by "
+                raise Error("TypeError: import_model requires an ONNX file's path, its bytes or a graph returned by "
                             + "mojolearn.importers.onnx.read")
             else:
                 # audit w632a: a bare packaged model's file name (the catalog's own import line,
@@ -184,11 +196,13 @@ def nn2b2_import_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             var names = List[String]()
             var dims = List[Int]()
             _shapes(a[1], a[2], Int(q[2]), Int(q[3]), names, dims)
+            # the caller's bytes, lent until this call returns; no bytes (at an address that is real) for another source
+            var model = pb_view(a[0], Int(q[0])) if given else pb_view(aa, 0)
             var member: Int
             comptime if MEMBER_ROUTE_COLUMN_HOST:
-                member = session_member_import[HostExec, OPS_HOST](path, reader, label, names, dims)
+                member = session_member_import[HostExec, OPS_HOST](path, model, given, reader, label, names, dims)
             else:
-                member = session_member_import[DeviceExec, OPS_DEVICE](path, reader, label, names, dims)
+                member = session_member_import[DeviceExec, OPS_DEVICE](path, model, given, reader, label, names, dims)
             made = _state_field("program", SESSION_KIND_IMPORTED, member)
         else:
             raise Error("RuntimeError: unknown import operation " + String(operation))

@@ -256,7 +256,7 @@ def survx_reads_host(address: Int, count: Int) raises:
         var read_kind = r[R_READ]
         var eps = word_at(r, R_EPS)
         var log_scale = word_at(r, R_LOGS)
-        var units = tasks_for(m, m * (p + nt + 1))
+        var units = tasks_for(m, m * (2 * p + 128 * (nt + 1)))  # a time: a logarithm and two exponentials or a tail
         var chunk = host_predict_chunk(m, units)
 
         def aft_rows(unit: Int) {imm chunk, imm m, imm kind, imm read_kind, imm eps, imm x, imm p, imm params,
@@ -271,7 +271,7 @@ def survx_reads_host(address: Int, count: Int) raises:
         var which = r[R_WHICH]
         # every cause (which = CSH_ALL_CAUSES) reads the row K times
         var cause_reads = k_count if which == CSH_ALL_CAUSES else 1
-        var units = tasks_for(m, m * cause_reads * (nb * k_count + p * k_count + nt))
+        var units = tasks_for(m, m * cause_reads * (nb * (2 * k_count + 48) + 3 * p * k_count + nt))  # a time: an exp
         var chunk = host_predict_chunk(m, units)
         # one K-word scratch per task, allocated once per call (not per subject)
         var scratch = List[UInt64](length=max(units, 1) * max(k_count, 1), fill=UInt64(0))
@@ -301,7 +301,7 @@ def survx_reads_host(address: Int, count: Int) raises:
 
         if nt > 0:
             host_parallelize(at_times, t_units)
-        var units = tasks_for(m, m * (p + nt))
+        var units = tasks_for(m, m * (3 * p + 48 * (nt + 1)))  # survival/run.mojo `cox_predict_host`'s count
         var chunk = host_predict_chunk(m, units)
 
         def fg_rows(unit: Int) {imm chunk, imm m, imm x, imm params, imm mean, imm times, imm nt, imm aw,
@@ -324,7 +324,7 @@ def survx_reads_host(address: Int, count: Int) raises:
 
 def _aj_reads_host[INTERPOLATE: Bool](m: Int, base_t: WP64, curve: WP64, nb: Int, times: WP64, dst: WP64):
     """READ_AJ over the host's cores, a chunk of the read times a task."""
-    var units = tasks_for(m, m * 8)
+    var units = tasks_for(m, m * 64)  # a read time: a binary search and the read
     var chunk = host_predict_chunk(m, units)
 
     def aj_rows(unit: Int) {imm chunk, imm m, imm base_t, imm curve, imm nb, imm times, imm dst}:

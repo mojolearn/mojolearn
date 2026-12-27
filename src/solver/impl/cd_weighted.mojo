@@ -43,7 +43,8 @@ from core.identity_trace import IdentityTrace
 from glm.impl.preprocess import subtract_one_kernel
 from solver.checks.profile_dot import profile_dot_into, profile_dot_workspace_floats
 from solver.multi_gpu import DotShard
-from solver.impl.cd import CdLaunch, cd_fit_traced, _cd_host_words
+from solver.impl.cd import CdLaunch, cd_fit_traced
+from solver.impl.cd_stop import cd_host_words
 from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO, CD_PRECOMPUTE_GIVEN, cd_gram_means_are_zero
 from solver.impl.stats.mean import mean_center, scale_n_kernel
 
@@ -186,7 +187,7 @@ def cd_fit_weighted(
             mu_labels.unsafe_ptr(), Int32(1), inv_n,
             grid_dim=(1, 1, 1), block_dim=(CD_SW_TPB, 1, 1),
         )
-        if precompute == CD_PRECOMPUTE_GIVEN and not cd_gram_means_are_zero(_cd_host_words(ctx, mu_input, n_cols)):
+        if precompute == CD_PRECOMPUTE_GIVEN and not cd_gram_means_are_zero(cd_host_words(ctx, mu_input, n_cols)):
             route = CD_PRECOMPUTE_AUTO  # lane w732: decided here, the transformed problem below has no intercept
             put_aside = True
         mean_center(ctx, x, mu_input, n_cols, n_rows)

@@ -176,7 +176,7 @@ def _rte_targets_f32(src: Int, dst: Int, n: Int):
         for i in range(unit * _RTE_CAST_CHUNK, stop):  # native data loop (one host-pool chunk of targets, not a driver loop)
             t[i] = Float32(s[i])
 
-    host_parallelize(task, units)
+    host_parallelize(task, units, 2 * n)
 
 
 def rte_fit_run(glue: EntryRef, forest: EntryRef, config: ForestConfig, x: Int, n: Int, d: Int, row_major: Bool,

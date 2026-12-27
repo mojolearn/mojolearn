@@ -93,6 +93,7 @@ import argparse
 import os
 import platform
 import re
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -1134,8 +1135,13 @@ def simulate(units, sequence, workers, budget_gib):
 
 
 #: THE PLAN OF A JOB'S LIBRARY BUILDS AND THE CAP IT GIVES (lane w645, 2026-12-23; round 5 was cut by the fixed
-#: 180-minute cap with 7 of 75 libraries built). A unit with no row in THE HISTORY is counted at the longest measured
-#: unit of its target, else at UNMEASURED_DEFAULT_S. STAGING_S: the job's work the history holds no seconds of,
+#: 180-minute cap with 7 of 75 libraries built). A unit with no row in THE HISTORY (a new or a renamed one) is counted at
+#: the MEDIAN of the units of its target that have one; a target with no row at all, at the median of the history's rows of
+#: the build's mode, else of every row; with no history at all, at UNMEASURED_DEFAULT_S, the median of round r49's 61 host
+#: libraries (163 s; the longest was 1,272). The plan's line says which. (Lane w962, 2026-12-27: it was the longest unit,
+#: else 3,600 s, so round r50 counted 72 libraries at an hour each and asked a cap over the queue's 180-minute maximum.)
+#: A unit that takes longer than the median is inside CAP_MARGIN and the raise the box job makes as its plans are
+#: written, and it still starts first (`slot_rank`). STAGING_S: the job's work the history holds no seconds of,
 #: counted once (the worktree, the pixi environments, the build-written sources, the keys and each build's staging:
 #: round 5's keys step was 99.7 s, 91 s of it staging, before the per-walk caches of tools/ops/stage.py), used only
 #: until the box has measured its own: each box job writes the staging its library builds took into
@@ -1146,16 +1152,20 @@ def simulate(units, sequence, workers, budget_gib):
 #: with its waits). The cap:
 #: (STAGING_S + the simulated wall of the compiles + the tier's test seconds) x CAP_MARGIN, + CAP_UPLOAD_MIN for the
 #: summary and the final upload; the same margin and upload allowance as the box job's cap from its evidence plan.
-UNMEASURED_DEFAULT_S = 3600.0
+UNMEASURED_DEFAULT_S = 163.0
 STAGING_S = 600.0
 CAP_MARGIN = 1.5
 CAP_UPLOAD_MIN = 20
 
 
-def plan_seconds(units, got):
-    """{unit: (seconds, measured)} of the units of one build from `history_for`'s rows `got` (module note THE PLAN)."""
+def plan_seconds(units, got, rows=(), mode=""):
+    """{unit: (seconds, measured)} of the units of one build from `history_for`'s rows `got`; `rows`: the whole history,
+    read for a build whose target has no row, those of `mode` first (module note THE PLAN)."""
     measured = [row["compiler_s"] for row in got.values() if row.get("compiler_s", 0.0) > 0]
-    fallback = max(measured) if measured else UNMEASURED_DEFAULT_S
+    if not measured:
+        timed = [row for row in rows if row.get("compiler_s", 0.0) > 0]
+        measured = [row["compiler_s"] for row in ([r for r in timed if r.get("mode") == mode] or timed)]
+    fallback = float(statistics.median(measured)) if measured else UNMEASURED_DEFAULT_S
     return {u: ((got[u]["compiler_s"], True) if u in got and got[u].get("compiler_s", 0.0) > 0 else (fallback, False))
             for u in units}
 
@@ -1222,10 +1232,11 @@ def plan_text(builds, cores, tests_s=0.0, staging_s=STAGING_S, margin=CAP_MARGIN
         longest = max(units.items(), key=lambda kv: (kv[1][0], kv[0])) if units else ("-", (0.0, True))
         # (THE CHECK PROGRAMS IN THE PLAN: a program set's label starts "checks ")
         what = "check programs" if label.startswith("checks ") else "libraries"
+        at = "" if label.startswith("checks ") else " (the median of the units with recorded seconds)"
         lines.append("PLAN %s (priority %d): %d %s, %d compiler seconds recorded%s, longest %s %d s; done at "
                      "about %d min" % (label, prio, len(units), what, sum(s for s, _m in units.values()),
-                                       "; %d never measured, counted at %d s each: %s" % (
-                                           len(never), units[never[0]][0], ",".join(never)) if never else "",
+                                       "; %d never measured, counted at %d s each%s: %s" % (
+                                           len(never), units[never[0]][0], at, ",".join(never)) if never else "",
                                        longest[0], longest[1][0], round(sim["done"].get(label, 0.0) / 60)))
     wall = sim["wall_s"]
     step = max(300.0, 60.0 * -(-wall // (60.0 * 24))) if wall else 300.0
@@ -1666,7 +1677,7 @@ def cmd_plan(a):
         stale = {}
         got = match(rows, target, mode, tool, shapes, stale)
         label = "%s %s" % (target, mode)
-        builds.append((label, prio, plan_seconds(units, got)))
+        builds.append((label, prio, plan_seconds(units, got, rows, mode)))
         table = carried_peaks(units, got, stale)
         peaks[label] = {u: gib for u, (gib, _why) in table.items()}
         if a.budget_gib > 0:

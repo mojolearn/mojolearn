@@ -746,3 +746,15 @@ def test_analyze_all_joins_the_files_for_release_no_wait(tmp_path):
     # only the caller is judged; the others are read for the calls it makes
     out = lint.analyze_all(tmp_path, ["src/x/caller.mojo"], workers=2, context=sorted(texts))
     assert [f[:4] for f in out] == [("src/x/caller.mojo", 5, "release-no-wait", "total.part")]
+
+
+def test_the_new_spellings_of_the_pointer_forms_are_read_as_the_old():
+    old = ("def f(n: Int):\n"
+           "    var word = List[Float64](length=n, fill=0)\n"
+           "    var at = Int(UnsafePointer(to=word))\n"
+           "    var cells = List[Float64](length=n, fill=0)\n"
+           "    var p = _F64P(unsafe_from_address=Int(cells.unsafe_ptr())).bitcast[UInt64]()\n"
+           "    g(at, p)\n")
+    new = old.replace("UnsafePointer(", "Pointer(").replace(".bitcast[", ".unsafe_bitcast[")
+    assert sorted(found(old)) == [(PATH, 3, "ptr-outlives-owner", "f.word"), (PATH, 5, "ptr-outlives-owner", "f.cells")]
+    assert found(new) == found(old)

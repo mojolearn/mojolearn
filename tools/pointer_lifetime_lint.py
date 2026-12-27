@@ -14,7 +14,7 @@ C estimator smoke segfaulted in the next allocation), and scvi_member.mojo's `Fl
 (the load read the allocator's bytes). Pure Python, standard library only, no Mojo toolchain.
 
 WHAT IS AN ADDRESS (the forms that drop the owner's origin): `Int(OWNER.unsafe_ptr())`, `Int(OWNER.f[k].unsafe_ptr())`,
-`Int(UnsafePointer(to=OWNER))`, `OWNER.unsafe_ptr().unsafe_origin_cast[...]` and the helpers of ADDRESS_HELPERS
+`Int(Pointer(to=OWNER))` (`UnsafePointer` too), `OWNER.unsafe_ptr().unsafe_origin_cast[...]` and the helpers of ADDRESS_HELPERS
 (`f5_addr(OWNER)`, core/fn_f5_shared.mojo: `Int(field.data.unsafe_ptr())`), where OWNER is a `var` of the
 function's body declared before the statement (a `ref R = OWNER...` makes R an alias of OWNER). A pointer that keeps
 its origin (`OWNER.unsafe_ptr()` handed on as it is) is not followed; arguments are the caller's to keep. NOT a take
@@ -135,7 +135,7 @@ ADDRESS_HELPERS = ("f5_addr",)
 _HELPER = r"(?:" + "|".join(ADDRESS_HELPERS) + r")"
 #: the origin-dropping address forms (group 1 / 3 / 5 / 7 the owner's name)
 _TAKE = re.compile(r"(?<![\w.])Int\(\s*" + _EXPR + r"\.unsafe_ptr\(\)"
-                   r"|(?<![\w.])Int\(\s*UnsafePointer\(\s*to\s*=\s*" + _EXPR + r"\s*\)"
+                   r"|(?<![\w.])Int\(\s*(?:Unsafe)?Pointer\(\s*to\s*=\s*" + _EXPR + r"\s*\)"
                    r"|(?<![\w.])" + _EXPR + r"\.unsafe_ptr\(\)\s*\.unsafe_origin_cast\["
                    r"|(?<![\w.])" + _HELPER + r"\(\s*" + _EXPR + r"\s*\)")
 #: callees whose argument is read before the call it sits in (a whole argument of these keeps nothing alive)
@@ -149,7 +149,7 @@ _RECAST = re.compile(r"\s*(?:[A-Za-z_][\w.\[\]]*\.unsafe_ptr\(\)\s*\.unsafe_orig
 #: lane w697 (2026-12-23): what follows `Int(OWNER.unsafe_ptr()` when the Int is of a VALUE loaded through the owner's
 #: own (origin-carrying) pointer, `Int(h.unsafe_ptr()[k])` / `Int(h.unsafe_ptr().unsafe_load(k))`: no address is kept
 #: (the drained status word, a count read back from a host buffer: about seventy findings of the second full run)
-_LOADED = re.compile(r"\s*(?:\.\s*bitcast\s*\[[^\]]*\]\s*\(\s*\)\s*)?(?:\[|\.\s*(?:unsafe_load|load)\s*[\[(])")
+_LOADED = re.compile(r"\s*(?:\.\s*(?:unsafe_)?bitcast\s*\[[^\]]*\]\s*\(\s*\)\s*)?(?:\[|\.\s*(?:unsafe_load|load)\s*[\[(])")
 #: lane w697: a String made of an address's bytes (`String(from_utf8=span)`, `String(StringSlice(..))`) copies them; it
 #: holds no address
 _STRING_COPY = re.compile(r"\s*String\s*\(")
@@ -170,7 +170,7 @@ def _method_value(rhs):
         return False
     close = names._match_close(rhs, m.end() - 1)
     # (a pointer's own recasts and copies hand the address on: `_F64P(..).bitcast[..]()` is still a holder)
-    return re.match(r"\s*\.\s*(?!(?:bitcast|unsafe_origin_cast|address_space_cast|unsafe_ptr|copy|offset)\b)"
+    return re.match(r"\s*\.\s*(?!(?:(?:unsafe_)?(?:bitcast|offset|ptr)|unsafe_origin_cast|address_space_cast|copy)\b)"
                     r"[A-Za-z_]\w*\s*[\[(]", rhs[close + 1:]) is not None
 
 
@@ -267,7 +267,7 @@ def _carries(text, name):
         after = text[m.end():]
         if re.match(r"\s*\[", after):
             continue  # a subscript: a value read through it
-        if re.match(r"\s*\.(?!\s*(?:bitcast|unsafe_origin_cast)\b)", after):
+        if re.match(r"\s*\.(?!\s*(?:(?:unsafe_)?bitcast|unsafe_offset|unsafe_origin_cast)\b)", after):
             continue  # a field or a method's value
         if re.match(r"[^()\[\]]*\)\s*\[", after) and "unsafe_from_address" in text[max(0, m.start() - 40):m.start()]:
             continue  # T(unsafe_from_address=name)[i]: a read through it
@@ -742,7 +742,8 @@ STD_METHODS = frozenset((
     "append", "extend", "insert", "pop", "popitem", "clear", "reserve", "resize", "shrink", "copy", "get", "setdefault",
     "find", "index", "count", "keys", "values", "items", "join", "split", "strip", "replace", "format", "write", "load",
     "store", "unsafe_load", "unsafe_store", "unsafe_ptr", "unsafe_offset", "unsafe_get", "unsafe_set", "offset", "value",
-    "take", "add", "update", "remove", "swap", "reverse", "min", "max", "cast", "bitcast", "size", "byte_length"))
+    "take", "add", "update", "remove", "swap", "reverse", "min", "max", "cast", "bitcast", "size", "byte_length",
+    "unsafe_bitcast", "unsafe_free", "ptr"))
 _HANDS_CONTEXT = re.compile(r"\s*(?:\[(?:[^\[\]]|\[(?:[^\[\]]|\[[^\[\]]*\])*\])*\]\s*)?\(\s*(?:\w+\.)*\w*ctx\b")
 
 

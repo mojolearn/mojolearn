@@ -26,6 +26,8 @@ from x_prep.scorecard import (
     SC_KS_OI, SC_KS_EXACT, SC_KS_TILE, sc_ks_exact_live, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
     SCF_IV, sc_of_stride, sc_iv_count_unit, _sc_iv_kept,
 )
+from x_prep.ks_record import sc_ks_tail_asked
+from x_prep.host.seam_ks_tail import seam_ks_tail_host
 from core.host_sort64 import host_sort_ids64
 
 
@@ -67,7 +69,9 @@ def sc_bin_fit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     var u = ScU(unsafe_from_address=Int(u_words.unsafe_ptr()))
     var wi = _i(Int(wi_words.unsafe_ptr()))
     var wf = _f(Int(wf_words.unsafe_ptr()))
-    var tasks = host_predict_task_count_work(d, d * 64 * (n + mm * mm))
+    # a feature: its rows' sort and counts; then for each of up to four trends, group counts and pairs of prebins (a, b) the best
+    # of the starts before a: nb mm^3 / 6 steps of about 24 operations a trend
+    var tasks = host_predict_task_count_work(d, d * (64 * n + 16 * min(bmax, mm) * mm * mm * mm))
     var chunk = host_predict_chunk(d, tasks)
 
     def features(c: Int) {imm x, imm y, imm kinds, imm special, imm q, imm qf, imm u, imm wi, imm wf, imm outi,
@@ -183,10 +187,11 @@ def sc_psi_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUn
     _ = u_words^
 
 
-def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]):
+def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]) raises:
     """SC_OP_KS: the statistic one unit per column over the host cores; then the exact p-value's tiles, one
     anti-diagonal of tiles after another, each diagonal's (column, tile) units over the host cores (lane
-    gbdt-gaps-1: the recurrence was one serial walk per column)."""
+    gbdt-gaps-1: the recurrence was one serial walk per column); then, for a call that can hold one, the asymptotic
+    two-sided p-value's stage (x_prep/ks_tail.mojo)."""
     var n1 = p[0]
     var n2 = p[1]
     var d = p[2]
@@ -241,14 +246,15 @@ def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUnt
             sc_ks_exact_end_unit(j, outi, outf, w, stride)
 
     if owed:
-        host_parallelize(edges, tasks)
+        host_parallelize(edges, tasks, 8 * d * stride)
     if owed and rows_t > 0 and cols_t > 0:
         for diag in range(rows_t + cols_t - 1):  # driver-loop: over the lattice's tile anti-diagonals (each waits on the last)
             var a_lo = max(0, diag - (cols_t - 1))
             var a_hi = min(diag, rows_t - 1)
             var per = a_hi - a_lo + 1
             var units = d * per
-            var tile_tasks = host_predict_task_count_work(units, 4 * units * SC_KS_TILE * SC_KS_TILE)
+            # a point of the lattice: the boundary's test, two divisions, two products and a sum
+            var tile_tasks = host_predict_task_count_work(units, 24 * units * SC_KS_TILE * SC_KS_TILE)
             var tile_chunk = host_predict_chunk(units, tile_tasks)
 
             def tiles(c: Int) {imm outi, imm w, imm tile_chunk, imm units, imm per, imm a_lo, imm diag, imm stride,
@@ -260,7 +266,9 @@ def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUnt
 
             host_parallelize(tiles, tile_tasks)
     if owed:
-        host_parallelize(ends, tasks)
+        host_parallelize(ends, tasks, 16 * d)  # (one word a column)
+    if d > 0 and sc_ks_tail_asked(n1, n2, alternative, method):
+        seam_ks_tail_host(d, outf, outi)
     _ = u_words^
     _ = w_words^
 

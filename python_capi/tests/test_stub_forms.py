@@ -1326,6 +1326,12 @@ def test_delivered_arrays_are_counted_from_their_shape():
                                          "a": np.zeros((2, 6), dtype=np.float32), "l": [1.0, 2.0]}, "parameters")
     assert counts == {"w": 12, "b": 5, "e": 0, "a": 12, "l": 2}
     assert [name for name, _ in block] == ["w", "b", "e", "a", "l"]
+    # (a block-scaled tensor, the tuple linalg.to_mxfp4 answers: two arrays under one name, never a vector of two numbers)
+    codes, scales = np.zeros((8, 2), dtype=np.uint8), np.zeros((8, 1), dtype=np.uint8)
+    counts, block = rt._delivered_block({"head": (codes, scales), "v": (1.0, 2.0)}, "parameters")
+    assert counts == {"head": 16, "v": 2}
+    assert [name for name, _ in block] == ["head", "head", "v"]
+    assert block[0][1] is codes and block[1][1] is scales
 
 
 def test_a_number_given_as_an_array_is_its_own_value_or_refused():

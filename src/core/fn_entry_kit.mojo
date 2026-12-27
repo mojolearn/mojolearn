@@ -50,7 +50,6 @@ from core.tensor_view import shape_text
 from core.host_parallel import host_parallelize  # lane w641 (T12): fn_result_widen_f64's pass
 from core.result_store import ResultArray, result_mint, result_item_bytes, result_notices_append, result_shaped
 from core.member_abi import MEMBER_F64, MEMBER_I64, member_dtype_bytes
-from core.member_schema_types import SCHEMA_DTYPE_TEXT
 
 #: The MEMBER / MOJOLEARN dtype codes (core/member_abi.mojo; the ONE dtype table of audit-p3-f3a D1: U8 4, TEXT 5,
 #: U32 9, C64 11 complex64 as interleaved float32 pairs, extents the logical shape).
@@ -390,7 +389,7 @@ def _widened(mut res: FnResult, which: Int) raises:
                 for i in range(t * chunk, min(t * chunk + chunk, count)):  # native data loop (one chunk's words)
                     d[i] = Float64(s[i])
 
-            host_parallelize(_widen, tasks)
+            host_parallelize(_widen, tasks, 2 * count)
             res.fields[k].data = wide^
             res.fields[k].dtype = FN_C128 if pairs else FN_F64
             res.dtypes[which] = FN_C128 if pairs else FN_F64
@@ -458,7 +457,7 @@ def field_text(name: String, values: List[String]) -> ResultArray:
         for k in range(len(bytes)):  # small-loop(one value's bytes)
             data.append(bytes[k])
         data.append(UInt8(0))
-    return ResultArray(name.copy(), SCHEMA_DTYPE_TEXT, 1, len(values), 0, data^)
+    return ResultArray(name.copy(), FN_TEXT, 1, len(values), 0, data^)
 
 
 def fields_mint(var fields: List[ResultArray]) raises -> Int:

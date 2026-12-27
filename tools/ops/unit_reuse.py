@@ -26,6 +26,23 @@ toolchain pin and the build steps), and four fields more:
   runtime    the checkout's runtime library directory, which the compiler writes into every library
 and `tool`, this module's version word (TOOL): change it whenever what is recorded or compared here changes.
 
+THE CODE KEY (lane w968, 2026-12-27). The library build key above reads every closure file's raw bytes, so a comment
+or a docstring edited in a file many libraries hold compiled all of them (`core/native_archive_write.mojo` between
+rounds 24 and 25: a docstring, 18 libraries). Here the same files are keyed by the digest of their CODE
+(tools/ops/mojo_code.py: the text without comments, blank lines, trailing white space and docstrings; every string
+literal byte for byte; a file read with any doubt by its raw bytes), in core_reach's order, under the schema word
+CODE_KEY, with core_reach's column part (`build_common`) unchanged. A unit's seam with the front is in its key the same
+way: the files both hold, by their code. The boxes' store (tools/ops/unit_store.py) and the release's keys are not
+changed: they read raw bytes.
+  What can differ between a library taken on an equal code key and one compiled now: the line number a crash prints. The
+  standard library's bounds check compiles its caller's file and line into its abort message, so a library taken after
+  a comment that added a line names the old line there; no answer, refusal or bit reads it (mojo_code.py's note). A flag
+  that asks for more (`raw_flags`: a debug level or assertions) keys every file raw, the key above, and so does a file
+  that asks for a place itself (mojo_code.LOCATION_WORDS).
+  The seam units.json records (capi_split.seam_digests) stays the raw one. A library whose key is equal and whose row
+  holds the seam its own build recorded is taken, and its row is written with this tree's seam (`judge`, `take`).
+  unit_files.tsv holds the digests the key holds, so a CAUSE names only a file whose code moved.
+
 WHERE EACH INPUT OF A COMPILE IS KEYED (audit w755a). Source files, the generated tables, the framework and Unicode
 tables a build writes, the unit map's generated modules, the hook forms, the split forms: files of the staged tree, in
 the closure when the library's root reaches them. The verify index and references: data files no compile reads. The
@@ -60,6 +77,7 @@ processes, threads); candidate libraries are hashed and copied side by side on a
 from __future__ import annotations
 
 import concurrent.futures
+import hashlib
 import json
 import os
 import shutil
@@ -76,11 +94,17 @@ for _p in (str(HERE), str(HERE.parent)):
 import bincache  # noqa: E402  (key_of, sha256_file: the store's own)
 import capi_split  # noqa: E402  (the unit map's reading, the key's build steps and environment)
 import core_reach  # noqa: E402  (the library build key and the closures: one walk)
+import mojo_code  # noqa: E402  (a Mojo file's code: its text without comments and docstrings)
 import unit_store  # noqa: E402  (the store key's fields, units.json's reader and writer, the copy)
 
 #: the version word: first in the key table and in every key
-#: (v2, audit w755a: the `link` field, the installed packages, the files recorded are the files the key holds)
-TOOL = "mojolearn.unit-reuse.v2"
+#: (v2, audit w755a: the `link` field, the installed packages, the files recorded are the files the key holds;
+#: v3, lane w968: THE CODE KEY, and a taken unit's row carries this tree's seam)
+TOOL = "mojolearn.unit-reuse.v3"
+#: the schema word of a library's key over the code of its closure (`code_keys`)
+CODE_KEY = "mojolearn.library-code-key.v1"
+#: fewer closure files than this are scanned in this process (a pool of processes costs more than it saves)
+CODE_POOL_FROM = 64
 #: the environment the system linker and the C compiler driver read that no other field holds, "-" when unset
 LINK_ENV = ("MACOSX_DEPLOYMENT_TARGET", "SDKROOT", "DEVELOPER_DIR", "TOOLCHAINS", "LIBRARY_PATH", "COMPILER_PATH")
 #: the audits a build runs on a library that are no file of capi_split.KEY_BUILD: a library is recorded as passed, so an
@@ -148,8 +172,11 @@ class Facts:
     """This tree's side: per library its key, its closure files' digests and its other inputs by name; the seams.
     BUILD: {library: library build key}; CLOSURES: {library: {closure file: sha256}} (the files the key holds)."""
 
-    def __init__(self, target, mode, flags, m, build, seams, closures, compiler, system, runtime, link, inputs=None):
+    def __init__(self, target, mode, flags, m, build, seams, closures, compiler, system, runtime, link, inputs=None,
+                 code=False):
         self.target, self.mode, self.seams, self.closures = target, mode, dict(seams), closures
+        #: True when BUILD holds code keys: an equal key then says the code on both sides of a seam is equal (`judge`)
+        self.code = bool(code)
         self.file, self.key, self.inputs = {}, {}, {}
         for name, build_key in build.items():
             own = {"tool": TOOL, "compiler": compiler, "link": link, "map_row": map_row(m, name), "runtime": str(runtime)}
@@ -188,14 +215,64 @@ def tree_facts(m, tree, roots, target, mode, flags, workers) -> Facts:
     tree = Path(tree).resolve()
     compiler = compiler_facts(repo)
     skip = capi_split.identical_key_skip(tree, mode, flags)
-    keys, _closures, seams = core_reach.tree_facts(tree, roots, core_reach.build_common(target, mode, flags), workers,
-                                                   skip=skip)
+    common = core_reach.build_common(target, mode, flags)
+    keys, _closures, seams = core_reach.tree_facts(tree, roots, common, workers, skip=skip)
     # (audit w755a: the files the KEY holds; core_reach's closures also hold what only a fast-only file imports, which
     # is in no identical key, so a cause could name a file that caused nothing)
-    return Facts(target, mode, flags, m, {n: v["key"] for n, v in keys.items()}, seams,
-                 {n: v["paths"] for n, v in keys.items()},
+    held = {n: v["paths"] for n, v in keys.items()}
+    raw = raw_flags(flags)
+    if raw:
+        build = {n: v["key"] for n, v in keys.items()}
+    else:
+        # (lane w968) THE CODE KEY: the same files, each by the digest of its code (module note THE CODE KEY)
+        code = code_digests(tree, sorted(set().union(*held.values())) if held else [], workers)
+        held = {n: {rel: code[rel] for rel in paths} for n, paths in held.items()}
+        build = code_keys(common, held)
+    return Facts(target, mode, flags, m, build, seams, held,
                  compiler, unit_store.system_fields(), repo / ".pixi" / "envs" / "default" / "lib",
-                 link_facts(target, mode, repo), step_inputs(target, repo))
+                 link_facts(target, mode, repo), step_inputs(target, repo), code=not raw)
+
+
+# ---------------------------------------------------------------- the code key
+
+def raw_flags(flags) -> str:
+    """The flag that makes a library hold more of its files' places than the bounds checks' ("" when none does): every
+    file is then keyed by its raw bytes, as core_reach keys it (module note THE CODE KEY)."""
+    for flag in flags or ():
+        text = str(flag)
+        if text == "-g" or "debug" in text.lower() or "ASSERT" in text:
+            return text
+    return ""
+
+
+def code_digests(tree, rels, workers) -> dict[str, str]:
+    """{closure file: mojo_code.code_digest of its bytes in TREE}. PARALLEL PLAN: the files are independent units; on
+    more than one worker they are read and scanned by a pool of processes (the scan is Python, which threads do not
+    run side by side), a chunk of files per task."""
+    items = [(rel, str(Path(tree) / rel)) for rel in rels]
+    workers = max(1, min(int(workers or 1), len(items) or 1))
+    if workers == 1 or len(items) < CODE_POOL_FROM:
+        return dict(map(mojo_code.digest_file, items))
+    with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
+        return dict(pool.map(mojo_code.digest_file, items, chunksize=max(1, len(items) // (workers * 8))))
+
+
+def code_keys(common: bytes, held: dict[str, dict[str, str]]) -> dict[str, str]:
+    """{library: its build key over the CODE of its closure}: core_reach.tree_facts's key with each file's code digest
+    in place of its raw one, under another schema word. A unit's seam with the front is the files both hold, each by
+    its code digest: the code compiled on both sides of the seam."""
+    front, out = held.get("front"), {}
+    for name, files in held.items():
+        h = hashlib.sha256(CODE_KEY.encode() + b"\0" + common)
+        h.update(b"library\0" + name.encode())
+        for rel in sorted(files):
+            h.update(rel.encode() + b"\0" + files[rel].encode() + b"\0")
+        if name != "front":
+            h.update(b"seam\0")
+            for rel in ([] if front is None else sorted(set(files) & set(front))):
+                h.update(rel.encode() + b"\0" + files[rel].encode() + b"\0")
+        out[name] = h.hexdigest()
+    return out
 
 
 # ---------------------------------------------------------------- the record of a directory
@@ -288,8 +365,10 @@ def install_name_problem(path) -> str:
     return "" if name in (None, "@rpath/" + Path(path).name) else "its install name is %s" % name
 
 
-def judge(directory, name: str, facts: Facts, lines: dict, passed: dict, name_problem=install_name_problem) -> str:
-    """Why library `name` is not taken from DIRECTORY, "" when it is (module note WHEN A LIBRARY IS TAKEN)."""
+def judge(directory, name: str, facts: Facts, lines: dict, passed: dict, name_problem=install_name_problem,
+          old_inputs=None) -> str:
+    """Why library `name` is not taken from DIRECTORY, "" when it is (module note WHEN A LIBRARY IS TAKEN).
+    OLD_INPUTS: DIRECTORY's `read_inputs` (the seam its build recorded for each library)."""
     line = lines.get(name)
     if line is None:
         return "%s has no line for it" % KEYS_TABLE
@@ -307,7 +386,13 @@ def judge(directory, name: str, facts: Facts, lines: dict, passed: dict, name_pr
     if (passed.get(name) or ("",))[0] != line["sha256"]:
         return "%s does not record it as passed" % capi_split.UNITS_MANIFEST
     if name != "front" and passed[name][1].get("seam") != facts.seams.get(name):
-        return "its seam with the front is not this tree's"
+        # (lane w968) the seam is over raw bytes (capi_split.seam_digests): a comment edit of a file both sides hold
+        # moves it and no code. With code keys the equal key above already says the code of every such file is equal
+        # (`code_keys` holds the seam's files by their code); what is left to check is that the row is the one of
+        # the build that wrote the key line, by the seam that build recorded
+        was = (old_inputs or {}).get(name, {}).get("seam")
+        if not facts.code or was is None or was != bincache.canonical(passed[name][1].get("seam")):
+            return "its seam with the front is not this tree's"
     return name_problem(path)
 
 
@@ -387,9 +472,10 @@ class Reuse:
             return []
         lines, problem = read_keys(self.source)
         passed = recorded(self.source, self.front_file) if lines else {}
+        old_inputs = read_inputs(self.source) if lines else {}
 
         def one(name):
-            return name, problem or judge(self.source, name, self.facts, lines, passed, self.name_problem)
+            return name, problem or judge(self.source, name, self.facts, lines, passed, self.name_problem, old_inputs)
         with self._pool(len(self.asked)) as pool:
             verdicts = dict(pool.map(one, self.asked))
         self.why = {n: w for n, w in verdicts.items() if w}
@@ -445,7 +531,10 @@ class Reuse:
         # still judged by the seam they share with it and keep their rows, so the next build takes them
         rows, fronts = unit_store.read_units(self.out)
         rows = [r for r in rows if r.get("front") != self.front_file or r.get("unit") not in self.asked]
-        rows += [dict(self.passed[n][1]) for n in sorted(self.hits) if n != "front"]
+        # (lane w968) a taken unit's row carries THIS tree's seam: `judge` took it on equal code on both sides of the
+        # seam, and the build's own check of every kept row (capi_split.judge_kept_rows) compares the raw seams
+        rows += [dict(self.passed[n][1], seam=self.facts.seams.get(n, self.passed[n][1].get("seam")))
+                 for n in sorted(self.hits) if n != "front"]
         if "front" in self.hits:
             fronts[self.front_file] = dict(self.passed["front"][1], seams=dict(self.facts.seams))
         elif "front" in self.asked:

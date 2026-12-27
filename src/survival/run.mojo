@@ -1264,7 +1264,7 @@ def cox_fit_host(r: CoxFitRequest) raises:
 def cox_predict_host(r: CoxPredictRequest):
     """RUN of a prediction on the host column: one row per unit (`cox_predict_body`)."""
     var m = r.m
-    var units = tasks_for(m, m * (r.p + r.nt))
+    var units = tasks_for(m, m * (3 * r.p + 48 * (r.nt + 1)))  # a time: an exponential and an interpolation
     var chunk = host_predict_chunk(m, units)
     var kind = r.kind
     var qw = bitcast[DType.uint64](r.q)
@@ -1365,7 +1365,7 @@ def cox_resid_host(r: CoxResidRequest) raises:
     var full = List[Float64](length=max(n * cols, 1), fill=0.0)
     var fw = wp(Int(full.unsafe_ptr()))
     var none = List[Int32](length=1, fill=Int32(0))
-    var units = tasks_for(n, n * max(cols, p))
+    var units = tasks_for(n, n * (2 * max(cols, p) + 96))  # a row: a baseline search, an exponential, a logarithm
     var chunk = host_predict_chunk(n, units)
     if kind == COX_RESID_MARTINGALE or kind == COX_RESID_DEVIANCE:
         var op = ip(Int(d.order.unsafe_ptr()))

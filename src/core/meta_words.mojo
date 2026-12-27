@@ -414,6 +414,10 @@ comptime META_PARAM_RENEW_NESTED_NAMES = 4
 #: the fit's: ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`), and one of whose other steps reads y.
 comptime META_PARAM_RENEW_FROZEN = 8
 comptime META_PARAM_RENEW_FROZEN_Y = 16
+#: Lane w965a: a classifier Pipeline whose last step is another meta-estimator (never a FrozenEstimator itself) and alone
+#: reads y: the pipeline's classes are whatever that step answers, so a search in it over a frozen classifier is fitted as
+#: on its own (model_selection/meta_admit_search.mojo `_leaves_classes`). It asks for no admission of its own.
+comptime META_PARAM_RENEW_ALONE = 32
 
 
 @always_inline

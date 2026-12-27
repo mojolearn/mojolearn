@@ -606,7 +606,7 @@ Lane w860, 2026-12-25, after round r40. Written, not compiled, not measured: eve
 | `optsearch` | `mojolearn.optimize.search.v1` | in `optimize` | about 250 s |
 | `integrate` | integrate's quadrature and boundary problems, stats.density | in `optimize` | about 170 s |
 | `prep` | as before, less its host stages | 428 s, 56.1 GiB | about 100 s, 2 to 4 GiB |
-| `stagebase` .. `stagelast` | `x_prep/host/stages.mojo` by range of op words (`core/host_stage_ranges.mojo`) | in `prep` | about 50 to 90 s, 7 to 9 GiB each |
+| `stagebase` .. `stagelast`, `stagefunctions` | the files `x_prep/host/stages.mojo` names, by range of op words (`core/host_stage_ranges.mojo`) | in `prep` | about 50 to 90 s, 7 to 9 GiB each |
 
 SERIES. The state-space host run instantiates every filter, smoother and structural fit at three widths, and a width's matrix
 products unroll lane by lane (`statespace/arith.mojo` `tdot`). It was found by elimination: `seqmc`'s checks compile in 28 s, the
@@ -619,9 +619,8 @@ OPTIMIZE. The parts are estimated by source lines. An older name's or a global s
 (`optimize/rules_fn_run.mojo`), `lsq_covariance`, the plan and request helpers of `optimize/fn_shared.mojo`.
 
 PREP'S MEMORY. `x_prep/host/program.mojo` instantiated one stage runner for each op word: 1,212 in round r40, each unrolling
-its family's dispatch (`_host_unit`, `x_prep/units.mojo` `run_unit`, `x_prep/stats_units.mojo` `run_st_unit`) twice, all in one
-module. The peak followed the count: 25.6 GiB at about 397 stages (round r3), 56.1 at 1,212; the GPU columns are 58.0, so the
-device kernels, a module each, add 2. That the dispatch chain rather than one stage is what fills it is read from that
+its family's dispatch (`_host_unit`, `x_prep/units.mojo` `run_unit` and the statistics' twin of it) twice, all in one module.
+The peak followed the count: 25.6 GiB at about 397 stages (round r3), 56.1 at 1,212; the GPU columns are 58.0, so the device kernels, a module each, add 2. That the dispatch chain rather than one stage is what fills it is read from that
 proportion, not from a profile. A stage is now a C entry reached by its address: a program looks its table up once and a stage is
 one read and one call, where it was nine compares and a call (`capi/split/front/x_prep/host/seam_stages.mojo`). The single
 library keeps the compares. A native check that imports the runner itself is compiled from the single form and still takes
@@ -631,21 +630,53 @@ THE STAGE KERNELS (lane w956, 2026-12-27; written, not yet measured). On a GPU c
 of the generic launch (`x_prep/device.mojo`): 9.5 GiB against the host's 1.0, and on the 16 GiB laptop that builds the Apple
 library more than 16 once a continuous law was six kernels (654 of that kind), before one kernel was linked. A kernel is a
 module of its own with a copy of everything it reaches, so the memory follows the kernels' count times what each reaches. They
-are cut out by range of op words (`core/device_launch_ranges.mojo`) into the nine units `launchbase`, `launchrows`,
-`launchrowsmore`, `launchlaws`, `launchlawsmore`, `launchlawslast`, `launchfits`, `launchsums` and `launchcensored`
-(`x_prep/launch.mojo`), predicted at 2 to 5 GiB each on Metal and `prep` near 1.5; a stage's generic launch is one read of a
-kept address and two calls (one out of line, one by the address) where it was nine compares and a call
-(`capi/split/front/x_prep/seam_launch.mojo`). On a CPU column the nine hold nothing. The prediction and what refutes it:
+are cut out by range of op words (`core/device_launch_ranges.mojo`) into the ten units `launchbase`, `launchrows`,
+`launchrowsmore`, `launchlaws`, `launchlawsmore`, `launchlawslast`, `launchfunctions`, `launchfits`, `launchsums` and
+`launchcensored` (`x_prep/launch.mojo`), predicted at 2 to 5 GiB each on Metal and `prep` near 1.5; a stage's generic
+launch is one read of a kept address and two calls (one out of line, one by the address) where it was nine compares and a call
+(`capi/split/front/x_prep/seam_launch.mojo`). On a CPU column the ten hold nothing. The prediction and what refutes it:
 `~/mojolearn-evidence/w956/MODEL.txt`.
 
-WHAT AN EDIT REBUILDS (audit w956a; read from the imports, `tools/tests/test_capi_split.py` holds it). The kernels stand in four
-files and a unit imports one: `x_prep/launch_base.mojo` (`launchbase`), `launch_fits.mojo` (`launchfits`), `launch_sums.mojo`
-(`launchsums`) and `launch_laws.mojo` (the other six). `core/contin_laws.mojo`, `core/special_tails_eval.mojo` or
-`x_prep/stats_ktests.mojo`: the six, whose rows take a law by its code from one table; `core/contin_d64.mojo` or
-`core/discrete_d64.mojo`: `launchfits` and `launchsums` too, which call them; `core/tails_d64.mojo`: all nine. A statistic's own
-file: the unit of its group, and `launchsums` where that calls it. The seven `stage*` units, which compile every family's host
-stages from one file, are rebuilt by each of these. `prep` itself imports no family's units since this audit
-(`x_prep/host/program.mojo` did, through its assertions); of the laws it holds `core/contin_laws_integral.mojo`,
-`core/contin_d64.mojo` and `core/tails_d64.mojo`, whose tails its scorecard calls.
+WHAT AN EDIT REBUILDS (audit w956a, lane w962; read from the imports, `tools/tests/test_capi_split.py` holds it). A unit's key is
+its files' import closure, so what a unit imports decides, not its range. The kernels stand in one file a group of families and a
+unit imports its own: `x_prep/launch_base.mojo` (`launchbase`), `launch_laws.mojo` (the five units of the laws' rows),
+`launch_functions.mojo`, `launch_fits.mojo`, `launch_sums.mojo` and `launch_censored.mojo`. The host's stages stand the same way
+since lane w962: `x_prep/host/stages_base.mojo` (`stagebase`, `stagemap`), `stages_prep.mojo` (`stagemap`), `stages_cells.mojo` and
+`stages_tests.mojo` (`stagecells`), `stages_rows.mojo` (`stagetests`), `stages_functions.mojo` (`stagefunctions`),
+`stages_fits.mojo` (`stagefits`), `stages_sums.mojo` (`stagesums`) and `stages_censored.mojo` (`stagelast`). Before, the seven
+`stage*` units compiled one file and every edit below rebuilt all seven.
 
-ROOM. 71 units of the 128 `SPLIT_UNIT_SLOTS` allows (64 until lane w956).
+| edited file | host stage units (eight) | stage kernels' units (ten) |
+|---|---|---|
+| `core/contin_laws.mojo`, `core/special_tails_eval.mojo` | `stagetests`, `stagefunctions`, `stagelast` | the five rows', `launchfunctions`, `launchcensored` |
+| `core/contin_d64.mojo`, `core/discrete_d64.mojo` | those, `stagefits` and `stagesums` | all but `launchbase` |
+| `core/tails_d64.mojo` | all | all |
+| `core/special_elem_eval.mojo` | `stagefunctions` | `launchfunctions` |
+| `x_prep/stats_ktests.mojo` | `stagetests` | the five rows' |
+| `x_prep/stats_censored.mojo` | `stagelast` | `launchcensored` |
+| another statistic's file | the unit of its group, and `stagesums` where that calls it | the same |
+
+A law's row takes the law by its code from one table over every law's file, so a law's edit rebuilds every unit of rows: only a
+table a group of laws would change that. `prep` itself imports no family's units (audit w956a); of the laws it holds
+`core/tails_d64.mojo` alone, whose incomplete gamma and F tail its scorecard and selectors call. The one law its scorecard ran, the
+exact Kolmogorov-Smirnov law behind `ks_2samp`'s asymptotic p-value, is a stage of its own (`x_prep/ks_tail.mojo`), compiled in
+`stagetests` and `launchlawslast` beside the rows of that law.
+
+ROOM. 73 units of the 128 `SPLIT_UNIT_SLOTS` allows (64 until lane w956).
+
+## 15. The core's hubs: what a routine edit rebuilds (2026-12-27)
+
+A library compiles every file its imports reach, so a hub imported for one name puts the whole hub behind every edit. Import
+the module that holds the name:
+
+| wanted | import | never, for that name alone |
+|---|---|---|
+| a state made by name, adopted, its record | `core/member_host_make.mojo` | `core/member_host_door.mojo` (the fit and the calls) |
+| a state output minted, a state freed | `core/member_state_mint.mojo` | `core/member_state_ops.mojo` (the renderer, the model file) |
+| a float's or a text's repr | `core/float_text.mojo`, `core/py_str_repr.mojo` | `core/member_schema_text.mojo` (the schema's types) |
+| a function entry's arrays and fields | `core/fn_entry_kit.mojo` | the schema's types |
+
+A new constant of the member ABI or of the schema is its own leaf module, imported by its producer and its reader: a line added
+to `core/member_abi.mojo` rebuilds every library, one added to `core/member_schema_types.mojo` every library that reads a schema.
+A split form that asks the family map for a fixed set of families has a row in `SPLIT_FAMILY_LEAVES` (`tools/ops/capi_split.py`).
+`tools/tests/test_untangle_demo.py` holds these import lines; `docs/plans/OPEN_WORK_0.9.2.md` F2 has the counts.

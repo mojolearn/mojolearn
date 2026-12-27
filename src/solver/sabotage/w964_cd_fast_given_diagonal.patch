@@ -1,0 +1,12 @@
+diff --git a/solver/impl/cd_fast.mojo b/solver/impl/cd_fast.mojo
+--- a/solver/impl/cd_fast.mojo
++++ b/solver/impl/cd_fast.mojo
+@@ -574,7 +574,7 @@
+         ref words = given_gram.value()
+         var diagonal = List[Float32](capacity=p)
+         for j in range(p):  # small-loop(the columns: one word each of the caller's matrix)
+-            diagonal.append(words[j * p + j] + l2_alpha)
++            diagonal.append(words[j * p] + l2_alpha)  # SABOTAGE w964-cd-fast-given-diagonal: the matrix's first column in place of its diagonal
+         ctx.enqueue_copy(dst_buf=gram, src_ptr=words.unsafe_ptr())
+         ctx.enqueue_copy(dst_buf=squared, src_ptr=diagonal.unsafe_ptr())
+         ctx.synchronize()

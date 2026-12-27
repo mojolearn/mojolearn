@@ -11,7 +11,8 @@ from core.msel_split_words import MselSplitSpec  # lane untangle-front (rule d: 
 from core.msel_split_words import StBootstrap, StResample  # lane seams: the resampling words' types (a core word module)
 from core.member_families import MEMBER_FAMILY_SPLIT
 from core.split_unit import split_unit_seam
-from core.split_unit_map_families import split_unit_of_family
+# (the map of the one family this form asks, not the whole map: tools/ops/capi_split.py SPLIT_FAMILY_LEAVES)
+from core.split_unit_map_families_split import split_unit_of_family
 from core.seam_ids_b import SEAM_SPLIT_SPEC
 from core.seam_ids_w3 import SEAM_SPLIT_BOOTSTRAP, SEAM_SPLIT_RESAMPLE
 

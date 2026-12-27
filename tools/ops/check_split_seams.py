@@ -499,7 +499,7 @@ def check(root=REPO):
         if u.get("hook_modules"):
             by = answered_by(u["unit"], SCHEMA_HOOK)
             cells.append({"seam": SCHEMA_HOOK, "id": ids.get(SCHEMA_HOOK, -1), "unit": u["unit"],
-                          "via": "hook_modules", "where": "core/split_unit.mojo split_unit_hook (generated dispatch)",
+                          "via": "hook_modules", "where": "core/split_unit_hook.mojo split_unit_hook (generated dispatch)",
                           "answered_by": by, "families": [], "module": None})
             if not by:
                 problems.append("EMPTY CELL: %s asked of unit %s (its hook_modules): the unit's root answers no such seam"

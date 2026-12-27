@@ -153,7 +153,7 @@ _BARE_ARG = re.compile(r"(?:[(,]|[^=!<>]=)\s*([A-Za-z_]\w*)\s*(?=[,)])")
 _NOT_OWNER = {"Int", "UInt", "Int64", "UInt64", "Int32", "UInt32", "PyObjectPtr", "DeviceContext"}
 _ADDR_DEF = re.compile(r"^\s*def\s+(\w+_addr(?:ess)?)\s*(?:\[[^\]\n]*\])?\(\s*(?:(?:mut|read|var|ref|owned)\s+)?\w+"
                        r"\s*:\s*([\w.]+)", re.M)
-_READ = re.compile(r"\.(?:unsafe_ptr|unsafe_origin_cast\[[^\]]*\]|bitcast\[[^\]]*\])\(\)\s*(?:\[|\.(?:unsafe_load|load|unsafe_get)\b)")
+_READ = re.compile(r"\.(?:unsafe_ptr|unsafe_origin_cast\[[^\]]*\]|(?:unsafe_)?bitcast\[[^\]]*\])\(\)\s*(?:\[|\.(?:unsafe_load|load|unsafe_get)\b)")
 _KEEP = re.compile(r"^\s*_\s*=\s*\w+\^?\s*$")
 _LOOP = re.compile(r"^\s*(?:for|while)\b")
 _PIN = re.compile(r"(?<![\w.])var\s+(\w+)\s*(?::[^=]*)?=\s*[\w.\[\]]*enqueue_create_host_buffer")

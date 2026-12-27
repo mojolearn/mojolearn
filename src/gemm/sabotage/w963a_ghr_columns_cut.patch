@@ -1,0 +1,10 @@
+diff --git a/gemm/host/gemm_host_rows.mojo b/gemm/host/gemm_host_rows.mojo
+--- a/gemm/host/gemm_host_rows.mojo
++++ b/gemm/host/gemm_host_rows.mojo
+@@ -523,5 +523,5 @@
+         def _cols(t: Int) {imm a, imm b, imm c, imm op, imm m, imm n, imm k, imm bchunk, imm real_k}:
+-            ghr_small_m(a, b, c, op, m, n, k, min(t * bchunk * GHR_FW, n), min((t + 1) * bchunk * GHR_FW, n), real_k)
++            ghr_small_m(a, b, c, op, m, n, k, min(t * bchunk * GHR_FW + (1 if t > 0 else 0), n), min((t + 1) * bchunk * GHR_FW, n), real_k)  # SABOTAGE w963a-ghr-columns-cut (lane w963): every task but the first skips its first column, so the product follows the task count
+
+         host_parallelize(_cols, stasks)
+         return

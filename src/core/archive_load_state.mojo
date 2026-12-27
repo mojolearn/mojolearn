@@ -24,7 +24,7 @@ from core.archive_member_common import (
 from core.member_abi import (
     MemberCall, MemberMatrix, member_call, MEMBER_OP_IMPORT, MEMBER_OP_FREE, MEMBER_IMPORT_DONE,
 )
-from core.member_host_door import (
+from core.member_host_make import (
     MemberNamed, member_host_new_named, member_host_labels_restore, member_host_labels_table,
     member_host_nested,
 )

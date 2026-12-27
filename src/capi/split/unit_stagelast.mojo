@@ -1,23 +1,22 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' HOST STAGES, LAST RANGE, a STACK UNIT of the split C library (lane w860, 2026-12-25;
-capi/split/unit_stagebase.mojo THE SEVEN UNITS): the op words from HOST_STAGE_CUT_LAST to the table's end, the last of the
-summary statistics' rows and the censored fits'. It serves no member family and no function table. Exports
+capi/split/unit_stagebase.mojo THE EIGHT UNITS): the op words from HOST_STAGE_CUT_LAST (core/host_stage_ranges.mojo) to the
+table's end, the censored fits' (x_prep/host/stages_censored.mojo). It serves no member family and no function table. Exports
 `mjunit_stagelast_v1` only."""
-from core.host_stage_ranges import HOST_STAGE_CUT_LAST, HOST_STAGE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_series import SEAM_HOST_STAGES
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_not_here, split_unit_fail, split_unit_hello,
 )
 from core.split_unit_names import SPLIT_UNIT_STAGELAST
-from x_prep.host.stages import host_stages_put
+from x_prep.host.stages_censored import censored_stages_put
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
     if seam == SEAM_HOST_STAGES:
-        host_stages_put[HOST_STAGE_CUT_LAST, HOST_STAGE_WORDS](split_int(aa, na, 0), split_int(pp, np, 1))
+        censored_stages_put(split_int(aa, na, 0), split_int(pp, np, 1))
     else:
         raise split_not_here("stagelast", "seam " + String(seam))
 

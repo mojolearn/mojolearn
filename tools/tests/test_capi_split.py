@@ -2,6 +2,7 @@
 """tools/ops/capi_split.py: the memory admission re-read at every decision, a build of chosen units beside an existing
 build (its peaks and manifest rows kept), and THE SEAMS (a stale unit beside a front is refused). Lane fix-round2b and
 its audit (2026-12-10). Pure functions only: nothing is staged or compiled."""
+import re
 import sys
 from pathlib import Path
 
@@ -226,6 +227,58 @@ def test_the_family_routing_and_the_table_routing_are_two_modules(monkeypatch):
                                                   for g in cs.STAGE_GENERATED)
 
 
+def test_a_caller_that_asks_a_fixed_set_of_families_has_its_own_map(tmp_path, monkeypatch):
+    # 2026-12-27: the admission's and the splitters' split forms held the whole family map in twelve libraries that route
+    # no state; each has a module over the families it asks, and a family it never asks moves none of its bytes
+    import pytest
+    for rel, text in {
+            "core/member_families.mojo": "".join("comptime MEMBER_FAMILY_%s = %d\n" % (n, i)
+                                                 for i, n in enumerate(("A", "B", "C", "D"))),
+            "core/seam_family_map.mojo": "from x import MEMBER_FAMILY_D\n\n\n@always_inline\n"
+                "def gate(family: Int) -> Int:\n    \"\"\"The map.\"\"\"\n    if family == MEMBER_FAMILY_A:  # not MEMBER_FAMILY_C\n"
+                "        return 1\n\n    return 0\n\n\ndef other(family: Int) -> Bool:\n    return family == MEMBER_FAMILY_D\n",
+            "f/by_gate.mojo": "def g(family: Int):\n    var unit = split_unit_of_family(family)\n"
+                "    var fixed = split_unit_of_family(MEMBER_FAMILY_B)\n",
+            "f/by_name.mojo": "def g():\n    var unit = split_unit_of_family(MEMBER_FAMILY_C)\n"}.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    monkeypatch.setattr(cs, "SRC", tmp_path)
+    monkeypatch.setattr(cs, "SPLIT_FAMILY_LEAVES", {"gate": ("f/by_gate.mojo", "gate"), "name": ("f/by_name.mojo", None),
+                                                    "blind": ("f/by_gate.mojo", None)})
+    assert cs.leaf_families("gate") == [0, 1] and cs.leaf_families("name") == [2]
+    with pytest.raises(SystemExit):
+        cs.leaf_families("blind")  # it asks by a variable and names no gate
+    m = {"units": [{"unit": "alpha", "families": [0, 3]}, {"unit": "beta", "families": [1, 2]}]}
+    text = cs.gen_family_leaf(m, "gate")
+    assert "    if family == 0:\n        return 0\n    if family == 1:\n        return 1\n    return -1" in text
+    assert "    if family == 2:\n        return 1\n    return -1" in cs.gen_family_leaf(m, "name")
+    # a family the caller never asks, given to a unit or moved, leaves its module byte for byte
+    assert cs.gen_family_leaf({"units": [{"unit": "alpha", "families": [0]}, {"unit": "beta", "families": [1, 2, 3, 9]}]},
+                              "gate") == text
+    assert cs.family_leaf_file("gate") == "core/split_unit_map_families_gate.mojo"
+
+
+def test_the_repositorys_own_family_leaves_answer_as_the_whole_map():
+    # over the real unit map: each caller's module names each family it can ask with the unit the whole map gives it
+    m = cs.load_map()
+    owner = {}
+    for i, u in enumerate(m["units"]):
+        for f in u["families"]:
+            owner.setdefault(f, i)
+    for name in cs.SPLIT_FAMILY_LEAVES:
+        said = {}
+        for line, unit in re.findall(r"    if (family == .*):\n        return (\d+)\n", cs.gen_family_leaf(m, name)):
+            for f in re.findall(r"family == (\d+)", line):
+                said.setdefault(int(f), int(unit))
+        assert said == {f: owner[f] for f in cs.leaf_families(name)}, name
+        # the module is one the staging walk takes as build-written, and the form imports it and not the whole map
+        module = cs.family_leaf_file(name)[:-5].replace("/", ".")
+        assert module.startswith(cs.STAGE_GENERATED)
+        text = (cs.SRC / cs.SPLIT_FAMILY_LEAVES[name][0]).read_text()
+        assert "from %s import split_unit_of_family\n" % module in text
+    assert set(cs.leaf_families("split")) == {cs.member_leaves.family_numbers(cs.SRC / cs.FAMILIES)["SPLIT"]}
+
+
 def test_a_split_form_on_disk_without_an_overlay_row_is_a_problem(tmp_path):
     # lane w55-layers: a form nobody listed is never staged, and the split build compiles the single form silently
     for rel in ("capi/split/front/core/seam_a.mojo", "capi/split/front/fam/seam_b.mojo", "core/seam_a.mojo"):
@@ -400,30 +453,70 @@ def test_the_real_build_steps_are_read_without_their_comments():
 
 
 def test_an_edit_of_a_law_reaches_the_launch_files_that_read_one_and_neither_runner():
-    """Audit w956a (2026-12-27): the stage kernels stand in four files, and a launch unit's closure is its own file's. The files
-    that launch no law, and the two runners of unit prep (their dispatch is a split form there: the single forms are not
-    followed), reach neither the laws' table, nor the maps, nor a law's rows."""
+    """Audit w956a and lane w962 (2026-12-27): the stage kernels stand in seven files and the host's stages in ten, and a
+    unit's closure is its own files'. The files that launch or run no law, and the runners of unit prep (their dispatches are
+    split forms there: the single forms are not followed), reach neither the laws' table, nor the maps, nor a law's rows; nor
+    does unit prep hold the integral laws or the further continuous ones since the KS tests' tail is a stage."""
     from pathlib import Path
     src = Path(cs.SRC)
 
     def reach(rel, skip=()):
         return {p.relative_to(src).as_posix() for p in cs.closure(src, rel, skip=skip)[0]}
-    laws = {"core/contin_laws.mojo", "core/special_tails_eval.mojo", "x_prep/stats_ktests.mojo", "x_prep/stats_censored.mojo"}
-    base, rows, fits, sums = (reach("x_prep/launch_%s.mojo" % name) for name in ("base", "laws", "fits", "sums"))
-    assert laws <= rows
-    assert not laws & base and not laws & fits and not laws & sums
-    # each group holds its own dispatch file and no other group's
-    own = {"x_prep/stats_tests.mojo": base, "x_prep/stats_units_laws.mojo": rows, "x_prep/stats_units_fits.mojo": fits,
-           "x_prep/stats_units_sums.mojo": sums}
-    for rel, group in own.items():
-        assert [r for r, g in own.items() if rel in g] == [rel], rel
-    single = ("x_prep/seam_launch.mojo", "x_prep/host/seam_stages.mojo")
-    families = laws | set(own) | {"x_prep/units.mojo", "x_prep/sc_prep.mojo", "x_prep/markers.mojo", "x_prep/stage_split.mojo"}
-    for runner in ("x_prep/device.mojo", "x_prep/host/program.mojo", "x_prep/scorecard_device.mojo"):
+    table = {"core/contin_laws.mojo", "core/special_tails_eval.mojo"}
+    laws = table | {"x_prep/stats_ktests.mojo", "x_prep/stats_censored.mojo", "x_prep/func_special.mojo"}
+    # the family files of each group of op words -> the launch file and the host stage file that alone hold them
+    groups = {"x_prep/stats_tests.mojo": ("base", "tests"), "x_prep/units_rows.mojo": ("laws", "rows"),
+              "x_prep/units_functions.mojo": ("functions", "functions"), "x_prep/units_censored.mojo": ("censored", "censored"),
+              "x_prep/stats_units_fits.mojo": ("fits", "fits"), "x_prep/stats_units_sums.mojo": ("sums", "sums")}
+    for side, path in enumerate(("x_prep/launch_%s.mojo", "x_prep/host/stages_%s.mojo")):
+        files = {names[side]: reach(path % names[side]) for names in groups.values()}
+        # each group holds its own dispatch file and no other group's
+        for rel, names in groups.items():
+            assert [n for n, held in files.items() if rel in held] == [names[side]], (path, rel)
+        # the laws' table: the rows', the censored fits' and (through core/special_elem_eval.mojo) the special functions' files
+        assert table <= files["laws" if side == 0 else "rows"] and table <= files["censored"]
+        for name in ("base" if side == 0 else "tests", "fits", "sums"):
+            assert not laws & files[name], (path, name)
+        # a statistic's file reaches its own group's units
+        assert "x_prep/stats_censored.mojo" not in files["laws" if side == 0 else "rows"] | files["functions"], path
+        assert "x_prep/stats_ktests.mojo" not in files["censored"] | files["functions"], path
+    for name in ("base", "prep", "cells"):
+        assert not laws & reach("x_prep/host/stages_%s.mojo" % name), name
+    # the KS tests' tail: the one integral law it reads, not the laws' table
+    for tail in ("x_prep/launch_ks_tail.mojo", "x_prep/host/stage_ks_tail.mojo"):
+        held = reach(tail)
+        assert "core/contin_laws_integral.mojo" in held and not table & held, tail
+    seams = ("x_prep/seam_launch.mojo", "x_prep/host/seam_stages.mojo")
+    single = seams + ("x_prep/seam_ks_tail.mojo", "x_prep/host/seam_ks_tail.mojo")
+    families = laws | set(groups) | {"x_prep/units.mojo", "x_prep/sc_prep.mojo", "x_prep/markers.mojo",
+                                     "x_prep/stage_split.mojo", "x_prep/ks_tail.mojo", "core/contin_laws_integral.mojo",
+                                     "core/contin_d64.mojo", "core/discrete_d64.mojo"}
+    for runner in ("x_prep/device.mojo", "x_prep/host/program.mojo", "x_prep/scorecard_device.mojo",
+                   "x_prep/host/scorecard_host.mojo"):
         assert not families & reach(runner, single), runner
-    # the split forms name no family either
+    # the split forms name no family either (the KS tail's two ask through the two dispatches)
     for form in single:
-        assert not [r for r in reach("capi/split/front/" + form) if r.startswith("x_prep/")], form
+        assert not [r for r in reach("capi/split/front/" + form, seams) if r.startswith("x_prep/") and r not in seams], form
+
+
+def test_every_op_word_of_a_prep_program_has_one_unit_on_each_side():
+    """Lane w962: the units' roots store, for each range of core/host_stage_ranges.mojo and core/device_launch_ranges.mojo, what
+    the split forms ask them for: every unit the two forms name has a root that calls a `*_stages_put` / `*_launches_put` of a
+    file of its own families, and the KS tests' tail is asked of the unit whose root stores it."""
+    from pathlib import Path
+    src = Path(cs.SRC)
+    for form, prefix, tail, put in (("x_prep/host/seam_stages.mojo", "STAGE", "HOST_STAGE_KS_TAIL", "ks_tail_stage_put("),
+                                    ("x_prep/seam_launch.mojo", "LAUNCH", "DEVICE_LAUNCH_KS_TAIL", "ks_tail_launch_put(")):
+        text = (src / "capi/split/front" / form).read_text()
+        asked = re.findall(r"split_unit_seam\(SPLIT_UNIT_(%s\w+)," % prefix, text)
+        roots = {p.stem[len("unit_"):] for p in (src / "capi/split").glob("unit_%s*.mojo" % prefix.lower())}
+        assert len(asked) == len(set(asked)) and {name.lower() for name in asked} == roots, form
+        for name in asked:
+            root = (src / "capi/split" / ("unit_%s.mojo" % name.lower())).read_text()
+            assert re.search(r"_(?:stages|launches)_put[\[(]", root), name
+        holder = re.search(r"%s:\s+_ = split_unit_seam\(SPLIT_UNIT_(\w+)," % tail, text).group(1).lower()
+        holders = [r for r in roots if put in (src / "capi/split" / ("unit_%s.mojo" % r)).read_text()]
+        assert holders == [holder], form
 
 
 def test_the_library_build_key_moves_with_a_code_edit_of_a_build_step_and_not_with_a_comment(tmp_path, monkeypatch):

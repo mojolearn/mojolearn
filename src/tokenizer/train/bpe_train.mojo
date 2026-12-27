@@ -762,7 +762,7 @@ struct Corpus(Movable):
                 at += n
                 g += 1
 
-        host_parallelize(_fill, n_parts)
+        host_parallelize(_fill, n_parts, 2 * symbols + 8 * groups)  # a symbol copied; a word's three numbers
         var long_rows = len(part_from)
         if long_rows > 0:
             var units = host_predict_task_count_work(long_rows, long_rows * WORD_PART)

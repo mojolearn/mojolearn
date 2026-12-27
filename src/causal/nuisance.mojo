@@ -32,6 +32,7 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64,
 )
+from core.member_fit_work import member_fit_work
 from causal.common import F32P, F64P, CAUSAL_CHUNK, chunks_of, tasks_for, ptr32, ptr64, mul
 from causal.bodies import w64, proba_word
 # the nuisance models' fit arguments (LogitSpec, LinearSpec, REG_OLS / REG_RIDGE) moved unchanged to
@@ -67,6 +68,12 @@ def _exported_scalar(plan: MemberPlan, mut call: MemberCall, absent: Float64) ra
     if call.dst.given() and call.dst.dtype == MEMBER_F64:
         return F64P(unsafe_from_address=call.dst.data)[0]
     return absent
+
+
+def nuisance_fit_work(plan: MemberPlan, n: Int, d: Int) -> Int:
+    """One `logit_fit` or `linear_fit` of the member `plan` on n x d rows, in scalar operations, with its own settings
+    (core/member_fit_work.mojo, the one count)."""
+    return member_fit_work(plan.family, plan.params, n, d)
 
 
 def logit_fit(x: F32P, t: F32P, n: Int, d: Int, spec: LogitSpec, coef: F32P) raises -> Int:

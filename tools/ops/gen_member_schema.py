@@ -4914,29 +4914,36 @@ def read_table_order(path=None):
     return base, names
 
 
-def table_order(estimators, path=None):
+def table_order(estimators, path=None, generated=()):
     """The estimators in table order (the note above): the ones table_order.txt does not name, in file order (their
     count must be its base), then the ones it names, in its order. A name it lists twice or that no schema has, a base
     that is not the count, are rule-zero problems (the list unchanged then). A schema directory with no such file (a
-    test's) keeps file order."""
+    test's) keeps file order.
+    GENERATED (lane w968, 2026-12-27): the classes made from the Sequential rows (`declaration_estimators`, then
+    `loss_estimators`), which no schema file lists. They stood after every estimator, so each estimator appended moved
+    all their indexes and rebuilt the layer unit. They are named in the order file like any estimator added (their
+    indexes then never move); the ones it does not name come last, in their order, and once it names one it names
+    every one (a class left out would be moved by the next estimator appended: a rule-zero problem)."""
+    generated = list(generated)
     base, appended = read_table_order(path)
     if appended is None:
-        return estimators
+        return estimators + generated
     if base is None:
         problem("core/schema/table_order.txt", "no `base <n>` line (the count of the estimators kept in file order)")
-        return estimators
+        return estimators + generated
     names = [e.get("name") for e in estimators]
-    if len(set(names)) != len(names):
-        return estimators  # (an estimator name twice: refused by `load_all` itself, in its words)
+    made = {e.get("name"): e for e in generated}
+    if len(set(names)) != len(names) or len(made) != len(generated) or set(made) & set(names):
+        return estimators + generated  # (an estimator name twice: refused by `load_all` itself, in its words)
     if len(set(appended)) != len(appended):
         problem("core/schema/table_order.txt", "a name is listed twice: %s"
                 % sorted({n for n in appended if appended.count(n) > 1}))
-        return estimators
-    missing = [n for n in appended if n not in names]
+        return estimators + generated
+    missing = [n for n in appended if n not in names and n not in made]
     if missing:
         problem("core/schema/table_order.txt", "%s: no schema estimator of that name (an estimator listed here that "
                 "is removed or renamed: remove or rename its line; the base does not change)" % ", ".join(missing))
-        return estimators
+        return estimators + generated
     listed = set(appended)
     head = [e for e in estimators if e.get("name") not in listed]
     if len(head) != base:
@@ -4945,9 +4952,17 @@ def table_order(estimators, path=None):
                 "the table index of every estimator after it, and every library unit holding one rebuilds); only when "
                 "an estimator of the base was removed (the indexes after it move, once) is the base set to %d"
                 % (len(head), base, len(head)))
-        return estimators
+        return estimators + generated
+    unnamed = [e for e in generated if e.get("name") not in listed]
+    if unnamed and len(unnamed) != len(generated):
+        problem("core/schema/table_order.txt", "%s: made from a Sequential row (a layer declaration or a loss class) "
+                "and in no line of it, while the other such classes are: append the name to the end of this file (left "
+                "out, the next estimator appended moves its table index and the layer unit rebuilds)"
+                % ", ".join(e.get("name") for e in unnamed))
+        return estimators + generated
     by_name = {e.get("name"): e for e in estimators}
-    return head + [by_name[n] for n in appended]
+    by_name.update(made)
+    return head + [by_name[n] for n in appended] + unnamed
 
 
 def load():
@@ -5051,14 +5066,12 @@ def load_all():
             estimators.append(e)
     estimators = resolve_aliases(estimators)
     # audit w622a: the table order is append-only (TABLE_ORDER_NAME's note), before any reader takes an index
-    estimators = table_order(estimators)
-    # lane w640 (S4): the layer declaration classes made from the Sequential method rows (`declaration_estimators`),
-    # after the schema estimators in table order (merge w640b: they are generated, so table_order.txt does not list
-    # them; an estimator appended there moves only their indexes, which rebuilds the NN_LAYER unit alone)
-    estimators += declaration_estimators(families)
+    # lane w640 (S4): the layer declaration classes made from the Sequential method rows (`declaration_estimators`);
     # lane w650 (S6): the loss classes made from the configure row's "losses" (`loss_estimators`), after the
-    # declarations (generated too: table_order.txt does not list them)
-    estimators += loss_estimators(families)
+    # declarations. Lane w968: table_order.txt names them like any estimator added (`table_order` GENERATED), so an
+    # estimator appended no longer moves their indexes (it rebuilt the NN_LAYER unit every time); the ones it does
+    # not name come after every estimator, declarations first, as before
+    estimators = table_order(estimators, generated=declaration_estimators(families) + loss_estimators(families))
     for e in estimators:
         check_estimator(e, e.pop("_file_doc", {"devices": e.get("_devices", [])}))
         e["_routed"] = e.get("_family") in routed
@@ -7655,7 +7668,7 @@ def rows_index_text(owners, count):
             "", "",
             "def _owner_at(owners: StaticString, index: Int) -> Int:",
             "    var p = owners.unsafe_ptr()",
-            "    return Int(p[index]) - 48",
+            "    return Int(p[unsafe_offset=index]) - 48",
             "", "",
             "def schema_packed_row(index: Int, family: Int) raises -> PackedText:",
             '    """Estimator `index`\'s packed row and its pool. `family` (its member family) is the split form\'s',
@@ -7916,7 +7929,7 @@ def mojo_text(estimators, digest):
             "    var p = _PUBLIC_INDEX.unsafe_ptr()",
             "    var value = 0",
             "    for j in range(4):  # small-loop(four digits)",
-            "        value = value * 10 + (Int(p[k * 4 + j]) - 48)",
+            "        value = value * 10 + (Int(p[unsafe_offset=k * 4 + j]) - 48)",
             "    return value",
             "", "",
             "@always_inline",

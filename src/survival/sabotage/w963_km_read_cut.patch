@@ -1,0 +1,10 @@
+diff --git a/survival/km.mojo b/survival/km.mojo
+--- a/survival/km.mojo
++++ b/survival/km.mojo
+@@ -291,5 +291,5 @@
+     def read(unit: Int) {imm chunk, imm m, imm given, imm tlw, imm ttp, imm rsp, imm rvp, imm s_count, imm z, imm ci,
+                          imm otp, imm oss, imm ovp, imm obd, imm ocd, imm ocb}:
+-        for j in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's output times
++        for j in range(unit * chunk + (1 if unit > 0 else 0), min((unit + 1) * chunk, m)):  # SABOTAGE w963-km-read-cut (lane w963): every task but the first skips its first time, so the curve follows the task count
+             km_read_unit(j, given, tlw, ttp, rsp, rvp, s_count, z, ci, otp, oss, ovp, obd, ocd, ocb)
+

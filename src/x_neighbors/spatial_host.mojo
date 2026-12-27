@@ -2,14 +2,17 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The host column of x_neighbors/spatial_par.mojo (lane spatial-1, 2026-11-29): every stage's items across the
-host's cores in GP_HOST_GRAIN chunks (x_neighbors/graph_host.mojo's rule: spatial_par's no-cross-read contract
+host's cores in chunks of a fixed work (x_neighbors/graph_host.mojo's rule: spatial_par's no-cross-read contract
 makes the bits the ascending loop's), the same driver, so its bits are the device's by construction. The arena
 plumbing is graph_host.mojo's `GraphCpu` (the same lists and copies); its stage chain is this module's."""
 from std.memory import unsafe_memcpy
 from x_neighbors.items import FP, IP
 from x_neighbors.graph_par import GA, GExec, Lay, LP, FPU, IPU, LPU
-from x_neighbors.graph_host import GP_HOST_GRAIN
-from x_neighbors.spatial_par import SP_NST, SpatialRequest, sp_item, sp_drive
+from x_neighbors.graph_host import GP_ITEM_WORK, gp_host_grain, gp_item_work
+from x_neighbors.spatial_par import (
+    SP_NST, SpatialRequest, sp_item, sp_drive, SP_ZERO_I, SP_BOX_PART, SP_BOX_BLOCK, SP_KNN_KEYS, SP_RADIUS, SG_BOX3_PART,
+    SG_KNN3, SG_RADIUS3, SD_BOX3_PART,
+)
 from x_neighbors.spatial_stats import SS_FIRST, SS_END, ss_item
 from x_neighbors.spatial_par import SG_BASE, SG_END, SP_TRANSFORM_COSINE, sp_cosine
 from x_neighbors.spatial_stats import SS_GRID_FIRST, SS_GRID_END
@@ -17,80 +20,93 @@ from x_neighbors.spatial_par import SD_BASE, SD_END, SD_STAR
 from x_neighbors.spatial_stats import SS_LATE_FIRST, SS_LATE_END
 from x_neighbors.spatial_stats import SS_PSORT_FIRST, SS_PSORT_END
 from x_neighbors.graph_host import GraphCpu
-from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive, SA_PSORT
+from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive, SA_PSORT, W_N as SA_N, _w as sa_word
 from x_neighbors.spatial_ripley import (
     RipleyRequest, rp_drive, RP_FG, RP_FG_SIM, RP_LPAIR, RP_LPAIR_SIM, RP_KROW, RP_KROW_SIM,
+    W_N as RP_N, W_K as RP_K, W_NOBS as RP_NOBS, _w as rp_word,
 )
-from x_neighbors.spatial_nhood import NhoodRequest, nh_drive, CooccurRequest, co_drive, NH_PSORT, CO_ROWS
+from x_neighbors.spatial_nhood import (
+    NhoodRequest, nh_drive, CooccurRequest, co_drive, NH_PSORT, CO_ROWS, W_N as NH_N, _hw as nh_word, _cw as co_word,
+)
 from core.host_parallel import host_parallelize
+
+
+comptime SD_STAR_WORK = 1 << 17
+"""One 3-D Delaunay star (lane spatial-4): thousands of exact 512-bit predicates."""
+
+
+@always_inline
+def sp_item_work[S: Int](g: GA) -> Int:
+    """The scalar operations of one item of spatial_par's stage S (read once a launch): graph_par's own stages as
+    graph_host.mojo counts them, a block of the extent, a 3-D star, a point's look over its cells' neighbours."""
+    comptime if S < SP_ZERO_I:
+        return gp_item_work[S](g)
+    elif S == SP_BOX_PART or S == SG_BOX3_PART or S == SD_BOX3_PART:
+        return 4 * SP_BOX_BLOCK
+    elif S == SD_STAR:
+        return SD_STAR_WORK
+    elif S == SP_KNN_KEYS or S == SP_RADIUS or S == SG_KNN3 or S == SG_RADIUS3:
+        return 16 * GP_ITEM_WORK
+    else:
+        return GP_ITEM_WORK
+
+
+@always_inline
+def ss_item_work[S: Int](g: GA) -> Int:
+    """The scalar operations of one item of the spatial statistics' stage S (read once a launch). Two stages sort a
+    whole replicate of the n cells; seven hold a row against every cell or every point of its set (the sets' mean
+    size); the others' items are a cell or an entry. The sizes are words of the stage's own parameters."""
+    comptime if S == SA_PSORT:
+        return 64 * max(sa_word(g, SA_N), 1)
+    elif S == NH_PSORT:
+        return 64 * max(nh_word(g, NH_N), 1)
+    elif S == CO_ROWS:
+        return 16 * max(co_word(g, NH_N), 4)
+    elif S == RP_FG or S == RP_LPAIR or S == RP_KROW:
+        return 24 * max(rp_word(g, RP_N) // max(rp_word(g, RP_K), 1), 4)
+    elif S == RP_FG_SIM or S == RP_LPAIR_SIM or S == RP_KROW_SIM:
+        return 24 * max(rp_word(g, RP_NOBS), 4)
+    else:
+        return GP_ITEM_WORK
 
 
 def sp_host_run[S: Int](count: Int, g: GA):
     """Stage S's items 0 .. count - 1 on the host, across the cores (graph_host.gp_host_run's form)."""
-    var tasks = (count + GP_HOST_GRAIN - 1) // GP_HOST_GRAIN
-    if tasks <= 1:
-        for t in range(count):  # one chunk: the items in ascending order on this thread
-            sp_item[S](t, g)
-        return
-
-    def chunk(k: Int) {imm g, imm count}:
-        var lo = k * GP_HOST_GRAIN
-        var hi = min(lo + GP_HOST_GRAIN, count)
-        for t in range(lo, hi):  # the chunk's items in ascending order
-            sp_item[S](t, g)
-
-    host_parallelize(chunk, tasks)
-
-
-def ss_host_run[S: Int](count: Int, g: GA):
-    """The spatial statistics' stage S (lane spatial-2; x_neighbors/spatial_stats.mojo `ss_item`) on the host, in
-    sp_host_run's form, with the stage's own grain."""
-    # lane audit-devices (2026-11-29): items per host task by the stage's cost. GP_HOST_GRAIN counts items of a few
-    # to a few hundred loads; these stages' items are a whole replicate's sort (SA_PSORT, NH_PSORT: O(n log n)
-    # each) or a row against every cell (CO_ROWS, RP_FG, RP_LPAIR, RP_KROW and their replicate forms: O(n) each), so
-    # a few hundred of them were one serial task. A schedule knob: items write their own cells, no bit moves.
-    comptime HEAVY_SORT = S == SA_PSORT or S == NH_PSORT
-    comptime HEAVY_ROW = (S == CO_ROWS or S == RP_FG or S == RP_FG_SIM or S == RP_LPAIR or S == RP_LPAIR_SIM
-                          or S == RP_KROW or S == RP_KROW_SIM)
-    comptime GRAIN = 1 if HEAVY_SORT else (16 if HEAVY_ROW else GP_HOST_GRAIN)
-    var tasks = (count + GRAIN - 1) // GRAIN
-    if tasks <= 1:
-        for t in range(count):  # one chunk: the items in ascending order on this thread
-            ss_item[S](t, g)
-        return
-
-    def chunk(k: Int) {imm g, imm count}:
-        var lo = k * GRAIN
-        var hi = min(lo + GRAIN, count)
-        for t in range(lo, hi):  # the chunk's items in ascending order
-            ss_item[S](t, g)
-
-    host_parallelize(chunk, tasks)
-
-
-comptime SD_HOST_GRAIN = 16
-"""3-D Delaunay stars per host task (lane spatial-4): one star is thousands of exact 512-bit predicates, so 16
-of them outweigh a pool hop and a launch of a few hundred points still spreads over every core."""
-
-
-def sd_host_run[S: Int](count: Int, g: GA):
-    """The 3-D Delaunay stage S (lane spatial-4) on the host in sp_host_run's form; the star in chunks of
-    SD_HOST_GRAIN items (the same items in the same ascending order within a chunk: the bits do not depend on
-    the chunk size), the cheap extent and key stages in GP_HOST_GRAIN chunks."""
-    comptime grain = SD_HOST_GRAIN if S == SD_STAR else GP_HOST_GRAIN
+    var work = sp_item_work[S](g)
+    var grain = gp_host_grain(work)
     var tasks = (count + grain - 1) // grain
     if tasks <= 1:
         for t in range(count):  # one chunk: the items in ascending order on this thread
             sp_item[S](t, g)
         return
 
-    def chunk(k: Int) {imm g, imm count}:
+    def chunk(k: Int) {imm g, imm count, imm grain}:
         var lo = k * grain
         var hi = min(lo + grain, count)
         for t in range(lo, hi):  # the chunk's items in ascending order
             sp_item[S](t, g)
 
-    host_parallelize(chunk, tasks)
+    host_parallelize(chunk, tasks, count * work)
+
+
+def ss_host_run[S: Int](count: Int, g: GA):
+    """The spatial statistics' stage S (lane spatial-2; x_neighbors/spatial_stats.mojo `ss_item`) on the host, in
+    sp_host_run's form, its items' work by the stage (`ss_item_work`)."""
+    var work = ss_item_work[S](g)
+    var grain = gp_host_grain(work)
+    var tasks = (count + grain - 1) // grain
+    if tasks <= 1:
+        for t in range(count):  # one chunk: the items in ascending order on this thread
+            ss_item[S](t, g)
+        return
+
+    def chunk(k: Int) {imm g, imm count, imm grain}:
+        var lo = k * grain
+        var hi = min(lo + grain, count)
+        for t in range(lo, hi):  # the chunk's items in ascending order
+            ss_item[S](t, g)
+
+    host_parallelize(chunk, tasks, count * work)
 
 
 struct SpatialCpu(GExec):
@@ -145,7 +161,7 @@ struct SpatialCpu(GExec):
         # older stage (those leave the chains above at their match)
         comptime for s in range(SD_BASE, SD_END):
             if stage == s:
-                sd_host_run[s](count, g)
+                sp_host_run[s](count, g)
                 return
         comptime for s in range(SS_LATE_FIRST, SS_LATE_END):
             if stage == s:

@@ -89,7 +89,8 @@ LinearClassifier's multi_class is not read: post_transform decides (LOGISTIC / S
 
 Cost: once per load (the file parsed once, the model file built once, then the one load); nothing per row or per call.
 """
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import bitcast
+from core.onnx_proto import pb_view
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.onnx_model_proto import (
     RawModel, RawGraph, RawNode, RawAttr, RawTensor, onnx_raw_model, onnx_text, onnx_tensor_reals,
@@ -158,21 +159,11 @@ def onnx_ml_sniff(bytes: Int, length: Int) -> Bool:
             or b == 0x72)
 
 
-def _bytes_of(bytes: Int, length: Int) -> List[UInt8]:
-    """A copy of `bytes[0 .. length)` (the reader parses a List; once per load)."""
-    var buf = List[UInt8](length=length, fill=UInt8(0))
-    if length > 0:
-        unsafe_memcpy(dest=buf.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bytes),
-                      count=length)
-    return buf^
-
-
 def onnx_ml_is_model(bytes: Int, length: Int) -> Bool:
     """The bytes parse as an ONNX ModelProto with a graph (mojolearn_model_format's "onnx"). Once per ask."""
-    var buf = _bytes_of(bytes, length)
     var ok = False
     try:
-        var m = onnx_raw_model(buf)
+        var m = onnx_raw_model(pb_view(bytes, length))
         ok = m.has_graph and len(m.graph) > 0
     except:
         ok = False
@@ -193,7 +184,7 @@ def onnx_ml_translate(bytes: Int, length: Int, expected: String, mut file: List[
     caller reads them as before, with its own refusals). An ONNX model that does not map is refused in words."""
     if not onnx_ml_sniff(bytes, length):
         return ONNX_ML_NOT
-    var buf = _bytes_of(bytes, length)
+    var buf = pb_view(bytes, length)  # the caller's bytes in place (lane w965: was a copy of the whole file)
     var m: RawModel
     try:
         m = onnx_raw_model(buf)
@@ -266,14 +257,14 @@ def _a_int(n: RawNode, name: String, default: Int) -> Int:
     return n.attrs[at].i
 
 
-def _a_text(buf: List[UInt8], n: RawNode, name: String, default: String) raises -> String:
+def _a_text(buf: Span[UInt8, _], n: RawNode, name: String, default: String) raises -> String:
     var at = _attr_at(n, name)
     if at < 0 or not n.attrs[at].has_s:
         return default.copy()
     return onnx_text(buf, n.attrs[at].s_off, n.attrs[at].s_n)
 
 
-def _a_ints(buf: List[UInt8], n: RawNode, name: String, mut dst: List[Int]) raises -> Bool:
+def _a_ints(buf: Span[UInt8, _], n: RawNode, name: String, mut dst: List[Int]) raises -> Bool:
     """An INTS attribute (or an integer TENSOR attribute of that name) into `dst`; False when absent."""
     var at = _attr_at(n, name)
     if at < 0:
@@ -286,7 +277,7 @@ def _a_ints(buf: List[UInt8], n: RawNode, name: String, mut dst: List[Int]) rais
     return True
 
 
-def _a_reals(buf: List[UInt8], n: RawNode, name: String, mut dst: List[Float64]) raises -> Bool:
+def _a_reals(buf: Span[UInt8, _], n: RawNode, name: String, mut dst: List[Float64]) raises -> Bool:
     """A FLOATS attribute `name`, or its `<name>_as_tensor` TENSOR (float or double), into `dst` as float64 (exact);
     False when neither is given. Both given is refused (ONNX allows one)."""
     var at = _attr_at(n, name)
@@ -308,7 +299,7 @@ def _a_reals(buf: List[UInt8], n: RawNode, name: String, mut dst: List[Float64])
     return True
 
 
-def _a_texts(buf: List[UInt8], n: RawNode, name: String, mut dst: List[String]) raises -> Bool:
+def _a_texts(buf: Span[UInt8, _], n: RawNode, name: String, mut dst: List[String]) raises -> Bool:
     var at = _attr_at(n, name)
     if at < 0:
         return False
@@ -317,7 +308,7 @@ def _a_texts(buf: List[UInt8], n: RawNode, name: String, mut dst: List[String]) 
     return True
 
 
-def _a_tensor_reals(buf: List[UInt8], n: RawNode, name: String, mut dst: List[Float64]) raises -> Bool:
+def _a_tensor_reals(buf: Span[UInt8, _], n: RawNode, name: String, mut dst: List[Float64]) raises -> Bool:
     """A TENSOR attribute `name` (TreeEnsemble v5's nodes_splits, leaf_weights) as float64 values."""
     var at = _attr_at(n, name)
     if at < 0:
@@ -462,7 +453,7 @@ def _fold_y(x: Float32, o: Float32, s: Float32) -> Float32:
     return d * s
 
 
-def _fold_scaler(buf: List[UInt8], n: RawNode, width: Int) raises -> _Fold:
+def _fold_scaler(buf: Span[UInt8, _], n: RawNode, width: Int) raises -> _Fold:
     """The Scaler node `n`'s offset and scale (one value, or one per feature of `width`), each a finite float32, every
     scale nonzero (a zero scale makes the feature a constant, which a forest test has no form for): else refused."""
     var offset = List[Float64]()
@@ -600,7 +591,7 @@ def _input_width(g: RawGraph, name: String) -> Int:
     return -1
 
 
-def _const_scalar(g: RawGraph, buf: List[UInt8], name: String, mut value: Float64) raises -> Bool:
+def _const_scalar(g: RawGraph, buf: Span[UInt8, _], name: String, mut value: Float64) raises -> Bool:
     """`name` is an initializer (or a Constant node's output) of one float or double value: True with it."""
     for i in range(len(g.inits)):  # small-loop(the graph's initializers: a few)
         if g.inits[i].name == name:
@@ -628,7 +619,7 @@ def _const_scalar(g: RawGraph, buf: List[UInt8], name: String, mut value: Float6
     return False
 
 
-def _around(buf: List[UInt8], g: RawGraph, model: Int, folded: Int = -1) raises -> Float64:
+def _around(buf: Span[UInt8, _], g: RawGraph, model: Int, folded: Int = -1) raises -> Float64:
     """Every node but the model node must be a node that maps (module note), else refused naming it. `folded` (audit
     onnx-ext): the Scaler folded into the tree ensemble's tests (-1: none), which is part of the model."""
     var divisor = 0.0
@@ -682,7 +673,7 @@ def _around(buf: List[UInt8], g: RawGraph, model: Int, folded: Int = -1) raises 
     return divisor
 
 
-def _translate(buf: List[UInt8], g: RawGraph, meta: _Meta, expected: String, mut file: List[UInt8],
+def _translate(buf: Span[UInt8, _], g: RawGraph, meta: _Meta, expected: String, mut file: List[UInt8],
               mut load: ArchiveLoad) raises -> Int:
     """The graph's one model node as the Mojolearn model file of its estimator (`file`, ONNX_ML_FILE), or, for an
     estimator with no model file format (Normalizer, Scaler as StandardScaler), as the load the one tail makes
@@ -841,7 +832,7 @@ def _key(n: RawNode, tree: Int, node: Int) raises -> Int:
     return (tree << 32) | node
 
 
-def _legacy_trees(buf: List[UInt8], n: RawNode, classifier: Bool, k: Int) raises -> _Trees:
+def _legacy_trees(buf: Span[UInt8, _], n: RawNode, classifier: Bool, k: Int) raises -> _Trees:
     """TreeEnsembleRegressor / TreeEnsembleClassifier (ai.onnx.ml v1 / v3) as references, trees in ascending tree id
     (the export writes tree t with id t, so a round trip keeps the order of the forest's sum)."""
     var tree_ids = List[Int]()
@@ -950,7 +941,7 @@ def _legacy_trees(buf: List[UInt8], n: RawNode, classifier: Bool, k: Int) raises
     return trees^
 
 
-def _v5_trees(buf: List[UInt8], n: RawNode) raises -> _Trees:
+def _v5_trees(buf: Span[UInt8, _], n: RawNode) raises -> _Trees:
     """TreeEnsemble (ai.onnx.ml v5): internal nodes and leaves by index, trees from tree_roots; one target."""
     var feats = List[Int]()
     var splits = List[Float64]()
@@ -1176,7 +1167,7 @@ def _forest_class(n: RawNode, meta: _Meta, expected: String, classifier: Bool, t
     return family[0].copy()
 
 
-def _labels(buf: List[UInt8], n: RawNode, mut ints: List[Int], mut texts: List[String]) raises -> Int:
+def _labels(buf: Span[UInt8, _], n: RawNode, mut ints: List[Int], mut texts: List[String]) raises -> Int:
     """Read the operator's integer or string class labels and check their order."""
     var int_name = String("classlabels_int64s")
     if n.op == "LinearClassifier" and _attr_at(n, String("classlabels_ints")) >= 0:
@@ -1217,7 +1208,7 @@ def _classes_member(meta: _Meta, ints: List[Int], texts: List[String]) -> Native
     return archive_unicode(String("classes"), points)
 
 
-def _forest_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, width: Int,
+def _forest_file(buf: Span[UInt8, _], n: RawNode, meta: _Meta, expected: String, width: Int,
                  divisor: Float64, fold: _Fold) raises -> List[NativeArchiveMember]:
     var classifier = n.op == "TreeEnsembleClassifier"
     var ints = List[Int]()
@@ -1389,7 +1380,7 @@ def _hex64(text: String) -> Int:
     return Int(bitcast[DType.int64](word))
 
 
-def _linear_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String,
+def _linear_file(buf: Span[UInt8, _], n: RawNode, meta: _Meta, expected: String,
                  width: Int) raises -> List[NativeArchiveMember]:
     var coef = List[Float64]()
     var bias = List[Float64]()
@@ -1433,7 +1424,7 @@ def _linear_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String,
                                   est == "Ridge", alpha)
 
 
-def _logistic_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, width: Int) raises -> List[NativeArchiveMember]:
+def _logistic_file(buf: Span[UInt8, _], n: RawNode, meta: _Meta, expected: String, width: Int) raises -> List[NativeArchiveMember]:
     if expected.byte_length() > 0 and expected != "LogisticRegression":
         raise Error("TypeError: the model file holds a linear classifier, not a " + expected
             + ": load it as a LogisticRegression (its own class's load, or the load of any class)")
@@ -1541,7 +1532,7 @@ def _expect(n: RawNode, expected: String, est: String) raises:
             + " (its own class's load, or the load of any class)")
 
 
-def _normalizer_load(buf: List[UInt8], n: RawNode, expected: String, width: Int) raises -> ArchiveLoad:
+def _normalizer_load(buf: Span[UInt8, _], n: RawNode, expected: String, width: Int) raises -> ArchiveLoad:
     """ONNX Normalizer (norm L1 or L2) as Normalizer(norm='l1' / 'l2'): the same function, row by row (MAX refused).
     Its n_features_in_ is the input's static width (refused in words when the input has none)."""
     _expect(n, expected, String("Normalizer"))
@@ -1567,7 +1558,7 @@ def _normalizer_load(buf: List[UInt8], n: RawNode, expected: String, width: Int)
     return load^
 
 
-def _scaler_load(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, width: Int) raises -> ArchiveLoad:
+def _scaler_load(buf: Span[UInt8, _], n: RawNode, meta: _Meta, expected: String, width: Int) raises -> ArchiveLoad:
     """ONNX Scaler, y = (x - offset) * scale, as StandardScaler, y = (x - mean_) / scale_: mean_ = offset and scale_ =
     1 / scale, exact when every 1 / scale is a float32 (a power of two; or the export's own scale_ words, which it
     restores from the metadata); any other scale is refused in `identical` and rounded in `fast`. A scale of 0 is
@@ -1665,7 +1656,7 @@ comptime _ONNX_INT64 = 7
 comptime _F32_INT_EXACT = 16777216
 
 
-def _imputer_load(buf: List[UInt8], n: RawNode, expected: String, width: Int) raises -> ArchiveLoad:
+def _imputer_load(buf: Span[UInt8, _], n: RawNode, expected: String, width: Int) raises -> ArchiveLoad:
     """ONNX Imputer, Y = X with each entry equal to replaced_value_float (a NaN entry when it is NaN; ONNX's default
     0.0) replaced by imputed_value_floats[j] (one value broadcast), as SimpleImputer with missing_values the replaced
     value (None: NaN) and its fitted fill the imputed values, every column kept and no indicator: the same function,
@@ -1721,7 +1712,7 @@ def _graph_input(g: RawGraph, name: String) -> Int:
     return -1
 
 
-def _onehot_load(buf: List[UInt8], g: RawGraph, n: RawNode, expected: String) raises -> ArchiveLoad:
+def _onehot_load(buf: Span[UInt8, _], g: RawGraph, n: RawNode, expected: String) raises -> ArchiveLoad:
     """ONNX OneHotEncoder over an int64 / int32 input [N] or [N, C] with cats_int64s (strictly increasing, each of
     magnitude below 2**24), zeros 1 or 0, as OneHotEncoder with every column's categories_ the cats and
     handle_unknown 'ignore' (zeros 1: an unknown value is all zeros) or 'error' (zeros 0: ONNX fails too): output
@@ -1785,7 +1776,7 @@ def _onehot_load(buf: List[UInt8], g: RawGraph, n: RawNode, expected: String) ra
     return load^
 
 
-def _label_encoder_load(buf: List[UInt8], n: RawNode, expected: String) raises -> ArchiveLoad:
+def _label_encoder_load(buf: Span[UInt8, _], n: RawNode, expected: String) raises -> ArchiveLoad:
     """ONNX LabelEncoder from keys (keys_int64s, keys_floats or keys_strings, strictly increasing) to values_int64s
     0 .. K-1 in that order, as LabelEncoder with classes_ the keys: transform answers each known label's code, the
     same integers, and a label outside the keys the file's default_int64 (ONNX's -1 when absent), as ONNX does (lane

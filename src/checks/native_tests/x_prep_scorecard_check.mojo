@@ -41,8 +41,10 @@ from x_prep.scorecard import (
     SCO_NBINS, SCO_NSPLITS, SCO_STATUS, SCO_HEAD, SCF_IV, SCF_HEAD, SC_METRIC_INDICES, SC_PSI_GIVEN, SC_KS_TWO_SIDED,
     SC_KS_LESS, SC_KS_GREATER, SC_KS_EXACT, SC_KS_OF, SC_KS_OI, SC_KS_TILE, sc_ks_k, SC_COV_NONROBUST, SC_LOGIT_SCALARS, SC_SCALE_PDO_ODDS,
     sc_round_half_even, sc_key_value, sc_row_stats, sc_oi_stride, sc_of_stride, sc_psi_oi_stride, sc_psi_of_stride,
-    sc_points_scale_unit, sc_ndtri, sc_kstwo_sf, sc_logit_conf_int,
+    sc_points_scale_unit, sc_ndtri, sc_logit_conf_int,
 )
+from x_prep.ks_record import SC_KS_ASYMP, SC_KS_AUTO, SC_KS_AUTO_MAX_N, sc_ks_tail_asked
+from x_prep.ks_tail import sc_kstwo_sf
 
 
 def _near(a: Float32, b: Float64, tol: Float64) -> Bool:
@@ -212,6 +214,37 @@ def test_ks_lines_and_omit() raises:
     _ = len(c)
     _ = len(e)
     _ = len(none)
+    _ = len(outi)
+    _ = len(outf)
+
+
+def test_ks_asymptotic_two_sided() raises:
+    """lane w962: the p-value the stage of x_prep/ks_tail.mojo forms behind the statistic, three tests a row each in one call. By
+    hand: [1, 2, 3, 4] lies wholly below [5, 6, 7, 8]: D = 1, p = 0. [1, 2, 3, 8] against [4, 5, 6, 7]: D = 3/4 at 3, sign +1, and
+    the law of two values (4 * 4 / 8) at 3/4 is twice the chance that both lie below 1/4: 1/8. A NaN that is not left out: the
+    third test answers NaN and stays it."""
+    var entry: NativeDescriptorCall = scorecard_ops_host_v1
+    var nan = Float32(0.0) / Float32(0.0)
+    var a: List[Float32] = [1.0, 2.0, 3.0, 4.0, 1.0, 2.0, 3.0, 8.0, 1.0, nan, 3.0, 8.0]
+    var b: List[Float32] = [5.0, 6.0, 7.0, 8.0, 4.0, 5.0, 6.0, 7.0, 4.0, 5.0, 6.0, 7.0]
+    var outi = List[Int32](length=3 * SC_KS_OI, fill=Int32(0))
+    var outf = List[Float32](length=3 * SC_KS_OF, fill=Float32(0))
+    var addrs: List[Int] = [_fa(a), _fa(b), _ia(outi), _fa(outf)]
+    var rows: List[Int] = [4, 4, 3, SC_KS_TWO_SIDED, SC_KS_ASYMP, 0, 0, 1]
+    _ = native_descriptor_call(entry, SC_OP_KS, addrs, rows, List[Float64]())
+    require(outf[0] == Float32(1) and outf[1] == Float32(0), "separated samples: D = 1, p = 0")
+    require(outf[SC_KS_OF] == Float32(0.75) and outf[SC_KS_OF + 2] == Float32(3) and Int(outi[SC_KS_OI]) == 1,
+            "D = 3/4 at 3, sign +1")
+    require(_near(outf[SC_KS_OF + 1], 0.125, 1e-8), "the law of two values at 3/4: p = 1/8")
+    require(outf[2 * SC_KS_OF + 1] != outf[2 * SC_KS_OF + 1], "a NaN in a sample: the p-value is NaN")
+    # which calls ask for the stage: a two-sided one by 'asymp', or by 'auto' with a sample too large for the exact one
+    require(sc_ks_tail_asked(4, 4, SC_KS_TWO_SIDED, SC_KS_ASYMP) and not sc_ks_tail_asked(4, 4, SC_KS_TWO_SIDED, SC_KS_AUTO),
+            "'asymp' asks, 'auto' on four values does not")
+    require(sc_ks_tail_asked(4, SC_KS_AUTO_MAX_N + 1, SC_KS_TWO_SIDED, SC_KS_AUTO), "'auto' on a large sample asks")
+    require(not sc_ks_tail_asked(4, 4, SC_KS_TWO_SIDED, SC_KS_EXACT) and not sc_ks_tail_asked(4, 4, SC_KS_LESS, SC_KS_ASYMP),
+            "the exact test and a one-sided one do not")
+    _ = len(a)
+    _ = len(b)
     _ = len(outi)
     _ = len(outf)
 

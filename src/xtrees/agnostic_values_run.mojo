@@ -414,6 +414,12 @@ def _join(failed: List[Int], messages: List[String]) raises:
             raise Error(messages[w])
 
 
+#: One synthetic word's scalar operations (core/host_predict_threads.mojo's unit): written, then read by the model on
+#: its row (an ensemble of trees reads a row some hundreds of times over a few tens of words; a linear or a kernel
+#: model's row costs less or more by its own size, which the evaluator does not say).
+comptime _AGN_WORD_WORK = 32
+
+
 def _plan_workers(n: Int, per_row: Int, available: Int) -> Tuple[Int, Int]:
     """(workers, rows per task) for a parallel chunk loop: at most `available` workers, never more than one chunk
     budget of synthetic words in flight across them (each task holds rows * per_row words), at least one row per
@@ -546,7 +552,7 @@ def agn_kernel_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, ns: Int,
                 mp[unsafe_offset=w] = String(problem)
                 fp.unsafe_store(w, 1)
 
-        host_parallelize(task, W)
+        host_parallelize(task, W, _AGN_WORD_WORK * n * per_row)
         _join(failed, messages)
         _ = failed^
         _ = messages^
@@ -668,7 +674,7 @@ def agn_permutation_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, npm
                 mp[unsafe_offset=w] = String(problem)
                 fp.unsafe_store(w, 1)
 
-        host_parallelize(task, W)
+        host_parallelize(task, W, _AGN_WORD_WORK * n * per_row)
         _join(failed, messages)
         _ = failed^
         _ = messages^

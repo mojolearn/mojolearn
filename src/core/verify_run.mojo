@@ -5473,9 +5473,10 @@ def _add_scratch_paths(values: List[SchemaValue], mut paths: List[String]) raise
 
 def _scratch_values(values: List[SchemaValue]) raises -> List[SchemaValue]:
     """lm1b W-V2 (lane integ2): the lane's values with a TEXT that starts "{verify_dir}" naming a file of the verify's
-    scratch directory (core/verify_scratch.mojo), or (lane w526) "{models_dir}/" naming a packaged model file; one or
-    two compares per value otherwise. Lane w837 (run r36): each item of a list of texts likewise, the value made again
-    from its items (a call reads the items: load_svmlight_files was handed the mark itself)."""
+    scratch directory (core/verify_scratch.mojo), or "{models_dir}/" standing for the bytes of a packaged model file
+    (lane w965: one BYTES item, the bytes the lane's digest check read); a few compares per value
+    otherwise. Lane w837 (run r36): each item of a list of texts likewise, the value made again from its items (a call
+    reads the items: load_svmlight_files was handed the mark itself)."""
     var out = values.copy()
     for k in range(len(out)):  # small-loop(the lane's values: a few)
         if out[k].kind != SCHEMA_VALUE_TEXT:
@@ -5485,12 +5486,14 @@ def _scratch_values(values: List[SchemaValue]) raises -> List[SchemaValue]:
             var named = False
             for t in range(len(out[k].texts)):  # small-loop(the items of one TEXTS value)
                 named = named or out[k].texts[t].startswith(VERIFY_DIR_MARK)
-                named = named or out[k].texts[t].startswith(VERIFY_MODELS_MARK)
                 items.append(verify_scratch_text(out[k].texts[t]))  # (any other text as it is)
             if named:
                 out[k] = _texts_value(items^)
-        elif out[k].text.startswith(VERIFY_DIR_MARK) or out[k].text.startswith(VERIFY_MODELS_MARK):
+        elif out[k].text.startswith(VERIFY_DIR_MARK):
             out[k].text = verify_scratch_text(out[k].text)
+        elif out[k].text.startswith(VERIFY_MODELS_MARK):
+            var model = _package_value(out[k].text)
+            out[k] = model^
         elif out[k].text.startswith(VERIFY_BYTES_MARK):
             # lane w863: the bytes of a scratch file an earlier call of the lane wrote (a checkpoint, which no table
             # can state: LanguageModelTrainer.from_checkpoint_bytes), as one BYTES item
@@ -5586,53 +5589,79 @@ def _after_digest(lane: VerifyLane, state: Int, held: List[Int], judge: Bool,
 
 
 struct _PackageSeen(Defaultable, Movable):
-    """The packaged model files of this process whose bytes were read and hashed to their pin, each as its path and the
-    pin (lane w944: a lane runs twice, untampered and tampered, and each run read and hashed up to 18 MB again). Only a
-    match is kept, so a file that is not the shipped one is refused every time it is asked for."""
+    """The packaged model files of this process whose bytes were read and hashed to their pin: each one's path, its pin
+    and the bytes themselves (lane w965: the import is given the bytes that were hashed, so a file is read once a
+    process: about 28 MB for the three, held to its end). Only a match is kept, so a file that is not the shipped one is
+    refused every time it is asked for."""
     var word: List[Int64]  # the lock word, at one address for the process
-    var passed: List[String]
+    var paths: List[String]
+    var pins: List[String]
+    var contents: List[String]
 
     def __init__(out self):
         self.word = List[Int64](length=1, fill=Int64(0))
-        self.passed = List[String]()
+        self.paths = List[String]()
+        self.pins = List[String]()
+        self.contents = List[String]()
 
     def lock(self) -> MutPointer[Int64, MutUntrackedOrigin]:
         return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(self.word.unsafe_ptr()))
 
 
-comptime _PACKAGE_SEEN = SharedSlot[_PackageSeen, "MojolearnVerifyPackageSeenV1"]
+comptime _PACKAGE_SEEN = SharedSlot[_PackageSeen, "MojolearnVerifyPackageSeenV2"]
 
 
-def _package_passed(key: String) raises -> Bool:
-    """`key` is among the files that passed."""
+def _package_passed(path: String, pinned: String) raises -> Bool:
+    """The file at `path` is among those that passed, against `pinned`."""
     var slot = _PACKAGE_SEEN.get_or_create_ptr()
     var found = False
     shared_slot_lock(slot[].lock())
-    for k in range(len(slot[].passed)):  # small-loop(the packaged models: three)
-        if slot[].passed[k] == key:
+    for k in range(len(slot[].paths)):  # small-loop(the packaged models: three)
+        if slot[].paths[k] == path and slot[].pins[k] == pinned:
             found = True
     shared_slot_unlock(slot[].lock())
     return found
 
 
-def _package_keep(key: String) raises:
-    """`key` passed."""
+def _package_keep(path: String, pinned: String, var contents: String) raises:
+    """The file at `path`, whose bytes are `contents`, passed against `pinned`."""
     var slot = _PACKAGE_SEEN.get_or_create_ptr()
     shared_slot_lock(slot[].lock())
-    slot[].passed.append(key.copy())
+    slot[].paths.append(path.copy())
+    slot[].pins.append(pinned.copy())
+    slot[].contents.append(contents^)
     shared_slot_unlock(slot[].lock())
+
+
+def _package_value(mark: String) raises -> SchemaValue:
+    """The BYTES value that `mark`, "{models_dir}/<file>", stands for: the bytes `_package_check` hashed for this run of
+    the lane, never the file again. A file the lane does not list, so that nothing checked it, is refused. Once per
+    such value of a run."""
+    var name = String(mark[byte = VERIFY_MODELS_MARK.byte_length() : mark.byte_length()])
+    var path = package_model_path(name)
+    var slot = _PACKAGE_SEEN.get_or_create_ptr()
+    var contents = String("")
+    shared_slot_lock(slot[].lock())
+    for k in range(len(slot[].paths)):  # small-loop(the packaged models: three)
+        if slot[].paths[k] == path:
+            contents = slot[].contents[k].copy()
+    shared_slot_unlock(slot[].lock())
+    if contents.byte_length() == 0:
+        raise Error("RuntimeError: " + _WORDS + "a value names the packaged model " + name
+            + ", which the test's \"files\" do not list: its bytes were not checked against their catalog digest")
+    return schema_bytes_value_text(contents^)
 
 
 def _package_check(name: String, pinned: String) raises:
     """THE PACKAGED MODEL'S CATALOG DIGEST (lane w526, 2026-12-21; VerifyLane.package_files): the model file `name` of
     the package's models directory (core/package_models.mojo `package_model_path`) is read whole and its SHA-256 must be
     `pinned`, the one its catalog entry holds (transformer/model_catalog.json "package"); else the lane is refused in
-    words naming both digests, before anything imports the file. Nothing is written or copied: the lane's values name
-    the packaged file itself ("{models_dir}/<file>"). Once per packaged file per lane run (a model of 26 KB to about
-    18 MB: one read and one hash a process, `_PackageSeen`), never in a loop of the product."""
+    words naming both digests, before anything imports the file. Nothing is written: the lane's values that name the
+    file ("{models_dir}/<file>") are given the bytes hashed here (`_package_value`). Once per packaged file per lane run
+    (a model of 26 KB to about 18 MB: one read and one hash a process, `_PackageSeen`), never in a loop of the
+    product."""
     var path = package_model_path(name)
-    var key = path + " " + pinned
-    if _package_passed(key):
+    if _package_passed(path, pinned):
         return
     var body = List[UInt8]()
     with open(path, "r") as fh:
@@ -5643,7 +5672,7 @@ def _package_check(name: String, pinned: String) raises:
         raise Error("ValueError: " + _WORDS + "the packaged model " + name + " (" + path + ", " + String(count)
             + " bytes) has SHA-256 " + found + ", not the " + pinned + " its catalog entry pins: a model file that "
             + "is not the shipped one is never run")
-    _package_keep(key)
+    _package_keep(path, pinned, String(StringSlice(unsafe_from_utf8=Span(body))))
 
 
 def _lane_files(lane: VerifyLane, tamper: Bool) raises -> List[String]:
