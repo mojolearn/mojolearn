@@ -26,6 +26,8 @@ from x_prep.markers import SC_BASE, SC_N, is_sc_op, run_sc_unit
 from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
 #: lane stats-kit-1: ops ST_BASE .. (x_prep/stats_tests.mojo, the statistics functions), every build
 from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
+#: lane w952: a continuous law's block, one kernel a formula (x_prep/stats_ktests.mojo `sk_dist_form_unit`)
+from x_prep.stats_ktests import SK_DIST_FORMS, SK_DIST_KS, sk_dist_form_unit
 from x_prep.stage_split import (
     STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES, STAGE_SUMMARY_COUNT, STAGE_WORDS,
     STAGE_EMPTY, STAGE_EMPTY_COUNT, STAGE_UTILITIES, STAGE_UTILITY_COUNT,
@@ -397,6 +399,14 @@ def st_kernel[OP: Int](f: FP, q: IP, total: Int32):
         run_st_unit[OP](t, f, q)
 
 
+def sk_dist_kernel[DIST: Int, FORM: Int](f: FP, q: IP, total: Int32):
+    """Lane w952: one formula FORM of the block of one continuous law DIST (x_prep/stats_ktests.mojo `sk_dist_form_unit`), both
+    compile-time: `st_kernel[SK_DIST + DIST]` chose among the six by the stage's word in every thread and held them all."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(total):
+        sk_dist_form_unit[DIST, FORM](t, f, q)
+
+
 def glasso_kernel(f: FP, q: IP):
     """Lane w734: op COV_OP_GLASSO, one block per problem: the block is the team that solves it."""
     cov_glasso_problem(Int(block_idx.x), Int(thread_idx.x), Int(block_dim.x), f, q)
@@ -458,15 +468,35 @@ def _launch_kind[K: Int](ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
     raise Error(String("x_prep: unknown op ", K))
 
 
-def _launch_distribution[ROWS: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
+def _launch_form[DIST: Int](form: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
+    """Lane w952: the kernel of one formula of continuous law DIST's block (`sk_dist_kernel`), the formula the stage's word 6
+    (x_prep/stats_ktests.mojo SK_DIST_KS ..; a word that is no other formula's is the distances', as the unit's chain reads it): at
+    most five compares, once a stage launch, paid by this kind's stages alone; no thread compares the word any more."""
+    comptime for k in range(SK_DIST_FORMS):
+        comptime if k != SK_DIST_KS:
+            if form == k:
+                ctx.enqueue_function[sk_dist_kernel[DIST, k]](
+                    f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
+                )
+                return
+    ctx.enqueue_function[sk_dist_kernel[DIST, SK_DIST_KS]](
+        f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
+    )
+
+
+def _launch_distribution[ROWS: Int](op: Int, hq: IP, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
     """A kind of many words (x_prep/stage_split.mojo; ROWS: STAGE_ROWS or STAGE_CENSORED): the kernel of op's distribution, one
-    compare a distribution, paid by this kind's stages alone."""
+    compare a distribution, paid by this kind's stages alone. hq: the stage's words on the host (q is their copy on the device);
+    a continuous law's block reads its formula there, once (`_launch_form`, lane w952)."""
     comptime for d in range(STAGE_ROW_COUNT):
         comptime if not dist_discrete(d):
             if op == ROWS + d:
-                ctx.enqueue_function[st_kernel[ROWS + d]](
-                    f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                )
+                comptime if ROWS == STAGE_ROWS:
+                    _launch_form[d](Int(hq[6]), ctx, f, q, total)
+                else:
+                    ctx.enqueue_function[st_kernel[ROWS + d]](
+                        f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
+                    )
                 return
     # (lane w815) the laws on whole numbers, whose likelihood and spacings stats.fit stages (lane w810: SK_DIST + the law, with
     # no row here it ended in "unknown op"): after every continuous law's compare, so no stage that ran before pays one more
@@ -525,14 +555,15 @@ def _launch_span[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, to
 
 
 @always_inline
-def _launch_split[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
+def _launch_split[LO: Int, HI: Int](op: Int, hq: IP, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
     """Binary dispatch of op, a valid kind, over the kinds with op words in [LO, HI): one compare a level, then kind
-    op's launcher (not inlined)."""
+    op's launcher (not inlined). hq: the stage's words on the host, handed on to the one leaf that reads one
+    (`_launch_distribution`); no other leaf loads anything from it."""
     comptime KINDS = stage_kinds_in[LO, HI]()
     comptime if KINDS <= 1:
         comptime K = stage_first_kind[LO, HI]()
         comptime if K == STAGE_ROWS or K == STAGE_CENSORED:
-            _launch_distribution[K](op, ctx, f, q, total)
+            _launch_distribution[K](op, hq, ctx, f, q, total)
         elif K == STAGE_FUNCTIONS:
             _launch_function(op, ctx, f, q, total)
         elif K == STAGE_SUMMARIES:
@@ -546,9 +577,9 @@ def _launch_split[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, t
     else:
         comptime MID = stage_middle[LO, HI]()
         if op < MID:
-            _launch_split[LO, MID](op, ctx, f, q, total)
+            _launch_split[LO, MID](op, hq, ctx, f, q, total)
         else:
-            _launch_split[MID, HI](op, ctx, f, q, total)
+            _launch_split[MID, HI](op, hq, ctx, f, q, total)
 
 
 @always_inline
@@ -1050,7 +1081,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
         comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
         comptime assert SP_BASE + SP_N <= ST_BASE, "x_prep: the SP kinds must end below ST_BASE"
         check_stage_kinds()
-        _launch_split[0, STAGE_WORDS](op, ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())),
+        _launch_split[0, STAGE_WORDS](op, host_q + (s * STAGE_INTS + 2), ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())),
                                       IP(unsafe_from_address=Int(qp)), total)
     if prof and stages > 0:
         ctx.synchronize()

@@ -129,6 +129,8 @@ comptime SK_DIST_PPF = 3
 comptime SK_DIST_PPCC = 4
 #: (lane w810) the sums of the logarithms of the spacings, stats.fit's method 'mse'
 comptime SK_DIST_SPACING = 5
+#: the formulas of a continuous law's block: the six words above, 0 .. 5 (`sk_dist_form_unit`; x_prep/device.mojo `_launch_form`)
+comptime SK_DIST_FORMS = 6
 
 #: positions a segment holds (a size rule: long enough that a segment's record is a small part of its work); the number is
 #: stated once, beside the search step that reads the fits' blocks (x_prep/stats_search_step.mojo, a leaf: lane w815)
@@ -1620,6 +1622,28 @@ def sk_ad_fin_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
+def sk_dist_form_unit[DIST: Int, FORM: Int](t: Int, f: FP, q: IP):
+    """ONE FORMULA of a continuous law's block, FORM a compile-time word: what `run_sk_unit[SK_DIST + DIST]` runs where the stage's
+    word q[6] is FORM (a word that is no other formula's is SK_DIST_KS, as its chain reads it). The device launches the kernel of
+    the law AND of the formula, chosen once a stage from that word (x_prep/device.mojo `_launch_form`, lane w952, 2026-12-26):
+    AGENTS.md part 6, a kernel does not choose among many float formulas by a run-time code. Before, one kernel a law held all
+    six, each with its own copies of the law's tail and quantile; Apple's Metal linker grew past the laptop's memory on
+    skewnorm's. The bodies are the chain's own: one body each, both columns."""
+    comptime if FORM == SK_DIST_NLL:
+        _nll_block[DIST](t, f, q)
+    elif FORM == SK_DIST_CVM:
+        _cvm_block[DIST](t, f, q)
+    elif FORM == SK_DIST_PPF:
+        _ppf_value[DIST](t, f, q)
+    elif FORM == SK_DIST_PPCC:
+        _ppcc_block[DIST](t, f, q)
+    elif FORM == SK_DIST_SPACING:
+        _spacing_block[DIST](t, f, q)
+    else:
+        _ks_distances[DIST](t, f, q)
+
+
+@always_inline
 def run_sk_unit[OP: Int](t: Int, f: FP, q: IP):
     comptime if OP == SK_PLACE:
         _place[False](t, f, q)
@@ -1662,18 +1686,20 @@ def run_sk_unit[OP: Int](t: Int, f: FP, q: IP):
             else:
                 _nll_block[OP - SK_DIST](t, f, q)
         else:
+            # (the host column's stage, and the device's `st_kernel` of a word where one is asked for by name: the formula by the
+            # stage's word, once a unit. The device's own launch takes `sk_dist_form_unit` with the word fixed, lane w952)
             if p(q, 6) == SK_DIST_NLL:
-                _nll_block[OP - SK_DIST](t, f, q)
+                sk_dist_form_unit[OP - SK_DIST, SK_DIST_NLL](t, f, q)
             elif p(q, 6) == SK_DIST_CVM:
-                _cvm_block[OP - SK_DIST](t, f, q)
+                sk_dist_form_unit[OP - SK_DIST, SK_DIST_CVM](t, f, q)
             elif p(q, 6) == SK_DIST_PPF:
-                _ppf_value[OP - SK_DIST](t, f, q)
+                sk_dist_form_unit[OP - SK_DIST, SK_DIST_PPF](t, f, q)
             elif p(q, 6) == SK_DIST_PPCC:
-                _ppcc_block[OP - SK_DIST](t, f, q)
+                sk_dist_form_unit[OP - SK_DIST, SK_DIST_PPCC](t, f, q)
             elif p(q, 6) == SK_DIST_SPACING:
-                _spacing_block[OP - SK_DIST](t, f, q)
+                sk_dist_form_unit[OP - SK_DIST, SK_DIST_SPACING](t, f, q)
             else:
-                _ks_distances[OP - SK_DIST](t, f, q)
+                sk_dist_form_unit[OP - SK_DIST, SK_DIST_KS](t, f, q)
     elif OP == SK_KS_FIN:
         sk_ks_fin_unit(t, f, q)
     elif OP == SK_AD_MOMENTS:
