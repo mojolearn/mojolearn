@@ -230,6 +230,13 @@ def d_log_beta(a: D64, b: D64) -> D64:
 def _d_gamma_log_front(a: D64, x: D64) -> D64:
     """log(x^a e^-x / Gamma(a)) for a > 0, x > 0. For a >= 10: a (log1p(t) - t) + log(a / (2 pi)) / 2 - delta(a),
     t = (x - a) / a (a log(x / a) + a - x when |t| >= 1/2); else a log x - x - log Gamma(a)."""
+    return _d_gamma_log_front_arm(a, x)
+
+
+@always_inline
+def _d_gamma_log_front_arm(a: D64, x: D64) -> D64:
+    """`_d_gamma_log_front`'s statements, for the loop of two in `d_gamma_log_fronts` too (its body must stand in the loop: a loop
+    of two over a call is written out as two calls)."""
     if dge(a, _STIRLING_FROM):
         var t = ddiv(dsub(x, a), a)
         var main: D64
@@ -239,6 +246,26 @@ def _d_gamma_log_front(a: D64, x: D64) -> D64:
             main = dsub(dadd(dmul(a, dlog(ddiv(x, a))), a), x)
         return dsub(dadd(main, dmul(D64_HALF, dsub(dlog(a), _LOG_2PI))), _d_stirling_tail(a))
     return dsub(dsub(dmul(a, dlog(x)), x), sd_gammaln(a))
+
+
+@always_inline
+def d_gamma_log_fronts(a: D64, x: D64, c: D64, z: D64, mut first: D64, mut second: D64):
+    """`_d_gamma_log_front(a, x)` into `first` and `_d_gamma_log_front(c, z)` into `second`: two calls everywhere but in an Apple
+    kernel, where the prefix stands once, in a loop of two (the note at the imports)."""
+    comptime if is_apple_gpu():
+        var shape = a
+        var point = x
+        for leg in range(2):  # small-loop(two values)
+            var v = _d_gamma_log_front_arm(shape, point)
+            if leg == 0:
+                first = v
+                shape = c
+                point = z
+            else:
+                second = v
+    else:
+        first = _d_gamma_log_front(a, x)
+        second = _d_gamma_log_front(c, z)
 
 
 @always_inline
@@ -260,9 +287,15 @@ def _d_gamma_p_sum(a: D64, x: D64) -> D64:
 def _d_part_of(part: D64, level: D64) -> D64:
     """part e^level, part > 0. Below e^-700 the two are joined as logarithms: e^level alone is a subnormal number there, or 0,
     and has fewer digits than the product (lane w868: invgamma(0.001).cdf(0.0014) = 8.7e-317)."""
-    if dlt(level, _NEG_SEVEN_HUNDRED):
-        return dexp(dadd(level, dlog(part)))
-    return dmul(part, dexp(level))
+    comptime if is_apple_gpu():
+        # (the two exponentials at one site: the note at the imports)
+        var far = dlt(level, _NEG_SEVEN_HUNDRED)
+        var e = dexp(dadd(level, dlog(part)) if far else level)
+        return e if far else dmul(part, e)
+    else:
+        if dlt(level, _NEG_SEVEN_HUNDRED):
+            return dexp(dadd(level, dlog(part)))
+        return dmul(part, dexp(level))
 
 
 @always_inline
@@ -280,11 +313,6 @@ def _d_gamma_pq_from(a: D64, x: D64, series: Bool, complement: Bool) -> D64:
     if complement:
         return dsub(D64_ONE, v) if dlt(v, D64_ONE) else D64_ZERO
     return v if dlt(v, D64_ONE) else D64_ONE
-
-
-def _d_gamma_p_series(a: D64, x: D64) -> D64:
-    """P(a, x) by its series (for x < a + 1)."""
-    return _d_gamma_part(a, x, True)
 
 
 @always_inline
@@ -306,11 +334,6 @@ def _d_gamma_q_fraction(a: D64, x: D64) -> D64:
         if dle(dabs(dsub(delta, D64_ONE)), _ULP1):
             break
     return h
-
-
-def _d_gamma_q_cf(a: D64, x: D64) -> D64:
-    """Q(a, x) by its continued fraction (for x >= a + 1)."""
-    return _d_gamma_part(a, x, False)
 
 
 def _d_gamma_q_series(a: D64, x: D64, level: D64) -> D64:
@@ -411,23 +434,37 @@ def _d_temme_sum(a: D64, eta: D64) -> D64:
 def d_upper_gamma_q(a: D64, x: D64) -> D64:
     """Q(a, x) for a > 0 finite, x >= 0 (1 for x not above 0). Near x = a for
     a > 20 Temme's expansion (`_d_gamma_temme`), else the series of P below a + 1 and the fraction of Q above."""
+    return _d_gamma_pq(a, x, True)
+
+
+def d_lower_gamma_p(a: D64, x: D64) -> D64:
+    """P(a, x) for a > 0 finite, x >= 0 (0 for x not above 0); the routes of `d_upper_gamma_q`."""
+    return _d_gamma_pq(a, x, False)
+
+
+@always_inline
+def _d_gamma_pq(a: D64, x: D64, upper: Bool) -> D64:
+    """`d_upper_gamma_q` (`upper`) and `d_lower_gamma_p`, ONE ARM for the two (the note at the imports): a caller in an Apple kernel
+    that reads one tail or the other holds the function once."""
     if not dgt(x, D64_ZERO):
-        return D64_ONE
+        return D64_ONE if upper else D64_ZERO
     if _d_gamma_temme_band(a, x):
-        return _d_gamma_temme(a, x, True)
+        return _d_gamma_temme(a, x, upper)
     # (lane w953, the note at the imports: the series complemented, or the fraction, through the one arm `_d_gamma_pq_from`)
     var own = D64_ZERO
     comptime if is_apple_gpu():
         var series = dlt(x, dadd(a, D64_ONE))
-        if series and _d_gamma_q_small(a, x, own):
-            return own
-        return _d_gamma_pq_from(a, x, series, series)
-    else:
-        if dlt(x, dadd(a, D64_ONE)):
+        if upper and series:
             if _d_gamma_q_small(a, x, own):
                 return own
-            return _d_gamma_pq_from(a, x, True, True)
-        return _d_gamma_pq_from(a, x, False, False)
+        return _d_gamma_pq_from(a, x, series, series == upper)
+    else:
+        if dlt(x, dadd(a, D64_ONE)):
+            if upper:
+                if _d_gamma_q_small(a, x, own):
+                    return own
+            return _d_gamma_pq_from(a, x, True, upper)
+        return _d_gamma_pq_from(a, x, False, not upper)
 
 
 @always_inline
@@ -443,63 +480,71 @@ def _d_gamma_q_small(a: D64, x: D64, mut q: D64) -> Bool:
     return False
 
 
-def d_lower_gamma_p(a: D64, x: D64) -> D64:
-    """P(a, x) for a > 0 finite, x >= 0 (0 for x not above 0); the routes of `d_upper_gamma_q`."""
-    if not dgt(x, D64_ZERO):
-        return D64_ZERO
-    if _d_gamma_temme_band(a, x):
-        return _d_gamma_temme(a, x, False)
-    comptime if is_apple_gpu():
-        var series = dlt(x, dadd(a, D64_ONE))
-        return _d_gamma_pq_from(a, x, series, not series)
-    else:
-        if dlt(x, dadd(a, D64_ONE)):
-            return _d_gamma_pq_from(a, x, True, False)
-        return _d_gamma_pq_from(a, x, False, True)
-
-
 def d_log_gamma_tail[UPPER: Bool](a: D64, x: D64) -> D64:
     """log P(a, x), or log Q(a, x) for UPPER, a > 0 finite, x >= 0 (lane w831): log1p of the other one above 1/2, and where the
     value itself nears the end of the float64 range (it is then far out on its own side of a) the prefix's logarithm plus
     that of the series or the fraction, so it keeps its digits at any depth."""
+    return d_log_gamma_side(a, x, UPPER)
+
+
+@always_inline
+def d_log_gamma_side(a: D64, x: D64, upper: Bool) -> D64:
+    """`d_log_gamma_tail`, ONE ARM for its two sides (the note at the imports)."""
     if not dgt(x, D64_ZERO):
-        return D64_ZERO if UPPER else D64_NEG_INF
+        return D64_ZERO if upper else D64_NEG_INF
     if deq(x, D64_INF):
-        return D64_NEG_INF if UPPER else D64_ZERO
-    var v = d_upper_gamma_q(a, x) if UPPER else d_lower_gamma_p(a, x)
-    if dgt(v, D64_HALF):
-        return sd_log1p(dneg(d_lower_gamma_p(a, x) if UPPER else d_upper_gamma_q(a, x)))
+        return D64_NEG_INF if upper else D64_ZERO
+    var v = D64_ZERO
+    comptime if is_apple_gpu():
+        # the tail asked for, and where it is above 1/2 the other one, at one site
+        var other = False
+        for _ in range(2):  # small-loop(two tails of one scalar)
+            v = _d_gamma_pq(a, x, upper != other)
+            if other or not dgt(v, D64_HALF):
+                break
+            other = True
+        if other:
+            return sd_log1p(dneg(v))
+    else:
+        v = d_upper_gamma_q(a, x) if upper else d_lower_gamma_p(a, x)
+        if dgt(v, D64_HALF):
+            return sd_log1p(dneg(d_lower_gamma_p(a, x) if upper else d_upper_gamma_q(a, x)))
     if dgt(v, _TINY):
         return dlog(v)
-    var part = _d_gamma_q_fraction(a, x) if UPPER else _d_gamma_p_sum(a, x)
+    var part = _d_gamma_q_fraction(a, x) if upper else _d_gamma_p_sum(a, x)
     return dadd(_d_gamma_log_front(a, x), dlog(part))
 
 
 def d_gammainc(a: D64, x: D64) -> D64:
     """scipy.special.gammainc(a, x): P(a, x); NaN for NaN, a < 0 or x < 0; at a = 0, 1 for x > 0 (NaN at x = 0);
     an infinite a gives 0 (NaN with an infinite x); an infinite x gives 1."""
-    if disnan(a) or disnan(x) or dlt(a, D64_ZERO) or dlt(x, D64_ZERO):
-        return D64_NAN
-    if deq(a, D64_ZERO):
-        return D64_ONE if dgt(x, D64_ZERO) else D64_NAN
-    if deq(a, D64_INF):
-        return D64_NAN if deq(x, D64_INF) else D64_ZERO
-    if deq(x, D64_INF):
-        return D64_ONE
-    return d_lower_gamma_p(a, x)
+    return d_gamma_side(a, x, False)
 
 
 def d_gammaincc(a: D64, x: D64) -> D64:
     """scipy.special.gammaincc(a, x): Q(a, x) = 1 - P(a, x), formed directly (the same edges mirrored)."""
+    return d_gamma_side(a, x, True)
+
+
+@always_inline
+def d_gamma_side(a: D64, x: D64, upper: Bool) -> D64:
+    """`d_gammaincc` (`upper`) and `d_gammainc`, ONE ARM for the two (the note at the imports)."""
     if disnan(a) or disnan(x) or dlt(a, D64_ZERO) or dlt(x, D64_ZERO):
         return D64_NAN
     if deq(a, D64_ZERO):
-        return D64_ZERO if dgt(x, D64_ZERO) else D64_NAN
+        if not dgt(x, D64_ZERO):
+            return D64_NAN
+        return D64_ZERO if upper else D64_ONE
     if deq(a, D64_INF):
-        return D64_NAN if deq(x, D64_INF) else D64_ONE
+        if deq(x, D64_INF):
+            return D64_NAN
+        return D64_ONE if upper else D64_ZERO
     if deq(x, D64_INF):
-        return D64_ZERO
-    return d_upper_gamma_q(a, x)
+        return D64_ZERO if upper else D64_ONE
+    comptime if is_apple_gpu():
+        return _d_gamma_pq(a, x, upper)
+    else:
+        return d_upper_gamma_q(a, x) if upper else d_lower_gamma_p(a, x)
 
 
 @always_inline

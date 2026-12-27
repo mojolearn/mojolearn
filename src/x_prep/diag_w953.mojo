@@ -47,7 +47,7 @@ from core.d64_math import dlgamma
 from core.special_d64 import sd_gammaln, sd_erfc, sd_log1p_core
 from core.tails_temme import temme_ck, TEMME_K
 from core.tails_d64 import (
-    _q, _d_log1pmx, d_log_gamma_ratio, _d_gamma_log_front, _d_gamma_p_series, _d_gamma_q_cf, _d_gamma_q_series,
+    _q, _d_log1pmx, d_log_gamma_ratio, _d_gamma_log_front, _d_gamma_part, _d_gamma_q_series,
     _d_gamma_temme_band, d_gamma_temme_at, _d_temme_sum, d_upper_gamma_q, _d_part_of, _d_betacf, d_beta_log_front, _d_bgrat,
     _d_bgrat_steps, _d_beta_power_series, _d_beta_rest_series, _d_beta_large_small, _d_basym, _d_beta_pick, d_log_ndtr,
     d_norm_logpdf, d_stdtr, _HUNDRED, _FIFTEEN, _FORTY, _THREE_TENTHS, _QUARTER, _TINY, _NEG_TWO, _PI, _1_1, _2_5,
@@ -261,13 +261,13 @@ def p_gamma_log_front(t: Int, f: FP, q: IP):
 
 
 def p_gamma_p_series(t: Int, f: FP, q: IP):
-    """`_d_gamma_p_series` (about 590: the sum 7, the prefix 510, `_d_part_of` 73)."""
-    _store(f, q, t, _d_gamma_p_series(_arg(f, q, 0), _arg(f, q, 1)))
+    """`_d_gamma_part`, the series (about 590: the sum 7, the prefix 510, `_d_part_of` 73)."""
+    _store(f, q, t, _d_gamma_part(_arg(f, q, 0), _arg(f, q, 1), True))
 
 
 def p_gamma_q_cf(t: Int, f: FP, q: IP):
-    """`_d_gamma_q_cf` (about 600)."""
-    _store(f, q, t, _d_gamma_q_cf(_arg(f, q, 0), _arg(f, q, 1)))
+    """`_d_gamma_part`, the fraction (about 600)."""
+    _store(f, q, t, _d_gamma_part(_arg(f, q, 0), _arg(f, q, 1), False))
 
 
 def p_gamma_q_series(t: Int, f: FP, q: IP):
@@ -562,9 +562,9 @@ def _c_upper_gamma_q(a: D64, x: D64) -> D64:
             var small = dle(dmul(a, dneg(level)), _2_5) if dle(x, D64_HALF) else dle(a, dmul(x, _1_1))
             if small:
                 return _d_gamma_q_series(a, x, level)
-        var lower = _d_gamma_p_series(a, x)
+        var lower = _d_gamma_part(a, x, True)
         return dsub(D64_ONE, lower) if dlt(lower, D64_ONE) else D64_ZERO
-    var tail = _d_gamma_q_cf(a, x)
+    var tail = _d_gamma_part(a, x, False)
     return tail if dlt(tail, D64_ONE) else D64_ONE
 
 
