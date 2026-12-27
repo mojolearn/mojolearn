@@ -15,8 +15,10 @@ Two stage kinds of their own (x_prep/stats_tests.mojo SX_PLACE and SX_CENSORED +
 call chooses the censored likelihood once, by the word it stages, and the uncensored blocks hold no trace of it. The CPU's
 program and the GPU's one body. No state, no allocation."""
 from std.sys.info import is_apple_gpu
+from core.contin_d64 import CONT_NCF
 from core.contin_laws import (
-    law_log_is_of_tail, law_log_of_tail, law_log_shape, law_log_tail_side, law_logpdf_at, law_lower, law_tail_side, law_upper,
+    law_beta_ask, law_beta_is_far, law_beta_other, law_has_beta, law_log_is_of_tail, law_log_of_tail, law_log_shape,
+    law_log_tail_side, law_logpdf_at, law_lower, law_tail_side, law_upper,
 )
 from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, disnan, dlog, dlt, dmul,
@@ -91,18 +93,43 @@ def _beside_term[DIST: Int](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2: 
         return dlog(dsub(_std_cdf[DIST](z1, s1, s2, s3, s4), under))
 
 
+def _asked_at_one_site(dist: Int) -> Bool:
+    """(compile time) The laws whose reads in an Apple kernel are the asks of one function: the six standard ones and those of the
+    further ones that hold the incomplete beta (nct, ncf, betaprime, jf_skew_t, rdist, semicircular; audit w953b)."""
+    return dist < ST_MORE or law_has_beta(law_row(dist))
+
+
+def _density_at_the_site(dist: Int) -> Bool:
+    """(compile time) Those of them whose log density is an ask too."""
+    return dist < ST_MORE or law_row(dist) == CONT_NCF
+
+
 @always_inline
-def _std_row_term[DIST: Int](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2: D64, log_scale: D64) -> D64:
-    """A row's term under one of the six standard laws IN AN APPLE KERNEL (lane w953 round 3; DIST below ST_MORE): every read
-    of the law is a turn at ONE site of core/special_tails_eval.mojo `_std_tail_ask`, because the Mojo compiler's Metal
-    path inlines every call and Student's, F's and the beta's incomplete beta is some 700,000 instructions a site (the
-    censored kernels of these three held it fourteen times and were 14 to 15 million). The turns, each the call the other
-    columns make (`_std_logpdf`, `_std_log_tail`, `_std_cdf`, `_std_sf`), on the same operands in the same order:
+def _law_ask[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, side: Bool, asked: Bool, log: Bool, ask: Int, mut done: Bool) -> D64:
+    """What `_one_site_term` reads of a law of `_asked_at_one_site`: core/special_tails_eval.mojo `_std_tail_ask` or
+    core/contin_laws.mojo `law_beta_ask`."""
+    comptime if DIST < ST_MORE:
+        return _std_tail_ask[DIST](x, s1, s2, side, ask)
+    else:
+        return law_beta_ask[law_row(DIST)](x, s1, s2, s3, side, asked, log, ask, done)
+
+
+@always_inline
+def _one_site_term[DIST: Int](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2: D64, s3: D64, shape: D64,
+                              log_scale: D64) -> D64:
+    """A row's term under a law of `_asked_at_one_site` IN AN APPLE KERNEL (lane w953 round 3, audit w953b): every read of the law
+    is a turn at ONE site of `_law_ask`, because the Mojo compiler's Metal path inlines every call and the incomplete beta is
+    some 600,000 instructions a site (the censored kernels of t, f and beta held it fourteen times and were 14 to 15
+    million). The turns, each the call the other columns make (`_std_logpdf`, `_std_log_tail`, `_std_cdf`, `_std_sf` and the
+    further laws' `law_..`), on the same operands in the same order:
       a known value        the log density at z0, less log(scale);
       below z1 / above z0  the tail asked for; above a half, the other one; below 1e-300, that tail's far logarithm
-                           (`_std_log_tail`'s rule; the normal's is `d_log_ndtr` at once);
+                           (`_std_log_tail`'s rule; the normal's is `d_log_ndtr` at once; `law_beta_is_far`);
       between              F(z0), and then F(z1) up to one half, S(z0) and S(z1) above it."""
     var known = deq(low, high)
+    comptime if not _density_at_the_site(DIST):
+        if known:
+            return dsub(law_logpdf_at[law_row(DIST)](z0, s1, s2, s3, shape), log_scale)
     var below = not known and deq(low, D64_NEG_INF)
     var single = not known and (below or deq(high, D64_INF))
     var at = z1 if below else z0
@@ -110,22 +137,40 @@ def _std_row_term[DIST: Int](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2:
     comptime if DIST == ST_NORM:
         if single:
             return d_log_ndtr(dneg(at) if upper else at)
+    var asked = upper
     var other = False
+    comptime if DIST >= ST_MORE:
+        if single:  # (`law_log_tail`'s values outside the support)
+            if not dgt(at, law_lower[law_row(DIST)](s1, s2, s3)):
+                return D64_ZERO if upper else D64_NEG_INF
+            if not dlt(at, law_upper[law_row(DIST)](s1, s2, s3)):
+                return D64_NEG_INF if upper else D64_ZERO
+            other = law_beta_other[law_row(DIST)](at, asked)
+            upper = asked != other
     var ask = D_BETA_FRONT if known else D_BETA_VALUE
     var held = D64_ZERO
+    var done = False
     for leg in range(3):  # small-loop(the reads of one row: at most three)
-        var v = _std_tail_ask[DIST](at, s1, s2, upper, ask)
-        if known:
-            return dsub(v, log_scale)
+        var v = _law_ask[DIST](at, s1, s2, s3, upper, asked, single, ask, done)
+        comptime if _density_at_the_site(DIST):
+            if known:
+                return dsub(v, log_scale)
         comptime if DIST != ST_NORM:
             if single:
+                if done:
+                    return v
                 if ask == D_BETA_FAR:
                     return _std_far_done(v, other)
                 if not other and dgt(v, D64_HALF):
                     other = True
                     upper = not upper
                     continue
-                if dlt(v, _std_far_least[DIST]()):
+                var far: Bool
+                comptime if DIST < ST_MORE:
+                    far = dlt(v, _std_far_least[DIST]())
+                else:
+                    far = law_beta_is_far[law_row(DIST)](v, other)
+                if far:
                     ask = D_BETA_FAR
                     continue
                 return sd_log1p(dneg(v)) if other else dlog(v)
@@ -183,8 +228,8 @@ def censored_block[DIST: Int](t: Int, f: FP, q: IP):
             var z0 = ddiv(dsub(low, loc), scale)
             var z1 = ddiv(dsub(high, loc), scale)
             var term: D64
-            comptime if is_apple_gpu() and DIST < ST_MORE:
-                term = _std_row_term[DIST](low, high, z0, z1, s1, s2, log_scale)  # (the standard laws' one site, lane w953)
+            comptime if is_apple_gpu() and _asked_at_one_site(DIST):
+                term = _one_site_term[DIST](low, high, z0, z1, s1, s2, s3, shape, log_scale)  # (one site, lane w953)
             else:
                 if deq(low, high):
                     comptime if DIST >= ST_MORE:

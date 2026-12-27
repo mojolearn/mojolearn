@@ -599,6 +599,37 @@ def _gamma_map_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64) -> D64:
         return d_log_gamma_tail[UPPER](a, y)
 
 
+def _is_gamma_site(dist: Int) -> Bool:
+    """(compile time) The maps of the gamma law that `_gamma_map_side` answers."""
+    return _gamma_map(dist) and dist != CONT_HALFNORM
+
+
+@always_inline
+def _gamma_map_side[DIST: Int](x: D64, s1: D64, upper: Bool, log: Bool) -> D64:
+    """A tail of chi, maxwell, loggamma or invgamma inside the support (`_own_tail`'s rows), or for `log` its logarithm
+    (`_gamma_map_log_tail`), in an Apple kernel with the side a run-time word (the module note, ONE SITE; audit w953b): the
+    same calls, P and Q once and not once a side."""
+    var a = _gamma_shape[DIST](s1)
+    var y: D64
+    comptime if DIST == CONT_INVGAMMA:
+        y = ddiv(D64_ONE, x)
+    else:
+        var low: Bool
+        comptime if DIST == CONT_LOGGAMMA:
+            low = dlt(x, dneg(_SEVEN_HUNDRED))
+            y = dexp(x)
+        else:
+            y = dmul(D64_HALF, dmul(x, x))
+            low = dlt(y, _E_300)
+        if low:
+            var level = d_gamma_low_log(a, x if DIST == CONT_LOGGAMMA else _chi_log_y(x))
+            if upper:
+                return sd_log1mexp(dneg(level)) if log else dneg(sd_expm1(level))
+            return level if log else dexp(level)
+    var side = upper != (DIST == CONT_INVGAMMA)  # (1 / x falls: the tails change places)
+    return d_log_gamma_side(a, y, side) if log else d_gamma_side(a, y, side)
+
+
 @always_inline
 def _cauchy_low(t: D64) -> D64:
     """P(T <= t) of Student's t with one degree of freedom: 1 / (pi |t|) below -1e8, where 1 / (3 t^2) is lost beside 1
@@ -2019,12 +2050,15 @@ def cont_beta_ask[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool, ask
 def cont_tail_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
     """`cont_tail` with the side a word: everywhere but in an Apple kernel, and there for the laws without a one-site form, the
     call of that side (a compile-time side folds to it); else the one site."""
-    comptime if is_apple_gpu() and _one_site(DIST):
+    comptime if is_apple_gpu() and (_one_site(DIST) or _is_gamma_site(DIST)):
         if not dgt(x, cont_lower[DIST](s1, s2)):
             return D64_ONE if upper else D64_ZERO
         if not dlt(x, cont_upper[DIST](s1, s2)):
             return D64_ZERO if upper else D64_ONE
-        return _own_tail_side[DIST](x, s1, s2, s3, upper)
+        comptime if _is_gamma_site(DIST):
+            return _gamma_map_side[DIST](x, s1, upper, False)
+        else:
+            return _own_tail_side[DIST](x, s1, s2, s3, upper)
     else:
         return cont_tail[DIST, True](x, s1, s2, s3) if upper else cont_tail[DIST, False](x, s1, s2, s3)
 
@@ -2167,13 +2201,15 @@ def _log_of_tail[DIST: Int](v: D64, other: Bool, x: D64, s1: D64, s2: D64, s3: D
 @always_inline
 def cont_log_tail_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
     """`cont_log_tail` with the side a word, as `cont_tail_side`."""
-    comptime if is_apple_gpu() and _one_site(DIST):
+    comptime if is_apple_gpu() and (_one_site(DIST) or _is_gamma_site(DIST)):
         if not dgt(x, cont_lower[DIST](s1, s2)):
             return D64_ZERO if upper else D64_NEG_INF
         if not dlt(x, cont_upper[DIST](s1, s2)):
             return D64_NEG_INF if upper else D64_ZERO
         var r: D64
-        comptime if DIST == CONT_SKEWNORM:
+        comptime if _is_gamma_site(DIST):
+            r = _gamma_map_side[DIST](x, s1, upper, True)
+        elif DIST == CONT_SKEWNORM:
             r = _skewnorm_log_side(x, s1, upper)
         else:
             r = _noncentral_log_side[DIST](x, s1, s2, s3, upper)
