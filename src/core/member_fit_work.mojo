@@ -204,8 +204,9 @@ def _xlinear_work(params: List[Float64], n: Int, d: Int) -> Int:
         return member_work_times(one, min(_setting(params, 2, 500), min(n, d)))
     if kind == 8:  # QuantileRegressor
         return member_work_times(one, _passes(_setting(params, 2, 5000), 500, 5000))
-    if kind == 10 or kind == 18:  # RidgeCV, RidgeClassifierCV: a fold's solve at every alpha
-        return member_work_times(_solve_work(n, d), _setting(params, 3, 1))
+    if kind == 10 or kind == 18:  # RidgeCV, RidgeClassifierCV: one fit over the alphas, or with folds one a fold and alpha
+        var folds = _setting(params, 3, 1)
+        return member_work_times(_solve_work(n, d), folds * _setting(params, 4, 3) if folds > 1 else 1)
     if kind == 11 or kind == 12:  # LassoCV, ElasticNetCV: folds x alphas x ratios, a few sweeps each from the last
         var paths = member_work_times(_setting(params, 6, 5), _setting(params, 9, 1))
         return member_work_times(one, member_work_times(paths, 4 * _setting(params, 7, 100)))
@@ -233,10 +234,11 @@ def _linear_ext_work(params: List[Float64], n: Int, d: Int) -> Int:
         var paths = member_work_times(_setting(params, 5, 5), _setting(params, 6, 1))
         return member_work_times(one, member_work_times(paths, 4 * _setting(params, 8, 100)))
     if kind == 6:  # RANSACRegressor: a trial's small solve and its residuals
-        return member_work_times(one + 8 * d * d * d, _setting(params, 5, 100))
+        return member_work_times(one + member_work_times(8 * d * d, d), _setting(params, 5, 100))
     # TheilSenRegressor: a solve a subset, then the spatial median's passes over the solutions
     var subsets = _setting(params, 2, 10000)
-    return member_work_times(subsets, 8 * d * d * d + 64 + 8 * d * _passes(_setting(params, 5, 300), 50, 300))
+    var rounds = _passes(_setting(params, 5, 300), 50, 300)
+    return member_work_times(subsets, member_work_times(8 * d * d, d) + 64 + 8 * d * rounds)
 
 
 def _xdecomp_work(params: List[Float64], n: Int, d: Int) -> Int:
