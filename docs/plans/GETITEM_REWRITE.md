@@ -74,8 +74,8 @@ are in those columns' logs, which the pass reads too. The tool prints this table
 
 1. The wave is merged into the join; the tree is clean and committed.
 2. The tool's tests, then the pass over one directory and its count. `--moved` finds the lines the wave shifted, so the
-   logs of the last builds serve and no compile is spent on making new ones. Add a `--log` for the newest NVIDIA and AMD
-   library logs (`box-persist/<job>/fetched/x/lib/`).
+   logs of the last builds serve and no compile is spent on making new ones. Each build's logs are one `--log` argument; add
+   the newest NVIDIA and AMD library logs (`box-persist/<job>/fetched/x/lib/<target>`).
 3. The three template lines, the generators, the pass over the whole tree, one commit.
 4. The static checks (`tools/ops/merge_checks.sh`, `tools/sabotage_patches_apply_check.py`) and the tool tests. The source
    lints read brackets, so a new finding of theirs is a finding about the lint's pattern.

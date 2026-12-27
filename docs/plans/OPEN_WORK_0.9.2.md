@@ -1739,4 +1739,5 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   ONNX import and the neighbours', kernel methods' and signal's schema hooks behind them. No other file of `formats/` and
   neither file of the unit's own (`capi/split/unit_formats.mojo`, `formats/member_route_rows_scd.mojo`) names one of those.
   OWNER: lane w968 (section F2, the line of `core/member_state_ops.mojo`: the mint in a module of its own); then the
-  import above names that module, and `core_reach.py --budget write` records the smaller row.
+  import above names that module, and `core_reach.py --budget write` records the smaller row. (Found by reading the import
+  lines; the run in `~/mojolearn-evidence/w967/needs.txt` part D measures what is left.)

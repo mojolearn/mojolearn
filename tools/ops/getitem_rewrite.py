@@ -25,8 +25,9 @@ listed as LEFT when that does not decide it (the positional form still compiles)
 experiments/removed/ are a permanent record and are never read or written.
 
 LOGS OF AN EARLIER COMMIT (--moved), so that one compile serves the merged branch and this pass together: a line that is
-no longer at its number is found by its text when the file holds that text once, or exactly as often as the logs name
-it; otherwise it is refused, and the next build's log names it again. A wrong place cannot pass silently: only a pointer
+no longer at its number is found by its text when the file holds that text once, or exactly as often as the logs of one
+--log argument name it (so give each build's logs as one argument); otherwise it is refused, and the next build's log
+names it again. A wrong place cannot pass silently: only a pointer
 takes the word, so the compile stops there.
 
     python3 tools/ops/getitem_rewrite.py --log DIR_OR_FILE [--log ...] [--moved] [--write] [--jobs N] [--report FILE]
@@ -237,7 +238,7 @@ def by_form(root, rel, sites, moved):
     texts = [{plain_text(x) for x in lines} if moved else () for lines in (plain, split)]
 
     def holds(lines, anywhere, site):
-        line, column, shown = site
+        line, column, shown, _ = site
         return (line <= len(lines) and column_now(shown, lines[line - 1].rstrip(), column - 1) is not None
                 or plain_text(shown) in anywhere)
 
@@ -252,7 +253,8 @@ _ROOT, _PLACES, _MOVED = None, None, False
 
 
 def _start(root, places, moved):
-    """A worker's inputs: the repository, {file: [(line, column, line shown)]}, and whether --moved was given."""
+    """A worker's inputs: the repository, {file: [(line, column, line shown, --log argument)]}, and whether --moved was
+    given."""
     global _ROOT, _PLACES, _MOVED
     _ROOT, _PLACES, _MOVED = Path(root), places, moved
     file_plan.cache_clear()
@@ -268,21 +270,22 @@ def file_plan(rel):
     made = _GENERATED.search(data[:4096])
     if made:
         why = "written by %s: change the generator" % made.group(1).decode("utf-8", "replace")
-        return data, code_mask(data), {}, 0, [(n, c, why, t) for n, c, t in sites]
+        return data, code_mask(data), {}, 0, [(n, c, why, t) for n, c, t in
+                                                         sorted({s[:3] for s in sites})]
     mask, starts, at = code_mask(data), [0], data.find(b"\n")
     while at >= 0:
         starts.append(at + 1)
         at = data.find(b"\n", at + 1)
     rows = data.split(b"\n")
     stand = {}  # --moved: {a line's text without the inserted words: the lines that hold it}
-    named = {}  # --moved: {(that text, column): the lines the logs name with it}
+    named = {}  # --moved: {(that text, column, --log argument): the lines the logs name with it}
     if _MOVED:
         for n, row in enumerate(rows):
             stand.setdefault(plain_text(row), []).append(n)
-        for line, column, shown in sites:
-            named.setdefault((plain_text(shown), column), set()).add(line)
+        for line, column, shown, group in sites:
+            named.setdefault((plain_text(shown), column, group), set()).add(line)
     places, done, refused = {}, set(), []
-    for line, column, shown in sites:
+    for line, column, shown, group in sites:
         why = "the file has no such line"
         at_lines = []
         if line <= len(rows):
@@ -291,9 +294,9 @@ def file_plan(rel):
         if _MOVED and not at_lines:
             text = plain_text(shown)
             hold = stand.get(text, [])
-            why = "the line is gone" if not hold else "the line stands %d times and the logs name %d" % (
-                len(hold), len(named[text, column]))
-            if len(hold) == 1 or len(hold) == len(named[text, column]):
+            times = len(named[text, column, group])
+            why = "the line is gone" if not hold else "the line stands %d times and the logs name %d" % (len(hold), times)
+            if len(hold) == 1 or len(hold) == times:
                 at_lines = hold
         for n in at_lines:
             here = column_now(shown, rows[n].rstrip(), column - 1)
@@ -306,7 +309,13 @@ def file_plan(rel):
                 refused.append((line, column, why, shown))
         if not at_lines:
             refused.append((line, column, why, shown))
-    return data, mask, places, len(done), refused
+    if _MOVED:  # a line one log could not place and another did, wherever it stands, is not refused
+        def placed(column, shown):
+            found = [starts[n] + here for n in stand.get(plain_text(shown), ())
+                     for here in [column_now(shown, rows[n].rstrip(), column - 1)] if here is not None]
+            return bool(found) and all(at in places or at in done for at in found)
+        refused = [r for r in refused if not placed(r[1], r[3])]
+    return data, mask, places, len(done), sorted(set(refused))
 
 
 def plain_text(line):
@@ -488,13 +497,13 @@ def limit_paths(root, given):
 
 
 def logs_of(given):
-    """Every log file of the --log arguments (a directory: every *.log under it)."""
+    """[(log file, which --log argument)] (a directory: every *.log under it)."""
     out = []
-    for p in map(Path, given):
+    for group, p in enumerate(map(Path, given)):
         if p.is_dir():
-            out += sorted(p.rglob("*.log"))
+            out += [(q, group) for q in sorted(p.rglob("*.log"))]
         elif p.is_file():
-            out.append(p)
+            out.append((p, group))
         else:
             print("getitem_rewrite: no such log: %s" % p, file=sys.stderr)
             raise SystemExit(2)
@@ -521,9 +530,9 @@ def main(argv=None):
     places, absent = {}, Counter()
     with ProcessPoolExecutor(jobs) as pool:
         found = {}
-        for one in pool.map(read_log, logs):
+        for (_, group), one in zip(logs, pool.map(read_log, [p for p, _ in logs])):
             for (logged, line, column), shown in one.items():
-                found.setdefault(logged, set()).add((line, column, shown))
+                found.setdefault(logged, set()).add((line, column, shown, group))
     for logged, sites in found.items():
         rel = in_tree(root, logged)
         if not rel:
