@@ -984,6 +984,29 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   edited. `fast` runs the same computation (no fast-only branch). What phase 2 needs of it:
   `~/mojolearn-evidence/w950/PHASE2_INTERFACE.md`. The device product has the flat plan only (one thread a cell); a
   tiled plan that decodes into a tile's shared memory is a speed question for after the first measurement.
+- **State of phase 2 (lane w951, 2026-12-26; written, not compiled, not run):** the family is the multi-layer
+  perceptron (`MLPRegressor`, `MLPClassifier`: family 19, the smallest whose forward and backward are dense products,
+  already through the C interface and every adapter), with the parameter `operand_format` (`'float32'` default,
+  `'fp8'`): a parameter of the existing estimators, no second estimator. THE SCALING RULE is stated once, in
+  `src/sequence/fp8_mlp_step.mojo`: a layer's input activations and its weights are packed E4M3, the gradient at its
+  pre-activation E5M2, each tensor whole with one power-of-two scale (phase 1's `fp8_scale` of its largest magnitude,
+  `fp8_pack_word` an element); a layer's three products (forward, weight gradient with the activations read
+  transposed, gradient below with the weights read transposed) are phase 1's product on the codes, then the family's
+  own float32 follower; the intercept gradient, the L2 term, the activation derivative, the loss and the optimizer are
+  float32; packing is the identity in the backward (straight-through). On a GPU the packs, their scale words and the
+  products are enqueued on the fit's own queue with no wait and no host read. How it is wired: the form of a fit's
+  layer products is a type parameter of the family's ONE loop (`sequence/mlp_fit.mojo` `MLPStep`: `MLPStepF32` is the
+  calls the loop made before, `MLPStepFP8` the FP8 form, which that file does not import); the FP8 model table
+  (`sequence/fp8_model_host_dispatch.mojo`, `fp8_model_device_dispatch.mojo`) instantiates the loop with it in a
+  library unit of its own (`capi/split/unit_fp8nn.mojo`), and the member (`training/mlp_member.mojo`) calls that
+  table through a seam when the state's NEW word 21 says FP8, chosen once a public call. An FP8 edit rebuilds unit
+  fp8nn (and unit fp8 for a phase 1 file) and no float32 unit. `fast` runs the same computation. Tests: the native
+  check `checks/native_tests/fp8_mlp_check.mojo` (the layer contract and every gradient against
+  decode(pack(.)) and the float32 profile's product; a three-epoch fit by hand in both forms; a device executor
+  against the host executor), `core/schema/verify_lanes.d/mlp_w951.json` (one answer by hand for every start the seed
+  can draw, two fitted-state tests), `capi/tests/member_cases_w951.json`, four fault arms. The integrator's rows
+  (the unit map, the layering, the generators) are `~/mojolearn-evidence/w951/needs.txt`. Owed after the compile:
+  the training experiments (quality of FP8 against float32 fits), run by the orchestrator when Andrew asks.
 
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
 
