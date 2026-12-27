@@ -54,8 +54,6 @@ a lane that adds a kind reads the room it leaves.
 
 Evaluated by the compiler only; nothing here runs. A leaf beside the families' unit files (no device import).
 """
-from x_prep.func_special_words import SE_FIRST_WORD, se_code_known
-from x_prep.func_special import se_served
 from x_prep.units import N_OPS
 from covariance.words import COV_OPS_END
 from x_prep.py2mojo import P2M_BASE, P2M_N
@@ -144,30 +142,20 @@ def stage_middle[LO: Int, HI: Int]() -> Int:
     return a
 
 
-def _function_words_agree() -> Bool:
-    """x_prep/func_special_words.mojo names the functions the runners serve (x_prep/func_special.mojo `se_served`)."""
-    for c in range(STAGE_FUNCTION_COUNT + 1):  # small-loop(the table's public codes)
-        if se_code_known(c) != se_served(c):
-            return False
-    return True
-
-
 @always_inline
 def check_stage_kinds():
-    """The assertions of the module note and of x_prep/func_special_words.mojo, and that the families' ranges stay disjoint and
-    ascending, so every op word has one leaf and one stage (no code at run time). Made by the single library's two dispatches
-    (x_prep/seam_launch.mojo, x_prep/host/seam_stages.mojo) and by the units that compile the host's stages
-    (x_prep/host/stages.mojo `host_stages_put`), which every library builds; never by a runner (x_prep/device.mojo,
-    x_prep/host/program.mojo): the import of this file is an import of every family's (audit w956a)."""
+    """The assertions of the module note, and that the families' ranges stay disjoint and ascending, so every op word has one leaf
+    and one stage (no code at run time). Made by the single library's two dispatches (x_prep/seam_launch.mojo,
+    x_prep/host/seam_stages.mojo), whose nine compares they bound; never by a runner (x_prep/device.mojo, x_prep/host/program.mojo)
+    and, since lane w962, by no unit of a split library, which has no such compare: the import of this file is an import of every
+    family's (audit w956a). A split library's units assert their own families' ranges (x_prep/host/stages_prep.mojo
+    `prep_stages_put`, stages_cells.mojo `cells_stages_put`), and x_prep/units_functions.mojo x_prep/func_special_words.mojo's
+    words, for both."""
     comptime assert N_OPS <= P2M_BASE, "x_prep: the base kinds must end below P2M_BASE"
     comptime assert P2M_BASE + P2M_N <= F2_BASE, "x_prep: the P2M kinds must end below F2_BASE"
     comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
     comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
     comptime assert SP_BASE + SP_N <= ST_BASE, "x_prep: the SP kinds must end below ST_BASE"
-    comptime assert SE_FIRST_WORD == STAGE_FUNCTIONS, (
-        "x_prep: the special functions' op words moved: set SE_FIRST_WORD of x_prep/func_special_words.mojo to SE_BASE")
-    comptime assert _function_words_agree(), (
-        "x_prep: x_prep/func_special_words.mojo se_code_known names other functions than x_prep/func_special.mojo serves")
     comptime assert stage_kinds_in[0, STAGE_WORDS]() <= STAGE_KINDS_MAX, (
         "x_prep: the stage table is full: more than 512 kinds cost every stage of every program a tenth compare;"
         " make a new kind a variant of an existing one (a word of its q), or split the table by library unit")
