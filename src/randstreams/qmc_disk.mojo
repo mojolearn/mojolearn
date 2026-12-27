@@ -196,7 +196,8 @@ def _taken(points: DkU64P, have: Int, grid: DkI32P, gridded: Bool, words: DkU64P
             if _close(points, i, tries, m, d, square):
                 return True
         return False
-    var own = SIMD[DType.int32, 8](0)
+    # (an array, not a vector: a coordinate's cell is chosen by the loop's variable, at run time; lane w952, AGENTS.md part 6)
+    var own = Array[Int32, 8](fill=Int32(0))
     for c in range(d):  # the coordinates, eight at most
         own[c] = Int32(_cell_of(tries.unsafe_load(m * d + c), words.unsafe_load(c), words.unsafe_load(2 * d),
                                 Int(extents.unsafe_load(c))))
