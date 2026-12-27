@@ -1,11 +1,11 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -499,7 +499,7 @@
-     if dlt(log_r, _NEG_SEVEN_HUNDRED):
+@@ -916,7 +916,7 @@
          return D64_NAN
-     var log_u = dsub(dadd(log_r, d_log_gamma_ratio(a, b)), dmul(b, dlog(nu)))
--    var j = ddiv(d_upper_gamma_q(b, z), dexp(log_r))
+     # (a >= 15: `d_log_gamma_ratio(a, b)` is its Stirling form, taken here directly; b <= 1: Q without Temme's band)
+     var log_u = dsub(dadd(log_r, _d_log_gamma_ratio_far(a, b)), dmul(b, dlog(nu)))
+-    var j = ddiv(_d_small_gamma_q(b, z), dexp(log_r))
 +    var j = ddiv(d_lower_gamma_p(b, z), dexp(log_r))  # SABOTAGE special-tails-bgrat (lane w612a): bgrat's leading term reads P(b, u) for Q(b, u), both columns
      var v = ddiv(_QUARTER, dmul(nu, nu))
      var t2 = dmul(dmul(lnx, _QUARTER), lnx)
