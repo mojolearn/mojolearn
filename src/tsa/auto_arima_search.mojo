@@ -443,7 +443,7 @@ def _candidate_llfs(route: DeviceRoute, arima: MemberRef, sub: Int, count: Int, 
                 errors_at[t] = String(error)
 
         if _split_units(trials, count):
-            host_parallelize(task, trials)
+            host_parallelize(task, trials, trials * _fit_work(count, n_obs, maxiter))
         else:
             for t in range(trials):  # driver-loop: over candidates, each fit splitting its own series across the workers
                 task(t)
@@ -501,6 +501,17 @@ def _trace_rows(f32: Bool, ic: Int, count: Int, t: Int, ids: List[Int], table: L
 
 
 # ---------------------------------------------------------------- rows
+
+
+#: One observation of one filter pass, in scalar operations (core/host_predict_threads.mojo's unit): the state of a
+#: small order, as arima/host/arima_oracle.mojo counts it.
+comptime _OBSERVATION_WORK = 64
+
+
+def _fit_work(series: Int, n_obs: Int, maxiter: Int) -> Int:
+    """One order's fit of `series` series: at most `maxiter` iterations, each about eight filter passes (a gradient's
+    perturbed passes and the line search). What a unit costs, stated once per split; it moves no word."""
+    return _OBSERVATION_WORK * series * n_obs * 8 * max(min(maxiter, 50), 1)
 
 
 def _split_units(units: Int, series: Int) -> Bool:
@@ -922,7 +933,10 @@ def autoarima_fit_run(route: DeviceRoute, arima: MemberRef, y: Int, search: Auto
                 errors_at[g] = String(error)
 
         if _split_units(groups, search.batch):
-            host_parallelize(task, groups)
+            # the models' series together are the batch; a model whose fit the search kept is a copy and one filter pass
+            var kept = maxiter == search.maxiter and method == ARIMA_METHOD_MLE and len(search.blocks) > 0
+            var work = _OBSERVATION_WORK * search.batch * search.n_obs
+            host_parallelize(task, groups, work if kept else _fit_work(search.batch, search.n_obs, maxiter))
         else:
             for g in range(groups):  # driver-loop: over models, each fit splitting its own series across the workers
                 task(g)
@@ -988,7 +1002,8 @@ def autoarima_predict_run(route: DeviceRoute, arima: MemberRef, search: AutoArim
                 errors_at[g] = String(error)
 
         if _split_units(groups, search.batch):
-            host_parallelize(task, groups)
+            # a filter pass over the training series, then the steps
+            host_parallelize(task, groups, _OBSERVATION_WORK * search.batch * (search.n_obs + steps))
         else:
             for g in range(groups):  # driver-loop: over models, each query splitting its own series across the workers
                 task(g)

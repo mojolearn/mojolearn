@@ -239,7 +239,7 @@ def als_topn_rows_run(mut kit: DKit, s: Int, w: Int, skip: Int, skip_mode: Int, 
                 ids_out[r * w + j] = Int32(-1)
                 scores_out[r * w + j] = neg_inf
 
-    host_parallelize(task, rows)
+    host_parallelize(task, rows, rows * (64 * m + 8 * w))  # a row: a sort of its m scores
     for r in range(rows):  # small-loop(the requested ids: one flag each)
         if refused[r] != 0:
             raise Error("RuntimeError: the scores of requested id " + String(r) + " could not be ordered")

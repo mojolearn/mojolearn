@@ -71,7 +71,7 @@ def _str_unique_native(table: StrTable, n: Int, codes_address: Int) -> List[Int]
                 if hp[r] == h and tp[].compare(r, i) == 0:
                     break
                 s = (s + 1) & mask
-    host_parallelize(dedupe, units)
+    host_parallelize(dedupe, units, 128 * n)  # a label: its bytes hashed, a probe, its bytes compared with the found one's
     _ = hashes  # written by every task above
     # ONE merge of the per-task sets, in chunk order: the first insertion of
     # a class comes from its earliest chunk, whose slot holds its earliest
@@ -134,7 +134,7 @@ def _str_unique_native(table: StrTable, n: Int, codes_address: Int) -> List[Int]
                     dst[i] = Int32(rk[gi[g]])
                     break
                 g = (g + 1) & mask
-    host_parallelize(assign, units)
+    host_parallelize(assign, units, 64 * n)  # a label: a probe and one compare
     _ = hashes  # read by every task above
     _ = global_rows
     _ = global_ids

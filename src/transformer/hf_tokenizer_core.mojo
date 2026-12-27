@@ -1161,6 +1161,9 @@ def hf_tok_encode_batch(t: HfTokenizer, texts: List[List[UInt8]], is_text: Bool,
             except error:
                 raise Error(_at_item(String(error), "text", k))
     else:
+        var total = 0
+        for k in range(n):  # small-loop(the batch's texts: their bytes)
+            total += len(texts[k])
         var t_at = UnsafePointer(to=t)
         var texts_at = UnsafePointer(to=texts)
         var per_at = Int(per.unsafe_ptr())
@@ -1174,7 +1177,7 @@ def hf_tok_encode_batch(t: HfTokenizer, texts: List[List[UInt8]], is_text: Bool,
                 var bad = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + k
                 bad[] = String(error)
 
-        host_parallelize(_one, n)
+        host_parallelize(_one, n, 512 * n + 64 * total)  # a byte: its cut, its table reads and its share of the merges
         for k in range(n):  # small-loop(the batch's texts: the first refusal, in order)
             if errors[k].byte_length() > 0:
                 raise Error(_at_item(errors[k], "text", k))
@@ -1238,7 +1241,7 @@ def hf_tok_decode_batch(t: HfTokenizer, ids: List[Int], lengths: List[Int], erro
                 var slot = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=bad_at) + k
                 slot[] = String(error)
 
-        host_parallelize(_one, n)
+        host_parallelize(_one, n, 512 * n + 64 * len(ids))  # an id: its table read and its few bytes
         for k in range(n):  # small-loop(the batch's sequences: the first refusal, in order)
             if bad[k].byte_length() > 0:
                 raise Error(_at_item(bad[k], "sequence", k))
