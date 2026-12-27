@@ -849,6 +849,29 @@ def sr_narrow_unit(t: Int, f: FP, q: IP):
 # ---------------------------------------------------------------- the interval of a quantile
 
 
+@always_inline
+def _order_end(f: FP, at: Int, n: Int, alt: Int, rest: D64, nn: D64, prob: D64, lower: Bool) -> D64:
+    """One end of `sr_quantile_ci_unit`'s interval, ONE ARM for the two (lane w953 round 4): the order statistic one below the
+    binomial quantile at `rest` (`lower`), or at the quantile at 1 - rest; -inf or +inf where the alternative leaves that
+    end open; NaN where the sample is too short for it. `lower` is a compile-time word but in an Apple kernel, where the two
+    ends are two turns at one site."""
+    if (alt == D_TAIL_LESS) if lower else (alt == D_TAIL_GREATER):
+        return D64_NEG_INF if lower else D64_INF
+    var level = rest if lower else dsub(D64_ONE, rest)
+    var k: Int
+    comptime if is_apple_gpu():
+        k = dto_int(disc_quantile_inlined[DISC_BINOM](level, nn, prob, D64_ZERO))
+    else:
+        k = dto_int(disc_quantile[DISC_BINOM](level, nn, prob, D64_ZERO))
+    if lower:
+        k -= 1
+        if k >= 0:
+            return dfrom_f32(ld(f, at + k))
+    elif k < n:
+        return dfrom_f32(ld(f, at + k))
+    return D64_NAN
+
+
 def sr_quantile_ci_unit(t: Int, f: FP, q: IP):
     """q = [SORTED, START, n, PAR, ALT, LOW, HIGH]; t = line. The order statistics that bound the quantile of probability
     PAR[0] with confidence PAR[1] (Conover 3.2): from the binomial quantiles of n trials. NaN where the sample is too short
@@ -865,35 +888,17 @@ def sr_quantile_ci_unit(t: Int, f: FP, q: IP):
         if alt != D_TAIL_LESS and alt != D_TAIL_GREATER:
             rest = dmul(D64_HALF, rest)
         comptime if is_apple_gpu():
-            # (lane w953 round 4: the two ends' binomial quantiles are two turns at ONE site, the same two calls in the same
-            # order: the Mojo compiler's Metal path inlines every call and the quantile holds binom's tail, an incomplete beta)
+            # (lane w953 round 4: the two ends are two turns at ONE site of `_order_end`: the Mojo compiler's Metal path inlines
+            # every call and the binomial quantile holds binom's tail, an incomplete beta)
             for leg in range(2):  # small-loop(the lower end, then the upper)
-                var lower = leg == 0
-                if (alt == D_TAIL_LESS) if lower else (alt == D_TAIL_GREATER):
-                    if lower:
-                        low = D64_NEG_INF
-                    else:
-                        high = D64_INF
-                    continue
-                var k = dto_int(disc_quantile_inlined[DISC_BINOM](rest if lower else dsub(D64_ONE, rest), nn, prob, D64_ZERO))
-                if lower:
-                    if k - 1 >= 0:
-                        low = dfrom_f32(ld(f, at + k - 1))
-                elif k < n:
-                    high = dfrom_f32(ld(f, at + k))
+                var end = _order_end(f, at, n, alt, rest, nn, prob, leg == 0)
+                if leg == 0:
+                    low = end
+                else:
+                    high = end
         else:
-            if alt == D_TAIL_LESS:
-                low = D64_NEG_INF
-            else:
-                var k = dto_int(disc_quantile[DISC_BINOM](rest, nn, prob, D64_ZERO)) - 1
-                if k >= 0:
-                    low = dfrom_f32(ld(f, at + k))
-            if alt == D_TAIL_GREATER:
-                high = D64_INF
-            else:
-                var k = dto_int(disc_quantile[DISC_BINOM](dsub(D64_ONE, rest), nn, prob, D64_ZERO))
-                if k < n:
-                    high = dfrom_f32(ld(f, at + k))
+            low = _order_end(f, at, n, alt, rest, nn, prob, True)
+            high = _order_end(f, at, n, alt, rest, nn, prob, False)
     _put_d(f, p(q, 5) + 2 * t, low)
     _put_d(f, p(q, 6) + 2 * t, high)
 
