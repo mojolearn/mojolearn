@@ -1003,8 +1003,8 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   fpeightnn (and unit fpeight for a phase 1 file) and no float32 unit. `fast` runs the same computation. Tests: the native
   check `checks/native_tests/fp8_mlp_check.mojo` (the layer contract and every gradient against
   decode(pack(.)) and the float32 profile's product; a three-epoch fit by hand in both forms; a device executor
-  against the host executor), `core/schema/verify_lanes.d/mlp_w951.json` (one answer by hand for every start the seed
-  can draw, two fitted-state tests), `capi/tests/member_cases_w951.json`, four fault arms. The integrator's rows
+  against the host executor), `core/schema/verify_lanes.d/mlp_w951.json` (one answer by hand, two
+  fitted-state tests), `capi/tests/member_cases_w951.json`, five fault arms. The integrator's rows
   (the unit map, the layering, the generators) are `~/mojolearn-evidence/w951/needs.txt`. Owed after the compile:
   the training experiments (quality of FP8 against float32 fits), run by the orchestrator when Andrew asks.
 
