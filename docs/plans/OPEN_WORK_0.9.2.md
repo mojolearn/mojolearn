@@ -998,9 +998,9 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   layer products is a type parameter of the family's ONE loop (`sequence/mlp_fit.mojo` `MLPStep`: `MLPStepF32` is the
   calls the loop made before, `MLPStepFP8` the FP8 form, which that file does not import); the FP8 model table
   (`sequence/fp8_model_host_dispatch.mojo`, `fp8_model_device_dispatch.mojo`) instantiates the loop with it in a
-  library unit of its own (`capi/split/unit_fp8nn.mojo`), and the member (`training/mlp_member.mojo`) calls that
+  library unit of its own (`capi/split/unit_fpeightnn.mojo`), and the member (`training/mlp_member.mojo`) calls that
   table through a seam when the state's NEW word 21 says FP8, chosen once a public call. An FP8 edit rebuilds unit
-  fp8nn (and unit fp8 for a phase 1 file) and no float32 unit. `fast` runs the same computation. Tests: the native
+  fpeightnn (and unit fpeight for a phase 1 file) and no float32 unit. `fast` runs the same computation. Tests: the native
   check `checks/native_tests/fp8_mlp_check.mojo` (the layer contract and every gradient against
   decode(pack(.)) and the float32 profile's product; a three-epoch fit by hand in both forms; a device executor
   against the host executor), `core/schema/verify_lanes.d/mlp_w951.json` (one answer by hand for every start the seed

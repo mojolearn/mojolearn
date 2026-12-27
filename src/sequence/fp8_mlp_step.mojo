@@ -59,8 +59,8 @@ seams relaxing as they do for every identical body.
 
 UNTANGLED. sequence/mlp_fit.mojo does not import this file: the FP8 model table (sequence/fp8_model_host_dispatch.mojo,
 fp8_model_device_dispatch.mojo) instantiates the family's one loop with `MLPStepFP8` in a library unit of its own
-(capi/split/unit_fp8nn.mojo), which the member reaches through sequence/seam_fp8_model.mojo. An edit of this file or
-of a phase 1 file rebuilds unit fp8nn (and, for a phase 1 file, unit fp8); it rebuilds no unit of the float32 family.
+(capi/split/unit_fpeightnn.mojo), which the member reaches through sequence/seam_fp8_model.mojo. An edit of this file
+or of a phase 1 file rebuilds unit fpeightnn (and, for a phase 1 file, unit fpeight); it rebuilds no float32 unit.
 
 CARE: paid only by a model built with operand_format='fp8'. A training batch of an L-layer net: 2 L packs of the
 forward (A and W a layer), L of the backward (G a layer), 3 L - 1 products, their followers and L column means; no

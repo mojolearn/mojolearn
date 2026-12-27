@@ -363,7 +363,7 @@ def mlp_backward_autograd[E: Exec](
 # instantiates the fit: `MLPStepF32` below (this file's float32 forward and backward, the statements `mlp_fit` and
 # `mlp_predict` ran before the seam: `mlp_forward_autograd`, `mlp_backward_autograd`, `mlp_forward`), or the FP8 operand
 # form of sequence/fp8_mlp_step.mojo, which this file does not import (the FP8 model table instantiates
-# `mlp_fit_step` with it in a library unit of its own, capi/split/unit_fp8nn.mojo: an edit of an FP8 file rebuilds no
+# `mlp_fit_step` with it in a library unit of its own, capi/split/unit_fpeightnn.mojo: an edit of an FP8 file rebuilds no
 # unit that holds this file). The epoch loop, the shuffle, the loss block, the optimizer, the stopping rule, early
 # stopping and the checkpoint are the one loop below for both forms.
 # CARE: static dispatch on the type parameter. The float32 instantiation compiles to the three calls it made before

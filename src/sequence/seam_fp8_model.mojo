@@ -5,7 +5,7 @@ the multi-layer perceptron's fit and predict with FP8 operands (sequence/fp8_mod
 sequence/fp8_model_device_dispatch.mojo `fp8_model_native_v1`). In the single library it is the direct name, inlined
 (@always_inline: a function pointer, no call added). A split build stages
 capi/split/front/sequence/seam_fp8_model.mojo over this file: the same name, asking the FP8 model unit
-(capi/split/unit_fp8nn.mojo; SEAM_FP8NN_ENTRY) for the entry's address, so the unit that holds the member
+(capi/split/unit_fpeightnn.mojo; SEAM_FP8NN_ENTRY) for the entry's address, so the unit that holds the member
 (training/mlp_member.mojo, unit nnmodels) compiles no FP8 file and an edit of one does not rebuild it.
 
 COST: asked once a fit or predict call of a model built with operand_format='fp8' (never by a float32 model, whose

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """sequence/seam_fp8_model.mojo IN A SPLIT BUILD (lane w951, 2026-12-26; staged over it by tools/ops/capi_split.py, the
-"overlay"): the same name, asking the FP8 model unit (capi/split/unit_fp8nn.mojo answers SEAM_FP8NN_ENTRY with the
+"overlay"): the same name, asking the FP8 model unit (capi/split/unit_fpeightnn.mojo answers SEAM_FP8NN_ENTRY with the
 entry's code address) instead of naming the table, so the unit that holds the multi-layer perceptron's member (nnmodels)
 compiles no FP8 file. Asked once a fit or predict call of a model built with operand_format='fp8'; the unit is opened
 at its first use and kept (core/split_unit.mojo), its entry's address is kept here per section (afterwards one acquire
@@ -12,7 +12,7 @@ from std.atomic import Atomic, Ordering
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.shared_slot import SharedSlot
 from core.split_unit import split_unit_seam, SPLIT_SECTIONS, SPLIT_SECTION
-from core.split_unit_names import SPLIT_UNIT_FP8NN
+from core.split_unit_names import SPLIT_UNIT_FPEIGHTNN
 from core.seam_ids_fp8nn import SEAM_FP8NN_ENTRY, FP8NN_ENTRY_MLP_MODEL, FP8NN_ENTRY_COUNT
 
 
@@ -43,7 +43,7 @@ def _fp8nn_entry(which: Int) raises -> NativeDescriptorCall:
     if address == 0:
         var addresses: List[Int] = [Int(UnsafePointer(to=address))]
         var ints: List[Int] = [which]
-        _ = split_unit_seam(SPLIT_UNIT_FP8NN, SEAM_FP8NN_ENTRY, addresses, ints^)
+        _ = split_unit_seam(SPLIT_UNIT_FPEIGHTNN, SEAM_FP8NN_ENTRY, addresses, ints^)
         if address == 0:
             raise Error("RuntimeError: mojolearn core: the FP8 model unit has no entry " + String(which))
         Atomic.store[ordering=Ordering.RELEASE](at, Int64(address))

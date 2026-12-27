@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FP8 MODEL UNIT'S SEAM WORDS (lane w951, 2026-12-26; seam ids 800-809): the numbers a family unit's call into the
-FP8 model unit (capi/split/unit_fp8nn.mojo) carries through `core/split_unit.mojo` SPLIT_OP_SEAM. Constants only, no
+FP8 model unit (capi/split/unit_fpeightnn.mojo) carries through `core/split_unit.mojo` SPLIT_OP_SEAM. Constants only, no
 import: the single form (sequence/seam_fp8_model.mojo), its split form (capi/split/front/sequence/seam_fp8_model.mojo)
 and the unit root import it; it is never overlaid.
 

@@ -1,21 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE FP8 MODEL UNIT of the split C library (lane w951, 2026-12-26; core/split_unit.mojo;
-docs/plans/OPEN_WORK_0.9.2.md section E1c, phase 2): the model table that serves the multi-layer perceptron's fit and
-predict with FP8 operands in the layer products (sequence/fp8_model_host_dispatch.mojo and
+"""THE FP8 MODEL UNIT of the split C library (unit `fpeightnn`: a unit name holds letters only; lane w951, 2026-12-26;
+core/split_unit.mojo; docs/plans/OPEN_WORK_0.9.2.md section E1c, phase 2): the model table that serves the multi-layer
+perceptron's fit and predict with FP8 operands in the layer products (sequence/fp8_model_host_dispatch.mojo and
 sequence/fp8_model_device_dispatch.mojo `fp8_model_native_v1`: the family's one fit loop, sequence/mlp_fit.mojo
 `mlp_fit_step`, instantiated with sequence/fp8_mlp_step.mojo `MLPStepFP8`), reached by the nnmodels unit's member
 through its one COARSE call (core/seam_ids_fp8nn.mojo: the table's entry, once a fit or predict call of a model built
 with operand_format='fp8'). It serves no member family and no function table of its own (tools/ops/capi_units.json
-"fp8nn"). Exports `mjunit_fp8nn_v1` only.
+"fpeightnn"). Exports `mjunit_fpeightnn_v1` only.
 
 WHY A UNIT OF ITS OWN (Andrew, 2026-12-26: things are kept separate for compilation). Its closure is the neural
 stack's fit loop and executor AND phase 1's FP8 files (gemm/fp8_cells.mojo, gemm/fp8_device.mojo,
 gemm/host/fp8_host.mojo, gemm/mx_cells.mojo). Held by the float32 model unit (nnseq), every FP8 edit would rebuild the
-float32 model table and make its tests stale; held by phase 1's unit (fp8), every edit of the neural stack would
+float32 model table and make its tests stale; held by phase 1's unit (fpeight), every edit of the neural stack would
 rebuild linalg.matmul_fp8's library and make its verify tests stale. Here an edit of an FP8 file rebuilds this unit (and
-unit fp8 for a phase 1 file), an edit of the fit loop rebuilds this unit beside the float32 units that hold the loop,
-and no float32 unit imports an FP8 file.
+unit fpeight for a phase 1 file), an edit of the fit loop rebuilds this unit beside the float32 units that hold the
+loop, and no float32 unit imports an FP8 file.
 
 This root imports the stack's modules DIRECTLY (never sequence/seam_fp8_model.mojo, whose split form calls this unit).
 State: none of its own; the device contexts, the resident store and the member store are named shared slots every
@@ -25,7 +25,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_unit_hello, split_unit_fail, split_not_here, split_code_of,
 )
-from core.split_unit_names import SPLIT_UNIT_FP8NN
+from core.split_unit_names import SPLIT_UNIT_FPEIGHTNN
 from core.seam_ids_fp8nn import SEAM_FP8NN_ENTRY, FP8NN_ENTRY_MLP_MODEL
 
 
@@ -43,7 +43,7 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
         from sequence.fp8_model_device_dispatch import fp8_model_native_v1 as _fp8_model_device_v1
         if which == FP8NN_ENTRY_MLP_MODEL:
             return _fp8_model_device_v1
-    raise split_not_here("fp8nn", "entry " + String(which))
+    raise split_not_here("fpeightnn", "entry " + String(which))
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
@@ -52,17 +52,17 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = split_code_of(
             _entry(split_int(pp, np, 1)))
     else:
-        raise split_not_here("fp8nn", "seam " + String(seam))
+        raise split_not_here("fpeightnn", "seam " + String(seam))
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if operation == SPLIT_OP_SEAM:  # first; HELLO is once per process
         _seam(aa, na, pp, np)
     elif operation == SPLIT_OP_HELLO:
-        split_unit_hello(SPLIT_UNIT_FP8NN, aa, na)
+        split_unit_hello(SPLIT_UNIT_FPEIGHTNN, aa, na)
     else:
-        # this unit serves no family, function table or verify test (tools/ops/capi_units.json "fp8nn")
-        raise split_not_here("fp8nn", "operation " + String(operation))
+        # this unit serves no family, function table or verify test (tools/ops/capi_units.json "fpeightnn")
+        raise split_not_here("fpeightnn", "operation " + String(operation))
 
 
 # the experiment-define refusals of this unit's families (the front root asserts all)
@@ -71,8 +71,8 @@ from core.experiment_guards_neural import NEURAL_GUARDS_OK
 
 
 @export
-def mjunit_fp8nn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
-                    context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+def mjunit_fpeightnn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                        context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
     comptime assert NEURAL_GUARDS_OK, "invalid integrated experiment configuration (neural guards)"
     try:
