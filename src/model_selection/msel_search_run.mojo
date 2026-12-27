@@ -1261,6 +1261,31 @@ def _held_codes_col(codes: Int, rows: Int, count: Int, k: Int, width: Int, colum
     return held^
 
 
+def _own_codes(codes: Int, n: Int, kept: List[Int32], classes: Int) -> List[Int32]:
+    """The `n` int32 codes at `codes`, of `classes` classes, as codes of the classes `kept` (class c of them is class
+    kept[c] of all; lane w965: a frozen classifier's own): any other class -1. One pass over the host's cores, once per
+    search RUN scored by the search below it whose y holds a class that classifier never saw."""
+    var to = List[Int32](length=max(classes, 1), fill=Int32(-1))
+    for c in range(len(kept)):  # small-loop(the classifier's classes)
+        to[Int(kept[c])] = Int32(c)
+    var out = List[Int32](length=max(n, 1), fill=Int32(0))
+    var tasks = max(1, min(n, native_unit_cores()))
+    var per = (n + tasks - 1) // tasks
+    var to_at = Int(to.unsafe_ptr())
+    var dst = Int(out.unsafe_ptr())
+
+    def _part(t: Int) {imm codes, imm to_at, imm dst, imm n, imm per}:
+        var src = _I32P(unsafe_from_address=codes)
+        var table = _I32P(unsafe_from_address=to_at)
+        var into = _I32P(unsafe_from_address=dst)
+        for i in range(t * per, min((t + 1) * per, n)):
+            into[i] = table[Int(src[i])]
+
+    host_parallelize(_part, tasks, 3 * n)  # a row: a read, a pick and a store
+    _ = len(to)  # read through its address by the tasks
+    return out^
+
+
 def _map_multi_codes(buffer: Int, dtype: Int, count: Int, outputs: Int, held_at: Int, f: Int):
     """A MULTI-OUTPUT CLASSIFIER'S LACKING FOLD (lane mf-tail5): its unit's
     predicted fold codes (`count` rows x `outputs`, int32 or int64 at
@@ -1679,16 +1704,21 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var fit_k = k
     var fit_y = plan.y
     var unread = List[Int32]()
+    var keeps = False  # lane w941: every candidate is a frozen classifier, whose fit keeps its own classes
+    # lane w965: the frozen classifier is below another search (the base is itself a search): that search reads y, coded as
+    # it is here, for its own folds and scores. Asked once per search RUN, of a search over a frozen classifier only
+    var below = len(plan.kept) > 0 and m > 0 and not msel_keeps_classes(plan.plans[0])
     if len(plan.kept) > 0:
         fit_k = len(plan.kept)
-        unread = List[Int32](length=max(n, 1), fill=Int32(0))
-        fit_y = Int(unread.unsafe_ptr())
+        if not below:
+            unread = List[Int32](length=max(n, 1), fill=Int32(0))
+            fit_y = Int(unread.unsafe_ptr())
         any_lacking = True
         for _ in range(used):  # small-loop(one held list per fold)
             fold_held.append(plan.kept.copy())
     elif classifier and y_cols == 1 and not y_free and plan.prefit == 0:
         # (a FITTED UNIT knows every class of its own fit: no cover pass, `MselSearchPlan.prefit`)
-        var keeps = m > 0  # lane w941: every candidate is a frozen classifier, whose fit keeps its own classes
+        keeps = m > 0
         for c in range(m):  # small-loop(the candidates, once per search RUN: the first that is none ends it)
             keeps = msel_keeps_classes(plan.plans[c])
             if not keeps:
@@ -1794,7 +1824,15 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             mlack[f] = UInt8(1)
     var mlack_at = Int(mlack.unsafe_ptr())
     var dst_counts = plan.class_counts.copy()
-    if any_lacking and member_score:
+    var score_y = plan.y  # what the members' own scores and the named scorers read as y
+    var own_codes = List[Int32]()
+    if below and member_score:
+        # lane w965: a search below scores by its own scorer (scikit-learn: the outer scoring=None calls its `score`), as a
+        # fitted one does: over y in its classifier's own codes, a label that classifier never saw -1
+        if k != fit_k:
+            own_codes = _own_codes(plan.y, n, plan.kept, k)
+            score_y = Int(own_codes.unsafe_ptr())
+    elif any_lacking and member_score:
         # A CLASSIFIER'S OWN SCORE on folds that lack a class (lane
         # mf-kmeans5): scikit-learn's `ClassifierMixin.score`,
         # `accuracy_score(y, fold_estimator.predict(X))`. A fold member knows
@@ -1967,7 +2005,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                               n, d, side_count[s], d)
     var side_rows_at = Int(side_rows.unsafe_ptr())
     var side_count_at = Int(side_count.unsafe_ptr())
-    var y_src = plan.y
+    var y_src = score_y
     # Per side: where its X block and its target block are (its own, an
     # earlier side's with the same rows, or a view at its first row).
     var x_at = List[Int](length=max(used * sides, 1), fill=0)
@@ -1976,7 +2014,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var a = alias_of[s] if alias_of[s] >= 0 else s
         if side_start[a] >= 0:
             x_at[s] = plan.x + 4 * side_start[a] * d
-            y_dst[s] = 0 if y_free else plan.y + 4 * side_start[a] * y_cols
+            y_dst[s] = 0 if y_free else score_y + 4 * side_start[a] * y_cols
         else:
             x_at[s] = Int(side_x[a].unsafe_ptr())
             y_dst[s] = 0 if y_free else Int(side_y[a].unsafe_ptr())
@@ -2136,13 +2174,13 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var took_at = Int(took.unsafe_ptr())
         var y_took = List[UInt8](length=max(tasks, 1), fill=UInt8(0))  # THE PER-INPUT PINS: y's token
         var y_took_at = Int(y_took.unsafe_ptr())
-        var y_pin = plan.y_pin
+        var y_pin = plan.y_pin if score_y == plan.y else 0  # (the target's own token: never offered with other codes)
         # THE CV TOOLS: each test task's seconds (its member calls).
         var task_secs = List[Float64](length=max(tasks, 1), fill=0.0)
         var secs_at = Int(task_secs.unsafe_ptr())
         var narrow = not responding
         var base_x = plan.x
-        var base_y = plan.y
+        var base_y = score_y
         var scope = plan.scope
         var pin = plan.pin
         var dst_counts_at = Int(dst_counts.unsafe_ptr())
@@ -2440,6 +2478,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     _ = len(fold_held)  # the folds' held classes and re-coded codes, read by every wave above
     _ = len(fold_codes)
     _ = len(unread)
+    _ = len(own_codes)  # read through `score_y` by every wave above
     _ = len(mheld)  # (lane mf-tail5) the multi-output folds' held classes, codes and counts, read by every wave
     _ = len(mcodes)
     _ = len(mcounts)
@@ -2520,6 +2559,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         run.cap = plan.cap
         run.y_cols = y_cols
         run.scope = plan.scope
+        # lane w965: a frozen classifier's classes need not be y's: no cover pass (it refused every such refit)
+        run.skip_lacking = keeps or len(plan.kept) > 0
         run.add(best^, fit_y, 0, 0, 0, 0, 0,
                 UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
                 UInt8(1) if (mask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(mask))

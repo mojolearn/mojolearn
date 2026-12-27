@@ -348,8 +348,9 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
     # search over a search share (was inline here); the RFE's own words for a freed search are that body's, with
     # "RFE" as its owner
     var fit = MetaAdmitFit()
+    # (each round's fit of the search is given its own seeds; every round hands it all of y, in the codes `fit` answers)
     var minted = meta_search_fresh_plan(handle, y, classes, rows, cols, fit_keys, fit_values, fit, String("RFE"),
-                                        True)  # (each round's fit of the search is given its own seeds)
+                                        True, True)
     var index = 0
     var name = String("")
     var keys = List[String]()
@@ -433,7 +434,7 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     var fit = MetaAdmitFit()
     var minted = MemberPlan()
     try:
-        minted = meta_search_fresh_plan(carrier, y, classes, rows, cols, fit_keys, fit_values, fit, e.name)
+        minted = meta_search_fresh_plan(carrier, y, classes, rows, cols, fit_keys, fit_values, fit, e.name, False, True)
     except error:
         member_state_free_made(carrier)
         raise error^
