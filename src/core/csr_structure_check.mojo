@@ -18,8 +18,8 @@ its own; the answer is the smallest refusal code any task found, so it does
 not depend on the task order. No allocation beyond one word per task, no
 Python, no device. No module state.
 """
-from std.sys.info import num_physical_cores
 from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work
 
 comptime _WP = MutPointer[Int, MutUntrackedOrigin]
 
@@ -29,17 +29,13 @@ comptime CSR_STRUCTURE_LAST = 2
 comptime CSR_STRUCTURE_OFFSETS = 3
 comptime CSR_STRUCTURE_COLUMN = 4
 
-#: The fewest words a host task takes: below it a split costs more than the scan (a size rule over the
-#: word count, the grain of core/sparse_coo_csr_impl.mojo's tasks; not a dataset shape).
-comptime _MIN_WORDS_PER_TASK = 65536
+#: One word's scalar operations in a pass over index words: its load, its tests or its store, its index steps
+#: (core/host_predict_threads.mojo's unit; a pass splits from 131,072 words, a task takes 65,536 at least).
+comptime CSR_WORD_WORK = 8
 
 
 def _tasks(words: Int) -> Int:
-    var tasks = (words + _MIN_WORDS_PER_TASK - 1) // _MIN_WORDS_PER_TASK
-    var cores = num_physical_cores()
-    if tasks > cores:
-        tasks = cores
-    return tasks if tasks > 1 else 1
+    return host_predict_task_count_work(words, CSR_WORD_WORK * words)
 
 
 def csr_structure_code(indptr_address: Int, indices_address: Int, n: Int, d: Int, nnz: Int) -> Int:

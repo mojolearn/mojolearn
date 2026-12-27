@@ -1232,7 +1232,7 @@ struct HostCoxSteps(CoxSteps, Movable):
         var bqp = _wi(self.d.bq)
         var qp = _wf(self.per_group)
         var has_entry = self.d.has_entry
-        var units = tasks_for(n, n * (24 * m + 40))  # a term a row, as `groups` in `step`
+        var units = tasks_for(n, n * (24 * m + 40))  # a term a row, `evaluate`'s cost of one
         var chunk = host_predict_chunk(n, units)
 
         def term_rows(unit: Int) {imm n, imm chunk, imm gop, imm grp, imm gcp, imm ap, imm eap, imm bqp, imm tp,
