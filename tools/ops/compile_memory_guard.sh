@@ -13,6 +13,10 @@
 #   - one Metal tool process (air-lld, metal, metallib, metal-as) holds more than MOJOLEARN_METAL_TOOL_MEM_GB
 #     (default 4; the whole decomposition unit, hundreds of kernels, peaked at 5.7 GiB for the WHOLE tree), or
 #   - the tree together holds more than MOJOLEARN_COMPILE_MEM_GB (default 60 percent of physical memory), or
+#   Sizes are PHYSICAL FOOTPRINTS (tools/ops/proc_footprint.py), not resident sizes: at 21:30 the same day a link run
+#   with the tool limit raised to 8 GiB to measure it showed 3 GiB resident while 20 GiB of swap filled in 15 minutes;
+#   the resident size falls as macOS compresses and swaps the pages. For the same reason:
+#   - swap in use has grown more than MOJOLEARN_COMPILE_SWAP_GB (default 3) since the compile began, or
 #   - the machine's free-memory level (kern.memorystatus_level) is under MOJOLEARN_COMPILE_FREE_FLOOR percent
 #     (default 15) on three readings in a row: resident sizes shrink as pages are compressed, so the level is the
 #     measure that still moves when the sizes do not; it also covers another session's job on the same laptop.
@@ -26,12 +30,17 @@ phys_kb=$(( $(/usr/sbin/sysctl -n hw.memsize) / 1024 ))
 tool_kb=$(awk -v g="${MOJOLEARN_METAL_TOOL_MEM_GB:-4}" 'BEGIN{printf "%d", g*1048576}')
 tree_kb=$(awk -v g="${MOJOLEARN_COMPILE_MEM_GB:-}" -v p="$phys_kb" 'BEGIN{printf "%d", (g==""? p*0.6 : g*1048576)}')
 floor=${MOJOLEARN_COMPILE_FREE_FLOOR:-15}
+here=$(cd "$(dirname "$0")" && pwd)
+swap_mb() { /usr/sbin/sysctl -n vm.swapusage | sed -n 's/.*used = \([0-9]*\).*/\1/p'; }
+swap_limit=$(awk -v g="${MOJOLEARN_COMPILE_SWAP_GB:-3}" 'BEGIN{printf "%d", g*1024}')
+swap0=$(swap_mb); swap0=${swap0:-0}
 low=0
 while kill -0 "$root" 2>/dev/null; do
   level=$(/usr/sbin/sysctl -n kern.memorystatus_level 2>/dev/null || echo 100)
   if [ "$level" -lt "$floor" ]; then low=$((low + 1)); else low=0; fi
+  grown=$(( $(swap_mb) - swap0 )); [ "$grown" -gt "$swap_limit" ] && low=3 && level="$level (swap grew ${grown} MiB since the compile began, limit ${swap_limit})"
   # one line: verdict, then the tree's pids; "ok" when nothing is over a limit
-  out=$(/bin/ps -axo pid=,ppid=,rss=,comm= | awk -v root="$root" -v me="$$" -v tool="$tool_kb" -v tree="$tree_kb" \
+  out=$(/bin/ps -axo pid=,ppid=,rss=,comm= | /usr/bin/python3 "$here/proc_footprint.py" | awk -v root="$root" -v me="$$" -v tool="$tool_kb" -v tree="$tree_kb" \
       -v low="$low" -v level="$level" -v floor="$floor" '
     { pid[NR]=$1; par[$1]=$2; rss[$1]=$3; name=$4; for (i=5;i<=NF;i++) name=name" "$i; n=split(name,a,"/"); nm[$1]=a[n] }
     END {
