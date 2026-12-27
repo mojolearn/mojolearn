@@ -98,9 +98,10 @@ comptime SEAM_VERIFY_CAUSAL_LM = 17
 #: LanguageModelConfig's schema finish (core/seam_language.mojo; once per construction; lane split-build round 3)
 comptime SEAM_BYTE_LM_CONFIG_FINISH = 18
 
-#: Room for the units of one column (tools/ops/capi_split.py refuses a map with more).
-#: It is the length of the lists of a process-wide slot: a new value moves that slot's name and version (`_UNITS`).
-comptime SPLIT_UNIT_SLOTS = 64
+#: Room for the units of one column (tools/ops/capi_split.py refuses a map with more): 128 since lane w956 (2026-12-27; 62 of
+#: 64 were taken and the stage kernels' ten units did not fit). It is the length of the lists of a process-wide slot: a new
+#: value moves that slot's name and version (`_UNITS`: V5 with this one).
+comptime SPLIT_UNIT_SLOTS = 128
 #: One section per library kind, as core/function_route.mojo's plan table: (device * 4 + vendor) * 2 + mode.
 comptime SPLIT_SECTIONS = 16
 comptime SPLIT_SECTION = (MEMBER_ROUTE_DEVICE * 4 + MEMBER_ROUTE_VENDOR) * 2 + MEMBER_ROUTE_MODE
@@ -131,7 +132,7 @@ struct SplitUnits(Defaultable, Movable):
         self.suffix = List[String](length=SPLIT_SECTIONS, fill=String(""))
 
 
-comptime _UNITS = SharedSlot[SplitUnits, "MojolearnSplitUnitsV4", 4]
+comptime _UNITS = SharedSlot[SplitUnits, "MojolearnSplitUnitsV5", 5]
 comptime _UnitsPtr = UnsafePointer[SplitUnits, MutUntrackedOrigin]
 
 
