@@ -1015,30 +1015,33 @@ def _log_body[LOOPED: Bool](x_in: UInt64) -> UInt64:
     var m = (x & SF64_FRAC) | UInt64(0x3FE0000000000000)
     var far = e > 2 or e < -2
     var low = sf64_lt(m, _SQRTH)
-    if low:
-        e -= 1
-    var ye = sf64_from_int(e)
     var xm = SF64_ZERO
     var z = SF64_ZERO
     var num = SF64_ZERO
     var den = SF64_ZERO
     var w = SF64_ZERO
     comptime if LOOPED:
+        var ye = sf64_from_int(e - 1 if low else e)
         for s in range(_LOG_STEPS):  # small-loop(the twenty-two steps of one logarithm)
             _log_step(s, far, low, m, ye, xm, z, num, den, w)
     else:
-        # the two decisions once, as before; under each the steps are compile-time ones
+        # the two decisions once, as before, with the exponent's step down in the arm that takes it; under each the steps are
+        # compile-time ones
         if far:
             if low:
+                var ye = sf64_from_int(e - 1)
                 comptime for s in range(_LOG_STEPS):
                     _log_step(s, True, True, m, ye, xm, z, num, den, w)
             else:
+                var ye = sf64_from_int(e)
                 comptime for s in range(_LOG_STEPS):
                     _log_step(s, True, False, m, ye, xm, z, num, den, w)
         elif low:
+            var ye = sf64_from_int(e - 1)
             comptime for s in range(_LOG_STEPS):
                 _log_step(s, False, True, m, ye, xm, z, num, den, w)
         else:
+            var ye = sf64_from_int(e)
             comptime for s in range(_LOG_STEPS):
                 _log_step(s, False, False, m, ye, xm, z, num, den, w)
     return z
