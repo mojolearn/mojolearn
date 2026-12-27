@@ -1,0 +1,12 @@
+diff --git a/x_decomp/eigh_tridiag_host.mojo b/x_decomp/eigh_tridiag_host.mojo
+--- a/x_decomp/eigh_tridiag_host.mojo
++++ b/x_decomp/eigh_tridiag_host.mojo
+@@ -98,7 +98,7 @@
+         red[t] = Float32(0.0)
+     if e < TD_TPB:
+         for t in range(filled):
+-            red[t] = tf_add(red[t], Float32(0.0))
++            red[t] = red[t]
+     var p = red.unsafe_ptr()
+     var w = e // 2
+     while w >= W:

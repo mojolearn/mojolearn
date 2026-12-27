@@ -1,0 +1,12 @@
+diff --git a/sequence/host_ranges.mojo b/sequence/host_ranges.mojo
+--- a/sequence/host_ranges.mojo
++++ b/sequence/host_ranges.mojo
+@@ -54,7 +54,7 @@
+     var terms = max(rn_word(d, 2), 1)
+     for c in range(rn_word(d, 1)):  # small-loop(tensor rank, at most 8): the outer contraction's extents
+         terms *= max(rn_word(d, base + RNB_REC * c), 1)
+-    return 2 * terms + 4
++    return 2
+
+
+ def _im2col(lo: Int, hi: Int, a: Args):

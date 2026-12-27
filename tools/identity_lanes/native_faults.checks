@@ -2833,3 +2833,14 @@ checks/native_tests/mx_formats_check.mojo	gemm/sabotage/w946_unpack_overflow_kep
 checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/w946_unpack_first_scale_gpu.patch	# column: gpu
 # lane w946a (2026-12-26): test_blocks_against_a_search FAILS on the overflow method
 checks/native_tests/mx_formats_check.mojo	gemm/sabotage/w946a_overflow_saturates.patch
+# native faults of lanes w944 and w944a (2026-12-26): how the host splits its work. host_grain_check test_grouped_products
+# FAILS on the grouped product's weight, test_tridiagonal_fold on the fold's one pass over the empty levels
+# (a -0.0 stays -0.0), test_folds_at_every_ceiling on a Gram matrix whose words follow the task count (the check sets the
+# ceiling itself: any machine)
+checks/native_tests/host_grain_check.mojo	sequence/sabotage/w944_grouped_weight.patch
+checks/native_tests/host_grain_check.mojo	x_decomp/sabotage/w944_fold_zero.patch
+checks/native_tests/host_grain_check.mojo	x_decomp/sabotage/w944a_gram_task_cut.patch
+# test_kernel_rows FAILS on a task that skips its first row, test_umap_transform_rows on every second task's last epoch.
+# Both need two cores or more: with one there is no second task
+checks/native_tests/host_grain_check.mojo	gaussian_process/sabotage/w944_leaf_split_row.patch
+checks/native_tests/host_grain_check.mojo	umap/sabotage/w944_transform_epochs.patch

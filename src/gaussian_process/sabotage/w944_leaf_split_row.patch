@@ -1,0 +1,12 @@
+diff --git a/gaussian_process/host/gp_leaf_rows.mojo b/gaussian_process/host/gp_leaf_rows.mojo
+--- a/gaussian_process/host/gp_leaf_rows.mojo
++++ b/gaussian_process/host/gp_leaf_rows.mojo
+@@ -26,7 +26,7 @@
+     var chunk = host_predict_chunk(m, tasks)
+
+     def rows(task: Int) {imm dst, imm x, imm m, imm y, imm n, imm d, imm words, imm power, imm chunk}:
+-        for i in range(task * chunk, min(task * chunk + chunk, m)):
++        for i in range(task * chunk + (1 if task > 0 else 0), min(task * chunk + chunk, m)):
+             comptime if DIAG:
+                 dst.unsafe_store(i, gp_leaf_cell[CODE](x, i, x, i, d, words, power))
+             else:

@@ -1,0 +1,12 @@
+diff --git a/x_decomp/pca_oracle.mojo b/x_decomp/pca_oracle.mojo
+--- a/x_decomp/pca_oracle.mojo
++++ b/x_decomp/pca_oracle.mojo
+@@ -315,7 +315,7 @@
+                 for r in range(rows):
+                     var base = r * m
+                     acc = identical_mul_add(tile[base + i], tile[base + j], acc)
+-                pp.unsafe_store(chunk * mn + cell, ftz(acc))
++                pp.unsafe_store(chunk * mn + cell, ftz(acc) if (task == 0 or chunk > c0) else Float32(0.0))  # SABOTAGE w944a-gram-task-cut (lane w944a): the first chunk of every task but the first is dropped, so the Gram's words follow the task count
+     if tasks == 1:
+         _chunks(0)
+     else:

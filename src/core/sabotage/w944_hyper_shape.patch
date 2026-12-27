@@ -1,0 +1,12 @@
+diff --git a/core/stats_dist_eval.mojo b/core/stats_dist_eval.mojo
+--- a/core/stats_dist_eval.mojo
++++ b/core/stats_dist_eval.mojo
+@@ -553,7 +553,7 @@
+     a difference of its ends' as before (`mass` of `_expect_by_quantile`)."""
+     mass = _hyper_share[DIST](za, zb, s1, s2, s3, s4)
+     var first = dmul(law_raw_moment[law_row(DIST)](D64_ONE, s1, s2, s3, D64_ZERO, D64_ONE, s4),
+-                     _hyper_share[DIST](za, zb, dadd(s1, D64_ONE), s2, s3, s4))
++                     _hyper_share[DIST](za, zb, s1, s2, s3, s4))
+     comptime if KIND == DK_EXPECT:
+         return dadd(dmul(loc, mass), dmul(scale, first))
+     else:
