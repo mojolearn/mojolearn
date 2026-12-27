@@ -948,6 +948,13 @@ def _argus_rule(top: D64, width: D64) -> D64:
 
 
 @always_inline
+def _argus_shape_of(whole: D64, chi: D64) -> D64:
+    """argus' `law_log_shape` from `whole` = P(3/2, chi^2 / 2): 3 log chi - log(2 pi) / 2 - log Psi, Psi = whole / 2."""
+    var psi = dmul(D64_HALF, whole)
+    return dsub(dsub(dmul(_THREE, dlog(chi)), _LOG_SQRT_2PI), dlog(psi))
+
+
+@always_inline
 def _argus_side(x: D64, chi: D64, upper: Bool) -> D64:
     """argus' lower or `upper` tail inside the support IN AN APPLE KERNEL (core/contin_d64.mojo's module note, ONE SITE; lane w953
     round 5): the incomplete gamma function at 3/2 stands at one site, where `_own`'s row and `_argus_mass` name it up to six
@@ -2312,8 +2319,7 @@ def law_log_shape[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D
         return dneg(d_log_ndtr(s1))
     elif DIST == LAW_ARGUS:
         # 3 log chi - log(2 pi) / 2 - log Psi, Psi = P(3/2, chi^2 / 2) / 2
-        var psi = dmul(D64_HALF, d_gammainc(_THREE_HALVES, dmul(D64_HALF, dmul(s1, s1))))
-        return dsub(dsub(dmul(_THREE, dlog(s1)), _LOG_SQRT_2PI), dlog(psi))
+        return _argus_shape_of(d_gammainc(_THREE_HALVES, dmul(D64_HALF, dmul(s1, s1))), s1)
     elif DIST == LAW_BRADFORD:
         return dsub(dlog(s1), dlog(sd_log1p(s1)))
     elif DIST == LAW_BURR or DIST == LAW_BURR12:
@@ -3182,6 +3188,68 @@ def law_log_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64) -> D64:
             return dneg(ddiv(_log_expm1(ddiv(e, cd[1])), cd[0]))
 
 
+@always_inline
+def _argus_quantile_turns(q: D64, s1: D64, s2: D64, s3: D64, asked_upper: Bool) -> D64:
+    """`law_quantile`'s argus row IN AN APPLE KERNEL (core/contin_d64.mojo's module note, ONE SITE; lane w953 round 5): its
+    statements in their order, with the incomplete gamma function at 3/2 at one site and its inverse at one site. The row
+    names the first seven times and the second twice (its two kernels were 2.37 million instructions). The site's turns: P(3/2,
+    T), the law's whole mass; Q(3/2, T) for a small lower tail; then the read of each of Newton's three steps (`_argus_mass`,
+    whose P(3/2, T) and Q(3/2, T) are the first two turns' words). The same calls on the same operands; a change to either
+    form is made to both."""
+    var other = dgt(q, D64_HALF)
+    var p = dsub(D64_ONE, q) if other else q
+    var upper = other != asked_upper
+    var top = dmul(D64_HALF, dmul(s1, s1))
+    var small = not upper and dlt(p, _TENTH)
+    var summed = small and dgt(top, D64_ONE)  # the gamma law's own upper tail at y, a sum of two positive parts (lane w817)
+    var whole = D64_ZERO
+    var beyond = D64_ZERO
+    var x = D64_ZERO
+    var shape = D64_ZERO
+    var turns = 5 if small else 2
+    for turn in range(turns):  # small-loop(the whole mass, the tail beyond T, Newton's three steps)
+        var at = top
+        var high = False
+        var reads = True
+        var width = D64_ZERO
+        if turn == 1:
+            high = True
+            reads = small
+        elif turn >= 2:  # (`_argus_mass`'s three cases at x)
+            var share = dmul(x, x)
+            width = dmul(top, share)
+            if dgt(width, D64_ONE):
+                at = dsub(top, width)
+                high = True
+            elif dgt(dmul(dfrom_int(5), share), _THREE):
+                at = dmul(top, dmul(dsub(D64_ONE, x), dadd(D64_ONE, x)))
+            else:
+                reads = False
+        var g = D64_ZERO
+        if reads:
+            g = d_gamma_side(_THREE_HALVES, at, high)
+        if turn == 0:
+            whole = g
+        elif turn == 1:
+            beyond = g
+            var y = d_gamma_inv_of(
+                _THREE_HALVES, dadd(dmul(p, whole), beyond) if summed else dmul(p if upper else dsub(D64_ONE, p), whole), summed,
+            )
+            x = dsqrt(dmax(D64_ZERO, dsub(D64_ONE, ddiv(y, top))))
+            if small:
+                # a small lower tail: x from its head p P = 2 top^(3/2) e^-top x^2 / sqrt(pi) where the square lost its digits,
+                # then Newton steps on the mass itself
+                if dlt(x, _E_3):
+                    var head = ddiv(dmul(dmul(p, whole), dsqrt(_PI)), dmul(D64_TWO, dmul(top, dsqrt(top))))
+                    x = dsqrt(dmul(head, dexp(top)))
+                shape = _argus_shape_of(whole, s1)
+        else:
+            var mass = (dsub(g, beyond) if high else dsub(whole, g)) if reads else _argus_rule(top, width)
+            var over = dsub(ddiv(mass, whole), p)
+            x = dsub(x, dmul(over, dexp(dneg(_law_density[LAW_ARGUS](x, s1, s2, s3, shape)))))
+    return x
+
+
 def law_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64:
     """x whose lower tail (or, for UPPER, whose upper tail) is q, 0 < q < 1: the complement 1 - q is formed only where it is
     exact (q >= 1/2) or through log1p."""
@@ -3223,6 +3291,8 @@ def law_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64, s4: 
         var t = dmul(D64_HALF, q)
         var s = dcospi(t) if UPPER else dsinpi(t)
         return dmul(s, s)
+    elif DIST == LAW_ARGUS and is_apple_gpu():
+        return _argus_quantile_turns(q, s1, s2, s3, UPPER)
     elif DIST == LAW_ARGUS:
         # on the smaller of the two tails, p, 1 - q exact above 1/2 (lane w867: x at the upper tail 1 - 1e-9 is 1 less a number next
         # to 1 under a square root, and kept five digits)
