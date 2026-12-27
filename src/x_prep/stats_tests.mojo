@@ -44,49 +44,17 @@ from core.philox_neural import neural_normal_words
 from core.resample_index_map import draw_pair_flip, key_join, position_subsequence
 from x_prep.arrangements import _Pick, st_binom, st_binom_upto
 # lane w530-t14: the public statistics measures' units (scipy.stats pearsonr, spearmanr, kendalltau, f_oneway,
-# chi2_contingency, describe, sem, iqr, zscore) are the last kinds of this range, ST_BASE + 30 .. (x_prep/stats_measures.mojo
+# chi2_contingency, describe, sem, iqr, zscore) are the next kinds of this range, ST_BASE + 30 .. (x_prep/stats_measures.mojo
 # SM_*), dispatched below; the 64-bit word helpers are that file's
 from x_prep.stats_measures import SM_BASE, SM_N, run_sm_unit, st_put64 as _sti64, st_get64 as _ldi64
-# lane w731: the k-sample, goodness-of-fit, normality and exact tests' units follow the measures' (SK_*), dispatched below
-from x_prep.stats_ktests import SK_BASE, SK_N, run_sk_unit
-from x_prep.stats_fit import SF_BASE, SF_N, run_sf_unit
-# audit w760: FunctionTransformer's elementwise special functions, one kind of many words, the last of the range
-from x_prep.func_special import SE_N, se_func_unit, se_served
-# lane w765: the summary statistics' table of terms and forms, one kind of many words, after every older one
-from x_prep.stats_summary import SU_BASE, SU_N, run_su_unit
-from x_prep.stats_pairs import SV_BASE, SV_N, run_sv_unit
-from x_prep.stats_shares import SW_BASE, SW_N, run_sw_unit
-from x_prep.stats_ranks import SR_BASE, SR_N, run_sr_unit
-from x_prep.stats_goodness import SG_BASE, SG_N, run_sg_unit
-from x_prep.stats_multiple import SQ_BASE, SQ_N, run_sq_unit
-from x_prep.stats_bins import SB_BASE, SB_N, run_sb_unit
-from x_prep.stats_vectors import SH_BASE, SH_N, run_sh_unit
-from x_prep.stats_matrices import SZ_BASE, SZ_N, run_sz_unit
-from x_prep.stats_space import SJ_BASE, SJ_N, run_sj_unit
-from x_prep.stats_transforms import SY_BASE, SY_N, run_sy_unit
-from x_prep.stats_nulls import SN_BASE, SN_N, run_sn_unit
-from x_prep.stats_censored import censored_block, place_block
-from core.special_tails_eval import ST_DIST_COUNT
-
-#: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 400; the words
-#: from there to ST_BASE are that range's room, since lane w833: a hole takes no leaf of the stage dispatch, so it costs no
-#: compare); the last range of the stage table (x_prep/device.mojo, x_prep/host/program.mojo). SM_BASE
-#: (x_prep/stats_measures.mojo) and SE_FIRST_WORD (x_prep/func_special_words.mojo) are written by hand and move with it.
-#: The measures' SM_N kinds follow the tests' 30, then the k-sample tests' SK_N, then the fits' SF_N, then the SE_N words of
-#: FunctionTransformer's elementwise special functions (x_prep/func_special.mojo; no statistic: they stand here because the
-#: count-data range below has no room for them). The range may pass 512: what the stage dispatch bounds is the number of
-#: kinds (x_prep/stage_split.mojo).
-comptime ST_BASE = 500
-comptime ST_TESTS_N = 30
-comptime SE_BASE = SF_BASE + SF_N
-comptime ST_N = (ST_TESTS_N + SM_N + SK_N + SF_N + SE_N + SU_N + SV_N + SW_N + SR_N + SG_N + SQ_N + SB_N + SH_N + SZ_N + SJ_N + SY_N
-                 + SN_N + SX_N)
-#: (lane w805) the censored fits' (x_prep/stats_censored.mojo), the LAST words of the table whatever stands before them (lane
-#: w815's merge: after lane w810's SY and SN ranges): the start's sample, then the likelihood's blocks, a word a distribution
-#: code of core/special_tails_eval.mojo, the laws of lanes w808 and w810 among them (x_prep/stage_split.mojo STAGE_CENSORED)
-comptime SX_N = 1 + ST_DIST_COUNT
-comptime SX_PLACE = ST_BASE + ST_N - SX_N
-comptime SX_CENSORED = SX_PLACE + 1
+#: The op range of the statistics' units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 400; the
+#: words from there to ST_BASE are that range's room, since lane w833: a hole takes no leaf of the stage dispatch, so it costs
+#: no compare); the last range of the stage table. SM_BASE (x_prep/stats_measures.mojo) and SE_FIRST_WORD
+#: (x_prep/func_special_words.mojo) are written by hand and move with it. The families stand one behind the other in
+#: core/prep_stage_words.mojo; THIS FILE HOLDS THE TESTS' 30 KINDS AND DISPATCHES THE MEASURES' BEHIND THEM (`run_tests_unit`),
+#: and imports no other family (audit w956a): x_prep/stats_units.mojo `run_st_unit` dispatches the whole range. The range may
+#: pass 512: what the stage dispatch bounds is the number of kinds (x_prep/stage_split.mojo).
+from core.prep_stage_words import SM_WORDS, ST_BASE, ST_N, ST_TESTS_N
 
 comptime ST_GATHER2 = ST_BASE + 0
 comptime ST_GATHER1 = ST_BASE + 1
@@ -2016,7 +1984,8 @@ def st_r_fin_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
-def run_st_unit[OP: Int](t: Int, f: FP, q: IP):
+def run_tests_unit[OP: Int](t: Int, f: FP, q: IP):
+    """The unit of op word OP of the tests' or the measures' kinds (the words of the later families: x_prep/stats_units.mojo)."""
     comptime if OP == ST_GATHER2:
         st_gather2_unit(t, f, q)
     comptime if OP == ST_GATHER1:
@@ -2081,57 +2050,6 @@ def run_st_unit[OP: Int](t: Int, f: FP, q: IP):
         st_r_fin_unit(t, f, q)
     # the public statistics measures (lane w530-t14), after every older kind
     comptime assert SM_BASE == ST_BASE + ST_TESTS_N, "x_prep: the measures' kinds follow the tests' kinds"
+    comptime assert SM_N == SM_WORDS, "x_prep: set SM_WORDS of core/prep_stage_words.mojo to x_prep/stats_measures.mojo SM_N"
     comptime if OP >= SM_BASE and OP < SM_BASE + SM_N:
         run_sm_unit[OP](t, f, q)
-    # the k-sample, goodness-of-fit, normality and exact tests (lane w731), after every older kind
-    comptime if OP >= SK_BASE and OP < SK_BASE + SK_N:
-        run_sk_unit[OP](t, f, q)
-    # the maximum-likelihood fits (lane w745), after every older kind
-    comptime if OP >= SF_BASE and OP < SF_BASE + SF_N:
-        run_sf_unit[OP](t, f, q)
-    # FunctionTransformer's elementwise special functions (audit w760), after every older kind
-    comptime if OP >= SE_BASE and OP < SE_BASE + SE_N:
-        comptime if se_served(OP - SE_BASE):
-            se_func_unit[OP - SE_BASE](t, f, q)
-    # the summary statistics (lane w765), after every older kind
-    comptime assert SU_BASE == SE_BASE + SE_N, "x_prep: the summary statistics' words follow the special functions' words"
-    comptime if OP >= SU_BASE and OP < SU_BASE + SU_N:
-        run_su_unit[OP](t, f, q)
-    # further rows of the same kind: the location, scale and slope tests (lane w765)
-    comptime if OP >= SV_BASE and OP < SV_BASE + SV_N:
-        run_sv_unit[OP](t, f, q)
-    # and the frequency, p-value, entropy and distance functions (lane w765)
-    comptime if OP >= SW_BASE and OP < SW_BASE + SW_N:
-        run_sw_unit[OP](t, f, q)
-    # and the rank associations and the cross table (lane w765b)
-    comptime if OP >= SR_BASE and OP < SR_BASE + SR_N:
-        run_sr_unit[OP](t, f, q)
-    # and the goodness-of-fit tests (lane w765b)
-    comptime if OP >= SG_BASE and OP < SG_BASE + SG_N:
-        run_sg_unit[OP](t, f, q)
-    # and the multiple comparisons (lane w765b)
-    comptime if OP >= SQ_BASE and OP < SQ_BASE + SQ_N:
-        run_sq_unit[OP](t, f, q)
-    # and the binned and empirical statistics (lane w765b)
-    comptime if OP >= SB_BASE and OP < SB_BASE + SB_N:
-        run_sb_unit[OP](t, f, q)
-    # and the distributions of vectors (lane w765b)
-    comptime if OP >= SH_BASE and OP < SH_BASE + SH_N:
-        run_sh_unit[OP](t, f, q)
-    # and the distributions of matrices (lane w765b)
-    comptime if OP >= SZ_BASE and OP < SZ_BASE + SZ_N:
-        run_sz_unit[OP](t, f, q)
-    # and the measures of a sample's spread (lane w765b)
-    comptime if OP >= SJ_BASE and OP < SJ_BASE + SJ_N:
-        run_sj_unit[OP](t, f, q)
-    # and the power transforms, probability plots and estimates from order statistics (lane w803)
-    comptime if OP >= SY_BASE and OP < SY_BASE + SY_N:
-        run_sy_unit[OP](t, f, q)
-    # and the simulated nulls and the sample quantiles (lane w810)
-    comptime if OP >= SN_BASE and OP < SN_BASE + SN_N:
-        run_sn_unit[OP](t, f, q)
-    # and, last, the fits over censored data (lane w805)
-    comptime if OP == SX_PLACE:
-        place_block(t, f, q)
-    comptime if OP >= SX_CENSORED and OP < SX_CENSORED + ST_DIST_COUNT:
-        censored_block[OP - SX_CENSORED](t, f, q)
