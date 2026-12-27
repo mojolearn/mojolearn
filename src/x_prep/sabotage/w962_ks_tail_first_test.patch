@@ -1,0 +1,10 @@
+diff --git a/x_prep/ks_tail.mojo b/x_prep/ks_tail.mojo
+--- a/x_prep/ks_tail.mojo
++++ b/x_prep/ks_tail.mojo
+@@ -84,5 +84,5 @@
+     asymptotic one; a test with another method word (exact, or -1 for a NaN in its samples) is left as it is. Launched for
+     two-sided calls alone (`sc_ks_tail_asked`): a one-sided p-value is `sc_ks_unit`'s own."""
+     var oi = q + t * SC_KS_OI
+-    if Int(oi[1]) == SC_KS_ASYMP:
++    if Int(oi[1]) == SC_KS_ASYMP and t == 0:  # SABOTAGE w962-ks-tail-first-test: every later test's p-value stays owed, both columns
+         f[t * SC_KS_OF + 1] = _ks_two_sided_asymp(Int(oi[2]), Int(oi[3]), sc_ks_k(oi))
