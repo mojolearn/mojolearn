@@ -1279,7 +1279,17 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
 - To compile and run (lane w965, written 2026-12-27): `import_model` from bytes, which reads a packaged model once for
   its digest and its import; a search over a frozen classifier inside another search or an RFE, which serves a `y` with a
   class that classifier never saw as the search alone does; the byte language model's FP8 and FP4 loading (section E1b).
+  Audit w965a: such a search is also served inside a `Pipeline` whose last step alone reads `y`, a
+  `MultiOutputClassifier` and a `FixedThresholdClassifier`; every other meta-estimator refuses other classes in words.
   The commands: `~/mojolearn-evidence/w965/needs.txt`.
+- **A `FrozenEstimator` DIRECTLY inside a meta-estimator that hands codes, with as many classes in `y` as the frozen
+  classifier's but other ones (found by audit w965a, 2026-12-27; older than lane w965).** `VotingClassifier`,
+  `StackingClassifier`, `BaggingClassifier`, `MultiOutputClassifier`, `SelfTrainingClassifier`,
+  `FixedThresholdClassifier` and `TunedThresholdClassifierCV` give the frozen classifier's class k the name of `y`'s class
+  k: `_fit_frozen` (`src/ensemble/ensemble_member.mojo`) sees codes and can compare the counts alone. A search over the
+  frozen classifier in the same place is now compared by its labels (`_handed_check`,
+  `src/model_selection/meta_admit_search.mojo`), and `CalibratedClassifierCV` and `Pipeline` compare theirs. The repair:
+  the labels of the fit reach the nested frozen plan at the fit-time admission of these kinds, at any depth.
 
 - **Far logarithms of t, f and beta at very large shapes (found by audit w953b, 2026-12-27; older than that lane).**
   `logcdf` / `logsf` below 1e-300 at shapes past about 1e11 lose digits (`stats.t.logsf(40, 1e15)`: relative error

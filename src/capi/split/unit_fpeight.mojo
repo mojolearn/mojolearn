@@ -5,8 +5,9 @@ mojolearn.fp8.functions.v1 (linalg.matmul_fp8, to_fp8, from_fp8 and the block-sc
 from_mxfp4: gemm/fp8_fn_entry.mojo) and nothing else. Its closure is the floor, the FP8 files (gemm/fp8_cells.mojo,
 gemm/fp8_device.mojo, gemm/host/fp8_host.mojo, gemm/mx_cells.mojo, gemm/mx_device.mojo, gemm/host/mx_host.mojo) and the
 float32 product's fold and seams, which it reads; it holds no kernel, table or entry of the float32 product, so an edit of
-an FP8 file rebuilds this library alone. It asks no other unit and answers one: the byte language model's (lmbyte), whose
-load of block-scaled tensors runs the same unpacking here (training/seam_mx_unpack.mojo). No member family. Exports `mjunit_fpeight_v1` only."""
+an FP8 file rebuilds this library alone. It asks no other unit and answers two, lmbyte (the host) and
+nntrain (the device): a byte language model's load of block-scaled tensors runs the same unpacking here
+(training/seam_mx_unpack.mojo). No member family. Exports `mjunit_fpeight_v1` only."""
 from core.function_schema_rows_fpeight import function_schema_rows_fpeight
 from core.member_schema_seam import schema_rows_put
 from core.native_descriptor_abi import NativeDescriptorError
