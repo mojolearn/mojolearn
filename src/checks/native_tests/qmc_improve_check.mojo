@@ -89,7 +89,7 @@ def _walk_alone(which: Int) raises -> List[Float32]:
     _ = len(sums)  # read and written through its address above
     _ = len(x)
     # a walk that makes no exchange would be the same whatever the rounds: the samples of more than two points make some
-    require(n == 2 or made > 2,"sample " + String(which) + " makes " + String(made) + " exchanges")
+    require(n == 2 or made > 2, "sample " + String(which) + " makes " + String(made) + " exchanges")
     return x^
 
 
