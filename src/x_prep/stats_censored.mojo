@@ -18,7 +18,8 @@ from std.sys.info import is_apple_gpu
 from core.contin_d64 import CONT_NCF
 from core.contin_laws import (
     law_beta_ask, law_beta_is_far, law_beta_other, law_has_beta, law_log_is_of_tail, law_log_of_tail, law_log_shape,
-    law_log_tail_side, law_logpdf_at, law_lower, law_tail_side, law_upper,
+    law_log_tail_side, law_logpdf_at, law_lower, law_tail_side, law_upper, law_log_beside, law_log_is_high, law_tail_is_log,
+    law_tail_or_log, law_far_is_tail, law_tail_far, law_tail_is_lost,
 )
 from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, disnan, dlog, dlt, dmul,
@@ -44,7 +45,8 @@ def _beside_term[DIST: Int](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2: 
     In an Apple kernel, where the Mojo compiler's Metal path inlines every call (core/contin_d64.mojo's module note, ONE SITE), the
     further laws' two logarithms are one site with the side a word, and the interval's up to three tails turns at one site: the
     same calls on the same operands in the same order. Where a law's logarithm is read from its tail (`law_log_is_of_tail`) that
-    tail, and the other one above 1/2, are turns at the interval's site too."""
+    tail, and the other one above 1/2, are turns at the interval's site too; so are the laws whose tail is formed as its
+    logarithm (`law_tail_is_log`)."""
     comptime if is_apple_gpu() and DIST >= ST_MORE:
         comptime ROW = law_row(DIST)
         var below = deq(low, D64_NEG_INF)
@@ -53,7 +55,7 @@ def _beside_term[DIST: Int](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2: 
         var upper = single and not below
         var other = False
         if single:
-            comptime if law_log_is_of_tail(ROW):  # (`law_log_tail`'s values outside the support)
+            comptime if law_log_is_of_tail(ROW) or law_tail_is_log(ROW):  # (`law_log_tail`'s values outside the support)
                 if not dgt(at, law_lower[ROW](s1, s2, s3)):
                     return D64_ZERO if upper else D64_NEG_INF
                 if not dlt(at, law_upper[ROW](s1, s2, s3)):
@@ -62,9 +64,33 @@ def _beside_term[DIST: Int](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2: 
                 return law_log_tail_side[ROW](at, s1, s2, s3, s4, upper)
         # F(z0), and then F(z1) up to one half, S(z0) and S(z1) above it
         var held = D64_ZERO
+        var far = False
         for leg in range(3):  # small-loop(the tails of one interval)
-            var v = law_tail_side[ROW](at, s1, s2, s3, s4, upper)
-            comptime if law_log_is_of_tail(ROW):
+            var v: D64
+            comptime if law_tail_is_log(ROW):  # (the tail and its logarithm are one integral: audit w953c)
+                v = law_tail_or_log[ROW](at, s1, s2, s3, s4, upper, single)
+                if single:
+                    if not other and law_log_is_high(v):
+                        other = True
+                        upper = not upper
+                        continue
+                    return dadd(law_log_beside(v) if other else v, D64_ZERO)  # (-0 as +0)
+            elif law_far_is_tail(ROW):  # (its far logarithm is a further turn at the tail's site: audit w953c)
+                v = law_tail_far[ROW](at, s1, s2, s3, upper, far)
+                if single:
+                    if far:
+                        return dadd(v, D64_ZERO)  # (-0 as +0)
+                    if not other and dgt(v, D64_HALF):
+                        other = True
+                        upper = not upper
+                        continue
+                    if not other and law_tail_is_lost(v):
+                        far = True
+                        continue
+                    return dadd(sd_log1p(dneg(v)) if other else dlog(v), D64_ZERO)
+            else:
+                v = law_tail_side[ROW](at, s1, s2, s3, s4, upper)
+            comptime if law_log_is_of_tail(ROW) and not law_far_is_tail(ROW):
                 if single:
                     if not other and dgt(v, D64_HALF):
                         other = True

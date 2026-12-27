@@ -7,15 +7,13 @@
 -    return _d_gamma_inv(a, dsub(D64_ONE, y), y, not dgt(y, D64_HALF))  # (`d_gammaincinv`'s rule)
 +    return _d_gamma_inv(a, y, dsub(D64_ONE, y), not dgt(y, D64_HALF))  # SABOTAGE tails-inverse-arguments (lane w654): gammainccinv's probability and its complement swapped
 
-@@ -836,7 +836,7 @@
+@@ -1657,5 +1657,5 @@
          return D64_ONE
      if deq(y, D64_ONE):
          return D64_ZERO
 -    return _d_beta_inv(a, b, dsub(D64_ONE, y), y, not dgt(y, D64_HALF))  # (`d_gammaincinv`'s rule)
 +    return _d_beta_inv(b, a, dsub(D64_ONE, y), y, not dgt(y, D64_HALF))  # SABOTAGE tails-inverse-arguments (lane w654): betainccinv's a and b swapped
 
-
- # ================================================================ the normal distribution
 @@ -1004,12 +1004,12 @@
 
  def d_chdtrc(v: D64, x: D64) -> D64:

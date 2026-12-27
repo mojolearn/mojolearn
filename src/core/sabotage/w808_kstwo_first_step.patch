@@ -1,10 +1,8 @@
 diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
 --- a/core/contin_laws_integral.mojo
 +++ b/core/contin_laws_integral.mojo
-@@ -1249,5 +1249,5 @@
-     if dle(t, D64_ONE):
-         # n! ((2 n x - 1) / n)^n
--        low = dexp(dadd(_ks_head(n), dmul(n, dsub(dlog(dsub(dmul(D64_TWO, t), D64_ONE)), D64_ONE))))
-+        low = dexp(dadd(_ks_head(n), dmul(n, dsub(dlog(dsub(t, D64_HALF)), D64_ONE))))  # SABOTAGE w808-kstwo-first-step: half the distance above 1 / (2 n), both columns
-     else:
-         var far = _ks_far(n, x)
+@@ -2394,3 +2394,3 @@
+     """The logarithm of n! ((2 n x - 1) / n)^n, the lower tail up to t = n x = 1, `head` = `_ks_head`(n)."""
+-    return dadd(head, dmul(n, dsub(dlog(dsub(dmul(D64_TWO, t), D64_ONE)), D64_ONE)))
++    return dadd(head, dmul(n, dsub(dlog(dsub(t, D64_HALF)), D64_ONE)))  # SABOTAGE w808-kstwo-first-step: half the distance above 1 / (2 n), both columns
+

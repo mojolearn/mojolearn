@@ -46,12 +46,12 @@ from core.contin_d64 import (
     gamma_low_log_tail, gamma_low_quantile, gamma_low_tail, normal_outside_log, quantile_solve, SolvedLaw, vm_far_log,
 )
 from core.contin_laws_integral import (
-    LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, LineTeam, LoneWorker, gauss_log_lower, gauss_mirror, gig_log_shape, gig_log_upper,
+    LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, LineTeam, LoneWorker, gauss_log_lower, gauss_log_two_one, gauss_mirror, gig_log_shape, gig_log_upper,
     gig_logpdf, irwin_low, irwin_pdf, ksone_pdf, ksone_tail, kstwo_far_log, kstwo_logpdf, kstwo_tail, landau_logpdf, landau_tail,
     mix_log_norm, mix_log_shape, mix_log_upper, mix_logpdf, pareto_lognorm_log_density, pareto_lognorm_log_tail,
     pareto_lognorm_logpdf, range_log, stable_logpdf, stable_tail, stable_zeta,
 )
-from core.contin_laws_integral import stable_far_log_tail  # lane w866
+from core.contin_laws_integral import kstwo_ask, stable_far_log_tail  # lane w866
 from core.d64_math import dcospi, dsinpi, dtanpi
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dfloor, dlog,
@@ -1573,6 +1573,14 @@ def _tail_is_a_logarithm(dist: Int) -> Bool:
             or dist == LAW_DPARETO_LOGNORM or dist == LAW_STUDENTIZED_RANGE)
 
 
+@always_inline
+def _gauss_beside_zero(x: D64, a: D64) -> Bool:
+    """gausshyper's upper tail is one less the lower one. (Lane w866) beside 0 the mirror's 1 - x has rounded x away: below a / 1024
+    that costs 1e-13 of the lower tail and from 1e-16 down all of it (a small a piles the law there: the upper tail at 1e-300 was
+    1 for 0.57); one less the lower tail holds 1e-16 of it. One compare per value."""
+    return dlt(x, dmul(a, _GAUSS_NEAR))
+
+
 def _integral_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
     """The logarithm of a tail inside the support (core/contin_laws_integral.mojo): each lower tail that is a mirror's upper one is
     taken there."""
@@ -1591,17 +1599,22 @@ def _integral_log_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, up
     elif DIST == LAW_GENINVGAUSS:
         return gig_log_upper(x if upper else ddiv(D64_ONE, x), s1 if upper else dneg(s1), s2)
     elif DIST == LAW_GAUSSHYPER:
-        if upper:
-            # (lane w866) beside 0 the mirror's 1 - x has rounded x away: below a / 1024 that costs 1e-13 of the lower tail and
-            # from 1e-16 down all of it (a small a piles the law there: the upper tail at 1e-300 was 1 for 0.57); one less the
-            # lower tail holds 1e-16 of it. One compare per value
-            if dlt(x, dmul(s1, _GAUSS_NEAR)):
-                var whole = gauss_log_lower(D64_ONE, s1, s2, s3, s4)
-                return sd_log1mexp(dsub(whole, gauss_log_lower(x, s1, s2, s3, s4)))
-            var z = gauss_mirror(s4)
-            return dsub(gauss_log_lower(dsub(D64_ONE, x), s2, s1, s3, z), gauss_log_lower(D64_ONE, s2, s1, s3, z))
+        comptime if is_apple_gpu():
+            # (audit w953c: the integral up to the point and the whole one, of the law or of its mirror, are turns at one site)
+            var near = upper and _gauss_beside_zero(x, s1)
+            var turned = upper and not near
+            var two = gauss_log_two_one(dsub(D64_ONE, x) if turned else x, s2 if turned else s1, s1 if turned else s2, s3,
+                                        gauss_mirror(s4) if turned else s4)
+            return sd_log1mexp(dsub(two[1], two[0])) if near else dsub(two[0], two[1])
         else:
-            return dsub(gauss_log_lower(x, s1, s2, s3, s4), gauss_log_lower(D64_ONE, s1, s2, s3, s4))
+            if upper:
+                if _gauss_beside_zero(x, s1):
+                    var whole = gauss_log_lower(D64_ONE, s1, s2, s3, s4)
+                    return sd_log1mexp(dsub(whole, gauss_log_lower(x, s1, s2, s3, s4)))
+                var z = gauss_mirror(s4)
+                return dsub(gauss_log_lower(dsub(D64_ONE, x), s2, s1, s3, z), gauss_log_lower(D64_ONE, s2, s1, s3, z))
+            else:
+                return dsub(gauss_log_lower(x, s1, s2, s3, s4), gauss_log_lower(D64_ONE, s1, s2, s3, s4))
     elif DIST == LAW_DPARETO_LOGNORM:
         return pareto_lognorm_log_tail(dlog(x), s1, s2, s3, s4, upper)
     else:
@@ -1674,6 +1687,62 @@ def _inside_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper: B
         return cont_tail_side[CONT_NCX2](dmul(x, x), D64_TWO, dmul(s1, s1), s3, upper)
 
 
+def law_tail_is_log(dist: Int) -> Bool:
+    """(compile time) The laws whose tail is formed as its logarithm: a caller in an Apple kernel that reads tails and their
+    logarithms holds the integral once (`law_tail_or_log`; x_prep/stats_censored.mojo, audit w953c)."""
+    return _tail_is_a_logarithm(dist)
+
+
+@always_inline
+def law_tail_or_log[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper: Bool, log: Bool) -> D64:
+    """Of a law of `law_tail_is_log`, in an Apple kernel, at one site: `law_tail_side` at any x, or for `log` the logarithm of that
+    tail inside the support as its integral gives it (`law_log_is_high` says when the other tail has the digits)."""
+    if not log:
+        if not dgt(x, law_lower[DIST](s1, s2, s3)):
+            return D64_ONE if upper else D64_ZERO
+        if not dlt(x, law_upper[DIST](s1, s2, s3)):
+            return D64_ZERO if upper else D64_ONE
+    var v = _integral_log_side[DIST](x, s1, s2, s3, s4, upper)
+    return v if log else dmin(D64_ONE, dexp(v))
+
+
+def law_far_is_tail(dist: Int) -> Bool:
+    """(compile time) The laws of `law_log_is_of_tail` whose far logarithm reads the parts its tail is made of: a caller in an Apple
+    kernel that reads both holds them once (`law_tail_far`)."""
+    return dist == LAW_KSTWO
+
+
+@always_inline
+def law_tail_far[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool, far: Bool) -> D64:
+    """Of a law of `law_far_is_tail`, in an Apple kernel, at one site: `law_tail_side` at any x, or for `far` the logarithm of that tail
+    where `law_tail_is_lost` says that it has left the float64 range (`_far_log_tail`)."""
+    comptime assert DIST == LAW_KSTWO, "a law whose far logarithm is its own"
+    if not far:
+        if not dgt(x, law_lower[DIST](s1, s2, s3)):
+            return D64_ONE if upper else D64_ZERO
+        if not dlt(x, law_upper[DIST](s1, s2, s3)):
+            return D64_ZERO if upper else D64_ONE
+    return kstwo_ask(x, s1, upper, far)
+
+
+@always_inline
+def law_tail_is_lost(v: D64) -> Bool:
+    """`law_log_of_tail`'s rule: the logarithm of the tail v is the far one."""
+    return not dgt(v, _E_300)
+
+
+@always_inline
+def law_log_is_high(v: D64) -> Bool:
+    """The logarithm of a tail above one half: it is read from the other one's (`law_log_beside`)."""
+    return dgt(v, dneg(_LN2))
+
+
+@always_inline
+def law_log_beside(v: D64) -> D64:
+    """The logarithm of a tail from the other one's logarithm v."""
+    return sd_log1p(dneg(dmin(D64_ONE, dexp(v))))
+
+
 @always_inline
 def _log_inside_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper: Bool) -> D64:
     """`law_log_tail` of a law of `_one_site` inside its support, in an Apple kernel: the tail asked for, and where it is above 1/2
@@ -1684,11 +1753,11 @@ def _log_inside_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, uppe
     comptime if _tail_is_a_logarithm(DIST):
         for _ in range(2):  # small-loop(two tails of one value)
             v = _integral_log_side[DIST](x, s1, s2, s3, s4, side)
-            if other or not dgt(v, dneg(_LN2)):
+            if other or not law_log_is_high(v):
                 break
             other = True
             side = not upper
-        return sd_log1p(dneg(dmin(D64_ONE, dexp(v)))) if other else v
+        return law_log_beside(v) if other else v
     else:
         for _ in range(2):  # small-loop(two tails of one value)
             v = _inside_side[DIST](x, s1, s2, s3, s4, side)
@@ -2123,10 +2192,18 @@ def _integral_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, sha
 
 def range_logpdf[Team: LineTeam](x: D64, k: D64, df: D64, mut team: Team) -> D64:
     """The log density at a finite x >= 0."""
-    if deq(x, D64_ZERO):  # as x^(k - 2)
-        var least = range_log[LT_STUDENT_PDF](_E_8, k, df, team) if deq(k, D64_TWO) else D64_ZERO
-        return _power_end(dsub(k, D64_TWO), least)
-    return range_log[LT_STUDENT_PDF](x, k, df, team)
+    comptime if is_apple_gpu():
+        # (audit w953c: the two integrals below at one site, core/contin_laws_integral.mojo's note above `line_log_integral`)
+        var at_zero = deq(x, D64_ZERO)
+        var word = D64_ZERO
+        if not at_zero or deq(k, D64_TWO):
+            word = range_log[LT_STUDENT_PDF](_E_8 if at_zero else x, k, df, team)
+        return _power_end(dsub(k, D64_TWO), word) if at_zero else word
+    else:
+        if deq(x, D64_ZERO):  # as x^(k - 2)
+            var least = range_log[LT_STUDENT_PDF](_E_8, k, df, team) if deq(k, D64_TWO) else D64_ZERO
+            return _power_end(dsub(k, D64_TWO), least)
+        return range_log[LT_STUDENT_PDF](x, k, df, team)
 
 
 def range_tail[UPPER: Bool, Team: LineTeam](x: D64, k: D64, df: D64, mut team: Team) -> D64:
@@ -2682,6 +2759,94 @@ def _integral_quantile[DIST: Int, UPPER: Bool, Team: LineTeam](p: D64, s1: D64, 
 def _integral_quantile_side[DIST: Int, Team: LineTeam](p: D64, s1: D64, s2: D64, s3: D64, s4: D64, above: Bool,
                                                        mut team: Team) -> D64:
     """`_integral_quantile` with the side a word: the upper tail's for `above`."""
+    comptime if is_apple_gpu():
+        return _integral_quantile_one[DIST](p, s1, s2, s3, s4, above, team)
+    else:
+        return _integral_quantile_sites[DIST](p, s1, s2, s3, s4, above, team)
+
+
+@always_inline
+def _solve_slope(lp: D64, slant: D64, level: D64) -> D64:
+    """The slope of the tail's logarithm `level` over the solver's variable, the sign apart: from the log density `lp` at x and the
+    logarithm of dx / dw, `slant`."""
+    return dsub(dadd(lp, slant), level)
+
+
+@always_inline
+def _integral_quantile_one[DIST: Int, Team: LineTeam](p: D64, s1: D64, s2: D64, s3: D64, s4: D64, above: Bool,
+                                                      mut team: Team) -> D64:
+    """`_integral_quantile_side` in an Apple kernel (audit w953c; core/contin_laws_integral.mojo's note above `line_log_integral`): the
+    bracket's doublings and the Newton steps are turns that read the tail at one site, at the same places in the same order."""
+    var lower = law_lower[DIST](s1, s2, s3)
+    var upper = law_upper[DIST](s1, s2, s3)
+    var w = D64_ZERO
+    comptime if DIST == LAW_DPARETO_LOGNORM:
+        w = s1
+    var step = D64_ONE
+    var lo = D64_NEG_INF
+    var hi = D64_INF
+    var goal = D64_ZERO
+    var shape = D64_ZERO
+    var closing = True  # the bracket is not closed yet
+    var tries = 0
+    var steps = 0
+    while closing or steps < _STEPS:  # small-loop(the readings of one scalar's quantile)
+        var place = _solve_place[DIST](w, lower, upper)
+        var r = _tail_by[DIST](place[0], s1, s2, s3, s4, above, team)
+        if closing:
+            if disnan(r):
+                return D64_NAN
+            var closed: Bool
+            if (dgt(r, p) if above else dlt(r, p)):
+                lo = w
+                closed = not deq(hi, D64_INF)
+                w = dadd(w, step)
+            else:
+                hi = w
+                closed = not deq(lo, D64_NEG_INF)
+                w = dsub(w, step)
+            step = dmul(D64_TWO, step)
+            tries += 1
+            if not closed and tries < (64 if _by_log(DIST) else 12):
+                continue
+            if deq(hi, D64_INF):
+                return integral_place[DIST](lo, lower, upper)[0]
+            if deq(lo, D64_NEG_INF):
+                return integral_place[DIST](hi, lower, upper)[0]
+            goal = dlog(p)
+            shape = law_log_shape[DIST](s1, s2, s3, s4)
+            w = dmul(D64_HALF, dadd(lo, hi))
+            closing = False
+            continue
+        steps += 1
+        if deq(r, p):
+            break
+        if (dgt(r, p) if above else dlt(r, p)):
+            lo = w
+        else:
+            hi = w
+        var next_ = D64_NAN
+        if dgt(r, D64_ZERO):
+            var level = dlog(r)
+            var slope = _solve_slope(_logpdf_by[DIST](place[0], s1, s2, s3, shape, s4, team), place[1], level)
+            var move = dmul(dsub(level, goal), dexp(dneg(slope)))
+            next_ = dadd(w, move) if above else dsub(w, move)
+            if not dgt(dabs(dsub(level, goal)), _E_9) and _finite(next_):  # (the one stop: `_integral_quantile_sites`)
+                w = next_
+                break
+        if not (dgt(next_, lo) and dlt(next_, hi)):
+            w = dmul(D64_HALF, dadd(lo, hi))
+            if not (dgt(w, lo) and dlt(w, hi)):
+                break
+            continue
+        w = next_
+    return integral_place[DIST](w, lower, upper)[0]
+
+
+@always_inline
+def _integral_quantile_sites[DIST: Int, Team: LineTeam](p: D64, s1: D64, s2: D64, s3: D64, s4: D64, above: Bool,
+                                                        mut team: Team) -> D64:
+    """`_integral_quantile_side` in every column but an Apple kernel."""
     var lower = law_lower[DIST](s1, s2, s3)
     var upper = law_upper[DIST](s1, s2, s3)
     var w = D64_ZERO
@@ -2724,7 +2889,7 @@ def _integral_quantile_side[DIST: Int, Team: LineTeam](p: D64, s1: D64, s2: D64,
         var next_ = D64_NAN
         if dgt(r, D64_ZERO):
             var level = dlog(r)
-            var slope = dsub(dadd(_logpdf_by[DIST](place[0], s1, s2, s3, shape, s4, team), place[1]), level)
+            var slope = _solve_slope(_logpdf_by[DIST](place[0], s1, s2, s3, shape, s4, team), place[1], level)
             var move = dmul(dsub(level, goal), dexp(dneg(slope)))
             next_ = dadd(w, move) if above else dsub(w, move)
             # (the one stop is the tail's: within 1e-9 of the goal, and the step taken from there squares it. A step in w below

@@ -54,6 +54,7 @@ from core.special_dist_d64 import gl16_at
 from core.special_elem_d64 import sx_expn
 from core.tails_d64 import (
     _d_gamma_log_front, _q, d_betainc, d_betaincc, d_beta_log_front, d_gammainc, d_gammaincc, d_log_gamma_ratio,
+    d_beta_ask, d_beta_log_front_arm, d_gamma_side, D_BETA_VALUE,
 )
 
 #: the distributions, one row each in every table below
@@ -226,13 +227,25 @@ def _unit(p: D64) -> D64:
 
 def d_binom_logpmf(k: D64, n: D64, p: D64) -> D64:
     """log of C(n, k) p^k (1 - p)^(n - k) for integers 0 <= k <= n and 0 <= p <= 1 (the module note)."""
+    return _binom_logpmf_arm(k, n, p)
+
+
+@always_inline
+def _binom_logpmf_arm(k: D64, n: D64, p: D64) -> D64:
+    """`d_binom_logpmf`'s statements, inlined: for an Apple kernel's loop of three (`d_hypergeom_logpmf`), which keeps one site only
+    where its body is the inlined function (AGENTS.md part 6; audit w953c)."""
     if deq(n, D64_ZERO):
         return D64_ZERO
     if deq(p, D64_ZERO):
         return D64_ZERO if deq(k, D64_ZERO) else D64_NEG_INF
     if deq(p, D64_ONE):
         return D64_ZERO if deq(k, n) else D64_NEG_INF
-    var front = d_beta_log_front(dadd(k, D64_ONE), dadd(dsub(n, k), D64_ONE), p, dsub(D64_ONE, p))
+    return _binom_of_front(d_beta_log_front_arm(dadd(k, D64_ONE), dadd(dsub(n, k), D64_ONE), p, dsub(D64_ONE, p)), n, p)
+
+
+@always_inline
+def _binom_of_front(front: D64, n: D64, p: D64) -> D64:
+    """The binomial log mass from its beta prefix, 0 < p < 1: less log p, log(1 - p) and log(n + 1)."""
     return dsub(dsub(dsub(front, dlog(p)), sd_log1p(dneg(p))), dlog(dadd(n, D64_ONE)))
 
 
@@ -241,8 +254,37 @@ def d_hypergeom_logpmf(k: D64, total: D64, good: D64, drawn: D64) -> D64:
     if deq(drawn, D64_ZERO) or deq(drawn, total):
         return D64_ZERO  # one table only
     var r = ddiv(drawn, total)
-    var head = dadd(d_binom_logpmf(k, good, r), d_binom_logpmf(dsub(drawn, k), dsub(total, good), r))
-    return dsub(head, d_binom_logpmf(drawn, total, r))
+    comptime if is_apple_gpu():
+        # (audit w953c: the three binomial masses are turns at one site: each some 147,000 instructions inlined)
+        var head = D64_ZERO
+        for leg in range(3):  # small-loop(the three masses, in the order of the statements below)
+            var v = _binom_logpmf_arm(k if leg == 0 else (dsub(drawn, k) if leg == 1 else drawn),
+                                      good if leg == 0 else (dsub(total, good) if leg == 1 else total), r)
+            head = v if leg == 0 else (dadd(head, v) if leg == 1 else dsub(head, v))
+        return head
+    else:
+        var head = dadd(d_binom_logpmf(k, good, r), d_binom_logpmf(dsub(drawn, k), dsub(total, good), r))
+        return dsub(head, d_binom_logpmf(drawn, total, r))
+
+
+@always_inline
+def _posterior_fronts(a: D64, b: D64, up: D64, down: D64, a3: D64, b3: D64, x: D64, y: D64, y3: D64, third: Bool,
+                      mut head: D64) -> D64:
+    """What betabinom's and betanbinom's log masses read, in an Apple kernel: the beta prefix at (a, b, x, y) less the one at
+    (up, down, x, y) into `head`, and for `third` the one at (a3, b3, x, y3), as three turns at one site (audit w953c)."""
+    var last = D64_ZERO
+    for leg in range(3):  # small-loop(the three prefixes)
+        if leg == 2 and not third:
+            break
+        var v = d_beta_log_front_arm(a if leg == 0 else (up if leg == 1 else a3), b if leg == 0 else (down if leg == 1 else b3),
+                                     x, y3 if leg == 2 else y)
+        if leg == 0:
+            head = v
+        elif leg == 1:
+            head = dsub(head, v)
+        else:
+            last = v
+    return last
 
 
 def disc_logpmf[DIST: Int](k: D64, s1: D64, s2: D64, s3: D64) -> D64:
@@ -279,8 +321,20 @@ def disc_logpmf[DIST: Int](k: D64, s1: D64, s2: D64, s3: D64) -> D64:
         var whole = dadd(up, down)
         var x = ddiv(up, whole)
         var y = ddiv(down, whole)
-        var head = dsub(d_beta_log_front(s2, s3, x, y), d_beta_log_front(up, down, x, y))
-        return dadd(head, d_binom_logpmf(k, s1, x))
+        comptime if is_apple_gpu():
+            var head = D64_ZERO
+            var inside = not deq(x, D64_ZERO) and not deq(x, D64_ONE)
+            var front = _posterior_fronts(s2, s3, up, down, dadd(k, D64_ONE), dadd(dsub(s1, k), D64_ONE), x, y,
+                                          dsub(D64_ONE, x), inside, head)
+            var mass: D64
+            if inside:
+                mass = _binom_of_front(front, s1, x)
+            else:  # (`d_binom_logpmf` at p = 0 and 1)
+                mass = D64_ZERO if deq(k, s1 if deq(x, D64_ONE) else D64_ZERO) else D64_NEG_INF
+            return dadd(head, mass)
+        else:
+            var head = dsub(d_beta_log_front(s2, s3, x, y), d_beta_log_front(up, down, x, y))
+            return dadd(head, d_binom_logpmf(k, s1, x))
     elif DIST == DISC_BETANBINOM:
         # nbinom(k; n, x) over the two beta prefixes at x = (a + n) / (a + n + b + k)
         if deq(s1, D64_ZERO):
@@ -290,8 +344,13 @@ def disc_logpmf[DIST: Int](k: D64, s1: D64, s2: D64, s3: D64) -> D64:
         var whole = dadd(up, down)
         var x = ddiv(up, whole)
         var y = ddiv(down, whole)
-        var head = dsub(d_beta_log_front(s2, s3, x, y), d_beta_log_front(up, down, x, y))
-        return dadd(head, dsub(dsub(d_beta_log_front(s1, dadd(k, D64_ONE), x, y), dlog(y)), dlog(dadd(s1, k))))
+        comptime if is_apple_gpu():
+            var head = D64_ZERO
+            var front = _posterior_fronts(s2, s3, up, down, s1, dadd(k, D64_ONE), x, y, y, True, head)
+            return dadd(head, dsub(dsub(front, dlog(y)), dlog(dadd(s1, k))))
+        else:
+            var head = dsub(d_beta_log_front(s2, s3, x, y), d_beta_log_front(up, down, x, y))
+            return dadd(head, dsub(dsub(d_beta_log_front(s1, dadd(k, D64_ONE), x, y), dlog(y)), dlog(dadd(s1, k))))
     elif DIST == DISC_BOLTZMANN:
         var fact = dsub(sd_log1mexp(s1), sd_log1mexp(dmul(s1, s2)))
         return dsub(fact, dmul(s1, k))
@@ -393,6 +452,7 @@ def disc_pmf[DIST: Int](k: D64, s1: D64, s2: D64, s3: D64) -> D64:
 # ================================================================ the tails
 
 
+@always_inline
 def _hyper_side(k: D64, total: D64, good: D64, drawn: D64, upper: Bool) -> D64:
     """The sum of the hypergeometric masses at and below k (`upper` False) or at and above it, k in the support and the
     sum running away from the mean, each mass the last one times the exact ratio of the two, until a term is below
@@ -419,14 +479,21 @@ def _hyper_side(k: D64, total: D64, good: D64, drawn: D64, upper: Bool) -> D64:
     return acc
 
 
+@always_inline
 def _hyper_tail(k: D64, total: D64, good: D64, drawn: D64, upper: Bool) -> D64:
     """P(X > k) (`upper`) or P(X <= k), lower end <= k < upper end: the side of k away from the mean is summed, the other
     one is its complement."""
-    if dlt(k, ddiv(dmul(good, drawn), total)):
-        var lo = _hyper_side(k, total, good, drawn, False)
-        return dsub(D64_ONE, lo) if upper else lo
-    var hi = _hyper_side(dadd(k, D64_ONE), total, good, drawn, True)
-    return hi if upper else dsub(D64_ONE, hi)
+    comptime if is_apple_gpu():
+        # (lane w953 round 4: the two sides of the mean at one site, as betabinom's: the same call on the same operands)
+        var below = dlt(k, ddiv(dmul(good, drawn), total))
+        var side = _hyper_side(k if below else dadd(k, D64_ONE), total, good, drawn, not below)
+        return dsub(D64_ONE, side) if below == upper else side
+    else:
+        if dlt(k, ddiv(dmul(good, drawn), total)):
+            var lo = _hyper_side(k, total, good, drawn, False)
+            return dsub(D64_ONE, lo) if upper else lo
+        var hi = _hyper_side(dadd(k, D64_ONE), total, good, drawn, True)
+        return hi if upper else dsub(D64_ONE, hi)
 
 
 @always_inline
@@ -501,11 +568,13 @@ def _logser_beyond(first: D64, p: D64) -> D64:
     return dadd(total, part)
 
 
-def _logser_tail[UPPER: Bool](k: D64, p: D64) -> D64:
+@always_inline
+def _logser_tail(k: D64, p: D64, upper: Bool) -> D64:
     """logser's tails at any k and p: the upper one summed on its own side (`_logser_beyond`), the lower one its complement but
-    for the first 64 values, whose terms are added."""
+    for the first 64 values, whose terms are added. (`upper` is a compile-time word but in an Apple kernel's quantile: lane
+    w953 round 4, `_disc_tail_side`.)"""
     var whole = dneg(sd_log1p(dneg(p)))
-    comptime if not UPPER:
+    if not upper:
         if dle(k, _SIXTY_FOUR):
             var total = D64_ZERO
             var rate = dlog(p)
@@ -515,7 +584,7 @@ def _logser_tail[UPPER: Bool](k: D64, p: D64) -> D64:
                 j = dadd(j, D64_ONE)
             return ddiv(total, whole)
     var far = ddiv(_logser_beyond(dadd(k, D64_ONE), p), whole)
-    return far if UPPER else dsub(D64_ONE, far)
+    return far if upper else dsub(D64_ONE, far)
 
 
 @always_inline
@@ -569,47 +638,166 @@ def _betanbinom_between(lo: D64, hi: D64, n: D64, a: D64, b: D64) -> D64:
     return dadd(dadd(total, dmul(D64_HALF, last)), ddiv(slope, _TWELVE))
 
 
-def _disc_tail[DIST: Int, UPPER: Bool](k: D64, s1: D64, s2: D64, s3: D64) -> D64:
-    """P(X <= k), or P(X > k) for UPPER, at an integer k, lower end <= k < upper end: each formed directly."""
+@always_inline
+def _betanbinom_between_one(lo: D64, hi: D64, n: D64, a: D64, b: D64) -> D64:
+    """`_betanbinom_between` in an Apple kernel (audit w953c: the Mojo compiler's Metal path inlines every call, and the mass, three
+    beta prefixes, stood at five sites there): each of its readings of the mass is a turn at ONE site, at the same places in
+    the same order, and the same sums are made of them. `read`: 0 to 15 a panel's nodes, two a node of the rule (above the middle,
+    then below it), 16 the lower end, 17 the upper end or the far end of an endless sum."""
+    var share = dadd(dadd(ddiv(D64_ONE, a), ddiv(D64_ONE, b)), ddiv(D64_ONE, n))
+    var wide = dmin(D64_ONE, dsqrt(share))
+    var u = dlog(lo)
+    var endless = deq(hi, D64_INF)
+    var end = dadd(dlog(dmax(lo, dadd(dadd(n, a), b))), _FORTY) if endless else dlog(hi)
+    var total = D64_ZERO
+    var before = D64_ZERO
+    var done = False
+    var width = D64_ZERO
+    var half = D64_ZERO
+    var middle = D64_ZERO
+    var panel = D64_ZERO
+    var above = D64_ZERO
+    var read_ = 0 if dlt(u, end) else 16
+    while True:  # small-loop(the readings of one scalar's integral)
+        var x = lo
+        var gw = D64_ZERO
+        if read_ < 16:
+            if read_ == 0:
+                width = dmin(wide, dsub(end, u))
+                half = dmul(D64_HALF, width)
+                middle = dadd(u, half)
+                panel = D64_ZERO
+            var gx = D64_ZERO
+            gl16_at(read_ // 2, gx, gw)
+            var off = dmul(half, gx)
+            x = dexp(dadd(middle, off) if read_ % 2 == 0 else dsub(middle, off))
+        elif read_ == 17:
+            x = dexp(end) if endless else hi
+        var v = _betanbinom_mass(x, n, a, b)
+        if read_ < 16:
+            if read_ % 2 == 0:
+                above = v
+            else:
+                panel = dadd(panel, dmul(gw, dadd(above, v)))
+            read_ += 1
+            if read_ == 16:
+                panel = dmul(half, panel)
+                total = dadd(total, panel)
+                u = dadd(u, width)
+                if endless and dle(panel, before) and not dgt(panel, dmul(total, _EPS)):
+                    done = True
+                else:
+                    before = panel
+                    if dlt(u, end):
+                        read_ = 0
+            continue
+        var place = lo if read_ == 16 else hi
+        if read_ == 17 and endless:
+            return dadd(total, ddiv(v, a))
+        var own = ddiv(v, place)
+        var slope = ddiv(dmul(own, dsub(_mass_ratio[DISC_BETANBINOM](place, n, a, b), D64_ONE)), _TWELVE)
+        total = dadd(total, dmul(D64_HALF, own))
+        if read_ == 17:
+            return dadd(total, slope)
+        total = dsub(total, slope)
+        if done:
+            return total
+        read_ = 17
+
+
+@always_inline
+def _betanbinom_side(k: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
+    """betanbinom's tails in an Apple kernel (audit w953c), the statements of `_disc_tail_side`'s other columns with the sum of the
+    masses (`_mass_side`) and the integral at one site each. `near`: the value next to k on the side asked for is below 2^16. Then
+    the masses up to k; the upper tail is one less them, or above a half the masses from 2^16 down to k + 1 and the integral
+    beyond. Else the integral from k + 1 on, the upper tail itself; the lower one is one less it, or above a half, the second
+    turn, the masses below 2^16 and the integral from there to k."""
+    var from_ = dadd(k, D64_ONE)
+    var near = dlt(from_ if upper else k, _SMOOTH)
+    var part = D64_ZERO
+    for leg in range(2):  # small-loop(at most two integrals)
+        if near or leg == 1:
+            part = _mass_side[DISC_BETANBINOM](k if near else dsub(_SMOOTH, D64_ONE), False, s1, s2, s3)
+            if near:
+                if not upper:
+                    return part
+                if dle(part, D64_HALF):
+                    return dsub(D64_ONE, part)
+                # the masses up to 2^16 from above down, then what is beyond
+                var i = dsub(_SMOOTH, D64_ONE)
+                var term = _exp_word(disc_logpmf[DISC_BETANBINOM](i, s1, s2, s3))
+                part = term
+                while dgt(i, from_):  # small-loop(the masses of one scalar's tail)
+                    i = dsub(i, D64_ONE)
+                    term = ddiv(term, _mass_ratio[DISC_BETANBINOM](i, s1, s2, s3))
+                    part = dadd(part, term)
+        var beyond = _betanbinom_between_one(_SMOOTH if near or leg == 1 else from_, k if leg == 1 else D64_INF, s1, s2, s3)
+        if near or leg == 1:
+            return dadd(part, beyond)
+        if upper:
+            return beyond
+        if dle(beyond, D64_HALF):
+            return dsub(D64_ONE, beyond)
+    return part  # (every path has answered)
+
+
+@always_inline
+def _disc_tail_side[DIST: Int](k: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
+    """P(X <= k), or P(X > k) for `upper`, at an integer k, lower end <= k < upper end: each formed directly.
+    ONE ARM for the two sides (lane w953 round 4; core/tails_d64.mojo's note at its imports): `disc_tail[DIST, UPPER]` calls
+    it with the side a compile-time word, which folds to the statements each side had; an Apple kernel that reads a tail
+    whose side is known at run time (`disc_quantile`: the side is the half of [0, 1] its probability lies in) calls it once
+    with the side a word, and binom's, nbinom's and poisson's incomplete beta or gamma stand once (`d_beta_ask`,
+    `d_gamma_side`)."""
     comptime if DIST == DISC_BINOM:
         var a = dadd(k, D64_ONE)
         var b = dsub(s1, k)
         var q = dsub(D64_ONE, s2)
-        comptime if UPPER:
-            return d_betainc(a, b, s2, q)
+        comptime if is_apple_gpu():
+            # (`d_beta_side` through the inlined site, `d_beta_ask`: a short loop over a bare call is written out again)
+            return d_beta_ask(a, b, s2, q, not upper, D_BETA_VALUE)
         else:
-            return d_betaincc(a, b, s2, q)
+            if upper:
+                return d_betainc(a, b, s2, q)
+            else:
+                return d_betaincc(a, b, s2, q)
     elif DIST == DISC_BERNOULLI:
-        comptime if UPPER:
+        if upper:
             return s1
         else:
             return dsub(D64_ONE, s1)
     elif DIST == DISC_POISSON:
-        comptime if UPPER:
-            return d_gammainc(dadd(k, D64_ONE), s1)
+        comptime if is_apple_gpu():
+            return d_gamma_side(dadd(k, D64_ONE), s1, not upper)
         else:
-            return d_gammaincc(dadd(k, D64_ONE), s1)
+            if upper:
+                return d_gammainc(dadd(k, D64_ONE), s1)
+            else:
+                return d_gammaincc(dadd(k, D64_ONE), s1)
     elif DIST == DISC_GEOM:
         if deq(s1, D64_ONE):
-            comptime if UPPER:
+            if upper:
                 return D64_ZERO
             else:
                 return D64_ONE
         var e = dmul(k, sd_log1p(dneg(s1)))
-        comptime if UPPER:
+        if upper:
             return dexp(e)
         else:
             return dneg(sd_expm1(e))
     elif DIST == DISC_NBINOM:
         var q = dsub(D64_ONE, s2)
-        comptime if UPPER:
-            return d_betaincc(s1, dadd(k, D64_ONE), s2, q)
+        comptime if is_apple_gpu():
+            return d_beta_ask(s1, dadd(k, D64_ONE), s2, q, upper, D_BETA_VALUE)
         else:
-            return d_betainc(s1, dadd(k, D64_ONE), s2, q)
+            if upper:
+                return d_betaincc(s1, dadd(k, D64_ONE), s2, q)
+            else:
+                return d_betainc(s1, dadd(k, D64_ONE), s2, q)
     elif DIST == DISC_HYPERGEOM:
-        return _hyper_tail(k, s1, s2, s3, UPPER)
+        return _hyper_tail(k, s1, s2, s3, upper)
     elif DIST == DISC_RANDINT:
-        comptime if UPPER:
+        if upper:
             return ddiv(dsub(dsub(s2, D64_ONE), k), dsub(s2, s1))
         else:
             return ddiv(dadd(dsub(k, s1), D64_ONE), dsub(s2, s1))
@@ -619,65 +807,68 @@ def _disc_tail[DIST: Int, UPPER: Bool](k: D64, s1: D64, s2: D64, s3: D64) -> D64
             # (the two sides at one site: core/contin_d64.mojo's module note, ONE SITE)
             var below = dlt(k, ddiv(dmul(s1, s2), dadd(s2, s3)))
             var side = _mass_side[DIST](k if below else dadd(k, D64_ONE), not below, s1, s2, s3)
-            return dsub(D64_ONE, side) if below == UPPER else side
+            return dsub(D64_ONE, side) if below == upper else side
         else:
             if dlt(k, ddiv(dmul(s1, s2), dadd(s2, s3))):
                 var lo = _mass_side[DIST](k, False, s1, s2, s3)
-                return dsub(D64_ONE, lo) if UPPER else lo
+                return dsub(D64_ONE, lo) if upper else lo
             var hi = _mass_side[DIST](dadd(k, D64_ONE), True, s1, s2, s3)
-            return hi if UPPER else dsub(D64_ONE, hi)
+            return hi if upper else dsub(D64_ONE, hi)
     elif DIST == DISC_BETANBINOM:
         # its upper tail falls as k^-a only: mass by mass up to 2^16, past it both sides by `_betanbinom_between`
         if deq(s1, D64_ZERO):
-            return D64_ZERO if UPPER else D64_ONE
-        comptime if UPPER:
-            var from_ = dadd(k, D64_ONE)
-            if dge(from_, _SMOOTH):
-                return _betanbinom_between(from_, D64_INF, s1, s2, s3)
-            var lo = _mass_side[DIST](k, False, s1, s2, s3)
-            if dle(lo, D64_HALF):
-                return dsub(D64_ONE, lo)
-            var near = D64_ZERO
-            if dlt(from_, _SMOOTH):
-                # the masses up to 2^16 from above down, then what is beyond
-                var i = dsub(_SMOOTH, D64_ONE)
-                var term = _exp_word(disc_logpmf[DIST](i, s1, s2, s3))
-                near = term
-                while dgt(i, from_):  # small-loop(the masses of one scalar's tail)
-                    i = dsub(i, D64_ONE)
-                    term = ddiv(term, _mass_ratio[DIST](i, s1, s2, s3))
-                    near = dadd(near, term)
-            return dadd(near, _betanbinom_between(_SMOOTH, D64_INF, s1, s2, s3))
+            return D64_ZERO if upper else D64_ONE
+        comptime if is_apple_gpu():
+            return _betanbinom_side(k, s1, s2, s3, upper)
         else:
-            if dlt(k, _SMOOTH):
-                return _mass_side[DIST](k, False, s1, s2, s3)
-            var beyond = _betanbinom_between(dadd(k, D64_ONE), D64_INF, s1, s2, s3)
-            if dle(beyond, D64_HALF):
-                return dsub(D64_ONE, beyond)
-            return dadd(_mass_side[DIST](dsub(_SMOOTH, D64_ONE), False, s1, s2, s3),
-                        _betanbinom_between(_SMOOTH, k, s1, s2, s3))
+            if upper:
+                var from_ = dadd(k, D64_ONE)
+                if dge(from_, _SMOOTH):
+                    return _betanbinom_between(from_, D64_INF, s1, s2, s3)
+                var lo = _mass_side[DIST](k, False, s1, s2, s3)
+                if dle(lo, D64_HALF):
+                    return dsub(D64_ONE, lo)
+                var near = D64_ZERO
+                if dlt(from_, _SMOOTH):
+                    # the masses up to 2^16 from above down, then what is beyond
+                    var i = dsub(_SMOOTH, D64_ONE)
+                    var term = _exp_word(disc_logpmf[DIST](i, s1, s2, s3))
+                    near = term
+                    while dgt(i, from_):  # small-loop(the masses of one scalar's tail)
+                        i = dsub(i, D64_ONE)
+                        term = ddiv(term, _mass_ratio[DIST](i, s1, s2, s3))
+                        near = dadd(near, term)
+                return dadd(near, _betanbinom_between(_SMOOTH, D64_INF, s1, s2, s3))
+            else:
+                if dlt(k, _SMOOTH):
+                    return _mass_side[DIST](k, False, s1, s2, s3)
+                var beyond = _betanbinom_between(dadd(k, D64_ONE), D64_INF, s1, s2, s3)
+                if dle(beyond, D64_HALF):
+                    return dsub(D64_ONE, beyond)
+                return dadd(_mass_side[DIST](dsub(_SMOOTH, D64_ONE), False, s1, s2, s3),
+                            _betanbinom_between(_SMOOTH, k, s1, s2, s3))
     elif DIST == DISC_BOLTZMANN:
         var whole = sd_expm1(dneg(dmul(s1, s2)))
         var k1 = dadd(k, D64_ONE)
-        comptime if UPPER:
+        if upper:
             return dmul(dexp(dneg(dmul(s1, k1))), ddiv(sd_expm1(dneg(dmul(s1, dsub(s2, k1)))), whole))
         else:
             return ddiv(sd_expm1(dneg(dmul(s1, k1))), whole)
     elif DIST == DISC_PLANCK:
         var e = dneg(dmul(s1, dadd(k, D64_ONE)))
-        return dexp(e) if UPPER else dneg(sd_expm1(e))
+        return dexp(e) if upper else dneg(sd_expm1(e))
     elif DIST == DISC_DLAPLACE:
         # below 0: e^(a k) / (1 + e^-a); from 0 on the upper tail e^(-a (k + 1)) / (1 + e^-a)
         var low = dlt(k, D64_ZERO)
         var far = ddiv(dexp(dmul(s1, k if low else dneg(dadd(k, D64_ONE)))), dadd(D64_ONE, dexp(dneg(s1))))
-        return far if low != UPPER else dsub(D64_ONE, far)
+        return far if low != upper else dsub(D64_ONE, far)
     elif DIST == DISC_LOGSER:
-        return _logser_tail[UPPER](k, s1)
+        return _logser_tail(k, s1, upper)
     elif DIST == DISC_NHYPERGEOM:
         # at most k successes before the r-th failure: at most k of them in the first k + r draws
         if deq(s3, D64_ZERO):
-            return D64_ZERO if UPPER else D64_ONE
-        return _hyper_tail(k, s1, s2, dadd(k, s3), UPPER)
+            return D64_ZERO if upper else D64_ONE
+        return _hyper_tail(k, s1, s2, dadd(k, s3), upper)
     elif DIST == DISC_SKELLAM:
         # P(X <= k) is the noncentral chi-squared law's (Johnson, 1959), its other tail from the side of 0 that k is on
         var one = dmul(D64_TWO, s1)
@@ -686,23 +877,25 @@ def _disc_tail[DIST: Int, UPPER: Bool](k: D64, s1: D64, s2: D64, s3: D64) -> D64
             # (the two sides of 0 at one site: core/contin_d64.mojo's module note, ONE SITE)
             var below = dlt(k, D64_ZERO)
             var x = dmul(dneg(D64_TWO), k) if below else dmul(D64_TWO, dadd(k, D64_ONE))
-            return _ncx2_side(two if below else one, x, one if below else two, below == UPPER)
+            return _ncx2_side(two if below else one, x, one if below else two, below == upper)
         else:
             if dlt(k, D64_ZERO):
-                return _ncx2_tail[UPPER](two, dmul(dneg(D64_TWO), k), one)
-            return _ncx2_tail[not UPPER](one, dmul(D64_TWO, dadd(k, D64_ONE)), two)
+                return (_ncx2_tail[True](two, dmul(dneg(D64_TWO), k), one) if upper
+                        else _ncx2_tail[False](two, dmul(dneg(D64_TWO), k), one))
+            return (_ncx2_tail[False](one, dmul(D64_TWO, dadd(k, D64_ONE)), two) if upper
+                    else _ncx2_tail[True](one, dmul(D64_TWO, dadd(k, D64_ONE)), two))
     elif DIST == DISC_YULESIMON:
         var e = dadd(dlog(k), _yule_log_beta(k, s1))
-        return dexp(e) if UPPER else dneg(sd_expm1(e))
+        return dexp(e) if upper else dneg(sd_expm1(e))
     elif DIST == DISC_ZIPF:
-        comptime if UPPER:
+        if upper:
             return ddiv(sd_zeta(s1, dadd(k, D64_ONE)), sd_zeta_riemann(s1))
         else:
             return ddiv(d_power_sum(s1, D64_ONE, k), sd_zeta_riemann(s1))
     else:
         comptime assert DIST == DISC_ZIPFIAN, "a law without a tail"
         var whole = d_power_sum(s1, D64_ONE, s2)
-        comptime if UPPER:
+        if upper:
             return ddiv(d_power_sum(s1, dadd(k, D64_ONE), s2), whole)
         else:
             return ddiv(d_power_sum(s1, D64_ONE, k), whole)
@@ -710,17 +903,43 @@ def _disc_tail[DIST: Int, UPPER: Bool](k: D64, s1: D64, s2: D64, s3: D64) -> D64
 
 def disc_tail[DIST: Int, UPPER: Bool](k: D64, s1: D64, s2: D64, s3: D64) -> D64:
     """P(X <= k), or P(X > k) for UPPER, at any k (its floor), in [0, 1]."""
+    return disc_tail_side[DIST](k, s1, s2, s3, UPPER)
+
+
+@always_inline
+def disc_tail_side[DIST: Int](k: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
+    """`disc_tail` with the side a word (`_disc_tail_side`'s note): the statements `disc_tail` had."""
     if dlt(k, disc_lower[DIST](s1, s2, s3)):
-        comptime if UPPER:
+        if upper:
             return D64_ONE
         else:
             return D64_ZERO
     if dge(k, disc_upper[DIST](s1, s2, s3)):
-        comptime if UPPER:
+        if upper:
             return D64_ZERO
         else:
             return D64_ONE
-    return _unit(_disc_tail[DIST, UPPER](dfloor(k), s1, s2, s3))
+    return _unit(_disc_tail_side[DIST](dfloor(k), s1, s2, s3, upper))
+
+
+@always_inline
+def disc_tails_sum[DIST: Int](near_at: D64, near_upper: Bool, two: Bool, far_at: D64, s1: D64, s2: D64, s3: D64) -> D64:
+    """The tail of side `near_upper` at `near_at`, and for `two` plus the tail of the other side at `far_at` (an exact test's
+    one-sided or two-sided p-value: lane w953 round 4). In an Apple kernel the two tails are two turns at one site of
+    `disc_tail_side`; elsewhere the two calls, the first one first, as they were written."""
+    comptime if is_apple_gpu():
+        var total = D64_ZERO
+        for leg in range(2):  # small-loop(the near tail, then the far one)
+            if leg == 1 and not two:
+                break
+            var v = disc_tail_side[DIST](far_at if leg == 1 else near_at, s1, s2, s3, near_upper != (leg == 1))
+            total = dadd(total, v) if leg == 1 else v
+        return total
+    else:
+        var near = disc_tail_side[DIST](near_at, s1, s2, s3, near_upper)
+        if not two:
+            return near
+        return dadd(near, disc_tail_side[DIST](far_at, s1, s2, s3, not near_upper))
 
 
 # ================================================================ the moments
@@ -1191,6 +1410,13 @@ def _reaches[DIST: Int](k: D64, low: D64, high: D64, s1: D64, s2: D64, s3: D64) 
 
 def disc_quantile[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64) -> D64:
     """The smallest k of the support with cdf(k) >= q, 0 < q < 1 (the module note)."""
+    return disc_quantile_inlined[DIST](q, s1, s2, s3)
+
+
+@always_inline
+def disc_quantile_inlined[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64) -> D64:
+    """`disc_quantile`'s body, inlined: for an Apple kernel that reads two quantiles of one law as two turns of a loop, which
+    keeps one site only where its body is the inlined function (AGENTS.md part 6; lane w953 round 4)."""
     var slack = _q(1, 10000000000000)  # 1e-13
     var low = dmul(q, dsub(D64_ONE, slack))
     var high = dneg(D64_ONE)
@@ -1205,37 +1431,113 @@ def disc_quantile[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64) -> D64:
             start = a  # (a law without a mean)
     var hi = start
     var step = D64_ONE
-    if _reaches[DIST](start, low, high, s1, s2, s3):
-        for _ in range(_DOUBLINGS):  # small-loop(the doubling steps of one scalar)
-            var k = dsub(hi, step)
-            if not dgt(k, lo):
-                break
-            if not _reaches[DIST](k, low, high, s1, s2, s3):
-                lo = k
-                break
-            hi = k
-            step = dadd(step, step)
+    comptime if is_apple_gpu():
+        # THE SEARCH AS ONE LOOP WHOSE BODY READS THE TAIL ONCE (lane w953 round 4). The Mojo compiler's Metal path inlines every
+        # call: the statements under `else` hold the law's tail at five sites of `_reaches`, each both tails, and once more for
+        # the NaN test: eleven copies (a counts' draw kernel was 14.6 million instructions). Here every read is a turn at ONE
+        # site of `disc_tail_side`, whose side is the one `_reaches` reads for this q (the upper tail above 1/2), but for the
+        # NaN test's turn, which reads the lower tail as the statement below does. The turns are the reads the statements
+        # below make, at the same k in the same order, each decided by the same compare, and `lo`, `hi` and `step` move as
+        # there: the same integer comes out. `phase`: 0 the start, 1 the NaN test (only where the side is the upper one: else
+        # the start's own read is that tail), 2 the steps down, 3 the steps up, 4 the bisection.
+        var upper = dge(high, D64_ZERO)
+        var phase = 0
+        var k = start
+        var doubled = 0
+        var halved = 0
+        for _ in range(2 + _DOUBLINGS + _BISECTIONS):  # small-loop(the reads of one scalar's search)
+            var v = disc_tail_side[DIST](k, s1, s2, s3, upper and phase != 1)
+            var reached = dle(v, high) if upper else dge(v, low)
+            if phase == 0:
+                if reached:
+                    phase = 2
+                elif upper:
+                    phase = 1
+                    continue
+                else:
+                    if disnan(v):
+                        return D64_NAN  # shapes past the incomplete beta's bound (1e16): no result
+                    lo = start
+                    phase = 3
+            elif phase == 1:
+                if disnan(v):
+                    return D64_NAN
+                lo = start
+                phase = 3
+            elif phase == 2:
+                if reached:
+                    hi = k
+                    step = dadd(step, step)
+                    doubled += 1
+                else:
+                    lo = k
+                    phase = 4
+            elif phase == 3:
+                if reached:
+                    phase = 4
+                else:
+                    lo = hi
+                    step = dadd(step, step)
+                    doubled += 1
+            else:
+                if reached:
+                    hi = k
+                else:
+                    lo = k
+                halved += 1
+            # the next read's k, or the end
+            if phase == 2:
+                k = dsub(hi, step)
+                if doubled >= _DOUBLINGS or not dgt(k, lo):
+                    phase = 4
+            elif phase == 3:
+                if doubled >= _DOUBLINGS:
+                    phase = 4
+                else:
+                    hi = dadd(lo, step)
+                    if not dlt(hi, b):
+                        hi = b
+                        phase = 4
+                    else:
+                        k = hi
+            if phase == 4:
+                if halved >= _BISECTIONS:
+                    break
+                k = dadd(lo, dfloor(dmul(D64_HALF, dsub(hi, lo))))
+                if not dgt(k, lo) or not dlt(k, hi):
+                    break
     else:
-        if disnan(disc_tail[DIST, False](start, s1, s2, s3)):
-            return D64_NAN  # shapes past the incomplete beta's bound (1e16): no result
-        lo = start
-        for _ in range(_DOUBLINGS):  # small-loop(the doubling steps of one scalar)
-            hi = dadd(lo, step)
-            if not dlt(hi, b):
-                hi = b
-                break
-            if _reaches[DIST](hi, low, high, s1, s2, s3):
-                break
-            lo = hi
-            step = dadd(step, step)
-    for _ in range(_BISECTIONS):  # small-loop(the bisection of one scalar)
-        var mid = dadd(lo, dfloor(dmul(D64_HALF, dsub(hi, lo))))
-        if not dgt(mid, lo) or not dlt(mid, hi):
-            break
-        if _reaches[DIST](mid, low, high, s1, s2, s3):
-            hi = mid
+        if _reaches[DIST](start, low, high, s1, s2, s3):
+            for _ in range(_DOUBLINGS):  # small-loop(the doubling steps of one scalar)
+                var k = dsub(hi, step)
+                if not dgt(k, lo):
+                    break
+                if not _reaches[DIST](k, low, high, s1, s2, s3):
+                    lo = k
+                    break
+                hi = k
+                step = dadd(step, step)
         else:
-            lo = mid
+            if disnan(disc_tail[DIST, False](start, s1, s2, s3)):
+                return D64_NAN  # shapes past the incomplete beta's bound (1e16): no result
+            lo = start
+            for _ in range(_DOUBLINGS):  # small-loop(the doubling steps of one scalar)
+                hi = dadd(lo, step)
+                if not dlt(hi, b):
+                    hi = b
+                    break
+                if _reaches[DIST](hi, low, high, s1, s2, s3):
+                    break
+                lo = hi
+                step = dadd(step, step)
+        for _ in range(_BISECTIONS):  # small-loop(the bisection of one scalar)
+            var mid = dadd(lo, dfloor(dmul(D64_HALF, dsub(hi, lo))))
+            if not dgt(mid, lo) or not dlt(mid, hi):
+                break
+            if _reaches[DIST](mid, low, high, s1, s2, s3):
+                hi = mid
+            else:
+                lo = mid
     return hi
 
 
@@ -1274,6 +1576,14 @@ def _disc_unbounded[DIST: Int, METHOD: Int](x: D64, loc: D64) -> D64:
 
 def disc_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, s3: D64, loc: D64) -> D64:
     """scipy.stats.<DIST>.<METHOD>(x, shapes, loc) (the module note)."""
+    return disc_eval_inlined[DIST, METHOD](x, s1, s2, s3, loc)
+
+
+@always_inline
+def disc_eval_inlined[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, s3: D64, loc: D64) -> D64:
+    """`disc_eval`'s body, inlined, its tails through `disc_tail_side`: for an Apple kernel that reads the method at two points
+    as two turns of a loop, which keeps one site only where its body is the inlined function (AGENTS.md part 6; lane w953
+    round 4)."""
     if disnan(x) or disnan(loc) or not disc_ok[DIST](s1, s2, s3):
         return D64_NAN
     comptime if DIST == DISC_BINOM or DIST == DISC_POISSON or DIST == DISC_NBINOM:
@@ -1292,9 +1602,9 @@ def disc_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, s3: D64, loc: D6
         if disnan(k):
             return D64_NAN
         comptime if METHOD == DISC_CDF:
-            return disc_tail[DIST, False](k, s1, s2, s3)
+            return disc_tail_side[DIST](k, s1, s2, s3, False)
         elif METHOD == DISC_SF:
-            return disc_tail[DIST, True](k, s1, s2, s3)
+            return disc_tail_side[DIST](k, s1, s2, s3, True)
         else:
             var on = (_whole(k) and dge(k, disc_lower[DIST](s1, s2, s3))
                       and dle(k, disc_upper[DIST](s1, s2, s3)))
