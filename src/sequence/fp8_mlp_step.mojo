@@ -47,7 +47,8 @@ forward_f32 is `linalg.matmul` (the float32 profile's product, mojolearn.identic
 family's intercept and activation bodies; phase 1 proves the product's half (gemm_fp8 == gemm_f32 of the decoded
 operands), the followers are the float32 path's own launches. (2) A fit's whole trajectory (every step's weights) is
 the same bits on Apple, NVIDIA, AMD and the CPU: the packs are integer arithmetic, the decodes exact, the fold shared.
-checks/native_tests/fp8_mlp_check.mojo asserts both on the host column, fp8_mlp_gpu.mojo against it on a device.
+checks/native_tests/fp8_mlp_check.mojo asserts (1) on the host executor and, built for a GPU column, the device
+executor's forward, gradients and two short fits against the host executor's words.
 THE FOLD IS THE float32 PROFILE'S (leaves of `contract_partition(k)`, the balanced tree), NOT this family's float32
 GEMM (sequence/ops.mojo `gemm_dot`, one chain, or its split-K rule): an FP8 fit is therefore not the float32 fit of
 the decoded tensors once an inner extent passes one leaf, and no test says it is.
