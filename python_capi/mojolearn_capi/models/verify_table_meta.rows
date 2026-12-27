@@ -1,4 +1,4 @@
-MOJOLEARN-VERIFY-DATA 2 table meta 962070605291033984 67a1eba3712304bc1abd77f7d0bd7b5aa0ba8013655fbd6bf1090bb9b09f40a3
+MOJOLEARN-VERIFY-DATA 2 table meta 253312187098009575 fab7b932c673f08552b9e9716d59a9f9f19882a100cb3a601af26fc0ba5f127d
 unit 4
 meta
 layout 10
@@ -662,18 +662,18 @@ i4282355162;s22:SelfTrainingClassifieri0;s0:i0;i0;i0;i14;s18:LogisticRegression.
 row 285
 0
 i4282355162;s24:FixedThresholdClassifieri0;s0:i0;i0;i0;i14;s18:LogisticRegression.i7;t1404;i8;i1;x3fd3333333333333i15;t89;i0;i1;i0;i0;i17;t59;i18;i1;i60;i1;i44;s0:i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i12;i44;s0:i45;i512;i46;i2;i43;d0;i43;d1;i47;d0;i48;s0:i49;i-1;i50;i-1;.
-row 308
+row 327
 0
-i4282355162;s26:TunedThresholdClassifierCVi0;s0:i0;i0;i0;i14;s18:LogisticRegression.i7;s2:cvi8;i0;i2;i7;t1416;i8;i0;i5;i7;t1430;i8;i2;i1;i15;t89;i0;i1;i0;i0;i17;t59;i18;i1;i60;i1;i44;s0:i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i12;i44;s0:i45;i512;i46;i2;i43;d0;i43;d1;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s26:TunedThresholdClassifierCVi0;s0:i0;i0;i0;i14;s18:LogisticRegressioni1;t1259;i2;i0;i10;.i7;s2:cvi8;i0;i2;i7;t1416;i8;i0;i5;i7;t1430;i8;i2;i1;i15;t89;i0;i1;i0;i0;i17;t59;i18;i1;i60;i1;i44;s0:i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i12;i44;s0:i45;i512;i46;i2;i43;d0;i43;d1;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 333
 0
 i4282355162;s15:FrozenEstimatori0;s0:i0;i0;i0;i14;s18:LogisticRegressioni4;i1;.i15;t89;i0;i1;i0;i0;i17;t1202;i18;i1;i60;i1;i44;s0:i45;i64;i46;i0;i47;x3ee4f8b588e368f1i48;s0:i49;i-1;i50;i-1;i44;s0:i45;i256;i46;i1;i43;d1;i47;x3ee4f8b588e368f1i48;s0:i49;i-1;i50;i-1;i44;s0:i45;i128;i46;i2;i43;d0;i43;d1;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 276
 0
 i4282355162;s8:Pipelinei0;s0:i0;i0;i0;i14;s14:StandardScaler.i14;s18:LogisticRegression.i15;s5:stepsi1;i2;i0;i1;i2;s6:scalers3:clfi17;t1202;i18;i1;i60;i1;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s0:i45;i128;i46;i2;i43;d0;i43;d1;i47;d0;i48;s0:i49;i-1;i50;i-1;.
-row 369
+row 316
 0
-i4282355162;s11:make_scoreri0;s0:i0;i0;i0;i14;s18:LogisticRegression.i14;s11:make_scoreri1;t1450;i2;i3;t1464;.i12;t1482;i7;s2:cvi8;i0;i3;i15;t89;i0;i1;i0;i0;i15;t1498;i0;i1;i1;i0;i16;i0;s1:Ci2;i1;x3fb999999999999ai2;i1;d1;i2;i1;d10;.i17;t59;i18;i1;i60;i1;i44;s0:i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i12;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s11:make_scoreri0;s0:i0;i0;i0;i14;s18:LogisticRegressioni1;t1259;i2;i0;i10;.i14;s11:make_scoreri1;t1450;i2;i3;t1464;.i12;t1482;i7;s2:cvi8;i0;i2;i15;t89;i0;i1;i0;i0;i15;t1498;i0;i1;i1;i0;i16;i0;s1:Ci2;i1;x3fb999999999999ai2;i1;d1;.i17;s5:scorei18;i2;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 64
 0
 i4282355162;s5:KFoldi0;s0:i0;i0;i0;i13;s0:i17;s5:spliti18;i1;.
@@ -731,9 +731,9 @@ i4282355162;s16:ParameterSampleri0;s0:i0;i0;i0;i13;s0:i7;s6:n_iteri8;i0;i2;i7;t5
 row 413
 0
 i4282355162;s29:GridSearchCV.meta_base_nestedi0;s0:i0;i0;i0;i14;s22:DecisionTreeClassifieri1;t1174;i2;i0;i4;.i14;s17:BaggingClassifieri1;t1186;i2;i0;i3;i1;t590;i2;i0;i0;i3;t89;i0;i1;i0;i0;.i12;t1482;i7;s2:cvi8;i0;i3;i15;t89;i0;i1;i1;i0;i16;i0;s20:estimator__max_depthi2;i0;i1;.i17;t59;i18;i1;i60;i1;i44;s0:i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i12;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
-row 280
+row 289
 0
-i4282355162;s26:GridSearchCV.score_scoringi0;s0:i0;i0;i0;i14;s18:LogisticRegression.i12;t1482;i7;s2:cvi8;i0;i3;i7;t1498;i8;i3;t1565;i15;t89;i0;i1;i0;i0;i16;i0;s1:Ci2;i1;x3fb999999999999ai2;i1;d1;i2;i1;d10;.i17;s5:scorei18;i2;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s26:GridSearchCV.score_scoringi0;s0:i0;i0;i0;i14;s18:LogisticRegressioni1;t1259;i2;i0;i10;.i12;t1482;i7;s2:cvi8;i0;i2;i7;t1498;i8;i3;t1565;i15;t89;i0;i1;i0;i0;i16;i0;s1:Ci2;i1;x3fb999999999999ai2;i1;d1;.i17;s5:scorei18;i2;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 141
 0
 i4282355162;s39:identity.generic-params-msel.set-paramsi0;s0:i0;i0;i0;i12;s5:KFoldi13;s0:i17;s5:spliti18;i1;i68;t1508;i69;i0;i3;i41;t1586;.
