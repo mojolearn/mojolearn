@@ -169,7 +169,8 @@ def sc_multitest_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     if method == MT_HOMMEL:
         var cp = PW(unsafe_from_address=Int(cim.unsafe_ptr()))
         if m > 1:
-            var units = max(1, host_predict_task_count_work(m - 1, m * m))
+            # m^2 / 2 terms, each a binary64 product, a division and a comparison (about 320 operations on 64-bit words)
+            var units = max(1, host_predict_task_count_work(m - 1, 160 * m * m))
             var chunk = host_predict_chunk(m - 1, units)
 
             def mins(unit: Int) {imm cp, imm sp, imm m, imm chunk}:
@@ -177,7 +178,8 @@ def sc_multitest_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
                     mt_hommel_c_unit(u + 2, sp, m, cp)
 
             host_parallelize(mins, units)
-        var p_units = max(1, host_predict_task_count_work(m, m * m))
+        # m stages a position: two comparisons, and a binary64 product for half of them
+        var p_units = max(1, host_predict_task_count_work(m, 40 * m * m))
         var p_chunk = host_predict_chunk(m, p_units)
 
         def fold(unit: Int) {imm cp, imm sp, imm qp, imm m, imm p_chunk}:

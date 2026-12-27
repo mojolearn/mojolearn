@@ -2,6 +2,7 @@
 """tools/ops/capi_split.py: the memory admission re-read at every decision, a build of chosen units beside an existing
 build (its peaks and manifest rows kept), and THE SEAMS (a stale unit beside a front is refused). Lane fix-round2b and
 its audit (2026-12-10). Pure functions only: nothing is staged or compiled."""
+import re
 import sys
 from pathlib import Path
 
@@ -400,30 +401,70 @@ def test_the_real_build_steps_are_read_without_their_comments():
 
 
 def test_an_edit_of_a_law_reaches_the_launch_files_that_read_one_and_neither_runner():
-    """Audit w956a (2026-12-27): the stage kernels stand in four files, and a launch unit's closure is its own file's. The files
-    that launch no law, and the two runners of unit prep (their dispatch is a split form there: the single forms are not
-    followed), reach neither the laws' table, nor the maps, nor a law's rows."""
+    """Audit w956a and lane w962 (2026-12-27): the stage kernels stand in seven files and the host's stages in ten, and a
+    unit's closure is its own files'. The files that launch or run no law, and the runners of unit prep (their dispatches are
+    split forms there: the single forms are not followed), reach neither the laws' table, nor the maps, nor a law's rows; nor
+    does unit prep hold the integral laws or the further continuous ones since the KS tests' tail is a stage."""
     from pathlib import Path
     src = Path(cs.SRC)
 
     def reach(rel, skip=()):
         return {p.relative_to(src).as_posix() for p in cs.closure(src, rel, skip=skip)[0]}
-    laws = {"core/contin_laws.mojo", "core/special_tails_eval.mojo", "x_prep/stats_ktests.mojo", "x_prep/stats_censored.mojo"}
-    base, rows, fits, sums = (reach("x_prep/launch_%s.mojo" % name) for name in ("base", "laws", "fits", "sums"))
-    assert laws <= rows
-    assert not laws & base and not laws & fits and not laws & sums
-    # each group holds its own dispatch file and no other group's
-    own = {"x_prep/stats_tests.mojo": base, "x_prep/stats_units_laws.mojo": rows, "x_prep/stats_units_fits.mojo": fits,
-           "x_prep/stats_units_sums.mojo": sums}
-    for rel, group in own.items():
-        assert [r for r, g in own.items() if rel in g] == [rel], rel
-    single = ("x_prep/seam_launch.mojo", "x_prep/host/seam_stages.mojo")
-    families = laws | set(own) | {"x_prep/units.mojo", "x_prep/sc_prep.mojo", "x_prep/markers.mojo", "x_prep/stage_split.mojo"}
-    for runner in ("x_prep/device.mojo", "x_prep/host/program.mojo", "x_prep/scorecard_device.mojo"):
+    table = {"core/contin_laws.mojo", "core/special_tails_eval.mojo"}
+    laws = table | {"x_prep/stats_ktests.mojo", "x_prep/stats_censored.mojo", "x_prep/func_special.mojo"}
+    # the family files of each group of op words -> the launch file and the host stage file that alone hold them
+    groups = {"x_prep/stats_tests.mojo": ("base", "tests"), "x_prep/units_rows.mojo": ("laws", "rows"),
+              "x_prep/units_functions.mojo": ("functions", "functions"), "x_prep/units_censored.mojo": ("censored", "censored"),
+              "x_prep/stats_units_fits.mojo": ("fits", "fits"), "x_prep/stats_units_sums.mojo": ("sums", "sums")}
+    for side, path in enumerate(("x_prep/launch_%s.mojo", "x_prep/host/stages_%s.mojo")):
+        files = {names[side]: reach(path % names[side]) for names in groups.values()}
+        # each group holds its own dispatch file and no other group's
+        for rel, names in groups.items():
+            assert [n for n, held in files.items() if rel in held] == [names[side]], (path, rel)
+        # the laws' table: the rows', the censored fits' and (through core/special_elem_eval.mojo) the special functions' files
+        assert table <= files["laws" if side == 0 else "rows"] and table <= files["censored"]
+        for name in ("base" if side == 0 else "tests", "fits", "sums"):
+            assert not laws & files[name], (path, name)
+        # a statistic's file reaches its own group's units
+        assert "x_prep/stats_censored.mojo" not in files["laws" if side == 0 else "rows"] | files["functions"], path
+        assert "x_prep/stats_ktests.mojo" not in files["censored"] | files["functions"], path
+    for name in ("base", "prep", "cells"):
+        assert not laws & reach("x_prep/host/stages_%s.mojo" % name), name
+    # the KS tests' tail: the one integral law it reads, not the laws' table
+    for tail in ("x_prep/launch_ks_tail.mojo", "x_prep/host/stage_ks_tail.mojo"):
+        held = reach(tail)
+        assert "core/contin_laws_integral.mojo" in held and not table & held, tail
+    seams = ("x_prep/seam_launch.mojo", "x_prep/host/seam_stages.mojo")
+    single = seams + ("x_prep/seam_ks_tail.mojo", "x_prep/host/seam_ks_tail.mojo")
+    families = laws | set(groups) | {"x_prep/units.mojo", "x_prep/sc_prep.mojo", "x_prep/markers.mojo",
+                                     "x_prep/stage_split.mojo", "x_prep/ks_tail.mojo", "core/contin_laws_integral.mojo",
+                                     "core/contin_d64.mojo", "core/discrete_d64.mojo"}
+    for runner in ("x_prep/device.mojo", "x_prep/host/program.mojo", "x_prep/scorecard_device.mojo",
+                   "x_prep/host/scorecard_host.mojo"):
         assert not families & reach(runner, single), runner
-    # the split forms name no family either
+    # the split forms name no family either (the KS tail's two ask through the two dispatches)
     for form in single:
-        assert not [r for r in reach("capi/split/front/" + form) if r.startswith("x_prep/")], form
+        assert not [r for r in reach("capi/split/front/" + form, seams) if r.startswith("x_prep/") and r not in seams], form
+
+
+def test_every_op_word_of_a_prep_program_has_one_unit_on_each_side():
+    """Lane w962: the units' roots store, for each range of core/host_stage_ranges.mojo and core/device_launch_ranges.mojo, what
+    the split forms ask them for: every unit the two forms name has a root that calls a `*_stages_put` / `*_launches_put` of a
+    file of its own families, and the KS tests' tail is asked of the unit whose root stores it."""
+    from pathlib import Path
+    src = Path(cs.SRC)
+    for form, prefix, tail, put in (("x_prep/host/seam_stages.mojo", "STAGE", "HOST_STAGE_KS_TAIL", "ks_tail_stage_put("),
+                                    ("x_prep/seam_launch.mojo", "LAUNCH", "DEVICE_LAUNCH_KS_TAIL", "ks_tail_launch_put(")):
+        text = (src / "capi/split/front" / form).read_text()
+        asked = re.findall(r"split_unit_seam\(SPLIT_UNIT_(%s\w+)," % prefix, text)
+        roots = {p.stem[len("unit_"):] for p in (src / "capi/split").glob("unit_%s*.mojo" % prefix.lower())}
+        assert len(asked) == len(set(asked)) and {name.lower() for name in asked} == roots, form
+        for name in asked:
+            root = (src / "capi/split" / ("unit_%s.mojo" % name.lower())).read_text()
+            assert re.search(r"_(?:stages|launches)_put[\[(]", root), name
+        holder = re.search(r"%s:\s+_ = split_unit_seam\(SPLIT_UNIT_(\w+)," % tail, text).group(1).lower()
+        holders = [r for r in roots if put in (src / "capi/split" / ("unit_%s.mojo" % r)).read_text()]
+        assert holders == [holder], form
 
 
 def test_the_library_build_key_moves_with_a_code_edit_of_a_build_step_and_not_with_a_comment(tmp_path, monkeypatch):

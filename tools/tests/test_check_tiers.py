@@ -493,7 +493,7 @@ def test_the_real_fp8_model_unit_is_reached_by_no_other_units_seam():
 
 
 def test_the_real_maps_stack_units_are_called_through_their_split_forms():
-    """The checkout's map: the twenty stack units, eighteen function-only units and the index unit hold no class (formats holds SingleCellData since lane w630), and the
+    """The checkout's map: the stack units, the function-only units and the index unit hold no class (formats holds SingleCellData since lane w630), and the
     linalg stack's split form calls linalg (audit w60a); the neural entries' split form calls the four neural stack
     units (nnrt cut into nnrt, nnseq, nnkern and nntrain, 2026-12-15), and the byte-LM schedule's calls nntrain; the
     estimator directory's split form calls the index unit (lane w622-untangle-hubs, audit w622a)."""
@@ -506,7 +506,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "integrate", "kalman", "kalmanwide", "kalmanfit", "stagebase", "stagemap",
                                         "stagecells", "stagetests", "stagefits", "stagesums", "stagelast", "fpeight", "fpeightnn",
                                         "launchbase", "launchrows", "launchrowsmore", "launchlaws", "launchlawsmore",
-                                        "launchlawslast", "launchfits", "launchsums", "launchcensored"}
+                                        "launchlawslast", "launchfits", "launchsums", "launchcensored",
+                                        "stagefunctions", "launchfunctions"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
@@ -529,15 +530,18 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     assert callees["optimize/seam_program_points.mojo"] == {"integrate"}
     assert callees["statespace/seam_host_run.mojo"] == {"kalman", "kalmanwide", "kalmanfit"}
     assert callees["x_prep/host/seam_stages.mojo"] == {"stagebase", "stagemap", "stagecells", "stagetests", "stagefits",
-                                                       "stagesums", "stagelast"}
+                                                       "stagesums", "stagelast", "stagefunctions"}
+    # lane w962: the KS tests' tail is asked through those two tables; its split forms name no unit themselves
+    assert "x_prep/seam_ks_tail.mojo" not in callees and "x_prep/host/seam_ks_tail.mojo" not in callees
     # lane w956: the device runner's stage kernels, by range of op words
     assert callees["x_prep/seam_launch.mojo"] == {"launchbase", "launchrows", "launchrowsmore", "launchlaws",
                                                   "launchlawsmore", "launchlawslast", "launchfits", "launchsums",
-                                                  "launchcensored"}
+                                                  "launchcensored", "launchfunctions"}
     assert callees["pkpd/seam_pkpd.mojo"] == callees["core/seam_state.mojo"] == {"pharma"}
     assert callees["spatial/seam_condensed.mojo"] == {"stats"}
     for stack in ("linalg", "nnrt", "nnseq", "nnkern", "nntrain", "prep", "nbr", "specialmore", "speciallast", "kalman",
-                  "kalmanwide", "kalmanfit", "stagebase", "stagelast", "launchbase", "launchcensored"):
+                  "kalmanwide", "kalmanfit", "stagebase", "stagelast", "launchbase", "launchcensored", "stagefunctions",
+                  "launchfunctions"):
         assert any(stack in units for units in callees.values()), stack
 
 

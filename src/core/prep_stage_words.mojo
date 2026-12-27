@@ -12,8 +12,9 @@ never for a number. An edit of a unit's body changes nothing here; a word added 
 range behind it, as it always did.
 
 HELD EQUAL to the families' own counts at compile time, in words, where the families' units are dispatched
-(x_prep/stats_tests.mojo `run_tests_unit`, x_prep/stats_units_laws.mojo, x_prep/stats_units_fits.mojo and
-x_prep/stats_units_sums.mojo): a count that moves stops the build of the units that hold it. No imports, no state."""
+(x_prep/stats_tests.mojo `run_tests_unit`, x_prep/units_rows.mojo, x_prep/units_functions.mojo, x_prep/units_censored.mojo,
+x_prep/stats_units_fits.mojo and x_prep/stats_units_sums.mojo): a count that moves stops the build of the units that hold it. No
+imports, no state."""
 
 #: the tests' (x_prep/stats_tests.mojo), the first of the range
 comptime ST_BASE = 500
@@ -81,3 +82,7 @@ comptime SX_PLACE = SN_BASE + SN_WORDS
 comptime SX_CENSORED = SX_PLACE + 1
 #: the words of the whole range
 comptime ST_N = SX_CENSORED + LAW_CODES - ST_BASE
+#: (lane w962) THE KS TESTS' TAIL (x_prep/ks_tail.mojo `ks_tail_unit`), the word behind the table: 1431. No program of stages holds
+#: it: the scorecard's runners ask for it by name (x_prep/host/seam_ks_tail.mojo, x_prep/seam_ks_tail.mojo). In a split library
+#: it has a place in the runners' two tables of addresses, so that it is reached as every stage is
+comptime KS_TAIL_WORD = ST_BASE + ST_N

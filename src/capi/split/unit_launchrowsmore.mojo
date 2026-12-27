@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' STAGE KERNELS, THIRD RANGE, a STACK UNIT of the split C library (lane w956, 2026-12-27;
-capi/split/unit_launchbase.mojo THE NINE UNITS): the op words from DEVICE_LAUNCH_CUT_ROWS_MORE to DEVICE_LAUNCH_CUT_LAWS, the
+capi/split/unit_launchbase.mojo THE TEN UNITS): the op words from DEVICE_LAUNCH_CUT_ROWS_MORE to DEVICE_LAUNCH_CUT_LAWS, the
 one-sample rows (six kernels a law) of core/contin_d64.mojo's other eighteen laws. It serves no member family and no function
 table. Exports `mjunit_launchrowsmore_v1` only."""
 from core.device_launch_ranges import DEVICE_LAUNCH_CUT_LAWS, DEVICE_LAUNCH_CUT_ROWS_MORE

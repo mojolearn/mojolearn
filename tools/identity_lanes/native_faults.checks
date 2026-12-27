@@ -131,6 +131,10 @@ checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/sc_iv_tie.patch
 # faults-scorecard-psi-log: x_prep/scorecard.mojo:1267 sc_psi_finish ln(pe / pa); population_stability_index, characteristic_stability_index (both columns, shared body)
 # C smoke: function_conformance_f2b.json PSI/CSI cases are PSI(x, x) = 0 (would not catch); oracle_prep.mojo PSI given-edges case would
 checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/sc_psi_log.patch
+# w962-ks-tail-first-test: x_prep/ks_tail.mojo ks_tail_unit forms the first test's p-value alone; ks_2samp method='asymp' (both columns, shared body)
+checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/w962_ks_tail_first_test.patch
+# w962-ks-tail-size: x_prep/ks_tail.mojo _ks_two_sided_asymp takes the law of one value more; ks_2samp method='asymp' (both columns, shared body)
+checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/w962_ks_tail_size.patch
 # faults-scorecard-ks-denominator: x_prep/scorecard.mojo:1810 sc_ks_unit D = k / (n1 n2 + 1); scorecard_ks (+ ks_2samp) (both columns, shared body)
 # C smoke: function_conformance_f2b.json scorecard_ks (statistic 1.0, tolerance 0)
 checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/sc_ks_denominator.patch
