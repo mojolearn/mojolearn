@@ -5,7 +5,8 @@
 UTF-8 text. Its message parse is core/onnx_model_proto.mojo (ModelProto .. TensorProto), read by the neural graph
 reader (autograd/import_reader.mojo) and the classical importer (core/onnx_ml_import.mojo) alike; the writer beside
 it is core/onnx_proto_writer.mojo. (Lane onnx-port, 2026-12-10: moved unchanged from autograd/import_proto.mojo to
-the shared floor so both readers parse with the same code; its body is byte-for-byte the old file's.)
+the shared floor so both readers parse with the same code. Lane w965, 2026-12-27: the bytes come as a view, so a
+caller's own bytes are parsed in place, with no copy into a list first.)
 
 No protobuf library: a message is a run of (key, value) fields, the key a
 varint holding the field number and the wire type. Every field the reader
@@ -47,7 +48,14 @@ struct PbField(ImplicitlyCopyable, Movable):
         return Int(bitcast[DType.int64](self.v))
 
 
-def pb_varint(buf: List[UInt8], mut pos: Int, end: Int) raises -> UInt64:
+@always_inline
+def pb_view(address: Int, count: Int) -> Span[UInt8, ImmUntrackedOrigin]:
+    """The `count` bytes at `address` as the view every reader here takes: borrowed, never copied. Whoever owns them
+    keeps them until the last read through the view (named again after it)."""
+    return Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=address), length=count)
+
+
+def pb_varint(buf: Span[UInt8, _], mut pos: Int, end: Int) raises -> UInt64:
     """The unsigned varint at `pos`; `pos` moves past it."""
     var shift = 0
     var value = UInt64(0)
@@ -74,7 +82,7 @@ struct PbFields(Movable):
         self.pos = start
         self.end = end
 
-    def next(mut self, buf: List[UInt8], mut f: PbField) raises -> Bool:
+    def next(mut self, buf: Span[UInt8, _], mut f: PbField) raises -> Bool:
         """The next field into `f`; False at the end of the message."""
         var end = self.end
         if self.pos >= end:
@@ -115,7 +123,7 @@ struct PbFields(Movable):
         return True
 
 
-def pb_packed_ints(buf: List[UInt8], f: PbField, mut dst: List[Int]) raises:
+def pb_packed_ints(buf: Span[UInt8, _], f: PbField, mut dst: List[Int]) raises:
     """Every int64 of one occurrence of a repeated integer field (packed or not)."""
     if f.wt == PB_VARINT:
         dst.append(f.ival())
@@ -129,18 +137,18 @@ def pb_packed_ints(buf: List[UInt8], f: PbField, mut dst: List[Int]) raises:
         dst.append(Int(bitcast[DType.int64](x)))
 
 
-def pb_u32(buf: List[UInt8], off: Int) -> UInt32:
+def pb_u32(buf: Span[UInt8, _], off: Int) -> UInt32:
     """The little-endian 32-bit word at `off`."""
     return (UInt32(buf[off]) | (UInt32(buf[off + 1]) << 8) | (UInt32(buf[off + 2]) << 16)
             | (UInt32(buf[off + 3]) << 24))
 
 
-def pb_f32(buf: List[UInt8], off: Int) -> Float32:
+def pb_f32(buf: Span[UInt8, _], off: Int) -> Float32:
     """The little-endian float32 at `off`, bit for bit."""
     return bitcast[DType.float32](pb_u32(buf, off))
 
 
-def _cont(buf: List[UInt8], i: Int, end: Int, lo: UInt8, hi: UInt8) -> Bool:
+def _cont(buf: Span[UInt8, _], i: Int, end: Int, lo: UInt8, hi: UInt8) -> Bool:
     """buf[i] is a continuation byte in [lo, hi]."""
     if i >= end:
         return False
@@ -148,7 +156,7 @@ def _cont(buf: List[UInt8], i: Int, end: Int, lo: UInt8, hi: UInt8) -> Bool:
     return b >= lo and b <= hi
 
 
-def pb_utf8(buf: List[UInt8], off: Int, n: Int, lossy: Bool) raises -> String:
+def pb_utf8(buf: Span[UInt8, _], off: Int, n: Int, lossy: Bool) raises -> String:
     """The UTF-8 text in buf[off, off + n). Strict (`lossy` False) raises on
     an invalid sequence; lossy puts one U+FFFD in place of each maximal
     invalid subpart, as Python's 'replace' error handler does."""

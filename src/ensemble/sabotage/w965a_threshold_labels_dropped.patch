@@ -1,0 +1,10 @@
+diff --git a/ensemble/meta_admit_named.mojo b/ensemble/meta_admit_named.mojo
+--- a/ensemble/meta_admit_named.mojo
++++ b/ensemble/meta_admit_named.mojo
+@@ -319,5 +319,5 @@
+     if meta_more_renews(entry[].plan):
+         # lane w965a: a threshold classifier over a search reads its labels' values too (pos_label's class, a scorer's
+         # label 1: they were left out, and predict refused every pos_label)
+-        meta_more_over_search(entry, y, classes, fit)
++        pass  # SABOTAGE w965a-threshold-labels-dropped (audit w965a): the labels' values are not read over a search
+     return fit^

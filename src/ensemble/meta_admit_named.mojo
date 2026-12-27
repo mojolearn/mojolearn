@@ -56,6 +56,9 @@ from core.meta_words import meta_columns_renews, meta_pipe_renews, meta_nested_n
 from ensemble.meta_admit_pipeline import meta_pipe_renew  # lane w28-compose
 from ensemble.meta_admit_ttr import meta_admit_ttr_serves, meta_admit_ttr  # lane w25-pipeline
 from ensemble.meta_admit_more import meta_admit_more_serves, meta_admit_more, meta_more_renew  # lane w550-a7
+from ensemble.meta_admit_more import meta_more_over_search  # lane w965a
+from core.meta_words import META_PARAM_KIND_RENEW  # lane w965a: a Pipeline's marks, for the search below it
+from model_selection.meta_admit_search import meta_search_output_plan  # lane w965a: one output of a MultiOutputClassifier
 from core.meta_words import meta_more_renews  # lane w550-a7: the threshold classifiers' labels at fit
 from core.meta_words import meta_admit_renews  # lane split-seams-a (moved unchanged)
 # lane w4-core-owed: THE FIT-TIME ADMISSION OF AN RFE OVER A SEARCH
@@ -255,7 +258,8 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
         if len(pairs) >= 2 and member_state_find_held(pairs[1])[].library == MEMBER_STATE_LIBRARY:
             multi_source = pairs[1]
     var copy = meta_carrier_copy_renewed(meta_admit_handle(entry[].plan), kind, multi, y, classes, rows, cols,
-                                         fit_keys, fit_values, record.name, fit, True)
+                                         fit_keys, fit_values, record.name, fit, True,
+                                         Int(entry[].plan.params[META_PARAM_KIND_RENEW]))
     try:
         # lane w931a: a Stacking(cv='prefit') whose final estimator is a search hands its fitted bases to the new state
         # (they were lost at the swap, and the fit was refused as given unfitted estimators)
@@ -278,11 +282,16 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
         var minted_handles = List[Int]()
         try:
             for j in range(outputs):  # small-loop(the outputs: one search admission each, once per fit)
-                var count = own.counts[j] if len(own.counts) > 0 else (classes if classes > 0
-                                                                        else (own.labels[0].count() if len(own.labels) > 0
-                                                                              else 0))
-                var inner = MetaAdmitFit()
-                var minted = meta_search_fresh_plan(multi_source, MemberMatrix(), count, rows, cols, fit_keys,
+                var minted = MemberPlan()
+                if classes == MEMBER_CLASSES_LABELS and j < len(own.labels):
+                    # lane w965a: the output's labels, as the search on its own reads them (was their codes: a frozen
+                    # classifier's classes were not compared, and a scorer's label 1 was read as the code 1)
+                    minted = meta_search_output_plan(multi_source, j, own, rows, cols, fit_keys, fit_values,
+                                                     record.name)
+                else:
+                    var count = own.counts[j] if len(own.counts) > 0 else max(classes, 0)
+                    var inner = MetaAdmitFit()
+                    minted = meta_search_fresh_plan(multi_source, MemberMatrix(), count, rows, cols, fit_keys,
                                                     fit_values, inner, record.name)
                 minted_handles.append(meta_admit_handle(minted))
                 masks.append(member_kind_capabilities(minted))
@@ -307,6 +316,10 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
         var own = _composition_renew(entry, y, classes, rows)
         if len(own.labels) > 0:
             return own^
+    if meta_more_renews(entry[].plan):
+        # lane w965a: a threshold classifier over a search reads its labels' values too (pos_label's class, a scorer's
+        # label 1: they were left out, and predict refused every pos_label)
+        meta_more_over_search(entry, y, classes, fit)
     return fit^
 
 
@@ -348,8 +361,9 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
     # search over a search share (was inline here); the RFE's own words for a freed search are that body's, with
     # "RFE" as its owner
     var fit = MetaAdmitFit()
+    # (each round's fit of the search is given its own seeds; every round hands it all of y, in the codes `fit` answers)
     var minted = meta_search_fresh_plan(handle, y, classes, rows, cols, fit_keys, fit_values, fit, String("RFE"),
-                                        True)  # (each round's fit of the search is given its own seeds)
+                                        True, True)
     var index = 0
     var name = String("")
     var keys = List[String]()
@@ -433,7 +447,7 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     var fit = MetaAdmitFit()
     var minted = MemberPlan()
     try:
-        minted = meta_search_fresh_plan(carrier, y, classes, rows, cols, fit_keys, fit_values, fit, e.name)
+        minted = meta_search_fresh_plan(carrier, y, classes, rows, cols, fit_keys, fit_values, fit, e.name, False, True)
     except error:
         member_state_free_made(carrier)
         raise error^

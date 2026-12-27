@@ -1031,7 +1031,10 @@ def param_plan(p):
         "has_length": "length" in p,
         "length": p.get("length"),
         "list": bool(p.get("list")),
-        "bytes": bool(p.get("bytes")),
+        # byte strings ALONE (a vocabulary's tokens, a checkpoint's bytes): the typed languages' own argument type. A
+        # parameter that also takes a text or a model (lane w965: import_model's source, a file, its bytes or a graph)
+        # keeps the open form its union has, whose byte strings are the runtime's Value of them
+        "bytes": bool(p.get("bytes")) and not set(p.get("value", "").split("|")) & {"str", "estimator"},
         "tuple_texts": tuple_texts(p),
         "tuple_items_given": bool(p.get("tuple_items")),
         # (2026-12-17) a list's items (gen_member_schema.LIST_ITEMS: "number", "text", "integer_lists", "any"; None

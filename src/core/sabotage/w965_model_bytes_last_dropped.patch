@@ -1,0 +1,12 @@
+diff --git a/core/function_call.mojo b/core/function_call.mojo
+--- a/core/function_call.mojo
++++ b/core/function_call.mojo
+@@ -3928,7 +3928,7 @@
+             # lane w965: ONE BYTE STRING given to a lent text whose param takes bytes (import_model's source: a model
+             # file's bytes): lent in place like a text, NUL bytes and all; its count word below says which it is
+             text_at = Int(values[k].texts[0].unsafe_ptr())
+-            text_length = values[k].texts[0].byte_length()
++            text_length = values[k].texts[0].byte_length() - 1  # SABOTAGE w965-model-bytes-last-dropped: the last byte lost
+             if text_at == 0:
+                 text_at = Int(empty_text.unsafe_ptr())
+         elif k < 0 and e.params[j].default_value.kind == SCHEMA_VALUE_TEXT:

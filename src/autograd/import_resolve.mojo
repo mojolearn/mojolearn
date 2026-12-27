@@ -41,8 +41,8 @@ comptime FOLD_FLOOR_WORDS = 1 << 24
 comptime FOLD_SHAPE_WORDS = 64
 from autograd.import_einsum import einsum_out_shape, einsum_spec
 from autograd.import_reader import (
-    AK_FLOAT, AK_FLOATS, AK_INT, AK_INTS, AK_STRING, AK_TENSOR, BUF_BLOB, DT_BOOL, DT_F16, DT_F32, DT_F64, DT_I32,
-    DT_I64,
+    AK_FLOAT, AK_FLOATS, AK_INT, AK_INTS, AK_STRING, AK_TENSOR, BUF_BLOB, BUF_MODEL, DT_BOOL, DT_F16, DT_F32, DT_F64,
+    DT_I32, DT_I64,
     FATAL_PREFIX, TRec,
     GNode, GValue, ONNX_BAD_VALUE, ONNX_READ_MAGIC, ONNX_READ_VERSION, OnnxGraph, S_EMPTY, StrTab,
     _last_attr, dtype_name, fatal_text, fmt_list, fmt_tuple, ir_dtype, is_fatal, is_int_dtype,
@@ -1251,6 +1251,8 @@ def _graph_addr(g: OnnxGraph, buf: Int) -> Int:
         return 0
     if g.buf_kind[buf] == BUF_BLOB:
         return Int(g.blob.unsafe_ptr())
+    if g.buf_kind[buf] == BUF_MODEL:
+        return g.model_at
     if buf < len(g.data) and len(g.data[buf]) == g.buf_size[buf]:
         return Int(g.data[buf].unsafe_ptr())
     return 0

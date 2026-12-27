@@ -328,11 +328,11 @@ def _read(reader: Int, var bytes: List[UInt8], dir: String) raises:
         var path = dir + "/model.onnx"
         corpus_run_write_bytes(path, bytes)
         var g = onnx_read_file(path)
-        var m = onnx_raw_model(bytes)
+        var m = onnx_raw_model(Span(bytes))
         if m.has_graph:
             for i in range(len(m.graph[0].inits)):  # small-loop(the model's initializers)
                 var dst = List[Float64]()
-                onnx_tensor_reals(bytes, m.graph[0].inits[i], String("an initializer"), dst)
+                onnx_tensor_reals(Span(bytes), m.graph[0].inits[i], String("an initializer"), dst)
         if g.status != ONNX_OK:
             raise Error("ONNX reader status " + String(g.status) + ": " + g.message)
         return
@@ -407,8 +407,9 @@ def _hand(index: Int) raises:
         t.has_raw = True
         t.raw_n = 0
         var dst = List[Float64]()
+        var none = List[UInt8]()
         try:
-            onnx_tensor_reals(List[UInt8](), t, String("w"), dst)
+            onnx_tensor_reals(Span(none), t, String("w"), dst)
         except e:
             got = String(e)
         _refused("a wrapping ONNX element count", "larger than any memory", got)

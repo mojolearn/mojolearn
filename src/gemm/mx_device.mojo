@@ -16,6 +16,7 @@ from core.neural_context import process_ctx
 from core.session_queue import XDECOMP_CTX_SLOT
 from gemm.mx_cells import (
     MX_BLOCK, MX_E2M1, MX_E4M3, MX_E5M2, mx_blocks, mx_code_bytes, mx_limit, mx_pack_block, mx_request_check, mx_unpack_at,
+    mx_extent_check,
 )
 
 comptime MX_TPB = 256
@@ -80,6 +81,22 @@ def _unpack_launch[ELEMENT: Int](
     )
 
 
+def mx_unpack_into(
+    ctx: DeviceContext, mut values: DeviceBuffer[DType.uint32], mut codes: DeviceBuffer[DType.uint8],
+    mut scales: DeviceBuffer[DType.uint8], rows: Int, cols: Int, element: Int,
+) raises:
+    """A packed tensor of rows x cols elements that lies on `ctx`'s device, unpacked there into the float32 words `values`:
+    one launch, enqueued; the caller holds the three buffers until it has waited. The one launch of an unpacking, by
+    `mx_unpack_native` below and by a model that loads packed tensors (training/seam_mx_unpack.mojo)."""
+    mx_extent_check("mx unpack", rows, cols, element)
+    if element == MX_E4M3:
+        _unpack_launch[MX_E4M3](ctx, values, codes, scales, rows * cols, cols)
+    elif element == MX_E5M2:
+        _unpack_launch[MX_E5M2](ctx, values, codes, scales, rows * cols, cols)
+    else:
+        _unpack_launch[MX_E2M1](ctx, values, codes, scales, rows * cols, cols)
+
+
 def _given(a: List[Int]) raises:
     if a[0] == 0 or a[1] == 0 or a[2] == 0:
         raise Error("mojolearn: null buffer address")
@@ -127,12 +144,7 @@ def mx_unpack_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
     var codes = lent_words[DType.uint8](ctx, a[1], rows * mx_code_bytes(p[2], cols), there & 2 != 0)
     var scales = lent_words[DType.uint8](ctx, a[2], rows * mx_blocks(cols), there & 4 != 0)
     var values = answer_words[DType.uint32](ctx, a[0], count, there & 1 != 0)
-    if p[2] == MX_E4M3:
-        _unpack_launch[MX_E4M3](ctx, values, codes, scales, count, cols)
-    elif p[2] == MX_E5M2:
-        _unpack_launch[MX_E5M2](ctx, values, codes, scales, count, cols)
-    else:
-        _unpack_launch[MX_E2M1](ctx, values, codes, scales, count, cols)
+    mx_unpack_into(ctx, values, codes, scales, rows, cols, p[2])
     answer_land[DType.uint32](ctx, values, a[0], count, there & 1 != 0, MEMBER_F32)
     ctx.synchronize()
     _ = codes^

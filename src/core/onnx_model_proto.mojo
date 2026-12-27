@@ -9,7 +9,8 @@ Two readers use it and nothing else parses ONNX: the neural graph reader (autogr
 which checks and interns the graph for the lowering) and the classical importer (core/onnx_ml_import.mojo, which maps
 one `ai.onnx.ml` model node to an estimator's model file). Lane onnx-port (2026-12-10): the structs and `_raw_*`
 functions below are MOVED UNCHANGED from autograd/import_reader.mojo:408-781 (its `_raw_model` is `onnx_raw_model`
-here, the one public entry); the tensor and text readers at the end are new, for the classical importer.
+here, the one public entry); the tensor and text readers at the end are new, for the classical importer. Every
+function reads the file's bytes through a view its caller holds (lane w965, 2026-12-27): nothing here copies them.
 
 Cost: once per file read (a model description: node and attribute lists, byte ranges); no tensor element is computed
 on, and the classical tensor readers below decode an attribute's values once per import.
@@ -157,7 +158,7 @@ struct RawModel(Movable):
     var graph: List[RawGraph]  # zero or one (the last graph field)
 
 
-def _string_entry(buf: List[UInt8], f: PbField, mut k: String, mut v: String) raises:
+def _string_entry(buf: Span[UInt8, _], f: PbField, mut k: String, mut v: String) raises:
     """StringStringEntryProto -> (key, value)."""
     k = String("")
     v = String("")
@@ -170,7 +171,7 @@ def _string_entry(buf: List[UInt8], f: PbField, mut k: String, mut v: String) ra
             v = pb_utf8(buf, g.off, g.n, False)
 
 
-def _raw_tensor(buf: List[UInt8], start: Int, end: Int) raises -> RawTensor:
+def _raw_tensor(buf: Span[UInt8, _], start: Int, end: Int) raises -> RawTensor:
     """TensorProto."""
     var t = RawTensor.empty()
     var it = PbFields(start, end)
@@ -208,7 +209,7 @@ def _raw_tensor(buf: List[UInt8], start: Int, end: Int) raises -> RawTensor:
     return t^
 
 
-def _raw_shape(buf: List[UInt8], f: PbField, mut vi: RawVI) raises:
+def _raw_shape(buf: Span[UInt8, _], f: PbField, mut vi: RawVI) raises:
     """TensorShapeProto: one dim per field 1 (dim_value, dim_param or neither)."""
     var it = PbFields(f.off, f.off + f.n)
     var g = PbField.empty()
@@ -231,7 +232,7 @@ def _raw_shape(buf: List[UInt8], f: PbField, mut vi: RawVI) raises:
             vi.dim_par.append(par)
 
 
-def _raw_type(buf: List[UInt8], f: PbField, mut vi: RawVI) raises:
+def _raw_type(buf: Span[UInt8, _], f: PbField, mut vi: RawVI) raises:
     """TypeProto: the kind, and for a tensor its elem_type and shape."""
     vi.has_type = True
     vi.kind = TK_UNKNOWN
@@ -266,7 +267,7 @@ def _raw_type(buf: List[UInt8], f: PbField, mut vi: RawVI) raises:
             vi.kind = TK_SPARSE
 
 
-def _raw_value_info(buf: List[UInt8], f: PbField) raises -> RawVI:
+def _raw_value_info(buf: Span[UInt8, _], f: PbField) raises -> RawVI:
     """ValueInfoProto."""
     var vi = RawVI.empty()
     var it = PbFields(f.off, f.off + f.n)
@@ -279,7 +280,7 @@ def _raw_value_info(buf: List[UInt8], f: PbField) raises -> RawVI:
     return vi^
 
 
-def _raw_attr(buf: List[UInt8], f: PbField) raises -> RawAttr:
+def _raw_attr(buf: Span[UInt8, _], f: PbField) raises -> RawAttr:
     """AttributeProto."""
     var a = RawAttr.empty()
     var it = PbFields(f.off, f.off + f.n)
@@ -328,7 +329,7 @@ def _raw_attr(buf: List[UInt8], f: PbField) raises -> RawAttr:
     return a^
 
 
-def _raw_node(buf: List[UInt8], f: PbField) raises -> RawNode:
+def _raw_node(buf: Span[UInt8, _], f: PbField) raises -> RawNode:
     """NodeProto."""
     var n = RawNode(String(""), String(""), String(""), List[String](), List[String](), List[RawAttr]())
     var it = PbFields(f.off, f.off + f.n)
@@ -349,7 +350,7 @@ def _raw_node(buf: List[UInt8], f: PbField) raises -> RawNode:
     return n^
 
 
-def _raw_graph(buf: List[UInt8], f: PbField) raises -> RawGraph:
+def _raw_graph(buf: Span[UInt8, _], f: PbField) raises -> RawGraph:
     """GraphProto (value_info is decoded, so a malformed one is refused, and dropped)."""
     var gr = RawGraph(List[RawNode](), List[RawTensor](), 0, List[RawVI](), List[RawVI]())
     var it = PbFields(f.off, f.off + f.n)
@@ -374,7 +375,7 @@ def _raw_graph(buf: List[UInt8], f: PbField) raises -> RawGraph:
     return gr^
 
 
-def onnx_raw_model(buf: List[UInt8]) raises -> RawModel:
+def onnx_raw_model(buf: Span[UInt8, _]) raises -> RawModel:
     """ModelProto (was autograd/import_reader.mojo `_raw_model`)."""
     var m = RawModel(List[String](), List[Int](), False, List[RawGraph]())
     var it = PbFields(0, len(buf))
@@ -414,7 +415,7 @@ comptime ONNX_STRING = 8
 comptime ONNX_DOUBLE = 11
 
 
-def onnx_model_metadata(buf: List[UInt8], mut keys: List[String], mut values: List[String]) raises:
+def onnx_model_metadata(buf: Span[UInt8, _], mut keys: List[String], mut values: List[String]) raises:
     """ModelProto.metadata_props (field 14, StringStringEntryProto): every (key, value) in file order. The one other
     top-level field the classical importer reads (the exporter writes its exact words there: core/onnx_ml_export.mojo);
     walked once per import."""
@@ -429,7 +430,7 @@ def onnx_model_metadata(buf: List[UInt8], mut keys: List[String], mut values: Li
             values.append(v^)
 
 
-def onnx_text(buf: List[UInt8], off: Int, n: Int) raises -> String:
+def onnx_text(buf: Span[UInt8, _], off: Int, n: Int) raises -> String:
     """The UTF-8 text in buf[off, off + n), strictly decoded (an attribute string, a class label)."""
     return pb_utf8(buf, off, n, False)
 
@@ -441,7 +442,7 @@ def _tensor_count(t: RawTensor) raises -> Int:
     return checked_count(t.dims, "an ONNX tensor's shape")
 
 
-def onnx_tensor_reals(buf: List[UInt8], t: RawTensor, what: String, mut dst: List[Float64]) raises:
+def onnx_tensor_reals(buf: Span[UInt8, _], t: RawTensor, what: String, mut dst: List[Float64]) raises:
     """Every element of a FLOAT or DOUBLE tensor as float64 (exact: a float32 widened, a float64 as stored), from its
     raw_data or its float_data / double_data fields, appended to `dst`. External data, segments and any other dtype
     are refused in words naming `what` (the attribute)."""
@@ -493,7 +494,7 @@ def onnx_tensor_reals(buf: List[UInt8], t: RawTensor, what: String, mut dst: Lis
         raise Error(what + " holds " + String(len(dst) - start) + " values for its " + String(count) + " elements")
 
 
-def onnx_tensor_ints(buf: List[UInt8], t: RawTensor, what: String, mut dst: List[Int]) raises:
+def onnx_tensor_ints(buf: Span[UInt8, _], t: RawTensor, what: String, mut dst: List[Int]) raises:
     """Every element of an INT64, INT32, UINT8 or INT8 tensor (TreeEnsemble's `nodes_modes` is uint8) as Int,
     appended to `dst`; external data and any other dtype refused in words naming `what`."""
     if t.data_location == 1 or t.segment:

@@ -1,9 +1,7 @@
---- a/autograd/import_reader.mojo	2026-11-22 12:33:47
-+++ b/autograd/import_reader.mojo	2026-11-22 12:34:30
-@@ -1224,12 +1224,48 @@
-         else:
-             w.append(0)
-             w.append(v.dims[i])
+--- a/autograd/import_reader.mojo
++++ b/autograd/import_reader.mojo
+@@ -1276,10 +1276,46 @@
+     return _onnx_hold(onnx_read_model(model, path))
 +
 +
 +def _cov_ulp_at(d: _BytePtr, o: Int):
@@ -22,21 +20,21 @@
 +        return v
 +    fb = UInt32(0x00800000) if (fb & UInt32(0x7FFFFFFF)) < UInt32(0x00800000) else fb + UInt32(1)
 +    return Float64(bitcast[DType.float32](fb))
- 
- 
- def onnx_read(file: String) raises -> Int:
-     """Read the ONNX model at `file`; returns its handle (>= 1)."""
+
+
+ def _onnx_hold(var g: OnnxGraph) raises -> Int:
+     """`g` in the registry; its handle (>= 1)."""
      var p = alloc[OnnxGraph](1)
-     p.unsafe_write(onnx_read_file(file))
+     p.unsafe_write(g^)
 +    # SABOTAGE coverage: every float32 initializer value one ulp off in the bytes the
-+    # reader keeps (the model file, its own bytes, the external data files), and every
-+    # finite float attribute value one float32 ulp off
++    # reader keeps (the model's, its own bytes), and every finite float attribute
++    # value one float32 ulp off
 +    if p[].status == ONNX_OK:
 +        for i in range(len(p[].inits)):
-+            if p[].inits[i].dtype == DT_F32 and p[].inits[i].nbytes > 0:
++            if p[].inits[i].dtype == DT_F32 and p[].inits[i].nbytes > 0 and p[].inits[i].buf <= BUF_BLOB:
 +                var bi = p[].inits[i].buf
-+                var d = _BytePtr(unsafe_from_address=Int(p[].blob.unsafe_ptr())) if bi == BUF_BLOB else _BytePtr(
-+                    unsafe_from_address=Int(p[].data[bi].unsafe_ptr()))
++                var at = Int(p[].blob.unsafe_ptr()) if bi == BUF_BLOB else p[].model_at
++                var d = _BytePtr(unsafe_from_address=at)
 +                for k in range(p[].inits[i].nbytes // 4):
 +                    _cov_ulp_at(d, p[].inits[i].off + 4 * k)
 +        for i in range(len(p[].nodes)):

@@ -931,18 +931,14 @@ In 0.9.2, in the integration branch before its one compile. Lane w946, then its 
   5.3.3 requires saturation alone for 4-bit ones, which have no code for the other. One body (`src/gemm/mx_cells.mojo`), its host column (`gemm/host/mx_host.mojo`) and its device kernels (`gemm/mx_device.mojo`),
   operations 3 to 6 of the fp8 table (`mojolearn.fp8.functions.v1`, `gemm/fp8_fn_entry.mojo`; lane w954 moved them out of
   the linear algebra's entry and tables), so an edit of a `gemm/mx_*.mojo` file rebuilds unit `fpeight` alone.
-- **Open: the byte language model takes these packed tensors.** `LanguageModelTrainer.for_inference` and
-  `load_parameters` (`training/byte_lm_member.mojo` `byte_lm_inference_load_parameters`) read a named block whose entry
-  is (name, dtype code, extents, address), so a packed tensor is told by its dtype alone. The addition, with no new field:
-  1. `core/member_dtypes.mojo`, after `MEMBER_TIMEDELTA = 23`, one byte an item: `MEMBER_MX_E4M3 = 24`,
-     `MEMBER_MX_E5M2 = 25`, `MEMBER_MX_E2M1 = 26` (a byte holds two E2M1 elements).
-  2. A packed tensor is two entries under its name, as an `Int8Weight` is: the codes in one of those dtypes, extents
-     (rows, code bytes of a row); then the scales, `MEMBER_U8`, extents (rows, ceil(cols / 32)). `cols` is the
-     registry's shape, so an odd 4-bit row needs no count.
-  3. `core/schema/functions/lowbit.json`: one weight object beside `BF16Weight` and `Int8Weight` that holds the codes,
-     the scales and `element` ('e4m3', 'e5m2', 'e2m1'), and the `weight_format` words 3 to 5.
-  4. The unpacking exists: `gemm/host/mx_host.mojo` `mx_unpack_host_run[ELEMENT](values, codes, scales, rows, cols)`,
-     called once a tensor.
+- **The byte language model takes these packed tensors (lane w965, 2026-12-27; written, not compiled, not run).**
+  `LanguageModelTrainer.for_inference(parameters, element='e4m3')`: a matrix is two uint8 entries under its name, the codes
+  and the scales `to_mxfp8` / `to_mxfp4` answer (Python: the pair itself as the dict's value). The model names the one
+  element format its packed tensors hold, so no dtype and no weight object was added. The CPU column decodes into its
+  float32 parameters; a GPU column keeps the bytes as given and decodes on the device (`training/byte_lm_packed.mojo`,
+  `byte_inference_open_packed`). Both reach the conversion through `training/seam_mx_unpack.mojo`, which unit `fpeight`
+  answers, so the byte-LM unit compiles the formats' words (`gemm/mx_words.mojo`) and no conversion (audit w965a). Both
+  numeric modes run this one load. Codes in the wrong 8-bit format cannot be told from the right one: `element` decides.
 - **Done when:** the functions are reachable through the C interface and every adapter, verify tests with values
   worked by hand from the specification and fault arms exist, and the round's CPU column and the release's GPU
   columns agree.
@@ -1279,10 +1275,6 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   `survx/aj.mojo`, `core/padjust64.mojo` (sites and weights: the end of `w944a/weights.tsv`).
 - (OWNER: lane w963) The host's vectorised GEMM splits from about 0.1 ms of work, because the rule takes 1 ns an operation; whether
   that split point is right is not measured (`x_cnn/host/gemm_host.mojo` `gemm_tasks`).
-- (OWNER: lane w965) A packaged model's file is read once by verify's digest check and once by the import, which takes a path:
-  one read needs an import from bytes.
-- (OWNER: lane w965) A search nested in another meta-estimator refuses a `y` with a class its frozen classifier never saw; a search
-  on its own serves it.
 - (TOOL WRITTEN by lane w967; the orchestrator runs it when the wave has merged: `docs/plans/DEPRECATED_FORMS_REWRITE.md`) 54,595 source
   sites draw the compiler's "positional `__getitem__` is deprecated" warning, and 9,741 the warnings of the other deprecated
   pointer forms (`+` on a pointer 7,870, `UnsafePointer` 992, `bitcast` 535 and ten smaller ones; counted in the logs of one
@@ -1297,9 +1289,22 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
 - (NO LANE: the orchestrator reads it in the next round; r50 stopped at one library and timed none) The first calls of `TunedThresholdClassifierCV`, `GridSearchCV.score_scoring` and
   `make_scorer` (323, 332 and 267 ms in r49, twins of the same work about 2 ms). Contention at the start of the serial
   pass is inferred, not measured.
-- (OWNER: lane w965) The byte language model's loading of the block-scaled FP8 and FP4 profiles: section E1b, the open line.
 - (OWNER: the orchestrator, at lane w961's merge, whose size runs may still use it) `src/x_prep/diag_w953.mojo`, the diagnostic functions of the kernel-size
   wave, is to be deleted: its own first lines say so, nothing imports it and no unit holds it.
+- To compile and run (lane w965, written 2026-12-27): `import_model` from bytes, which reads a packaged model once for
+  its digest and its import; a search over a frozen classifier inside another search or an RFE, which serves a `y` with a
+  class that classifier never saw as the search alone does; the byte language model's FP8 and FP4 loading (section E1b).
+  Audit w965a: such a search is also served inside a `Pipeline` whose last step alone reads `y`, a
+  `MultiOutputClassifier` and a `FixedThresholdClassifier`; every other meta-estimator refuses other classes in words.
+  The commands: `~/mojolearn-evidence/w965/needs.txt`.
+- **A `FrozenEstimator` DIRECTLY inside a meta-estimator that hands codes, with as many classes in `y` as the frozen
+  classifier's but other ones (found by audit w965a, 2026-12-27; older than lane w965).** `VotingClassifier`,
+  `StackingClassifier`, `BaggingClassifier`, `MultiOutputClassifier`, `SelfTrainingClassifier`,
+  `FixedThresholdClassifier` and `TunedThresholdClassifierCV` give the frozen classifier's class k the name of `y`'s class
+  k: `_fit_frozen` (`src/ensemble/ensemble_member.mojo`) sees codes and can compare the counts alone. A search over the
+  frozen classifier in the same place is now compared by its labels (`_handed_check`,
+  `src/model_selection/meta_admit_search.mojo`), and `CalibratedClassifierCV` and `Pipeline` compare theirs. The repair:
+  the labels of the fit reach the nested frozen plan at the fit-time admission of these kinds, at any depth.
 
 - (OWNER: lane w961) **Far logarithms of t, f and beta at very large shapes (found by audit w953b, 2026-12-27; older than that lane).**
   `logcdf` / `logsf` below 1e-300 at shapes past about 1e11 lose digits (`stats.t.logsf(40, 1e15)`: relative error

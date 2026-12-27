@@ -690,7 +690,11 @@ struct _CNamed(Movable):
         elif kind == SCHEMA_VALUE_BYTES:
             kind = VERIFY_C_VALUE_BYTES
             integer = Int64(len(v.texts))
-            text = self._texts(v.texts, False)
+            if len(v.texts) == 1 and v.texts[0].byte_length() > 0:
+                # lane w965: one byte string (a packaged model of up to 18 MB) lent where it is, as its lengths are
+                text = Int(v.texts[0].unsafe_ptr())
+            else:
+                text = self._texts(v.texts, False)
             handle = _address_i64(v.exact)  # the items' int64 lengths
             self.takes_handles = True
         elif kind == VERIFY_C_VALUE_TREE:
