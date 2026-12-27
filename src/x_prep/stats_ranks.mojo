@@ -712,8 +712,11 @@ def _tuple_order(f: FP, codes: Int, vars: Int, n: Int, i: Int, dims: Int, cell: 
 def sr_cell_unit(t: Int, f: FP, q: IP):
     """q = [CODES, vars, n, m, DIMS, size, OUT]; t = cell. How many of the m observations, sorted by their codes (CODES: vars
     lines of n), are in the cell: two binary searches, an integer."""
-    var bounds = SIMD[DType.int64, 2](0, 0)
+    # (two scalars, not a two-word vector with a lane chosen by `side`: src/sequence/README.md, the fourth Apple constraint)
+    var first = 0
+    var after = 0
     for side in range(2):  # small-loop(the first at the cell, the first after it)
+        first = after
         var lo = -1
         var hi = p(q, 3)
         while hi - lo > 1:  # small-loop(a binary search)
@@ -722,8 +725,8 @@ def sr_cell_unit(t: Int, f: FP, q: IP):
                 lo = mid
             else:
                 hi = mid
-        bounds[side] = Int64(hi)
-    st_put64(f, p(q, 6) + 2 * t, Int(bounds[1] - bounds[0]))
+        after = hi
+    st_put64(f, p(q, 6) + 2 * t, after - first)
 
 
 def sr_margin_unit(t: Int, f: FP, q: IP):
