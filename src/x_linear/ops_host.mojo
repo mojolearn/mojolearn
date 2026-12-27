@@ -14,6 +14,7 @@ def par_rows[F: def(Int, Int) -> None](ref f: F, n: Int, grain: Int = ROW_CHUNK,
     f must write only slots owned by its own units, so the block split
     (and, on the host, the thread count) cannot move a bit. The device runs
     one block. `work`: the scalar operations of all n units, for the one grain
+    rule of the host pool (core/host_parallel.mojo; 0 when not stated)."""
     comptime if is_gpu():
         f(0, n)
     else:
