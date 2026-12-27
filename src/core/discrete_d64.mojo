@@ -1246,6 +1246,13 @@ def _reaches[DIST: Int](k: D64, low: D64, high: D64, s1: D64, s2: D64, s3: D64) 
 
 def disc_quantile[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64) -> D64:
     """The smallest k of the support with cdf(k) >= q, 0 < q < 1 (the module note)."""
+    return disc_quantile_inlined[DIST](q, s1, s2, s3)
+
+
+@always_inline
+def disc_quantile_inlined[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64) -> D64:
+    """`disc_quantile`'s body, inlined: for an Apple kernel that reads two quantiles of one law as two turns of a loop, which
+    keeps one site only where its body is the inlined function (AGENTS.md part 6; lane w953 round 4)."""
     var slack = _q(1, 10000000000000)  # 1e-13
     var low = dmul(q, dsub(D64_ONE, slack))
     var high = dneg(D64_ONE)

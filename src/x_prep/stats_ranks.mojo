@@ -31,7 +31,8 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dlt, dgt, deq,
     dneg, dfrom_int, dfrom_f32, dto_f32, dto_int, dfloor, dmin, dmax, disnan,
 )
-from core.discrete_d64 import DISC_BINOM, disc_quantile
+from std.sys.info import is_apple_gpu
+from core.discrete_d64 import DISC_BINOM, disc_quantile, disc_quantile_inlined
 from core.tails_d64 import d_normal_p, D_TAIL_GREATER, D_TAIL_LESS
 
 comptime SR_BASE = SW_BASE + SW_N
@@ -863,18 +864,36 @@ def sr_quantile_ci_unit(t: Int, f: FP, q: IP):
         var nn = dfrom_int(n)
         if alt != D_TAIL_LESS and alt != D_TAIL_GREATER:
             rest = dmul(D64_HALF, rest)
-        if alt == D_TAIL_LESS:
-            low = D64_NEG_INF
+        comptime if is_apple_gpu():
+            # (lane w953 round 4: the two ends' binomial quantiles are two turns at ONE site, the same two calls in the same
+            # order: the Mojo compiler's Metal path inlines every call and the quantile holds binom's tail, an incomplete beta)
+            for leg in range(2):  # small-loop(the lower end, then the upper)
+                var lower = leg == 0
+                if (alt == D_TAIL_LESS) if lower else (alt == D_TAIL_GREATER):
+                    if lower:
+                        low = D64_NEG_INF
+                    else:
+                        high = D64_INF
+                    continue
+                var k = dto_int(disc_quantile_inlined[DISC_BINOM](rest if lower else dsub(D64_ONE, rest), nn, prob, D64_ZERO))
+                if lower:
+                    if k - 1 >= 0:
+                        low = dfrom_f32(ld(f, at + k - 1))
+                elif k < n:
+                    high = dfrom_f32(ld(f, at + k))
         else:
-            var k = dto_int(disc_quantile[DISC_BINOM](rest, nn, prob, D64_ZERO)) - 1
-            if k >= 0:
-                low = dfrom_f32(ld(f, at + k))
-        if alt == D_TAIL_GREATER:
-            high = D64_INF
-        else:
-            var k = dto_int(disc_quantile[DISC_BINOM](dsub(D64_ONE, rest), nn, prob, D64_ZERO))
-            if k < n:
-                high = dfrom_f32(ld(f, at + k))
+            if alt == D_TAIL_LESS:
+                low = D64_NEG_INF
+            else:
+                var k = dto_int(disc_quantile[DISC_BINOM](rest, nn, prob, D64_ZERO)) - 1
+                if k >= 0:
+                    low = dfrom_f32(ld(f, at + k))
+            if alt == D_TAIL_GREATER:
+                high = D64_INF
+            else:
+                var k = dto_int(disc_quantile[DISC_BINOM](dsub(D64_ONE, rest), nn, prob, D64_ZERO))
+                if k < n:
+                    high = dfrom_f32(ld(f, at + k))
     _put_d(f, p(q, 5) + 2 * t, low)
     _put_d(f, p(q, 6) + 2 * t, high)
 
