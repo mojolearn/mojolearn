@@ -1590,6 +1590,8 @@ def _own[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
     elif DIST == LAW_ARCSINE:
         var y = dsub(D64_ONE, x)
         return ddiv(dmul(D64_TWO, _arc(dsqrt(y if UPPER else x), dsqrt(x if UPPER else y))), _PI)
+    elif DIST == LAW_ARGUS and is_apple_gpu():
+        return _argus_side(x, s1, UPPER)  # (ONE SITE, lane w953 round 5: the statements of the row below at one site of the gamma law)
     elif DIST == LAW_ARGUS:
         var top = d_gammainc(_THREE_HALVES, dmul(D64_HALF, dmul(s1, s1)))
         comptime if UPPER:
