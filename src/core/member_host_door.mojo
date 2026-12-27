@@ -737,7 +737,10 @@ def _step_weights(mut call: MemberCall, rows: Int, per: Int, mut held: List[Floa
             for t in range(per):
                 dst[r * per + t] = src[r]
 
-    host_parallelize(task, tasks)
+    # the split's work for the grain rule (core/host_parallel.mojo `host_split_threads`): one float32 store per step
+    # weight, rows * per scalar element operations in all; below twice the grain the tasks run on the calling thread.
+    # Each word is written once, by the task that owns its row, so the thread count moves no bit
+    host_parallelize(task, tasks, rows * per)
     swap(held, steps)  # the expanded words are read from here on; the admitted cast (if any) leaves with `steps`
     return Int(held.unsafe_ptr())
 
