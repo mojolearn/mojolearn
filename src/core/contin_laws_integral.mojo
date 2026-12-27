@@ -966,6 +966,21 @@ def gauss_log_lower(x: D64, a: D64, b: D64, c: D64, z: D64) -> D64:
 
 
 @always_inline
+def gauss_log_two_one(x: D64, a: D64, b: D64, c: D64, z: D64) -> SIMD[DType.uint64, 2]:
+    """`gauss_log_lower` at x and at 1 in an Apple kernel, two turns at one site (above `line_log_integral`)."""
+    var start = dlog(ddiv(a, b))
+    var part = D64_ZERO
+    var whole = D64_ZERO
+    for leg in range(2):  # small-loop(two integrals)
+        var v = line_log_integral_one[LT_GAUSS_LOWER](start, a, b, c, z, x if leg == 0 else D64_ONE)
+        if leg == 0:
+            part = v
+        else:
+            whole = v
+    return SIMD[DType.uint64, 2](part, whole)
+
+
+@always_inline
 def gauss_mirror(z: D64) -> D64:
     """The z of 1 - X's law."""
     return dneg(ddiv(z, dadd(D64_ONE, z)))
