@@ -29,6 +29,15 @@ Adafactor's alpha, its update denominator, row mean and update clamp are
 spelled `max(x, c)` (exact; a NaN still gives c). New
 kernels spell every such clamp `max` / `min`.
 
+A fourth (2026-12-26): Apple's `air-lld` (metal 32023.883) segfaults on a
+kernel of `interpolate/piece_cells.mojo` that held two 64-bit words in a
+`SIMD[DType.uint64, 2]` and chose the lane by a run-time index (`whole[e] = x`
+in a loop over the two ends); the kernel with scalars alone links. Kernels
+that return such a pair from an inlined function and read its lanes by
+constants (`decomposition/structured_pairs.mojo`) link, so the index is the
+suspect, not proved. A kernel holds two 64-bit words it indexes at run time as
+two scalars (`x_prep/stats_goodness.mojo`, `x_prep/stats_ranks.mojo`).
+
 ## Seams (IDENTITY_PATHS.md rows 150-159 and 240; 5517-5518 in row 159, 5536-5540 in row 154, 5541-5543 in row 240, 5544 (host GEMM) in row 150, 5545 (MLP device epoch order) in row 155)
 
 Each seam's host oracle is in `checks/oracle.mojo`, written from the reference

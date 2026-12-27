@@ -148,7 +148,7 @@ def _shift_part(mut kit: LinKit, n: Int, ask: EigsAsk, a_at: Int, m_at: Int) rai
         var to = fn_lent[DType.float32](big_at, 4 * n * n)
         var b = fn_lent[DType.float32](right_at, 2 * n * n)
         for j in range(n):  # native data loop (one row of each block)
-            var mass = m[i * n + j] if m_at != 0 else Float32(1.0 if i == j else 0.0)
+            var mass = m[i * n + j] if m_at != 0 else (Float32(1.0) if i == j else Float32(0.0))
             var c = tf_fma(-p, mass, a[i * n + j])
             var turn = tf_mul(s, mass)
             to[2 * i * n + j] = c

@@ -1707,7 +1707,7 @@ def _simplex_block(a: F5IntPtr, q: F5IntPtr, n: Int, bounded: Bool, bounds: List
                 raise Error("ValueError: " + where + ": initial_simplex must hold finite numbers")
             block[k * (n + 1) + j] = src[k * n + j]
     for j in range(2 * n):  # admission: the bounds, or no bound on either side
-        block[rows * (n + 1) + j] = bounds[j] if bounded else Float32(-1.0e30 if j < n else 1.0e30)
+        block[rows * (n + 1) + j] = bounds[j] if bounded else (Float32(-1.0e30) if j < n else Float32(1.0e30))
     return block^
 
 

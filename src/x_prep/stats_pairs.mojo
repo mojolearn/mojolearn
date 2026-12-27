@@ -312,7 +312,7 @@ def sv_brunner_unit(t: Int, f: FP, q: IP):
             undefined = deq(both, D64_ZERO)
             if not undefined:
                 pv = d_student_p(dneg(stat), df, p(q, 8))
-    f.unsafe_store(p(q, 11) + t, Float32(1.0 if undefined else 0.0))
+    f.unsafe_store(p(q, 11) + t, Float32(1.0) if undefined else Float32(0.0))
     _put_d(f, p(q, 9) + 2 * t, stat)
     _put_d(f, p(q, 10) + 2 * t, pv)
 
@@ -845,7 +845,7 @@ def sv_siegel_unit(t: Int, f: FP, q: IP):
 def sv_count_missing_unit(t: Int, f: FP, q: IP):
     """q = [REC, STRIDE, WORD, OUT]; t = record. 1 where the integer WORD of a record of STRIDE 64-bit words is above 0,
     in a float32 word (a flag the entry sums)."""
-    f.unsafe_store(p(q, 3) + t, Float32(1.0 if st_get64(f, p(q, 0) + 2 * p(q, 1) * t + 2 * p(q, 2)) > 0 else 0.0))
+    f.unsafe_store(p(q, 3) + t, Float32(1.0) if st_get64(f, p(q, 0) + 2 * p(q, 1) * t + 2 * p(q, 2)) > 0 else Float32(0.0))
 
 
 # ---------------------------------------------------------------- the dispatch

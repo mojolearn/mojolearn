@@ -91,8 +91,8 @@ def vode_option_words(o: LsodaOptions, t0: Float64, tf: Float64) -> List[Float32
     where LSODA has them, the other family's order 0, and its own two."""
     var w = lsoda_words(o, t0, tf)
     w[LT_OPTIONS + (LO_ADAMS_ORDER if o.bdf else LO_BDF_ORDER)] = Float32(0)
-    w[LT_OPTIONS + LO_VODE_NEWTON] = Float32(1.0 if o.newton else 0.0)
-    w[LT_OPTIONS + LO_VODE_PAIRED] = Float32(1.0 if o.paired else 0.0)
+    w[LT_OPTIONS + LO_VODE_NEWTON] = Float32(1.0) if o.newton else Float32(0.0)
+    w[LT_OPTIONS + LO_VODE_PAIRED] = Float32(1.0) if o.paired else Float32(0.0)
     return w^
 
 

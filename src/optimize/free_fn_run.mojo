@@ -417,7 +417,7 @@ def free_request(method: Int, p: FreeProblem, o: _Settings, program: List[Float3
             rows.append(b if up else -b)
             under += 1
         for i in range(2 * p.meq):  # admission: the equalities, from both sides
-            _append_row(rows, p, _Row((i // 2) * (n + 1), Float32(-1.0 if i % 2 == 0 else 1.0)), free, x, shift)
+            _append_row(rows, p, _Row((i // 2) * (n + 1), Float32(-1.0) if i % 2 == 0 else Float32(1.0)), free, x, shift)
         under += 2 * p.meq
     for i in range(p.mineq):  # admission: the inequalities
         _append_row(rows, p, _Row((p.meq + i) * (n + 1), Float32(-1)), free, x, shift)

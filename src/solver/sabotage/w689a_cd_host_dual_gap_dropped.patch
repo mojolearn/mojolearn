@@ -8,4 +8,4 @@ diff --git a/solver/mojolearn_solver_host_impl.mojo b/solver/mojolearn_solver_ho
 -    ip[1] = Float32(out.gap / Float64(n_rows))
 +    ip[1] = Float32(0.0)  # SABOTAGE w689a-cd-host-dual-gap-dropped: the host column's dual_gap_ word left at zero (the defect lane w689 fixed)
      if precompute == CD_PRECOMPUTE_GIVEN:
-         ip[2] = Float32(1.0 if out.put_aside else 0.0)
+         ip[2] = Float32(1.0) if out.put_aside else Float32(0.0)

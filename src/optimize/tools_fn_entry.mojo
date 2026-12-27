@@ -932,7 +932,7 @@ def bounds_run(call: SearchCall) raises:
         for j in range(n):  # admission: the variables
             l[cols * j + k] = side[j if len(side) == n else 0]
     for j in range(n if cols == 3 else 0):  # admission: the variables
-        l[3 * j + 2] = Float32(1.0 if keep[j if len(keep) == n else 0] != 0.0 else 0.0)
+        l[3 * j + 2] = Float32(1.0) if keep[j if len(keep) == n else 0] != 0.0 else Float32(0.0)
     var shape: List[Int] = [n, cols]
     var fields = List[ResultArray]()
     fields.append(opt_put("bounds", l, 0, shape))

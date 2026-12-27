@@ -226,7 +226,7 @@ struct GLMDims(ImplicitlyCopyable, Copyable, Movable):
         var dims = D + (1 if fit_intercept else 0)
         if fit_intercept and intercept_scaling > Float32(0.0):
             return Self(fit_intercept, C, D, dims, dims * C, dims * C, intercept_scaling)
-        return Self(fit_intercept, C, D, dims, dims * C, C * D, Float32(1.0 if fit_intercept else 0.0))
+        return Self(fit_intercept, C, D, dims, dims * C, C * D, Float32(1.0) if fit_intercept else Float32(0.0))
 
     def bias_ratio(self, n_rows: Int) -> Float32:
         """The bias gradient's factor of the dZ sum (`qn_bias_ratio`), or -1 without an intercept: the folds' test."""

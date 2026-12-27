@@ -263,7 +263,7 @@ def cd_fit_host(
     # info words)
     info_ptr.unsafe_store(1, Float32(gap / Float64(n_rows)))
     if precompute == CD_PRECOMPUTE_GIVEN:
-        info_ptr.unsafe_store(2, Float32(1.0 if put_aside else 0.0))
+        info_ptr.unsafe_store(2, Float32(1.0) if put_aside else Float32(0.0))
 
     # [[mojo-buffer-freed-at-last-use]]: every buffer outlives the queue.
     _ = hc^

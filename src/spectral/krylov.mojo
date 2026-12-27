@@ -636,7 +636,7 @@ def _general_start[O: KrylovOps](mut ops: O, who: String, ld: Int, n: Int,
     var words = List[Float32](length=GA_WORDS, fill=Float32(0.0))
     words[GA_LD] = Float32(ld)
     words[GA_INNER] = Float32(ask.restart)
-    words[GA_FRONT] = Float32(1.0 if ask.front else 0.0)
+    words[GA_FRONT] = Float32(1.0) if ask.front else Float32(0.0)
     ops.load(KB_W, words, GA_WORDS)
     ops.take(GM_B, ask.b, n)
     ops.dot(GA_BB, GM_B, GM_B, n)

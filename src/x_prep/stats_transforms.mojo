@@ -243,9 +243,9 @@ def sy_range_unit(t: Int, f: FP, q: IP):
     st_put64(f, dst + 8, nans)
     st_put64(f, dst + 10, refused)
     if p(q, 3) >= 0:
-        st(f, p(q, 3) + t, Float32(1.0 if nans > 0 else 0.0))
+        st(f, p(q, 3) + t, Float32(1.0) if nans > 0 else Float32(0.0))
     if p(q, 4) >= 0:
-        st(f, p(q, 4) + t, Float32(1.0 if refused > 0 else 0.0))
+        st(f, p(q, 4) + t, Float32(1.0) if refused > 0 else Float32(0.0))
 
 
 def sy_mean_unit(t: Int, f: FP, q: IP):

@@ -538,14 +538,17 @@ def sg_es_scale_unit(t: Int, f: FP, q: IP):
     var m = ldi(f, p(q, 2) + 2 * t + 1)
     var r = D64_NAN
     if m > 0:
-        var ends = SIMD[DType.uint64, 2](0, 0)
+        # (two scalars, not a two-word vector with a lane chosen by `side`: src/sequence/README.md, the fourth Apple constraint)
+        var lower = D64_ZERO
+        var upper = D64_ZERO
         for side in range(2):  # small-loop(the two quartiles)
+            lower = upper
             var twelfth = (m - 1) * (3 if side == 1 else 1)  # four times the place
             var k = twelfth // 4
             var low = dfrom_f32(ld(f, at + k))
             var part = ddiv(dfrom_int(twelfth - 4 * k), dfrom_int(4))
-            ends[side] = low if k + 1 >= m else dadd(low, dmul(part, dsub(dfrom_f32(ld(f, at + k + 1)), low)))
-        r = dmul(D64_HALF, dsub(ends[1], ends[0]))
+            upper = low if k + 1 >= m else dadd(low, dmul(part, dsub(dfrom_f32(ld(f, at + k + 1)), low)))
+        r = dmul(D64_HALF, dsub(upper, lower))
     _put_d(f, p(q, 3) + 2 * t, r)
 
 
