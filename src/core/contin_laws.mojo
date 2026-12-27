@@ -45,6 +45,7 @@ from core.contin_d64 import (
     cont_upper,
     gamma_low_log_tail, gamma_low_quantile, gamma_low_tail, normal_outside_log, quantile_solve, SolvedLaw, vm_far_log,
 )
+from core.contin_d64 import CONT_TRUNCNORM, _mass_over_density, truncnorm_log_side, vm_ask, vm_log_side, vm_whole  # lane w953 round 5
 from core.contin_laws_integral import (
     LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, LineTeam, LoneWorker, gauss_log_lower, gauss_log_two_one, gauss_mirror, gig_log_shape, gig_log_upper,
     gig_logpdf, irwin_low, irwin_pdf, ksone_pdf, ksone_tail, kstwo_far_log, kstwo_logpdf, kstwo_tail, landau_logpdf, landau_tail,
@@ -630,27 +631,78 @@ def _cut_parts[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64) -> SIMD[DType.uint6
 def _cut_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
     """The logarithm of a tail of a cut hazard: log expm1(-e) - log expm1(-T), or -e + log expm1(-(T - e)) - log expm1(-T).
     truncpareto at b < 0 is its mirror c / x at -b."""
+    return _cut_log_side[DIST](x, s1, s2, s3, UPPER)
+
+
+@always_inline
+def _cut_turned[DIST: Int](s1: D64) -> Bool:
+    """truncpareto at b < 0, the mirror: its tails change places."""
     comptime if DIST == LAW_TRUNCPARETO:
-        var turned = dlt(s1, D64_ZERO)
-        var v = _cut_parts[DIST](ddiv(s2, x) if turned else x, dabs(s1), s2, s3)
-        var whole = sd_log1mexp(v[2])
-        if turned != UPPER:
+        return dlt(s1, D64_ZERO)
+    else:
+        return False
+
+
+@always_inline
+def _cut_parts_at[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64) -> SIMD[DType.uint64, 4]:
+    """`_cut_parts` at x, truncpareto's mirror taken."""
+    comptime if DIST == LAW_TRUNCPARETO:
+        return _cut_parts[DIST](ddiv(s2, x) if dlt(s1, D64_ZERO) else x, dabs(s1), s2, s3)
+    else:
+        return _cut_parts[DIST](x, s1, s2, s3)
+
+
+@always_inline
+def _cut_whole[DIST: Int](v: SIMD[DType.uint64, 4], s1: D64, s2: D64, s3: D64) -> D64:
+    """log(1 - e^-T), T = v[2] of `_cut_parts`."""
+    comptime if DIST == LAW_TRUNCWEIBULL_MIN:
+        return _gap_log_mass(v[2], s1, s2, s3)
+    else:
+        return sd_log1mexp(v[2])
+
+
+@always_inline
+def _cut_log_of[DIST: Int](v: SIMD[DType.uint64, 4], whole: D64, x: D64, s1: D64, s2: D64, s3: D64, high: Bool) -> D64:
+    """The logarithm of the hazard's tail above e (`high`) or below it, from `_cut_parts`' v and `_cut_whole`. The one logarithm
+    of a mass is at one site with its operands chosen by `high` (the note at `_cut_log_side`); a compile-time `high` folds to the
+    statement of that side."""
+    comptime if DIST == LAW_TRUNCPARETO and not is_apple_gpu():
+        # (its side is a run-time word on every column, the mirror's: the one branch it always took)
+        if high:
             return dsub(dsub(sd_log1mexp(v[1]), v[0]), whole)
         return dsub(sd_log1mexp(v[0]), whole)
-    elif DIST == LAW_TRUNCWEIBULL_MIN:
-        var v = _cut_parts[DIST](x, s1, s2, s3)
-        var whole = _gap_log_mass(v[2], s1, s2, s3)
-        comptime if UPPER:
-            return dsub(dsub(_gap_log_mass(v[1], s1, x, s3), v[0]), whole)
-        else:
-            return dsub(_gap_log_mass(v[0], s1, s2, x), whole)
     else:
-        var v = _cut_parts[DIST](x, s1, s2, s3)
-        var whole = sd_log1mexp(v[2])
-        comptime if UPPER:
-            return dsub(dsub(sd_log1mexp(v[1]), v[0]), whole)
+        var gap = v[1] if high else v[0]
+        var mass: D64
+        comptime if DIST == LAW_TRUNCWEIBULL_MIN:
+            mass = _gap_log_mass(gap, s1, x if high else s2, s3 if high else x)
         else:
-            return dsub(sd_log1mexp(v[0]), whole)
+            mass = sd_log1mexp(gap)
+        return dsub(dsub(mass, v[0]), whole) if high else dsub(mass, whole)
+
+
+@always_inline
+def _cut_log_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
+    """`_cut_log_tail` with the side a word (core/contin_d64.mojo's module note, ONE SITE; lane w953 round 5): a compile-time one
+    everywhere but in an Apple kernel, where a run-time side holds the hazard's parts once for both tails (truncweibull_min's
+    are three differences of powers: its censored kernel held them six times)."""
+    var v = _cut_parts_at[DIST](x, s1, s2, s3)
+    var whole = _cut_whole[DIST](v, s1, s2, s3)
+    return _cut_log_of[DIST](v, whole, x, s1, s2, s3, _cut_turned[DIST](s1) != upper)
+
+
+@always_inline
+def _cut_log_both[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
+    """`law_log_tail`'s row of a cut hazard: the tail's own logarithm, or near 1 (above log 1/2, where the two logarithms agree
+    and the other tail has the digits: lane w868) log1p of less the other tail. Both from the hazard's parts formed ONCE: the
+    same statements on the same operands as two calls of `_cut_log_tail`, which formed the parts again."""
+    var v = _cut_parts_at[DIST](x, s1, s2, s3)
+    var whole = _cut_whole[DIST](v, s1, s2, s3)
+    var high = _cut_turned[DIST](s1) != upper
+    var r = _cut_log_of[DIST](v, whole, x, s1, s2, s3, high)
+    if dgt(r, dneg(_LN2)):
+        r = sd_log1p(dneg(dexp(_cut_log_of[DIST](v, whole, x, s1, s2, s3, not high))))
+    return r
 
 
 @always_inline
@@ -874,6 +926,12 @@ def _argus_mass(x: D64, chi: D64) -> D64:
         return dsub(d_gammaincc(_THREE_HALVES, dsub(top, width)), d_gammaincc(_THREE_HALVES, top))
     if dgt(dmul(dfrom_int(5), share), _THREE):
         return dsub(d_gammainc(_THREE_HALVES, top), d_gammainc(_THREE_HALVES, dmul(top, dmul(dsub(D64_ONE, x), dadd(D64_ONE, x)))))
+    return _argus_rule(top, width)
+
+
+@always_inline
+def _argus_rule(top: D64, width: D64) -> D64:
+    """`_argus_mass` over a short interval [T - width, T]: the gamma law's density by 16 Gauss-Legendre nodes."""
     var half = dmul(D64_HALF, width)
     var middle = dsub(top, half)
     var total = D64_ZERO
@@ -887,6 +945,46 @@ def _argus_mass(x: D64, chi: D64) -> D64:
         var pair = dadd(dmul(dsqrt(one), dexp(dneg(one))), dmul(dsqrt(two), dexp(dneg(two))))
         total = dadd(total, dmul(gw, pair))
     return ddiv(dmul(dmul(D64_TWO, half), total), dsqrt(_PI))  # 1 / Gamma(3/2) = 2 / sqrt(pi)
+
+
+@always_inline
+def _argus_side(x: D64, chi: D64, upper: Bool) -> D64:
+    """argus' lower or `upper` tail inside the support IN AN APPLE KERNEL (core/contin_d64.mojo's module note, ONE SITE; lane w953
+    round 5): the incomplete gamma function at 3/2 stands at one site, where `_own`'s row and `_argus_mass` name it up to six
+    times (its censored kernel held it eight times, some 144,000 to 184,000 instructions each). The site's turns are the reads of
+    those statements on the same operands: P(3/2, T), the law's whole mass, first; then the tail's own one or two (P(3/2, T) a
+    second time is the first turn's word). The same bits."""
+    var top = dmul(D64_HALF, dmul(chi, chi))
+    var share = dmul(x, x)
+    var width = dmul(top, share)
+    var far = not upper and dgt(width, D64_ONE)  # Q(T - width) - Q(T)
+    var mid = not upper and not far and dgt(dmul(dfrom_int(5), share), _THREE)  # P(T) - P(T (1 - x) (1 + x))
+    var whole = D64_ZERO
+    var one = D64_ZERO
+    var two = D64_ZERO
+    var turns = 3 if far else (2 if upper or mid else 1)
+    for turn in range(turns):  # small-loop(the whole mass, then the tail's own reads)
+        var at = top
+        var high = False
+        if turn == 1:
+            at = dsub(top, width) if far else dmul(top, dmul(dsub(D64_ONE, x), dadd(D64_ONE, x)))
+            high = far
+        elif turn == 2:
+            high = True
+        var g = d_gamma_side(_THREE_HALVES, at, high)
+        if turn == 0:
+            whole = g
+        elif turn == 1:
+            one = g
+        else:
+            two = g
+    if upper:
+        return ddiv(one, whole)
+    if far:
+        return ddiv(dsub(one, two), whole)
+    if mid:
+        return ddiv(dsub(whole, one), whole)
+    return ddiv(_argus_rule(top, width), whole)
 
 
 # ================================================================ the maps of the beta law's odds
@@ -1012,6 +1110,31 @@ def _side_rest[DIST: Int](r: D64, s1: D64) -> D64:
 
 
 @always_inline
+def _two_sided_side[DIST: Int](x: D64, s1: D64, upper: Bool) -> D64:
+    """The lower or `upper` tail of a two-sided law: half of P(|X| > |x|) beyond x, else half of 1 + P(|X| <= |x|). In an Apple
+    kernel (core/contin_d64.mojo's module note, ONE SITE; lane w953 round 5) the two read the gamma law's P and Q, or the power, at
+    one site with the side a word: `_side_tail`'s and `_side_rest`'s own calls on the same operands."""
+    var r = dabs(x)
+    var beyond = dgt(x, D64_ZERO) == upper or deq(x, D64_ZERO)
+    comptime if is_apple_gpu():
+        if beyond and deq(r, D64_ZERO):
+            return dmul(D64_HALF, D64_ONE)  # (`_side_tail` at 0)
+        var g: D64
+        comptime if DIST == LAW_DGAMMA:
+            g = d_gamma_side(s1, r, beyond)
+        elif DIST == LAW_DWEIBULL:
+            var e = dneg(_rate(s1, r))
+            g = dexp(e) if beyond else dneg(sd_expm1(e))
+        else:
+            g = _gamma_tail_side[LAW_HALFGENNORM](r, s1, D64_ZERO, beyond)
+        return dmul(D64_HALF, g) if beyond else dmul(D64_HALF, dadd(D64_ONE, g))
+    else:
+        if beyond:
+            return dmul(D64_HALF, _side_tail[DIST](r, s1))
+        return dmul(D64_HALF, dadd(D64_ONE, _side_rest[DIST](r, s1)))
+
+
+@always_inline
 def _side_quantile[DIST: Int](p: D64, s1: D64) -> D64:
     """r with P(|X| > r) = 2 p, 0 < p <= 1/2."""
     var both = dmul(D64_TWO, p)
@@ -1126,6 +1249,13 @@ def _exponnorm_log_lower(x: D64, h: D64) -> D64:
     from the convolution) = phi(x) int e^(x s - s^2 / 2) (1 - e^(-h s)) s du at s = e^u: with |Im u| < pi / 4 the integrand
     is analytic and bounded, so the trapezoid rule of step 1 / 8 errs by e^(-2 pi 8 pi / 4) < 1e-17 of it; it falls as s^2
     to the left (e^-38 at 19 below the integrand's place 1 / (1 + |x|)) and doubly exponentially to the right."""
+    return _exponnorm_log_lower_inlined(x, h)
+
+
+@always_inline
+def _exponnorm_log_lower_inlined(x: D64, h: D64) -> D64:
+    """`_exponnorm_log_lower`'s body, for a loop's turns in an Apple kernel (`law_site_ask`; core/contin_d64.mojo's module note, ONE
+    SITE)."""
     var span = dadd(D64_ONE, dabs(x))
     if dle(span, dmul(_FOUR, h)):
         var part = _exponnorm_part(x, h)
@@ -1434,10 +1564,7 @@ def _own[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
     elif _is_gamma_map(DIST):
         return _gamma_tail[DIST, UPPER](x, s1, s2)
     elif _is_two_sided(DIST):
-        var r = dabs(x)
-        if dgt(x, D64_ZERO) == UPPER or deq(x, D64_ZERO):
-            return dmul(D64_HALF, _side_tail[DIST](r, s1))
-        return dmul(D64_HALF, dadd(D64_ONE, _side_rest[DIST](r, s1)))
+        return _two_sided_side[DIST](x, s1, UPPER)
     elif DIST == LAW_ALPHA:
         var y = ddiv(D64_ONE, x)
         if deq(y, D64_INF):
@@ -1649,8 +1776,9 @@ def _integral_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper:
 
 def _one_site(dist: Int) -> Bool:
     """(compile time) The laws whose tail an Apple kernel holds once with the side a run-time word (core/contin_d64.mojo's module
-    note, ONE SITE): the integrals, and rice, whose tail is ncx2's."""
-    return dist >= LAW_INTEGRAL_FIRST or dist == LAW_RICE
+    note, ONE SITE): the integrals; rice, whose tail is ncx2's; and (lane w953 round 5) the two-sided laws (dgamma, dweibull,
+    gennorm: `_two_sided_side`) and argus (`_argus_side`)."""
+    return dist >= LAW_INTEGRAL_FIRST or dist == LAW_RICE or _is_two_sided(dist) or dist == LAW_ARGUS
 
 
 @always_inline
@@ -1671,6 +1799,12 @@ def law_tail_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper: 
         if not dlt(x, law_upper[DIST](s1, s2, s3)):
             return D64_ZERO if upper else D64_ONE
         return _gamma_tail_side[DIST](x, s1, s2, upper)
+    elif is_apple_gpu() and _is_cut(DIST):
+        if not dgt(x, law_lower[DIST](s1, s2, s3)):
+            return D64_ONE if upper else D64_ZERO
+        if not dlt(x, law_upper[DIST](s1, s2, s3)):
+            return D64_ZERO if upper else D64_ONE
+        return dexp(_cut_log_side[DIST](x, s1, s2, s3, upper))  # (`_own`'s row, the side a word: lane w953 round 5)
     else:
         return law_tail[DIST, True](x, s1, s2, s3, s4) if upper else law_tail[DIST, False](x, s1, s2, s3, s4)
 
@@ -1680,6 +1814,10 @@ def _inside_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper: B
     """`law_tail` of a law of `_one_site` inside its support."""
     comptime if DIST >= LAW_INTEGRAL_FIRST:
         return _integral_side[DIST](x, s1, s2, s3, s4, upper)
+    elif _is_two_sided(DIST):
+        return _two_sided_side[DIST](x, s1, upper)
+    elif DIST == LAW_ARGUS:
+        return _argus_side(x, s1, upper)
     else:
         comptime assert DIST == LAW_RICE, "a law without a one-site tail"
         if not upper and dlt(x, _E_150):  # (`law_tail`'s first case)
@@ -1796,20 +1934,33 @@ def law_log_of_tail[DIST: Int](v: D64, other: Bool, x: D64, s1: D64, s2: D64, s3
     else:
         if other:
             return sd_log1p(dneg(v))
-        if dgt(v, _E_300):
-            return dlog(v)
-        comptime if DIST == LAW_RICE:
-            if not side and dlt(x, _E_150):  # (`_far_log_tail`'s row)
-                return _rice_low_log(x, s1)
-            # (ncx2's logarithm at x^2 from the tail it is of, which is v: `cont_log_tail` would form it again)
-            var square = dmul(x, x)
-            if deq(square, D64_INF):
-                return D64_NEG_INF
-            return _log_of_tail[CONT_NCX2](v, False, square, D64_TWO, dmul(s1, s1), D64_ZERO, side)
-        elif DIST == LAW_PEARSON3:
-            return _gamma_own_log[DIST](x, s1, s2, side)
+        comptime if DIST == LAW_DWEIBULL:
+            # (`law_log_tail`'s own statement for a tail up to one half: the hazard itself, at any depth)
+            return dneg(dadd(_LN2, _rate(s1, dabs(x)))) if not deq(x, D64_ZERO) else dneg(_LN2)
         else:
-            return _far_log_tail[DIST, True](x, v, s1, s2, s3) if side else _far_log_tail[DIST, False](x, v, s1, s2, s3)
+            if dgt(v, _E_300):
+                return dlog(v)
+            comptime if DIST == LAW_RICE:
+                if not side and dlt(x, _E_150):  # (`_far_log_tail`'s row)
+                    return _rice_low_log(x, s1)
+                # (ncx2's logarithm at x^2 from the tail it is of, which is v: `cont_log_tail` would form it again)
+                var square = dmul(x, x)
+                if deq(square, D64_INF):
+                    return D64_NEG_INF
+                return _log_of_tail[CONT_NCX2](v, False, square, D64_TWO, dmul(s1, s1), D64_ZERO, side)
+            elif DIST == LAW_PEARSON3:
+                return _gamma_own_log[DIST](x, s1, s2, side)
+            elif _far_is_even(DIST):
+                return _far_log_tail[DIST, True](x, v, s1, s2, s3)
+            else:
+                return _far_log_tail[DIST, True](x, v, s1, s2, s3) if side else _far_log_tail[DIST, False](x, v, s1, s2, s3)
+
+
+def _far_is_even(dist: Int) -> Bool:
+    """(compile time) The laws whose `_far_log_tail` is one statement for both sides (the tail beyond |x|): a caller with the side a
+    run-time word names it once (lane w953 round 5: dgamma's and gennorm's censored kernels held the gamma law's logarithm twice)."""
+    return (dist == LAW_HYPSECANT or dist == LAW_VONMISES_LINE or dist == LAW_DGAMMA or dist == LAW_GENNORM
+            or dist == LAW_TUKEYLAMBDA)
 
 
 def law_has_beta(dist: Int) -> Bool:
@@ -1875,6 +2026,89 @@ def law_beta_is_far[DIST: Int](v: D64, other: Bool) -> Bool:
         return not other and dle(v, _E_300)
 
 
+def law_has_site(dist: Int) -> Bool:
+    """(compile time) The laws whose reads in an Apple kernel are the asks of `law_site_ask` (lane w953 round 5): von Mises (the
+    wrapped law and the one on [-pi, pi]), truncnorm and exponnorm. Each read of such a law named a large routine again (I_0, some
+    438,000 instructions a site; the normal mass, 182,000; exponnorm's lower tail, 362,000)."""
+    return dist == CONT_VONMISES or dist == LAW_VONMISES_LINE or dist == CONT_TRUNCNORM or dist == LAW_EXPONNORM
+
+
+def law_has_word(dist: Int) -> Bool:
+    """(compile time) Those of them whose tails read a word of the shapes alone that the log density's constant is made of too
+    (`law_word`): a caller forms it once for both."""
+    return dist == CONT_VONMISES or dist == LAW_VONMISES_LINE or dist == CONT_TRUNCNORM
+
+
+@always_inline
+def law_word[DIST: Int](s1: D64, s2: D64) -> D64:
+    """The word of a law of `law_has_word`: von Mises' integral over half a turn (pi I_0(kappa) e^-kappa), truncnorm's mass over the
+    density at the point nearest 0. `law_log_shape`'s own first statement."""
+    comptime if DIST == CONT_TRUNCNORM:
+        return _mass_over_density(s1, s2)
+    else:
+        return vm_whole(s1)
+
+
+@always_inline
+def law_shape_of_word[DIST: Int](word: D64) -> D64:
+    """`law_log_shape` of a law of `law_has_word` from its `law_word`: the rest of `cont_log_shape`'s statement."""
+    comptime if DIST == CONT_TRUNCNORM:
+        return word
+    else:
+        return dlog(dmul(D64_TWO, word))
+
+
+@always_inline
+def law_site_ask[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, word: D64, side: Bool, asked: Bool, log: Bool, far: Bool,
+                            mut done: Bool) -> D64:
+    """A law of `law_has_site` in an Apple kernel, ONE SITE for what a caller reads of it at x (core/contin_d64.mojo's module note;
+    `word` its `law_word`, 0 for exponnorm):
+      not `log`  its lower or upper (`side`) tail at any x (`law_tail`);
+      `log`      inside the support, the word that the logarithm of the tail `asked` is read from (`law_log_tail`): the tail of
+                 `side` (the caller turns to the other side above one half, and asks `far` where `law_site_is_far` says), or,
+                 with `done`, that logarithm itself (truncnorm's; exponnorm's lower one up to log 1/2: above it the word is 1, so
+                 the caller turns to the upper tail, as `law_log_tail` does);
+      `far`      the logarithm of the tail of `side` that has left the float64 range (`_far_log_tail`, `vm_far_log`).
+    The calls of the other columns on the same operands."""
+    if not log:
+        if not dgt(x, law_lower[DIST](s1, s2, s3)):
+            return D64_ONE if side else D64_ZERO
+        if not dlt(x, law_upper[DIST](s1, s2, s3)):
+            return D64_ZERO if side else D64_ONE
+    comptime if DIST == CONT_TRUNCNORM:
+        var r = truncnorm_log_side(x, s1, s2, word, side)
+        done = log
+        return dadd(r, D64_ZERO) if log else dexp(r)
+    elif DIST == LAW_EXPONNORM:
+        var h = ddiv(D64_ONE, s1)
+        if side:
+            var part = _exponnorm_part(x, h)
+            if far:
+                return sd_logaddexp(d_log_ndtr(dneg(x)), part)
+            return dadd(sd_ndtr(dneg(x)), dexp(part))
+        var r = _exponnorm_log_lower_inlined(x, h)
+        if log and not asked:
+            if dgt(r, dneg(_LN2)):
+                return D64_ONE
+            done = True
+            return dadd(r, D64_ZERO)
+        return dexp(r)
+    else:
+        return vm_ask(x, s1, word, side, far)
+
+
+@always_inline
+def law_site_is_far[DIST: Int](v: D64, other: Bool, x: D64) -> Bool:
+    """Whether the tail v at x that a logarithm of a law of `law_has_site` was read from is followed by its far logarithm: the rules
+    of `cont_log_tail` (von Mises: inside one turn, a tail not below 0) and `law_log_tail`."""
+    comptime if DIST == CONT_TRUNCNORM:
+        return False
+    elif DIST == CONT_VONMISES:
+        return not other and dlt(v, _E_300) and dge(v, D64_ZERO) and dle(dabs(x), _PI)
+    else:
+        return not other and not dgt(v, _E_300)
+
+
 @always_inline
 def law_log_tail_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper: Bool) -> D64:
     """`law_log_tail` with the side a word, as `law_tail_side`."""
@@ -1892,6 +2126,16 @@ def law_log_tail_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upp
         if not dlt(x, law_upper[DIST](s1, s2, s3)):
             return D64_NEG_INF if upper else D64_ZERO
         return dadd(_gamma_own_log[DIST](x, s1, s2, upper), D64_ZERO)  # (-0 as +0)
+    elif is_apple_gpu() and (_is_cut(DIST) or DIST == LAW_VONMISES_LINE):
+        # (lane w953 round 5: `law_log_tail`'s rows of these laws are of one form for both sides)
+        if not dgt(x, law_lower[DIST](s1, s2, s3)):
+            return D64_ZERO if upper else D64_NEG_INF
+        if not dlt(x, law_upper[DIST](s1, s2, s3)):
+            return D64_NEG_INF if upper else D64_ZERO
+        comptime if DIST == LAW_VONMISES_LINE:
+            return dadd(vm_log_side(x, s1, vm_whole(s1), upper, True), D64_ZERO)  # (-0 as +0)
+        else:
+            return dadd(_cut_log_both[DIST](x, s1, s2, s3, upper), D64_ZERO)  # (-0 as +0)
     else:
         return law_log_tail[DIST, True](x, s1, s2, s3, s4) if upper else law_log_tail[DIST, False](x, s1, s2, s3, s4)
 
@@ -1964,9 +2208,7 @@ def law_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: 
         elif DIST == LAW_RECIPINVGAUSS:
             r = cont_log_tail[CONT_INVGAUSS, not UPPER](ddiv(D64_ONE, x), s1, s2, s3)
         elif _is_cut(DIST):
-            r = _cut_log_tail[DIST, UPPER](x, s1, s2, s3)
-            if dgt(r, dneg(_LN2)):  # a tail near 1: the two logarithms agree, the other tail has the digits (lane w868)
-                r = sd_log1p(dneg(dexp(_cut_log_tail[DIST, not UPPER](x, s1, s2, s3))))
+            r = _cut_log_both[DIST](x, s1, s2, s3, UPPER)
         elif DIST == LAW_FATIGUELIFE:
             var z = ddiv(dmul(D64_TWO, _sinh(dmul(D64_HALF, dlog(x)))), s1)
             r = d_log_ndtr(dneg(z) if UPPER else z)
@@ -1988,6 +2230,8 @@ def law_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: 
             r = _integral_log_tail[DIST, UPPER](x, s1, s2, s3, s4)
             if dgt(r, dneg(_LN2)):
                 r = sd_log1p(dneg(law_tail[DIST, not UPPER](x, s1, s2, s3, s4)))
+        elif is_apple_gpu() and DIST == LAW_VONMISES_LINE:
+            r = vm_log_side(x, s1, vm_whole(s1), UPPER, True)  # (ONE SITE: the statements of the branch below, I_0 formed once)
         else:
             var own = law_tail[DIST, UPPER](x, s1, s2, s3)
             if dgt(own, D64_HALF):
