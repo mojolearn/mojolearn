@@ -593,7 +593,7 @@ def _ik_two(v: D64, x: D64) -> SIMD[DType.uint64, 4]:
         var low = SIMD[DType.uint64, 4](D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO)
         var high = SIMD[DType.uint64, 4](D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO)
         for turn in range(2):  # small-loop(the two orders)
-            var pair = _ik_inlined[True](dadd(v, D64_ONE) if turn == 1 else v, x, False)
+            var pair = _ik_inlined[True, True](dadd(v, D64_ONE) if turn == 1 else v, x, False)
             if turn == 1:
                 high = pair
                 break
