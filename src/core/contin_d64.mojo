@@ -68,7 +68,7 @@ from core.d64_words import (
 )
 from core.d64_math import dcospi, dsinpi
 from core.atan_d64 import datan_pos
-from core.special_bessel_d64 import sx_iv
+from core.special_bessel_d64 import sx_i0_scaled
 from core.special_d64 import (
     sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1mexp, sd_log1p, sd_log_expit, sd_logaddexp, sd_logit, sd_ndtr, sd_ndtri,
     sd_xlog1py, sd_xlogy,
@@ -970,7 +970,7 @@ def vm_integral[WEIGHTED: Bool](kappa: D64, s0: D64, top: D64) -> D64:
 @always_inline
 def vm_whole(kappa: D64) -> D64:
     """The integral of e^(kappa (cos t - 1)) over [0, pi]: pi I_0(kappa) e^-kappa (scipy.special.i0e's body)."""
-    return dmul(_PI, sx_iv(D64_ZERO, kappa, D64_ONE))
+    return dmul(_PI, sx_i0_scaled(kappa))
 
 
 def _vm_upper(x: D64, kappa: D64, whole: D64) -> D64:

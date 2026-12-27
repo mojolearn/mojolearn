@@ -906,9 +906,10 @@ def _ik[WITH_I: Bool](nu: D64, x: D64, want_k: Bool) -> SIMD[DType.uint64, 4]:
 
 
 @always_inline
-def _ik_inlined[WITH_I: Bool, ONE_SITE: Bool](nu: D64, x: D64, want_k: Bool) -> SIMD[DType.uint64, 4]:
+def _ik_inlined[WITH_I: Bool, ONE_SITE: Bool, ORDER_0: Bool = False](nu: D64, x: D64, want_k: Bool) -> SIMD[DType.uint64, 4]:
     """`_ik`'s body, inlined for a loop's turns in an Apple kernel (x_prep/stats_vectors.mojo `_ik_two`, `sx_kv_inlined`): with
-    ONE_SITE as an Apple kernel holds it (the module note), else as every other column does; the same words (`_jy_form`'s note)."""
+    ONE_SITE as an Apple kernel holds it (the module note), else as every other column does; the same words (`_jy_form`'s note).
+    ORDER_0: nu is 0 and I alone is wanted, both known at compile time (`sx_i0_scaled`), so the tiny argument's power is 1."""
     # (`lone` and `tiny_i` are written and read in an Apple kernel only, where Temme's series stands at one site: elsewhere
     # nothing reads them and the compiler drops them)
     var lone = False
@@ -922,6 +923,8 @@ def _ik_inlined[WITH_I: Bool, ONE_SITE: Bool](nu: D64, x: D64, want_k: Bool) -> 
     if dge(dadd(dmul(nu, nu), dmul(x, x)), _IK_LARGE):
         return _ik_large(nu, x, _hypotenuse(nu, x))
     if dlt(x, _SMALL_X):
+        comptime if ORDER_0:  # (x / 2)^0 / Gamma(1), the power exactly 1: `_power_term`'s word without its power
+            return SIMD[DType.uint64, 4](sx_rgamma(D64_ONE), D64_ZERO, D64_ZERO, D64_ZERO)
         var i = D64_ZERO
         var k = D64_ZERO
         comptime if ONE_SITE:
@@ -1070,6 +1073,24 @@ def sx_iv(v: D64, x: D64, scaled: D64) -> D64:
         var rest = dadd(dsub(pair[3], dmul(D64_TWO, a)), back)
         value = dadd(value, _times_exp(dmul(dmul(_TWO_OVER_PI, dsinpi(n)), pair[2]), rest))
     return _signed(value, negative)
+
+
+def sx_i0_scaled(x: D64) -> D64:
+    """I_0(x) exp(-x) for x >= 0: `sx_iv`(0, x, 1), the same word, for a law whose constant it is (von Mises, rice). The order is
+    known at compile time, so a kernel holds no power, no Gamma and none of K's way to another order (audit w953d: in an Apple
+    kernel, where every call is inlined, the general routine is some 400,000 instructions a site)."""
+    if disnan(x):
+        return D64_NAN
+    if deq(x, D64_ZERO):
+        return D64_ONE
+    if _sd_is_inf(x):
+        return D64_ZERO
+    var pair: SIMD[DType.uint64, 4]
+    comptime if is_apple_gpu():
+        pair = _ik_inlined[True, True, True](D64_ZERO, x, False)
+    else:
+        pair = _ik_inlined[True, False, True](D64_ZERO, x, False)
+    return _times_exp(pair[0], dadd(pair[1], D64_ZERO))
 
 
 def sx_kv(v: D64, x: D64, scaled: D64) -> D64:

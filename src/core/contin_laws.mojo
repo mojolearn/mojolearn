@@ -58,7 +58,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dfloor, dlog,
     dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dmax, dmin, dfma,
 )
-from core.special_bessel_d64 import sx_iv
+from core.special_bessel_d64 import sx_i0_scaled
 from core.special_d64 import sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_gammaln_pub, sd_log1mexp, sd_log1p, sd_logaddexp, sd_logit, sd_ndtr, sd_ndtri, sd_softplus
 from core.special_dist_d64 import gl16_at, sx_kolmogorov
 from core.tails_d64 import (
@@ -2788,7 +2788,7 @@ def _law_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D6
         if deq(x, D64_ZERO):
             return D64_NEG_INF
         var off = dsub(x, s1)
-        return dadd(dsub(dlog(x), dmul(D64_HALF, dmul(off, off))), dlog(sx_iv(D64_ZERO, dmul(x, s1), D64_ONE)))
+        return dadd(dsub(dlog(x), dmul(D64_HALF, dmul(off, off))), dlog(sx_i0_scaled(dmul(x, s1))))
     elif DIST == LAW_SKEWCAUCHY:
         var wide = dadd(D64_ONE, s1) if dgt(x, D64_ZERO) else dsub(D64_ONE, s1)
         return dneg(dadd(_LOG_PI, _log1p_square(ddiv(x, wide))))

@@ -24,7 +24,7 @@ from core.contin_laws import (
 from core.d64_words import (
     D64, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, deq, dfrom_int, disnan, dlt, dmul, dsub, dv, dw,
 )
-from core.special_bessel_d64 import _ik_inlined, _jy_form
+from core.special_bessel_d64 import _ik_inlined, _jy_form, sx_i0_scaled, sx_iv
 from core.special_d64 import _zd_hurwitz_form
 from core.special_erf_d64 import _erfcx_form
 from core.special_tails_eval import ST_MORE
@@ -74,6 +74,16 @@ def _bessel_case(unit: Int) raises:
 
 def test_bessel_forms() raises:
     check_cases("the Bessel functions' two forms", _ORDERS, _bessel_case)
+
+
+def test_order_zero() raises:
+    # I_0(x) e^-x with the order known at compile time is the general routine's word; 0.4657596075936404 at 1 (DLMF 10.32.1: the
+    # series' sum 1.2660658777520084 over e)
+    var points: List[Float64] = [0.0, 1e-300, 1e-40, 1e-30, 0.3, 1.0, 1.999, 2.0, 24.0, 25.0, 1000.0, 1e9, dv(D64_INF)]
+    for i in range(len(points)):  # small-loop(the arguments: a microsecond each)
+        var x = dw(points[i])
+        _same(sx_i0_scaled(x), sx_iv(D64_ZERO, x, D64_ONE), "I_0", x, D64_ZERO)
+    _near(sx_i0_scaled(D64_ONE), 0.4657596075936404, 1e-14, "I_0(1) / e")
 
 
 def test_bessel_beside_a_half() raises:
