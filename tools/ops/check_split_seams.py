@@ -13,7 +13,8 @@ empty cell.
 What it reads (stdlib only, nothing compiled, nothing imported from the tree):
   - the seam ids: `comptime SEAM_<NAME> = <id>` of core/seam_ids*.mojo, core/split_unit.mojo, core/split_verify.mojo
     (two names in use with one id are a problem; a SEAM_ count that is no seam is not compared);
-  - the unit map tools/ops/capi_units.json: each unit's root, families and hook_modules;
+  - the unit map tools/ops/capi_units.json: each unit's root, families and hook_modules, and its "opt_in" (the split
+    form of the seam it names calls that unit: tools/ops/opt_in_units.py);
   - every split form under capi/split/front/: each `split_unit_seam(<unit>, <seam>, ...)` call, its unit resolved as
     `SPLIT_UNIT_<U>`, `split_unit_of_family(MEMBER_FAMILY_<F>)` (the unit holding F), a parameter given by the file's
     own callers (`_finish(MEMBER_FAMILY_GP, SEAM_FINISH_GP, ...)`, `_metric(SEAM_SCORE_R2, ...)`), or BY FAMILY (a
@@ -54,6 +55,7 @@ REPO = HERE.parents[1]
 if str(HERE) not in sys.path:  # (audit w622a: tools/ops/member_leaves.py, its sibling)
     sys.path.append(str(HERE))
 import member_leaves as _LEAVES  # noqa: E402  (the one reader of the family leaves)
+import opt_in_units as _OPT_IN  # noqa: E402  (the one reader of the map's "opt_in" entries)
 
 UNITS = "tools/ops/capi_units.json"
 #: the Mojo import root under the checkout (2026-12-09, the move under src/): every module path below and in the unit
@@ -502,6 +504,17 @@ def check(root=REPO):
             if not by:
                 problems.append("EMPTY CELL: %s asked of unit %s (its hook_modules): the unit's root answers no such seam"
                                 % (SCHEMA_HOOK, u["unit"]))
+    # lane w955: an opt-in unit (tools/ops/opt_in_units.py) is entered through the seam it names: that seam's split form
+    # calls it. A wrong name would leave the real edge in the reach, or cut one that no opt-in test stands for
+    try:
+        opt_in = _OPT_IN.entries(m)
+    except _OPT_IN.OptInError as e:
+        problems.append("%s: %s" % (UNITS, e))
+        opt_in = []
+    for unit, seam, _param, _value in opt_in:
+        form = m["front"]["overlay"][seam]
+        if not any(c["unit"] == unit and c["where"].startswith(form + ":") for c in cells):
+            problems.append("OPT-IN: unit %s names the seam %s, whose split form %s never calls it" % (unit, seam, form))
     used = {c["seam"] for c in cells}
     for answered in answers.values():
         used.update(answered)

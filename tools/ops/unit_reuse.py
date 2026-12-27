@@ -21,7 +21,8 @@ toolchain pin and the build steps), and four fields more:
              library's minimum macOS, SDKROOT and the rest what it is linked against), the version of the LIEF that
              rewrites every identical library (tools/ops/host_math.py lief_python: it may be another Python than the
              lock's), and the audits no keyed build step holds (AUDIT_STEPS)
-  map_row    the library's row of tools/ops/capi_units.json (its `note` text left out: no build step reads it)
+  map_row    the library's row of tools/ops/capi_units.json (its `note` and `opt_in` left out: no build step
+             reads them; `opt_in` says which verify tests are the unit's, tools/ops/opt_in_units.py)
   runtime    the checkout's runtime library directory, which the compiler writes into every library
 and `tool`, this module's version word (TOOL): change it whenever what is recorded or compared here changes.
 
@@ -136,9 +137,9 @@ def link_facts(target, mode, repo, environ=None) -> dict:
 
 
 def map_row(m: dict, name: str) -> dict:
-    """Library `name`'s row of the unit map without its `note` ("front": the map's front entry)."""
+    """Library `name`'s row of the unit map without its `note` and `opt_in` ("front": the map's front entry)."""
     row = m["front"] if name == "front" else next(u for u in m["units"] if u["unit"] == name)
-    return {k: v for k, v in row.items() if k != "note"}
+    return {k: v for k, v in row.items() if k not in ("note", "opt_in")}
 
 
 class Facts:

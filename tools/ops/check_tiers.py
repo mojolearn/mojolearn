@@ -51,7 +51,8 @@ program's (ADAPTERS); every language's adapter, Mojo's included, is tested by it
 THE CASE SCOPE (affected only; `cases`). Every record of the case file names the estimators and functions it calls;
 THE ONE MAPPING of those names to library units is tools/ops/capi_split.py's (`_class_units`: the manifest's family ->
 tools/ops/capi_units.json; `_function_units`: the function table's route table -> the unit routing it), used by both
-scopes below. A record naming nothing known, or a name of no unit (a front-routed function, an unresolved family), is
+scopes below. A record that gives an opt-in unit's parameter its value (tools/ops/opt_in_units.py: operand_format='fp8')
+is that unit's too. A record naming nothing known, or a name of no unit (a front-routed function, an unresolved family), is
 kept in every scope where any unit changed (a miss would skip a case the change reaches; an extra only replays it).
   the C runner  the records of the units the library rebuilt (`lib`'s changed-units: all = the whole file), plus every
                 record whose text changed since <since>; its own code changed (src/capi/tests/*.c|h, capi_smoke.sh): all.
@@ -535,11 +536,19 @@ def _strings(value, out: set) -> set:
     return out
 
 
-def case_index(text: str, classes: dict, functions: dict) -> list[tuple[str, str, frozenset, frozenset | None]]:
+def case_index(text: str, classes: dict, functions: dict,
+               opt_in: list | None = None) -> list[tuple[str, str, frozenset, frozenset | None]]:
     """[(line, kind, names, units)] for every record of the case file text: names, the known estimators and function
-    paths the record names anywhere in its value; units, their library units, None when it names nothing known or a
-    name of no unit (kept wherever any unit changed). F and V records carry no names (they are kept whole)."""
+    paths the record names anywhere in its value; units, their library units, and each OPT-IN unit whose parameter the
+    record gives its value (OPT_IN: tools/ops/opt_in_units.py `entries`, default the checkout's unit map: no reach
+    leads from the units of its names to that unit, unit_reach, so the record says so itself); None when it names
+    nothing known or a name of no unit (kept wherever any unit changed). F and V records carry no names (they are kept
+    whole)."""
     import conformance_cases as cc
+    import opt_in_units
+    if opt_in is None:
+        import capi_split
+        opt_in = opt_in_units.entries(capi_split.load_map())
     out = []
     for line in text.split("\n"):
         if not line or line.startswith("#"):
@@ -549,15 +558,17 @@ def case_index(text: str, classes: dict, functions: dict) -> list[tuple[str, str
         if kind in ("F", "V"):
             out.append((line, kind, frozenset(), None))
             continue
-        value, _ = cc._value(toks, 1)
-        names = frozenset(s for s in _strings(value, set()) if s in classes or s in functions)
+        record, _ = cc._value(toks, 1)
+        names = frozenset(s for s in _strings(record, set()) if s in classes or s in functions)
         units: set | None = set()
         for n in names:
-            u = classes[n] if n in classes else functions[n]
-            if u is None:
+            unit = classes[n] if n in classes else functions[n]
+            if unit is None:
                 units = None
                 break
-            units.add(u)
+            units.add(unit)
+        if units:  # (a record of no known unit stays None, kept wherever any unit changed)
+            units |= {u for u, _seam, param, value in opt_in if opt_in_units.asks(record, param, value)}
         out.append((line, kind, names, frozenset(units) if units else None))
     return out
 
@@ -830,16 +841,23 @@ def unit_reach(m: dict, units, closures: dict | None, class_reach: dict | None =
     and the verify lanes call `score` (their packed rows, python_capi/mojolearn_capi/models/verify_table_linear.rows since
     lane w591), so a metricsfn edit kept every score
     lane's row. And a unit with no closure took the stack units only, though its seams may call any unit. The front's
-    calls into a unit WITH a family are the class dispatch of the lane's own or nested classes (the class reach)."""
+    calls into a unit WITH a family are the class dispatch of the lane's own or nested classes (the class reach).
+    AN OPT-IN UNIT'S SEAM IS NO EDGE (lane w955, 2026-12-26; tools/ops/opt_in_units.py, the unit map's "opt_in"): only
+    a state built with the stated parameter value enters it (the FP8 model table of unit fpeightnn, held by nnmodels),
+    and the lanes and cases that give that value belong to the opt-in unit themselves (gen_verify_table.py
+    verify_units, case_index). So its edit re-runs its own lanes and no other unit's; its own lanes still reach the
+    units of the classes they name. A library with no closure still reaches every unit, the opt-in ones included."""
     every = {u["unit"] for u in m.get("units", [])} | set(units)
     classless = classless_units(m)
     callees = seam_callees(m) if callees is None else callees
     class_reach = class_reach or {}
+    import opt_in_units
+    opt_in = opt_in_units.edges(m)
 
     def direct(lib: str) -> set[str]:
         if closures is None or lib not in closures:
             return every - {lib}
-        return {v for p in closures[lib] for v in callees.get(p, ())} - {lib}
+        return {v for p in closures[lib] for v in callees.get(p, ()) if (p, v) not in opt_in} - {lib}
     edges = {lib: direct(lib) for lib in set(units) | {"front"}}
     front_generic = edges["front"] & classless
     out = {}

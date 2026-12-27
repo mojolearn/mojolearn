@@ -4158,8 +4158,8 @@ def verify_units(manifest, lanes):
     family_name = {e["name"]: e.get("family") for e in manifest.get("estimators", []) if isinstance(e, dict)}
     # (lane w955: through `schema_functions`, which writes out a file's "shared" words and its template. Read raw, a
     # function whose entry table is stated once for its file named no table, so its tests fell to FALLBACK_UNIT: units
-    # fpeight, dists, laws, recipe and five more had empty tables, unit evidence held 4,579 tests, and an edit of any
-    # of those units re-recorded all of them)
+    # fpeight, dists, laws and statfit among others had empty tables, unit evidence held 4,579 tests, and an edit of
+    # any of those units re-recorded all of them)
     table_of = {}
     for name, f in schema_functions().items():
         entry = f.get("entry")
@@ -4198,9 +4198,9 @@ def verify_units(manifest, lanes):
 def library_units():
     """Every unit of tools/ops/capi_units.json, in its order (lane w60-verify-units, 2026-12-13): the names a verify
     `units` selection may give. The stack units (nnrt, linalg, prep, nbr, nnseq, nnkern, nntrain) hold no family and
-    no function table, so no verify table and no lane (but an opt-in one: `verify_units`): the core answers them with no lane, never "no unit named" (box
-    job cpc1-0003: the C smoke and the Lean adapter pass the job's rebuilt library units, stack units included, and
-    were refused). A name that is no unit of the library is still refused in words."""
+    no function table, so no verify table and no lane (but an opt-in one: `verify_units`): the core answers them with
+    no lane, never "no unit named" (box job cpc1-0003: the C smoke and the Lean adapter pass the job's rebuilt library
+    units, stack units included, and were refused). A name that is no unit of the library is still refused in words."""
     doc = json.loads(UNITS.read_text())
     return [unit_word(u["unit"]) for u in doc["units"]]
 
@@ -4338,15 +4338,11 @@ _FUNCTION_RUNS = {}
 def function_runs():
     """{function path: the schema estimators its entry makes by name} from core/schema/functions/*.json "runs" (lane
     w520-s5a; tools/ops/gen_function_schema.py checks the names), read once per process. A path is the file's module
-    then the function's name, as the manifest's."""
+    then the function's name, as the manifest's. (Lane w955: through `schema_functions`, so "runs" stated once for a
+    file is read too.)"""
     if not _FUNCTION_RUNS:
         _FUNCTION_RUNS[""] = ()
-        for path in sorted(RUNTIME_FUNCTIONS.parent.glob("*.json")):
-            doc = json.loads(path.read_text())
-            prefix = doc["module"] + "." if doc.get("module") else ""
-            for f in doc.get("functions", []):
-                if isinstance(f, dict) and f.get("runs"):
-                    _FUNCTION_RUNS[prefix + f["name"]] = tuple(f["runs"])
+        _FUNCTION_RUNS.update((path, tuple(f["runs"])) for path, f in schema_functions().items() if f.get("runs"))
     return _FUNCTION_RUNS
 
 
