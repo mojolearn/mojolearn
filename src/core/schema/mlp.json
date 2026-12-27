@@ -14,11 +14,11 @@
         "loss", "hidden_layer_sizes", "activation", "*", "solver", "alpha", "batch_size", "learning_rate",
         "learning_rate_init", "power_t", "max_iter", "shuffle", "random_state", "tol", "verbose", "warm_start",
         "momentum", "nesterovs_momentum", "early_stopping", "validation_fraction", "beta_1", "beta_2", "epsilon",
-        "n_iter_no_change", "max_fun", "numeric_mode", "device"
+        "n_iter_no_change", "max_fun", "numeric_mode", "device", "operand_format"
       ],
       "init_from": "_BaseMLP",
       "fit_flag": "core/member_abi.mojo MEMBER_FIT_CHECKPOINT",
-      "words": 21,
+      "words": 22,
       "fixed": {"0": 0.0},
       "params": [
         {
@@ -433,6 +433,25 @@
           "stage": "fit",
           "value": "int",
           "doc": "Accepted for compatibility (lbfgs only); unused."
+        },
+        {
+          "name": "operand_format",
+          "type": "enum",
+          "default": "float32",
+          "pack": {"word": 21},
+          "spellings": {"float32": 0, "fp8": 1},
+          "enum_text": "operand_format must be one of ['float32', 'fp8']",
+          "kind_texts": [
+            "operand_format must be one of ['float32', 'fp8']",
+            "operand_format must be one of ['float32', 'fp8']",
+            "operand_format must be one of ['float32', 'fp8']",
+            "",
+            "operand_format must be one of ['float32', 'fp8']"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "note": "lane w951 (docs/plans/OPEN_WORK_0.9.2.md section E1c, phase 2): NEW word 21, before the hidden widths (training/mlp_member.mojo THE OPERAND FORMAT'S WORD); 1 calls the FP8 model table (sequence/seam_fp8_model.mojo; sequence/fp8_mlp_step.mojo has the scaling rule), 0 the float32 one. A Mojolearn parameter (scikit-learn has none): keyword-only, last in the signature, optional. The last fit-stage row, so no existing refusal changes its place.",
+          "doc": "Number format of the operands of the layer products in `fit`, `partial_fit` and `predict`. 'float32' (the default) multiplies float32 numbers. 'fp8' rounds each layer's inputs and weights to 8-bit floating-point codes (E4M3) and each layer's gradient to 8-bit codes (E5M2), with one power-of-two scale per array, and multiplies the rounded values; the sums, the stored weights, the intercepts, the activations, the loss and the optimizer stay float32. The rounding is integer arithmetic, the same on every device: in `identical` mode an 'fp8' fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is float32 arithmetic on 8-bit operands, for studying training with 8-bit operands; it is not hardware FP8 arithmetic. Example: `MLPRegressor(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`."
         }
       ],
       "methods": [
@@ -468,11 +487,11 @@
         "hidden_layer_sizes", "activation", "*", "solver", "alpha", "batch_size", "learning_rate",
         "learning_rate_init", "power_t", "max_iter", "shuffle", "random_state", "tol", "verbose", "warm_start",
         "momentum", "nesterovs_momentum", "early_stopping", "validation_fraction", "beta_1", "beta_2", "epsilon",
-        "n_iter_no_change", "max_fun", "numeric_mode", "device"
+        "n_iter_no_change", "max_fun", "numeric_mode", "device", "operand_format"
       ],
       "init_from": "_BaseMLP",
       "fit_flag": "core/member_abi.mojo MEMBER_FIT_CHECKPOINT",
-      "words": 21,
+      "words": 22,
       "fixed": {"0": 1.0},
       "params": [
         {
@@ -877,6 +896,25 @@
           "stage": "fit",
           "value": "int",
           "doc": "Accepted for compatibility (lbfgs only); unused."
+        },
+        {
+          "name": "operand_format",
+          "type": "enum",
+          "default": "float32",
+          "pack": {"word": 21},
+          "spellings": {"float32": 0, "fp8": 1},
+          "enum_text": "operand_format must be one of ['float32', 'fp8']",
+          "kind_texts": [
+            "operand_format must be one of ['float32', 'fp8']",
+            "operand_format must be one of ['float32', 'fp8']",
+            "operand_format must be one of ['float32', 'fp8']",
+            "",
+            "operand_format must be one of ['float32', 'fp8']"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "note": "lane w951: as MLPRegressor's operand_format (NEW word 21; the FP8 model table for 1)",
+          "doc": "Number format of the operands of the layer products in `fit`, `partial_fit`, `predict` and `predict_proba`. 'float32' (the default) multiplies float32 numbers. 'fp8' rounds each layer's inputs and weights to 8-bit floating-point codes (E4M3) and each layer's gradient to 8-bit codes (E5M2), with one power-of-two scale per array, and multiplies the rounded values; the sums, the stored weights, the intercepts, the activations, the softmax, the loss and the optimizer stay float32. The rounding is integer arithmetic, the same on every device: in `identical` mode an 'fp8' fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is float32 arithmetic on 8-bit operands, for studying training with 8-bit operands; it is not hardware FP8 arithmetic. Example: `MLPClassifier(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`."
         }
       ],
       "methods": [
