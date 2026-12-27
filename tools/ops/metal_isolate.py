@@ -57,6 +57,16 @@ this run's stage beside them (`stage_named`); what it imports must be staged alr
 (-p1, paths as under src/) to this run's STAGE after staging and to nothing else (`patch_stage`): a candidate repair is compiled
 on the product's own kernel while the checkout keeps the product code unchanged. A patch that does not apply is refused.
 
+THE INLINED SIZE (lane w953, 2026-12-27). The Mojo compiler's Metal path marks EVERY function of a kernel's AIR `alwaysinline`
+(`@no_inline` ones too: read from the kept files), so Apple's linker must copy every function into every site that calls
+it, and what it has to hold is the kernel's size once every call is inlined: 76,000 instructions link in seconds, 2.3
+million take 24 s and 1.8 GiB, 29 million do not end. Every run prints that size for each kernel file it kept (`inlined=`,
+with the instructions as written, the functions and the call sites; result.json `kernel_sizes` with the five functions that
+weigh most) and marks one over INLINED_BUDGET, one million. It is read with llvm-dis ($MOJOLEARN_LLVM_DIS, else Homebrew's);
+without that tool the line says "size unknown" and nothing else changes. NO --size-only: the compiler hands each kernel to
+Apple's tools itself, right after it writes the AIR file, and has no option that stops it there (HOW THE FILES ARE KEPT);
+the size is read from the kept file, so a run the watcher ended still reports the size of the kernel it was ended on.
+
 A COMPILE THE MEMORY WATCHER ENDED (tools/ops/compile_memory_guard.sh, started by tools/compile_slot.sh: Apple's linker can
 grow without bound on one kernel and took the laptop down twice on 2026-12-26). The watcher ends every process of the
 compile, this tool's run among them, so the process that started the run (it stands outside the slot) writes the result:
@@ -437,6 +447,99 @@ def functions_only_in(kernel, others):
     return sorted(function_stems(kernel) - seen)
 
 
+#: THE BUDGET of one kernel: instructions once every call is inlined (module note, THE INLINED SIZE)
+INLINED_BUDGET = 1000000
+#: llvm-dis, which reads a kernel's AIR (LLVM bitcode); $MOJOLEARN_LLVM_DIS names another
+LLVM_DIS = "/opt/homebrew/opt/llvm/bin/llvm-dis"
+_DEFINED = re.compile(r'define .*?@"?([^"(]+)"?\(')
+_CALLED = re.compile(r'\bcall .*?@"?([^"(]+)"?\(')
+
+
+def inlined_size_of_text(text):
+    """The size of a kernel's module (LLVM assembly TEXT) once every call is inlined: {functions, call_sites, written (the
+    instructions as written), inlined (each root's own instructions plus, per call site, the inlined size of the function
+    called; one for a function the module does not define), top (the five functions that weigh most: [own instructions x
+    copies, copies, name])}. A call of an `llvm.` or `air.` intrinsic is one instruction and no call site. A function that
+    reaches itself (a kernel has none) counts one at the call that closes the cycle."""
+    funcs, current = {}, None
+    for line in text.splitlines():
+        found = _DEFINED.match(line)
+        if found:
+            current = found[1]
+            funcs[current] = [0, []]
+            continue
+        if current is None:
+            continue
+        if line == "}":
+            current = None
+            continue
+        word = line.strip()
+        if not word or word.endswith(":") or word.startswith(";"):
+            continue
+        funcs[current][0] += 1
+        call = _CALLED.search(word)
+        if call and not call[1].startswith(("llvm.", "air.")):
+            funcs[current][1].append(call[1])
+    size, order, state = {}, [], {}
+    for start in funcs:  # callees before callers, without recursion (a call tree is thousands deep in sites, not in levels)
+        if start in state:
+            continue
+        stack = [(start, iter(funcs[start][1]))]
+        state[start] = 1
+        while stack:
+            name, rest = stack[-1]
+            for callee in rest:
+                if callee in funcs and callee not in state:
+                    state[callee] = 1
+                    stack.append((callee, iter(funcs[callee][1])))
+                    break
+            else:
+                stack.pop()
+                state[name] = 2
+                order.append(name)
+                size[name] = funcs[name][0] + sum(size.get(c, 1) for c in funcs[name][1])
+    called = {c for own, calls in funcs.values() for c in calls}
+    roots = [f for f in funcs if f not in called]
+    copies = {f: (1 if f in roots else 0) for f in funcs}
+    for name in reversed(order):
+        for callee in funcs[name][1]:
+            if callee in copies:
+                copies[callee] += copies[name]
+    top = sorted(([funcs[f][0] * copies[f], copies[f], f] for f in funcs), reverse=True)[:5]
+    return dict(functions=len(funcs), call_sites=sum(len(calls) for own, calls in funcs.values()),
+                written=sum(own for own, calls in funcs.values()), inlined=sum(size[r] for r in roots), top=top)
+
+
+def inlined_size(path, environ=None):
+    """`inlined_size_of_text` of the AIR file PATH, or None where llvm-dis is absent or does not read the file ("size
+    unknown": nothing is linked or changed either way)."""
+    tool = (os.environ if environ is None else environ).get("MOJOLEARN_LLVM_DIS") or LLVM_DIS
+    if not Path(tool).is_file():
+        return None
+    try:
+        done = subprocess.run([tool, "-o", "-", str(path)], capture_output=True, text=True)
+    except OSError:
+        return None
+    if getattr(done, "returncode", 1) or not done.stdout:
+        return None
+    return inlined_size_of_text(done.stdout)
+
+
+def kernel_sizes(kept):
+    """{kernel file name: its `inlined_size` or None} of every AIR file in KEPT, and the lines that say it."""
+    sizes, lines = {}, []
+    for path in sorted(Path(kept).glob("kernel-*.air")):
+        got = sizes[path.name] = inlined_size(path)
+        names = " ".join(kernel_names(path)) or path.name
+        if got is None:
+            lines.append("metal_isolate: size unknown (no llvm-dis: $MOJOLEARN_LLVM_DIS or %s): %s" % (LLVM_DIS, names))
+            continue
+        lines.append("metal_isolate: inlined=%d written=%d functions=%d call_sites=%d%s: %s (%s)" % (
+            got["inlined"], got["written"], got["functions"], got["call_sites"],
+            " OVER THE BUDGET of %d" % INLINED_BUDGET if got["inlined"] > INLINED_BUDGET else "", names, path.name))
+    return sizes, lines
+
+
 def guard_records(directory):
     return {p for p in Path(directory).glob("guard-*.txt")}
 
@@ -499,7 +602,11 @@ def ended_by_watcher(out_dir, record, rc, what, crash_reports=()):
     result = dict(what=what, rc=rc, grew=True, watcher_record=str(record), watcher_reason=why, kernel_files=held,
                   failing_kernel=failing, functions_only_in_it=only, kernels_linked=len(linked),
                   kept_files=len(list(kept.iterdir())) if kept.is_dir() else 0, crash_reports=sorted(crash_reports))
+    result["kernel_sizes"], size_lines = kernel_sizes(kept) if kept.is_dir() else ({}, [])
+    result["inlined_budget"] = INLINED_BUDGET
     (out_dir / "result.json").write_text(json.dumps(result, indent=1) + "\n")
+    for line in size_lines:
+        print(line)
     print("metal_isolate: rc=%d grew=1 seg=%d; THE MEMORY WATCHER ENDED THE COMPILE (%s); of %s; %d kernels were handed to "
           "air-lld before it" % (rc, len(result["crash_reports"]), why, what, len(linked)))
     if held:
@@ -590,7 +697,11 @@ def run(args, src=None):
                   kept_files=len(list(kept.iterdir())), failing_kernel=failing,
                   crash_reports=sorted(str(p) for p in crash_files(CRASH_DB) - before),
                   errors=[] if rc == 0 else capi_split.compile_error_lines(log))
+    result["kernel_sizes"], size_lines = kernel_sizes(kept)
+    result["inlined_budget"] = INLINED_BUDGET
     (out_dir / "result.json").write_text(json.dumps(result, indent=1) + "\n")
+    for line in size_lines:
+        print(line)
     print("metal_isolate: rc=%d grew=0 seg=%d %ds peak=%.1f GiB; %d kernels handed to air-lld, %d AIR files kept; %d Metal "
           "libraries in the built file %s" % (rc, len(result["crash_reports"]), seconds, peak, len(linked),
                                               result["kept_files"], payloads, json.dumps(macos, sort_keys=True)))

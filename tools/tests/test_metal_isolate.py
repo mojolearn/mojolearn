@@ -532,3 +532,47 @@ def test_a_candidate_is_patched_into_the_stage_only_and_one_that_does_not_apply_
         MI.patch_stage(stage, [str(tmp_path / "none.patch")])
     args = MI.argparse.Namespace(unit="prep", cells="", prep_op=[], prep_unit_fn=["a.b:c"], stage_patch=[str(good)])
     assert MI.describe(args, None) == "prep unit function a.b:c with the stage patch good.patch"
+
+
+LL = """; ModuleID = 'k'
+define i64 @"round_1"(i64 %a) alwaysinline {
+entry:
+  %x = add i64 %a, 1
+  ret i64 %x
+}
+define i64 @"mul_2"(i64 %a) alwaysinline {
+  %r = call i64 @"round_1"(i64 %a)
+  %s = call i64 @llvm.ctlz.i64(i64 %r, i1 false)
+  ret i64 %s
+}
+define void @kernel_3(i64 %a) {
+  %p = call i64 @"mul_2"(i64 %a)
+  %q = call i64 @"mul_2"(i64 %p)
+  %e = call i64 @elsewhere(i64 %q)
+  ; a comment
+  ret void
+}
+"""
+
+
+def test_the_inlined_size_counts_a_function_once_for_every_site_that_reaches_it(tmp_path, monkeypatch):
+    got = MI.inlined_size_of_text(LL)
+    # round_1: 2; mul_2: 3 + round_1 = 5 (the intrinsic is an instruction, no call site); kernel_3: 4 + 2 x 5 + 1 = 15
+    assert got["functions"] == 3 and got["call_sites"] == 4 and got["written"] == 9 and got["inlined"] == 15
+    assert got["top"][0] == [6, 2, "mul_2"] and [4, 2, "round_1"] in got["top"] and [4, 1, "kernel_3"] in got["top"]
+    assert MI.inlined_size_of_text("")["inlined"] == 0
+    # no llvm-dis: the size is unknown and the run says so, nothing else changes
+    monkeypatch.setattr(MI, "LLVM_DIS", str(tmp_path / "no-llvm-dis"))
+    monkeypatch.delenv("MOJOLEARN_LLVM_DIS", raising=False)
+    (tmp_path / "kernel-1..air").write_bytes(b"\0diag_kernel_06A_00112233445566ff\0")
+    assert MI.inlined_size(tmp_path / "kernel-1..air") is None
+    sizes, lines = MI.kernel_sizes(tmp_path)
+    assert sizes == {"kernel-1..air": None} and "size unknown" in lines[0] and "diag_kernel_06A_00112233445566ff" in lines[0]
+    # with a tool that prints the module, the line carries the size and marks one over the budget
+    tool = tmp_path / "llvm-dis"
+    tool.write_text("#!/bin/sh\ncat <<'EOF'\n%sEOF\n" % LL)
+    tool.chmod(0o755)
+    monkeypatch.setenv("MOJOLEARN_LLVM_DIS", str(tool))
+    monkeypatch.setattr(MI, "INLINED_BUDGET", 10)
+    sizes, lines = MI.kernel_sizes(tmp_path)
+    assert sizes["kernel-1..air"]["inlined"] == 15 and "inlined=15 written=9" in lines[0] and "OVER THE BUDGET of 10" in lines[0]
