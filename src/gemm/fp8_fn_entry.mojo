@@ -366,7 +366,10 @@ def _to_mx(a: F5IntPtr, q: F5IntPtr, element: Int, saturate: Int, who: String, r
     var shape = _mx_extents(q, _I_RANK0, String("x"), who)
     var last = len(shape) - 1
     var cols = shape[last]
-    var rows = f5_count(shape) // cols
+    var count = f5_count(shape)
+    if count > MX_MAX_COUNT:
+        raise Error("ValueError: " + who + ": x holds " + String(count) + " elements; at most 2^30 are packed in one call")
+    var rows = count // cols
     var code_shape = shape.copy()
     code_shape[last] = mx_code_bytes(element, cols)
     var scale_shape = shape.copy()
@@ -406,6 +409,9 @@ def _from_mx(a: F5IntPtr, q: F5IntPtr, element: Int, who: String, result: Int) r
             + String(shape[last]) + " code bytes hold " + (String(least) + " or " if least != held else String(""))
             + String(held) + " elements")
     var cols = count if q[_I_COUNT_GIVEN] != 0 else held
+    if rows > MX_MAX_COUNT // cols:
+        raise Error("ValueError: " + who + ": codes holds " + String(rows * cols) + " elements; at most 2^30 are unpacked"
+            + " in one call")
     shape[last] = cols
     var wanted = shape.copy()
     wanted[last] = mx_blocks(cols)
