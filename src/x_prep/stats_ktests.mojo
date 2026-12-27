@@ -931,7 +931,7 @@ def _ppcc_block[DIST: Int](t: Int, f: FP, q: IP):
             sums[3] = dadd(sums[3], y)
             sums[4] = dadd(sums[4], dmul(y, y))
     var rec = p(q, 7) + 12 * t
-    for j in range(5):  # small-loop(the record's sums)
+    comptime for j in range(5):  # (the record's sums: each lane a compile-time one, lane w952)
         _put_d(f, rec + 2 * j, sums[j])
     _put_d(f, rec + 10, centre)
 
