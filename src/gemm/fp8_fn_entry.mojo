@@ -1,38 +1,46 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE TYPED FUNCTION ENTRY OF THE FP8 OPERANDS (lane w950, 2026-12-26; docs/plans/OPEN_WORK_0.9.2.md section E1c): the
-table mojolearn.fp8.functions.v1, which the generic C function call (core/function_call.mojo) reaches through the route
-row of decomposition/function_rows_fp8.mojo. The definition of an FP8 operand and the one body of the product are
-gemm/fp8_cells.mojo's; here are the shapes, the refusals and where the words lie.
+"""THE TYPED FUNCTION ENTRY OF THE FP8 AND FP4 FORMATS (lane w950, 2026-12-26; docs/plans/OPEN_WORK_0.9.2.md sections E1b
+and E1c): the table mojolearn.fp8.functions.v1, which the generic C function call (core/function_call.mojo) reaches
+through the route row of decomposition/function_rows_fp8.mojo. The definition of an FP8 operand and the one body of the
+product are gemm/fp8_cells.mojo's, the block-scaled conversions, their layout and their rules gemm/mx_cells.mojo's; here
+are the shapes, the refusals and where the words lie.
 
   op  public function        what it runs on this library's column
    0  linalg.matmul_fp8      the product (gemm/host/fp8_host.mojo, gemm/fp8_device.mojo `fp8_gemm_native`)
    1  linalg.to_fp8          the tensor's pack (`fp8_pack_native`)
    2  linalg.from_fp8        the tensor's unpack (`fp8_unpack_native`)
+   3  linalg.to_mxfp8        the blocks' pack (gemm/host/mx_host.mojo, gemm/mx_device.mojo `mx_pack_native`)
+   4  linalg.from_mxfp8      the blocks' unpack (`mx_unpack_native`)
+   5  linalg.to_mxfp4        op 3 with 4-bit elements
+   6  linalg.from_mxfp4      op 4 with 4-bit elements
 
-A TABLE AND A LIBRARY UNIT OF ITS OWN (capi/split/unit_fpeight.mojo: unit `fpeight`, a unit name holds letters only), not three more operations of the linear algebra's
+A TABLE AND A LIBRARY UNIT OF ITS OWN (capi/split/unit_fpeight.mojo: unit `fpeight`, a unit name holds letters only), not more operations of the linear algebra's
 entry: that entry (gemm/linalg_fn_entry.mojo) and its operations table are compiled with the float32 product, and an edit
-of an FP8 file would rebuild their units and make their verify tests stale. This file imports the floor (core/), the cells
-and the two columns' runs; it is the same on every column and calls its column's run directly (a compile-time choice:
-no table, no companion entry, no seam).
+of an FP8 file would rebuild their units and make their verify tests stale (ops 3 .. 6 were there: lane w946; moved here
+by lane w954). This file imports the floor (core/), the cells and the two columns' runs; it is the same on every column
+and calls its column's run directly (a compile-time choice: no table, no companion entry, no seam).
 
 BOTH NUMERIC MODES run this one computation: nothing here or below reads the mode, and there is no fast-only branch, route
 or kernel (AGENTS.md "Separate `fast` at the first divergence": there is no divergence).
 
 THE REQUEST (descriptor; all words borrowed for the call; the generic call keeps the buffers):
-  addresses (FP8_FN_ADDRESSES): 0 input 0 (a; x; codes), 1 input 1 (b)
+  addresses (FP8_FN_ADDRESSES): 0 input 0 (a; x; codes), 1 input 1 (b; scales), 2 from_mxfp8's `values`, the one output
+    with a buffer of the call (the caller's dst or the core's; 0: a call lent an array without a dst, answered as a field)
   ints (FP8_FN_INTS): 0 input 0's rank, 1 .. 8 its extents; 9 input 1's rank, 10 .. 17 its extents; 18 19 the inputs'
     dtype words (core/device_write.mojo DEVICE_ARRAY_BIT where an array is lent on the device); 20 transpose_a,
     21 transpose_b; 22 element_a, or the conversions' element (0 None, 1 'e4m3', 2 'e5m2'); 23 element_b; 24 scale_a, or
-    from_fp8's scale, with 25 its given flag (1 given, 0 None); 26 scale_b with 27 its flag; 28 saturate
+    from_fp8's scale, or the count of from_mxfp8 and from_mxfp4, with 25 its given flag (1 given, 0 None); 26 scale_b
+    with 27 its flag; 28 saturate
   floats: none
-  result: the handle of the RESULT minted here (the product; codes and scale; values)
+  result: the handle of the RESULT minted here (the product; codes and scale or scales; values), 0 where the answer is
+    written at address 2
 
 CARE: once per call: two shapes of at most eight axes, a handful of compares, the answer's buffer at its real size, one
-run, one RESULT. from_fp8's codes given as int32 or int64 (a language with no unsigned byte) are converted once, over
-the host's cores, and range-checked; the product takes uint8 codes alone. Nothing per element in this file. State:
-none."""
+run, one RESULT. Codes and scales to unpack given as int32 or int64 (a language with no unsigned byte) are converted
+once, over the host's cores, and range-checked; the product takes uint8 codes alone. Nothing per element in this file.
+State: none."""
 from core.device_result import DeviceAnswer
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_f5_shared import (
@@ -54,19 +62,28 @@ from gemm.fp8_device import (
 from gemm.host.fp8_host import (
     fp8_gemm_native as fp8_gemm_host, fp8_pack_native as fp8_pack_host, fp8_unpack_native as fp8_unpack_host,
 )
-from gemm.mx_cells import MX_E4M3, MX_E5M2, MX_MAX_COUNT
+from gemm.host.mx_host import mx_pack_native as mx_pack_host, mx_unpack_native as mx_unpack_host
+from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, MX_MAX_COUNT, mx_blocks, mx_code_bytes
+from gemm.mx_device import mx_pack_native as mx_pack_device, mx_unpack_native as mx_unpack_device
 
 comptime FP8_FN_ABI = "mojolearn.fp8.functions.v1"
-comptime FP8_FN_OPERATION_COUNT = 3
-comptime FP8_FN_ADDRESSES = 2
+comptime FP8_FN_OPERATION_COUNT = 7
+comptime FP8_FN_ADDRESSES = 3
 comptime FP8_FN_INTS = 29
 comptime FP8_FN_FLOATS = 0
 #: The operation list a tool reads (code, public name, the float words' parameter).
-comptime FP8_FN_OPERATIONS = "0 matmul_fp8 -;1 to_fp8 -;2 from_fp8 -"
+comptime FP8_FN_OPERATIONS = "0 matmul_fp8 -;1 to_fp8 -;2 from_fp8 -;3 to_mxfp8 -;4 from_mxfp8 -;5 to_mxfp4 -;6 from_mxfp4 -"
 
 comptime FP8_FN_MATMUL = 0
 comptime FP8_FN_TO = 1
 comptime FP8_FN_FROM = 2
+comptime FP8_FN_TO_MXFP8 = 3
+comptime FP8_FN_FROM_MXFP8 = 4
+comptime FP8_FN_TO_MXFP4 = 5
+comptime FP8_FN_FROM_MXFP4 = 6
+
+#: the address slot of from_mxfp8's `values` (module note)
+comptime _A_VALUES = 2
 
 # the request's int slots (module note)
 comptime _I_RANK0 = 0
@@ -82,6 +99,9 @@ comptime _I_SCALE_A_GIVEN = 25
 comptime _I_SCALE_B = 26
 comptime _I_SCALE_B_GIVEN = 27
 comptime _I_SATURATE = 28
+# (from_mxfp8 and from_mxfp4 have no scale parameter: their count stands in scale_a's two words)
+comptime _I_COUNT = 24
+comptime _I_COUNT_GIVEN = 25
 
 comptime _MATMUL = "mojolearn.linalg.matmul_fp8"
 
@@ -163,6 +183,20 @@ def _unpack(addresses: List[Int], params: List[Int], there: Int) raises:
         _ = fp8_unpack_host(addresses, params)
     else:
         _ = fp8_unpack_device(addresses, params, there)
+
+
+def _mx_pack(addresses: List[Int], params: List[Int], there: Int) raises:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _ = mx_pack_host(addresses, params)
+    else:
+        _ = mx_pack_device(addresses, params, there)
+
+
+def _mx_unpack(addresses: List[Int], params: List[Int], there: Int) raises:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _ = mx_unpack_host(addresses, params)
+    else:
+        _ = mx_unpack_device(addresses, params, there)
 
 
 def _matmul(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
@@ -304,6 +338,111 @@ def _from(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     f5_mint(fields^, result)
 
 
+# THE BLOCK-SCALED FORMATS (lane w946; ops 3 .. 6). Both numeric modes serve them: every step is integer arithmetic, so
+# there is one answer.
+
+
+def _mx_extents(q: F5IntPtr, rank_slot: Int, name: String, who: String) raises -> List[Int]:
+    """The shape of the input whose rank word is `rank_slot`: at least one axis, and an element."""
+    var shape = f5_rank_shape(q, rank_slot, rank_slot + 1)
+    if len(shape) == 0:
+        raise Error("ValueError: " + who + ": " + name + " must have at least one axis (the blocks lie "
+            + "along the last one)")
+    if f5_count(shape) == 0:
+        # (the words of core/admitted_f32_plan.mojo `admitted_empty_refuse`, not imported: it brings the shared float32
+        # admission and its casts into this unit)
+        var text = f5_shape_text(shape)
+        raise Error("ValueError: mojolearn: " + name + " is empty, shape " + text + ": Found array with 0 "
+            + (String("feature(s)") if len(shape) == 2 and shape[0] != 0 else String("sample(s)")) + " (shape=" + text
+            + ") while a minimum of 1 is required.")
+    return shape^
+
+
+def _to_mx(a: F5IntPtr, q: F5IntPtr, element: Int, saturate: Int, who: String, result: Int) raises:
+    """Ops 3 `to_mxfp8(x, element, *, saturate, device)` and 5 `to_mxfp4(x, *, device)`: x of any rank from 1 (cast once
+    to float32 by the call); the fields `codes` and `scales` (uint8), x's shape with its last extent the row's code bytes
+    and blocks. `saturate` is 0 for the specification's overflow method (an 8-bit element's only), else 1."""
+    var shape = _mx_extents(q, _I_RANK0, String("x"), who)
+    var last = len(shape) - 1
+    var cols = shape[last]
+    var count = f5_count(shape)
+    if count > MX_MAX_COUNT:
+        raise Error("ValueError: " + who + ": x holds " + String(count) + " elements; at most 2^30 are packed in one call")
+    var rows = count // cols
+    var code_shape = shape.copy()
+    code_shape[last] = mx_code_bytes(element, cols)
+    var scale_shape = shape.copy()
+    scale_shape[last] = mx_blocks(cols)
+    var params: List[Int] = [rows, cols, element, saturate]
+    var fields = List[ResultArray]()
+    if _lent(q) == 0:
+        fields.append(f5_field(String("codes"), MEMBER_U8, code_shape, False))
+        fields.append(f5_field(String("scales"), MEMBER_U8, scale_shape, False))
+        _mx_pack([f5_addr(fields[0]), f5_addr(fields[1]), a[0]], params, 0)
+    else:
+        # x lies on the device: both answers are made there and stay; whole 64-bit words, as every device answer
+        var ctx = sequence_ctx()
+        var codes = DeviceAnswer(ctx, (f5_count(code_shape) + 7) // 8 * 8)
+        var scales = DeviceAnswer(ctx, (f5_count(scale_shape) + 7) // 8 * 8)
+        _mx_pack([codes.address, scales.address, a[0]], params, 1 | 2 | 4)
+        fields.append(codes.field(String("codes"), MEMBER_U8, code_shape))
+        fields.append(scales.field(String("scales"), MEMBER_U8, scale_shape))
+    f5_mint(fields^, result)
+
+
+def _from_mx(a: F5IntPtr, q: F5IntPtr, element: Int, who: String, result: Int) raises:
+    """Ops 4 `from_mxfp8(codes, scales, element, *, count, device)` and 6 `from_mxfp4(codes, scales, *, count, device)`:
+    `values` (float32), the codes' shape with its last extent the row's elements, which `count` states: one form for both
+    widths, though only two 4-bit elements a byte leave a choice. Written at address 2 where the call has a buffer for
+    it, else a field of the RESULT."""
+    var shape = _mx_extents(q, _I_RANK0, String("codes"), who)
+    var given = _mx_extents(q, _I_RANK1, String("scales"), who)
+    var last = len(shape) - 1
+    var code_count = f5_count(shape)
+    var rows = code_count // shape[last]
+    var held = 2 * shape[last] if element == MX_E2M1 else shape[last]
+    var least = held - 1 if element == MX_E2M1 else held
+    var count = q[_I_COUNT]
+    if q[_I_COUNT_GIVEN] != 0 and (count < least or count > held):
+        raise Error("ValueError: " + who + ": count is " + String(count) + ", and rows of "
+            + String(shape[last]) + " code bytes hold " + (String(least) + " or " if least != held else String(""))
+            + String(held) + " elements")
+    var cols = count if q[_I_COUNT_GIVEN] != 0 else held
+    if rows > MX_MAX_COUNT // cols:
+        raise Error("ValueError: " + who + ": codes holds " + String(rows * cols) + " elements; at most 2^30 are unpacked"
+            + " in one call")
+    shape[last] = cols
+    var wanted = shape.copy()
+    wanted[last] = mx_blocks(cols)
+    var fits = len(given) == len(wanted)
+    if fits:
+        for axis in range(len(wanted)):  # small-loop(the scales' axes: at most 8)
+            fits = fits and given[axis] == wanted[axis]
+    if not fits:
+        raise Error("ValueError: " + who + ": scales has shape " + f5_shape_text(given) + ", want "
+            + f5_shape_text(wanted) + ": one scale for every 32 elements of a row")
+    var owned_codes = List[UInt8]()
+    var owned_scales = List[UInt8]()
+    var codes = _codes_at(a[0], q[_I_DTYPE0], code_count, who, String("codes"), owned_codes)
+    var scales = _codes_at(a[1], q[_I_DTYPE1], f5_count(wanted), who, String("scales"), owned_scales)
+    var params: List[Int] = [rows, cols, element]
+    var lent = _lent(q)
+    var fields = List[ResultArray]()
+    if a[_A_VALUES] != 0:
+        _mx_unpack([a[_A_VALUES], codes, scales], params, lent << 1)
+    elif lent == 0:
+        fields.append(f5_field(String("values"), MEMBER_F32, shape, False))
+        _mx_unpack([f5_addr(fields[0]), codes, scales], params, 0)
+    else:
+        var answer = DeviceAnswer(sequence_ctx(), (4 * rows * cols + 7) // 8 * 8)
+        _mx_unpack([answer.address, codes, scales], params, 1 | (lent << 1))
+        fields.append(answer.field(String("values"), MEMBER_F32, shape))
+    _ = len(owned_codes)  # read through their addresses above
+    _ = len(owned_scales)
+    if len(fields) > 0:
+        f5_mint(fields^, result)
+
+
 def fp8_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
                     sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.fp8.functions.v1" (module note)."""
@@ -319,6 +458,16 @@ def fp8_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
             _to(a, q, result)
         elif operation == FP8_FN_FROM:
             _from(a, q, result)
+        elif operation == FP8_FN_TO_MXFP8:
+            var who = String("mojolearn.linalg.to_mxfp8")
+            _to_mx(a, q, _element(who, q[_I_ELEMENT_A]), 1 if q[_I_SATURATE] != 0 else 0, who, result)
+        elif operation == FP8_FN_FROM_MXFP8:
+            var who = String("mojolearn.linalg.from_mxfp8")
+            _from_mx(a, q, _element(who, q[_I_ELEMENT_A]), who, result)
+        elif operation == FP8_FN_TO_MXFP4:
+            _to_mx(a, q, MX_E2M1, 1, String("mojolearn.linalg.to_mxfp4"), result)
+        elif operation == FP8_FN_FROM_MXFP4:
+            _from_mx(a, q, MX_E2M1, String("mojolearn.linalg.from_mxfp4"), result)
         else:
             raise Error("RuntimeError: mojolearn fp8 entry: unknown operation " + String(operation))
         return 0

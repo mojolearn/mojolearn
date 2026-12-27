@@ -11,7 +11,8 @@ threads, gemm/fp8_device.mojo:43) with k of 1, 128, 129 and 385 (the profile's l
 core/gemm_contract_leaf.mojo:19); tensors of 31, 32 and 33 elements (a thread of the pack writes FP8_PACK_RUN = 32,
 gemm/fp8_device.mojo:48), of 1023, 1024 and 1025 (a thread of the largest magnitude folds FP8_RUN = 1024,
 gemm/fp8_device.mojo:46) and of 1048600 (more than 1024 runs: the second level folds two words), the largest magnitude in
-the tensor's last run. This file holds no kernel."""
+the tensor's last run. The block-scaled conversions of the same table (gemm/mx_device.mojo against gemm/host/mx_host.mojo)
+are here too. This file holds no kernel."""
 from std.testing import TestSuite
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
@@ -28,7 +29,9 @@ from gemm.host.fp8_host import (
     fp8_gemm_native as fp8_gemm_host, fp8_pack_native as fp8_pack_host, fp8_unpack_native as fp8_unpack_host,
 )
 from gemm.linalg_native import gemm_native as gemm_f32_gpu
-from gemm.mx_cells import MX_E4M3, MX_E5M2
+from gemm.host.mx_host import mx_pack_native as mx_pack_host, mx_unpack_native as mx_unpack_host
+from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, mx_blocks, mx_code_bytes
+from gemm.mx_device import mx_pack_native as mx_pack_gpu, mx_unpack_native as mx_unpack_gpu
 
 
 def _next(mut state: UInt32) -> UInt32:
@@ -210,6 +213,73 @@ def test_fp8_conversions_on_the_device() raises:
                 _ = len(scale_gpu)
                 _ = len(scale_lent)
         _ = len(x)
+
+
+def test_block_scaled_conversions_on_the_device() raises:
+    """The block-scaled FP8 and FP4 conversions (gemm/mx_cells.mojo; lane w946): lent arrays, host addresses and the host
+    column give the same bytes, over arbitrary words (NaN, infinities, subnormals) and words close in size, in rows of 77
+    (two blocks and a short one, an odd row)."""
+    var rows = 6
+    var cols = 77
+    var count = rows * cols
+    var x = List[UInt32](capacity=count)
+    var state = UInt32(20261226)
+    for i in range(count):  # small-loop: a small fixture
+        var word = _next(state)
+        if i >= count // 2:
+            word = (word & 0x80780000) | ((100 + ((word >> 25) % 12)) << 23)  # few fraction bits: ties
+        # a NaN in a full block, one in a short block, and an infinity alone in a short block
+        if i == 40 or i == cols + 70:
+            word = UInt32(0x7FC00001)
+        elif i == 3 * cols - 1:
+            word = UInt32(0xFF800000)
+        x.append(word)
+    var ctx = process_ctx[XDECOMP_CTX_SLOT]()
+    for element in [MX_E4M3, MX_E5M2, MX_E2M1]:  # small-loop: the three formats
+        var label = "blocks of element " + String(element)
+        var code_count = rows * mx_code_bytes(element, cols)
+        var scale_count = rows * mx_blocks(cols)
+        var params: List[Int] = [rows, cols, element]
+        var pack_params: List[Int] = [rows, cols, element, 1]
+        var codes_host = List[UInt8](length=code_count, fill=UInt8(1))
+        var codes_gpu = List[UInt8](length=code_count, fill=UInt8(2))
+        var codes_lent = List[UInt8](length=code_count, fill=UInt8(3))
+        var scales_host = List[UInt8](length=scale_count, fill=UInt8(1))
+        var scales_gpu = List[UInt8](length=scale_count, fill=UInt8(2))
+        var scales_lent = List[UInt8](length=scale_count, fill=UInt8(3))
+        # the overflow method of the 8-bit elements first, then the saturate method, whose bytes the rest reads
+        for saturate in range(1 if element == MX_E2M1 else 0, 2):  # small-loop: the two methods
+            pack_params[3] = saturate
+            var which = label + " saturate " + String(saturate)
+            _ = mx_pack_gpu([Int(codes_gpu.unsafe_ptr()), Int(scales_gpu.unsafe_ptr()), Int(x.unsafe_ptr())], pack_params)
+            _ = mx_pack_host([Int(codes_host.unsafe_ptr()), Int(scales_host.unsafe_ptr()), Int(x.unsafe_ptr())],
+                             pack_params)
+            _same8(which + ": codes, host addresses == host column", codes_gpu, codes_host, code_count)
+            _same8(which + ": scales, host addresses == host column", scales_gpu, scales_host, scale_count)
+        var hx = _put(ctx, Int(x.unsafe_ptr()), 4 * count)
+        var hcodes = train_dev_alloc(ctx, train_dev_words(code_count, 1))
+        var hscales = train_dev_alloc(ctx, train_dev_words(scale_count, 1))
+        _ = mx_pack_gpu([_there(ctx, hcodes), _there(ctx, hscales), _there(ctx, hx)], pack_params, 7)
+        train_dev_get_bytes(ctx, hcodes, Int(codes_lent.unsafe_ptr()), code_count)
+        train_dev_get_bytes(ctx, hscales, Int(scales_lent.unsafe_ptr()), scale_count)
+        _same8(label + ": codes, lent arrays == host column", codes_lent, codes_host, code_count)
+        _same8(label + ": scales, lent arrays == host column", scales_lent, scales_host, scale_count)
+        var values_host = List[UInt32](length=count, fill=UInt32(1))
+        var values_gpu = List[UInt32](length=count, fill=UInt32(2))
+        var values_lent = List[UInt32](length=count, fill=UInt32(3))
+        _ = mx_unpack_host([Int(values_host.unsafe_ptr()), Int(codes_host.unsafe_ptr()), Int(scales_host.unsafe_ptr())],
+                           params)
+        _ = mx_unpack_gpu([Int(values_gpu.unsafe_ptr()), Int(codes_host.unsafe_ptr()), Int(scales_host.unsafe_ptr())], params)
+        _same32(label + ": values, host addresses == host column", values_gpu, values_host, count)
+        var hvalues = train_dev_alloc(ctx, count)
+        _ = mx_unpack_gpu([_there(ctx, hvalues), _there(ctx, hcodes), _there(ctx, hscales)], params, 7)
+        train_dev_get_bytes(ctx, hvalues, Int(values_lent.unsafe_ptr()), 4 * count)
+        _same32(label + ": values, lent arrays == host column", values_lent, values_host, count)
+        for h in [hx, hcodes, hscales, hvalues]:  # small-loop: the fixture's handles
+            train_dev_free(ctx, h)
+        _ = len(codes_host)  # read through their addresses above
+        _ = len(scales_host)
+    _ = len(x)
 
 
 def main() raises:

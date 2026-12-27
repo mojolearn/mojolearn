@@ -1,0 +1,12 @@
+diff --git a/gemm/fp8_fn_entry.mojo b/gemm/fp8_fn_entry.mojo
+--- a/gemm/fp8_fn_entry.mojo
++++ b/gemm/fp8_fn_entry.mojo
+@@ -353,7 +353,7 @@
+         # admission and its casts into this unit)
+         var text = f5_shape_text(shape)
+         raise Error("ValueError: mojolearn: " + name + " is empty, shape " + text + ": Found array with 0 "
+-            + (String("feature(s)") if len(shape) == 2 and shape[0] != 0 else String("sample(s)")) + " (shape=" + text
++            + (String("feature(s)") if len(shape) != 2 or shape[0] != 0 else String("sample(s)")) + " (shape=" + text  # SABOTAGE w954-empty-words: an array without a row is said to lack columns, both columns
+             + ") while a minimum of 1 is required.")
+     return shape^
+

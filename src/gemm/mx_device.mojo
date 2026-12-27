@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""BLOCK-SCALED FP8 AND FP4 on a GPU column (lane w946, 2026-12-26): the linalg table's LIN_OP_TO_MX and LIN_OP_FROM_MX,
-the device twin of gemm/host/mx_host.mojo over the same body, gemm/mx_cells.mojo.
+"""BLOCK-SCALED FP8 AND FP4 on a GPU column (lane w946, 2026-12-26): operations 3 .. 6 of the fp8 table
+(gemm/fp8_fn_entry.mojo), the device twin of gemm/host/mx_host.mojo over the same body, gemm/mx_cells.mojo.
 
 One launch each way: packing is one thread a block (its scale, then its codes), unpacking one thread an element. The
 element format is a compile-time parameter of the kernel, chosen once a call. The float32 arrays are read and written as
@@ -86,9 +86,8 @@ def _given(a: List[Int]) raises:
 
 
 def mx_pack_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
-    """LIN_OP_TO_MX: addresses (codes, scales, x), params (rows, cols, element, saturate); returns the element count. Bit
-    k of `there`: address k is device memory on this family's queue (gemm/linalg_native.mojo WHERE THE WORDS OF A CALL
-    LIE)."""
+    """To pack: addresses (codes, scales, x), params (rows, cols, element, saturate); returns the element count. Bit
+    k of `there`: address k is device memory on this family's queue (gemm/fp8_device.mojo WHERE THE WORDS LIE)."""
     mx_request_check("mx pack", a, p, True)
     _given(a)
     var rows = p[0]
@@ -117,7 +116,7 @@ def mx_pack_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
 
 
 def mx_unpack_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
-    """LIN_OP_FROM_MX: addresses (values, codes, scales), params (rows, cols, element); returns the element count.
+    """To unpack: addresses (values, codes, scales), params (rows, cols, element); returns the element count.
     `there`: `mx_pack_native`'s."""
     mx_request_check("mx unpack", a, p, False)
     _given(a)
