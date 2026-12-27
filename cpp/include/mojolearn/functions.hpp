@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(144624288803820290LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(1004757710231262398LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -19009,119 +19009,6 @@ inline AnyArray orth(const Input &A, const orth_params &params = orth_params(), 
 
 namespace linalg {
 
-/// The parameters of to_mxfp8 (Python's names); a field left unset is not sent: the core's default applies.
-struct to_mxfp8_params {
-    std::optional<Value> element;  ///< str, default 'e4m3': The element format: 'e4m3' (4 exponent and 3 fraction bits) or 'e5m2' (5 and 2: a wider range, fewer digits).
-    std::optional<Value> saturate;  ///< bool, default True: What a magnitude past the largest finite element becomes: that element (True), or a NaN for 'e4m3' and an infinity for 'e5m2' (False).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<to_mxfp8_params>(*this, false, {{"element", &to_mxfp8_params::element}, {"saturate", &to_mxfp8_params::saturate}, {"device", &to_mxfp8_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Pack float32 values into 8-bit floating-point elements with one shared power-of-two scale for every 32 of them (the MXFP8 formats of the Open Compute Project's Microscaling Formats specification, version 1.0). The blocks lie along the last axis: each row is cut into blocks of 32 from its start, and the last block of a row may be shorter. codes has x's shape, one byte an element; scales has x's shape with its last extent the number of blocks of a row, and a scale byte s stands for 2**(s - 127). The scale is the largest power of two not above the block's largest magnitude, divided by the largest power of two of the element format (2**8 for 'e4m3', 2**15 for 'e5m2'), and at least 2**-127. Each value divided by its scale is rounded to the nearest element, ties to even. A magnitude that is past the largest finite element (448, or 57344) after rounding becomes that element, with its sign; with saturate=False it becomes a NaN ('e4m3', which has no infinity) or an infinity ('e5m2'). These are the specification's saturate and overflow methods. An infinity counts as the largest finite float32 for the scale of its block, and is past the largest element. A NaN stays a NaN and does not change the scale. A block of zeros has the scale byte 0. The specification leaves the scale of a block with an infinity, a NaN or only zeros open; these are this library's rules. The same bytes on the CPU and on every GPU, in both modes. from_mxfp8 is the way back. Raises ValueError for an x without an axis or without an element. Example: to_mxfp8([1.0, 2.0, -0.5]) is codes [0x70, 0x78, 0xE8] and scales [120]. An x of shape (4, 100) has codes of shape (4, 100) and scales of shape (4, 4).
-/// Python: to_mxfp8(x, element='e4m3', *, saturate=True, device=None). Returns the outputs by name: codes (data), scales (data).
-/// Arrays:
-/// - x: Values with at least one axis, converted to float32 once.
-/// Outputs:
-/// - codes: The elements, one uint8 each, x's shape: the sign in the highest bit, then the exponent, then the fraction.
-/// - scales: One uint8 scale for every 32 elements of a row: s stands for 2**(s - 127).
-inline Outputs to_mxfp8(const Input &x, const to_mxfp8_params &params = to_mxfp8_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("linalg.to_mxfp8");  // found once per process
-    static const char *const names[] = {"x"};
-    const Input arrays[] = {x};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer;
-}
-
-} // namespace linalg
-
-namespace linalg {
-
-/// The parameters of from_mxfp8 (Python's names); a field left unset is not sent: the core's default applies.
-struct from_mxfp8_params {
-    std::optional<Value> element;  ///< str, default 'e4m3': The element format the codes were packed in: 'e4m3' or 'e5m2'.
-    std::optional<Value> count;  ///< int or None, default None: The elements of a row: codes' last extent (None is that).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<from_mxfp8_params>(*this, false, {{"element", &from_mxfp8_params::element}, {"count", &from_mxfp8_params::count}, {"device", &from_mxfp8_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Unpack 8-bit floating-point elements with one shared power-of-two scale for every 32 of them (to_mxfp8's answer) to float32: each value is its element times 2**(s - 127), s the scale byte of its block. Every such product is a float32 exactly, except one of 2**128 or more, which to_mxfp8 never writes: it is the infinity of its sign. The scale byte 255 is a NaN and makes every element of its block NaN; an element that is a NaN, or an infinity ('e5m2'), stays one. The same bits on the CPU and on every GPU, in both modes. count is the elements of a row, as in from_mxfp4; an element is one byte here, so it can only be codes' last extent. Raises ValueError for another count, or unless scales has codes' shape with its last extent one for every 32 elements of a row, the last block of a row being possibly shorter. Example: from_mxfp8([0x70, 0x78, 0xE8], [120]) is [1.0, 2.0, -0.5].
-/// Python: from_mxfp8(codes, scales, element='e4m3', *, count=None, device=None). Returns the array values (F32 None).
-/// Arrays:
-/// - codes: The elements, one uint8 each.
-/// - scales: One uint8 scale for every 32 elements of a row.
-/// Outputs:
-/// - values: The float32 values, codes' shape.
-inline AnyArray from_mxfp8(const Input &codes, const Input &scales, const from_mxfp8_params &params = from_mxfp8_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("linalg.from_mxfp8");  // found once per process
-    static const char *const names[] = {"codes", "scales"};
-    const Input arrays[] = {codes, scales};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer.take(0);
-}
-
-} // namespace linalg
-
-namespace linalg {
-
-/// The parameters of to_mxfp4 (Python's names); a field left unset is not sent: the core's default applies.
-struct to_mxfp4_params {
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<to_mxfp4_params>(*this, false, {{"device", &to_mxfp4_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Pack float32 values into 4-bit floating-point elements with one shared power-of-two scale for every 32 of them (the MXFP4 format of the Open Compute Project's Microscaling Formats specification, version 1.0). An element holds 0, 0.5, 1, 1.5, 2, 3, 4 or 6 and a sign. The blocks lie along the last axis: each row is cut into blocks of 32 from its start, and the last block of a row may be shorter. codes holds two elements a byte, the first in the low four bits; a row of odd length leaves the high four bits of its last byte 0. scales has x's shape with its last extent the number of blocks of a row, and a scale byte s stands for 2**(s - 127). The scale is the largest power of two not above the block's largest magnitude, divided by 4, and at least 2**-127. Each value divided by its scale is rounded to the nearest element, ties to even; a magnitude past 6 becomes 6. An infinity counts as the largest finite float32 and becomes 6. The format has no NaN: a NaN makes the scale of its block the NaN 255 and the block's codes 0, and every element of that block unpacks to NaN. A block of zeros has the scale byte 0. The specification leaves the scale of a block with an infinity, a NaN or only zeros open, and the order of two elements in a byte; these are this library's rules. The same bytes on the CPU and on every GPU, in both modes. from_mxfp4 is the way back. Raises ValueError for an x without an axis or without an element. Example: to_mxfp4([4.0, 1.0, -2.0]) is codes [0x26, 0x0C] and scales [127]. An x of shape (4, 99) has codes of shape (4, 50) and scales of shape (4, 4).
-/// Python: to_mxfp4(x, *, device=None). Returns the outputs by name: codes (data), scales (data).
-/// Arrays:
-/// - x: Values with at least one axis, converted to float32 once.
-/// Outputs:
-/// - codes: The elements, two a uint8, the first in the low four bits: x's shape with its last extent halved, rounded up.
-/// - scales: One uint8 scale for every 32 elements of a row: s stands for 2**(s - 127), and 255 for NaN.
-inline Outputs to_mxfp4(const Input &x, const to_mxfp4_params &params = to_mxfp4_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("linalg.to_mxfp4");  // found once per process
-    static const char *const names[] = {"x"};
-    const Input arrays[] = {x};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer;
-}
-
-} // namespace linalg
-
-namespace linalg {
-
-/// The parameters of from_mxfp4 (Python's names); a field left unset is not sent: the core's default applies.
-struct from_mxfp4_params {
-    std::optional<Value> count;  ///< int or None, default None: The elements of a row: twice codes' last extent (None), or one less for a row of odd length.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<from_mxfp4_params>(*this, false, {{"count", &from_mxfp4_params::count}, {"device", &from_mxfp4_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Unpack 4-bit floating-point elements with one shared power-of-two scale for every 32 of them (to_mxfp4's answer) to float32: each value is its element times 2**(s - 127), s the scale byte of its block. codes holds two elements a byte, the first in the low four bits, so a row of k bytes holds 2 k elements; a row of odd length is asked for with count=2 k - 1, which drops the last byte's high four bits. Every product is a float32 exactly, except one of 2**128 or more, which to_mxfp4 never writes: it is the infinity of its sign. The scale byte 255 is a NaN and makes every element of its block NaN. The same bits on the CPU and on every GPU, in both modes. Raises ValueError for another count, or unless scales has codes' shape with its last extent one for every 32 elements of a row, the last block of a row being possibly shorter. Example: from_mxfp4([0x26, 0x0C], [127], count=3) is [4.0, 1.0, -2.0].
-/// Python: from_mxfp4(codes, scales, *, count=None, device=None). Returns the array values (F32 [...]).
-/// Arrays:
-/// - codes: The elements, two a uint8, the first in the low four bits.
-/// - scales: One uint8 scale for every 32 elements of a row.
-/// Outputs:
-/// - values: The float32 values, codes' shape with its last extent the elements of a row.
-inline AnyArray from_mxfp4(const Input &codes, const Input &scales, const from_mxfp4_params &params = from_mxfp4_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("linalg.from_mxfp4");  // found once per process
-    static const char *const names[] = {"codes", "scales"};
-    const Input arrays[] = {codes, scales};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer.take(0);
-}
-
-} // namespace linalg
-
-namespace linalg {
-
 /// The parameters of matrix_balance (Python's names); a field left unset is not sent: the core's default applies.
 struct matrix_balance_params {
     std::optional<Value> permute;  ///< bool, default True: Bring the eigenvalues that stand alone to the ends.
@@ -19238,6 +19125,119 @@ inline AnyArray from_fp8(const Input &codes, const from_fp8_params &params = fro
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of to_mxfp8 (Python's names); a field left unset is not sent: the core's default applies.
+struct to_mxfp8_params {
+    std::optional<Value> element;  ///< str, default 'e4m3': The element format: 'e4m3' (4 exponent and 3 fraction bits) or 'e5m2' (5 and 2: a wider range, fewer digits).
+    std::optional<Value> saturate;  ///< bool, default True: What a magnitude past the largest finite element becomes: that element (True), or a NaN for 'e4m3' and an infinity for 'e5m2' (False).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<to_mxfp8_params>(*this, false, {{"element", &to_mxfp8_params::element}, {"saturate", &to_mxfp8_params::saturate}, {"device", &to_mxfp8_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Pack float32 values into 8-bit floating-point elements with one shared power-of-two scale for every 32 of them (the MXFP8 formats of the Open Compute Project's Microscaling Formats specification, version 1.0). The blocks lie along the last axis: each row is cut into blocks of 32 from its start, and the last block of a row may be shorter. codes has x's shape, one byte an element; scales has x's shape with its last extent the number of blocks of a row, and a scale byte s stands for 2**(s - 127). The scale is the largest power of two not above the block's largest magnitude, divided by the largest power of two of the element format (2**8 for 'e4m3', 2**15 for 'e5m2'), and at least 2**-127. Each value divided by its scale is rounded to the nearest element, ties to even. A magnitude that is past the largest finite element (448, or 57344) after rounding becomes that element, with its sign; with saturate=False it becomes a NaN ('e4m3', which has no infinity) or an infinity ('e5m2'). These are the specification's saturate and overflow methods. An infinity counts as the largest finite float32 for the scale of its block, and is past the largest element. A NaN stays a NaN and does not change the scale. A block of zeros has the scale byte 0. The specification leaves the scale of a block with an infinity, a NaN or only zeros open; these are this library's rules. The same bytes on the CPU and on every GPU, in both modes. from_mxfp8 is the way back. Raises ValueError for an x without an axis or without an element. Example: to_mxfp8([1.0, 2.0, -0.5]) is codes [0x70, 0x78, 0xE8] and scales [120]. An x of shape (4, 100) has codes of shape (4, 100) and scales of shape (4, 4).
+/// Python: to_mxfp8(x, element='e4m3', *, saturate=True, device=None). Returns the outputs by name: codes (data), scales (data).
+/// Arrays:
+/// - x: Values with at least one axis, converted to float32 once.
+/// Outputs:
+/// - codes: The elements, one uint8 each, x's shape: the sign in the highest bit, then the exponent, then the fraction.
+/// - scales: One uint8 scale for every 32 elements of a row: s stands for 2**(s - 127).
+inline Outputs to_mxfp8(const Input &x, const to_mxfp8_params &params = to_mxfp8_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.to_mxfp8");  // found once per process
+    static const char *const names[] = {"x"};
+    const Input arrays[] = {x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of from_mxfp8 (Python's names); a field left unset is not sent: the core's default applies.
+struct from_mxfp8_params {
+    std::optional<Value> element;  ///< str, default 'e4m3': The element format the codes were packed in: 'e4m3' or 'e5m2'.
+    std::optional<Value> count;  ///< int or None, default None: The elements of a row: codes' last extent (None is that).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<from_mxfp8_params>(*this, false, {{"element", &from_mxfp8_params::element}, {"count", &from_mxfp8_params::count}, {"device", &from_mxfp8_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Unpack 8-bit floating-point elements with one shared power-of-two scale for every 32 of them (to_mxfp8's answer) to float32: each value is its element times 2**(s - 127), s the scale byte of its block. Every such product is a float32 exactly, except one of 2**128 or more, which to_mxfp8 never writes: it is the infinity of its sign. The scale byte 255 is a NaN and makes every element of its block NaN; an element that is a NaN, or an infinity ('e5m2'), stays one. The same bits on the CPU and on every GPU, in both modes. count is the elements of a row, as in from_mxfp4; an element is one byte here, so it can only be codes' last extent. Raises ValueError for another count, or unless scales has codes' shape with its last extent one for every 32 elements of a row, the last block of a row being possibly shorter. Example: from_mxfp8([0x70, 0x78, 0xE8], [120]) is [1.0, 2.0, -0.5].
+/// Python: from_mxfp8(codes, scales, element='e4m3', *, count=None, device=None). Returns the array values (F32 None).
+/// Arrays:
+/// - codes: The elements, one uint8 each.
+/// - scales: One uint8 scale for every 32 elements of a row.
+/// Outputs:
+/// - values: The float32 values, codes' shape.
+inline AnyArray from_mxfp8(const Input &codes, const Input &scales, const from_mxfp8_params &params = from_mxfp8_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.from_mxfp8");  // found once per process
+    static const char *const names[] = {"codes", "scales"};
+    const Input arrays[] = {codes, scales};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of to_mxfp4 (Python's names); a field left unset is not sent: the core's default applies.
+struct to_mxfp4_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<to_mxfp4_params>(*this, false, {{"device", &to_mxfp4_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Pack float32 values into 4-bit floating-point elements with one shared power-of-two scale for every 32 of them (the MXFP4 format of the Open Compute Project's Microscaling Formats specification, version 1.0). An element holds 0, 0.5, 1, 1.5, 2, 3, 4 or 6 and a sign. The blocks lie along the last axis: each row is cut into blocks of 32 from its start, and the last block of a row may be shorter. codes holds two elements a byte, the first in the low four bits; a row of odd length leaves the high four bits of its last byte 0. scales has x's shape with its last extent the number of blocks of a row, and a scale byte s stands for 2**(s - 127). The scale is the largest power of two not above the block's largest magnitude, divided by 4, and at least 2**-127. Each value divided by its scale is rounded to the nearest element, ties to even; a magnitude past 6 becomes 6. An infinity counts as the largest finite float32 and becomes 6. The format has no NaN: a NaN makes the scale of its block the NaN 255 and the block's codes 0, and every element of that block unpacks to NaN. A block of zeros has the scale byte 0. The specification leaves the scale of a block with an infinity, a NaN or only zeros open, and the order of two elements in a byte; these are this library's rules. The same bytes on the CPU and on every GPU, in both modes. from_mxfp4 is the way back. Raises ValueError for an x without an axis or without an element. Example: to_mxfp4([4.0, 1.0, -2.0]) is codes [0x26, 0x0C] and scales [127]. An x of shape (4, 99) has codes of shape (4, 50) and scales of shape (4, 4).
+/// Python: to_mxfp4(x, *, device=None). Returns the outputs by name: codes (data), scales (data).
+/// Arrays:
+/// - x: Values with at least one axis, converted to float32 once.
+/// Outputs:
+/// - codes: The elements, two a uint8, the first in the low four bits: x's shape with its last extent halved, rounded up.
+/// - scales: One uint8 scale for every 32 elements of a row: s stands for 2**(s - 127), and 255 for NaN.
+inline Outputs to_mxfp4(const Input &x, const to_mxfp4_params &params = to_mxfp4_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.to_mxfp4");  // found once per process
+    static const char *const names[] = {"x"};
+    const Input arrays[] = {x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of from_mxfp4 (Python's names); a field left unset is not sent: the core's default applies.
+struct from_mxfp4_params {
+    std::optional<Value> count;  ///< int or None, default None: The elements of a row: twice codes' last extent (None), or one less for a row of odd length.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<from_mxfp4_params>(*this, false, {{"count", &from_mxfp4_params::count}, {"device", &from_mxfp4_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Unpack 4-bit floating-point elements with one shared power-of-two scale for every 32 of them (to_mxfp4's answer) to float32: each value is its element times 2**(s - 127), s the scale byte of its block. codes holds two elements a byte, the first in the low four bits, so a row of k bytes holds 2 k elements; a row of odd length is asked for with count=2 k - 1, which drops the last byte's high four bits. Every product is a float32 exactly, except one of 2**128 or more, which to_mxfp4 never writes: it is the infinity of its sign. The scale byte 255 is a NaN and makes every element of its block NaN. The same bits on the CPU and on every GPU, in both modes. Raises ValueError for another count, or unless scales has codes' shape with its last extent one for every 32 elements of a row, the last block of a row being possibly shorter. Example: from_mxfp4([0x26, 0x0C], [127], count=3) is [4.0, 1.0, -2.0].
+/// Python: from_mxfp4(codes, scales, *, count=None, device=None). Returns the array values (F32 [...]).
+/// Arrays:
+/// - codes: The elements, two a uint8, the first in the low four bits.
+/// - scales: One uint8 scale for every 32 elements of a row.
+/// Outputs:
+/// - values: The float32 values, codes' shape with its last extent the elements of a row.
+inline AnyArray from_mxfp4(const Input &codes, const Input &scales, const from_mxfp4_params &params = from_mxfp4_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.from_mxfp4");  // found once per process
+    static const char *const names[] = {"codes", "scales"};
+    const Input arrays[] = {codes, scales};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
     return answer.take(0);
 }
 

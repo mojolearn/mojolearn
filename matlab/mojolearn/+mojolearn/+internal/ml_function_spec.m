@@ -2148,14 +2148,6 @@ switch path
         out = struct('spec', {struct('positional', {{'A', 'rcond'}}, 'array_names', {{'A'}}, 'array_ranks', [1], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'rcond', 'overwrite_a', 'check_finite', 'lapack_driver', 'device'}}, 'param_types', {{'float|None', 'bool', 'bool', 'str', 'str|None'}}, 'output_names', {{'Q'}})}, 'name', 'mojolearn.linalg.null_space', 'positions', {cell(1, 0)}, 'required', 1);
     case 'linalg.orth'
         out = struct('spec', {struct('positional', {{'A', 'rcond'}}, 'array_names', {{'A'}}, 'array_ranks', [1], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'rcond', 'device'}}, 'param_types', {{'float|None', 'str|None'}}, 'output_names', {{'Q'}})}, 'name', 'mojolearn.linalg.orth', 'positions', {cell(1, 0)}, 'required', 1);
-    case 'linalg.to_mxfp8'
-        out = struct('spec', {struct('positional', {{'x', 'element'}}, 'array_names', {{'x'}}, 'array_ranks', [1], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'element', 'saturate', 'device'}}, 'param_types', {{'str', 'bool', 'str|None'}}, 'output_names', {{'codes', 'scales'}})}, 'name', 'mojolearn.linalg.to_mxfp8', 'positions', {cell(1, 0)}, 'required', 1);
-    case 'linalg.from_mxfp8'
-        out = struct('spec', {struct('positional', {{'codes', 'scales', 'element'}}, 'array_names', {{'codes', 'scales'}}, 'array_ranks', [1, 1], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'element', 'count', 'device'}}, 'param_types', {{'str', 'int|None', 'str|None'}}, 'output_names', {{'values'}})}, 'name', 'mojolearn.linalg.from_mxfp8', 'positions', {cell(1, 0)}, 'required', 2);
-    case 'linalg.to_mxfp4'
-        out = struct('spec', {struct('positional', {{'x'}}, 'array_names', {{'x'}}, 'array_ranks', [1], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'codes', 'scales'}})}, 'name', 'mojolearn.linalg.to_mxfp4', 'positions', {cell(1, 0)}, 'required', 1);
-    case 'linalg.from_mxfp4'
-        out = struct('spec', {struct('positional', {{'codes', 'scales'}}, 'array_names', {{'codes', 'scales'}}, 'array_ranks', [1, 1], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'count', 'device'}}, 'param_types', {{'int|None', 'str|None'}}, 'output_names', {{'values'}})}, 'name', 'mojolearn.linalg.from_mxfp4', 'positions', {cell(1, 0)}, 'required', 2);
     case 'linalg.matrix_balance'
         out = struct('spec', {struct('positional', {{'A', 'permute', 'scale', 'separate', 'overwrite_a'}}, 'array_names', {{'A'}}, 'array_ranks', [13], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'permute', 'scale', 'separate', 'overwrite_a', 'device'}}, 'param_types', {{'bool', 'bool', 'bool', 'bool', 'str|None'}}, 'output_names', {{'B', 'T', 'scale', 'perm'}})}, 'name', 'mojolearn.linalg.matrix_balance', 'positions', {cell(1, 0)}, 'required', 1);
     case 'linalg.matmul_fp8'
@@ -2164,6 +2156,14 @@ switch path
         out = struct('spec', {struct('positional', {{'x', 'element'}}, 'array_names', {{'x'}}, 'array_ranks', [13], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'element', 'saturate', 'device'}}, 'param_types', {{'str', 'bool', 'str|None'}}, 'output_names', {{'codes', 'scale'}})}, 'name', 'mojolearn.linalg.to_fp8', 'positions', {cell(1, 0)}, 'required', 1);
     case 'linalg.from_fp8'
         out = struct('spec', {struct('positional', {{'codes', 'scale', 'element'}}, 'array_names', {{'codes'}}, 'array_ranks', [13], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'scale', 'element', 'device'}}, 'param_types', {{'int', 'str', 'str|None'}}, 'output_names', {{'values'}})}, 'name', 'mojolearn.linalg.from_fp8', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'linalg.to_mxfp8'
+        out = struct('spec', {struct('positional', {{'x', 'element'}}, 'array_names', {{'x'}}, 'array_ranks', [1], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'element', 'saturate', 'device'}}, 'param_types', {{'str', 'bool', 'str|None'}}, 'output_names', {{'codes', 'scales'}})}, 'name', 'mojolearn.linalg.to_mxfp8', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'linalg.from_mxfp8'
+        out = struct('spec', {struct('positional', {{'codes', 'scales', 'element'}}, 'array_names', {{'codes', 'scales'}}, 'array_ranks', [1, 1], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'element', 'count', 'device'}}, 'param_types', {{'str', 'int|None', 'str|None'}}, 'output_names', {{'values'}})}, 'name', 'mojolearn.linalg.from_mxfp8', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'linalg.to_mxfp4'
+        out = struct('spec', {struct('positional', {{'x'}}, 'array_names', {{'x'}}, 'array_ranks', [1], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'codes', 'scales'}})}, 'name', 'mojolearn.linalg.to_mxfp4', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'linalg.from_mxfp4'
+        out = struct('spec', {struct('positional', {{'codes', 'scales'}}, 'array_names', {{'codes', 'scales'}}, 'array_ranks', [1, 1], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'count', 'device'}}, 'param_types', {{'int|None', 'str|None'}}, 'output_names', {{'values'}})}, 'name', 'mojolearn.linalg.from_mxfp4', 'positions', {cell(1, 0)}, 'required', 2);
     case 'linalg.sqrtm'
         out = struct('spec', {struct('positional', {{'A'}}, 'array_names', {{'A'}}, 'array_ranks', [13], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'sqrtm'}})}, 'name', 'mojolearn.linalg.sqrtm', 'positions', {cell(1, 0)}, 'required', 1);
     case 'linalg.logm'

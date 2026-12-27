@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4498
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 144624288803820290LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1004757710231262398LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -6466,47 +6466,6 @@
  *   output Q                    data   F32 
  */
 
-#define MOJOLEARN_FN_LINALG_TO_MXFP8 "linalg.to_mxfp8"
-/* linalg.to_mxfp8: Pack float32 values into 8-bit floating-point elements with one shared power-of-two scale for every 32 of them (the MXFP8 formats of the Open Compute Project's Microscaling Formats specification, version 1.0). The blocks lie along the last axis: each row is cut into blocks of 32 from its start, and the last block of a row may be shorter. codes has x's shape, one byte an element; scales has x's shape with its last extent the number of blocks of a row, and a scale byte s stands for 2**(s - 127). The scale is the largest power of two not above the block's largest magnitude, divided by the largest power of two of the element format (2**8 for 'e4m3', 2**15 for 'e5m2'), and at least 2**-127. Each value divided by its scale is rounded to the nearest element, ties to even. A magnitude that is past the largest finite element (448, or 57344) after rounding becomes that element, with its sign; with saturate=False it becomes a NaN ('e4m3', which has no infinity) or an infinity ('e5m2'). These are the specification's saturate and overflow methods. An infinity counts as the largest finite float32 for the scale of its block, and is past the largest element. A NaN stays a NaN and does not change the scale. A block of zeros has the scale byte 0. The specification leaves the scale of a block with an infinity, a NaN or only zeros open; these are this library's rules. The same bytes on the CPU and on every GPU, in both modes. from_mxfp8 is the way back. Raises ValueError for an x without an axis or without an element. Example: to_mxfp8([1.0, 2.0, -0.5]) is codes [0x70, 0x78, 0xE8] and scales [120]. An x of shape (4, 100) has codes of shape (4, 100) and scales of shape (4, 4).
- *   devices cpu, gpu, modes identical, fast
- *   array  x                    x          F32 [n]
- *   value  element              enum                   construct default "e4m3"
- *   value  saturate             truthy                 construct default true
- *   value  device               device                 construct default null
- *   output codes                data   U8 [...]
- *   output scales               data   U8 [...]
- */
-
-#define MOJOLEARN_FN_LINALG_FROM_MXFP8 "linalg.from_mxfp8"
-/* linalg.from_mxfp8: Unpack 8-bit floating-point elements with one shared power-of-two scale for every 32 of them (to_mxfp8's answer) to float32: each value is its element times 2**(s - 127), s the scale byte of its block. Every such product is a float32 exactly, except one of 2**128 or more, which to_mxfp8 never writes: it is the infinity of its sign. The scale byte 255 is a NaN and makes every element of its block NaN; an element that is a NaN, or an infinity ('e5m2'), stays one. The same bits on the CPU and on every GPU, in both modes. count is the elements of a row, as in from_mxfp4; an element is one byte here, so it can only be codes' last extent. Raises ValueError for another count, or unless scales has codes' shape with its last extent one for every 32 elements of a row, the last block of a row being possibly shorter. Example: from_mxfp8([0x70, 0x78, 0xE8], [120]) is [1.0, 2.0, -0.5].
- *   devices cpu, gpu, modes identical, fast
- *   array  codes                codes      U8/I32/I64 [n]
- *   array  scales               codes      U8/I32/I64 [ns]
- *   value  element              enum                   construct default "e4m3"
- *   value  count                number                 fit_data  default null
- *   value  device               device                 construct default null
- *   output values               array  F32 
- */
-
-#define MOJOLEARN_FN_LINALG_TO_MXFP4 "linalg.to_mxfp4"
-/* linalg.to_mxfp4: Pack float32 values into 4-bit floating-point elements with one shared power-of-two scale for every 32 of them (the MXFP4 format of the Open Compute Project's Microscaling Formats specification, version 1.0). An element holds 0, 0.5, 1, 1.5, 2, 3, 4 or 6 and a sign. The blocks lie along the last axis: each row is cut into blocks of 32 from its start, and the last block of a row may be shorter. codes holds two elements a byte, the first in the low four bits; a row of odd length leaves the high four bits of its last byte 0. scales has x's shape with its last extent the number of blocks of a row, and a scale byte s stands for 2**(s - 127). The scale is the largest power of two not above the block's largest magnitude, divided by 4, and at least 2**-127. Each value divided by its scale is rounded to the nearest element, ties to even; a magnitude past 6 becomes 6. An infinity counts as the largest finite float32 and becomes 6. The format has no NaN: a NaN makes the scale of its block the NaN 255 and the block's codes 0, and every element of that block unpacks to NaN. A block of zeros has the scale byte 0. The specification leaves the scale of a block with an infinity, a NaN or only zeros open, and the order of two elements in a byte; these are this library's rules. The same bytes on the CPU and on every GPU, in both modes. from_mxfp4 is the way back. Raises ValueError for an x without an axis or without an element. Example: to_mxfp4([4.0, 1.0, -2.0]) is codes [0x26, 0x0C] and scales [127]. An x of shape (4, 99) has codes of shape (4, 50) and scales of shape (4, 4).
- *   devices cpu, gpu, modes identical, fast
- *   array  x                    x          F32 [n]
- *   value  device               device                 construct default null
- *   output codes                data   U8 [...]
- *   output scales               data   U8 [...]
- */
-
-#define MOJOLEARN_FN_LINALG_FROM_MXFP4 "linalg.from_mxfp4"
-/* linalg.from_mxfp4: Unpack 4-bit floating-point elements with one shared power-of-two scale for every 32 of them (to_mxfp4's answer) to float32: each value is its element times 2**(s - 127), s the scale byte of its block. codes holds two elements a byte, the first in the low four bits, so a row of k bytes holds 2 k elements; a row of odd length is asked for with count=2 k - 1, which drops the last byte's high four bits. Every product is a float32 exactly, except one of 2**128 or more, which to_mxfp4 never writes: it is the infinity of its sign. The scale byte 255 is a NaN and makes every element of its block NaN. The same bits on the CPU and on every GPU, in both modes. Raises ValueError for another count, or unless scales has codes' shape with its last extent one for every 32 elements of a row, the last block of a row being possibly shorter. Example: from_mxfp4([0x26, 0x0C], [127], count=3) is [4.0, 1.0, -2.0].
- *   devices cpu, gpu, modes identical, fast
- *   array  codes                codes      U8/I32/I64 [n]
- *   array  scales               codes      U8/I32/I64 [ns]
- *   value  count                number                 fit_data  default null
- *   value  device               device                 construct default null
- *   output values               data   F32 [...]
- */
-
 #define MOJOLEARN_FN_LINALG_MATRIX_BALANCE "linalg.matrix_balance"
 /* linalg.matrix_balance: Balance a square matrix (scipy.linalg.matrix_balance): B = T^-1 A T, where T permutes the eigenvalues that stand alone to the ends (permute) and scales the rest by powers of 2 until each row's norm is near its column's (scale). Returns (B, T), or with separate=True the scales and the permutation in T's place: (B, scale, perm), where SciPy pairs the last two. A real matrix; float32 is answered as float32. The scales are chosen in float64, one line of the matrix after another, each line's norms and products on the library's device; the bits are the same everywhere. Raises ValueError for a matrix that is not square, or an infinity or NaN. Example: matrix_balance([[1, 64], [1, 1]]) is ([[1, 8], [8, 1]], [[8, 0], [0, 1]]).
  *   devices cpu, gpu, modes identical, fast
@@ -6554,6 +6513,47 @@
  *   array  codes                codes      U8/I32/I64 [...]
  *   value  scale                number                 construct default 127
  *   value  element              enum                   construct default "e4m3"
+ *   value  device               device                 construct default null
+ *   output values               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_TO_MXFP8 "linalg.to_mxfp8"
+/* linalg.to_mxfp8: Pack float32 values into 8-bit floating-point elements with one shared power-of-two scale for every 32 of them (the MXFP8 formats of the Open Compute Project's Microscaling Formats specification, version 1.0). The blocks lie along the last axis: each row is cut into blocks of 32 from its start, and the last block of a row may be shorter. codes has x's shape, one byte an element; scales has x's shape with its last extent the number of blocks of a row, and a scale byte s stands for 2**(s - 127). The scale is the largest power of two not above the block's largest magnitude, divided by the largest power of two of the element format (2**8 for 'e4m3', 2**15 for 'e5m2'), and at least 2**-127. Each value divided by its scale is rounded to the nearest element, ties to even. A magnitude that is past the largest finite element (448, or 57344) after rounding becomes that element, with its sign; with saturate=False it becomes a NaN ('e4m3', which has no infinity) or an infinity ('e5m2'). These are the specification's saturate and overflow methods. An infinity counts as the largest finite float32 for the scale of its block, and is past the largest element. A NaN stays a NaN and does not change the scale. A block of zeros has the scale byte 0. The specification leaves the scale of a block with an infinity, a NaN or only zeros open; these are this library's rules. The same bytes on the CPU and on every GPU, in both modes. from_mxfp8 is the way back. Raises ValueError for an x without an axis or without an element. Example: to_mxfp8([1.0, 2.0, -0.5]) is codes [0x70, 0x78, 0xE8] and scales [120]. An x of shape (4, 100) has codes of shape (4, 100) and scales of shape (4, 4).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    x          F32 [n]
+ *   value  element              enum                   construct default "e4m3"
+ *   value  saturate             truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output codes                data   U8 [...]
+ *   output scales               data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_FROM_MXFP8 "linalg.from_mxfp8"
+/* linalg.from_mxfp8: Unpack 8-bit floating-point elements with one shared power-of-two scale for every 32 of them (to_mxfp8's answer) to float32: each value is its element times 2**(s - 127), s the scale byte of its block. Every such product is a float32 exactly, except one of 2**128 or more, which to_mxfp8 never writes: it is the infinity of its sign. The scale byte 255 is a NaN and makes every element of its block NaN; an element that is a NaN, or an infinity ('e5m2'), stays one. The same bits on the CPU and on every GPU, in both modes. count is the elements of a row, as in from_mxfp4; an element is one byte here, so it can only be codes' last extent. Raises ValueError for another count, or unless scales has codes' shape with its last extent one for every 32 elements of a row, the last block of a row being possibly shorter. Example: from_mxfp8([0x70, 0x78, 0xE8], [120]) is [1.0, 2.0, -0.5].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  codes                codes      U8/I32/I64 [n]
+ *   array  scales               codes      U8/I32/I64 [ns]
+ *   value  element              enum                   construct default "e4m3"
+ *   value  count                number                 fit_data  default null
+ *   value  device               device                 construct default null
+ *   output values               array  F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_TO_MXFP4 "linalg.to_mxfp4"
+/* linalg.to_mxfp4: Pack float32 values into 4-bit floating-point elements with one shared power-of-two scale for every 32 of them (the MXFP4 format of the Open Compute Project's Microscaling Formats specification, version 1.0). An element holds 0, 0.5, 1, 1.5, 2, 3, 4 or 6 and a sign. The blocks lie along the last axis: each row is cut into blocks of 32 from its start, and the last block of a row may be shorter. codes holds two elements a byte, the first in the low four bits; a row of odd length leaves the high four bits of its last byte 0. scales has x's shape with its last extent the number of blocks of a row, and a scale byte s stands for 2**(s - 127). The scale is the largest power of two not above the block's largest magnitude, divided by 4, and at least 2**-127. Each value divided by its scale is rounded to the nearest element, ties to even; a magnitude past 6 becomes 6. An infinity counts as the largest finite float32 and becomes 6. The format has no NaN: a NaN makes the scale of its block the NaN 255 and the block's codes 0, and every element of that block unpacks to NaN. A block of zeros has the scale byte 0. The specification leaves the scale of a block with an infinity, a NaN or only zeros open, and the order of two elements in a byte; these are this library's rules. The same bytes on the CPU and on every GPU, in both modes. from_mxfp4 is the way back. Raises ValueError for an x without an axis or without an element. Example: to_mxfp4([4.0, 1.0, -2.0]) is codes [0x26, 0x0C] and scales [127]. An x of shape (4, 99) has codes of shape (4, 50) and scales of shape (4, 4).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    x          F32 [n]
+ *   value  device               device                 construct default null
+ *   output codes                data   U8 [...]
+ *   output scales               data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_FROM_MXFP4 "linalg.from_mxfp4"
+/* linalg.from_mxfp4: Unpack 4-bit floating-point elements with one shared power-of-two scale for every 32 of them (to_mxfp4's answer) to float32: each value is its element times 2**(s - 127), s the scale byte of its block. codes holds two elements a byte, the first in the low four bits, so a row of k bytes holds 2 k elements; a row of odd length is asked for with count=2 k - 1, which drops the last byte's high four bits. Every product is a float32 exactly, except one of 2**128 or more, which to_mxfp4 never writes: it is the infinity of its sign. The scale byte 255 is a NaN and makes every element of its block NaN. The same bits on the CPU and on every GPU, in both modes. Raises ValueError for another count, or unless scales has codes' shape with its last extent one for every 32 elements of a row, the last block of a row being possibly shorter. Example: from_mxfp4([0x26, 0x0C], [127], count=3) is [4.0, 1.0, -2.0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  codes                codes      U8/I32/I64 [n]
+ *   array  scales               codes      U8/I32/I64 [ns]
+ *   value  count                number                 fit_data  default null
  *   value  device               device                 construct default null
  *   output values               data   F32 [...]
  */

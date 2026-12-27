@@ -1063,14 +1063,14 @@ linalg.hessenberg	function	1	2	linalg.hessenberg[answer]; identity.fn-linalg-hes
 linalg.lu	function	1	4	linalg.lu[answer]; identity.fn-linalg-lu-square-stack[answer]; identity.fn-linalg-lu-wide-zero-pivot[answer]; identity.fn-linalg-lu-tall-stack[answer]		-
 linalg.null_space	function	1	3	linalg.null_space[answer]; identity.fn-linalg-null-space-wide-stack[answer]; identity.fn-linalg-null-space-empty[answer]		-
 linalg.orth	function	1	2	linalg.orth[answer]; identity.fn-linalg-orth-rank-one[answer]		-
-linalg.to_mxfp8	function	1	6	linalg.to_mxfp8[answer]; identity.fn-linalg-to-mxfp8-e5m2[answer]; identity.fn-linalg-to-mxfp8-blocks[answer]; identity.fn-linalg-to-mxfp8-infinity[answer]; identity.fn-linalg-to-mxfp8-overflow[answer]; identity.fn-linalg-to-mxfp8-overflow-e5m2[answer]		-
-linalg.from_mxfp8	function	1	3	linalg.from_mxfp8[answer]; identity.fn-linalg-from-mxfp8-ends[answer]; identity.fn-linalg-from-mxfp8-e5m2[answer]	identity.fn-linalg-from-mxfp8-scales-refused	-
-linalg.to_mxfp4	function	1	3	linalg.to_mxfp4[answer]; identity.fn-linalg-to-mxfp4-blocks[answer]; identity.fn-linalg-to-mxfp4-nan-infinity[answer]		-
-linalg.from_mxfp4	function	1	2	linalg.from_mxfp4[answer]; identity.fn-linalg-from-mxfp4-blocks[answer]	identity.fn-linalg-from-mxfp4-count-refused	-
 linalg.matrix_balance	function	1	3	linalg.matrix_balance[answer]; identity.fn-linalg-matrix-balance-powers[answer]; identity.fn-linalg-matrix-balance-separate[answer]		-
 linalg.matmul_fp8	function	1	8	linalg.matmul_fp8[answer]; identity.fn-linalg-matmul-fp8-mixed[answer]; identity.fn-linalg-matmul-fp8-nan-zero[answer]; identity.fn-linalg-matmul-fp8-nan-scale[answer]; identity.fn-linalg-matmul-fp8-transpose-a[answer]; identity.fn-linalg-matmul-fp8-transpose-b[answer]; identity.fn-linalg-matmul-fp8-float-left[answer]; identity.fn-linalg-matmul-fp8-fold[answer]	identity.fn-linalg-matmul-fp8-refused	-
 linalg.to_fp8	function	1	5	linalg.to_fp8[answer]; identity.fn-linalg-to-fp8-matrix[answer]; identity.fn-linalg-to-fp8-long[answer]; identity.fn-linalg-to-fp8-overflow-e5m2[answer]; identity.fn-linalg-to-fp8-infinity[answer]		-
 linalg.from_fp8	function	1	5	linalg.from_fp8[answer]; identity.fn-linalg-from-fp8-least-scale[answer]; identity.fn-linalg-from-fp8-largest-scale[answer]; identity.fn-linalg-from-fp8-e5m2[answer]; identity.fn-linalg-from-fp8-nan-scale[answer]		-
+linalg.to_mxfp8	function	1	6	linalg.to_mxfp8[answer]; identity.fn-linalg-to-mxfp8-e5m2[answer]; identity.fn-linalg-to-mxfp8-blocks[answer]; identity.fn-linalg-to-mxfp8-infinity[answer]; identity.fn-linalg-to-mxfp8-overflow[answer]; identity.fn-linalg-to-mxfp8-overflow-e5m2[answer]	identity.fn-linalg-to-mxfp8-empty-refused	-
+linalg.from_mxfp8	function	1	3	linalg.from_mxfp8[answer]; identity.fn-linalg-from-mxfp8-ends[answer]; identity.fn-linalg-from-mxfp8-e5m2[answer]	identity.fn-linalg-from-mxfp8-scales-refused	-
+linalg.to_mxfp4	function	1	3	linalg.to_mxfp4[answer]; identity.fn-linalg-to-mxfp4-blocks[answer]; identity.fn-linalg-to-mxfp4-nan-infinity[answer]		-
+linalg.from_mxfp4	function	1	2	linalg.from_mxfp4[answer]; identity.fn-linalg-from-mxfp4-blocks[answer]	identity.fn-linalg-from-mxfp4-count-refused	-
 linalg.sqrtm	function	1	6	linalg.sqrtm[answer]; identity.fn-linalg-sqrtm-complex[answer]; identity.fn-linalg-sqrtm-pair-stack[answer]; identity.fn-linalg-pair-sqrtm[answer]; identity.fn-linalg-pair-sqrtm-three[answer]; identity.fn-linalg-pair-sqrtm-defective[answer]		-
 linalg.logm	function	1	3	linalg.logm[answer]; identity.fn-linalg-logm-complex[answer]; identity.fn-linalg-pair-logm-c128[answer]		-
 linalg.signm	function	1	3	linalg.signm[answer]; identity.fn-linalg-signm-pair[answer]; identity.fn-linalg-pair-signm[answer]		-
