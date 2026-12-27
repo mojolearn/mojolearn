@@ -162,8 +162,6 @@ from core.member_dtypes import MEMBER_ROWS_EMPTY  # a family query's (0, n) answ
 # lane adapters-thin (row 1, THE LIST FORM): the counts attribute read by the core (was every adapter's read after the call)
 from core.member_abi import MEMBER_OP_PREDICT_PROBA
 from core.member_schema_run import schema_attribute_read, schema_attribute_copy
-from core.member_schema_run import SchemaAttributeRead  # lane w6-core: `_made_values`
-from core.member_untyped import untyped_resolve_given  # thin-core audit: the record keeps resolved values
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS,
@@ -175,7 +173,6 @@ from core.member_abi import (
     MEMBER_PAIRED, member_dtype_bytes, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_VALUES_GIVEN, MEMBER_NEW_LOADED,
 )
-from core.settings_path_words import SETTINGS_IMPORT_SOURCE_BLOCK  # `_imported_source`
 from std.memory import bitcast
 from std.math import nan
 from std.memory import unsafe_memcpy  # lane doors-data P9: copy=False's write-back
@@ -200,7 +197,6 @@ from core.member_host_surface import (
 )
 from core.kernel_admit_words import kernel_family_fit_flags, kernel_svm_fingerprint
 from core.seam_admit import seam_ksvm_fp_admit_fit, seam_ksvm_fp_admit_shape  # split-seams-b: the kernel unit when split
-from core.member_families import MEMBER_FAMILY_LM_CAUSAL  # lane integ2 (lm1b W-NEW)
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_SPECTRAL, MEMBER_FAMILY_XNEIGHBORS,
     MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_FORECAST,
@@ -233,7 +229,6 @@ from core.member_partial_classes import (
     member_labels_given_value, member_labels_in_order, member_partial_classes_outputs,
 )
 from core.split_grid_words import split_grid_words  # lane untangle-front: moved unchanged out of model_selection/
-from core.gbdt_names import gbdt_schema_names  # lane split-seams-a: the model-free alias table (moved unchanged)
 from core.member_names import member_feature_names
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept, MEMBER_FORGET_NEVER, MEMBER_FORGET_AT_START
 from core.member_schema_state import MEMBER_FORGET_AFTER_PARAMS, MEMBER_FORGET_AFTER_X_SHAPE
@@ -263,7 +258,6 @@ from core.member_schema import _truthy  # the reader's truth of a value (sparse_
 from core.sparse_result import dense_csr_result  # a transform's rows as a CSR answer
 from core.member_abi import member_answers_sparse
 from core.member_lent import lent_len, lent_f64_ptr, lent_view  # lane LENT (decision (q))
-from std.memory import ArcPointer  # lane wire-core3: a keep:false copied array, one shared copy
 from core.member_schema_types import (
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS,
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
@@ -305,10 +299,6 @@ from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_stat
 # lane wire6 (genfix3's open item): Sequential.layers as the old package's tuples, names included (lane untangle-front:
 # through core/seam_door_family.mojo, imported above)
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
-from core.member_families import MEMBER_FAMILY_CROSS_VENDOR  # lane w776: a loaded Worker's own trainer (`_new_made`)
-from core.member_families import MEMBER_FAMILY_NN_LAYER  # lane w640b: a nested standalone layer's words
-from core.member_schema_types import SCHEMA_ESTIMATOR_CLUSTERER  # audit w735a: a nested clusterer's words
-from core.member_families import MEMBER_FAMILY_EXPLAIN  # core-owed-b: an imported tree model's own labels
 # (lane w662: core/seam_nn_optim.mojo, the optimizer's device word and the schedules' from_config device, removed
 # with lr_schedule and from_config; the NN_OPTIM / NN_SCHEDULE family words it needed with it)
 # lane doors-device (P1): the caller-held resident scope's offer, once per public member call (one atomic load outside

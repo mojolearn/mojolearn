@@ -48,7 +48,7 @@ from core.member_untyped import UNTYPED_WIDE_INT_NUMBER, wide_int_low_word  # an
 from std.math import nan
 from std.memory import bitcast
 from core.member_state_table import member_state_find, member_state_find_held, MEMBER_STATE_LIBRARY
-from core.member_host_door import member_host_nested
+from core.member_host_make import member_host_nested  # (2026-12-27: the construction half of the host door)
 
 #: the wire and core kind of a nested value (C MOJOLEARN_VALUE_TREE; WIRING: decoded by capi `_c_named`)
 comptime SCHEMA_VALUE_TREE = 16
