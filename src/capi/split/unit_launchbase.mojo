@@ -10,8 +10,8 @@ launchcensored hold every stage kernel of the generic launch, which unit prep he
 library its compile passed 16 GiB before the first kernel reached Apple's tools (x_prep/launch.mojo WHAT IT COSTS TO COMPILE).
 This root is the form of all nine. Each imports the one file of its families' kernels: launchbase x_prep/launch_base.mojo,
 launchfits x_prep/launch_fits.mojo, launchsums x_prep/launch_sums.mojo, and the six that read a law x_prep/launch_laws.mojo with
-their range as a parameter, so an edit of a law's file rebuilds those six and not these three. ON A CPU COLUMN each holds nothing and is never asked: a prep program's stages run there
-through the units stagebase .. stagelast (x_prep/host/seam_stages.mojo)."""
+their range as a parameter, so an edit of a law's file rebuilds those six and not these three.
+ON A CPU COLUMN each holds nothing and is never asked: a prep program's stages run there through the units stagebase .. stagelast (x_prep/host/seam_stages.mojo)."""
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_series import SEAM_DEVICE_LAUNCHES

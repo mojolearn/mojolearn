@@ -16,8 +16,9 @@ from std.sys import has_accelerator
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
 from x_prep.common import FP, IP, STAGE_INTS
 #: lane w956 (2026-12-27): the generic launch of a stage, the families' stage kernels and the dispatch over the op words, is
-#: x_prep/seam_launch.mojo's (x_prep/launch.mojo names the files that hold the kernels). This file imports no family's unit file: in a split
-#: library the unit that compiles this runner compiles none of the stage kernels (core/device_launch_ranges.mojo)
+#: x_prep/seam_launch.mojo's (x_prep/launch.mojo names the files that hold the kernels). This file imports no
+#: family's unit file: in a split library the unit that compiles this runner compiles none of the stage kernels
+#: (core/device_launch_ranges.mojo)
 from x_prep.seam_launch import seam_launch_admit, seam_launch_run, seam_launch_scratch, seam_launches
 from core.device_launch_ranges import DEVICE_LAUNCH_BLOCK
 from x_prep.dsort import sort_cols_device, sort_scratch_words

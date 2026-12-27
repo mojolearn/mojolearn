@@ -619,7 +619,7 @@ OPTIMIZE. The parts are estimated by source lines. An older name's or a global s
 (`optimize/rules_fn_run.mojo`), `lsq_covariance`, the plan and request helpers of `optimize/fn_shared.mojo`.
 
 PREP'S MEMORY. `x_prep/host/program.mojo` instantiated one stage runner for each op word: 1,212 in round r40, each unrolling
-its family's dispatch (`_host_unit`, `x_prep/units.mojo` `run_unit`, `x_prep/stats_tests.mojo` `run_st_unit`) twice, all in one
+its family's dispatch (`_host_unit`, `x_prep/units.mojo` `run_unit`, `x_prep/stats_units.mojo` `run_st_unit`) twice, all in one
 module. The peak followed the count: 25.6 GiB at about 397 stages (round r3), 56.1 at 1,212; the GPU columns are 58.0, so the
 device kernels, a module each, add 2. That the dispatch chain rather than one stage is what fills it is read from that
 proportion, not from a profile. A stage is now a C entry reached by its address: a program looks its table up once and a stage is
@@ -634,7 +634,18 @@ module of its own with a copy of everything it reaches, so the memory follows th
 are cut out by range of op words (`core/device_launch_ranges.mojo`) into the nine units `launchbase`, `launchrows`,
 `launchrowsmore`, `launchlaws`, `launchlawsmore`, `launchlawslast`, `launchfits`, `launchsums` and `launchcensored`
 (`x_prep/launch.mojo`), predicted at 2 to 5 GiB each on Metal and `prep` near 1.5; a stage's generic launch is one read of a
-kept address and one call where it was nine compares and a call (`capi/split/front/x_prep/seam_launch.mojo`). On a CPU column
-the nine hold nothing. The prediction and what refutes it: `~/mojolearn-evidence/w956/MODEL.txt`.
+kept address and two calls (one out of line, one by the address) where it was nine compares and a call
+(`capi/split/front/x_prep/seam_launch.mojo`). On a CPU column the nine hold nothing. The prediction and what refutes it:
+`~/mojolearn-evidence/w956/MODEL.txt`.
+
+WHAT AN EDIT REBUILDS (audit w956a; read from the imports, `tools/tests/test_capi_split.py` holds it). The kernels stand in four
+files and a unit imports one: `x_prep/launch_base.mojo` (`launchbase`), `launch_fits.mojo` (`launchfits`), `launch_sums.mojo`
+(`launchsums`) and `launch_laws.mojo` (the other six). `core/contin_laws.mojo`, `core/special_tails_eval.mojo` or
+`x_prep/stats_ktests.mojo`: the six, whose rows take a law by its code from one table; `core/contin_d64.mojo` or
+`core/discrete_d64.mojo`: `launchfits` and `launchsums` too, which call them; `core/tails_d64.mojo`: all nine. A statistic's own
+file: the unit of its group, and `launchsums` where that calls it. The seven `stage*` units, which compile every family's host
+stages from one file, are rebuilt by each of these. `prep` itself imports no family's units since this audit
+(`x_prep/host/program.mojo` did, through its assertions); of the laws it holds `core/contin_laws_integral.mojo`,
+`core/contin_d64.mojo` and `core/tails_d64.mojo`, whose tails its scorecard calls.
 
 ROOM. 71 units of the 128 `SPLIT_UNIT_SLOTS` allows (64 until lane w956).

@@ -3,7 +3,8 @@
 """THE PREP PROGRAMS' STAGE KERNELS, SECOND RANGE, a STACK UNIT of the split C library (lane w956, 2026-12-27;
 capi/split/unit_launchbase.mojo THE NINE UNITS): the op words from DEVICE_LAUNCH_CUT_ROWS to DEVICE_LAUNCH_CUT_ROWS_MORE, the
 k-sample, goodness-of-fit, normality and exact tests' and the one-sample rows (six kernels a continuous law) of norm .. gamma,
-the seven first laws on whole numbers and core/contin_d64.mojo's first eighteen. It serves no member family and no function table. Exports `mjunit_launchrows_v1` only."""
+the seven first laws on whole numbers and core/contin_d64.mojo's first eighteen. It serves no member family and no
+function table. Exports `mjunit_launchrows_v1` only."""
 from core.device_launch_ranges import DEVICE_LAUNCH_CUT_ROWS, DEVICE_LAUNCH_CUT_ROWS_MORE
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError

@@ -1666,7 +1666,7 @@ def run_sk_unit[OP: Int](t: Int, f: FP, q: IP):
             else:
                 _nll_block[OP - SK_DIST](t, f, q)
         else:
-            # (the host column's stage, and the device's `st_kernel` of a word where one is asked for by name: the formula by the
+            # (the host column's stage, and the device's `laws_kernel` of a word where one is asked for by name: the formula by the
             # stage's word, once a unit. The device's own launch takes `sk_dist_form_unit` with the word fixed, lane w952)
             if p(q, 6) == SK_DIST_NLL:
                 sk_dist_form_unit[OP - SK_DIST, SK_DIST_NLL](t, f, q)
