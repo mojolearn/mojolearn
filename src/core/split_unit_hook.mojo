@@ -3,7 +3,7 @@
 """A PARAM HOOK OF A FAMILY UNIT, ASKED FROM THE SPLIT FORM OF THE SCHEMA HOOKS (2026-12-27; moved unchanged out of
 core/split_unit.mojo; AGENTS.md part 5 "Compilation and verification are untangled"). core/split_unit.mojo is in every
 unit and imported core/member_schema_types.mojo for this one function, so a field added to the schema's types rebuilt
-units that read no schema (the tails', the laws', linalg's, the index unit's, the launch and stage units'). Its one
+units that read no schema (the tails', the laws', linalg's, the index unit's). Its one
 caller is the split form of core/member_schema_hooks.mojo, which tools/ops/capi_split.py `hook_forms` writes; the units
 that admit a schema compile it, and no other. Staged by tools/ops/capi_split.py `stage`; the single library never
 imports it."""

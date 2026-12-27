@@ -663,3 +663,20 @@ exact Kolmogorov-Smirnov law behind `ks_2samp`'s asymptotic p-value, is a stage 
 `stagetests` and `launchlawslast` beside the rows of that law.
 
 ROOM. 73 units of the 128 `SPLIT_UNIT_SLOTS` allows (64 until lane w956).
+
+## 15. The core's hubs: what a routine edit rebuilds (2026-12-27)
+
+A library compiles every file its imports reach, so a hub imported for one name puts the whole hub behind every edit. Import
+the module that holds the name:
+
+| wanted | import | never, for that name alone |
+|---|---|---|
+| a state made by name, adopted, its record | `core/member_host_make.mojo` | `core/member_host_door.mojo` (the fit and the calls) |
+| a state output minted, a state freed | `core/member_state_mint.mojo` | `core/member_state_ops.mojo` (the renderer, the model file) |
+| a float's or a text's repr | `core/float_text.mojo`, `core/py_str_repr.mojo` | `core/member_schema_text.mojo` (the schema's types) |
+| a function entry's arrays and fields | `core/fn_entry_kit.mojo` | the schema's types |
+
+A new constant of the member ABI or of the schema is its own leaf module, imported by its producer and its reader: a line added
+to `core/member_abi.mojo` rebuilds every library, one added to `core/member_schema_types.mojo` every library that reads a schema.
+A split form that asks the family map for a fixed set of families has a row in `SPLIT_FAMILY_LEAVES` (`tools/ops/capi_split.py`).
+`tools/tests/test_untangle_demo.py` holds these import lines; `docs/plans/OPEN_WORK_0.9.2.md` F2 has the counts.

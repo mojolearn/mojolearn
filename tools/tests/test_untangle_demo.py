@@ -242,6 +242,17 @@ def test_no_library_takes_a_hub_back_for_one_name():
         text = (ROOT / "src" / rel).read_text()
         for hub in never:
             assert not re.search(r"^\s*from core\.%s import" % hub, text, re.M), "%s imports core/%s.mojo" % (rel, hub)
+    # a mint that is handed no walk still publishes it before a state that holds states enters the table: the single
+    # library directly, a split one by opening the meta unit, whose HELLO publishes it
+    mint = (ROOT / "src/core/member_state_mint.mojo").read_text()
+    assert mint.index("                seam_meta_walk_publish()\n") < mint.index("        handle = member_state_mint(")
+    publish = "member_late_publish(META_WALK_COPY_LATE_KEY, meta_walk_copy_v1)\n"
+    assert publish in (ROOT / "src/core/seam_meta_walk.mojo").read_text()
+    root = (ROOT / "src/capi/split/unit_meta.mojo").read_text()
+    hello = root[root.index("    if operation == SPLIT_OP_HELLO:"):root.index("    elif operation == SPLIT_OP_REFUSAL:")]
+    assert publish in hello
+    assert "split_unit_entry(SPLIT_UNIT_META)" in (
+        ROOT / "src/capi/split/front/core/seam_meta_walk.mojo").read_text()
 
 
 def test_the_one_leaves_reader_finds_every_leaf_and_refuses_a_reused_number(tmp_path):

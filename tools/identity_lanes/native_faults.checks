@@ -1155,7 +1155,7 @@ checks/native_tests/labels_encode_columns.mojo	core/sabotage/w728a_joined_first_
 # faults-w728a-class-room-dropped: core/member_meta_archive.mojo _save_member writes no byte a class for a member that states
 # more classes than its file has bytes (both columns). Caught by test_more_classes_than_bytes_loads
 checks/native_tests/core_state_check.mojo	core/sabotage/w728a_class_room_dropped.patch
-# faults-w739-imported-source-dropped: core/member_host_door.mojo _new_made keeps an ImportedTreeModel's path without the text
+# faults-w739-imported-source-dropped: core/member_host_make.mojo _new_made keeps an ImportedTreeModel's path without the text
 # read from it, so its clone reads the path again (both columns). Caught by test_clone_of_a_model_file_keeps_its_text; and by
 # the member case w723a_imported_tree_model_file_is_self_contained (src/capi/tests/member_cases_w723a.json)
 checks/native_tests/core_state_check.mojo	core/sabotage/w739_imported_source_dropped.patch

@@ -75,8 +75,8 @@ def test_a_name_that_is_neither_an_estimator_nor_generated_is_refused(monkeypatc
 
 
 def test_the_checked_in_order_names_every_class_of_the_sequential_rows():
-    # the names the order file lists after its note are the generator's own, in its order (read from the schema: the
-    # declarations of the Sequential methods in their order, then the losses of its configure row)
+    # every class the Sequential rows declare is a line of the order file, once (an estimator or a class appended after
+    # them does not concern this test: the file is append-only, so only its own lines say the order)
     import json
     doc = json.loads((GEN.SCHEMA_DIR / GEN.DECLARATION_FILE).read_text())
     seq = next(e for e in doc["estimators"] if e.get("name") == "Sequential")
@@ -84,4 +84,8 @@ def test_the_checked_in_order_names_every_class_of_the_sequential_rows():
     losses = [d["class"] for m in seq["methods"] if m.get("name") == "configure" for d in m.get("losses", [])]
     _base, appended = GEN.read_table_order()
     assert declared and losses
-    assert appended[-len(declared + losses):] == declared + losses
+    assert [n for n in declared + losses if appended.count(n) != 1] == []
+    # the two ends of the block as the table held them when the lines were written: Linear right after the last
+    # estimator of that day, the last loss 82 places on (83 classes)
+    first = appended.index("Linear")
+    assert appended[first - 1] == "BootstrapMethod" and appended[first + 82] == "MultiMarginLoss"
