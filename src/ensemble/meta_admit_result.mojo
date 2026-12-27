@@ -595,16 +595,18 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
                     families.append(view.plans[u].family)
                 return _handles_result(String("estimators_"), handles, families)
             # (lane w931: the bases of a StackingClassifier(cv='prefit') know the labels they were fitted on)
+            # (lane w971: and a frozen classifier of a vote or a stack that is read by its own labels)
             var known = (meta_state_prefit_labels(entry[].state) if kind == META_STACK_CLASSIFIER
-                         else List[List[MemberLabels]]())
+                         or kind == META_VOTE_CLASSIFIER else List[List[MemberLabels]]())
             for u in range(count):  # driver-loop: over the fitted nested members (one clone each)
                 handles.append(_clone_unit_labeled(record, view, u, foreign, known[u].copy() if u < len(known)
                                                    else List[MemberLabels]()))
                 families.append(view.plans[u].family)
             return _handles_result(String("estimators_"), handles, families)
         if name == "named_estimators_" and (vote or stack):
+            # (lane w971: and a frozen classifier of a vote or a stack that is read by its own labels)
             var known = (meta_state_prefit_labels(entry[].state) if kind == META_STACK_CLASSIFIER
-                         else List[List[MemberLabels]]())
+                         or kind == META_VOTE_CLASSIFIER else List[List[MemberLabels]]())
             var listed = _record_value(record, "estimators")
             var u = 0
             for j in range(len(listed.handles)):  # small-loop(the estimators the state was made with)

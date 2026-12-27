@@ -2670,9 +2670,10 @@ def _plan_final(handle: Int) raises -> MemberPlan:
 
 def _unit_keeps_classes(plan: MemberPlan) raises -> Bool:
     """Whether a unit fitted on `plan` answers a frozen classifier's classes whatever classes its y holds (lane w965a): a
-    search over one (`msel_keeps_classes`), at any depth, or a Pipeline that ends in such a search and whose other steps read
-    no y. Such a unit's y need not hold every class of the fit (the member set's cover pass refused it). Once per fit of a
-    MultiOutputClassifier or a FixedThresholdClassifier: one compare for a leaf, one locked read a search."""
+    search over one (`msel_keeps_classes`), at any depth, a Pipeline that ends in such a search and whose other steps read
+    no y, or a self-training or threshold classifier over any of them. Such a unit's y need not hold every class of the
+    fit (the member set's cover pass refused it). Once per fit of a MultiOutputClassifier, a BaggingClassifier, a chain or
+    a FixedThresholdClassifier: one compare for a leaf, one locked read a search."""
     if plan.family != MEMBER_FAMILY_ENSEMBLE:
         return False
     var at = plan.copy()
@@ -2680,8 +2681,9 @@ def _unit_keeps_classes(plan: MemberPlan) raises -> Bool:
         if at.family != MEMBER_FAMILY_ENSEMBLE or len(at.params) != META_PARAM_COUNT:
             return False
         var kind = Int(at.params[0])
-        if kind != META_SEARCH_CLASSIFIER and (
-                kind != META_PIPE_CLASSIFIER or (Int(at.params[META_PARAM_KIND_RENEW]) & META_PARAM_RENEW_ALONE) == 0):
+        if (kind != META_SEARCH_CLASSIFIER and kind != META_SELF_TRAINING and kind != META_FIXED_THRESHOLD
+                and kind != META_TUNED_THRESHOLD and (
+                kind != META_PIPE_CLASSIFIER or (Int(at.params[META_PARAM_KIND_RENEW]) & META_PARAM_RENEW_ALONE) == 0)):
             return msel_keeps_classes(at)
         var inner = _plan_final(Int(at.params[1]))
         at = inner^
@@ -4208,21 +4210,23 @@ def _label_block(slot: _SlotPtr, u: Int, state: Int, rows: VoteRows, held: List[
     its predicted codes over `rows` as one float32 column, the meta feature
     of scikit-learn's encoded fit (`held` non-empty: a re-coded fold's
     member, whose code c is the ensemble code held[c]; a base of a
-    cv='prefit' stack fitted on labels: those labels, which scikit-learn
-    stacks: lane w931). Which of the three is asked once per block, not per
-    row (lane w931a). The block is answered here, so the RUN reads it as a
+    cv='prefit' stack fitted on labels, and a frozen classifier of other
+    classes than y's: those labels, which scikit-learn stacks, in every fold
+    too: lanes w931, w971). Which of the three is asked once per block, not
+    per row (lane w931a). The block is answered here, so the RUN reads it as a
     door block."""
     var n = rows.n
     var codes = List[Int32](length=max(n, 1), fill=Int32(0))
     _codes_into(slot, u, state, rows, Int(codes.unsafe_ptr()))
     var words = List[Float32](length=max(n, 1), fill=0.0)
-    if len(held) > 0:
+    var valued = len(slot[].fitted_labels) > 0 and len(slot[].fitted_labels[u]) > 0
+    if len(held) > 0 and not valued:
         for i in range(n):  # small-loop(one widening pass over one member's codes)
             var c = Int(codes[i])
             if c >= 0 and c < len(held):
                 c = Int(held[c])
             words[i] = Float32(c)
-    elif len(slot[].fitted_labels) > 0 and len(slot[].fitted_labels[u]) > 0:
+    elif valued:
         var values = _prefit_label_values(slot[].fitted_labels[u][0])
         for i in range(n):  # small-loop(one pass over one prefit base's codes)
             var c = Int(codes[i])
@@ -4539,6 +4543,72 @@ def _fit_vote(slot: _SlotPtr, call: _CallPtr) raises:
     _keep_states(slot, run, 0)
     slot[].classes = classes
     slot[].widths = List[Int]()
+    _frozen_labels_kept(slot, m, classes)
+
+
+def _frozen_labels_kept(slot: _SlotPtr, members: Int, k: Int):
+    """This fit's `fitted_labels` and `fitted_counts` of its first `members` nested estimators, from what its admission
+    says is read by value (`frozen_read`, lane w971): both empty for every fit over no such classifier. One length test,
+    once per fit of a vote, a stack or a OneVsOne."""
+    slot[].fitted_labels = List[List[MemberLabels]]()
+    slot[].fitted_counts = List[Int]()
+    if len(slot[].frozen_read) < members:
+        return
+    for u in range(members):  # small-loop(the nested estimators)
+        slot[].fitted_labels.append(slot[].frozen_read[u].copy())
+        slot[].fitted_counts.append(slot[].frozen_read[u][0].count() if len(slot[].frozen_read[u]) > 0 else k)
+
+
+def _class_codes(labels: MemberLabels) -> List[Int32]:
+    """A frozen classifier's classes as the class codes they are (its admission proved each a whole number among the
+    fit's codes: ensemble/meta_frozen_admit.mojo). Once per fit of a Bagging that reads them so."""
+    var out = List[Int32](capacity=labels.count())
+    for c in range(labels.count()):  # small-loop(the classifier's classes)
+        out.append(Int32(Int(bitcast[DType.int64](labels.words[c]))) if labels.dtype == MEMBER_I64 else Int32(
+            Int(bitcast[DType.float64](labels.words[c]))))
+    return out^
+
+
+def _by_value(labels: MemberLabels, codes: Int, n: Int, other: Int32):
+    """The int32 codes at `codes` (class c of a frozen classifier, `labels` its classes) written as those classes' own
+    values, which are class codes of the fit that reads them, `other` for a value that is none (lane w971: a hard vote, a
+    OneVsOne's votes: scikit-learn counts the labels an estimator predicts as they are). One pass over the host's cores,
+    once per such estimator per call; its values read once before it."""
+    var k = labels.count()
+    var values = List[Int32](length=max(k, 1), fill=other)
+    for c in range(k):  # small-loop(the classifier's classes)
+        var v = Float64(bitcast[DType.int64](labels.words[c])) if labels.dtype == MEMBER_I64 else (
+            bitcast[DType.float64](labels.words[c]) if labels.dtype == MEMBER_F64 else Float64(-1.0))
+        if v >= 0.0 and v < 2147483648.0 and v == Float64(Int(v)):
+            values[c] = Int32(Int(v))
+    var at = Int(values.unsafe_ptr())
+    var tasks = max(host_predict_task_count_work(n, n), 1)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _part(t: Int) {imm at, imm codes, imm k, imm n, imm chunk, imm other}:
+        var table = _I32P(unsafe_from_address=at)
+        var p = _I32P(unsafe_from_address=codes)
+        for i in range(t * chunk, min((t + 1) * chunk, n)):
+            var c = Int(p[i])
+            p[i] = table[c] if c >= 0 and c < k else other
+
+    host_parallelize(_part, tasks)
+    _ = len(values)  # read through its address by the tasks
+
+
+def _votes_by_value(slot: _SlotPtr, rows: VoteRows, mut members: List[VoteMember],
+                    mut keep: List[List[Int32]]) raises:
+    """A hard vote's members whose classes are read by value (`fitted_labels`): each answers here, its labels the vote's
+    codes, and is handed to the RUN as an answered member. Once per predict of a vote that has one."""
+    var n = rows.n
+    for u in range(len(slot[].fitted_labels)):  # driver-loop: over the voting members
+        if len(slot[].fitted_labels[u]) == 0:
+            continue
+        var codes = List[Int32](length=max(n, 1), fill=Int32(0))
+        _codes_into(slot, u, slot[].states[u], rows.member_rows(u), Int(codes.unsafe_ptr()))
+        _by_value(slot[].fitted_labels[u][0], Int(codes.unsafe_ptr()), n, Int32(-1))
+        keep.append(codes^)
+        members[u] = VoteMember(Int(keep[len(keep) - 1].unsafe_ptr()), 1, 0, slot[].weights[u])
 
 
 #: THE DOOR'S FOLDS of a public Stacking fit (lane L7e, wave 6): the family-local meaning of `call.params` /
@@ -4814,6 +4884,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
         columns[j] = Int32(j)
     slot[].classes = k
     slot[].states = List[Int](length=bases + 1, fill=0)
+    _frozen_labels_kept(slot, bases, k)
     # 1. The members on every row (one set). THE DOOR'S FOLDS: they draw the caller's row index (0: every row)
     # out of X in the caller's resident scope, X's, y's and the weights' pins offered (the door's full
     # `_fit_units_drawn` with `full_draws`, its set's `member_set_resident` / `_inputs`).
@@ -5626,13 +5697,19 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
         for u in range(count):  # driver-loop: over the member estimators (their weights' addresses, now final)
             unit_w_at[u] = Int(unit_w[u].unsafe_ptr())
         bag_counts_units(unit_w_at, draw_at, draw_n, n, cw_at)
+    # lane w971: a frozen classifier that knows other class codes than this fit's (scikit-learn places its answers at the
+    # codes its classes_ name: `_parallel_predict_proba`'s proba[:, estimator.classes_]); empty: every class held
+    var known = List[Int32]()
+    if len(slot[].frozen_read) > 0 and len(slot[].frozen_read[0]) > 0:
+        known = _class_codes(slot[].frozen_read[0][0])
     var held = List[List[Int32]](capacity=count)
-    for _ in range(count):  # driver-loop: over the member estimators (every class held)
-        held.append(List[Int32]())
+    for _ in range(count):  # driver-loop: over the member estimators (the classes each holds)
+        held.append(known.copy())
     var run = _set_of(slot, x, n, d, MEMBER_I32 if classifier else MEMBER_F32)
     # A unit over the whole y holds every class: no cover pass to make. A
-    # gathered classifier draw keeps it (a draw lacking a class is refused).
-    run.skip_lacking = classifier and by_weight
+    # gathered classifier draw keeps it (a draw lacking a class is refused),
+    # but for a frozen classifier, whose fit reads no y (lane w971).
+    run.skip_lacking = classifier and (by_weight or _unit_keeps_classes(slot[].base_plans[0]))
     for u in range(count):  # driver-loop: over the member estimators (admission, once each)
         _add_drawn(slot, run, u, k if classifier else 0, y, unit_w_at[u], 0 if by_weight else draw_at[u],
                    0 if by_weight else draw_n[u], 0 if all_cols else Int(slot[].unit_cols[u].unsafe_ptr()),
@@ -9699,6 +9776,7 @@ def _fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
     _own_drawn(slot, List[Bool](length=pairs, fill=True))
     _ = len(draws)  # read by the set's draws above
     slot[].classes = k
+    _frozen_labels_kept(slot, 1, 2)  # (every pair's estimator is the one base)
 
 
 def _partial_fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
@@ -9805,6 +9883,10 @@ def _ovo_scores(slot: _SlotPtr, call: _CallPtr, decision_at: Int) raises:
         for r in range(n):  # small-loop(one column of one unit's block)
             confs_p[p * n + r] = block[r * stride + col]
         _ = len(keep)
+    if len(slot[].fitted_labels) > 0:
+        # lane w971: scikit-learn counts a vote where a pair's estimator predicts the label 0 or 1 (`_ovr_decision_function`):
+        # a frozen classifier's other labels vote for neither class, and its confidences alone decide
+        _by_value(slot[].fitted_labels[0][0], codes_at, pairs * n, Int32(-1))
     _ = xt_ovo_vote(slot[].glue, codes_at, Int(confs.unsafe_ptr()), decision_at, n, k)
     _ = len(codes)  # read by the vote through their addresses
     _ = len(confs)
@@ -11096,15 +11178,26 @@ def _prefit_labels_out(slot: _SlotPtr):
     slot[].prefit_label_words = w^
 
 
+def _labels_block_members(slot: _SlotPtr) -> Int:
+    """How many nested estimators META_BLOCK_PREFIT_LABELS holds the classes of: a stack's bases, a vote's members, a
+    OneVsOne's one base; 0 for a kind without the block. Three compares, once per export or import of it."""
+    if slot[].kind == META_STACK_CLASSIFIER:
+        return len(slot[].stack_kinds)
+    if slot[].kind == META_VOTE_CLASSIFIER:
+        return len(slot[].plans)
+    return 1 if slot[].kind == META_OVO else 0
+
+
 def _prefit_labels_in(slot: _SlotPtr, words: _I64P, count: Int) raises:
     """IMPORT META_BLOCK_PREFIT_LABELS (`_prefit_labels_out`'s layout), every length and byte checked: the words are a
     file's. TEXT classes' offsets are counted again from their NUL-ended bytes."""
-    var bad = String("member ABI: a StackingClassifier member's class words are malformed")
+    var bad = String("member ABI: a meta member's class words are malformed")
+    var members = _labels_block_members(slot)
     var taken = List[List[MemberLabels]]()
     var counts = List[Int]()
     var at = 0
     while at < count:  # small-loop(the stacked members)
-        if at + 3 > count or len(taken) >= len(slot[].stack_kinds):
+        if at + 3 > count or len(taken) >= members:
             raise Error(bad)
         var dtype = Int(words[at])
         var classes = Int(words[at + 1])
@@ -11141,8 +11234,8 @@ def _prefit_labels_in(slot: _SlotPtr, words: _I64P, count: Int) raises:
             raise Error(bad)
         at += classes + length
         taken.append(one^)
-    if len(taken) != len(slot[].stack_kinds):
-        raise Error(bad)
+    if len(taken) != members or (slot[].kind == META_OVO and len(taken[0]) == 0):
+        raise Error(bad)  # (a OneVsOne writes the block for a base read by value only)
     slot[].fitted_labels = taken^
     slot[].fitted_counts = counts^
 
@@ -11178,17 +11271,17 @@ def _fit_frozen(slot: _SlotPtr, call: _CallPtr) raises:
     """FrozenEstimator.fit: `check_is_fitted(self.estimator)`, then nothing (the frozen state is the estimator's fitted
     copy the construction adopted: core/member_state_ops.mojo `member_state_new_named`; a nested one's, its plan store
     entry's: `_given_new`). A frozen classifier fitted inside another meta-estimator answers its own classes in the
-    places of that fit's (lane w931a), so another number of them is refused. A caller's own fit of a fitted one never
-    comes here (lane w937: core/member_state_ops.mojo `_state_fit`, which reads neither X nor y). A Pipeline and a search
-    hand this classifier's own classes down (lanes w931a, w937a: ensemble/meta_admit_pipeline.mojo `_pipe_frozen_renew`,
-    model_selection/meta_admit_search.mojo `_frozen_labels`). The refusal is what is left: a cross-validated Stacking and
-    a Voting, where scikit-learn 1.9.1 fails too, later and in NumPy's words (cross_val_predict writes the columns of the
-    frozen classes into as many as y has: an index out of bounds; a soft vote stacks probabilities of different widths)."""
+    places of that fit's (lane w931a), so another number of them is refused, unless this fit's admission compared the two
+    and reads or places its classes one by one (NEW word 2: `meta_plan_frozen_write`, lane w971). A caller's own fit of a
+    fitted one never comes here (lane w937: core/member_state_ops.mojo `_state_fit`, which reads neither X nor y). A
+    Pipeline and a search hand this classifier's own classes down (lanes w931a, w937a: ensemble/meta_admit_pipeline.mojo
+    `_pipe_frozen_renew`, model_selection/meta_admit_search.mojo `_frozen_labels`). The refusal is what is left: a fit on
+    class codes, whose labels nobody knows, and a fold that lacks a class."""
     if _refused_first(slot):
         raise Error(slot[].refusal.copy())
     if not slot[].fitted or len(slot[].states) != 1 or slot[].states[0] == 0:
         raise Error(_unfitted_words(META_ADOPTS_CALIBRATED, String("")))
-    if call[].classes > 0 and slot[].classes > 0 and call[].classes != slot[].classes:
+    if call[].classes > 0 and slot[].classes > 0 and call[].classes != slot[].classes and not slot[].flag:
         raise Error("ValueError: mojolearn: a FrozenEstimator's classifier was fitted on " + String(slot[].classes)
                     + " classes and this fit's y holds " + String(call[].classes))
 
@@ -12221,8 +12314,12 @@ def _predict_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if not call[].dst.dense_host(MEMBER_I32) or call[].dst.rows != n:
             raise Error("TypeError: a VotingClassifier member writes predict as one dense host int32 column")
         var acc = List[Float64](length=max(n * k, 1), fill=0.0)
+        var valued = List[List[Int32]]()
+        if len(slot[].fitted_labels) > 0:
+            _votes_by_value(slot, rows, members, valued)
         refused = vote_codes_run(slot[].glue, rows, members, k, soft, Int(acc.unsafe_ptr()), call[].dst.data)
         _ = len(acc)  # read through the RUN above
+        _ = len(valued)
     elif operation == MEMBER_OP_PREDICT_PROBA and soft:
         if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != n or call[].dst.cols != k:
             raise Error("TypeError: a VotingClassifier member writes predict_proba as dense host float64 rows")
@@ -12329,6 +12426,30 @@ def _transform_width(slot: _SlotPtr, d: Int) -> Int:
     return len(slot[].plans)
 
 
+def _transform_codes[valued: Bool](slot: _SlotPtr, call: _CallPtr, rows: VoteRows, width: Int) raises:
+    """A hard vote's transform: each member's class codes as a float column of the caller's dst. `valued` (known when this
+    compiles, chosen once per call): some member's classes are read by value (`fitted_labels`, lane w971)."""
+    var n = rows.n
+    var codes = List[Int32](length=max(n, 1), fill=Int32(0))
+    var block = List[Float32](length=max(n, 1), fill=0.0)
+    var order = List[Int32](length=max(n, 1), fill=Int32(0))
+    for i in range(n):  # small-loop(the row numbers 0 .. n-1 the scatter places, once per call)
+        order[i] = Int32(i)
+    for u in range(len(slot[].plans)):  # driver-loop: over the voting members
+        _codes_into(slot, u, slot[].states[u], rows, Int(codes.unsafe_ptr()))
+        comptime if valued:
+            if len(slot[].fitted_labels[u]) > 0:
+                _by_value(slot[].fitted_labels[u][0], Int(codes.unsafe_ptr()), n, Int32(-1))
+        # one member's codes as float32, the door's block of its labels: the core's converter over row tasks (lane
+        # care-members: was a serial pass over the rows per member); the same words (small ints are exact)
+        member_convert(Int(codes.unsafe_ptr()), MEMBER_I32, 1, Int(block.unsafe_ptr()), MEMBER_F32, n, 1, False)
+        _ = xt_scatter(slot[].glue, call[].dst.data, Int(block.unsafe_ptr()), Int(order.unsafe_ptr()), n,
+                       width, n, 1, u)
+    _ = len(codes)
+    _ = len(block)
+    _ = len(order)
+
+
 def _transform_meta(slot: _SlotPtr, call: _CallPtr) raises:
     """`Voting*.transform` / `Stacking*.transform` (bindings/trees_public_meta_door.mojo `_voting_transform`,
     `_stacking_transform`; audit-p3-e1a SHARED NEED 3, applied by lane p3-e0b): float64 rows into the caller's dense
@@ -12353,21 +12474,10 @@ def _transform_meta(slot: _SlotPtr, call: _CallPtr) raises:
     if _stack_kind_code(slot[].kind):
         _stack_meta(slot, rows, call[].dst.data, width)
     elif slot[].kind == META_VOTE_CLASSIFIER and not slot[].flag:
-        var codes = List[Int32](length=max(n, 1), fill=Int32(0))
-        var block = List[Float32](length=max(n, 1), fill=0.0)
-        var order = List[Int32](length=max(n, 1), fill=Int32(0))
-        for i in range(n):  # small-loop(the row numbers 0 .. n-1 the scatter places, once per call)
-            order[i] = Int32(i)
-        for u in range(len(slot[].plans)):  # driver-loop: over the voting members
-            _codes_into(slot, u, slot[].states[u], rows, Int(codes.unsafe_ptr()))
-            # one member's codes as float32, the door's block of its labels: the core's converter over row tasks (lane
-            # care-members: was a serial pass over the rows per member); the same words (small ints are exact)
-            member_convert(Int(codes.unsafe_ptr()), MEMBER_I32, 1, Int(block.unsafe_ptr()), MEMBER_F32, n, 1, False)
-            _ = xt_scatter(slot[].glue, call[].dst.data, Int(block.unsafe_ptr()), Int(order.unsafe_ptr()), n,
-                           width, n, 1, u)
-        _ = len(codes)
-        _ = len(block)
-        _ = len(order)
+        if len(slot[].fitted_labels) > 0:
+            _transform_codes[True](slot, call, rows, width)  # lane w971: a frozen classifier's labels are the codes
+        else:
+            _transform_codes[False](slot, call, rows, width)
     else:
         var soft = slot[].kind == META_VOTE_CLASSIFIER and slot[].flag
         var op = MEMBER_OP_PREDICT_PROBA if soft else MEMBER_OP_PREDICT
@@ -13289,7 +13399,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == META_BLOCK_WIDTHS and not _unit_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].width_words.unsafe_ptr()), 1 if len(slot[].width_words) > 0 else 0,
                                   len(slot[].width_words), MEMBER_I64)
-    elif block == META_BLOCK_PREFIT_LABELS and slot[].kind == META_STACK_CLASSIFIER:
+    elif block == META_BLOCK_PREFIT_LABELS and _labels_block_members(slot) > 0:
         _prefit_labels_out(slot)  # lane w931
         call[].dst = MemberMatrix(Int(slot[].prefit_label_words.unsafe_ptr()),
                                   1 if len(slot[].prefit_label_words) > 0 else 0, len(slot[].prefit_label_words),
@@ -13461,10 +13571,14 @@ def _walk_blocks(slot: _SlotPtr) -> List[Int]:
         names.append(META_BLOCK_MORE)
         if kind == META_SELF_TRAINING:
             names.append(META_BLOCK_MORE_CODES)
+        elif kind == META_OVO and len(slot[].fitted_labels) > 0:
+            names.append(META_BLOCK_PREFIT_LABELS)  # lane w971: a frozen classifier's classes, read by value
     elif not _unit_kind(kind):
         names.append(META_BLOCK_WIDTHS)
         if len(slot[].fitted_labels) > 0:
-            names.append(META_BLOCK_PREFIT_LABELS)  # lane w931: a StackingClassifier(cv='prefit')'s bases' classes
+            # lane w931: a StackingClassifier(cv='prefit')'s bases' classes; lane w971: a vote's and a stack's frozen
+            # classifiers' that are read by value
+            names.append(META_BLOCK_PREFIT_LABELS)
         if kind == META_COLUMNS:
             names.append(META_BLOCK_UNION_WORDS)  # lane w28-compose: the fit's resolved columns by name
     elif _ada_kind(kind):
@@ -13776,11 +13890,12 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].more_words = List[Float64](capacity=count)
         for i in range(count):  # small-loop(the fitted words, once per restore)
             slot[].more_words.append(words[i])
-    elif call[].block == META_BLOCK_PREFIT_LABELS and slot[].kind == META_STACK_CLASSIFIER:
-        # lane w931: the classes of a StackingClassifier(cv='prefit')'s bases (`_prefit_labels_out`'s words)
+    elif call[].block == META_BLOCK_PREFIT_LABELS and _labels_block_members(slot) > 0:
+        # lane w931: the classes of a StackingClassifier(cv='prefit')'s bases (`_prefit_labels_out`'s words); lane w971:
+        # those of the frozen classifiers a vote, a stack or a OneVsOne reads by value
         var count = call[].x.rows * call[].x.cols
         if count > 0 and (call[].x.dtype != MEMBER_I64 or call[].x.data == 0):
-            raise Error("member ABI: a StackingClassifier member imports its bases' classes as int64 words")
+            raise Error("member ABI: a " + _name(slot[].kind) + " member imports its estimators' classes as int64 words")
         _prefit_labels_in(slot, _I64P(unsafe_from_address=call[].x.data), count)
     elif call[].block == META_BLOCK_ADOPT and slot[].kind != META_FROZEN:
         # lane w931, THE ADOPTION of every form that keeps its copies apart (`_prefit_adopt`). A plan the door refused
