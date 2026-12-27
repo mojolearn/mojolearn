@@ -38,7 +38,7 @@ from std.sys.info import is_apple_gpu
 from core.atan_d64 import datan_pos
 from core.contin_d64 import (
     CONT_COUNT, CONT_INVGAUSS, CONT_LOGNORM, CONT_NCF, CONT_NCX2, CONT_VONMISES, _asinh, _cauchy_low, _finite, _gev_log, _log_of_tail,
-    _noncentral,
+    cont_beta_ask, cont_has_beta,
     _is_narrow, _log1p_square, _log_narrow_mass, _log_normal_mass, _ndtri_log, _positive, _power_end,
     _sin_half_square, _sinh,
     cont_log_shape, cont_log_tail, cont_log_tail_side, cont_logpdf_at, cont_lower, cont_ok, cont_quantile, cont_tail, cont_tail_side,
@@ -61,6 +61,7 @@ from core.special_bessel_d64 import sx_iv
 from core.special_d64 import sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_gammaln_pub, sd_log1mexp, sd_log1p, sd_logaddexp, sd_logit, sd_ndtr, sd_ndtri, sd_softplus
 from core.special_dist_d64 import gl16_at, sx_kolmogorov
 from core.tails_d64 import (
+    D_BETA_FAR, D_BETA_VALUE, d_beta_ask, d_beta_half_ask,
     _d_gamma_log_front, _d_log1pmx, _d_stirling_tail, d_beta_log_front, d_beta_low_log, d_beta_odds_inv, d_betainc, d_betaincc,
     d_betaincinv, d_gamma_inv_of, d_gamma_side, d_gamma_temme_at, d_gammainc, d_gammaincc, d_gammaincinv, d_gammainccinv, d_log_beta_lower,
     d_log_gamma_ratio, d_log_gamma_tail, d_log_gamma_tail_of, d_log_gamma_temme_at, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_past_30, d_normal_sf2,
@@ -167,6 +168,7 @@ comptime _GAUSS_NEAR = bitcast[DType.uint64](Float64(0.0009765625))
 #: pi^2 / 8, the exponent of the Kolmogorov law's theta series
 comptime _THETA = bitcast[DType.uint64](Float64(1.2337005501361697))
 comptime _E_300 = bitcast[DType.uint64](Float64(1.0e-300))
+comptime _HALF_E_300 = bitcast[DType.uint64](Float64(5.0e-301))
 comptime _E_150 = bitcast[DType.uint64](Float64(1.0e-150))
 #: pearson3's skew below which it is the normal law to rounding and 4 / skew^2 nears the end of the float64 range. (SciPy takes the
 #: normal law below 0.000016, where a tail z deviations out is still skew z^3 / 6 of itself away from it: lane w831)
@@ -754,10 +756,16 @@ def _gamma_log_value[DIST: Int](x: D64, s1: D64, s2: D64) -> D64:
 
 @always_inline
 def _gamma_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64) -> D64:
-    var high = _gamma_falls[DIST](s1, s2) != UPPER  # the gamma law's upper tail is the one asked for
+    return _gamma_tail_side[DIST](x, s1, s2, UPPER)
+
+
+@always_inline
+def _gamma_tail_side[DIST: Int](x: D64, s1: D64, s2: D64, upper: Bool) -> D64:
+    """`_gamma_tail`, the side a run-time word in an Apple kernel (core/contin_d64.mojo's module note, ONE SITE)."""
+    var high = _gamma_falls[DIST](s1, s2) != upper  # the gamma law's upper tail is the one asked for
     comptime if DIST == LAW_PEARSON3:
         if dlt(dabs(s1), _PEARSON_NORMAL):
-            return sd_ndtr(dneg(x) if UPPER else x)
+            return sd_ndtr(dneg(x) if upper else x)
     var a = _law_gamma_shape[DIST](s1)
     comptime if DIST == LAW_PEARSON3:
         var off = dmul(D64_HALF, dmul(s1, x))  # y = a (1 + off)
@@ -774,15 +782,22 @@ def _gamma_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64) -> D64:
 @always_inline
 def _gamma_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64) -> D64:
     """`_gamma_tail`'s logarithm, below the float64 range too."""
-    var high = _gamma_falls[DIST](s1, s2) != UPPER
     comptime if DIST == LAW_PEARSON3:
         var own = _gamma_tail[DIST, UPPER](x, s1, s2)
         if dgt(own, D64_HALF):
             return sd_log1p(dneg(_gamma_tail[DIST, not UPPER](x, s1, s2)))
         if dgt(own, _E_300):
             return dlog(own)
+    return _gamma_own_log[DIST](x, s1, s2, UPPER)
+
+
+@always_inline
+def _gamma_own_log[DIST: Int](x: D64, s1: D64, s2: D64, upper: Bool) -> D64:
+    """The gamma law's own logarithm of `_gamma_tail_side`'s tail (for pearson3 asked below 1e-300 only)."""
+    var high = _gamma_falls[DIST](s1, s2) != upper
+    comptime if DIST == LAW_PEARSON3:
         if dlt(dabs(s1), _PEARSON_NORMAL):
-            return d_log_ndtr(dneg(x) if UPPER else x)
+            return d_log_ndtr(dneg(x) if upper else x)
     var a = _law_gamma_shape[DIST](s1)
     comptime if DIST == LAW_PEARSON3:
         var off = dmul(D64_HALF, dmul(s1, x))
@@ -878,26 +893,91 @@ def _argus_mass(x: D64, chi: D64) -> D64:
 
 
 @always_inline
-def _odds_tail[DIST: Int, UPPER: Bool, LOG: Bool](x: D64, s1: D64, s2: D64) -> D64:
-    """A tail, or for LOG its logarithm, of betaprime (odds x) and jf_skew_t (odds e^(2 asinh(x / sqrt(a + b)))): I_u(a, b) at
-    u = r / (1 + r). Where the odds near an end of the float64 range the leading power of that tail is the whole of it (lane
-    w831: a small shape still has mass there)."""
+def _odds_of[DIST: Int](x: D64, s1: D64, s2: D64, mut u: D64, mut v: D64, mut level: D64, mut below: Bool) -> Bool:
+    """The beta law's u and v = 1 - u of betaprime (odds x) and jf_skew_t (odds e^(2 asinh(x / sqrt(a + b)))): u = r / (1 + r). Or
+    True where the odds near an end of the float64 range and the leading power of the tail there is the whole of it (lane w831:
+    a small shape still has mass there): `level` is that power's logarithm, of the lower tail for `below`, else of the upper."""
     var r = x
     comptime if DIST == LAW_JF_SKEW_T:
         var l = dmul(D64_TWO, _asinh(ddiv(x, dsqrt(dadd(s1, s2)))))
         if dgt(dabs(l), _SIX_HUNDRED):
-            var below = dlt(l, D64_ZERO)
-            var level = d_beta_low_log(s1, s2, l) if below else d_beta_low_log(s2, s1, dneg(l))
-            if below != UPPER:
-                return level if LOG else dexp(level)
-            return sd_log1mexp(dneg(level)) if LOG else dneg(sd_expm1(level))
+            below = dlt(l, D64_ZERO)
+            level = d_beta_low_log(s1 if below else s2, s2 if below else s1, l if below else dneg(l))
+            return True
         r = dexp(l)
-    var v = ddiv(D64_ONE, dadd(D64_ONE, r))
-    var u = ddiv(r, dadd(D64_ONE, r))
+    v = ddiv(D64_ONE, dadd(D64_ONE, r))
+    u = ddiv(r, dadd(D64_ONE, r))
+    return False
+
+
+@always_inline
+def _odds_end(level: D64, own: Bool, log: Bool) -> D64:
+    """A tail, or for `log` its logarithm, from the leading power's logarithm `level` of itself (`own`) or of the other tail."""
+    if own:
+        return level if log else dexp(level)
+    return sd_log1mexp(dneg(level)) if log else dneg(sd_expm1(level))
+
+
+@always_inline
+def _odds_tail[DIST: Int, UPPER: Bool, LOG: Bool](x: D64, s1: D64, s2: D64) -> D64:
+    """A tail, or for LOG its logarithm, of betaprime and jf_skew_t: I_u(a, b) at `_odds_of`'s u."""
+    var u = D64_ZERO
+    var v = D64_ZERO
+    var level = D64_ZERO
+    var below = False
+    if _odds_of[DIST](x, s1, s2, u, v, level, below):
+        return _odds_end(level, below != UPPER, LOG)
     comptime if LOG:
         return d_log_beta_lower(s2, s1, v, u) if UPPER else d_log_beta_lower(s1, s2, u, v)
     else:
         return d_betaincc(s1, s2, u, v) if UPPER else d_betainc(s1, s2, u, v)
+
+
+# ================================================================ the powers of 1 - x^2
+
+
+def _is_round(dist: Int) -> Bool:
+    """(compile time) The laws with a density (1 - x^2)^(a - 1) on [-1, 1]: rdist, a = c / 2, and semicircular, a = 3/2."""
+    return dist == LAW_RDIST or dist == LAW_SEMICIRCULAR
+
+
+@always_inline
+def _round_ask[DIST: Int](x: D64, s1: D64, ask: Int) -> D64:
+    """P(|X| > |x|) of a law of `_is_round` (D_BETA_VALUE), or its logarithm where it is below 1e-300 (D_BETA_FAR). Beyond |x| on one
+    side I_u(a, a), u = (1 - |x|) / 2, is half of I_(1 - x^2)(a, 1/2). (Lane w868: u's own rounding was c / 2 last places of a far
+    tail: 6e-11 of it at c = 1e6)"""
+    var a = dmul(D64_HALF, s1) if DIST == LAW_RDIST else _THREE_HALVES
+    return d_beta_half_ask(a, dmul(dsub(D64_ONE, x), dadd(D64_ONE, x)), dmul(x, x), ask)
+
+
+@always_inline
+def _round_log_tail[DIST: Int](x: D64, s1: D64, upper: Bool) -> D64:
+    """The logarithm of the lower or `upper` tail of a law of `_is_round` inside its support, from the one tail beyond |x|: its own
+    logarithm where that is the tail asked for (below 5e-301 half of `_round_ask`'s far one), else log1p of less it.
+    BITS CHANGE (audit w953b, every column and the host together) in the last place: rdist's own tail was the logarithm of the
+    two-sided one less log 2, with a second incomplete beta where that one is above 1/2, and semicircular's other tail was formed
+    first as 1 less this one. One incomplete beta a value now, and one rounding less."""
+    var own = dgt(x, D64_ZERO) == upper
+    comptime if is_apple_gpu():
+        var ask = D_BETA_VALUE
+        for _ in range(2):  # small-loop(the tail, and its far logarithm at the same site)
+            var word = _round_ask[DIST](x, s1, ask)
+            if ask == D_BETA_FAR:
+                return dsub(word, _LN2)
+            var side = dmul(D64_HALF, word)
+            if not own:
+                return sd_log1p(dneg(side))
+            if not dlt(side, _HALF_E_300):
+                return dlog(side)
+            ask = D_BETA_FAR
+        return D64_NEG_INF  # (every path has answered)
+    else:
+        var side = dmul(D64_HALF, _round_ask[DIST](x, s1, D_BETA_VALUE))
+        if not own:
+            return sd_log1p(dneg(side))
+        if not dlt(side, _HALF_E_300):
+            return dlog(side)
+        return dsub(_round_ask[DIST](x, s1, D_BETA_FAR), _LN2)
 
 
 # ================================================================ the two-sided laws
@@ -1454,11 +1534,8 @@ def _own[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
             return D64_ONE if UPPER else D64_ZERO
         var z = dexp(dneg(dmul(D64_HALF, x)))
         return sd_erf(ddiv(z, _SQRT2)) if UPPER else d_normal_sf2(z)
-    elif DIST == LAW_RDIST or DIST == LAW_SEMICIRCULAR:
-        var a = dmul(D64_HALF, s1) if DIST == LAW_RDIST else _THREE_HALVES
-        # beyond |x| on one side: I_u(a, a), u = (1 - |x|) / 2, is half of I_(1 - x^2)(a, 1/2). (Lane w868: u's own rounding was
-        # c / 2 last places of a far tail: 6e-11 of it at c = 1e6)
-        var side = dmul(D64_HALF, d_betainc(a, D64_HALF, dmul(dsub(D64_ONE, x), dadd(D64_ONE, x)), dmul(x, x)))
+    elif _is_round(DIST):
+        var side = dmul(D64_HALF, _round_ask[DIST](x, s1, D_BETA_VALUE))
         return side if dgt(x, D64_ZERO) == UPPER else dsub(D64_ONE, side)
     elif DIST == LAW_REL_BREITWIGNER:
         return _breit_tail[UPPER](x, s1)
@@ -1575,6 +1652,12 @@ def law_tail_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper: 
         if not dlt(x, law_upper[DIST](s1, s2, s3)):
             return D64_ZERO if upper else D64_ONE
         return _inside_side[DIST](x, s1, s2, s3, s4, upper)
+    elif is_apple_gpu() and _is_gamma_map(DIST):
+        if not dgt(x, law_lower[DIST](s1, s2, s3)):
+            return D64_ONE if upper else D64_ZERO
+        if not dlt(x, law_upper[DIST](s1, s2, s3)):
+            return D64_ZERO if upper else D64_ONE
+        return _gamma_tail_side[DIST](x, s1, s2, upper)
     else:
         return law_tail[DIST, True](x, s1, s2, s3, s4) if upper else law_tail[DIST, False](x, s1, s2, s3, s4)
 
@@ -1617,9 +1700,22 @@ def _log_inside_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, uppe
 
 
 def law_log_is_of_tail(dist: Int) -> Bool:
-    """(compile time) The laws of a one-site form whose logarithm is read from the tail's value (`law_log_of_tail`): a caller in
-    an Apple kernel that reads both holds the tail once (x_prep/stats_censored.mojo)."""
-    return _noncentral(dist) or (_one_site(dist) and not _tail_is_a_logarithm(dist))
+    """(compile time) The laws whose logarithm is read from the tail's value (`law_log_of_tail`): a caller in an Apple kernel that
+    reads both holds the tail once (x_prep/stats_censored.mojo; the laws of the incomplete beta are `law_has_beta`'s)."""
+    return (dist == CONT_NCX2 or dist == LAW_PEARSON3 or (_one_site(dist) and not _tail_is_a_logarithm(dist))
+            or _log_is_of_own(dist))
+
+
+def _log_is_of_own(dist: Int) -> Bool:
+    """(compile time) The rows that `law_log_tail`'s last branch answers, dweibull's apart: the tail's own logarithm up to one half,
+    log1p of the other tail above, `_far_log_tail` below 1e-300 (audit w953b)."""
+    if dist < CONT_COUNT or dist >= LAW_INTEGRAL_FIRST or _side(dist) != 0 or _is_gamma_map(dist) or _is_cut(dist):
+        return False
+    if law_has_beta(dist) or dist == LAW_RICE or dist == LAW_DWEIBULL:
+        return False
+    if dist == LAW_GIBRAT or dist == LAW_WALD or dist == LAW_RECIPINVGAUSS or dist == LAW_FATIGUELIFE:
+        return False
+    return not (dist == LAW_EXPONNORM or dist == LAW_LEVY or dist == LAW_LEVY_L or dist == LAW_MOYAL)
 
 
 @always_inline
@@ -1641,8 +1737,73 @@ def law_log_of_tail[DIST: Int](v: D64, other: Bool, x: D64, s1: D64, s2: D64, s3
             if deq(square, D64_INF):
                 return D64_NEG_INF
             return _log_of_tail[CONT_NCX2](v, False, square, D64_TWO, dmul(s1, s1), D64_ZERO, side)
+        elif DIST == LAW_PEARSON3:
+            return _gamma_own_log[DIST](x, s1, s2, side)
         else:
             return _far_log_tail[DIST, True](x, v, s1, s2, s3) if side else _far_log_tail[DIST, False](x, v, s1, s2, s3)
+
+
+def law_has_beta(dist: Int) -> Bool:
+    """(compile time) The further laws whose tails hold the incomplete beta, and whose reads in an Apple kernel are the asks of
+    `law_beta_ask`: nct, ncf, betaprime, jf_skew_t, rdist and semicircular (audit w953b)."""
+    return ((dist < CONT_COUNT and cont_has_beta(dist)) or dist == LAW_BETAPRIME or dist == LAW_JF_SKEW_T or _is_round(dist))
+
+
+@always_inline
+def law_beta_ask[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, side: Bool, asked: Bool, log: Bool, ask: Int, mut done: Bool) -> D64:
+    """A law of `law_has_beta` in an Apple kernel, ONE SITE for what a caller reads of it at x (core/contin_d64.mojo's module note):
+      D_BETA_VALUE  its lower or upper (`side`) tail, at any x (`law_tail`); for `log` the tail of `side` that the logarithm of the
+                    tail `asked` is read from, inside the support (`law_log_tail`);
+      D_BETA_FAR    the logarithm of the tail of `side` where it is below 1e-300;
+      D_BETA_FRONT  ncf's log density (`cont_logpdf`).
+    `done` where the word is the logarithm asked for already (jf_skew_t's leading power). The betaprime and jf_skew_t logarithm
+    is `d_log_beta_lower`'s of the tail asked for, so both its reads are of the shapes in that tail's order."""
+    if ask == D_BETA_VALUE and not log:
+        if not dgt(x, law_lower[DIST](s1, s2, s3)):
+            return D64_ONE if side else D64_ZERO
+        if not dlt(x, law_upper[DIST](s1, s2, s3)):
+            return D64_ZERO if side else D64_ONE
+    comptime if DIST < CONT_COUNT:
+        return cont_beta_ask[DIST](x, s1, s2, s3, side, ask)
+    elif _is_round(DIST):
+        var word = _round_ask[DIST](x, s1, ask)
+        if ask == D_BETA_FAR:
+            return dsub(word, _LN2)
+        var beyond = dmul(D64_HALF, word)
+        return beyond if dgt(x, D64_ZERO) == side else dsub(D64_ONE, beyond)
+    else:
+        var u = D64_ZERO
+        var v = D64_ZERO
+        var level = D64_ZERO
+        var below = False
+        if _odds_of[DIST](x, s1, s2, u, v, level, below):
+            done = log
+            return _odds_end(level, below != (asked if log else side), log)
+        var turned = log and asked
+        return d_beta_ask(s2 if turned else s1, s1 if turned else s2, v if turned else u, u if turned else v,
+                          side != turned, ask)
+
+
+@always_inline
+def law_beta_other[DIST: Int](x: D64, asked: Bool) -> Bool:
+    """Whether the logarithm of the tail `asked` of a law of `law_has_beta` is read from the other one from the start: rdist and
+    semicircular, whose one incomplete beta is the tail beyond |x| (`_round_log_tail`)."""
+    comptime if _is_round(DIST):
+        return dgt(x, D64_ZERO) != asked
+    else:
+        return False
+
+
+@always_inline
+def law_beta_is_far[DIST: Int](v: D64, other: Bool) -> Bool:
+    """Whether the tail v that a logarithm of a law of `law_has_beta` was read from is followed by its far logarithm: the rules of
+    `cont_log_tail`, `d_log_beta_lower` and `_round_log_tail`."""
+    comptime if DIST < CONT_COUNT:
+        return dlt(v, _E_300)
+    elif _is_round(DIST):
+        return not other and dlt(v, _HALF_E_300)
+    else:
+        return not other and dle(v, _E_300)
 
 
 @always_inline
@@ -1656,6 +1817,12 @@ def law_log_tail_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upp
         if not dlt(x, law_upper[DIST](s1, s2, s3)):
             return D64_NEG_INF if upper else D64_ZERO
         return dadd(_log_inside_side[DIST](x, s1, s2, s3, s4, upper), D64_ZERO)  # (-0 as +0)
+    elif is_apple_gpu() and _is_gamma_map(DIST) and DIST != LAW_PEARSON3:
+        if not dgt(x, law_lower[DIST](s1, s2, s3)):
+            return D64_ZERO if upper else D64_NEG_INF
+        if not dlt(x, law_upper[DIST](s1, s2, s3)):
+            return D64_NEG_INF if upper else D64_ZERO
+        return dadd(_gamma_own_log[DIST](x, s1, s2, upper), D64_ZERO)  # (-0 as +0)
     else:
         return law_log_tail[DIST, True](x, s1, s2, s3, s4) if upper else law_log_tail[DIST, False](x, s1, s2, s3, s4)
 
@@ -1719,12 +1886,8 @@ def law_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: 
             r = _gamma_log_tail[DIST, UPPER](x, s1, s2)
         elif DIST == LAW_BETAPRIME or DIST == LAW_JF_SKEW_T:
             r = _odds_tail[DIST, UPPER, True](x, s1, s2)
-        elif DIST == LAW_RDIST:
-            if dgt(x, D64_ZERO) == UPPER:  # `_own`'s small side
-                var inside = dmul(dsub(D64_ONE, x), dadd(D64_ONE, x))
-                r = dsub(d_log_beta_lower(dmul(D64_HALF, s1), D64_HALF, inside, dmul(x, x)), _LN2)
-            else:
-                r = sd_log1p(dneg(law_tail[DIST, not UPPER](x, s1, s2, s3)))
+        elif _is_round(DIST):
+            r = _round_log_tail[DIST](x, s1, UPPER)
         elif DIST == LAW_GIBRAT:
             r = cont_log_tail[CONT_LOGNORM, UPPER](x, D64_ONE, s2, s3)
         elif DIST == LAW_WALD:
@@ -2069,8 +2232,9 @@ def _law_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D6
             back = dmul(dmul(_QUARTER, n), dadd(e, ddiv(D64_ONE, e)))
             var l = dmul(D64_TWO, t)
             if dgt(dabs(l), _SIX_HUNDRED):  # u^a / B(a, b), or v^b / B(a, b)
-                var end = (dadd(d_beta_low_log(s1, s2, l), dlog(s1)) if dlt(l, D64_ZERO)
-                           else dadd(d_beta_low_log(s2, s1, dneg(l)), dlog(s2)))
+                var below = dlt(l, D64_ZERO)
+                var own = s1 if below else s2
+                var end = dadd(d_beta_low_log(own, s2 if below else s1, l if below else dneg(l)), dlog(own))
                 return dsub(end, dlog(back))
         else:
             if deq(x, D64_ZERO):

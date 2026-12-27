@@ -58,8 +58,14 @@ from core.philox import philox4x32_10
 from core.tails_d64 import (
     d_betainc_pub, d_betaincc_pub, d_betaincinv, d_betainccinv, d_gammainc, d_gammaincc, d_gammaincinv,
     d_gammainccinv, d_stdtr, d_stdtrit, d_chdtr, d_chdtrc, d_chdtri, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gdtr,
-    d_gdtrc, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_norm_logpdf, d_t_logpdf, d_chi2_logpdf, d_f_logpdf, d_beta_logpdf,
+    d_gdtrc, d_log_ndtr, d_norm_logpdf, d_t_logpdf, d_chi2_logpdf, d_f_logpdf, d_beta_logpdf,
     d_gamma_logpdf,
+)
+# lane w953 round 3: the laws' one-site arms (`_std_tail_ask`) and the three asks of the incomplete beta's site
+from std.sys.info import is_apple_gpu
+from core.tails_d64 import (
+    D_BETA_FAR, D_BETA_FRONT, D_BETA_VALUE, d_beta_law_ask, d_f_ask, d_gamma_side, d_log_gamma_tail_of, d_student_ask,
+    d_student_side_ask,
 )
 from core.special_d64 import sd_ndtr, sd_ndtri  # lane w530-t1's normal CDF and quantile (stats.norm)
 from core.special_d64 import sd_log1p  # audit w656a: the special functions' one log1p (logcdf / logsf)
@@ -67,7 +73,7 @@ from core.discrete_d64 import (  # lane w731: the discrete distributions' one bo
     disc_eval, DISC_COUNT, DISC_FIRST, DISC_BINOM, DISC_BERNOULLI, DISC_POISSON, DISC_GEOM, DISC_NBINOM, DISC_HYPERGEOM,
     DISC_RANDINT,
 )
-from core.contin_d64 import CONT_VONMISES, f_far_log_tail, t_far_log_tail
+from core.contin_d64 import CONT_VONMISES
 from core.contin_laws import (  # lanes w745, w803: the further continuous distributions by their row number
     LAW_COUNT, LAW_INTEGRAL_FIRST, LAW_LEVY_STABLE, LAW_STUDENTIZED_RANGE, law_fourth, law_ok, law_lower, law_upper, law_tail,
     law_log_tail, law_logpdf, law_quantile, law_third, range_log_tail, range_logpdf, range_quantile, range_tail,
@@ -295,42 +301,84 @@ def _std_cdf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = 
     """The standardized CDF (0 below a support that starts at 0, 1 at and past the beta's 1)."""
     comptime if DIST >= ST_MORE:
         return law_tail[law_row(DIST), False](z, s1, s2, s3, s4)
-    elif DIST == ST_NORM:
-        return sd_ndtr(z)
-    elif DIST == ST_T:
-        return d_stdtr(s1, z)
     else:
-        if not dgt(z, D64_ZERO):
-            return D64_ZERO
-        comptime if DIST == ST_CHI2:
-            return d_chdtr(s1, z)
-        elif DIST == ST_F:
-            return d_fdtr(s1, s2, z)
-        elif DIST == ST_BETA:
-            return D64_ONE if not dlt(z, D64_ONE) else d_betainc_pub(s1, s2, z)
-        else:
-            return d_gammainc(s1, z)
+        return _std_tail_ask[DIST](z, s1, s2, False, D_BETA_VALUE)
 
 
 def _std_sf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
     """The standardized survival function, formed directly (never 1 - cdf)."""
     comptime if DIST >= ST_MORE:
         return law_tail[law_row(DIST), True](z, s1, s2, s3, s4)
-    elif DIST == ST_NORM:
-        return sd_ndtr(dneg(z))
-    elif DIST == ST_T:
-        return d_stdtr(s1, dneg(z))
     else:
-        if not dgt(z, D64_ZERO):
-            return D64_ONE
-        comptime if DIST == ST_CHI2:
-            return d_chdtrc(s1, z)
-        elif DIST == ST_F:
-            return d_fdtrc(s1, s2, z)
-        elif DIST == ST_BETA:
-            return D64_ZERO if not dlt(z, D64_ONE) else d_betaincc_pub(s1, s2, z)
+        return _std_tail_ask[DIST](z, s1, s2, True, D_BETA_VALUE)
+
+
+@always_inline
+def _std_tail_ask[DIST: Int](z: D64, s1: D64, s2: D64, upper: Bool, ask: Int) -> D64:
+    """THE SIX STANDARD LAWS (DIST below ST_MORE), ONE ARM for what a kernel reads of a law at a point (lane w953 round 3;
+    core/tails_d64.mojo's note at its imports):
+      D_BETA_VALUE  the standardized CDF (0 below a support that starts at 0, 1 at and past the beta's 1), or for `upper`
+                    the survival function, formed directly;
+      D_BETA_FAR    the logarithm of that tail where it is below 1e-300 (lane w834: -inf from 1e-324 on before); -inf at and
+                    past the support's end; never asked of the normal law;
+      D_BETA_FRONT  the standardized log density (`_std_logpdf`'s value; `upper` is not read).
+    Everywhere but in an Apple kernel `upper` and `ask` are compile-time words (`_std_cdf`, `_std_sf`, `_far_log_tail`) and
+    each is the call it was. In an Apple kernel, where the Mojo compiler's Metal path inlines every call, a caller that
+    reads several of them an element calls this ONCE with run-time words: Student's, F's and the beta's incomplete beta
+    then stands once (`d_student_side_ask`, `d_f_ask`, `d_beta_law_ask`)."""
+    comptime if DIST == ST_NORM:
+        if ask == D_BETA_FRONT:
+            return d_norm_logpdf(z)
+        return sd_ndtr(dneg(z) if upper else z)
+    elif DIST == ST_T:
+        if ask == D_BETA_FRONT:
+            return d_t_logpdf(s1, z)
+        var far = ask == D_BETA_FAR
+        if far and deq(z, D64_INF if upper else D64_NEG_INF):
+            return D64_NEG_INF
+        comptime if is_apple_gpu():
+            return d_student_side_ask(s1, dneg(z) if upper else z, far)
         else:
-            return d_gammaincc(s1, z)
+            if far:
+                return d_student_ask(s1, z, True)  # (at |z|: the tail asked for is the small one)
+            return d_stdtr(s1, dneg(z) if upper else z)
+    else:
+        if ask != D_BETA_FRONT:
+            if ask == D_BETA_FAR and deq(z, D64_INF if upper else D64_NEG_INF):
+                return D64_NEG_INF
+            if not dgt(z, D64_ZERO):
+                if ask == D_BETA_FAR:
+                    return D64_NEG_INF
+                return D64_ONE if upper else D64_ZERO
+        comptime if DIST == ST_CHI2:
+            if ask == D_BETA_FRONT:
+                return d_chi2_logpdf(s1, z)
+            if ask == D_BETA_FAR:
+                return d_log_gamma_tail_of(dmul(D64_HALF, s1), dmul(D64_HALF, z), upper)
+            comptime if is_apple_gpu():
+                return d_gamma_side(dmul(D64_HALF, s1), dmul(D64_HALF, z), upper)
+            else:
+                return d_chdtrc(s1, z) if upper else d_chdtr(s1, z)
+        elif DIST == ST_F:
+            # (finite degrees of freedom here, `_dist_ok`: `d_fdtr` / `d_fdtrc` without their infinite ones)
+            return d_f_ask(s1, s2, z, upper and ask != D_BETA_FRONT, ask)
+        elif DIST == ST_BETA:
+            if ask == D_BETA_FAR:
+                if not dgt(dsub(D64_ONE, z), D64_ZERO):
+                    return D64_NEG_INF
+            elif ask == D_BETA_VALUE:
+                if not dlt(z, D64_ONE):
+                    return D64_ZERO if upper else D64_ONE
+            return d_beta_law_ask(s1, s2, z, upper and ask != D_BETA_FRONT, ask)
+        else:
+            if ask == D_BETA_FRONT:
+                return d_gamma_logpdf(s1, z)
+            if ask == D_BETA_FAR:
+                return d_log_gamma_tail_of(s1, z, upper)
+            comptime if is_apple_gpu():
+                return d_gamma_side(s1, z, upper)
+            else:
+                return d_gammaincc(s1, z) if upper else d_gammainc(s1, z)
 
 
 def _std_ppf[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
@@ -388,43 +436,55 @@ def _std_logpdf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64
 
 #: a tail below this is read from its own logarithm (`_far_log_tail`)
 comptime _FAR_LEAST = bitcast[DType.uint64](Float64(1.0e-300))
+#: Student's: its one-sided tail is half the incomplete beta, which is a word with all its digits down to 1e-300, and at many degrees
+#: of freedom one with more digits than the far logarithm's continued fraction has (that fraction's first denominator is t^2 / df
+#: formed as 1 less a number next to 1: 1e-4 of it is lost at df = 1e15; `_d_bgrat` forms the word). (Audit w953b)
+comptime _FAR_LEAST_T = bitcast[DType.uint64](Float64(5.0e-301))
+
+
+@always_inline
+def _std_far_least[DIST: Int]() -> D64:
+    """The tail below which a standard law's logarithm is its far logarithm (a compile-time word)."""
+    comptime if DIST == ST_T:
+        return _FAR_LEAST_T
+    else:
+        return _FAR_LEAST
 
 
 def _far_log_tail[DIST: Int, UPPER: Bool](z: D64, s1: D64, s2: D64) -> D64:
-    """The logarithm of the lower or UPPER tail of t, chi2, f, beta or gamma at z where the tail is below 1e-300 (lane w834: -inf from
-    1e-324 on before); -inf at and past the support's end."""
-    comptime if UPPER:
-        if deq(z, D64_INF):
-            return D64_NEG_INF
-    else:
-        if deq(z, D64_NEG_INF):
-            return D64_NEG_INF
-    comptime if DIST == ST_T:
-        return t_far_log_tail(z, s1)
-    else:
-        if not dgt(z, D64_ZERO):
-            return D64_NEG_INF
-        comptime if DIST == ST_CHI2:
-            return d_log_gamma_tail[UPPER](dmul(D64_HALF, s1), dmul(D64_HALF, z))
-        elif DIST == ST_F:
-            return f_far_log_tail[UPPER](z, s1, s2, D64_ZERO)
-        elif DIST == ST_BETA:
-            var rest = dsub(D64_ONE, z)
-            if not dgt(rest, D64_ZERO):
-                return D64_NEG_INF
-            return d_log_beta_lower(s2, s1, rest, z) if UPPER else d_log_beta_lower(s1, s2, z, rest)
-        else:
-            return d_log_gamma_tail[UPPER](s1, z)
+    """The logarithm of the lower or UPPER tail of t, chi2, f, beta or gamma at z where the tail is below `_std_far_least` (lane w834:
+    -inf from 1e-324 on before); -inf at and past the support's end."""
+    # (lane w953 round 3: the statements stand in `_std_tail_ask`, the laws' one arm. For t, f and beta the far logarithm is
+    # `d_log_beta_far`, with no incomplete beta formed first: `d_log_beta_lower`'s last branch, which that function took wherever
+    # its own value was at most 1e-300. BITS CHANGE only where it did not: f at dfn x past 1e300 or below 1e-300, whose value at
+    # the octaves' x is larger, and a tail of exactly 1e-300; there the prefix and the fraction hold the logarithm to 1e-16 too.)
+    return _std_tail_ask[DIST](z, s1, s2, UPPER, D_BETA_FAR)
+
+
+@always_inline
+def _std_far_done(far_log: D64, other: Bool) -> D64:
+    """A tail's logarithm from the far logarithm of the tail that was read: itself, or for `other` (the tail read was the
+    complement, below 1e-300) log1p of minus it, to the last denormal; where that complement is 0 outside the support,
+    0: SciPy's wrapper places 0.0 there (log1p(-0.0) would be -0.0; lane w866)."""
+    if not other:
+        return far_log
+    var w = dexp(far_log)
+    if deq(w, D64_ZERO):
+        return D64_ZERO
+    return sd_log1p(dneg(w))
 
 
 def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
-    """The standardized log CDF (LOWER) or log survival function, as SciPy 1.18 forms them (audit w656a): the normal's
-    is scipy.special.log_ndtr of z (of -z for the survival function: _continuous_distns.py `_norm_logcdf` /
-    `_norm_logsf`), every other distribution's rv_continuous._logcdf / _logsf (_distn_infrastructure.py): below its
-    median (`_ppf(0.5)`, this body's ppf) log(cdf), at or above it log1p(-sf); the survival function the mirror (above
-    the median log(sf), else log1p(-cdf)), so the tail that is small keeps its digits. Outside the support the cdf
-    and sf are 0 or 1 (`_std_cdf` / `_std_sf`): -inf and 0 come out as SciPy's wrapper places them. The further
-    distributions form it from their own map (core/contin_laws.mojo `law_log_tail`), with no median to find."""
+    """The standardized log CDF (LOWER) or log survival function: the normal's is scipy.special.log_ndtr of z (of -z for the
+    survival function: _continuous_distns.py `_norm_logcdf` / `_norm_logsf`). Every other standard law's keeps the digits
+    of the tail that is small: the tail asked for is read first; at most a half, its logarithm (`_far_log_tail`'s where it
+    is below 1e-300); above a half, log1p of minus the other tail (through that tail's far logarithm where it is below
+    1e-300). Outside the support the tails are 0 or 1: -inf and 0 come out as SciPy's wrapper places them. The further
+    distributions form it from their own map (core/contin_laws.mojo `law_log_tail`).
+    BITS CHANGE (lane w953 round 3, every column and the host together): SciPy's rv_continuous._logcdf / _logsf choose the
+    tail by the law's median, `_ppf(0.5)`, and so did this function until now: a solved inverse (tens of incomplete betas or
+    gammas) for every value, to decide which of two formulas that agree to rounding is taken. The tail read first decides it
+    now; the answer differs, in its last place, only for a z within the inverse's error of the median."""
     comptime if DIST >= ST_MORE:
         return law_log_tail[law_row(DIST), not LOWER](z, s1, s2, s3, s4)
     elif DIST == ST_NORM:
@@ -433,26 +493,40 @@ def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64, s3: D64 = D6
         else:
             return d_log_ndtr(dneg(z))
     else:
-        var median = _std_ppf[DIST](D64_HALF, s1, s2)
-        var other: D64
-        comptime if LOWER:
-            if dlt(z, median):
-                var low = _std_cdf[DIST](z, s1, s2)
-                return _far_log_tail[DIST, False](z, s1, s2) if dlt(low, _FAR_LEAST) else dlog(low)
-            other = _std_sf[DIST](z, s1, s2)
+        comptime if is_apple_gpu():
+            # the tail, the other one and a far logarithm are turns at the one site of `_std_tail_ask`
+            var upper = not LOWER
+            var other = False
+            var ask = D_BETA_VALUE
+            var v = D64_ZERO
+            for _ in range(3):  # small-loop(at most three reads of one scalar)
+                v = _std_tail_ask[DIST](z, s1, s2, upper, ask)
+                if ask == D_BETA_FAR:
+                    break
+                if not other and dgt(v, D64_HALF):
+                    other = True
+                    upper = not upper
+                    continue
+                if not dlt(v, _std_far_least[DIST]()):
+                    break
+                ask = D_BETA_FAR
+            if ask == D_BETA_FAR:
+                return _std_far_done(v, other)
+            return sd_log1p(dneg(v)) if other else dlog(v)
         else:
-            if dgt(z, median):
-                var high = _std_sf[DIST](z, s1, s2)
-                return _far_log_tail[DIST, True](z, s1, s2) if dlt(high, _FAR_LEAST) else dlog(high)
-            other = _std_cdf[DIST](z, s1, s2)
-        if dlt(other, _FAR_LEAST):
-            # the other tail below 1e-300, where the tail function leaves the float64 range (lane w866: Student's is 0 from
-            # 1e-308 on, and the logarithm 0 for -9.5e-310): from its own logarithm, to the last denormal. Outside the
-            # support on this side that is 0: SciPy's wrapper places 0.0 there (log1p(-0.0) would be -0.0)
-            other = dexp(_far_log_tail[DIST, LOWER](z, s1, s2))
-            if deq(other, D64_ZERO):
-                return D64_ZERO
-        return sd_log1p(dneg(other))
+            var v = _std_tail_ask[DIST](z, s1, s2, not LOWER, D_BETA_VALUE)
+            if not dgt(v, D64_HALF):
+                return _std_log_of_tail[DIST](v, False, z, s1, s2, not LOWER)
+            return _std_log_of_tail[DIST](_std_tail_ask[DIST](z, s1, s2, LOWER, D_BETA_VALUE), True, z, s1, s2, LOWER)
+
+
+@always_inline
+def _std_log_of_tail[DIST: Int](v: D64, other: Bool, z: D64, s1: D64, s2: D64, upper: Bool) -> D64:
+    """`_std_log_tail`'s answer from v, the tail of side `upper` at z: its own logarithm, or for `other` (v is the complement
+    of the tail asked for) log1p of minus it; below 1e-300 through the far logarithm of v's side."""
+    if dlt(v, _std_far_least[DIST]()):
+        return _std_far_done(_std_tail_ask[DIST](z, s1, s2, upper, D_BETA_FAR), other)
+    return sd_log1p(dneg(v)) if other else dlog(v)
 
 
 @always_inline
