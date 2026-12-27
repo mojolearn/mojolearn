@@ -230,7 +230,7 @@ def test_a_unit_reached_through_a_seam_makes_its_callers_changed(tree, tmp_path,
 def test_an_opt_in_units_edit_changes_that_unit_and_no_caller_of_its_seam(tree, tmp_path, monkeypatch):
     """lane w955 (tools/ops/opt_in_units.py): c's staged file is the split form through which unit b is entered, only by
     a state built with one parameter value, whose tests lie in b's table. One byte of b's code re-records b alone; c,
-    whose tests never give that value, is taken; an edit of c's own code still changes c."""
+    whose tests never give that value, is taken; an edit of c's own code (or of the seam) changes c and b."""
     import check_tiers
     m = {"front": {"overlay": {"x/c_only.mojo": "split/x/c_only.mojo"}},
          "units": [dict(u, **({"opt_in": {"seam": "x/c_only.mojo", "param": "fmt", "value": "small"}}
@@ -240,14 +240,16 @@ def test_an_opt_in_units_edit_changes_that_unit_and_no_caller_of_its_seam(tree, 
 
     def keys():
         return cs.verify_keys(m, "host", "identical")
-    assert {u: row["seam_reach"] for u, row in keys().items()} == {"a": [], "b": ["a"], "c": []}
+    # b's tests enter it through c, which holds the seam, whether or not b's table names a class of c
+    assert {u: row["seam_reach"] for u, row in keys().items()} == {"a": [], "b": ["a", "c"], "c": []}
     prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys(), BYTES))
     tree["x/b_only.mojo"] += "#"
     plan = decide(build(tmp_path / "lib1", keys(), dict(BYTES, b=BYTES["b"] + b"!")), [prior])
     assert plan["changed"] == ["b"] and plan["unchanged"] == ["a", "c"]
+    tree["x/b_only.mojo"] = tree["x/b_only.mojo"][:-1]
     tree["x/c_only.mojo"] += "#"
     plan = decide(build(tmp_path / "lib2", keys(), dict(BYTES, c=BYTES["c"] + b"!")), [prior])
-    assert "c" in plan["changed"]
+    assert plan["changed"] == ["b", "c"] and plan["unchanged"] == ["a"]
 
 
 def test_keys_without_a_recorded_seam_reach_take_nothing_and_say_so(tree, tmp_path):

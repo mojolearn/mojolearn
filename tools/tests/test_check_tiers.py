@@ -470,6 +470,9 @@ def test_an_opt_in_units_seam_is_no_reach_of_the_library_that_holds_it():
     assert other["b"] == ["prepsel", "t"]
     also = tiers.unit_reach(m, SEAM_UNITS, closures, {}, dict(callees, **{"x/seam_t.mojo": {"t", "prep"}}))
     assert also["a"] == ["prep", "s"]
+    # t's tests enter it through the libraries that hold the seam, named by its table or not: an edit of one reruns them
+    unnamed = tiers.unit_reach(m, SEAM_UNITS, closures, {}, callees)
+    assert unnamed["t"] == ["a", "s"] and unnamed["b"] == [] and tiers.changed_scope("s", unnamed) == "a,s,t"
     # a library whose files are not known reaches every unit, the opt-in one included
     blind = tiers.unit_reach(m, SEAM_UNITS, {k: v for k, v in closures.items() if k != "b"}, {}, callees)
     assert "t" in blind["b"] and "t" in tiers.unit_reach(m, SEAM_UNITS, None, {}, callees)["a"]

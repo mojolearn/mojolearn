@@ -54,8 +54,12 @@ def test_of_repo_reads_the_checkouts_map_and_a_tree_without_one_has_none(tmp_pat
     assert O.of_repo(tmp_path) == [("oa", "x/seam_o.mojo", "fmt", "small")]
 
 
+def _node(kind, text="", count=0):
+    return {"kind": kind, "count": count, "integer": 0, "number": 0.0, "text": text}
+
+
 @pytest.mark.parametrize("source", [
-    {"construct": [{"param": "fmt", "kind": "str", "value": "small"}]},                    # a checked construct value
+    {"construct": [{"param": "fmt", "kind": "str", "value": "small"}]},                 # a checked construct value
     {"construct": {"fmt": "small"}},                                                       # a schema file's form
     {"makes": [{"estimator": "M", "construct": [{"param": "fmt", "kind": "str", "value": "small", "cols": 0}]}]},
     {"calls": [{"method": "set_params", "values": [{"key": "fmt", "kind": "str", "text": "small"}]}]},
@@ -67,6 +71,13 @@ def test_of_repo_reads_the_checkouts_map_and_a_tree_without_one_has_none(tmp_pat
     {"values": [{"key": "arguments", "kind": "str", "text": "{\"n\": 1, \"params\": {\"fmt\": \"small\"}}"}]},  # a JSON text
     {"cases": [{"estimator_cases": [{"construct": [{"param": "estimator", "value": {"make": "M", "construct": [
         {"param": "fmt", "value": "small"}]}}]}]}]},
+    {"values": [{"key": "arguments", "kind": "str", "text": "\n {\"fmt\": \"small\"}"}]},   # the JSON after white space
+    # the forms the case file writes a dict and a nested value in (conformance_cases.py _dict, _tree)
+    {"values": [{"key": "params", "kind": "dict", "dict_keys": ["n", "m__fmt"], "dict_numbers": [1.0, "nan"],
+                 "dict_texts": ["", "small"], "numeric_keys": False}]},
+    {"construct": [{"param": "param_grid", "kind": "tree", "nodes": [
+        _node("dict", count=2), _node("str", "n"), _node("int"),
+        _node("str", "fmt"), _node("list", count=2), _node("str", "large"), _node("str", "small")]}]},
 ])
 def test_a_test_that_gives_the_parameter_its_value_asks(source):
     assert O.asks(source, "fmt", "small")
@@ -85,26 +96,36 @@ def test_a_test_that_gives_the_parameter_its_value_asks(source):
     {"arrays": [{"key": "X", "data": [1, 2.5, None, True]}]},
     {"values": [{"key": "arguments", "kind": "str", "text": "{\"fmt\": \"large\", \"size\": \"small\"}"}]},
     {"values": [{"key": "text", "kind": "str", "text": "[fmt] small, no JSON"}]},
+    {"values": [{"key": "params", "kind": "dict", "dict_keys": ["size", "fmt"], "dict_numbers": ["nan", "nan"],
+                 "dict_texts": ["small", "large"], "numeric_keys": False}]},
+    {"construct": [{"param": "param_grid", "kind": "tree", "nodes": [    # another entry's value, after the parameter's
+        _node("dict", count=2), _node("str", "fmt"), _node("list", count=1), _node("str", "large"),
+        _node("str", "size"), _node("str", "small")]}]},
 ])
 def test_a_test_that_only_mentions_the_words_does_not_ask(source):
     assert not O.asks(source, "fmt", "small")
 
 
-def test_the_default_is_never_the_opted_value():
+def test_the_opted_value_is_one_the_parameter_takes_and_never_its_default():
     m = _map(ENTRY)
-    assert O.default_problems(m, [{"name": "M", "params": [{"name": "fmt", "default": "large"}]}]) == []
-    assert O.default_problems(m, [{"name": "M", "params": [{"name": "fmt", "default": "small"}]}]) == [
+    fmt = {"name": "fmt", "default": "large", "choices": ["large", "small"]}
+    assert O.param_problems(m, [{"name": "M", "params": [fmt]}]) == []
+    assert O.param_problems(m, [{"name": "M", "params": [{"name": "fmt", "default": "large"}]}]) == []
+    assert O.param_problems(m, [{"name": "M", "params": [dict(fmt, default="small")]}]) == [
         "unit oa: M's default of fmt is the opted value 'small'"]
-    assert O.default_problems(m, [{"name": "M", "params": [{"name": "n"}]}, {"name": "S"}]) == [
+    other = {"name": "S", "params": [dict(fmt, choices=["large", "Small"])]}
+    assert O.param_problems(m, [other]) == ["unit oa: no estimator's fmt takes the value 'small'"]
+    assert O.param_problems(m, [other, {"name": "M", "params": [fmt]}]) == []   # another estimator's same-named one
+    assert O.param_problems(m, [{"name": "M", "params": [{"name": "n"}]}, {"name": "S"}]) == [
         "unit oa: no estimator takes its opt_in parameter fmt"]
-    assert O.default_problems(_map(), []) == []
+    assert O.param_problems(_map(), []) == []
 
 
 def test_the_real_entry_and_the_real_tests_of_operand_format():
     m = json.loads((ROOT / "tools/ops/capi_units.json").read_text())
     assert ("fpeightnn", "sequence/seam_fp8_model.mojo", "operand_format", "fp8") in O.entries(m)
     manifest = json.loads((ROOT / "src/capi/mojolearn_api.json").read_text())
-    assert O.default_problems(m, manifest["estimators"]) == []
+    assert O.param_problems(m, manifest["estimators"]) == []
     lanes = json.loads((ROOT / "src/core/schema/verify_lanes.d/mlp_w951.json").read_text())["lanes"]
     assert lanes and all(O.asks(lane, "operand_format", "fp8") for lane in lanes)
     cases = json.loads((ROOT / "src/capi/tests/member_cases_w951.json").read_text())["cases"]

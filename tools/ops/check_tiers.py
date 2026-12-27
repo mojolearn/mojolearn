@@ -842,11 +842,12 @@ def unit_reach(m: dict, units, closures: dict | None, class_reach: dict | None =
     lane w591), so a metricsfn edit kept every score
     lane's row. And a unit with no closure took the stack units only, though its seams may call any unit. The front's
     calls into a unit WITH a family are the class dispatch of the lane's own or nested classes (the class reach).
-    AN OPT-IN UNIT'S SEAM IS NO EDGE (lane w955, 2026-12-26; tools/ops/opt_in_units.py, the unit map's "opt_in"): only
-    a state built with the stated parameter value enters it (the FP8 model table of unit fpeightnn, held by nnmodels),
-    and the lanes and cases that give that value belong to the opt-in unit themselves (gen_verify_table.py
-    verify_units, case_index). So its edit re-runs its own lanes and no other unit's; its own lanes still reach the
-    units of the classes they name. A library with no closure still reaches every unit, the opt-in ones included."""
+    AN OPT-IN UNIT'S SEAM IS NO EDGE (tools/ops/opt_in_units.py, the unit map's "opt_in"): only a state built with the
+    stated parameter value enters it (the FP8 model table of unit fpeightnn, held by nnmodels), and the lanes and cases
+    that give that value belong to the opt-in unit themselves (gen_verify_table.py verify_units, case_index). So its
+    edit re-runs its own lanes and no other unit's. Its own lanes enter it through a library that holds the seam, so
+    the opt-in unit reaches every such library, beside the units of the classes its lanes name. A library with no
+    closure still reaches every unit, the opt-in ones included."""
     every = {u["unit"] for u in m.get("units", [])} | set(units)
     classless = classless_units(m)
     callees = seam_callees(m) if callees is None else callees
@@ -860,9 +861,14 @@ def unit_reach(m: dict, units, closures: dict | None, class_reach: dict | None =
         return {v for p in closures[lib] for v in callees.get(p, ()) if (p, v) not in opt_in} - {lib}
     edges = {lib: direct(lib) for lib in set(units) | {"front"}}
     front_generic = edges["front"] & classless
+    # {opt-in unit: the libraries its lanes enter it through} (the front's code is in every row's key already)
+    through: dict[str, set[str]] = {}
+    for seam, unit in opt_in:
+        through.setdefault(unit, set()).update(
+            lib for lib, files in (closures or {}).items() if lib != "front" and seam in files)
     out = {}
     for u in units:
-        seen, todo = set(), sorted(edges[u] | set(class_reach.get(u) or ()) | front_generic)
+        seen, todo = set(), sorted(edges[u] | set(class_reach.get(u) or ()) | front_generic | through.get(u, set()))
         while todo:
             v = todo.pop()
             if v == u or v in seen:

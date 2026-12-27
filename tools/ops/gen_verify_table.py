@@ -4133,7 +4133,7 @@ def verify_units(manifest, lanes):
     doc = json.loads(UNITS.read_text())
     try:
         opt_in = opt_in_units.entries(doc)
-        wrong = opt_in_units.default_problems(doc, manifest.get("estimators") or [])
+        wrong = opt_in_units.param_problems(doc, manifest.get("estimators") or [])
     except opt_in_units.OptInError as e:
         raise TableError("tools/ops/capi_units.json %s" % e)
     if wrong:
