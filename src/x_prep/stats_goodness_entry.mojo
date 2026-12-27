@@ -14,11 +14,11 @@ THE OPERATIONS: 0 cramervonmises, 1 cramervonmises_2samp, 2 anderson_ksamp, 3 ep
 THE REQUEST (descriptor; every word borrowed for the call; the words named "as the measures'" are read by
 x_prep/stats_measures_entry.mojo's functions at the same places):
   addresses (SG_FN_ADDRESSES): 0 the first array, or the sample list (as the measures'), 1 the second, 2 cramervonmises'
-    args or epps_singleton_2samp's t (float64 elements), 3 axis's sequence (as the measures')
+    args, epps_singleton_2samp's t or goodness_of_fit's known_shapes (float64 elements), 3 axis's sequence (as the measures')
   ints (SG_FN_INTS): 0 the first array's rank, 1 .. 8 its extents, 9 the second's rank, 10 .. 17 its extents, 18 axis's
     form, 19 axis, 21 nan_policy, 22 the method (cramervonmises_2samp: 0 'auto', 1 'asymptotic', 2 'exact') or variant
-    (anderson_ksamp: AK_*) or statistic (goodness_of_fit: SGS_*), 23 the distribution's code (cramervonmises: as
-    ks_1samp's; goodness_of_fit: SGD_*), 24 the count of the elements at address 2, 25 keepdims, 26 n_mc_samples, 27 the
+    (anderson_ksamp: AK_*) or statistic (goodness_of_fit: SGS_*), 23 the distribution's code (cramervonmises and
+    goodness_of_fit: as ks_1samp's, the one list of laws), 24 the count of the elements at address 2, 25 keepdims, 26 n_mc_samples, 27 the
     seed, 28 rng given, 29 known_loc given, 30 known_scale given, 32 axis's sequence count
   floats (SG_FN_FLOATS): 0 known_loc, 1 known_scale
 THE RESULT: a RESULT this entry mints, the fields of SciPy's result object in its order.
@@ -46,13 +46,17 @@ from x_prep.preprocessing_program import prep_program_stage
 from x_prep.stats_goodness import (
     SG_AK_FIN, SG_AK_G, SG_AK_HARM, SG_AK_SUM, SG_CVM2_FIN, SG_CVM2_SUM, SG_CVM_AUTO, SG_CVM_FIN, SG_DRAW, SG_ES_CROSS,
     SG_ES_FIN, SG_ES_FOLD, SG_ES_MEAN, SG_ES_SCALE, SG_FIT, SG_FIT_FIN, SG_MEDIAN, SG_PATH_START, SG_PATH_STEP, SG_PATH_TAIL,
-    SGD_N, SGS_FILLIBEN, SGS_N, AK_CONTINUOUS,
+    SGD_EXPON, SGD_LAPLACE, SGD_NORM, SGD_UNIFORM, SGS_CVM, SGS_FILLIBEN, SGS_KS, SGS_N, AK_CONTINUOUS,
 )
+# lane w961: goodness_of_fit takes a law by the one list of laws (ks_1samp's codes)
+from core.contin_d64 import CONT_EXPON, CONT_LAPLACE, CONT_UNIFORM
+from core.special_tails_entry import cont_shape_count
+from core.special_tails_eval import ST_DIST_COUNT, ST_MORE, ST_NORM, dist_discrete
 from core.msel_split_words import StResample
 from core.seam_split import seam_split_resample_of_handle
 from x_prep.stats_nulls import SN_SPLIT, SNN_AK
 from x_prep.stats_nulls_run import NullOf, grouped_tail, observed, widened
-from x_prep.stats_ktests import SK_BLOCK, SK_DIST, SK_DIST_CVM, SK_PLACE
+from x_prep.stats_ktests import KS_ASYMP, SK_BLOCK, SK_DIST, SK_DIST_CVM, SK_DIST_KS, SK_KS_FIN, SK_KS_REC, SK_PLACE
 from x_prep.stats_ktests_entry import _pool_size, _reference, _two_fields
 from x_prep.stats_measures import SM_FLAG_INT_BELOW, SM_WIDEN
 from x_prep.stats_measures_entry import (
@@ -421,17 +425,124 @@ def _epps_singleton(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _mint(result, fields)
 
 
+def _closed_family(law: Int) -> Int:
+    """The family (SGD_*) of a continuous law's code (core/special_tails_eval.mojo: the one list of laws, ks_1samp's) whose
+    maximum-likelihood location and scale are closed forms here, -1 for every other law."""
+    if law == ST_NORM:
+        return SGD_NORM
+    if law == ST_MORE + CONT_EXPON:
+        return SGD_EXPON
+    if law == ST_MORE + CONT_UNIFORM:
+        return SGD_UNIFORM
+    if law == ST_MORE + CONT_LAPLACE:
+        return SGD_LAPLACE
+    return -1
+
+
+def _goodness_known(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, law: Int, shapes: List[Float64], result: Int) raises:
+    """goodness_of_fit of a law whose parameters are ALL known (lane w961: every continuous law by its name, statistic 'ks' or
+    'cvm'). The data's statistic is the law's own (x_prep/stats_ktests.mojo SK_DIST + the law: ks_1samp's and
+    cramervonmises' blocks, through the law's tail). Nothing is fitted, so the null needs no draw of the law: a sample of
+    it is the law's quantile of a uniform sample, and the distance of its distribution function from the law's is the
+    uniform sample's from the uniform law's, whatever the law (the probability integral transform). The null's lines are
+    the uniform family's (`_fit_line` with both parameters known, 0 and 1): the units goodness_of_fit had, no kernel added."""
+    var which = q[_Q_METHOD]
+    if which != SGS_KS and which != SGS_CVM:
+        raise Error("NotImplementedError: goodness_of_fit: with every parameter of the distribution known, statistic must be "
+                    + "'ks' or 'cvm' for a distribution other than norm, expon, uniform and laplace ('ad' and 'filliben' "
+                    + "are served for those four)")
+    var xa = _first_array(a, q)
+    var n = xa.count()
+    var draws = q[_Q_DRAWS]
+    if draws < 1 or draws > _MAX_DRAWS // n - 1:
+        raise Error("ValueError: goodness_of_fit: n_mc_samples must be at least 1 and simulate at most " + String(_MAX_DRAWS)
+                    + " values, got " + String(draws) + " samples of " + String(n))
+    if not (f[1] > 0.0):
+        raise Error("ValueError: goodness_of_fit: known_scale must be positive")
+    var seed = UInt64(q[_Q_SEED])
+    if q[_Q_SEED_GIVEN] == 0:
+        seed = seed_of_none(SEED_NONE_SAMPLER, "goodness_of_fit")
+    # the law's six parameter words (shape 1, shape 2, loc, scale, shape 3, shape 4: `law_words`' places)
+    var par: List[D64] = [D64_ZERO, D64_ZERO, dw(f[0]), dw(f[1]), D64_ZERO, D64_ZERO]
+    for i in range(len(shapes)):  # small-loop(at most four shape parameters)
+        par[i if i < 2 else i + 2] = dw(shapes[i])
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[0]]
+    var x = enc_input(prog, n, 0)
+    var lines = draws + 1
+    var raw_ = prog.work(lines * n)
+    var seeds: List[D64] = [seed]
+    prep_program_stage(prog.program, SG_DRAW, lines * n, n, _words(prog, seeds), raw_)
+    prep_program_stage(prog.program, SK_PLACE, n, x, n, raw_, 1, n, 0, 0)  # (line 0 is the sample)
+    var start = prog.work(2 * lines)
+    var seg = _sorted_lines(prog, raw_, n, lines, start)
+    var stats = prog.alloc(2 * lines)
+    var unread = prog.work(6)
+    var nb = (n + SK_BLOCK - 1) // SK_BLOCK
+    var parw = _words(prog, par)
+    if which == SGS_KS:
+        var rec = prog.work(2 * SK_KS_REC * nb)
+        prep_program_stage(prog.program, SK_DIST + law, nb, seg, n, start, nb, parw, rec, SK_DIST_KS)
+        prep_program_stage(prog.program, SK_KS_FIN, 1, rec, nb, start, n, 0, 0, KS_ASYMP, stats, unread, unread + 2, unread + 4)
+    else:
+        var rec = prog.work(2 * nb)
+        prep_program_stage(prog.program, SK_DIST + law, nb, seg, n, start, nb, parw, rec, SK_DIST_CVM)
+        prep_program_stage(prog.program, SG_CVM_FIN, 1, rec, nb, start, n, 0, stats, unread)
+    # the null: lines 1 .. of the uniform sample (k + 1/2) / 2^24 against the uniform law, location 0 and scale 1 both known
+    var unit: List[D64] = [D64_ZERO, D64_ONE]
+    var unitw = _words(prog, unit)
+    prep_program_stage(prog.program, SG_FIT + SGS_N * SGD_UNIFORM + which, draws, seg, n, 3, unitw, unitw, stats, 1, 0)
+    var o = prog.alloc(2)
+    prep_program_stage(prog.program, SG_FIT_FIN, 1, stats, lines, 0, o)
+    var known: List[D64] = [dw(f[0]), dw(f[1])]
+    var knownw = _words(prog, known)
+    var nanw = _flag_word(prog, start + 1, 2, n, 1, SM_FLAG_INT_BELOW)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var arena = ran.address()
+    if _w32(arena, nanw) > Float32(0):
+        raise Error("ValueError: goodness_of_fit: `data` must hold no NaN")
+    var names: List[String] = [String("statistic"), String("pvalue"), String("null_distribution"), String("loc"),
+                               String("scale")]
+    var fields = _fields_of(names^)
+    var scalar = List[Int]()
+    var many: List[Int] = [draws]
+    _copy_words(fields.alloc(0, scalar), arena, stats, 2)
+    _copy_words(fields.alloc(1, scalar), arena, o, 2)
+    _copy_words(fields.alloc(2, many), arena, stats + 2, 2 * draws)
+    _copy_words(fields.alloc(3, scalar), arena, knownw, 2)
+    _copy_words(fields.alloc(4, scalar), arena, knownw + 2, 2)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
 def _goodness(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
-    """scipy.stats.goodness_of_fit(dist, data, *, known_params, statistic='ad', n_mc_samples=9999, rng=None) for the
-    distributions whose maximum-likelihood location and scale are closed forms (a normal one's fitted scale, about a fitted
-    mean, is by divisor n - 1, as SciPy fits it here)."""
+    """scipy.stats.goodness_of_fit(dist, data, *, known_params, statistic='ad', n_mc_samples=9999, rng=None). `dist` is a
+    continuous law by its name: the one list of laws ks_1samp, kstest and cramervonmises take (the schema's spellings are
+    the laws' codes of core/special_tails_eval.mojo; a name that is no law is refused there, in words). norm, expon,
+    uniform and laplace, whose maximum-likelihood location and scale are closed forms, fit what is not known (a normal
+    one's fitted scale, about a fitted mean, is by divisor n - 1, as SciPy fits it here); every other law is taken with
+    all its parameters known (`_goodness_known`), and refused in words where one is to be fitted."""
     var xa = _first_array(a, q)
     if len(xa.dims) != 1 or xa.count() == 0:
         raise Error("ValueError: goodness_of_fit: `data` must be a one-dimensional array of at least one value")
-    var dist = q[_Q_CODE]
+    var law = q[_Q_CODE]
     var which = q[_Q_METHOD]
-    if dist < 0 or dist >= SGD_N or which < 0 or which >= SGS_N:
-        raise Error("RuntimeError: stats goodness entry: distribution " + String(dist) + ", statistic " + String(which))
+    if law < 0 or law >= ST_DIST_COUNT or dist_discrete(law) or which < 0 or which >= SGS_N:
+        raise Error("RuntimeError: stats goodness entry: distribution " + String(law) + ", statistic " + String(which))
+    var shapes = fn_numbers(a[_A_NUMBERS], q[_Q_NUMBERS])
+    var count = cont_shape_count(law)
+    if len(shapes) != 0 and len(shapes) != count:
+        raise Error("TypeError: goodness_of_fit: known_shapes holds the distribution's " + String(count)
+                    + " shape parameter(s), all of them or none; got " + String(len(shapes)) + " values")
+    var dist = _closed_family(law)
+    if dist < 0:
+        if len(shapes) != count or q[_Q_LOC_GIVEN] == 0 or q[_Q_SCALE_GIVEN] == 0:
+            raise Error("NotImplementedError: goodness_of_fit: a parameter is fitted for norm, expon, uniform and laplace "
+                        + "alone (closed forms); for this distribution give known_shapes (its " + String(count)
+                        + " shape parameter(s)), known_loc and known_scale")
+        _goodness_known(a, q, f, law, shapes, result)
+        return
     var n = xa.count()
     var draws = q[_Q_DRAWS]
     if draws < 1 or draws > _MAX_DRAWS // n - 1:
