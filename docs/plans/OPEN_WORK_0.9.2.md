@@ -1235,7 +1235,10 @@ body (lane w762).
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
-- (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the
+Read against the code on 2026-12-27 (lane w967): each line below says DONE with its commit, or names the lane of the wave of
+2026-12-27 that does it, or says that no lane has it.
+
+- (OWNER: lane w964) (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the
   four `MultiTask*` forms and `lasso_path` / `enet_path` (item 1 of the lane; items 2 and 3, `early_stopping` /
   `average` of the SGD family and `early_stopping` of the MLPs, are served by lane w698). Owed by w689: (1) a random fit takes
   the in-place row form (`cd_update_coef_kernel`, six launches per coordinate on NVIDIA / AMD; the three-launch form
@@ -1243,68 +1246,71 @@ body (lane w762).
   that reads the coordinate's newest word (a draw with replacement can repeat a coordinate inside an epoch) is a
   measured optimisation for the random path only (an opt-in define and an A/B; the cyclic default is untouched).
 
-- Machine run owed (tombstone of RadiusNeighbors): `shasum -a 256 experiments/removed/RadiusNeighbors.patch`, then the
-  row `RadiusNeighbors.patch <TAB> 110688 <TAB> <sha256> <TAB> 5f409439c745be0fb8c81baa4a979afe8a1af488` (its size and
-  git blob, read from the tree) ADDED to experiments/tombstones/removed_patches.tsv; then the R2 copy of the store
-  refreshed from experiments/removed/.
-- Machine run owed when Andrew asks for a measurement: `linalg.expm`'s cross-over between the batched and the wide
+- DONE (0ee8bfecbf, 2026-12-23): the RadiusNeighbors row of experiments/tombstones/removed_patches.tsv. The R2 copy of the
+  store is refreshed by one command of the orchestrator's (`~/mojolearn-evidence/w967/needs.txt` part B).
+- (NO LANE: a measurement, when Andrew asks) `linalg.expm`'s cross-over between the batched and the wide
   route (gemm/linalg_expm_wide.mojo, threshold order 64 by cost reasoning), orders 32 to 128 on NVIDIA.
-- (2026-12-23, audit w643a of lanes w643 / w643b) Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
+- (OWNER: lane w964) (2026-12-23, audit w643a of lanes w643 / w643b) Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
   device takes the row sweeps (no fast Gram sweeps there: a measured change). A Gram matrix given as an array is served
   since lane w732 (in `fast` it is checked and the fit takes its own route).
   Owner: the CD family's next lane (docs/plans/refused_params_2026-12-23.tsv rows). Written by lane w742, not compiled,
   not run: the Gram sweeps at every width, the nested case, and LassoCV / ElasticNetCV given a matrix.
-- (2026-12-23, lane w742) `stats.kstest` by name takes every continuous distribution the library has, which is six:
+- (OWNER: lane w961) (2026-12-23, lane w742) `stats.kstest` by name takes every continuous distribution the library has, which is six:
   norm, t, chi2, f, beta and gamma (core/special_tails_eval.mojo ST_CONTINUOUS). More names need new distributions, not
   a table row. (Two samples of any rank are served by `ks_2samp` and `kstest` since audit w742a; not compiled, not run.)
 
 Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are in `~/mojolearn-evidence/<lane>/`):
 
-- Host splits that state no work, so a small call is still split: the member fits (`core/member_set_run.mojo`, a fit's
-  cost is not known where it is split), the grouped and unnamed stages of the preparation programs
-  (`x_prep/host/stages.mojo` `_unit_work` / `_block_work` give 0 for them), `survival/cox.mojo`, `combat/combat.mojo` and
-  the others of `w944a/unpriced.txt` (an over-count).
-- Weights not verified to a factor of ten, each low if its cell is software float64 (threads on a middle-sized call,
+- (OWNERS: lane w963 outside `x_prep/`; lane w962 `x_prep/host/stages.mojo`) Host splits that state no work, so a small call is
+  still split: the member fits (`core/member_set_run.mojo`, a fit's cost is not known where it is split), the grouped and
+  unnamed stages of the preparation programs (`x_prep/host/stages.mojo` `_unit_work` / `_block_work` give 0 for them),
+  `survival/cox.mojo`, `combat/combat.mojo` and the others of `w944a/unpriced.txt` (an over-count).
+- (NO LANE) The sites of `w944a/unpriced.txt` that the two lanes' files leave out: 75 of `x_prep/`: 39 in
+  `prep_member.mojo` (13), `encode_texts.mojo` (5), `iterimp_run.mojo`, `column_subset.mojo` (4 each), `utils_fn_entry.mojo`,
+  `scrublet_run.mojo`, `dummy_host.mojo` (3 each), `select_member.mojo`, `prep_x_record.mojo`, `prep_fn_entry.mojo`,
+  `code_counts.mojo` (1 each), and 36 under `x_prep/host/` other than `stages.mojo` (files of lane w962, not in its items:
+  `scrublet_host.mojo` 20, `scorecard_host.mojo` 11, `sort.mojo` 2, `padjust_host.mojo` 2, `mutual_info.mojo` 1); and 2 of
+  `core/special_fn_entry.mojo` (a file of lane w961, not in its items).
+- (OWNERS: lane w962 the two `x_prep/` files, lane w963 the others) Weights not verified to a factor of ten, each low if its cell is software float64 (threads on a middle-sized call,
   never a bit): `signal/host/dpss_host.mojo`, `signal/host/design_host.mojo`, `x_fft/fft_plan.mojo`,
   `x_prep/stats_tests_run.mojo`, `x_prep/prep_markers_run.mojo`, `survival/km.mojo`, `survival/logrank.mojo`,
   `survx/aj.mojo`, `core/padjust64.mojo` (sites and weights: the end of `w944a/weights.tsv`).
-- The host's vectorised GEMM splits from about 0.1 ms of work, because the rule takes 1 ns an operation; whether that
-  split point is right is not measured (`x_cnn/host/gemm_host.mojo` `gemm_tasks`).
-- A packaged model's file is read once by verify's digest check and once by the import, which takes a path: one read
-  needs an import from bytes.
-- A search nested in another meta-estimator refuses a `y` with a class its frozen classifier never saw; a search on its
-  own serves it.
-- 54,282 source sites draw the compiler's "positional `__getitem__` is deprecated" warning (counted in the logs of one
-  Apple build): a targeted lane, before a toolchain that removes the form.
-- 0.9.1's Metal libraries were compiled for macOS 26, as its wheel's tag `macosx_26_0` says; 0.9.2 states macOS 15.0 as
-  the minimum (lane w943) and its payload check decides.
-- For Modular: a Metal kernel that holds two 64-bit words in a `SIMD[DType.uint64, 2]` indexed at run time is not
-  readable by Apple's `air-lld`. Our kernels hold two scalars (`src/sequence/README.md`, lane w947). The reproducer is
-  `~/mojolearn-evidence/w945/repro/`; the report is a local draft and is not sent.
-- Read again in round r50: the first calls of `TunedThresholdClassifierCV`, `GridSearchCV.score_scoring` and
+- (OWNER: lane w963) The host's vectorised GEMM splits from about 0.1 ms of work, because the rule takes 1 ns an operation; whether
+  that split point is right is not measured (`x_cnn/host/gemm_host.mojo` `gemm_tasks`).
+- (OWNER: lane w965) A packaged model's file is read once by verify's digest check and once by the import, which takes a path:
+  one read needs an import from bytes.
+- (OWNER: lane w965) A search nested in another meta-estimator refuses a `y` with a class its frozen classifier never saw; a search
+  on its own serves it.
+- (TOOL WRITTEN by lane w967; the orchestrator runs it when the wave has merged: `docs/plans/GETITEM_REWRITE.md`) 54,595 source sites
+  draw the compiler's "positional `__getitem__` is deprecated" warning (counted in the logs of one Apple build).
+- (NO LANE) The same logs' other deprecated forms, in lines of warning: `__add__` on a pointer 17,236, `UnsafePointer` 3,037,
+  `bitcast` 1,539, `load` 350, `store` 336, `alloc` without a `Layout` 250, `free` 219, `unsafe_ptr` 185, `as_c_string_slice` 184.
+  Each needs its own rewrite, driven by the log as the subscript's is, before a toolchain that removes the forms.
+- DONE (lane w943, merged at 039eab8fe4): 0.9.2's Metal libraries are compiled for macOS 15.0. Read in the Metal builds of
+  2026-12-27 (`~/mojolearn-evidence/w953/runs/r9/`): every Metal library of the ten units states 15.0.0. (0.9.1's were for macOS 26,
+  as its wheel's tag `macosx_26_0` says.)
+- For Modular, two local reports, complete but for the runs named in them, not sent (`~/mojolearn-evidence/w967/modular/`): (1) a
+  Metal kernel that holds two 64-bit words in a `SIMD[DType.uint64, 2]` indexed at run time is not readable by Apple's
+  `air-lld`; our kernels hold two scalars (`src/sequence/README.md`, lane w947); (2) every function a Metal kernel calls is
+  emitted `alwaysinline`, `@no_inline` ones too, so a kernel's size multiplies with each shared call (AGENTS.md part 6).
+- (NO LANE: the orchestrator reads it in the next round; r50 stopped at one library and timed none) The first calls of `TunedThresholdClassifierCV`, `GridSearchCV.score_scoring` and
   `make_scorer` (323, 332 and 267 ms in r49, twins of the same work about 2 ms). Contention at the start of the serial
   pass is inferred, not measured.
-- The byte language model's loading of the block-scaled FP8 and FP4 profiles: section E1b, the open line.
+- (OWNER: lane w965) The byte language model's loading of the block-scaled FP8 and FP4 profiles: section E1b, the open line.
+- (NO LANE: after lane w961, whose size runs may still use it) `src/x_prep/diag_w953.mojo`, the diagnostic functions of the kernel-size
+  wave, is to be deleted: its own first lines say so, nothing imports it and no unit holds it.
 
-- **Far logarithms of t, f and beta at very large shapes (found by audit w953b, 2026-12-27; older than that lane).**
+- (OWNER: lane w961) **Far logarithms of t, f and beta at very large shapes (found by audit w953b, 2026-12-27; older than that lane).**
   `logcdf` / `logsf` below 1e-300 at shapes past about 1e11 lose digits (`stats.t.logsf(40, 1e15)`: relative error
   about 1e-7). It needs a new numerical form for the far logarithm at large shapes (core/tails_d64.mojo
-  `d_log_beta_far`, `d_student_ask`), with a hand-worked verify test and a fault arm. Owner: a lane after the
-  kernel-size wave (w953, w956) lands; not started.
-- **The integral laws' kernels are not counted against the Metal size budget (lane w953, 2026-12-27).** 77 kernels of
-  the 11 integral laws are missing from `~/mojolearn-evidence/w953/SIZES-PREDICTED.tsv`; the whole-unit Metal build
-  prints `inlined=` for each: any over one million is cut by the same means (AGENTS.md part 6). Owner: the
-  orchestrator reads them at the first whole build of the unit that holds them (since lane w956: `launchlawslast`).
-- **A kernel that holds a quantile of a law on whole numbers is over the Metal size budget (found by lane w956,
-  2026-12-27, in the orchestrator's run `~/mojolearn-evidence/w953/runs/r4-prep-whole3`: 14,614,994 inlined, written
-  25,559).** It is the counts' draw (x_prep/stats_vectors.mojo `count_draws_at`: `disc_quantile` of the binomial and of
-  the hypergeometric law, chosen a value by the stage's word). core/discrete_d64.mojo `disc_quantile` asks `_reaches`
-  at five sites and `disc_tail` at one, each side a compile-time instance: eleven copies of a law's tail. The same
-  holds for x_prep/stats_exact.mojo:277 and x_prep/stats_ranks.mojo:869, 875. The cure is lane w953's: on Apple the
-  search is one loop of turns over one site of the tail, the side a run-time word there (the incomplete beta's and
-  gamma's asks of core/tails_d64.mojo; `_hyper_tail` has it already), and the draw's two laws one kernel each, chosen
-  at the launch; the same calls on the same operands in the same order (`~/mojolearn-evidence/w956/needs.txt` item 6).
-  Until then Apple's linker grows on that kernel when unit `launchsums` is built. Owner: a lane of its own; not started.
+  `d_log_beta_far`, `d_student_ask`), with a hand-worked verify test and a fault arm.
+- DONE (lane w953 rounds 4 and 5: 476f21bfcd, 286922ef88, d8bc4b5ce3, 5ee07a48b6, merged at 70ea5f2c77): the integral laws'
+  kernels are inside the Metal size budget. Unit `launchlawslast` built whole on 2026-12-27: 77 Metal libraries, the largest of
+  the 67 kernels linked in that build 854,967 (`~/mojolearn-evidence/w953/runs/r8/`).
+- DONE (lane w953 round 4: 16488a3842, fe47d0a498, db056fcb03, merged at 70ea5f2c77): the kernels that hold a quantile of a law on
+  whole numbers. The counts' draw went from 14,614,994 to 1,042,282 in round 4; after round 5 the largest kernel linked for
+  `launchsums`, the unit that holds it, is 540,009, and no kernel of the ten units is over the budget (the largest of the last
+  build 939,178, `runs/r9/`). The 36 between 700,000 and 1,000,000: lane w961.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
@@ -1359,6 +1365,10 @@ lines, `tools/tests/test_untangle_demo.py` holds the cuts):
   one caller's module, `core/member_host_params.mojo` (22 units per such edit before, 8 after). Its two edits since
   2026-12-21 were one of each kind. Left at 22: a field added, which changes the layout every holder compiles, so no
   split of the file helps; batch field additions, as for `core/member_schema_types.mojo`.
+
+OWNER of every open line below: lane w968 (wave of 2026-12-27). Read against the code at d3e4a3c044 (lane w967): none is done
+yet, and the counts have grown since they were written (`core/member_host_door.mojo` 5,953 lines, `core/member_schema.mojo`
+3,265, `core/member_state_ops.mojo` 2,695, `core/member_schema_types.mojo` 2,389, `core/member_abi.mojo` 1,813).
 
 Open, by lines x libraries and how often a routine change edits them (`git log 619595f21f..`):
 
@@ -1707,17 +1717,26 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   `tools/ops/install_checks.sh` on the Mac; then `julia-package.yml` with the 0.9.2 records commit as `rev` (its jobs
   `old-macos` and `metal-refused` test the fall-back on a real Mac). STILL OPEN: the reviewer's crash on macOS 27 is
   not reproduced; the start check sees a Metal that crashes on a first kernel, not a crash in one later kernel.
-  The Julia job becomes permanent (on main), with coverage and `stub_forms.jl` in the test suite; tags after
-  registration (TagBot).
+  WRITTEN by lane w967, 2026-12-27, not run: `Pkg.test` runs `stub_forms.jl` and `stub_forms_typed.jl` when the library it loads
+  is the stand-in; `light-checks.yml` job `julia` runs that on every push that changes the package, on Julia 1.10 and the
+  newest, with coverage; `julia-package.yml` starts by hand only (light-checks refuses a second workflow that starts by
+  itself); the package's own tag after registration and the TagBot workflow to add with the first merged version are in
+  docs/release/JULIA.md. LEFT: the runs (`~/mojolearn-evidence/w967/needs.txt` part D), and what is Andrew's (H).
 - CRAN waits until after the next release (Andrew).
-- The Arm CPU column workflow (`cpu-column.yml`) must be on main before it can be dispatched.
-- Package size: the macOS wheel with the verify models was about 252 MB against a 250 MiB limit; measure again
-  after the wheel-size packing and the verify data files.
+- (AT THE MERGE TO MAIN) The Arm CPU column workflow (`cpu-column.yml`) is written and on the join; GitHub can start it only once
+  main holds it.
+- (AT THE RELEASE) Package size: the macOS wheel with the verify models was about 252 MB against a 250 MiB limit; measured again
+  on the packed wheels: `python3 tools/ops/release_channels.py sizes --index pypi --dist <dist>`.
 - At the freeze: the one cross-vendor verification (NVIDIA once, AMD once, Apple, CPU first), the verify seal, the
   sealed files, then channels.
 
 - (2026-12-23, the orchestrator, after merging lanes w630 / w631) THE FORMATS LIBRARY GREW from 36,856 to 103,363
   compiled lines (+180%) when the SingleCellData container (a member family) and the HDF5 writer joined it: the
   member machinery a family brings is expected, but 66,000 lines is large for a container that does no arithmetic.
-  Owed: `python3 tools/ops/core_reach.py --out DIR` (chains.tsv, hubs.tsv) for the formats unit, name the imports
-  that brought the lines, and cut what the container does not need (section F2's method).
+  READ 2026-12-27 (lane w967, over the unit's list of files in `~/mojolearn-evidence/w943/reach.tsv`; 118,333 lines now): ONE import
+  brings the machinery the container does not need, `src/formats/h5ad_entry.mojo:43`
+  (`core.member_state_ops.member_state_output_mint`): with it come the host door, the model archive, the host parameters, the
+  ONNX import and the neighbours', kernel methods' and signal's schema hooks behind them. No other file of `formats/` and
+  neither file of the unit's own (`capi/split/unit_formats.mojo`, `formats/member_route_rows_scd.mojo`) names one of those.
+  OWNER: lane w968 (section F2, the line of `core/member_state_ops.mojo`: the mint in a module of its own); then the
+  import above names that module, and `core_reach.py --budget write` records the smaller row.
