@@ -322,7 +322,8 @@
     "random": {},
     "optsearch": {},
     "integrate": {},
-    "fpeight": {}
+    "fpeight": {},
+    "fpeightnn": {}
   },
   "lanes": {
     "estimator:ARDRegression": "b4a1bd9d19953aa4407aebef243ba1d662629f642a9b8dbe29656814d611c831",
