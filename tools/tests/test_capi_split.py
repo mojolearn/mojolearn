@@ -227,6 +227,58 @@ def test_the_family_routing_and_the_table_routing_are_two_modules(monkeypatch):
                                                   for g in cs.STAGE_GENERATED)
 
 
+def test_a_caller_that_asks_a_fixed_set_of_families_has_its_own_map(tmp_path, monkeypatch):
+    # 2026-12-27: the admission's and the splitters' split forms held the whole family map in twelve libraries that route
+    # no state; each has a module over the families it asks, and a family it never asks moves none of its bytes
+    import pytest
+    for rel, text in {
+            "core/member_families.mojo": "".join("comptime MEMBER_FAMILY_%s = %d\n" % (n, i)
+                                                 for i, n in enumerate(("A", "B", "C", "D"))),
+            "core/seam_family_map.mojo": "from x import MEMBER_FAMILY_D\n\n\n@always_inline\n"
+                "def gate(family: Int) -> Int:\n    \"\"\"The map.\"\"\"\n    if family == MEMBER_FAMILY_A:  # not MEMBER_FAMILY_C\n"
+                "        return 1\n\n    return 0\n\n\ndef other(family: Int) -> Bool:\n    return family == MEMBER_FAMILY_D\n",
+            "f/by_gate.mojo": "def g(family: Int):\n    var unit = split_unit_of_family(family)\n"
+                "    var fixed = split_unit_of_family(MEMBER_FAMILY_B)\n",
+            "f/by_name.mojo": "def g():\n    var unit = split_unit_of_family(MEMBER_FAMILY_C)\n"}.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    monkeypatch.setattr(cs, "SRC", tmp_path)
+    monkeypatch.setattr(cs, "SPLIT_FAMILY_LEAVES", {"gate": ("f/by_gate.mojo", "gate"), "name": ("f/by_name.mojo", None),
+                                                    "blind": ("f/by_gate.mojo", None)})
+    assert cs.leaf_families("gate") == [0, 1] and cs.leaf_families("name") == [2]
+    with pytest.raises(SystemExit):
+        cs.leaf_families("blind")  # it asks by a variable and names no gate
+    m = {"units": [{"unit": "alpha", "families": [0, 3]}, {"unit": "beta", "families": [1, 2]}]}
+    text = cs.gen_family_leaf(m, "gate")
+    assert "    if family == 0:\n        return 0\n    if family == 1:\n        return 1\n    return -1" in text
+    assert "    if family == 2:\n        return 1\n    return -1" in cs.gen_family_leaf(m, "name")
+    # a family the caller never asks, given to a unit or moved, leaves its module byte for byte
+    assert cs.gen_family_leaf({"units": [{"unit": "alpha", "families": [0]}, {"unit": "beta", "families": [1, 2, 3, 9]}]},
+                              "gate") == text
+    assert cs.family_leaf_file("gate") == "core/split_unit_map_families_gate.mojo"
+
+
+def test_the_repositorys_own_family_leaves_answer_as_the_whole_map():
+    # over the real unit map: each caller's module names each family it can ask with the unit the whole map gives it
+    m = cs.load_map()
+    owner = {}
+    for i, u in enumerate(m["units"]):
+        for f in u["families"]:
+            owner.setdefault(f, i)
+    for name in cs.SPLIT_FAMILY_LEAVES:
+        said = {}
+        for line, unit in re.findall(r"    if (family == .*):\n        return (\d+)\n", cs.gen_family_leaf(m, name)):
+            for f in re.findall(r"family == (\d+)", line):
+                said.setdefault(int(f), int(unit))
+        assert said == {f: owner[f] for f in cs.leaf_families(name)}, name
+        # the module is one the staging walk takes as build-written, and the form imports it and not the whole map
+        module = cs.family_leaf_file(name)[:-5].replace("/", ".")
+        assert module.startswith(cs.STAGE_GENERATED)
+        text = (cs.SRC / cs.SPLIT_FAMILY_LEAVES[name][0]).read_text()
+        assert "from %s import split_unit_of_family\n" % module in text
+    assert set(cs.leaf_families("split")) == {cs.member_leaves.family_numbers(cs.SRC / cs.FAMILIES)["SPLIT"]}
+
+
 def test_a_split_form_on_disk_without_an_overlay_row_is_a_problem(tmp_path):
     # lane w55-layers: a form nobody listed is never staged, and the split build compiles the single form silently
     for rel in ("capi/split/front/core/seam_a.mojo", "capi/split/front/fam/seam_b.mojo", "core/seam_a.mojo"):

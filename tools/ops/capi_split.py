@@ -49,7 +49,7 @@ in every library's runtime search path). The evidence rows that run only the bui
 
 STAGING. The closure of the C root and of every unit's rows is staged from the checkout exactly as capi_build.sh
 stages the single library (tools/ops/stage.py `sources`: no adapter, no Python), then the split files are
-added: core/split_unit.mojo, the unit roots (capi/split/unit_<unit>.mojo), the front overlay (capi/split/front/...)
+added: core/split_unit.mojo and core/split_unit_hook.mojo, the unit roots (capi/split/unit_<unit>.mojo), the front overlay (capi/split/front/...)
 OVER the originals it names, and core/split_unit_names.mojo, core/split_unit_map_families.mojo and
 core/split_unit_map_tables.mojo GENERATED from the map (never committed; `STAGE_GENERATED`). Every root of
 the build reads the same staged tree, so a unit's closure goes through the front's resolver (which imports no rows)
@@ -146,6 +146,7 @@ FUNCTION_ROWS = "core/function_route_rows.mojo"
 FAMILIES = "core/member_families.mojo"
 HEADER = "capi/mojolearn_core.h"
 SPLIT_RUNTIME = "core/split_unit.mojo"
+SPLIT_HOOK = "core/split_unit_hook.mojo"  # a unit's param hook asked from the generated hooks form (`hook_forms`)
 SPLIT_UNIT_SLOTS = 128  # core/split_unit.mojo SPLIT_UNIT_SLOTS
 NAME_RE = re.compile(r"^[a-z]+$")  # core/split_unit.mojo `_split_locate`: a unit name has no '_'
 # the rows files live in their family directories (lane split-coremove, 2026-12-08); verify_commands stays in core/
@@ -405,6 +406,65 @@ def gen_families(m):
                      + _family_fns(m)) + "\n"
 
 
+#: THE FAMILIES' MAP OF ONE CALLER (2026-12-27; docs/plans/OPEN_WORK_0.9.2.md F2). Two split forms ask the map for a
+#: fixed set of families only, and they put the whole map into twelve libraries that route no state: the admission's
+#: (through core/member_host_surface.mojo) and the splitters'. Each imports its own generated module, the same function
+#: name over the families it can ask and no others, so a family given to a unit rebuilds the libraries that hold the
+#: resolver (core/member_route_resolve.mojo, which takes any family) and not those twelve. A compare chain as the whole
+#: map's, shorter: no lookup, no call added. {name: (the split form, the function of FAMILY_GATE whose families it asks
+#: by variable, or None: it names every family it asks)}. The other callers (seam_archive, seam_door_family,
+#: seam_schema_finish, seam_seq_steps, seam_capi_results) are only in libraries that hold the resolver too: a module of
+#: their own would take no library off an edit.
+SPLIT_FAMILY_LEAVES = {
+    "admit": ("capi/split/front/core/seam_admit.mojo", "seam_admit_module"),
+    "split": ("capi/split/front/core/seam_split.mojo", None),
+}
+FAMILY_GATE = "core/seam_family_map.mojo"
+FAMILY_ASKED = re.compile(r"\bsplit_unit_of_family\(\s*([^()\s]+)\s*\)")
+
+
+def family_leaf_file(name):
+    """The generated module of caller NAME (SPLIT_FAMILY_LEAVES), import-root-relative."""
+    return "%s_%s.mojo" % (SPLIT_FAMILIES[:-5], name)
+
+
+def leaf_families(name):
+    """The family numbers caller NAME (SPLIT_FAMILY_LEAVES) can ask: those it names in a `split_unit_of_family` call,
+    and, when it asks by a variable, those its gate (a function of FAMILY_GATE) names. A form that asks by a variable
+    and has no gate is refused: its set cannot be read."""
+    form, gate = SPLIT_FAMILY_LEAVES[name]
+    asked = set(FAMILY_ASKED.findall(re.sub(r"#[^\n]*", "", (SRC / form).read_text())))
+    names = {a[len("MEMBER_FAMILY_"):] for a in asked if a.startswith("MEMBER_FAMILY_")}
+    if any(not a.startswith("MEMBER_FAMILY_") for a in asked):
+        body = gate and re.search(r"^def %s\([^\n]*\n((?:[ \t][^\n]*\n|\n)*)" % re.escape(gate),
+                                  (SRC / FAMILY_GATE).read_text(), re.M)
+        if not body:
+            raise SystemExit("capi_split: %s asks split_unit_of_family by a variable and no function of %s says which "
+                             "families (SPLIT_FAMILY_LEAVES)" % (form, FAMILY_GATE))
+        names |= set(re.findall(r"\bMEMBER_FAMILY_(\w+)", re.sub(r"#[^\n]*", "", body.group(1))))
+    numbers = member_leaves.family_numbers(SRC / FAMILIES)
+    unknown = sorted(names - set(numbers))
+    if unknown or not names:
+        raise SystemExit("capi_split: %s asks for families the record does not name: %s" % (form, unknown or "none found"))
+    return sorted(numbers[n] for n in names)
+
+
+def gen_family_leaf(m, name):
+    """core/split_unit_map_families_<name>.mojo: `split_unit_of_family` over `leaf_families(name)` only. Its bytes move
+    when one of those families moves between units or the unit order changes, never for another family."""
+    wanted = set(leaf_families(name))
+    out = ["def split_unit_of_family(family: Int) -> Int:",
+           '    """The unit holding `family`\'s route row, for the families %s asks; -1 for any other."""'
+           % SPLIT_FAMILY_LEAVES[name][0].rsplit("/", 1)[1]]
+    for i, u in enumerate(m["units"]):
+        held = [f for f in u["families"] if f in wanted]
+        if held:
+            out.append("    if %s:\n        return %d" % (_either("family", held), i))
+    out.append("    return -1")
+    return "\n".join(_GEN_HEAD + ['"""The split C library\'s routing of the member families one caller asks '
+                                  '(core/split_unit.mojo)."""', "", ""] + out) + "\n"
+
+
 def gen_tables(m):
     """core/split_unit_map_tables.mojo (SPLIT_TABLES): which unit holds a function entry table's rows and the routed
     tables' words. Its bytes move when a table moves between units or the unit order changes."""
@@ -448,7 +508,7 @@ def hook_forms(m, text):
             "from core.member_schema_types import SchemaEstimator, SchemaValue"]
     # (lane w55-layers: the front's form imported SPLIT_UNIT_COUNT from the routing map and never used it, which put the
     # map, and so every family and table move, in the closure of every image that admits a schema)
-    front = head + ["from core.split_unit import split_unit_hook"]
+    front = head + ["from core.split_unit_hook import split_unit_hook"]
     direct = sorted({module_of[fn] for _c, fn in cases if module_of.get(fn) not in owner})
     for module in direct:
         front.append("from %s import %s" % (module, ", ".join(sorted(fn for _c, fn in cases if module_of[fn] == module))))
@@ -526,8 +586,11 @@ def stage(m, dest, unbuilt=()):
         shutil.copy2(SRC / source, dest / target)
     (dest / SPLIT_RUNTIME).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(SRC / SPLIT_RUNTIME, dest / SPLIT_RUNTIME)
+    shutil.copy2(SRC / SPLIT_HOOK, dest / SPLIT_HOOK)
     (dest / SPLIT_NAMES).write_text(gen_names(m))
     (dest / SPLIT_FAMILIES).write_text(gen_families(m))
+    for name in SPLIT_FAMILY_LEAVES:
+        (dest / family_leaf_file(name)).write_text(gen_family_leaf(m, name))
     (dest / SPLIT_TABLES).write_text(gen_tables(m))
     # the schema hooks: the front's form over the generated dispatch, and each unit's own hooks
     hooks_file = dest / HOOKS

@@ -157,6 +157,26 @@ def test_a_backslash_continuation_keeps_its_next_line():
     assert mc.code_text("var x = 1 + \\  # no\n") != mc.code_text("var x = 1 + \\\n")
 
 
+def test_the_indentation_is_code_tabs_included():
+    base = "def f(x: Int) -> Int:\n    if x > 0:\n        return 1\n    return 2\n"
+    # a statement moved out of its block, and a tab for spaces, are other code
+    assert not same(base, "def f(x: Int) -> Int:\n    if x > 0:\n        return 1\n        return 2\n")
+    assert not same(base, "def f(x: Int) -> Int:\n    if x > 0:\n\treturn 1\n    return 2\n")
+    assert mc.code_text("def f():\n\t\"\"\"doc\"\"\"\n\treturn 1\n") == "def f():\n\treturn 1"
+
+
+def test_an_escaped_identifier_hides_no_code():
+    # read as a comment from its `#`, the two files would have one digest
+    assert not same("var `a#b` = 1\n", "var `a#b` = 2\n")
+    assert mc.code_text("# `a` in a comment\nvar x = 1\n") == "var x = 1"
+    assert mc.code_text('def f():\n    """`a` in a docstring."""\n    return 1\n') == "def f():\n    return 1"
+
+
+def test_a_comment_a_tool_reads_is_a_comment():
+    base = "def f(n: Int):\n    for i in range(n):  # driver-loop: over the layers\n        g(i)\n"
+    assert same(base, "# TOMBSTONE: MOJOLEARN_X deleted\n" + base.replace("  # driver-loop: over the layers", ""))
+
+
 # ---- any doubt is the whole file
 
 def test_every_doubt_is_keyed_by_the_raw_bytes():
@@ -177,6 +197,9 @@ def test_every_doubt_is_keyed_by_the_raw_bytes():
         "a continued last line": "var s = 1 + \\",
         "a caller's place": "def f():\n    debug_assert(True, 'x')\n",
         "a source location": "def f():\n    return __source_location()\n",
+        "a call location by its public name": "def f():\n    return call_location()\n",
+        "a backtick": "var `a#b` = 1\n",
+        "a backtick with a quote in it": "var `a\"b` = 1  # c\nvar s = \"x\"\n",
     }
     for why, source in doubts.items():
         assert mc.code_text(source) is None, why

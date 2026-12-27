@@ -47,12 +47,13 @@ def test_the_ceilings_are_pinned():
         "notice": sorted(DEMO.NOTICE_TEXT_LIBRARIES | {"front"}),
     }
     assert len(DEMO.CEILINGS["param"]) == 3 and len(DEMO.CEILINGS["estimator"]) == 4
-    # (lane w822: 22 with the metricsfn unit whole; two of the four units cut out of it hold the family map too; lane w860:
-    # of the ten units cut out of series and stats, one does: survival)
-    assert len(DEMO.CEILINGS["family"]) == 2 and len(DEMO.CEILINGS["family_unit"]) == 25
+    # (2026-12-27: 25 while the admission's and the splitters' split forms held the whole family map; 12 with the
+    # resolver, the front and the index unit now)
+    assert len(DEMO.CEILINGS["family"]) == 2 and len(DEMO.CEILINGS["family_unit"]) == 14
     # (lane w755: the renderer left decomposition, trees and stats, which wanted a category or one text of it only:
-    # core/member_notice_category.mojo; formats joined with read_h5ad's state output)
-    assert len(DEMO.CEILINGS["notice"]) == 8 and not {"decomposition", "trees", "stats"} & DEMO.CEILINGS["notice"]
+    # core/member_notice_category.mojo; 2026-12-27: it left formats, lmcausal and nnrt with core/member_state_mint.mojo)
+    assert len(DEMO.CEILINGS["notice"]) == 5 and not {"decomposition", "trees", "stats", "formats", "lmcausal",
+                                                       "nnrt"} & DEMO.CEILINGS["notice"]
     assert set(DEMO.SCENARIOS) == set(DEMO.EDITS) == set(DEMO.CEILINGS)
 
 
@@ -210,6 +211,37 @@ def test_the_modules_cut_out_of_a_hub_reach_no_hub():
     ensemble = (ROOT / "src/ensemble/ensemble_member.mojo").read_text()
     assert "from core.meta_fitted_copy_late import meta_fitted_copy_late" in ensemble
     assert not re.search(r"^\s*from core\.(?:meta_fitted_copy|member_meta_archive|member_state_ops) import", ensemble, re.M)
+
+
+def test_no_library_takes_a_hub_back_for_one_name():
+    # 2026-12-27: the import lines that keep a hub out of a library (the module on the left may import none of the hubs
+    # on the right: read directly, since the single forms of the seams reach every family)
+    hubs = {
+        "core/member_host_make.mojo": ("member_host_door", "member_state_ops", "member_meta_archive"),
+        "core/member_host_params.mojo": ("member_host_door", "member_state_ops", "member_meta_archive"),
+        "core/member_state_mint.mojo": ("member_host_door", "member_state_ops", "member_meta_archive", "meta_fitted_copy",
+                                        "member_notice_text"),
+        "core/meta_children.mojo": ("member_host_door", "member_state_ops", "member_meta_archive"),
+        "core/gp_kernel_states.mojo": ("member_host_door",),
+        "core/member_param_tree.mojo": ("member_host_door",),
+        "core/archive_load_state.mojo": ("member_host_door",),
+        "core/seam_host_forest.mojo": ("member_host_door",),
+        "capi/split/front/core/seam_host_forest.mojo": ("member_host_door",),
+        "capi/split/front/core/seam_meta_walk.mojo": ("meta_fitted_copy", "member_meta_archive"),
+        "ensemble/host_forest_admit.mojo": ("member_host_door",),
+        "tokenizer/corpus_entry.mojo": ("member_host_door",),
+        "autograd/import_entry_nn2b2.mojo": ("member_state_ops",),
+        "formats/h5ad_entry.mojo": ("member_state_ops",),
+        "transformer/causal_blocks_result.mojo": ("member_state_ops",),
+        "core/split_unit.mojo": ("member_schema_types",),
+        "core/fn_entry_kit.mojo": ("member_schema_types", "member_schema_text"),
+        "capi/split/front/core/seam_admit.mojo": ("split_unit_map_families",),
+        "capi/split/front/core/seam_split.mojo": ("split_unit_map_families",),
+    }
+    for rel, never in hubs.items():
+        text = (ROOT / "src" / rel).read_text()
+        for hub in never:
+            assert not re.search(r"^\s*from core\.%s import" % hub, text, re.M), "%s imports core/%s.mojo" % (rel, hub)
 
 
 def test_the_one_leaves_reader_finds_every_leaf_and_refuses_a_reused_number(tmp_path):

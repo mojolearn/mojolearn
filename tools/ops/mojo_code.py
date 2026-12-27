@@ -35,13 +35,21 @@ so a doubtful file is keyed as before: wide, never wrong):
     file's);
   * a raw string with a backslash directly before a quote character (where the string ends there depends on the rule
     for raw strings, which this reader does not decide);
+  * a backtick in the code (an escaped identifier may hold a `#` or a quote);
   * brackets that do not balance, or a file that ends inside a continued line;
-  * a word of LOCATION_WORDS in the code: the line numbers of that file are compiled into its library.
-LINE NUMBERS are otherwise in no library: the build passes no debug level (tools/ops/capi_build.sh), and
-tools/ops/unit_reuse.py keys every file raw when a flag asks for one or for assertions (`raw_flags`).
+  * a word of LOCATION_WORDS in the code: the file asks for its caller's file and line itself.
+WHAT A COMMENT EDIT CAN STILL CHANGE IN A LIBRARY: A LINE NUMBER IN A CRASH'S TEXT, AND NOTHING ELSE. The standard
+library's bounds check, on by default, compiles the caller's file, line and column into its abort message ("At:
+<file>:<line>:<col>: Assert Error: ..."), so a comment that adds a line moves that number for the code below it. A
+library taken on an equal code key prints the line of the source it was compiled from. No answer, refusal or bit reads
+it, and only a laptop round takes libraries on this key (tools/ops/unit_reuse.py; the boxes' store and the release key
+raw bytes). When a flag asks for a debug level or sets the assertions, unit_reuse.py keys every file raw (`raw_flags`).
+A COMMENT A TOOL READS (`# driver-loop:`, `# small-loop(...)`, `# TOMBSTONE:`, a lint's allow mark) is a comment here:
+the compiler does not read it, and the tools that do read the source themselves, never this key. The mark of a fast-only
+file is read from the raw file by capi_split.identical_key_skip, which decides which files a key holds.
 
-DOCSTRINGS THAT SHIP. No library holds a docstring of a .mojo file: the documentation of the public names is written
-by the adapter generators from the schema rows, which are string literals of generated tables (code, kept). The one
+DOCSTRINGS THAT SHIP. No source reads a docstring at run time or builds a table from one, and no library holds a
+docstring of a .mojo file: the documentation of the public names is written by the adapter generators from the schema rows, which are string literals of generated tables (code, kept). The one
 place where a .mojo docstring is the shipped text is the Mojo package itself (DOCS_SHIPPED: its files keep their
 docstrings in the key, public and private alike).
 
@@ -59,12 +67,12 @@ RAW_FORM = b"mojolearn.mojo-raw.v1\0"
 STRING_PREFIXES = frozenset(("", "r", "b", "br", "rb", "u"))
 #: a header whose body may open with a docstring
 DEF_WORDS = frozenset(("def", "fn", "struct", "trait", "class"))
-#: words that compile the caller's file and line into the library
-LOCATION_WORDS = re.compile(r"(?<![A-Za-z0-9_])(?:__call_location|__source_location|debug_assert)(?![A-Za-z0-9_])")
+#: words by which a file itself compiles a file and a line into the library
+LOCATION_WORDS = re.compile(r"(?<![A-Za-z0-9_])(?:(?:__)?(?:call|source|current)_location|debug_assert)(?![A-Za-z0-9_])")
 #: tree-relative prefixes of the files whose docstrings are shipped text (module note DOCSTRINGS THAT SHIP)
 DOCS_SHIPPED = ("mojo_api/",)
 
-_OPEN = re.compile(r"#|\"\"\"|'''|\"|'")
+_OPEN = re.compile(r"#|`|\"\"\"|'''|\"|'")
 _STOP = {'"""': re.compile(r'\\|"""'), "'''": re.compile(r"\\|'''"),
          '"': re.compile(r'\\|"|\n'), "'": re.compile(r"\\|'|\n")}
 _LONE = re.compile(r"\0(\d+)\0")
@@ -104,6 +112,8 @@ def code_text(text: str, keep_docs: bool = False) -> str | None:
             masked.append(text[pos:])
             break
         start = m.start()
+        if m.group() == "`":
+            return None  # an escaped identifier: a `#` or a quote inside it opens nothing
         if m.group() == "#":
             masked.append(text[pos:start])
             end = text.find("\n", start)

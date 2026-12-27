@@ -34,10 +34,11 @@ literal byte for byte; a file read with any doubt by its raw bytes), in core_rea
 CODE_KEY, with core_reach's column part (`build_common`) unchanged. A unit's seam with the front is in its key the same
 way: the files both hold, by their code. The boxes' store (tools/ops/unit_store.py) and the release's keys are not
 changed: they read raw bytes.
-  What can differ between a library taken on an equal code key and one compiled now: nothing the compiler reads but
-  line numbers, which are in no library unless a flag asks for them (`raw_flags`: a debug level or assertions; every
-  file is then keyed raw, the key above) or the file names a word that compiles its caller's place in
-  (mojo_code.LOCATION_WORDS: that file is keyed raw).
+  What can differ between a library taken on an equal code key and one compiled now: the line number a crash prints. The
+  standard library's bounds check compiles its caller's file and line into its abort message, so a library taken after
+  a comment that added a line names the old line there; no answer, refusal or bit reads it (mojo_code.py's note). A flag
+  that asks for more (`raw_flags`: a debug level or assertions) keys every file raw, the key above, and so does a file
+  that asks for a place itself (mojo_code.LOCATION_WORDS).
   The seam units.json records (capi_split.seam_digests) stays the raw one. A library whose key is equal and whose row
   holds the seam its own build recorded is taken, and its row is written with this tree's seam (`judge`, `take`).
   unit_files.tsv holds the digests the key holds, so a CAUSE names only a file whose code moved.
@@ -235,8 +236,8 @@ def tree_facts(m, tree, roots, target, mode, flags, workers) -> Facts:
 # ---------------------------------------------------------------- the code key
 
 def raw_flags(flags) -> str:
-    """The flag that makes a library hold its files' line numbers ("" when none does): every file is then keyed by
-    its raw bytes, as core_reach keys it (module note THE CODE KEY)."""
+    """The flag that makes a library hold more of its files' places than the bounds checks' ("" when none does): every
+    file is then keyed by its raw bytes, as core_reach keys it (module note THE CODE KEY)."""
     for flag in flags or ():
         text = str(flag)
         if text == "-g" or "debug" in text.lower() or "ASSERT" in text:
