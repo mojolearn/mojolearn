@@ -783,6 +783,12 @@ def _mills_slope(t: D64) -> D64:
     """1 - t M(t), minus the slope of Mills' ratio; past 30 its series r (1 - 3 r + 15 r^2 - ..), r = 1 / t^2."""
     if not dgt(t, _THIRTY):
         return dsub(D64_ONE, dmul(t, _mills(t)))
+    return _mills_slope_far(t)
+
+
+@always_inline
+def _mills_slope_far(t: D64) -> D64:
+    """`_mills_slope` past 30: its series."""
     var r = ddiv(D64_ONE, dmul(t, t))
     var s = D64_ONE
     for k in range(17, 1, -2):  # small-loop(the series' eight terms of one scalar)
@@ -812,6 +818,67 @@ def _invgauss_log_tail[UPPER: Bool](x: D64, mu: D64) -> D64:
     differ by 4 / mu, so e^(2 / mu) phi(w) = phi(u) and the tails are phi(u) (M(u) - M(w)) and phi(u) (M(-u) + M(w)), M
     Mills' ratio (lane w831: 2 / mu and the logarithm of Phi(-w) cancelled at a small mu, and the two terms of the upper tail
     at a large x: 1e-10 of it at mu = 1e6, x = 1e12)."""
+    comptime if is_apple_gpu():
+        return _invgauss_log_side(x, mu, UPPER)
+    else:
+        return _invgauss_log_plain[UPPER](x, mu)
+
+
+@always_inline
+def _invgauss_log_side(x: D64, mu: D64, upper: Bool) -> D64:
+    """`_invgauss_log_tail` IN AN APPLE KERNEL (the module note, ONE SITE; lane w953 round 5): Mills' ratio stands at one site,
+    where the other columns' statements (`_invgauss_log_plain`, `_mills_gap`, `_mills_slope`) name it six times a tail (some
+    60,000 instructions each; the three invgauss kernels of the censored fit held it 24 times). The site's turns are the
+    points those statements read, in their order: the rule's sixteen nodes, or the gap's two ends, or the two ends of the
+    sum. The same calls on the same operands; a change to either form is made to both."""
+    var root = dsqrt(x)
+    var u = ddiv(ddiv(dsub(x, mu), mu), root)
+    var d = ddiv(D64_TWO, root)
+    var head = d_norm_logpdf(u)
+    var gap = dgt(u, dneg(_FOUR)) if upper else dgt(u, D64_ZERO)  # M(u) - M(u + d) is read, else M(-u) + M(u + d)
+    var narrow = gap and not dgt(d, dmul(_QUARTER, dmax(D64_ONE, u)))  # (`_mills_gap`'s rule: the gap by the integral)
+    var half = dmul(D64_HALF, d)
+    var middle = dadd(u, half)
+    var total = D64_ZERO
+    var first = D64_ZERO
+    var second = D64_ZERO
+    var turns = 16 if narrow else 2
+    for turn in range(turns):  # small-loop(the rule's nodes, or the two ends)
+        var t: D64
+        var gw = D64_ZERO
+        if narrow:
+            var gx = D64_ZERO
+            gl16_at(turn >> 1, gx, gw)
+            var off = dmul(half, gx)
+            t = dadd(middle, off) if (turn & 1) == 0 else dsub(middle, off)
+        elif turn == 0:
+            t = u if gap else dneg(u)
+        else:
+            t = dadd(u, d)
+        var near = not narrow or not dgt(t, _THIRTY)
+        var m = D64_ZERO
+        if near:
+            m = _mills(t)
+        if not narrow:
+            if turn == 0:
+                first = m
+            else:
+                second = m
+        else:
+            var slope = dsub(D64_ONE, dmul(t, m)) if near else _mills_slope_far(t)  # (`_mills_slope`)
+            if (turn & 1) == 0:
+                first = slope
+            else:
+                total = dadd(total, dmul(gw, dadd(first, slope)))
+    var mass = (dmul(half, total) if narrow else dsub(first, second)) if gap else dadd(first, second)
+    if gap == upper:
+        return dadd(head, dlog(mass))
+    return sd_log1p(dneg(dmul(dexp(head), mass)))
+
+
+@always_inline
+def _invgauss_log_plain[UPPER: Bool](x: D64, mu: D64) -> D64:
+    """`_invgauss_log_tail` everywhere but in an Apple kernel (`_invgauss_log_side` is its form there)."""
     var root = dsqrt(x)
     var u = ddiv(ddiv(dsub(x, mu), mu), root)
     var d = ddiv(D64_TWO, root)
