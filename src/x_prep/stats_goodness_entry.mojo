@@ -27,7 +27,8 @@ THE SEED: goodness_of_fit's counter stream; none given is core/seed_none.mojo's 
 
 THE GPU PATH. Every loop over the data is in the units of x_prep programs on this library's x_prep transport; one program a
 call, cramervonmises_2samp two where nan_policy='omit' leaves the tests samples of different sizes (their exact nulls are
-different tables: the host reads the sizes).
+different tables: the host reads the sizes), and goodness_of_fit the fit of its data before (`stats.<law>.fit`'s programs) where a
+law without a closed one is fitted; its simulated samples are fitted together, in the one program.
 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
@@ -50,7 +51,10 @@ from x_prep.stats_goodness import (
     SGD_EXPON, SGD_LAPLACE, SGD_NORM, SGD_UNIFORM, SGS_AD, SGS_CVM, SGS_FILLIBEN, SGS_KS, SGS_N, AK_CONTINUOUS,
 )
 # lane w961: goodness_of_fit takes a law by the one list of laws (ks_1samp's codes)
-from core.contin_d64 import CONT_EXPON, CONT_LAPLACE, CONT_UNIFORM, CONT_VONMISES
+from core.contin_d64 import (
+    CONT_EXPON, CONT_HALFCAUCHY, CONT_HALFNORM, CONT_LAPLACE, CONT_PARETO, CONT_POWERLAW, CONT_UNIFORM, CONT_VONMISES,
+)
+from core.contin_laws import LAW_HALFLOGISTIC
 from core.prep_stage_words import SX_LOGS
 from core.special_tails_entry import cont_shape_count
 from core.special_tails_eval import ST_DIST_COUNT, ST_LEVY_STABLE, ST_MORE, ST_NORM, dist_discrete, dist_fourth
@@ -557,6 +561,21 @@ def _law_lines(mut prog: EncProgram, law: Int, which: Int, seg: Int, n: Int, lin
     prep_program_stage(prog.program, SG_LINE_STAT + which, lines, logs, n, stats)
 
 
+comptime _ENDS_AT_THE_DATA = ("ValueError: goodness_of_fit: the distribution fitted to the data ends at their least or greatest value, where "
+                              "Anderson and Darling's statistic is infinite for any data: take statistic='ks' or 'cvm'")
+
+
+def _ends_at_the_data(law: Int, loc_free: Bool, scale_free: Bool) -> Bool:
+    """Whether the law's own maximum-likelihood fit puts an end of its support at a value of the data itself (x_prep/stats_fit_entry.mojo
+    `_likeliest`): that value's distribution function is 0 or 1, or a rounding from it, so 'ad' would compare the rounding."""
+    var row = law - ST_MORE
+    if row == CONT_HALFNORM or row == CONT_HALFCAUCHY or row == LAW_HALFLOGISTIC:
+        return loc_free
+    if row == CONT_PARETO:
+        return loc_free or scale_free
+    return row == CONT_POWERLAW and scale_free
+
+
 def _goodness_law(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, law: Int, shapes: List[Float64], count: Int, result: Int) raises:
     """goodness_of_fit of every law but the four with a closed fit. What is not known is fitted by the law's own maximum-likelihood
     fit, `stats.<law>.fit`'s (x_prep/seam_law_fit.mojo), and each simulated sample likewise (`_law_lines`).
@@ -593,6 +612,8 @@ def _goodness_law(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, law: Int, shapes: List[
             raise Error("ValueError: goodness_of_fit: 'vonmises' is a distribution of angles, and a statistic of its distribution "
                         + "function depends on where the circle is cut, which a fitted loc would move: give known_loc (the data "
                         + "within pi of it), or take 'vonmises_line'")
+        if which == SGS_AD and _ends_at_the_data(law, (known & 4) == 0, (known & 8) == 0):
+            raise Error(String(_ENDS_AT_THE_DATA))
         var asked: List[Int] = [known]
         seam_law_fit(law, a[0], n, Int(asked.unsafe_ptr()), Int(row.unsafe_ptr()))
         var fitted = asked[0]
@@ -642,8 +663,7 @@ def _goodness_law(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, law: Int, shapes: List[
     if _w32(arena, nanw) > Float32(0):
         raise Error("ValueError: goodness_of_fit: `data` must hold no NaN")
     if which == SGS_AD and len(free) != 0 and deq(_read_d(arena, stats), D64_INF):
-        raise Error("ValueError: goodness_of_fit: the distribution fitted to the data ends at their least or greatest value, where "
-                    + "Anderson and Darling's statistic is infinite for any data: take statistic='ks' or 'cvm'")
+        raise Error(String(_ENDS_AT_THE_DATA))
     var held = List[Float64](capacity=count)
     for i in range(count):  # small-loop(at most four shape parameters)
         held.append(row[order[i]])
