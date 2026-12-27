@@ -830,20 +830,23 @@ def mix_log_upper(x: D64, p: D64, a: D64, b: D64) -> D64:
         # log V = u0 - log root at the peak: V = (C + p) / root^2 = 1 / (C - p)
         var c = _orders(p, root)
         var v = ddiv(D64_ONE, c[2] if dgt(p, D64_ZERO) else c[1])
+        # (the normalizer once for the two returns, here and below: every path reads it once; audit w953c)
+        var peak_whole = _bessel_rest(p, root)
         if dgt(bx, D64_ZERO):
             var ratio = ddiv(ddiv(x, b), v)
             if _mix_cliff(ratio, bx, c[0]):
                 var opened = line_log_integral[LT_MIX_PEAK_CLIFF](D64_ZERO, p, c[2], dlog(ratio), _mix_turn(x, b), D64_ZERO)
-                return dsub(opened, _bessel_rest(p, root))
-        return dsub(line_log_integral[LT_MIX_PEAK](D64_ZERO, p, c[2], b, x, v), _bessel_rest(p, root))
+                return dsub(opened, peak_whole)
+        return dsub(line_log_integral[LT_MIX_PEAK](D64_ZERO, p, c[2], b, x, v), peak_whole)
+    var whole = mix_log_norm(p, a, b)
     if dgt(bx, D64_ZERO):
         var ratio = ddiv(x, b)
         if _mix_cliff(ratio, bx, _hypotenuse(dabs(p), root)):
             var opened = line_log_integral[LT_MIX_UPPER_CLIFF](D64_ZERO, p, root, dlog(ratio), _mix_turn(x, b), D64_ZERO)
-            return dsub(opened, mix_log_norm(p, a, b))
+            return dsub(opened, whole)
     # V's mode, moved to where a far x needs a wide V: v ~ sqrt(1 + x^2) / a
     var start = dlog(ddiv(dadd(D64_ONE, dabs(x)), dadd(D64_ONE, a)))
-    return dsub(line_log_integral[LT_MIX_UPPER](start, p, root, b, x, D64_ZERO), mix_log_norm(p, a, b))
+    return dsub(line_log_integral[LT_MIX_UPPER](start, p, root, b, x, D64_ZERO), whole)
 
 
 def _mix_logpdf_at_peak(x: D64, p: D64, a: D64, b: D64, root: D64, rest: D64) -> D64:
@@ -2061,13 +2064,24 @@ def smirnov_upper[ONE_PEAK: Bool = False](n: D64, x: D64) -> D64:
 
 
 def ksone_tail(x: D64, n: D64, upper: Bool) -> D64:
-    if upper:
-        return smirnov_upper(n, x)
-    if dle(dmul(n, x), _low_reach(n)):
-        return dmax(D64_ZERO, dmin(D64_ONE, _smirnov_low(n, x, False)))
-    if _is_long(n):
-        return dneg(sd_expm1(_smirnov_long(n, x)))
-    return dsub(D64_ONE, smirnov_sum(dto_int(n), x))
+    comptime if is_apple_gpu():  # (the two sides' sums at one site each: audit w953c)
+        var long = _is_long(n)
+        if (long or not upper) and dle(dmul(n, x), _low_reach(n)):
+            var low = _smirnov_low(n, x, False)
+            return dsub(D64_ONE, low) if upper else dmax(D64_ZERO, dmin(D64_ONE, low))
+        if long:
+            var e = _smirnov_long(n, x)
+            return dexp(e) if upper else dneg(sd_expm1(e))
+        var high = smirnov_sum(dto_int(n), x)
+        return high if upper else dsub(D64_ONE, high)
+    else:
+        if upper:
+            return smirnov_upper(n, x)
+        if dle(dmul(n, x), _low_reach(n)):
+            return dmax(D64_ZERO, dmin(D64_ONE, _smirnov_low(n, x, False)))
+        if _is_long(n):
+            return dneg(sd_expm1(_smirnov_long(n, x)))
+        return dsub(D64_ONE, smirnov_sum(dto_int(n), x))
 
 
 def ksone_pdf(x: D64, n: D64) -> D64:
