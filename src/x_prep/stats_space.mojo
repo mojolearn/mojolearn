@@ -18,7 +18,7 @@ shares; the optimizers solve it (optimize/seam_transport.mojo).
 Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No state, no allocation, no launch.
 """
 from x_prep.common import FP, IP, p, raw, st, ldi, sti
-from x_prep.stats_matrices import SZ_BASE, SZ_N
+from core.prep_stage_words import SJ_BASE
 from x_prep.stats_measures import _get_d, _put_d
 from x_prep.stats_summary import _ipow
 from core.d64_words import (
@@ -27,7 +27,6 @@ from core.d64_words import (
 )
 from core.discrepancy_d64 import cd_own, cd_pair
 
-comptime SJ_BASE = SZ_BASE + SZ_N
 comptime SJ_SCALE = SJ_BASE + 0
 comptime SJ_INSIDE = SJ_BASE + 1
 #: a row a method: SJ_ROW + SJD_*

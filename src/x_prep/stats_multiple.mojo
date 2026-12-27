@@ -28,7 +28,7 @@ THE CRITICAL VALUE by bisection of c = sinh(x), x in [-30, 30]: SQ_ROUNDS halvin
 Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No state, no allocation, no launch.
 """
 from x_prep.common import FP, IP, p, ldi
-from x_prep.stats_goodness import SG_BASE, SG_N
+from core.prep_stage_words import SQ_BASE
 from x_prep.stats_measures import _dk, _get_d, _put_d
 from x_prep.stats_summary import _ipow
 from core.d64_words import (
@@ -38,7 +38,6 @@ from core.d64_words import (
 from core.special_d64 import sd_ndtr
 from core.tails_d64 import D_TAIL_GREATER, D_TAIL_LESS
 
-comptime SQ_BASE = SG_BASE + SG_N
 comptime SQ_PAIRS = SQ_BASE + 0
 comptime SQ_AGAINST = SQ_BASE + 1
 #: three rows: Tukey's range, Dunnett's two-sided, his one-sided probability

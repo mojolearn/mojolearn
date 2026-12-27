@@ -35,10 +35,9 @@ No state of its own, no allocation, no launch.
 """
 from x_prep.common import FP, IP, p
 from x_prep.stats_measures import _get_d, _put_d
-from x_prep.stats_ktests import (
-    SK_AD_REC, SK_BASE, SK_BLOCK, SK_N, _sorted_x, sk_gumbel_sums, sk_logistic_sums, sk_value,
-)
+from x_prep.stats_shared import SK_AD_REC, SK_BLOCK, _sorted_x, sk_gumbel_sums, sk_logistic_sums, sk_value
 from x_prep.stats_search_step import sf_search_step_unit
+from core.prep_stage_words import SF_BASE
 from core.contin_d64 import _asinh
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt, dge, dgt, dle,
@@ -47,8 +46,7 @@ from core.d64_words import (
 from core.special_d64 import sd_log1p, sd_logit
 from core.special_elem_d64 import sx_sincos
 
-#: The op range of these units: the last kinds of the stage table (its bound: x_prep/stage_split.mojo).
-comptime SF_BASE = SK_BASE + SK_N
+#: The op range of these units: from SF_BASE (core/prep_stage_words.mojo), behind the laws' rows
 comptime SF_PUT = SF_BASE + 0
 comptime SF_LINEAR = SF_BASE + 1
 comptime SF_INVERSE = SF_BASE + 2

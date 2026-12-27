@@ -21,7 +21,8 @@ answer is the one quiet NaN word. No state, no allocation, no launch.
 """
 from x_prep.common import FP, IP, p, st
 from x_prep.stats_measures import _get_d, _put_d
-from x_prep.stats_vectors import SH_BASE, SH_N, sh_uniform
+from x_prep.stats_vectors import sh_uniform
+from core.prep_stage_words import SZ_BASE
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, dlt, dgt, deq, dneg, dabs,
     dfrom_int, dmax, dw,
@@ -30,7 +31,6 @@ from cholesky.trsm_cell import trsm_term_d64
 from core.special_d64 import sd_digamma, sd_gammaln, sd_ndtri
 from core.tails_d64 import d_gammaincinv
 
-comptime SZ_BASE = SH_BASE + SH_N
 comptime SZ_LOWER = SZ_BASE + 0
 comptime SZ_NORMAL_LOG = SZ_BASE + 1
 comptime SZ_CONST = SZ_BASE + 2

@@ -32,7 +32,8 @@ Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No sta
 from x_prep.common import FP, IP, p, ld, raw, ldi, is_nan, canonical_nan
 from x_prep.sc_prep import _rank_before, _rank_order
 from x_prep.stats_measures import _carry, _get_d, _mul2_add, _pearson_p, _put_d, _two_word, st_get64, st_put64
-from x_prep.stats_summary import SU_BASE, SU_BLOCK, SU_N, SU_REC
+from x_prep.stats_summary import SU_BLOCK, SU_REC
+from core.prep_stage_words import SV_BASE
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dsqrt, disnan, dlt, dgt, deq, dneg,
     dfrom_int, dfrom_f32, dto_f32, dto_int, dfloor, dmin, dmax,
@@ -41,7 +42,6 @@ from core.discrete_d64 import DISC_BINOM, disc_tail
 from core.tails_d64 import d_normal_p, d_student_p, D_TAIL_LESS, D_TAIL_GREATER
 from checks.numerics import ftz
 
-comptime SV_BASE = SU_BASE + SU_N
 comptime SV_COUNT_MISSING = SV_BASE + 0
 comptime SV_T_STATS = SV_BASE + 1
 comptime SV_QUANTILE = SV_BASE + 2
