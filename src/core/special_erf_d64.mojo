@@ -149,33 +149,35 @@ def sx_erfcx(x: D64) -> D64:
 
 @always_inline
 def _erfcx_form[ONE_SITE: Bool](x: D64) -> D64:
-    """`sx_erfcx`'s body: with ONE_SITE as an Apple kernel holds it, else as every other column does. The two are the same words:
+    """`sx_erfcx`'s body, `_erfcx_side`, called as an Apple kernel calls it (ONE_SITE: once, the side of 0 a run-time word) or as
+    every other column does (once a side with the word written out). The two are the same words:
     checks/native_tests/one_site_forms.mojo runs both on the host and compares them."""
     if disnan(x):
         return D64_NAN
     if x == D64_INF:
         return D64_ZERO
     comptime if ONE_SITE:
-        # ONE SITE (lane w953 round 5; core/tails_d64.mojo's note at its imports): the Mojo compiler's Metal path inlines every
-        # call, and the two sides of 0 each named `_erfcx_pos`, some 26,000 instructions a site. The statements below, with
-        # that call ahead of the side's branch: the same calls on the same operands.
-        var ax = dabs(x)
-        var below = not dge(x, D64_ZERO)
-        if below and dgt(ax, _EXP_SQUARE_MAX):
-            return D64_INF
-        var beyond = _erfcx_pos(ax)
-        if not below:
-            return beyond
-        var half = _exp_half_square(ax)
-        return dsub(dmul(dmul(D64_TWO, half), half), beyond)
+        return _erfcx_side(dabs(x), not dge(x, D64_ZERO))
     else:
         if dge(x, D64_ZERO):
-            return _erfcx_pos(dabs(x))
-        var ax = dabs(x)
-        if dgt(ax, _EXP_SQUARE_MAX):
-            return D64_INF
-        var half = _exp_half_square(ax)
-        return dsub(dmul(dmul(D64_TWO, half), half), _erfcx_pos(ax))
+            return _erfcx_side(dabs(x), False)
+        return _erfcx_side(dabs(x), True)
+
+
+@always_inline
+def _erfcx_side(ax: D64, below: Bool) -> D64:
+    """exp(x^2) erfc(x) from ax = |x| and the side of 0, ONE BODY (lane w961; lane w953 had written the Apple kernel's statements
+    beside the other columns'): `_erfcx_pos` at ax itself, or below 0 (where it overflows past 26.63: +inf) 2 exp(x^2) less
+    it. `_erfcx_pos` stands at one site ahead of the side's branch (the Mojo compiler's Metal path inlines every call:
+    core/tails_d64.mojo's note at its imports; the two sides each named it, some 26,000 instructions a site). `below` is a
+    compile-time word everywhere but in an Apple kernel, where each call folds to its side's statements."""
+    if below and dgt(ax, _EXP_SQUARE_MAX):
+        return D64_INF
+    var beyond = _erfcx_pos(ax)
+    if not below:
+        return beyond
+    var half = _exp_half_square(ax)
+    return dsub(dmul(dmul(D64_TWO, half), half), beyond)
 
 
 def _square_series(x: D64) -> D64:
