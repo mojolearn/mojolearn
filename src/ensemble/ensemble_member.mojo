@@ -4559,6 +4559,22 @@ def _frozen_labels_kept(slot: _SlotPtr, members: Int, k: Int):
         slot[].fitted_counts.append(slot[].frozen_read[u][0].count() if len(slot[].frozen_read[u]) > 0 else k)
 
 
+def frozen_codes_within(labels: MemberLabels, k: Int) -> Bool:
+    """Every class of a frozen classifier is a whole number among the class codes 0 .. k-1. Once per fit or import."""
+    if labels.is_text():
+        return False
+    for c in range(labels.count()):  # small-loop(the classifier's classes)
+        if labels.dtype == MEMBER_I64:
+            var v = bitcast[DType.int64](labels.words[c])
+            if v < 0 or v >= Int64(k):
+                return False
+        else:
+            var v = bitcast[DType.float64](labels.words[c])
+            if not (v >= 0.0 and v < Float64(k)) or v != Float64(Int(v)):
+                return False
+    return True
+
+
 def _class_codes(labels: MemberLabels) -> List[Int32]:
     """A frozen classifier's classes as the class codes they are (its admission proved each a whole number among the
     fit's codes: ensemble/meta_frozen_admit.mojo). Once per fit of a Bagging that reads them so."""
@@ -10116,6 +10132,30 @@ def _chain_value_starts(more: List[Float64], t: Int) -> List[Int]:
     return starts^
 
 
+def _chain_frozen_labels(plan: MemberPlan, mut labels: List[MemberLabels], mut counts: List[Int]) raises -> Bool:
+    """A ClassifierChain over a frozen classifier (`plan`, its base; lane w971): scikit-learn's chain fits a clone per
+    output on y's column as given, which leaves that classifier as it is, and predicts what it answers, so an output whose
+    y holds other classes has the classifier's. Answers whether every member's fit reads no y. One compare for a leaf
+    base, once per fit."""
+    var known = meta_plan_frozen_answers(plan)
+    if len(known) != 1:
+        return False
+    var keeps = msel_keeps_classes(plan)  # (a search below reads y's codes for its own scores)
+    for o in range(len(labels)):  # small-loop(the outputs)
+        var same = known[0].count() == labels[o].count() and not known[0].is_text()
+        for c in range(labels[o].count() if same else 0):  # small-loop(one output's classes)
+            same = same and _label_value(known[0], c) == _label_value(labels[o], c)
+        if same:
+            continue
+        if known[0].is_text() or not keeps:
+            raise Error("ValueError: mojolearn: ClassifierChain: y must hold the classes the frozen estimator was fitted "
+                        + "on where they are texts (a chain's answers are numbers), and where a search or a step that "
+                        + "reads y stands between the two")
+        labels[o] = known[0].copy()
+        counts[o] = known[0].count()
+    return keeps
+
+
 def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
     """ClassifierChain / RegressorChain.fit (multioutput.py `_BaseChain.fit`): the order, the augmented X (X then one
     column per chain position: the true targets of the earlier outputs with cv=None, else their cross-validated
@@ -10138,6 +10178,7 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
         member_labels_encode_columns(call[].y, name, codes, labels, counts)
         if len(counts) == 0:
             counts.append(labels[0].count())
+    var keeps = classifier and _chain_frozen_labels(slot[].base_plans[0], labels, counts)
     var width = d + t
     var xa = List[Float32](length=max(n * width, 1), fill=0.0)
     var xa_at = Int(xa.unsafe_ptr())
@@ -10173,6 +10214,7 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
     var starts = _chain_value_starts(more, t) if classifier else List[Int]()
     if not cv:
         var run = _set_of(slot, xa_at, n, width, y_dtype)
+        run.skip_lacking = keeps
         for j in range(t):  # driver-loop: over the chain (admission into the set, once each)
             _add_drawn(slot, run, j, counts[order[j]] if classifier else 0, Int(targets[j].unsafe_ptr()), 0, 0, 0,
                        Int(cols[j].unsafe_ptr()), d + j)
@@ -10182,6 +10224,7 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
         for j in range(t):  # driver-loop: over the chain (each member reads the columns the earlier ones filled)
             var k_j = counts[order[j]] if classifier else 0
             var run = _set_of(slot, xa_at, n, width, y_dtype)
+            run.skip_lacking = keeps
             _add_drawn(slot, run, j, k_j, Int(targets[j].unsafe_ptr()), 0, 0, 0, Int(cols[j].unsafe_ptr()), d + j)
             _fit_set(run, call, 1)
             _keep_states(slot, run, j)
@@ -14029,6 +14072,11 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].adopts == META_ADOPTS_BASES and len(slot[].fitted_counts) == len(slot[].stack_kinds):
             for u in range(len(slot[].fitted_counts)):  # small-loop(the prefit bases: each its own class count)
                 slot[].plans[u].classes = slot[].fitted_counts[u]
+        for u in range(len(slot[].fitted_labels) if kind == META_VOTE_CLASSIFIER else 0):  # small-loop(once per import)
+            # SAFE INPUT, as below: the class codes a hard vote reads a frozen classifier's answers as (lane w971)
+            if len(slot[].fitted_labels[u]) > 0 and not frozen_codes_within(slot[].fitted_labels[u][0], slot[].classes):
+                raise Error("ValueError: mojolearn: a VotingClassifier member's estimator answers classes the vote has not; "
+                            + "the state is damaged")
         _nested_outputs(slot)
         # SAFE INPUT (w463a, rules 4 and 6): a member's held class codes (Bagging's and CalibratedClassifierCV's
         # `unit_held`, MultiOutputClassifier's per output) are the file's or the C caller's words, and predict uses
