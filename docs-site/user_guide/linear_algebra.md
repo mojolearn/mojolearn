@@ -327,13 +327,14 @@ packed matrix is multiplied from either side. `matmul_fp8` takes each operand as
 element format, or as float32 numbers; one operand at least is codes.
 
 * The arithmetic is float32. Each code becomes its exact float32 value as it is read, and the sums are `matmul`'s, in
-  its one fixed order: `matmul_fp8(a, b, ...)` has exactly the bits of `matmul` on the unpacked operands.
+  its one fixed order: in `identical` mode `matmul_fp8(a, b, ...)` has exactly the bits of `matmul` on the unpacked
+  operands. `fast` mode runs the same computation.
 * What the codes save is the memory of the operands, a quarter of float32's: no float32 copy of a packed operand is
   made, on the CPU or on a GPU.
 * A NaN code, or the scale 255, makes the cells it enters NaN.
 * A scale or an element format given for a float32 operand is refused.
 
-The bits are the same on the CPU and on every GPU.
+In `identical` mode the bits are the same on the CPU and on every GPU.
 
 ## Sign conventions
 
