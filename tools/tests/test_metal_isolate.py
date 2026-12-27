@@ -146,10 +146,24 @@ def test_the_commands_are_counted_without_their_headings_and_the_last_one_reads_
     assert MI.linked_commands(text * 3) == [text.splitlines()[1].strip()] * 3
     command = MI.linked_commands(text)[0]
     assert MI.replay_text(command, tmp_path, tmp_path) == ""  # not kept
-    (tmp_path / "kernel-b..air").write_bytes(b"\0x_ipk_kernel6A_12\0")
+    names = [b"core_soft_mul6A_97d52663d5c8bb0e", b"x_ipk_kernel_S6A_fd73fe623432049a", b"24"]
+    (tmp_path / "kernel-b..air").write_bytes(b"\0" + b"".join(names) + b"\0")  # (as Mojo writes them: no separator)
     assert MI.replay_text(command, tmp_path, tmp_path).splitlines()[-1] == (
         '"/t/bin/air-lld" "-o" "%s/replay.metallib" "%s/kernel-b..air" "/x/rt.a"' % (tmp_path, tmp_path))
-    assert MI.kernel_names(tmp_path / "kernel-b..air") == ["x_ipk_kernel6A_12"]
+    assert MI.kernel_names(tmp_path / "kernel-b..air") == ["x_ipk_kernel_S6A_fd73fe623432049a"]
+
+
+def test_the_cells_stand_alone(tree, tmp_path, monkeypatch):
+    src, m = tree
+    (src / "interpolate").mkdir()
+    (src / "interpolate" / "words.mojo").write_text("comptime IC_ONE = 5  # one\n")
+    monkeypatch.setattr(MI.capi_split, "load_map", lambda: m)
+    for given in (dict(parts=["one"]), dict(without=["one"]), dict(call=["fam.seam:seam_answer"])):
+        args = MI.argparse.Namespace(**dict(dict(unit="u", mode="identical", out_dir=str(tmp_path / "out"), parts=[],
+                                                 without=[], call=[], cells="5", sdk_minimum=False), **given))
+        with pytest.raises(ValueError, match="nothing else"):  # a part reaches every cell, whatever the numbers say
+            MI.run(args, src)
+    assert not (tmp_path / "out").exists()
 
 
 def test_no_product_build_step_names_this_tool():
@@ -178,7 +192,7 @@ def test_a_run_reports_the_failing_kernel_and_says_when_it_proves_nothing(tree, 
             library.write_bytes(b"no kernel")
             return 0, 3, 1.0, {}
         air = Path(MI.os.environ["TMPDIR"]) / "kernel-2..air"
-        air.write_bytes(b"\0last_kernel6A_1\0")
+        air.write_bytes(b"\0last_kernel6A_00112233445566ff\0")
         MI.keep_kernels(air.parent, out / "kernels")  # (what the run's thread does while the link runs)
         air.unlink()
         Path(MI.os.environ["CC_PRINT_OPTIONS_FILE"]).write_text(
@@ -213,7 +227,7 @@ def test_a_run_reports_the_failing_kernel_and_says_when_it_proves_nothing(tree, 
     assert ("NO KERNEL COMPILED" in said) == (case == "compiles no kernel")
     if fails:
         assert doc["crash_reports"] == [str(db / "completed" / "new.dmp")]
-        assert doc["failing_kernel"] == ["last_kernel6A_1"] and "last_kernel6A_1" in said
+        assert doc["failing_kernel"] == ["last_kernel6A_00112233445566ff"] and "last_kernel6A_00112233445566ff" in said
         assert str(out / "kernels" / "kernel-2..air") in (out / "replay.sh").read_text()
     else:
         assert doc["crash_reports"] == [] and not (out / "replay.sh").exists()

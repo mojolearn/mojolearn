@@ -38,7 +38,9 @@ any function of the tree whose parameters are all Int, Bool, Float64 or String (
 compile-time parameters).
 
 --cells takes kernels of src/interpolate/run.mojo `ipk_kernel[CELL]` by their numbers (interpolate/words.mojo IC_*): that
-file launches every one of them from one line, so no choice of functions separates them.
+file launches every one of them from one line, so no choice of functions separates them. It stands alone: beside a part
+that reaches the same file, every kernel would be compiled whatever the numbers say, so the two together are refused.
+The compiler reuses kernels that linked in an earlier run and hands Apple's tools the others only.
 
 --sdk-minimum compiles the kernels for the installed SDK's newest macOS, as 0.9.1 was, and not for
 macos_floor.METAL_MINIMUM_MACOS. It answers one question: is a failure new with that minimum.
@@ -277,8 +279,9 @@ def replay_text(command, kept, out_dir):
 
 def kernel_names(path):
     """The kernels an AIR file names: the function's name with the hash of its compile-time parameters."""
-    found = re.findall(rb"[A-Za-z_][A-Za-z0-9_]*_kernel[A-Za-z0-9_]*", Path(path).read_bytes())
-    return sorted({n.decode() for n in found})
+    # (the names stand one after another with nothing between; each ends in its hash, 16 hexadecimal digits)
+    found = re.findall(rb"[A-Za-z_][A-Za-z0-9_]*?_[0-9a-f]{16}", Path(path).read_bytes())
+    return sorted({n.decode() for n in found if b"_kernel" in n})
 
 
 def payload_macos(path):
@@ -300,6 +303,8 @@ def run(args, src=None):
     out_dir = Path(args.out_dir).resolve()
     calls = chosen(parts_of(m, args.unit, src), args.parts, args.without, args.call)
     cells = cells_of(args.cells, src)
+    if cells and calls is not None:
+        raise ValueError("--cells compiles those kernels and nothing else: not with --parts, --without or --call")
     own_root = calls is None and not cells
     text = "" if own_root else root_text(src or SRC, calls or [], cells)
     if out_dir.is_dir():
