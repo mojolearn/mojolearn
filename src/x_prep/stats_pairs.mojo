@@ -38,7 +38,8 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dsqrt, disnan, dlt, dgt, deq, dneg,
     dfrom_int, dfrom_f32, dto_f32, dto_int, dfloor, dmin, dmax,
 )
-from core.discrete_d64 import DISC_BINOM, disc_tail
+from std.sys.info import is_apple_gpu
+from core.discrete_d64 import DISC_BINOM, disc_tail, disc_tail_side
 from core.tails_d64 import d_normal_p, d_student_p, D_TAIL_LESS, D_TAIL_GREATER
 from checks.numerics import ftz
 
@@ -144,8 +145,20 @@ def sv_quantile_unit(t: Int, f: FP, q: IP):
     if nans == 0 and dgt(prob, D64_ZERO) and dlt(prob, D64_ONE):
         var nn = dfrom_int(p(q, 3))
         var alt = p(q, 5)
-        var low = disc_tail[DISC_BINOM, False](dfrom_int(upto), nn, prob, D64_ZERO)
-        var high = disc_tail[DISC_BINOM, True](dfrom_int(below - 1), nn, prob, D64_ZERO)
+        var low = D64_ZERO
+        var high = D64_ZERO
+        comptime if is_apple_gpu():
+            # (ONE SITE, lane w953 round 5: the binomial law's two tails are two turns at one site with the side a word; each
+            # is the incomplete beta, some 530,000 instructions a site in an Apple kernel. The calls below on the same operands.)
+            for leg in range(2):  # small-loop(the lower tail at `upto`, then the upper one at `below` - 1)
+                var tail = disc_tail_side[DISC_BINOM](dfrom_int(below - 1 if leg == 1 else upto), nn, prob, D64_ZERO, leg == 1)
+                if leg == 1:
+                    high = tail
+                else:
+                    low = tail
+        else:
+            low = disc_tail[DISC_BINOM, False](dfrom_int(upto), nn, prob, D64_ZERO)
+            high = disc_tail[DISC_BINOM, True](dfrom_int(below - 1), nn, prob, D64_ZERO)
         var second = alt == D_TAIL_LESS or (alt != D_TAIL_GREATER and dgt(low, high))
         stat = dfrom_int(below if second else upto)
         which = D64_TWO if second else D64_ONE

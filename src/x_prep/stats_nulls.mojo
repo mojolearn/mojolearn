@@ -24,6 +24,7 @@ THE NUMBERS are binary64 words. Every product is pinned (`dmul`), a NaN answer i
 allocation, no launch.
 """
 from std.memory import bitcast
+from std.sys.info import is_apple_gpu
 from x_prep.arrangements import _Pick, st_binom
 from x_prep.common import FP, IP, ldi, p, st, sti
 from x_prep.stats_fit_bounds import FB_N, run_fb_unit
@@ -782,9 +783,15 @@ def _t_pvalue(stat: D64, df: D64, alt: Int) -> D64:
     """Student's p-value of `stat` (0 two-sided, 1 less, 2 greater)."""
     if disnan(stat):
         return D64_NAN
-    if alt == 0:
-        return dmul(D64_TWO, d_stdtr(df, dneg(dabs(stat))))
-    return d_stdtr(df, stat if alt == 1 else dneg(stat))
+    comptime if is_apple_gpu():
+        # (ONE SITE, lane w953 round 5: the two statements below with the operand chosen first, Student's law named once)
+        var at = dneg(dabs(stat)) if alt == 0 else (stat if alt == 1 else dneg(stat))
+        var tail = d_stdtr(df, at)
+        return dmul(D64_TWO, tail) if alt == 0 else tail
+    else:
+        if alt == 0:
+            return dmul(D64_TWO, d_stdtr(df, dneg(dabs(stat))))
+        return d_stdtr(df, stat if alt == 1 else dneg(stat))
 
 
 def _row_test[CODE: Int](t: Int, f: FP, q: IP):
@@ -1144,11 +1151,22 @@ def sn_davis_unit(t: Int, f: FP, q: IP):
             var one = dmul(pr, dfrom_int(kept + 1))
             var two = dmul(dsub(D64_ONE, pr), dfrom_int(kept + 1))
             var first = b * SU_BLOCK
-            var before = d_betainc(one, two, ddiv(dfrom_int(first), nn), ddiv(dfrom_int(kept - first), nn))
-            for i in range(first, last):  # one block's values
-                var upto = d_betainc(one, two, ddiv(dfrom_int(i + 1), nn), ddiv(dfrom_int(kept - i - 1), nn))
-                s = dadd(s, dmul(dsub(upto, before), _get_d(f, line + 2 * i)))
-                before = upto
+            comptime if is_apple_gpu():
+                # (ONE SITE, lane w953 round 5: the beta law's mass up to the block's first value is the loop's first turn, at
+                # i = first - 1, where the statement of `upto` is the one of `before` below on the same operands; the incomplete
+                # beta, some 530,000 instructions a site in an Apple kernel, stood twice)
+                var before = D64_ZERO
+                for i in range(first - 1, last):  # the mass before the block, then one block's values
+                    var upto = d_betainc(one, two, ddiv(dfrom_int(i + 1), nn), ddiv(dfrom_int(kept - i - 1), nn))
+                    if i >= first:
+                        s = dadd(s, dmul(dsub(upto, before), _get_d(f, line + 2 * i)))
+                    before = upto
+            else:
+                var before = d_betainc(one, two, ddiv(dfrom_int(first), nn), ddiv(dfrom_int(kept - first), nn))
+                for i in range(first, last):  # one block's values
+                    var upto = d_betainc(one, two, ddiv(dfrom_int(i + 1), nn), ddiv(dfrom_int(kept - i - 1), nn))
+                    s = dadd(s, dmul(dsub(upto, before), _get_d(f, line + 2 * i)))
+                    before = upto
     _put_d(f, p(q, 6) + 2 * t, s)
 
 

@@ -63,6 +63,7 @@ word (float32 `canonical_nan`, float64 `dcanon`). Integer words are read with `l
 two words (low, high), so the entry copies a region into a float64 field byte for byte.
 """
 from std.memory import bitcast
+from std.sys.info import is_apple_gpu
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canonical_nan
 from x_prep.prims import add, acc_add, sub, mul, div, sqrtf, logf, expf, F32_EPS, _affine_body
 from x_prep.blocked import XB
@@ -330,12 +331,25 @@ def _pearson_p(r: D64, n: Int, alt: Int) -> D64:
     if n == 2:
         return D64_ONE
     var ab = dsub(dmul(D64_HALF, dfrom_int(n)), D64_ONE)
-    if alt == D_TAIL_LESS:
-        return d_betainc(ab, ab, dmul(D64_HALF, dadd(D64_ONE, r)), dmul(D64_HALF, dsub(D64_ONE, r)))
-    if alt == D_TAIL_GREATER:
-        return d_betainc(ab, ab, dmul(D64_HALF, dsub(D64_ONE, r)), dmul(D64_HALF, dadd(D64_ONE, r)))
-    var ar = dabs(r)
-    return dmul(D64_TWO, d_betainc(ab, ab, dmul(D64_HALF, dsub(D64_ONE, ar)), dmul(D64_HALF, dadd(D64_ONE, ar))))
+    comptime if is_apple_gpu():
+        # ONE SITE (lane w953 round 5, 2026-12-27; core/tails_d64.mojo's note at its imports): the Mojo compiler's Metal path
+        # inlines every call, and the three alternatives each named the incomplete beta, some 530,000 instructions a site (the
+        # three kernels of this p-value were 1.6 million). The statements below with their operands chosen first: the same
+        # call on the same operands.
+        var less = alt == D_TAIL_LESS
+        var one_sided = less or alt == D_TAIL_GREATER
+        var at = r if one_sided else dabs(r)
+        var up = dmul(D64_HALF, dadd(D64_ONE, at))
+        var down = dmul(D64_HALF, dsub(D64_ONE, at))
+        var tail = d_betainc(ab, ab, up if less else down, down if less else up)
+        return tail if one_sided else dmul(D64_TWO, tail)
+    else:
+        if alt == D_TAIL_LESS:
+            return d_betainc(ab, ab, dmul(D64_HALF, dadd(D64_ONE, r)), dmul(D64_HALF, dsub(D64_ONE, r)))
+        if alt == D_TAIL_GREATER:
+            return d_betainc(ab, ab, dmul(D64_HALF, dsub(D64_ONE, r)), dmul(D64_HALF, dadd(D64_ONE, r)))
+        var ar = dabs(r)
+        return dmul(D64_TWO, d_betainc(ab, ab, dmul(D64_HALF, dsub(D64_ONE, ar)), dmul(D64_HALF, dadd(D64_ONE, ar))))
 
 
 def sm_fin_pearson_unit(t: Int, f: FP, q: IP):
