@@ -25,7 +25,13 @@ FP8_PACK_RUN elements, which reads the scale word once. TO UNPACK is one launch,
 WHERE THE WORDS LIE (the three entries of the table): bit k of `there` says address k of the request is device memory on
 this family's queue, the session's (core/session_queue.mojo; core/device_lent.mojo has the steps): such an operand is
 read where it lies and such an answer is written where it stays. to_fp8's scale comes to the host with the call's one
-wait: it is an integer of the answer. State: none."""
+wait: it is an integer of the answer. State: none.
+
+THE OTHER OPERAND FORMATS (lane w970, 2026-12-27; gemm/fp8_cells.mojo has the table): the pack's kernels take the
+kind's scan, scale and codes (a kind without a scale is the pack's launch alone), `fp8_gemm_kernel` reads every floating
+kind through the same cell, and `operand_int_gemm_kernel` is the exact integer product. `operand_product_native` packs
+two float32 arrays by one format's rule and multiplies them: the launches a layer of a multi-layer perceptron with that
+operand format enqueues (sequence/operand_mlp_step.mojo)."""
 from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -36,9 +42,11 @@ from core.neural_context import process_ctx
 from core.session_queue import XDECOMP_CTX_SLOT
 from gemm.checks.gemm_fold import contract_partition
 from gemm.fp8_cells import (
-    FP8_F32, fp8_cell, fp8_convert_check, fp8_gemm_check, fp8_largest, fp8_pack_word, fp8_scale, fp8_strides,
+    FP8_F32, OPERAND_BF16, OPERAND_I15, OPERAND_I8, fp8_cell, fp8_convert_check, fp8_gemm_check, fp8_largest,
+    fp8_strides, operand_code_count, operand_has_scale, operand_int_cell, operand_is_integer, operand_limit,
+    operand_pack_run, operand_product_check, operand_scale, operand_scan,
 )
-from gemm.mx_cells import MX_E4M3, MX_E5M2, mx_limit, mx_unpack_value
+from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, mx_unpack_value
 
 comptime FP8_TPB = 256
 #: words a thread of a level of the largest magnitude folds. Three levels reach one word from 2^30 elements (the
@@ -91,30 +99,70 @@ def fp8_gemm_kernel[KA: Int, KB: Int, TA: DType, TB: DType](
     )
 
 
-def fp8_largest_kernel(dst: _U32, src: _U32, count_in: Int32):
-    """Word r of `dst`: the largest finite magnitude of run r of the `count_in` words of `src`."""
+def fp8_largest_kernel[SCAN: Int](dst: _U32, src: _U32, count_in: Int32):
+    """Word r of `dst`: the largest finite magnitude of run r of the `count_in` words of `src`, by the scan SCAN of
+    the tensor's kind (gemm/fp8_cells.mojo OPERAND_SCAN_*: the 8-bit formats' is OPERAND_SCAN_FINITE)."""
     var first = _gid() * FP8_RUN
     var count = Int(count_in)
     if first >= count:
         return
-    dst.unsafe_store(first // FP8_RUN, fp8_largest(src, first, min(FP8_RUN, count - first)))
+    dst.unsafe_store(first // FP8_RUN, fp8_largest[SCAN](src, first, min(FP8_RUN, count - first)))
 
 
 def fp8_scale_kernel[ELEMENT: Int](scale: _U32, top: _U32):
-    """The tensor's scale byte from its largest finite magnitude: one thread."""
+    """The tensor's scale word from its largest magnitude (`operand_scale`: the 8-bit formats' `fp8_scale`): one
+    thread."""
     if _gid() == 0:
-        scale.unsafe_store(0, fp8_scale[ELEMENT](top.unsafe_load(0)))
+        scale.unsafe_store(0, operand_scale[ELEMENT](top.unsafe_load(0)))
 
 
-def fp8_pack_kernel[ELEMENT: Int](codes: _U8, x: _U32, scale: _U32, count_in: Int32, limit: UInt32):
-    """Run t of the tensor's elements: one thread a run, the scale word read once."""
+def fp8_pack_kernel[ELEMENT: Int, T: DType](
+    codes: MutPointer[Scalar[T], MutAnyOrigin], x: _U32, scale: _U32, count_in: Int32, limit: UInt32
+):
+    """Run t of the tensor's elements: one thread a run, the scale word read once (never for a kind without one).
+    FP8_PACK_RUN is even, so a run of 4-bit codes is whole bytes."""
     var first = _gid() * FP8_PACK_RUN
     var count = Int(count_in)
     if first >= count:
         return
-    var s = scale.unsafe_load(0)
-    for i in range(first, min(first + FP8_PACK_RUN, count)):
-        codes.unsafe_store(i, fp8_pack_word[ELEMENT](x.unsafe_load(i), s, limit).cast[DType.uint8]())
+    var s = UInt32(0)
+    comptime if operand_has_scale(ELEMENT):
+        s = scale.unsafe_load(0)
+    operand_pack_run[ELEMENT](codes, x, first, min(first + FP8_PACK_RUN, count), s, limit)
+
+
+def operand_int_gemm_kernel[KIND: Int, T: DType](
+    c: _U32,
+    a: MutPointer[Scalar[T], MutAnyOrigin],
+    b: MutPointer[Scalar[T], MutAnyOrigin],
+    a_exponent: _U32,
+    b_exponent: _U32,
+    m_in: Int32,
+    n_in: Int32,
+    k_in: Int32,
+    a_si_in: Int32,
+    a_sp_in: Int32,
+    b_sp_in: Int32,
+    b_sj_in: Int32,
+):
+    """Cell (i, j) of C for two integer operands of one kind: one thread a cell, the exact integer sum and its rescale
+    (gemm/fp8_cells.mojo `operand_int_cell`). Word 0 of `a_exponent` and of `b_exponent`: the operands' exponents, as a
+    pack left them."""
+    var cell = _gid()
+    var n = Int(n_in)
+    if cell >= Int(m_in) * n:
+        return
+    var i = cell // n
+    var j = cell - i * n
+    c.unsafe_store(
+        cell,
+        bitcast[DType.uint32](
+            operand_int_cell[KIND](
+                a, b, a_exponent.unsafe_load(0), b_exponent.unsafe_load(0), i * Int(a_si_in), Int(a_sp_in),
+                j * Int(b_sj_in), Int(b_sp_in), Int(k_in),
+            )
+        ),
+    )
 
 
 def fp8_unpack_kernel[ELEMENT: Int](values: _U32, codes: _U8, count_in: Int32, scale: UInt32):
@@ -171,9 +219,35 @@ def fp8_second_count(count: Int) -> Int:
     return (fp8_first_count(count) + FP8_RUN - 1) // FP8_RUN
 
 
-def fp8_pack_enqueue[ELEMENT: Int](
+def operand_int_gemm_enqueue[KIND: Int, T: DType](
     ctx: DeviceContext,
-    mut codes: DeviceBuffer[DType.uint8],
+    mut product: DeviceBuffer[DType.uint32],
+    mut left: DeviceBuffer[T],
+    mut right: DeviceBuffer[T],
+    mut left_exponent: DeviceBuffer[DType.uint32],
+    mut right_exponent: DeviceBuffer[DType.uint32],
+    m: Int,
+    n: Int,
+    k: Int,
+    a_si: Int,
+    a_sp: Int,
+    b_sp: Int,
+    b_sj: Int,
+) raises:
+    """THE product of two integer operands of one kind, one launch, enqueued (the caller waits): `fp8_gemm_enqueue`'s
+    request with integer codes (OPERAND_I8: T int8; OPERAND_I15: T int16) and the exponent words a pack left. The
+    caller holds k within the kind's bound (gemm/fp8_cells.mojo `operand_max_k`). Five distinct buffers."""
+    ctx.enqueue_function[operand_int_gemm_kernel[KIND, T]](
+        product.unsafe_ptr(), left.unsafe_ptr(), right.unsafe_ptr(), left_exponent.unsafe_ptr(),
+        right_exponent.unsafe_ptr(), Int32(m), Int32(n), Int32(k), Int32(a_si), Int32(a_sp), Int32(b_sp), Int32(b_sj),
+        grid_dim=(_blocks(m * n), 1, 1),
+        block_dim=(FP8_TPB, 1, 1),
+    )
+
+
+def fp8_pack_enqueue[ELEMENT: Int, T: DType](
+    ctx: DeviceContext,
+    mut codes: DeviceBuffer[T],
     mut x: DeviceBuffer[DType.uint32],
     mut scale: DeviceBuffer[DType.uint32],
     mut first: DeviceBuffer[DType.uint32],
@@ -184,27 +258,31 @@ def fp8_pack_enqueue[ELEMENT: Int](
 ) raises:
     """THE pack's five launches, enqueued (the caller waits, and keeps every buffer until then): the `count` float32
     words of `x` into `codes`, the tensor's scale byte into word 0 of `scale`. `first`, `second` and `top` are the
-    levels' own words (`fp8_first_count`, `fp8_second_count`, 1); they are written before they are read."""
-    var first_count = fp8_first_count(count)
-    var second_count = fp8_second_count(count)
-    ctx.enqueue_function[fp8_largest_kernel](
-        first.unsafe_ptr(), x.unsafe_ptr(), Int32(count),
-        grid_dim=(_blocks(first_count), 1, 1), block_dim=(FP8_TPB, 1, 1),
-    )
-    ctx.enqueue_function[fp8_largest_kernel](
-        second.unsafe_ptr(), first.unsafe_ptr(), Int32(first_count),
-        grid_dim=(_blocks(second_count), 1, 1), block_dim=(FP8_TPB, 1, 1),
-    )
-    # (second_count is at most FP8_RUN: one run, one word)
-    ctx.enqueue_function[fp8_largest_kernel](
-        top.unsafe_ptr(), second.unsafe_ptr(), Int32(second_count), grid_dim=(1, 1, 1), block_dim=(FP8_TPB, 1, 1),
-    )
-    ctx.enqueue_function[fp8_scale_kernel[ELEMENT]](
-        scale.unsafe_ptr(), top.unsafe_ptr(), grid_dim=(1, 1, 1), block_dim=(FP8_TPB, 1, 1),
-    )
+    levels' own words (`fp8_first_count`, `fp8_second_count`, 1); they are written before they are read.
+    ELEMENT is any packed kind of gemm/fp8_cells.mojo and T its codes' storage type (lane w970); a kind without a
+    scale (OPERAND_BF16) is one launch, the pack alone, and reads none of the four scale buffers."""
+    comptime if operand_has_scale(ELEMENT):
+        comptime SCAN = operand_scan(ELEMENT)
+        var first_count = fp8_first_count(count)
+        var second_count = fp8_second_count(count)
+        ctx.enqueue_function[fp8_largest_kernel[SCAN]](
+            first.unsafe_ptr(), x.unsafe_ptr(), Int32(count),
+            grid_dim=(_blocks(first_count), 1, 1), block_dim=(FP8_TPB, 1, 1),
+        )
+        ctx.enqueue_function[fp8_largest_kernel[SCAN]](
+            second.unsafe_ptr(), first.unsafe_ptr(), Int32(first_count),
+            grid_dim=(_blocks(second_count), 1, 1), block_dim=(FP8_TPB, 1, 1),
+        )
+        # (second_count is at most FP8_RUN: one run, one word)
+        ctx.enqueue_function[fp8_largest_kernel[SCAN]](
+            top.unsafe_ptr(), second.unsafe_ptr(), Int32(second_count), grid_dim=(1, 1, 1), block_dim=(FP8_TPB, 1, 1),
+        )
+        ctx.enqueue_function[fp8_scale_kernel[ELEMENT]](
+            scale.unsafe_ptr(), top.unsafe_ptr(), grid_dim=(1, 1, 1), block_dim=(FP8_TPB, 1, 1),
+        )
     var runs = (count + FP8_PACK_RUN - 1) // FP8_PACK_RUN
-    ctx.enqueue_function[fp8_pack_kernel[ELEMENT]](
-        codes.unsafe_ptr(), x.unsafe_ptr(), scale.unsafe_ptr(), Int32(count), UInt32(mx_limit(ELEMENT, saturate)),
+    ctx.enqueue_function[fp8_pack_kernel[ELEMENT, T]](
+        codes.unsafe_ptr(), x.unsafe_ptr(), scale.unsafe_ptr(), Int32(count), UInt32(operand_limit(ELEMENT, saturate)),
         grid_dim=(_blocks(runs), 1, 1), block_dim=(FP8_TPB, 1, 1),
     )
 
@@ -270,6 +348,71 @@ def fp8_gemm_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
     return p[0] * p[1]
 
 
+def _rounded_run[KIND: Int, T: DType](a: List[Int], p: List[Int], there: Int) raises:
+    """A product of two float32 arrays rounded to the format KIND (codes of storage type T; lane w970): each packed
+    whole on the device, then multiplied there, no word brought to the host between: the launches a layer of a
+    multi-layer perceptron with that operand format enqueues. The levels' words serve both packs (the queue runs them in
+    order); one wait."""
+    var m = p[0]
+    var n = p[1]
+    var k = p[2]
+    var cells = m * n
+    var strides = fp8_strides(p[3], m, n, k)
+    var ctx = process_ctx[XDECOMP_CTX_SLOT]()
+    var x_left = lent_words[DType.uint32](ctx, a[1], m * k, there & 2 != 0)
+    var x_right = lent_words[DType.uint32](ctx, a[2], n * k, there & 4 != 0)
+    var product = answer_words[DType.uint32](ctx, a[0], cells, there & 1 != 0)
+    var left = ctx.enqueue_create_buffer[T](operand_code_count(KIND, m * k))
+    var right = ctx.enqueue_create_buffer[T](operand_code_count(KIND, n * k))
+    var largest = max(m * k, n * k)
+    var first = ctx.enqueue_create_buffer[DType.uint32](fp8_first_count(largest))
+    var second = ctx.enqueue_create_buffer[DType.uint32](fp8_second_count(largest))
+    var top = ctx.enqueue_create_buffer[DType.uint32](1)
+    var left_scale = ctx.enqueue_create_buffer[DType.uint32](1)
+    var right_scale = ctx.enqueue_create_buffer[DType.uint32](1)
+    fp8_pack_enqueue[KIND, T](ctx, left, x_left, left_scale, first, second, top, m * k, True)
+    fp8_pack_enqueue[KIND, T](ctx, right, x_right, right_scale, first, second, top, n * k, True)
+    comptime if operand_is_integer(KIND):
+        operand_int_gemm_enqueue[KIND, T](
+            ctx, product, left, right, left_scale, right_scale, m, n, k, strides[0], strides[1], strides[2], strides[3]
+        )
+    else:
+        fp8_gemm_enqueue[KIND, KIND, T, T](
+            ctx, product, left, right, left_scale, right_scale, m, n, k, strides[0], strides[1], strides[2], strides[3]
+        )
+    answer_land[DType.uint32](ctx, product, a[0], cells, there & 1 != 0, MEMBER_F32)
+    ctx.synchronize()
+    _ = x_left^
+    _ = x_right^
+    _ = product^
+    _ = left^
+    _ = right^
+    _ = first^
+    _ = second^
+    _ = top^
+    _ = left_scale^
+    _ = right_scale^
+    # DEVIATION 3010: drain the frees the buffers above enqueued.
+    ctx.synchronize()
+
+
+def operand_product_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
+    """The product of two float32 arrays rounded to one operand format (lane w970): addresses (c, a, b), params (m, n,
+    k, op, kind); returns the cells. `there`: module note. The kind is chosen once a call."""
+    operand_product_check("an operand-format product", a, p)
+    if p[4] == MX_E2M1:
+        _rounded_run[MX_E2M1, DType.uint8](a, p, there)
+    elif p[4] == MX_F16:
+        _rounded_run[MX_F16, DType.uint16](a, p, there)
+    elif p[4] == OPERAND_BF16:
+        _rounded_run[OPERAND_BF16, DType.uint16](a, p, there)
+    elif p[4] == OPERAND_I8:
+        _rounded_run[OPERAND_I8, DType.int8](a, p, there)
+    else:
+        _rounded_run[OPERAND_I15, DType.int16](a, p, there)
+    return p[0] * p[1]
+
+
 def _pack_run[ELEMENT: Int](a: List[Int], count: Int, saturate: Bool, there: Int) raises:
     var ctx = process_ctx[XDECOMP_CTX_SLOT]()
     var x = lent_words[DType.uint32](ctx, a[2], count, there & 4 != 0)
@@ -278,7 +421,7 @@ def _pack_run[ELEMENT: Int](a: List[Int], count: Int, saturate: Bool, there: Int
     var second = ctx.enqueue_create_buffer[DType.uint32](fp8_second_count(count))
     var top = ctx.enqueue_create_buffer[DType.uint32](1)
     var scale = ctx.enqueue_create_buffer[DType.uint32](1)
-    fp8_pack_enqueue[ELEMENT](ctx, codes, x, scale, first, second, top, count, saturate)
+    fp8_pack_enqueue[ELEMENT, DType.uint8](ctx, codes, x, scale, first, second, top, count, saturate)
     answer_land[DType.uint8](ctx, codes, a[0], count, there & 1 != 0, MEMBER_U8)
     # the scale byte is an integer of the answer: one word to the host, with the call's wait
     answer_land[DType.uint32](ctx, scale, a[1], 1, False, MEMBER_U8)

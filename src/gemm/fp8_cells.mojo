@@ -151,6 +151,13 @@ def fp8_operand_bytes(kind: Int, count: Int) -> Int:
 
 
 @always_inline
+def operand_code_count(kind: Int, count: Int) -> Int:
+    """The storage elements of the codes of `count` elements of a packed kind: one each, and one byte for two 4-bit
+    codes."""
+    return (count + 1) // 2 if kind == MX_E2M1 else count
+
+
+@always_inline
 def operand_is_integer(kind: Int) -> Bool:
     """Whether the kind's codes are integers with an exponent (exact integer accumulation), not floating elements."""
     return kind == OPERAND_I8 or kind == OPERAND_I15
