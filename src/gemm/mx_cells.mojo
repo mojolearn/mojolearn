@@ -17,7 +17,8 @@ MX_F16 IS IEEE 754 binary16 (lane w970, 2026-12-27), an element of the SAME two 
 only with one scale a tensor (gemm/fp8_cells.mojo). Its codes are 16 bits (the sign in bit 15), its NaN 0x7E00, the code
 after its largest finite one its infinity 0x7C00 (IEEE's overflow, `mx_limit` with saturate False). Its scale byte is
 2 .. 254: the least element is 2^-24, and 2^-24 * 2^(s - 127) is a float32 from s = 2 on (2^-149), so its unpack is exact
-as the others' is and `mx_scale_byte` never gives it less than 2.
+as the others' is; a tensor's rule never gives it less than 2 (`mx_least_scale_byte`; gemm/fp8_cells.mojo
+`operand_scale`) and a request refuses a lesser one.
 
 THE LAYOUT. The rows of a tensor are its last axis. Each row is cut into blocks of 32 elements from its start; the last
 block of a row holds what is left, and nothing stands in for elements it does not have. A row has one scale byte a block. An
@@ -91,10 +92,11 @@ def mx_top_code(element: Int) -> Int:
 
 
 @always_inline
-def mx_least_scale(element: Int) -> Int:
-    """The least exponent of a scale `mx_scale_byte` gives the element: 2^-127 (scale byte 0), and 2^-125 (byte 2) for
-    MX_F16, below which its least element times the scale is no float32 (module note)."""
-    return -125 if element == MX_F16 else -127
+def mx_least_scale_byte(element: Int) -> Int:
+    """The least scale byte of the element's codes: 0 (2^-127), and 2 (2^-125) for MX_F16, below which its least element
+    times the scale is no float32 (module note). A tensor's rule takes the larger of this and `mx_scale_byte`
+    (gemm/fp8_cells.mojo `operand_scale`), and a request refuses a lesser one."""
+    return 2 if element == MX_F16 else 0
 
 
 @always_inline
@@ -140,14 +142,13 @@ def mx_request_check(who: String, addresses: List[Int], params: List[Int], pack:
 def mx_scale_byte[ELEMENT: Int](largest: UInt32) -> UInt32:
     """The scale byte of a block whose largest finite magnitude has the float32 word `largest` (0: no such element)."""
     comptime TOP = mx_top_exponent(ELEMENT)
-    comptime LEAST_SCALE = mx_least_scale(ELEMENT)
     # floor(log2) from the word: the exponent field, or a subnormal's highest bit (bit b is 2^(b - 149); 31 - 149 = -118).
     # `| 1` moves no highest bit and keeps the count off a zero word, whose answer is then clamped below
     var field = largest >> 23
     var exponent = Int32(field) - 127
     if field == 0:
         exponent = -118 - Int32(count_leading_zeros(largest | 1))
-    return UInt32(max(exponent - Int32(TOP), Int32(LEAST_SCALE)) + 127)
+    return UInt32(max(exponent - Int32(TOP), Int32(-127)) + 127)
 
 
 @always_inline
@@ -157,15 +158,15 @@ def mx_pack_value[ELEMENT: Int](word: UInt32, scale: UInt32, limit: UInt32) -> U
     comptime LEAST = 1 - mx_bias(ELEMENT)
     comptime SIGN = mx_sign_shift(ELEMENT)
     var magnitude = word & _MAGNITUDE
+    comptime if ELEMENT == MX_F16:
+        if magnitude > _INFINITY:
+            return UInt32(0x7E00)
     comptime if ELEMENT == MX_E4M3:
         if magnitude > _INFINITY:
             return UInt32(0x7F)
     comptime if ELEMENT == MX_E5M2:
         if magnitude > _INFINITY:
             return UInt32(0x7E)
-    comptime if ELEMENT == MX_F16:
-        if magnitude > _INFINITY:
-            return UInt32(0x7E00)
     magnitude = min(magnitude, _LARGEST)
     var field = magnitude >> 23
     var significand = magnitude & UInt32(0x7FFFFF)
@@ -213,6 +214,8 @@ def mx_unpack_value[ELEMENT: Int](code: UInt32, scale: UInt32) -> UInt32:
         if fields > UInt32(0x7C):
             return _NAN
     comptime if ELEMENT == MX_F16:
+        # (below, MX_F16's unit is 1 - 25 + scale - 127 >= -149 from scale byte 2 on, which its requests hold, so
+        # unit + 149 is 0 .. 22 for it too)
         if fields == UInt32(0x7C00):
             return sign | _INFINITY
         if fields > UInt32(0x7C00):
@@ -223,8 +226,7 @@ def mx_unpack_value[ELEMENT: Int](code: UInt32, scale: UInt32) -> UInt32:
         significand = significand | UInt32(1 << FRACTION)
     if significand == 0:
         return sign
-    # element * scale = significand * 2^unit, unit >= -143 (MX_F16: 1 - 25 + scale - 127 >= -149 from scale byte 2 on,
-    # which its requests hold; below, unit + 149 is then 0 .. 22 for it too)
+    # element * scale = significand * 2^unit, unit >= -143
     var unit = Int32(max(field, UInt32(1))) - Int32(BIAS + FRACTION) + Int32(scale) - 127
     var highest = 31 - Int32(count_leading_zeros(significand))
     var exponent = unit + highest
