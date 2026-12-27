@@ -30,8 +30,9 @@ THE REQUEST (descriptor; all words borrowed for the call; the generic call keeps
   result: the handle of the RESULT minted here (the product; codes and scale; values)
 
 CARE: once per call: two shapes of at most eight axes, a handful of compares, the answer's buffer at its real size, one
-run, one RESULT. Codes given as int32 or int64 (a language with no unsigned byte) are converted once, over the host's
-cores, and range-checked. Nothing per element in this file. State: none."""
+run, one RESULT. from_fp8's codes given as int32 or int64 (a language with no unsigned byte) are converted once, over
+the host's cores, and range-checked; the product takes uint8 codes alone. Nothing per element in this file. State:
+none."""
 from core.device_result import DeviceAnswer
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_f5_shared import F5IntPtr, f5_addr, f5_count, f5_field, f5_ints, f5_mint, f5_rank_shape, f5_shape_text
@@ -93,10 +94,11 @@ def _is_codes(dtype: Int) -> Bool:
 
 
 def _kind(who: String, name: String, dtype_word: Int, element: Int) raises -> Int:
-    """What operand `name` of the product holds: codes of its element format (None: 'e4m3'), or float32 numbers, which
-    have no element format."""
+    """What operand `name` of the product holds: uint8 codes of its element format (None: 'e4m3'), or float32 numbers,
+    which have no element format. An integer array of another width is refused, never read as codes: it may as well hold
+    numbers."""
     var dtype = dtype_word & ~DEVICE_ARRAY_BIT
-    if _is_codes(dtype):
+    if dtype == MEMBER_U8:
         return MX_E5M2 if element == 2 else MX_E4M3
     if dtype != MEMBER_F32:
         raise Error("TypeError: " + who + ": " + name + " must be uint8 codes (to_fp8's) or float32 numbers")
@@ -208,16 +210,8 @@ def _matmul(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var cells = m * n
     var lent = _lent(q)
     var fields = List[ResultArray]()
-    # codes given as int32 or int64 on the host are converted once (an operand lent on the device is uint8)
-    var owned_a = List[UInt8]()
-    var owned_b = List[UInt8]()
     var a_at = a[0]
     var b_at = a[1]
-    if cells > 0 and k > 0:
-        if ka != FP8_F32 and (lent & 1) == 0:
-            a_at = _codes_at(a[0], q[_I_DTYPE0], m * k, who, String("a"), owned_a)
-        if kb != FP8_F32 and (lent & 2) == 0:
-            b_at = _codes_at(a[1], q[_I_DTYPE1], n * k, who, String("b"), owned_b)
     var params: List[Int] = [m, n, k, op, ka, kb, scale_a, scale_b]
     if lent == 0 or cells == 0:
         # a host field: every call of the CPU library, a call lent nothing, and a product of no element. The empty sum
@@ -233,8 +227,6 @@ def _matmul(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         else:
             _gemm([answer.address, a_at, b_at], params, 1 | (lent << 1))
         fields.append(answer.field(String("product"), MEMBER_F32, shape))
-    _ = len(owned_a)  # read through their addresses above
-    _ = len(owned_b)
     f5_mint(fields^, result)
 
 
