@@ -2844,3 +2844,8 @@ checks/native_tests/host_grain_check.mojo	x_decomp/sabotage/w944a_gram_task_cut.
 # Both need two cores or more: with one there is no second task
 checks/native_tests/host_grain_check.mojo	gaussian_process/sabotage/w944_leaf_split_row.patch
 checks/native_tests/host_grain_check.mojo	umap/sabotage/w944_transform_epochs.patch
+# native fault of lane w949 (2026-12-26): optimization='random-cd' (LatinHypercube, Sobol, Halton). After an exchange that
+# helps the walk goes on past every exchange its round judged, so the round's size, and with it the worker count, reaches the
+# answer; both columns. qmc_improve_check test_host_walk FAILS against the serial walk (the check sets the ceilings itself:
+# any machine), test_device_walk on a GPU
+checks/native_tests/qmc_improve_check.mojo	randstreams/sabotage/w949_batch_leak.patch

@@ -1,0 +1,12 @@
+diff --git a/randstreams/qmc_improve.mojo b/randstreams/qmc_improve.mojo
+--- a/randstreams/qmc_improve.mojo
++++ b/randstreams/qmc_improve.mojo
+@@ -169,7 +169,7 @@
+             var held = x.unsafe_load(one)
+             x.unsafe_store(one, x.unsafe_load(two))
+             x.unsafe_store(two, held)
+-            state.unsafe_store(0, Int32(p + 1))
++            state.unsafe_store(0, Int32(first + size))  # SABOTAGE w949-batch-leak: the round's draws are spent, not the exchange's, both columns
+             state.unsafe_store(1, Int32(0))
+             return
+     state.unsafe_store(0, Int32(first + size))
