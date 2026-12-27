@@ -21,8 +21,9 @@ from core.contin_d64 import (
     _vonmises_tail, cont_log_tail, nct_norms, truncnorm_log_side, vm_ask, vm_far_log, vm_log_side, vm_whole,
 )
 from core.contin_laws import (
-    LAW_ARGUS, LAW_DGAMMA, LAW_DWEIBULL, LAW_EXPONNORM, LAW_GENNORM, LAW_VONMISES_LINE, _argus_quantile_form, _argus_tail_form,
-    _two_sided_form, law_has_word, law_log_shape, law_log_tail, law_logpdf_at, law_shape_of_word, law_word,
+    LAW_ARGUS, LAW_DGAMMA, LAW_DWEIBULL, LAW_EXPONNORM, LAW_GENNORM, LAW_PEARSON3, LAW_VONMISES_LINE, _argus_quantile_form,
+    _argus_tail_form, _gamma_own_log, _gamma_tail_far, _gamma_tail_side, _two_sided_form, law_has_word, law_log_shape, law_log_tail,
+    law_logpdf_at, law_shape_of_word, law_word,
 )
 from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, deq, dfrom_int, disnan, dlt, dmul, dsub, dv, dw,
@@ -31,7 +32,9 @@ from core.special_bessel_d64 import _ik_inlined, _jy_form, sx_i0_scaled, sx_iv
 from core.special_d64 import _zd_hurwitz_form
 from core.special_erf_d64 import _erfcx_form
 from core.special_tails_eval import ST_MORE
-from core.tails_d64 import D_TAIL_GREATER, D_TAIL_LESS, D_TAIL_TWO_SIDED
+from core.tails_d64 import (
+    D_TAIL_GREATER, D_TAIL_LESS, D_TAIL_TWO_SIDED, _d_gamma_inv_form, d_gamma_side_or_log_form, d_log_gamma_side_form,
+)
 from x_prep.common import FP
 from x_prep.stats_censored import _beside_term, _one_site_term
 from x_prep.stats_goodness import _cvm_correction_form
@@ -132,6 +135,60 @@ def test_erfcx_forms() raises:
     # erfcx(-1) = 2 e - erfcx(1) = 5.008980080762283
     _near(_erfcx_form[True](D64_ONE), 0.427583576155807, 1e-14, "erfcx(1)")
     _near(_erfcx_form[True](dw(-1.0)), 5.008980080762283, 1e-14, "erfcx(-1)")
+
+
+# ---------------------------------------------------------------- core/tails_d64.mojo (the gamma law at one site, lane w961)
+
+
+def _gamma_case(unit: Int) raises:
+    var shapes: List[Float64] = [0.3, 1.0, 1.5, 7.0, 40.0, 300.0]
+    var points: List[Float64] = [0.0, 1e-300, 1e-9, 0.2, 1.0, 1.4, 6.0, 39.0, 47.0, 290.0, 400.0, 2000.0, dv(D64_INF)]
+    var levels: List[Float64] = [1e-300, 1e-30, 1e-12, 1e-6, 0.01, 0.3, 0.5]
+    var a = dw(shapes[unit])
+    for i in range(len(points)):  # small-loop(the arguments)
+        var x = dw(points[i])
+        for side in range(2):  # small-loop(the two tails)
+            var upper = side == 1
+            _same(d_log_gamma_side_form[True](a, x, upper), d_log_gamma_side_form[False](a, x, upper), "the gamma law's log tail", a, x)
+            _same(d_gamma_side_or_log_form[True](a, x, upper, False), d_gamma_side_or_log_form[False](a, x, upper, False),
+                  "the gamma law's tail at the site of its logarithm", a, x)
+            _same(d_gamma_side_or_log_form[True](a, x, upper, True), d_gamma_side_or_log_form[False](a, x, upper, True),
+                  "the gamma law's log tail at the site of its tail", a, x)
+    for i in range(len(levels)):  # small-loop(the targets: the far ones by Newton's steps on the logarithm, the others by Halley's)
+        var target = dw(levels[i])
+        var rest = dsub(D64_ONE, target)
+        _same(_d_gamma_inv_form[True](a, target, rest, False), _d_gamma_inv_form[False](a, target, rest, False),
+              "the gamma law's inverse of P", a, target)
+        _same(_d_gamma_inv_form[True](a, rest, target, True), _d_gamma_inv_form[False](a, rest, target, True),
+              "the gamma law's inverse of Q", a, target)
+
+
+def test_gamma_forms() raises:
+    check_cases("the gamma law's two forms", 6, _gamma_case)
+    # the inverse by hand at the shape 1, where P(1, x) = 1 - e^-x: x = -log(0.7) = 0.35667494393873245 for P = 0.3, and
+    # x = 12 log 10 = 27.631021115928547 for Q = 1e-12 (a far target: Newton's steps on the logarithm)
+    _near(_d_gamma_inv_form[True](D64_ONE, dw(0.3), dw(0.7), False), 0.35667494393873245, 1e-12, "gammaincinv(1, 0.3)")
+    _near(_d_gamma_inv_form[True](D64_ONE, dsub(D64_ONE, dw(1e-12)), dw(1e-12), True), 27.631021115928547, 1e-12,
+          "gammainccinv(1, 1e-12)")
+
+
+def _pearson_case(unit: Int) raises:
+    # the skews: next to 0 (the normal law), 0.25 (the gamma shape 64: Temme's expansion near the mean), 0.8 and -0.8 (6.25)
+    var skews: List[Float64] = [1e-12, 0.25, 0.8, -0.8]
+    var points: List[Float64] = [-40.0, -3.0, -0.5, 0.0, 0.7, 4.0, 60.0]
+    var s = dw(skews[unit])
+    for i in range(len(points)):  # small-loop(the arguments)
+        var x = dw(points[i])
+        for side in range(2):  # small-loop(the two tails)
+            var upper = side == 1
+            _same(_gamma_tail_far[LAW_PEARSON3](x, s, D64_ZERO, upper, False), _gamma_tail_side[LAW_PEARSON3](x, s, D64_ZERO, upper),
+                  "pearson3's tail at the site of its far logarithm", x, s)
+            _same(_gamma_tail_far[LAW_PEARSON3](x, s, D64_ZERO, upper, True), _gamma_own_log[LAW_PEARSON3](x, s, D64_ZERO, upper),
+                  "pearson3's far logarithm at the site of its tail", x, s)
+
+
+def test_pearson3_site() raises:
+    check_cases("pearson3's tail and its far logarithm at one site", 4, _pearson_case)
 
 
 # ---------------------------------------------------------------- core/contin_d64.mojo

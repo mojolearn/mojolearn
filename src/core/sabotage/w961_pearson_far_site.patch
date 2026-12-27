@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -880,5 +880,5 @@
+     if dgt(a, _TWENTY) and dlt(dabs(off), _THREE_TENTHS):
+         return d_gamma_temme_arm(a, off, high, far)
+-    return d_gamma_side_or_log(a, _gamma_value[DIST](x, s1, s2), high, far)
++    return d_gamma_side_or_log(a, _gamma_value[DIST](x, s1, s2), high, False)  # SABOTAGE w961-pearson-far-site: pearson3's tail for its far logarithm (`_gamma_tail_far`)
+
+

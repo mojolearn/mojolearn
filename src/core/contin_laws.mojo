@@ -64,7 +64,7 @@ from core.special_dist_d64 import gl16_at, sx_kolmogorov
 from core.tails_d64 import (
     D_BETA_FAR, D_BETA_VALUE, d_beta_ask, d_beta_half_ask,
     _d_gamma_log_front, _d_log1pmx, _d_stirling_tail, d_beta_log_front, d_beta_low_log, d_beta_odds_inv, d_betainc, d_betaincc,
-    d_betaincinv, d_gamma_inv_of, d_gamma_side, d_gamma_temme_at, d_gammainc, d_gammaincc, d_gammaincinv, d_gammainccinv, d_log_beta_lower,
+    d_betaincinv, d_gamma_inv_of, d_gamma_side, d_gamma_side_or_log, d_gamma_temme_arm, d_gamma_temme_at, d_gammainc, d_gammaincc, d_gammaincinv, d_gammainccinv, d_log_beta_lower,
     d_log_gamma_ratio, d_log_gamma_tail, d_log_gamma_tail_of, d_log_gamma_temme_at, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_past_30, d_normal_sf2,
 )
 
@@ -861,6 +861,25 @@ def _gamma_own_log[DIST: Int](x: D64, s1: D64, s2: D64, upper: Bool) -> D64:
             var ly = _gamma_log_value[DIST](x, s1, s2)
             return gamma_low_log_tail[True](a, ly) if high else gamma_low_log_tail[False](a, ly)
     return d_log_gamma_tail_of(a, y, high)
+
+
+@always_inline
+def _gamma_tail_far[DIST: Int](x: D64, s1: D64, s2: D64, upper: Bool, far: Bool) -> D64:
+    """pearson3 IN AN APPLE KERNEL (lane w961; core/contin_d64.mojo's module note, ONE SITE): `_gamma_tail_side` (far False), or
+    for `far` `_gamma_own_log`, the logarithm of that tail where it has left the float64 range, at ONE site of the gamma law
+    and one of its expansion at a small skew (`d_gamma_side_or_log`, `d_gamma_temme_arm`). A censored fit reads both of a
+    row; its kernel held the incomplete gamma function twice and Temme's expansion four times (725,000 instructions). The
+    statements of the two functions, `far` choosing the word of each."""
+    comptime assert DIST == LAW_PEARSON3, "a law whose far logarithm is read with its tail"
+    var high = _gamma_falls[DIST](s1, s2) != upper
+    if dlt(dabs(s1), _PEARSON_NORMAL):
+        var z = dneg(x) if upper else x
+        return d_log_ndtr(z) if far else sd_ndtr(z)
+    var a = _law_gamma_shape[DIST](s1)
+    var off = dmul(D64_HALF, dmul(s1, x))  # y = a (1 + off)
+    if dgt(a, _TWENTY) and dlt(dabs(off), _THREE_TENTHS):
+        return d_gamma_temme_arm(a, off, high, far)
+    return d_gamma_side_or_log(a, _gamma_value[DIST](x, s1, s2), high, far)
 
 
 @always_inline
@@ -1858,21 +1877,25 @@ def law_tail_or_log[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper
 
 def law_far_is_tail(dist: Int) -> Bool:
     """(compile time) The laws of `law_log_is_of_tail` whose far logarithm reads the parts its tail is made of: a caller in an Apple
-    kernel that reads both holds them once (`law_tail_far`)."""
-    return dist == LAW_KSTWO
+    kernel that reads both holds them once (`law_tail_far`). pearson3 too (lane w961: the gamma law and its expansion,
+    `_gamma_tail_far`)."""
+    return dist == LAW_KSTWO or dist == LAW_PEARSON3
 
 
 @always_inline
 def law_tail_far[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool, far: Bool) -> D64:
     """Of a law of `law_far_is_tail`, in an Apple kernel, at one site: `law_tail_side` at any x, or for `far` the logarithm of that tail
-    where `law_tail_is_lost` says that it has left the float64 range (`_far_log_tail`)."""
-    comptime assert DIST == LAW_KSTWO, "a law whose far logarithm is its own"
+    where `law_tail_is_lost` says that it has left the float64 range (`_far_log_tail`; pearson3's `_gamma_own_log`)."""
+    comptime assert DIST == LAW_KSTWO or DIST == LAW_PEARSON3, "a law whose far logarithm is its own"
     if not far:
         if not dgt(x, law_lower[DIST](s1, s2, s3)):
             return D64_ONE if upper else D64_ZERO
         if not dlt(x, law_upper[DIST](s1, s2, s3)):
             return D64_ZERO if upper else D64_ONE
-    return kstwo_ask(x, s1, upper, far)
+    comptime if DIST == LAW_KSTWO:
+        return kstwo_ask(x, s1, upper, far)
+    else:
+        return _gamma_tail_far[DIST](x, s1, s2, upper, far)
 
 
 @always_inline

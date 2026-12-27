@@ -377,32 +377,41 @@ def _d_gamma_temme(a: D64, x: D64, upper: Bool) -> D64:
 def d_gamma_temme_at(a: D64, s: D64, upper: Bool) -> D64:
     """`_d_gamma_temme` at x = a (1 + s), a > 20 and |s| < 3/10, from s itself: a caller that has s keeps the digits that x - a
     loses at a large a (stats.pearson3 at a small skew, lane w831)."""
+    return d_gamma_temme_arm(a, s, upper, False)
+
+
+@always_inline
+def d_gamma_temme_arm(a: D64, s: D64, upper: Bool, log: Bool) -> D64:
+    """`d_gamma_temme_at` (log False) and `d_log_gamma_temme_at` (log True), ONE ARM (lane w961, the note at the imports): the root,
+    Temme's sum and the far tail's logarithm stand once, for a law's Apple kernel that reads the tail and its far logarithm
+    at one site with `log` a run-time word (core/contin_laws.mojo, pearson3). Everywhere else `log` is a compile-time word
+    and each of the two functions is the statements it had."""
     var e2 = dmul(_NEG_TWO, _d_log1pmx(s))  # eta^2 >= 0
     var eta = dsqrt(e2)
-    var eta_root = eta  # (the root before its sign: what `d_log_gamma_temme_at` forms from s again)
+    var eta_root = eta  # (the root before its sign)
     if dlt(s, D64_ZERO):
         eta = dneg(eta)
-    var u = dmul(eta, dsqrt(dmul(D64_HALF, a)))
-    var head = dmul(D64_HALF, sd_erfc(u if upper else dneg(u)))
     var total = _d_temme_sum(a, eta)
-    var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(dmul(D64_TWO, _PI), a)))
-    var v = dadd(head, r) if upper else dsub(head, r)
-    if dlt(v, _TINY):  # (the one compare that asked for v < 0 before)
-        if dgt(s, D64_ZERO) == upper:
-            # beside the end of the float64 range the two parts are subnormal numbers with few digits (lane w868): from the logarithm
-            # (lane w953: from the root and the sum formed above, which `d_log_gamma_temme_at` would form again from s by the
-            # same operations: the same word, Temme's sum once a value and once in a kernel's inlined copy)
-            return dexp(_d_log_gamma_temme_from(a, eta_root, total, upper))
-        return dmax(D64_ZERO, v)
-    return D64_ONE if dgt(v, D64_ONE) else v
+    if not log:
+        var u = dmul(eta, dsqrt(dmul(D64_HALF, a)))
+        var head = dmul(D64_HALF, sd_erfc(u if upper else dneg(u)))
+        var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(dmul(D64_TWO, _PI), a)))
+        var v = dadd(head, r) if upper else dsub(head, r)
+        if not dlt(v, _TINY):  # (the one compare that asked for v < 0 before)
+            return D64_ONE if dgt(v, D64_ONE) else v
+        if dgt(s, D64_ZERO) != upper:
+            return dmax(D64_ZERO, v)
+    # the far tail's logarithm, asked for or (lane w868) under a value beside the end of the float64 range, whose two parts
+    # are subnormal numbers with few digits: from the root and the sum formed above (lane w953: Temme's sum once a value)
+    var level = _d_log_gamma_temme_from(a, eta_root, total, upper)
+    return level if log else dexp(level)
 
 
 def d_log_gamma_temme_at(a: D64, s: D64, upper: Bool) -> D64:
     """The logarithm of `d_gamma_temme_at` on the small side (s > 0 for upper, s < 0 else), at any depth (lane w834): with
     z = |eta| sqrt(a) the erfc is the normal tail at z and R is phi(z) / sqrt(a) times the sum, so the tail is the normal
     one times 1 +- the sum over sqrt(a) and Mills' ratio."""
-    var eta = dsqrt(dmul(_NEG_TWO, _d_log1pmx(s)))
-    return _d_log_gamma_temme_from(a, eta, _d_temme_sum(a, dneg(eta) if dlt(s, D64_ZERO) else eta), upper)
+    return d_gamma_temme_arm(a, s, upper, True)
 
 
 def _d_log_gamma_temme_from(a: D64, eta: D64, total: D64, upper: Bool) -> D64:
@@ -511,29 +520,33 @@ def d_log_gamma_tail_of(a: D64, x: D64, upper: Bool) -> D64:
 @always_inline
 def d_log_gamma_side(a: D64, x: D64, upper: Bool) -> D64:
     """`d_log_gamma_tail`, ONE ARM for its two sides (the note at the imports)."""
-    if not dgt(x, D64_ZERO):
-        return D64_ZERO if upper else D64_NEG_INF
-    if deq(x, D64_INF):
-        return D64_NEG_INF if upper else D64_ZERO
-    var v = D64_ZERO
     comptime if is_apple_gpu():
-        # the tail asked for, and where it is above 1/2 the other one, at one site
-        var other = False
-        for _ in range(2):  # small-loop(two tails of one scalar)
-            v = _d_gamma_pq(a, x, upper != other)
-            if other or not dgt(v, D64_HALF):
-                break
-            other = True
-        if other:
-            return sd_log1p(dneg(v))
+        return d_log_gamma_side_form[True](a, x, upper)
     else:
-        v = d_upper_gamma_q(a, x) if upper else d_lower_gamma_p(a, x)
+        return d_log_gamma_side_form[False](a, x, upper)
+
+
+@always_inline
+def d_log_gamma_side_form[ONE_SITE: Bool](a: D64, x: D64, upper: Bool) -> D64:
+    """`d_log_gamma_side`'s body: with ONE_SITE as an Apple kernel holds it, else as every other column does. The two are the same
+    words: checks/native_tests/one_site_forms.mojo runs both on the host and compares them."""
+    comptime if ONE_SITE:
+        # the ends, then the tail asked for and where it is above 1/2 the other one at one site: `_d_gamma_level_front`'s
+        # turns (lane w961: the one text of them; they stood here)
+        var unread = D64_ZERO
+        return _d_gamma_level_front[False](a, x, upper, True, unread)
+    else:
+        if not dgt(x, D64_ZERO):
+            return D64_ZERO if upper else D64_NEG_INF
+        if deq(x, D64_INF):
+            return D64_NEG_INF if upper else D64_ZERO
+        var v = d_upper_gamma_q(a, x) if upper else d_lower_gamma_p(a, x)
         if dgt(v, D64_HALF):
             return sd_log1p(dneg(d_lower_gamma_p(a, x) if upper else d_upper_gamma_q(a, x)))
-    if dgt(v, _TINY):
-        return dlog(v)
-    var part = _d_gamma_q_fraction(a, x) if upper else _d_gamma_p_sum(a, x)
-    return dadd(_d_gamma_log_front(a, x), dlog(part))
+        if dgt(v, _TINY):
+            return dlog(v)
+        var part = _d_gamma_q_fraction(a, x) if upper else _d_gamma_p_sum(a, x)
+        return dadd(_d_gamma_log_front(a, x), dlog(part))
 
 
 def d_gammainc(a: D64, x: D64) -> D64:
@@ -566,6 +579,44 @@ def d_gamma_side(a: D64, x: D64, upper: Bool) -> D64:
         return _d_gamma_pq(a, x, upper)
     else:
         return d_upper_gamma_q(a, x) if upper else d_lower_gamma_p(a, x)
+
+
+@always_inline
+def d_gamma_side_or_log(a: D64, x: D64, upper: Bool, log: Bool) -> D64:
+    """`d_gamma_side(a, x, upper)`, or for `log` `d_log_gamma_tail_of(a, x, upper)` (a > 0 finite, x >= 0): the call of the one
+    asked for, or in an Apple kernel the two at ONE site of `_d_gamma_pq` with `log` a run-time word (lane w961, the note at
+    the imports: a law that reads the gamma law's tail and, where that has left the float64 range, its logarithm, held the
+    incomplete gamma function twice). The statements of the two functions, on the same operands in the same order."""
+    comptime if is_apple_gpu():
+        return d_gamma_side_or_log_form[True](a, x, upper, log)
+    else:
+        return d_gamma_side_or_log_form[False](a, x, upper, log)
+
+
+@always_inline
+def d_gamma_side_or_log_form[ONE_SITE: Bool](a: D64, x: D64, upper: Bool, log: Bool) -> D64:
+    """`d_gamma_side_or_log`'s body: with ONE_SITE as an Apple kernel holds it, else as every other column does; the same words
+    (checks/native_tests/one_site_forms.mojo)."""
+    comptime if ONE_SITE:
+        if not log:  # (`d_gamma_side`'s edges; the logarithm's are `_d_gamma_level_front`'s)
+            if disnan(a) or disnan(x) or dlt(a, D64_ZERO) or dlt(x, D64_ZERO):
+                return D64_NAN
+            if deq(a, D64_ZERO):
+                if not dgt(x, D64_ZERO):
+                    return D64_NAN
+                return D64_ZERO if upper else D64_ONE
+            if deq(a, D64_INF):
+                if deq(x, D64_INF):
+                    return D64_NAN
+                return D64_ONE if upper else D64_ZERO
+            if deq(x, D64_INF):
+                return D64_ZERO if upper else D64_ONE
+        var unread = D64_ZERO
+        return _d_gamma_level_front[False](a, x, upper, log, unread)
+    else:
+        if log:
+            return d_log_gamma_tail[True](a, x) if upper else d_log_gamma_tail[False](a, x)
+        return d_gammaincc(a, x) if upper else d_gammainc(a, x)
 
 
 @always_inline
@@ -662,11 +713,13 @@ def _d_gamma_halley(a1: D64, p: D64, q: D64, tail: D64, front: D64, upper: Bool,
 
 
 @always_inline
-def _d_gamma_level_front(a: D64, x: D64, upper: Bool, log: Bool, mut front: D64) -> D64:
-    """FOR AN APPLE KERNEL (the note at the imports; lane w961, as `_d_beta_level_front`), what a step of `_d_gamma_inv` reads of
-    the gamma law at x, at ONE site of `_d_gamma_pq`: for `log` `d_log_gamma_side(a, x, upper)` (a far target's Newton step),
-    else `_d_gamma_pq(a, x, upper)` (a Halley step); and into `front` `_d_gamma_log_front(a, x)`, which both steps read and
-    the far logarithm is made of. The calls those functions make, on the same operands in the same order."""
+def _d_gamma_level_front[FRONT: Bool](a: D64, x: D64, upper: Bool, log: Bool, mut front: D64) -> D64:
+    """FOR AN APPLE KERNEL (the note at the imports; lane w961, as `_d_beta_level_front`), what a reader takes of the gamma law at
+    x, at ONE site of `_d_gamma_pq`: for `log` `d_log_gamma_tail`'s value (the tail asked for; above a half log1p of less the
+    other one; below 1e-300 the prefix's logarithm plus the series' or the fraction's), else `_d_gamma_pq(a, x, upper)`.
+    FRONT (compile time): and into `front` `_d_gamma_log_front(a, x)`, which both steps of `_d_gamma_inv` read; without it the
+    prefix is formed only where the far logarithm is made of it, as `d_log_gamma_side` forms it. The one text of these
+    turns: `d_log_gamma_side`, `d_gamma_side_or_log` and `_d_gamma_inv` read it."""
     var edge = False
     var level = D64_ZERO
     if log:
@@ -684,7 +737,8 @@ def _d_gamma_level_front(a: D64, x: D64, upper: Bool, log: Bool, mut front: D64)
             if not log or other or not dgt(v, D64_HALF):
                 break
             other = True
-    front = _d_gamma_log_front(a, x)
+    comptime if FRONT:
+        front = _d_gamma_log_front(a, x)
     if edge:
         return level
     if not log:
@@ -694,7 +748,10 @@ def _d_gamma_level_front(a: D64, x: D64, upper: Bool, log: Bool, mut front: D64)
     if dgt(v, _TINY):
         return dlog(v)
     var part = _d_gamma_q_fraction(a, x) if upper else _d_gamma_p_sum(a, x)
-    return dadd(front, dlog(part))
+    comptime if FRONT:
+        return dadd(front, dlog(part))
+    else:
+        return dadd(_d_gamma_log_front(a, x), dlog(part))
 
 
 @always_inline
@@ -734,9 +791,19 @@ def _d_gamma_inv(a: D64, p: D64, q: D64, upper: Bool) -> D64:
     start (`_d_gamma_inv_start`, `_d_gamma_far_start`) and the steps (`_d_gamma_far_step`, `_d_gamma_halley`) are one text
     for every column; what stands twice is the loop that takes them, and this is why: off Apple the two loops are entered
     by one test of the target, and merged they would test `far` a step."""
+    comptime if is_apple_gpu():
+        return _d_gamma_inv_form[True](a, p, q, upper)
+    else:
+        return _d_gamma_inv_form[False](a, p, q, upper)
+
+
+@always_inline
+def _d_gamma_inv_form[ONE_SITE: Bool](a: D64, p: D64, q: D64, upper: Bool) -> D64:
+    """`_d_gamma_inv`'s body: with ONE_SITE as an Apple kernel holds it (one loop, one site of the gamma law), else as every other
+    column does. The two are the same words: checks/native_tests/one_site_forms.mojo runs both on the host and compares them."""
     var x = _d_gamma_inv_start(a, p, q)
     var a1 = dsub(a, D64_ONE)
-    comptime if is_apple_gpu():
+    comptime if ONE_SITE:
         var target = q if upper else p
         var far = dlt(target, _FAR_TAIL)
         var goal = D64_ZERO
@@ -754,7 +821,7 @@ def _d_gamma_inv(a: D64, p: D64, q: D64, upper: Bool) -> D64:
                 if deq(x, D64_INF):
                     return x
             var front = D64_ZERO
-            var level = _d_gamma_level_front(a, x, upper, far, front)
+            var level = _d_gamma_level_front[True](a, x, upper, far, front)
             if far:
                 if _d_gamma_far_step(goal, level, front, upper, x):
                     break
