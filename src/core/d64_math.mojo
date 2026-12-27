@@ -21,7 +21,7 @@ FIXED EVALUATIONS (the pins):
 No module state. Nothing here allocates, launches or reads Python.
 """
 from std.memory import bitcast
-from std.sys.info import is_gpu
+from std.sys.info import is_apple_gpu, is_gpu
 from core.soft_f64 import sf64_pow
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dw, dv, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, dlt, dle, dge, dneg,
@@ -86,17 +86,72 @@ def _horner(p: D64, x2: D64, c: D64) -> D64:
 
 
 @always_inline
+def _horner_pick(i: Int, c0: D64, c1: D64, c2: D64, c3: D64, c4: D64, c5: D64, c6: D64, c7: D64, c8: D64, c9: D64,
+                 c10: D64, c11: D64) -> D64:
+    """The i-th of twelve words (i a compile-time number at every call: the chain folds to the word)."""
+    if i == 0:
+        return c0
+    if i == 1:
+        return c1
+    if i == 2:
+        return c2
+    if i == 3:
+        return c3
+    if i == 4:
+        return c4
+    if i == 5:
+        return c5
+    if i == 6:
+        return c6
+    if i == 7:
+        return c7
+    if i == 8:
+        return c8
+    if i == 9:
+        return c9
+    if i == 10:
+        return c10
+    return c11
+
+
+@always_inline
+def d_horner[N: Int, SD: Bool](x: D64, c0: D64, c1: D64, c2: D64 = D64_ZERO, c3: D64 = D64_ZERO, c4: D64 = D64_ZERO,
+                               c5: D64 = D64_ZERO, c6: D64 = D64_ZERO, c7: D64 = D64_ZERO, c8: D64 = D64_ZERO,
+                               c9: D64 = D64_ZERO, c10: D64 = D64_ZERO, c11: D64 = D64_ZERO) -> D64:
+    """ONE HORNER CHAIN of N coefficients (2 <= N <= 12), given leading one first (lane w953, 2026-12-27): r = c0, then for
+    each next coefficient c the step r = r x + c, written `dadd(dmul(r, x), c)` (`_horner` above) or, for SD,
+    `dadd(c, dmul(x, r))` (core/special_d64.mojo `_sd_horner`); the product pinned, never fused.
+    Everywhere but in an Apple kernel the steps are compile-time ones: the statements a chain written out step by step has,
+    the same operations on the same operands in the same order, nothing added. In an Apple kernel, where the Mojo compiler's
+    Metal path inlines every call and each step written out was one more copy of the soft product and sum, the coefficients
+    are put into an array and the same steps run in one loop: one product and one sum inlined a chain, the same words. The
+    coefficients are written once, at the call, for both forms."""
+    comptime if is_apple_gpu():
+        var c = Array[UInt64, 12](fill=D64_ZERO)
+        comptime for j in range(1, N):
+            c[j] = _horner_pick(j, c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11)
+        var r = c0
+        for i in range(1, N):  # small-loop(the chain's steps of one scalar: at most eleven)
+            comptime if SD:
+                r = dadd(c[i], dmul(x, r))
+            else:
+                r = dadd(dmul(r, x), c[i])
+        return r
+    else:
+        var r = c0
+        comptime for j in range(1, N):
+            comptime if SD:
+                r = dadd(_horner_pick(j, c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11), dmul(x, r))
+            else:
+                r = dadd(dmul(r, x), _horner_pick(j, c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11))
+        return r
+
+
+@always_inline
 def dsin_small(x: D64) -> D64:
     """sin(x), x in radians, |x| <= pi / 4: the Taylor polynomial through x^17."""
     var x2 = dmul(x, x)
-    var ps = _horner(_S8, x2, _S7)
-    ps = _horner(ps, x2, _S6)
-    ps = _horner(ps, x2, _S5)
-    ps = _horner(ps, x2, _S4)
-    ps = _horner(ps, x2, _S3)
-    ps = _horner(ps, x2, _S2)
-    ps = _horner(ps, x2, _S1)
-    ps = _horner(ps, x2, D64_ONE)
+    var ps = d_horner[9, False](x2, _S8, _S7, _S6, _S5, _S4, _S3, _S2, _S1, D64_ONE)
     return dmul(x, ps)
 
 
@@ -116,15 +171,7 @@ def _cos_poly(r: D64) -> D64:
 def dcos_small(x: D64) -> D64:
     """cos(x), x in radians, |x| <= pi / 4: the Taylor polynomial through x^18."""
     var x2 = dmul(x, x)
-    var pc = _horner(_C9, x2, _C8)
-    pc = _horner(pc, x2, _C7)
-    pc = _horner(pc, x2, _C6)
-    pc = _horner(pc, x2, _C5)
-    pc = _horner(pc, x2, _C4)
-    pc = _horner(pc, x2, _C3)
-    pc = _horner(pc, x2, _C2)
-    pc = _horner(pc, x2, _C1)
-    return _horner(pc, x2, D64_ONE)
+    return d_horner[10, False](x2, _C9, _C8, _C7, _C6, _C5, _C4, _C3, _C2, _C1, D64_ONE)
 
 
 @always_inline
@@ -213,13 +260,7 @@ def dlgamma(x_in: D64) -> D64:
         x = dadd(x, D64_ONE)
     var r = ddiv(D64_ONE, x)
     var r2 = dmul(r, r)
-    var series = _L156
-    series = dadd(dmul(series, r2), _L691)
-    series = dadd(dmul(series, r2), _L1188)
-    series = dadd(dmul(series, r2), _L1680)
-    series = dadd(dmul(series, r2), _L1260)
-    series = dadd(dmul(series, r2), _L360)
-    series = dadd(dmul(series, r2), _L12)
+    var series = d_horner[7, False](r2, _L156, _L691, _L1188, _L1680, _L1260, _L360, _L12)
     series = dmul(series, r)
     var half_log_2pi = _HALF_LOG_2PI
     var stirling = dadd(dadd(dsub(dmul(dsub(x, D64_HALF), dlog(x)), x), half_log_2pi), series)
@@ -256,25 +297,8 @@ comptime _RG21 = bitcast[DType.uint64](Float64(0.0000000000005100))
 def drgamma1p_parts(z: D64) -> SIMD[DType.uint64, 2]:
     """(E, O) with 1 / Gamma(1 + mu) = 1 + mu (O + mu E), z = mu^2 <= 1/4: the power series less its 1, for a caller that
     must not lose the digits of a small mu to it."""
-    var even = _horner(_RG20, z, _RG18)
-    even = _horner(even, z, _RG16)
-    even = _horner(even, z, _RG14)
-    even = _horner(even, z, _RG12)
-    even = _horner(even, z, _RG10)
-    even = _horner(even, z, _RG8)
-    even = _horner(even, z, _RG6)
-    even = _horner(even, z, _RG4)
-    even = _horner(even, z, _RG2)
-    var odd = _horner(_RG21, z, _RG19)
-    odd = _horner(odd, z, _RG17)
-    odd = _horner(odd, z, _RG15)
-    odd = _horner(odd, z, _RG13)
-    odd = _horner(odd, z, _RG11)
-    odd = _horner(odd, z, _RG9)
-    odd = _horner(odd, z, _RG7)
-    odd = _horner(odd, z, _RG5)
-    odd = _horner(odd, z, _RG3)
-    odd = _horner(odd, z, _RG1)
+    var even = d_horner[10, False](z, _RG20, _RG18, _RG16, _RG14, _RG12, _RG10, _RG8, _RG6, _RG4, _RG2)
+    var odd = d_horner[11, False](z, _RG21, _RG19, _RG17, _RG15, _RG13, _RG11, _RG9, _RG7, _RG5, _RG3, _RG1)
     return SIMD[DType.uint64, 2](even, odd)
 
 

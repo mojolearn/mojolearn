@@ -42,6 +42,7 @@ the column statistics are the float32 folds f_oneway and describe already take. 
 Every product is pinned (`dmul`, `mul`), a NaN answer is the one quiet NaN word. No state, no allocation, no launch.
 """
 from std.memory import bitcast
+from std.sys.info import is_apple_gpu
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, is_nan, canonical_nan
 from x_prep.prims import add, acc_add, sub, div
 from x_prep.stats_search_step import SEARCH_BLOCK, SEARCH_REC
@@ -897,6 +898,16 @@ def _ppf_value[DIST: Int](t: Int, f: FP, q: IP):
 
 
 @always_inline
+def _ppcc_add(mut sums: SIMD[DType.uint64, 8], m: D64, y: D64):
+    """One value's part of `_ppcc_block`'s five sums."""
+    sums[0] = dadd(sums[0], m)
+    sums[1] = dadd(sums[1], dmul(m, m))
+    sums[2] = dadd(sums[2], dmul(m, y))
+    sums[3] = dadd(sums[3], y)
+    sums[4] = dadd(sums[4], dmul(y, y))
+
+
+@always_inline
 def _ppcc_block[DIST: Int](t: Int, f: FP, q: IP):
     """q = [Y, n, nb, CAND, V, MEAN, SK_DIST_PPCC, REC, PAR]; t = k nb + b. Over block b of the n sorted values the sums of m, m^2, m y,
     y and y^2: m the quantile at the i-th probability of V less the median, y the value less the word at MEAN; then the
@@ -920,18 +931,31 @@ def _ppcc_block[DIST: Int](t: Int, f: FP, q: IP):
         s4 = _fourth[DIST](f, par)
     else:
         s1 = _get_d(f, p(q, 3) + 2 * k)
-    var centre = _dist_eval[DIST, ST_PPF](D64_HALF, s1, s2, loc, scale, s3, s4)
     var mean = _get_d(f, p(q, 5))
     var sums = SIMD[DType.uint64, 8](0)
-    if not disnan(centre):  # (parameters inside the domain)
-        for i in range(b * SK_BLOCK, min(p(q, 1), (b + 1) * SK_BLOCK)):  # one block's values
-            var m = dsub(_dist_eval[DIST, ST_PPF](_get_d(f, p(q, 4) + 2 * i), s1, s2, loc, scale, s3, s4), centre)
-            var y = dsub(_get_d(f, p(q, 0) + 2 * i), mean)
-            sums[0] = dadd(sums[0], m)
-            sums[1] = dadd(sums[1], dmul(m, m))
-            sums[2] = dadd(sums[2], dmul(m, y))
-            sums[3] = dadd(sums[3], y)
-            sums[4] = dadd(sums[4], dmul(y, y))
+    var first = b * SK_BLOCK
+    var end = min(p(q, 1), (b + 1) * SK_BLOCK)
+    var centre = D64_NAN
+    comptime if is_apple_gpu():
+        # (the Mojo compiler's Metal path inlines every call: the median is the turn before the block's first value, so the law's
+        # whole quantile stands in the kernel once, lane w953a; the same quantiles in the same order)
+        for i in range(first - 1, max(first, end)):  # the median, then one block's values
+            var level = D64_HALF
+            if i >= first:
+                level = _get_d(f, p(q, 4) + 2 * i)
+            var x = _dist_eval[DIST, ST_PPF](level, s1, s2, loc, scale, s3, s4)
+            if i >= first:
+                _ppcc_add(sums, dsub(x, centre), dsub(_get_d(f, p(q, 0) + 2 * i), mean))
+            else:
+                centre = x
+                if disnan(centre):  # (parameters outside the domain)
+                    break
+    else:
+        centre = _dist_eval[DIST, ST_PPF](D64_HALF, s1, s2, loc, scale, s3, s4)
+        if not disnan(centre):  # (parameters inside the domain)
+            for i in range(first, end):  # one block's values
+                var m = dsub(_dist_eval[DIST, ST_PPF](_get_d(f, p(q, 4) + 2 * i), s1, s2, loc, scale, s3, s4), centre)
+                _ppcc_add(sums, m, dsub(_get_d(f, p(q, 0) + 2 * i), mean))
     var rec = p(q, 7) + 12 * t
     comptime for j in range(5):  # (the record's sums: each lane a compile-time one, lane w952)
         _put_d(f, rec + 2 * j, sums[j])

@@ -43,11 +43,12 @@ numbers by Euler and Maclaurin's formula, no loop over n).
 
 No state, no allocation, no launch: a body that inlines into the host loop and every kernel.
 """
+from std.sys.info import is_apple_gpu
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog,
     dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dto_int, dfloor, dmax, dmin,
 )
-from core.contin_d64 import _ncx2_logpdf, _ncx2_tail  # skellam's law is the noncentral chi-squared one's
+from core.contin_d64 import _ncx2_logpdf, _ncx2_side, _ncx2_tail  # skellam's law is the noncentral chi-squared one's
 from core.special_d64 import sd_expm1, sd_gammaln, sd_log1mexp, sd_log1p, sd_zeta, sd_zeta_riemann
 from core.special_dist_d64 import gl16_at
 from core.special_elem_d64 import sx_expn
@@ -614,11 +615,17 @@ def _disc_tail[DIST: Int, UPPER: Bool](k: D64, s1: D64, s2: D64, s3: D64) -> D64
             return ddiv(dadd(dsub(k, s1), D64_ONE), dsub(s2, s1))
     elif DIST == DISC_BETABINOM:
         # the side of k away from the mean is summed, the other one is its complement
-        if dlt(k, ddiv(dmul(s1, s2), dadd(s2, s3))):
-            var lo = _mass_side[DIST](k, False, s1, s2, s3)
-            return dsub(D64_ONE, lo) if UPPER else lo
-        var hi = _mass_side[DIST](dadd(k, D64_ONE), True, s1, s2, s3)
-        return hi if UPPER else dsub(D64_ONE, hi)
+        comptime if is_apple_gpu():
+            # (the two sides at one site: core/contin_d64.mojo's module note, ONE SITE)
+            var below = dlt(k, ddiv(dmul(s1, s2), dadd(s2, s3)))
+            var side = _mass_side[DIST](k if below else dadd(k, D64_ONE), not below, s1, s2, s3)
+            return dsub(D64_ONE, side) if below == UPPER else side
+        else:
+            if dlt(k, ddiv(dmul(s1, s2), dadd(s2, s3))):
+                var lo = _mass_side[DIST](k, False, s1, s2, s3)
+                return dsub(D64_ONE, lo) if UPPER else lo
+            var hi = _mass_side[DIST](dadd(k, D64_ONE), True, s1, s2, s3)
+            return hi if UPPER else dsub(D64_ONE, hi)
     elif DIST == DISC_BETANBINOM:
         # its upper tail falls as k^-a only: mass by mass up to 2^16, past it both sides by `_betanbinom_between`
         if deq(s1, D64_ZERO):
@@ -675,9 +682,15 @@ def _disc_tail[DIST: Int, UPPER: Bool](k: D64, s1: D64, s2: D64, s3: D64) -> D64
         # P(X <= k) is the noncentral chi-squared law's (Johnson, 1959), its other tail from the side of 0 that k is on
         var one = dmul(D64_TWO, s1)
         var two = dmul(D64_TWO, s2)
-        if dlt(k, D64_ZERO):
-            return _ncx2_tail[UPPER](two, dmul(dneg(D64_TWO), k), one)
-        return _ncx2_tail[not UPPER](one, dmul(D64_TWO, dadd(k, D64_ONE)), two)
+        comptime if is_apple_gpu():
+            # (the two sides of 0 at one site: core/contin_d64.mojo's module note, ONE SITE)
+            var below = dlt(k, D64_ZERO)
+            var x = dmul(dneg(D64_TWO), k) if below else dmul(D64_TWO, dadd(k, D64_ONE))
+            return _ncx2_side(two if below else one, x, one if below else two, below == UPPER)
+        else:
+            if dlt(k, D64_ZERO):
+                return _ncx2_tail[UPPER](two, dmul(dneg(D64_TWO), k), one)
+            return _ncx2_tail[not UPPER](one, dmul(D64_TWO, dadd(k, D64_ONE)), two)
     elif DIST == DISC_YULESIMON:
         var e = dadd(dlog(k), _yule_log_beta(k, s1))
         return dexp(e) if UPPER else dneg(sd_expm1(e))

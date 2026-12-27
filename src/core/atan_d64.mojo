@@ -3,7 +3,7 @@
 """THE ARC TANGENT AND THE ANGLE OF A POINT over binary64 words, one body for the host and every kernel (lane w752's, moved
 here from x_fft/r2r_body.mojo by lane w766 so that core's special functions read it too). No state, no launch."""
 from std.memory import bitcast
-from core.d64_math import D64_PI
+from core.d64_math import D64_PI, d_horner
 from core.d64_words import (
     D64, D64_NAN, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dgt, disnan, dmul, dneg, dsub,
 )
@@ -41,15 +41,9 @@ def datan_pos(x: D64) -> D64:
         low = _PI_4_LOW
         u = ddiv(dsub(x, D64_ONE), dadd(x, D64_ONE))
     var z = dmul(u, u)
-    var p = dadd(dmul(_P0, z), _P1)
-    p = dadd(dmul(p, z), _P2)
-    p = dadd(dmul(p, z), _P3)
-    p = dadd(dmul(p, z), _P4)
-    var d = dadd(z, _Q0)
-    d = dadd(dmul(d, z), _Q1)
-    d = dadd(dmul(d, z), _Q2)
-    d = dadd(dmul(d, z), _Q3)
-    d = dadd(dmul(d, z), _Q4)
+    # (the two chains' steps written out, or one loop in an Apple kernel: `d_horner`)
+    var p = d_horner[5, False](z, _P0, _P1, _P2, _P3, _P4)
+    var d = d_horner[5, False](z, dadd(z, _Q0), _Q1, _Q2, _Q3, _Q4)
     var r = dadd(dmul(u, ddiv(dmul(z, p), d)), u)
     return dadd(base, dadd(r, low))
 

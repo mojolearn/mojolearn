@@ -57,7 +57,8 @@ from core.d64_words import (
     dlog, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfloor, dfrom_int, dto_int, dfrom_f32, dto_f32,
     dcanon,
 )
-from core.d64_math import D64_PI, dlgamma, drgamma1p_parts, dsinpi, dcospi, dbessel_i0
+from std.sys.info import is_apple_gpu
+from core.d64_math import D64_PI, d_horner, dlgamma, drgamma1p_parts, dsinpi, dcospi, dbessel_i0
 
 # ---- constants: the words of their float64 literals, converted at compile time (a kernel holds no Float64)
 comptime _ERX = bitcast[DType.uint64](Float64(8.45062911510467529297e-01))
@@ -243,43 +244,113 @@ def _sd_is_inf(x: D64) -> Bool:
     return dabs(x) == D64_INF
 
 
-@always_inline
-def _erf_pq_small(z: D64) -> D64:
-    """y = pp(z) / qq(z) of fdlibm's |x| < 0.84375 branch."""
-    var r = _PP4
-    r = _sd_horner(r, z, _PP3)
-    r = _sd_horner(r, z, _PP2)
-    r = _sd_horner(r, z, _PP1)
-    r = _sd_horner(r, z, _PP0)
-    var s = _QQ5
-    s = _sd_horner(s, z, _QQ4)
-    s = _sd_horner(s, z, _QQ3)
-    s = _sd_horner(s, z, _QQ2)
-    s = _sd_horner(s, z, _QQ1)
-    s = _sd_horner(s, z, D64_ONE)
-    return ddiv(r, s)
+# fdlibm's four rational functions of erf and erfc (lane w953a). The coefficients are written once, in `_erf_quotient`. Everywhere
+# but in an Apple kernel a region forms its own quotient, in the branch that reads it, by the steps `_sd_horner` took one by
+# one. In an Apple kernel, where the Mojo compiler's Metal path inlines every call, the eight chains stood in every copy of
+# erf and erfc: there `_erf_once` forms the one quotient of the argument's region ahead of the branches, its coefficients put
+# into a row and its two chains run in two loops whose lengths are the region's, and the branches read that word (`_erf_small`,
+# `_erf_mid`, `_erf_far`). The same operations on the same operands: the same words.
+comptime _ERF_ROW = 9  # the longest chain
+comptime _ERF_WORDS = 2 * _ERF_ROW
 
 
 @always_inline
-def _erf_p_mid(s: D64) -> D64:
-    var p = _PA6
-    p = _sd_horner(p, s, _PA5)
-    p = _sd_horner(p, s, _PA4)
-    p = _sd_horner(p, s, _PA3)
-    p = _sd_horner(p, s, _PA2)
-    p = _sd_horner(p, s, _PA1)
-    return _sd_horner(p, s, _PA0)
+def _erf_row[N: Int](s: D64, mut row: Array[UInt64, _ERF_WORDS], at: Int, c0: D64, c1: D64, c2: D64, c3: D64, c4: D64,
+                     c5: D64 = D64_ZERO, c6: D64 = D64_ZERO, c7: D64 = D64_ZERO, c8: D64 = D64_ZERO) -> D64:
+    """The chain of N coefficients, the leading one first, at s; in an Apple kernel they are put into `row` from `at` on and
+    `_erf_quotient` takes the steps."""
+    comptime if is_apple_gpu():
+        row[at] = c0
+        row[at + 1] = c1
+        row[at + 2] = c2
+        row[at + 3] = c3
+        row[at + 4] = c4
+        row[at + 5] = c5
+        row[at + 6] = c6
+        row[at + 7] = c7
+        row[at + 8] = c8
+        return D64_ZERO
+    else:
+        return d_horner[N, True](s, c0, c1, c2, c3, c4, c5, c6, c7, c8)
 
 
 @always_inline
-def _erf_q_mid(s: D64) -> D64:
-    var q = _QA6
-    q = _sd_horner(q, s, _QA5)
-    q = _sd_horner(q, s, _QA4)
-    q = _sd_horner(q, s, _QA3)
-    q = _sd_horner(q, s, _QA2)
-    q = _sd_horner(q, s, _QA1)
-    return _sd_horner(q, s, D64_ONE)
+def _erf_quotient(which: Int, s: D64) -> D64:
+    """The quotient of region `which` at s: 0 pp / qq of |x| < 0.84375 (s = x^2), 1 pa / qa of |x| < 1.25 (s = |x| - 1), 2 ra / sa
+    and 3 rb / sb of the tail (s = 1 / x^2). `which` is a compile-time number at every call but an Apple kernel's."""
+    # (`row` is written and read in an Apple kernel only: elsewhere nothing reads it and the compiler drops it)
+    var row = Array[UInt64, _ERF_WORDS](fill=D64_ZERO)
+    var r: D64
+    var q: D64
+    var terms_r: Int
+    var terms_q: Int
+    if which == 0:
+        r = _erf_row[5](s, row, 0, _PP4, _PP3, _PP2, _PP1, _PP0)
+        q = _erf_row[6](s, row, _ERF_ROW, _QQ5, _QQ4, _QQ3, _QQ2, _QQ1, D64_ONE)
+        terms_r = 5
+        terms_q = 6
+    elif which == 1:
+        r = _erf_row[7](s, row, 0, _PA6, _PA5, _PA4, _PA3, _PA2, _PA1, _PA0)
+        q = _erf_row[7](s, row, _ERF_ROW, _QA6, _QA5, _QA4, _QA3, _QA2, _QA1, D64_ONE)
+        terms_r = 7
+        terms_q = 7
+    elif which == 2:
+        r = _erf_row[8](s, row, 0, _RA7, _RA6, _RA5, _RA4, _RA3, _RA2, _RA1, _RA0)
+        q = _erf_row[9](s, row, _ERF_ROW, _SA8, _SA7, _SA6, _SA5, _SA4, _SA3, _SA2, _SA1, D64_ONE)
+        terms_r = 8
+        terms_q = 9
+    else:
+        r = _erf_row[7](s, row, 0, _RB6, _RB5, _RB4, _RB3, _RB2, _RB1, _RB0)
+        q = _erf_row[8](s, row, _ERF_ROW, _SB7, _SB6, _SB5, _SB4, _SB3, _SB2, _SB1, D64_ONE)
+        terms_r = 7
+        terms_q = 8
+    comptime if is_apple_gpu():
+        r = row[0]
+        for i in range(1, terms_r):  # small-loop(the numerator's steps of one scalar: at most seven)
+            r = _sd_horner(r, s, row[i])
+        q = row[_ERF_ROW]
+        for i in range(1, terms_q):  # small-loop(the denominator's: at most eight)
+            q = _sd_horner(q, s, row[_ERF_ROW + i])
+    return ddiv(r, q)
+
+
+@always_inline
+def _erf_once(x: D64, ix: Int, split: Int) -> D64:
+    """In an Apple kernel the quotient of the region a finite x is in, `split` between the tail's two; elsewhere 0, which nothing
+    reads."""
+    comptime if is_apple_gpu():
+        var ax = dabs(x)
+        var which = 0
+        var s: D64
+        if ix >= 0x3FEB0000 and ix < 0x3FF40000:
+            which = 1
+            s = dsub(ax, D64_ONE)
+        else:
+            s = dmul(ax, ax)
+            if ix >= 0x3FF40000:
+                which = 2 if ix < split else 3
+                s = ddiv(D64_ONE, s)
+        return _erf_quotient(which, s)
+    else:
+        return D64_ZERO
+
+
+@always_inline
+def _erf_small(x: D64, once: D64) -> D64:
+    """y = pp(x^2) / qq(x^2) of fdlibm's |x| < 0.84375 branch, `once` the word of `_erf_once`."""
+    comptime if is_apple_gpu():
+        return once
+    else:
+        return _erf_quotient(0, dmul(x, x))
+
+
+@always_inline
+def _erf_mid(x: D64, once: D64) -> D64:
+    """pa / qa at |x| - 1 of the branch up to 1.25."""
+    comptime if is_apple_gpu():
+        return once
+    else:
+        return _erf_quotient(1, dsub(dabs(x), D64_ONE))
 
 
 @always_inline
@@ -288,50 +359,23 @@ def sd_erf_tail_ratio(ax: D64, ix: Int, split: Int) -> D64:
     below `split`, else the (rb, sb) pair, whose limit at +inf is the asymptote's (so erfcx uses it at every larger x:
     core/special_erf_d64.mojo)."""
     var s = ddiv(D64_ONE, dmul(ax, ax))
-    var r: D64
-    var q: D64
-    if ix < split:
-        r = _RA7
-        r = _sd_horner(r, s, _RA6)
-        r = _sd_horner(r, s, _RA5)
-        r = _sd_horner(r, s, _RA4)
-        r = _sd_horner(r, s, _RA3)
-        r = _sd_horner(r, s, _RA2)
-        r = _sd_horner(r, s, _RA1)
-        r = _sd_horner(r, s, _RA0)
-        q = _SA8
-        q = _sd_horner(q, s, _SA7)
-        q = _sd_horner(q, s, _SA6)
-        q = _sd_horner(q, s, _SA5)
-        q = _sd_horner(q, s, _SA4)
-        q = _sd_horner(q, s, _SA3)
-        q = _sd_horner(q, s, _SA2)
-        q = _sd_horner(q, s, _SA1)
-        q = _sd_horner(q, s, D64_ONE)
+    comptime if is_apple_gpu():
+        return _erf_quotient(2 if ix < split else 3, s)
     else:
-        r = _RB6
-        r = _sd_horner(r, s, _RB5)
-        r = _sd_horner(r, s, _RB4)
-        r = _sd_horner(r, s, _RB3)
-        r = _sd_horner(r, s, _RB2)
-        r = _sd_horner(r, s, _RB1)
-        r = _sd_horner(r, s, _RB0)
-        q = _SB7
-        q = _sd_horner(q, s, _SB6)
-        q = _sd_horner(q, s, _SB5)
-        q = _sd_horner(q, s, _SB4)
-        q = _sd_horner(q, s, _SB3)
-        q = _sd_horner(q, s, _SB2)
-        q = _sd_horner(q, s, _SB1)
-        q = _sd_horner(q, s, D64_ONE)
-    return ddiv(r, q)
+        if ix < split:
+            return _erf_quotient(2, s)
+        return _erf_quotient(3, s)
 
 
 @always_inline
-def _erf_tail_exp(ax: D64, ix: Int, split: Int) -> D64:
+def _erf_tail_exp(ax: D64, ix: Int, split: Int, once: D64) -> D64:
     """exp(-x^2 - 0.5625) exp((z - x)(z + x) + R / S) for |x| >= 1.25 (z = x with its low word cleared): fdlibm's
-    tail (`sd_erf_tail_ratio`). Not divided by x."""
-    var ratio = sd_erf_tail_ratio(ax, ix, split)
+    tail (`sd_erf_tail_ratio`, or in an Apple kernel `once`, the same word). Not divided by x."""
+    var ratio: D64
+    comptime if is_apple_gpu():
+        ratio = once
+    else:
+        ratio = sd_erf_tail_ratio(ax, ix, split)
     var z = ax & UInt64(0xFFFFFFFF00000000)
     return dmul(dexp(dsub(dmul(dneg(z), z), _C0P5625)), dexp(dadd(dmul(dsub(z, ax), dadd(z, ax)), ratio)))
 
@@ -349,24 +393,24 @@ def sd_erf(x: D64) -> D64:
     var ix = hx & 0x7FFFFFFF
     if ix >= 0x7FF00000:
         return dneg(D64_ONE) if negative else D64_ONE
+    var once = _erf_once(x, ix, 0x4006DB6E)
     if ix < 0x3FEB0000:
         if ix < 0x3E300000:
             if ix < 0x00800000:
                 # keeps the digits of a subnormal-scale x: 0.125 (8 x + efx8 x)
                 return dmul(_EIGHTH, dadd(dmul(_EIGHT, x), dmul(_EFX8, x)))
             return dadd(x, dmul(_EFX, x))
-        var y = _erf_pq_small(dmul(x, x))
+        var y = _erf_small(x, once)
         return dadd(x, dmul(x, y))
     if ix < 0x3FF40000:
-        var s = dsub(dabs(x), D64_ONE)
-        var pq = ddiv(_erf_p_mid(s), _erf_q_mid(s))
+        var pq = _erf_mid(x, once)
         if not negative:
             return dadd(_ERX, pq)
         return dsub(dneg(_ERX), pq)
     if ix >= 0x40180000:
         return dneg(D64_ONE) if negative else D64_ONE
     var ax = dabs(x)
-    var t = ddiv(_erf_tail_exp(ax, ix, 0x4006DB6E), ax)
+    var t = ddiv(_erf_tail_exp(ax, ix, 0x4006DB6E, once), ax)
     if not negative:
         return dsub(D64_ONE, t)
     return dsub(t, D64_ONE)
@@ -383,18 +427,18 @@ def sd_erfc(x: D64) -> D64:
     var ix = hx & 0x7FFFFFFF
     if ix >= 0x7FF00000:
         return D64_TWO if negative else D64_ZERO
+    var once = _erf_once(x, ix, 0x4006DB6D)
     if ix < 0x3FEB0000:
         if ix < 0x3C700000:
             return dsub(D64_ONE, x)
-        var y = _erf_pq_small(dmul(x, x))
+        var y = _erf_small(x, once)
         if negative or ix < 0x3FD00000:
             return dsub(D64_ONE, dadd(x, dmul(x, y)))
         var r = dmul(x, y)
         r = dadd(r, dsub(x, D64_HALF))
         return dsub(D64_HALF, r)
     if ix < 0x3FF40000:
-        var s = dsub(dabs(x), D64_ONE)
-        var pq = ddiv(_erf_p_mid(s), _erf_q_mid(s))
+        var pq = _erf_mid(x, once)
         if not negative:
             return dsub(dsub(D64_ONE, _ERX), pq)
         return dadd(D64_ONE, dadd(_ERX, pq))
@@ -403,7 +447,7 @@ def sd_erfc(x: D64) -> D64:
     if negative and ix >= 0x40180000:
         return D64_TWO
     var ax = dabs(x)
-    var t = ddiv(_erf_tail_exp(ax, ix, 0x4006DB6D), ax)
+    var t = ddiv(_erf_tail_exp(ax, ix, 0x4006DB6D, once), ax)
     return dsub(D64_TWO, t) if negative else t
 
 
@@ -417,14 +461,7 @@ def sd_ndtr(x: D64) -> D64:
 @always_inline
 def _sd_h8(c0: D64, c1: D64, c2: D64, c3: D64, c4: D64, c5: D64, c6: D64, c7: D64, z: D64) -> D64:
     """c0 + z (c1 + z (... + z c7)), innermost first."""
-    var r = c7
-    r = _sd_horner(r, z, c6)
-    r = _sd_horner(r, z, c5)
-    r = _sd_horner(r, z, c4)
-    r = _sd_horner(r, z, c3)
-    r = _sd_horner(r, z, c2)
-    r = _sd_horner(r, z, c1)
-    return _sd_horner(r, z, c0)
+    return d_horner[8, True](z, c7, c6, c5, c4, c3, c2, c1, c0)
 
 
 @always_inline
@@ -490,12 +527,47 @@ def sd_gammaln(x: D64) -> D64:
         return D64_NAN
     if _sd_is_inf(x):
         return D64_INF
-    if dgt(x, D64_ZERO):
-        return dlgamma(x)
-    if _sd_is_integer(x):
-        return D64_INF
+    comptime if is_apple_gpu():
+        # (lane w953: the one site of `_sd_gammaln_arm`, its side a run-time word; the same compares in the same order)
+        var positive = dgt(x, D64_ZERO)
+        if not positive and _sd_is_integer(x):
+            return D64_INF
+        return _sd_gammaln_arm(x, not positive)
+    else:
+        if dgt(x, D64_ZERO):
+            return _sd_gammaln_arm(x, False)
+        if _sd_is_integer(x):
+            return D64_INF
+        return _sd_gammaln_arm(x, True)
+
+
+@always_inline
+def _sd_gammaln_arm(x: D64, reflect: Bool) -> D64:
+    """`sd_gammaln`'s value past its edges, ONE BODY for both sides of 0 (lane w953, 2026-12-27): log Gamma of the positive
+    argument, x itself or for `reflect` 1 - x, and for `reflect` the reflection log(pi) - log|sin(pi x)| less it. Called
+    with `reflect` a compile-time word it is the statement each side had (`dlgamma(x)`; the reflection's three terms): the
+    same operations on the same operands. In an Apple kernel, where the Mojo compiler's Metal path inlines every call, it
+    is called once with a run-time `reflect`, so `dlgamma` stands once a `sd_gammaln` and not twice."""
+    var lg = dlgamma(dsub(D64_ONE, x) if reflect else x)
+    if not reflect:
+        return lg
     var s = dabs(dsinpi(x))
-    return dsub(dsub(_LOG_PI, dlog(s)), dlgamma(dsub(D64_ONE, x)))
+    return dsub(dsub(_LOG_PI, dlog(s)), lg)
+
+
+@always_inline
+def sd_gammaln_diff(hi: D64, lo: D64) -> D64:
+    """log|Gamma(hi)| - log|Gamma(lo)|: two values of `sd_gammaln` and their difference (lane w953: the statement
+    `dsub(sd_gammaln(hi), sd_gammaln(lo))` of core/tails_d64.mojo). In an Apple kernel the two values are taken at one site,
+    in a loop of two (the same two evaluations, the first one first); elsewhere the statement as it was."""
+    comptime if is_apple_gpu():
+        var g = Array[UInt64, 2](fill=hi)
+        g[1] = lo
+        for i in range(2):  # small-loop(two values)
+            g[i] = sd_gammaln(g[i])
+        return dsub(g[0], g[1])
+    else:
+        return dsub(sd_gammaln(hi), sd_gammaln(lo))
 
 
 @always_inline

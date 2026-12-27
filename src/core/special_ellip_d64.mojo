@@ -18,7 +18,7 @@ no allocation, no launch.
 """
 from std.memory import bitcast
 from core.atan_d64 import datan2_words
-from core.d64_math import D64_PI
+from core.d64_math import D64_PI, d_horner
 from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dfloor,
     dfrom_int, dge, dgt, disnan, dle, dlt, dmax, dmin, dmul, dneg, dsqrt, dsub,
@@ -132,11 +132,7 @@ def _rc(x_in: D64, y_in: D64) -> D64:
         a = dmul(_QUARTER, dadd(a, step))
         scale = dmul(_QUARTER, scale)
     var s = ddiv(dmul(scale, dy), a)
-    var t = dadd(dmul(_C7, s), _C6)
-    t = dadd(dmul(t, s), _C5)
-    t = dadd(dmul(t, s), _C4)
-    t = dadd(dmul(t, s), _C3)
-    t = dadd(dmul(t, s), _C2)
+    var t = d_horner[6, False](s, _C7, _C6, _C5, _C4, _C3, _C2)
     return ddiv(dadd(D64_ONE, dmul(dmul(t, s), s)), dsqrt(a))
 
 

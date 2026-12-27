@@ -47,7 +47,7 @@ from core.atan_d64 import datan_pos, datan2_words
 from core.contin_d64 import (
     _asinh, _cauchy_low, _log1p_square, _log_normal_mass, _power_end, _sinh, chi_exponent, chi_log_norm,
 )
-from core.d64_math import dcospi, dsinpi, dtanpi
+from core.d64_math import d_horner, dcospi, dsinpi, dtanpi
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt,
     dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dto_int, dfloor, dmax, dmin,
@@ -1618,22 +1618,8 @@ def _ks_angle(b: D64) -> SIMD[DType.uint64, 2]:
     that over 2 k; the ninth is below 2e-18 of the first)."""
     if dlt(b, _QUARTER):
         var s = dmul(b, b)
-        var c = _KS_C8
-        c = dadd(dmul(c, s), _KS_C7)
-        c = dadd(dmul(c, s), _KS_C6)
-        c = dadd(dmul(c, s), _KS_C5)
-        c = dadd(dmul(c, s), _KS_C4)
-        c = dadd(dmul(c, s), _KS_C3)
-        c = dadd(dmul(c, s), _KS_C2)
-        c = dadd(dmul(c, s), _KS_C1)
-        var l = _KS_L8
-        l = dadd(dmul(l, s), _KS_L7)
-        l = dadd(dmul(l, s), _KS_L6)
-        l = dadd(dmul(l, s), _KS_L5)
-        l = dadd(dmul(l, s), _KS_L4)
-        l = dadd(dmul(l, s), _KS_L3)
-        l = dadd(dmul(l, s), _KS_L2)
-        l = dadd(dmul(l, s), _KS_L1)
+        var c = d_horner[8, False](s, _KS_C8, _KS_C7, _KS_C6, _KS_C5, _KS_C4, _KS_C3, _KS_C2, _KS_C1)
+        var l = d_horner[8, False](s, _KS_L8, _KS_L7, _KS_L6, _KS_L5, _KS_L4, _KS_L3, _KS_L2, _KS_L1)
         return SIMD[DType.uint64, 2](dmul(c, s), dmul(l, s))
     var turn = ddiv(b, _PI)
     var r = ddiv(b, dsinpi(turn))

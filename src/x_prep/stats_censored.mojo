@@ -14,10 +14,13 @@ one known to lie above low, else one known to lie between.
 Two stage kinds of their own (x_prep/stats_tests.mojo SX_PLACE and SX_CENSORED + DIST, one word a distribution as SK_DIST's), so a
 call chooses the censored likelihood once, by the word it stages, and the uncensored blocks hold no trace of it. The CPU's
 program and the GPU's one body. No state, no allocation."""
-from core.contin_laws import law_log_shape, law_logpdf_at
+from std.sys.info import is_apple_gpu
+from core.contin_laws import (
+    law_log_is_of_tail, law_log_of_tail, law_log_shape, law_log_tail_side, law_logpdf_at, law_lower, law_tail_side, law_upper,
+)
 from core.d64_words import (
-    D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, disnan, dlog, dmul, dsub,
-    dto_f32,
+    D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, disnan, dlog, dlt, dmul,
+    dsub, dto_f32,
 )
 from core.special_tails_eval import (
     _dist_ok, _std_cdf, _std_log_tail, _std_logpdf, _std_sf, dist_fourth, dist_loc, law_row, ST_MORE,
@@ -28,6 +31,61 @@ from x_prep.stats_measures import _get_d, _put_d
 #: rows of one block, and the record's float64 words (x_prep/stats_ktests.mojo SK_BLOCK and SK_AD_REC, whose stages these are)
 comptime CENSORED_BLOCK = 1024
 comptime CENSORED_REC = 5
+
+
+@always_inline
+def _beside_term[DIST: Int](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
+    """The term of a row (low, high) whose value is not known, z0 and z1 its ends standardized: below z1, above z0, or between.
+    In an Apple kernel, where the Mojo compiler's Metal path inlines every call (core/contin_d64.mojo's module note, ONE SITE), the
+    further laws' two logarithms are one site with the side a word, and the interval's up to three tails turns at one site: the
+    same calls on the same operands in the same order. Where a law's logarithm is read from its tail (`law_log_is_of_tail`) that
+    tail, and the other one above 1/2, are turns at the interval's site too."""
+    comptime if is_apple_gpu() and DIST >= ST_MORE:
+        comptime ROW = law_row(DIST)
+        var below = deq(low, D64_NEG_INF)
+        var single = below or deq(high, D64_INF)
+        var at = z1 if below else z0
+        var upper = single and not below
+        var other = False
+        if single:
+            comptime if law_log_is_of_tail(ROW):  # (`law_log_tail`'s values outside the support)
+                if not dgt(at, law_lower[ROW](s1, s2, s3)):
+                    return D64_ZERO if upper else D64_NEG_INF
+                if not dlt(at, law_upper[ROW](s1, s2, s3)):
+                    return D64_NEG_INF if upper else D64_ZERO
+            else:
+                return law_log_tail_side[ROW](at, s1, s2, s3, s4, upper)
+        # F(z0), and then F(z1) up to one half, S(z0) and S(z1) above it
+        var held = D64_ZERO
+        for leg in range(3):  # small-loop(the tails of one interval)
+            var v = law_tail_side[ROW](at, s1, s2, s3, s4, upper)
+            comptime if law_log_is_of_tail(ROW):
+                if single:
+                    if not other and dgt(v, D64_HALF):
+                        other = True
+                        upper = not upper
+                        continue
+                    return dadd(law_log_of_tail[ROW](v, other, at, s1, s2, s3, upper), D64_ZERO)  # (-0 as +0)
+            if leg == 0:
+                if dgt(v, D64_HALF):
+                    upper = True
+                    continue
+                held = v
+            elif upper and leg == 1:
+                held = v
+            else:
+                return dlog(dsub(held, v) if upper else dsub(v, held))
+            at = z1
+        return D64_NEG_INF  # (every path has answered)
+    else:
+        if deq(low, D64_NEG_INF):
+            return _std_log_tail[DIST, True](z1, s1, s2, s3, s4)
+        if deq(high, D64_INF):
+            return _std_log_tail[DIST, False](z0, s1, s2, s3, s4)
+        var under = _std_cdf[DIST](z0, s1, s2, s3, s4)
+        if dgt(under, D64_HALF):
+            return dlog(dsub(_std_sf[DIST](z0, s1, s2, s3, s4), _std_sf[DIST](z1, s1, s2, s3, s4)))
+        return dlog(dsub(_std_cdf[DIST](z1, s1, s2, s3, s4), under))
 
 
 @always_inline
@@ -76,16 +134,8 @@ def censored_block[DIST: Int](t: Int, f: FP, q: IP):
                     term = dsub(law_logpdf_at[law_row(DIST)](z0, s1, s2, s3, shape, s4), log_scale)
                 else:
                     term = dsub(_std_logpdf[DIST](z0, s1, s2, s3), log_scale)
-            elif deq(low, D64_NEG_INF):
-                term = _std_log_tail[DIST, True](z1, s1, s2, s3, s4)
-            elif deq(high, D64_INF):
-                term = _std_log_tail[DIST, False](z0, s1, s2, s3, s4)
             else:
-                var below = _std_cdf[DIST](z0, s1, s2, s3, s4)
-                if dgt(below, D64_HALF):
-                    term = dlog(dsub(_std_sf[DIST](z0, s1, s2, s3, s4), _std_sf[DIST](z1, s1, s2, s3, s4)))
-                else:
-                    term = dlog(dsub(_std_cdf[DIST](z1, s1, s2, s3, s4), below))
+                term = _beside_term[DIST](low, high, z0, z1, s1, s2, s3, s4)
             if disnan(term) or deq(term, D64_NEG_INF):
                 lost += 1
             elif deq(term, D64_INF):

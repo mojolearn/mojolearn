@@ -50,8 +50,8 @@ from core.soft_f64 import (
     sf64_div,
     sf64_fma,
     sf64_sqrt,
-    sf64_exp,
-    sf64_log,
+    sf64_exp_looped,
+    sf64_log_looped,
     sf64_lt,
     sf64_is_nan,
     sf64_from_int,
@@ -185,7 +185,9 @@ def dpow(a: D64, p: D64) -> D64:
 @always_inline
 def dexp(a: D64) -> D64:
     comptime if is_apple_gpu():
-        return sf64_exp(a)
+        # (lane w953: the steps of `sf64_exp` in a loop, the same word: every call of an Apple kernel is inlined, and the
+        # straight form stood whole at every `dexp`; core/soft_f64.mojo, exp and log as steps)
+        return sf64_exp_looped(a)
     elif CF_D64_DEVICE_NATIVE and is_gpu():
         from core.d64_words_fast import d64f_exp
         return d64f_exp(a)
@@ -198,7 +200,7 @@ def dexp(a: D64) -> D64:
 @always_inline
 def dlog(a: D64) -> D64:
     comptime if is_apple_gpu():
-        return sf64_log(a)
+        return sf64_log_looped(a)  # (lane w953: as `dexp`)
     elif CF_D64_DEVICE_NATIVE and is_gpu():
         from core.d64_words_fast import d64f_log
         return d64f_log(a)

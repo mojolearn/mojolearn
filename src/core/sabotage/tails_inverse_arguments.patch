@@ -1,14 +1,12 @@
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -370,7 +370,7 @@
+@@ -746,5 +746,5 @@
          return D64_INF
      if deq(y, D64_ONE):
          return D64_ZERO
 -    return _d_gamma_inv(a, dsub(D64_ONE, y), y, not dgt(y, D64_HALF))  # (`d_gammaincinv`'s rule)
 +    return _d_gamma_inv(a, y, dsub(D64_ONE, y), not dgt(y, D64_HALF))  # SABOTAGE tails-inverse-arguments (lane w654): gammainccinv's probability and its complement swapped
 
-
- # ================================================================ the incomplete beta function
 @@ -836,7 +836,7 @@
          return D64_ONE
      if deq(y, D64_ONE):
