@@ -68,7 +68,7 @@ from core.special_tails_eval import (
     _dist_eval, _dist_lower, _dist_ok, _dist_upper, _std_cdf, _std_logpdf, disc_row, dist_discrete, dist_fourth, dist_loc, law_row,
     ST_CDF, ST_DISC_LAST, ST_DIST_COUNT, ST_MORE, ST_PPF, _std_tail_ask,
 )
-from core.discrete_d64 import DISC_CDF, DISC_LOGPMF, disc_eval, disc_lower, disc_ok, disc_upper
+from core.discrete_d64 import DISC_CDF, DISC_LOGPMF, disc_eval, disc_eval_inlined, disc_lower, disc_ok, disc_upper
 from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, D_TAIL_LESS, D_TAIL_GREATER, D_BETA_VALUE
 
 #: The op range of these units: right after the statistics measures' (x_prep/stats_measures.mojo SM_BASE + SM_N = 568),
@@ -1130,7 +1130,7 @@ def _below_arm[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
     `law_tail_side`, each the call `_std_cdf` makes): for an Apple kernel's loop over it, which keeps one site only where its
     body is the inlined function (AGENTS.md part 6)."""
     comptime if dist_discrete(DIST) and DIST < ST_DISC_LAST:
-        return disc_eval[disc_row(DIST), DISC_CDF](z, s1, s2, s3, D64_ZERO)
+        return disc_eval_inlined[disc_row(DIST), DISC_CDF](z, s1, s2, s3, D64_ZERO)
     elif DIST >= ST_MORE:
         return law_tail_side[law_row(DIST)](z, s1, s2, s3, s4, False)
     else:

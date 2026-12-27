@@ -1412,6 +1412,14 @@ def _disc_unbounded[DIST: Int, METHOD: Int](x: D64, loc: D64) -> D64:
 
 def disc_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, s3: D64, loc: D64) -> D64:
     """scipy.stats.<DIST>.<METHOD>(x, shapes, loc) (the module note)."""
+    return disc_eval_inlined[DIST, METHOD](x, s1, s2, s3, loc)
+
+
+@always_inline
+def disc_eval_inlined[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, s3: D64, loc: D64) -> D64:
+    """`disc_eval`'s body, inlined, its tails through `disc_tail_side`: for an Apple kernel that reads the method at two points
+    as two turns of a loop, which keeps one site only where its body is the inlined function (AGENTS.md part 6; lane w953
+    round 4)."""
     if disnan(x) or disnan(loc) or not disc_ok[DIST](s1, s2, s3):
         return D64_NAN
     comptime if DIST == DISC_BINOM or DIST == DISC_POISSON or DIST == DISC_NBINOM:
@@ -1430,9 +1438,9 @@ def disc_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, s3: D64, loc: D6
         if disnan(k):
             return D64_NAN
         comptime if METHOD == DISC_CDF:
-            return disc_tail[DIST, False](k, s1, s2, s3)
+            return disc_tail_side[DIST](k, s1, s2, s3, False)
         elif METHOD == DISC_SF:
-            return disc_tail[DIST, True](k, s1, s2, s3)
+            return disc_tail_side[DIST](k, s1, s2, s3, True)
         else:
             var on = (_whole(k) and dge(k, disc_lower[DIST](s1, s2, s3))
                       and dle(k, disc_upper[DIST](s1, s2, s3)))
