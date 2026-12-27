@@ -190,35 +190,37 @@ def _add_mags(a: UInt64, b: UInt64, sign: UInt64) -> UInt64:
             return a
         ez = ea
         sz = (UInt64(0x0020000000000000) + sa + sb) << 9
-        return _round_pack(sign, ez, sz)
-    sa <<= 9
-    sb <<= 9
-    if d < 0:
-        if eb == 0x7FF:
-            if sb != 0:
-                return SF64_NAN
-            return _pack(sign, 0x7FF, 0)
-        ez = eb
-        if ea != 0:
-            sa += UInt64(0x2000000000000000)
-        else:
-            sa <<= 1
-        sa = _jam(sa, -d)
     else:
-        if ea == 0x7FF:
-            if sa != 0:
-                return SF64_NAN
-            return a
-        ez = ea
-        if eb != 0:
-            sb += UInt64(0x2000000000000000)
+        sa <<= 9
+        sb <<= 9
+        if d < 0:
+            if eb == 0x7FF:
+                if sb != 0:
+                    return SF64_NAN
+                return _pack(sign, 0x7FF, 0)
+            ez = eb
+            if ea != 0:
+                sa += UInt64(0x2000000000000000)
+            else:
+                sa <<= 1
+            sa = _jam(sa, -d)
         else:
-            sb <<= 1
-        sb = _jam(sb, d)
-    sz = UInt64(0x2000000000000000) + sa + sb
-    if sz < UInt64(0x4000000000000000):
-        ez -= 1
-        sz <<= 1
+            if ea == 0x7FF:
+                if sa != 0:
+                    return SF64_NAN
+                return a
+            ez = ea
+            if eb != 0:
+                sb += UInt64(0x2000000000000000)
+            else:
+                sb <<= 1
+            sb = _jam(sb, d)
+        sz = UInt64(0x2000000000000000) + sa + sb
+        if sz < UInt64(0x4000000000000000):
+            ez -= 1
+            sz <<= 1
+    # ONE rounding tail for both cases (lane w953, 2026-12-27: Apple's Metal path inlines every call, so a second site of
+    # `_round_pack` was a second copy of it in every sum of every kernel; the same statements, no compare added)
     return _round_pack(sign, ez, sz)
 
 
@@ -459,7 +461,13 @@ def sf64_fma(a: UInt64, b: UInt64, c: UInt64) -> UInt64:
     if ec == 0x7FF:
         return c
     if a_zero or b_zero:
-        return sf64_add(sign_p << 63, c)
+        # (+-0) + c for a finite c, which `sf64_add(sign_p << 63, c)` formed here until lane w953 (2026-12-27): c itself,
+        # and +0 where c is the zero of the other sign (IEEE: x + (-x) is +0 in round-to-nearest). The same word for
+        # every c (a subnormal, a normal number and either zero were read through `_add_mags` / `_sub_mags`), without
+        # the whole addition, which Apple's Metal path inlined into every fused multiply-add of every kernel.
+        if (c & ~SF64_SIGN) != 0 or sign_c == sign_p:
+            return c
+        return SF64_ZERO
     if ea == 0:
         ea = _norm_sub_exp(sa)
         sa = _norm_sub_sig(sa)
@@ -703,36 +711,293 @@ def sf64_ftz(a: UInt64) -> UInt64:
     return a
 
 
-def sf64_exp(x: UInt64) -> UInt64:
-    """`portable_exp64`, statement for statement."""
+# ---- exp and log as STEPS (lane w953, 2026-12-27) ---------------------------------------------------------------
+# The Mojo compiler's Metal path marks every function of a kernel `alwaysinline`, so Apple's linker copies a function into
+# every site that calls it: the 9 fused multiply-adds of the exponential and the 22 of the logarithm (two arms) stood, with
+# their sums and products, once for every `dexp` and `dlog` of a kernel (11,800 and 31,500 instructions a site; a Student
+# CDF kernel held some 570 and 400 of them and Apple's linker passed 4 GiB on it). Each function is therefore written as ONE
+# STEP FUNCTION, whose step s selects the operands of the step's operation and runs it at the one site of its kind:
+#   the straight form (`sf64_exp`, `sf64_log`: every caller but the Apple float64 words) runs the steps with s a
+#     compile-time number, and for the logarithm with its two decisions (far from 1, below sqrt 1/2) taken once outside as
+#     before: every select folds and what is left is `portable_exp64` / `portable_log64` statement for statement, the same
+#     calls in the same order as until now (no compare, select or call added);
+#   the looped form (`sf64_exp_looped`, `sf64_log_looped`: core/d64_words.mojo `dexp` / `dlog` in an Apple kernel only) runs
+#     the same steps in a run-time loop: one fused multiply-add, one sum, one product and one quotient inlined a function.
+# ONE BODY: both forms are the same step function, so the operations, their operands and their order are the same by
+# construction (the same word on every column). A difference `a - c` with a constant c is written `a + (-c)`, which is the
+# same computation in this file (`sf64_sub(a, b)` and `sf64_add(a, b ^ SF64_SIGN)` enter `_add_mags` / `_sub_mags` with the
+# same arguments: those read b's exponent and fraction only).
+
+comptime _EXP_STEPS = 11
+comptime _LOG_STEPS = 22
+
+
+@always_inline
+def _exp_step(s: Int, x: UInt64, mut k: UInt64, mut r: UInt64, mut xx: UInt64, mut px: UInt64, mut qx: UInt64,
+              mut y: UInt64, mut ki: Int):
+    """Step s (0 .. 10) of `portable_exp64`: steps 0 .. 8 its nine fused multiply-adds in order (k; r twice; px twice; qx
+    three times; 2 y + 1), with r * r after step 2, px * r after step 4 and px / (qx - px) after step 7; steps 9 and 10 the
+    two scalings by a power of two."""
+    if s <= 8:
+        var a = x
+        var b = _LOG2E
+        var c = _HALF
+        if s == 1:
+            a = k
+            b = _NC1
+            c = x
+        elif s == 2:
+            a = k
+            b = _NC2
+            c = r
+        elif s == 3:
+            a = _P0
+            b = xx
+            c = _P1
+        elif s == 4:
+            a = px
+            b = xx
+            c = _P2
+        elif s == 5:
+            a = _Q0
+            b = xx
+            c = _Q1
+        elif s == 6:
+            a = qx
+            b = xx
+            c = _Q2
+        elif s == 7:
+            a = qx
+            b = xx
+            c = _Q3
+        elif s == 8:
+            a = _TWO
+            b = y
+            c = SF64_ONE
+        var v = sf64_fma(a, b, c)
+        if s == 0:
+            k = sf64_floor(v)
+        elif s <= 2:
+            r = v
+        elif s <= 4:
+            px = v
+        elif s <= 7:
+            qx = v
+        else:
+            y = v
+    if s == 7:
+        y = sf64_div(px, sf64_sub(qx, px))
+    if s == 8:
+        ki = sf64_to_int(k)
+    if s == 2 or s == 4 or s >= 9:
+        var ma = r
+        var mb = r
+        if s == 4:
+            ma = px
+        elif s == 9:
+            ma = y
+            mb = UInt64((ki >> 1) + 1023) << 52
+        elif s == 10:
+            ma = y
+            mb = UInt64(ki - (ki >> 1) + 1023) << 52
+        var m = sf64_mul(ma, mb)
+        if s == 2:
+            xx = m
+        elif s == 4:
+            px = m
+        else:
+            y = m
+
+
+@always_inline
+def _exp_body[LOOPED: Bool](x: UInt64) -> UInt64:
     if sf64_is_nan(x):
         return SF64_NAN
     if sf64_gt(x, _EXP_HI):
         return SF64_INF
     if sf64_lt(x, _EXP_LO):
         return SF64_ZERO
-    var k = sf64_floor(sf64_fma(x, _LOG2E, _HALF))
-    var r = sf64_fma(k, _NC1, x)
-    r = sf64_fma(k, _NC2, r)
-    var xx = sf64_mul(r, r)
-    var px = sf64_fma(_P0, xx, _P1)
-    px = sf64_fma(px, xx, _P2)
-    px = sf64_mul(px, r)
-    var qx = sf64_fma(_Q0, xx, _Q1)
-    qx = sf64_fma(qx, xx, _Q2)
-    qx = sf64_fma(qx, xx, _Q3)
-    var y = sf64_div(px, sf64_sub(qx, px))
-    y = sf64_fma(_TWO, y, SF64_ONE)
-    var ki = sf64_to_int(k)
-    var k1 = ki >> 1
-    var k2 = ki - k1
-    y = sf64_mul(y, UInt64(k1 + 1023) << 52)
-    y = sf64_mul(y, UInt64(k2 + 1023) << 52)
+    var k = SF64_ZERO
+    var r = SF64_ZERO
+    var xx = SF64_ZERO
+    var px = SF64_ZERO
+    var qx = SF64_ZERO
+    var y = SF64_ZERO
+    var ki = 0
+    comptime if LOOPED:
+        for s in range(_EXP_STEPS):  # small-loop(the eleven steps of one exponential)
+            _exp_step(s, x, k, r, xx, px, qx, y, ki)
+    else:
+        comptime for s in range(_EXP_STEPS):
+            _exp_step(s, x, k, r, xx, px, qx, y, ki)
     return y
 
 
-def sf64_log(x_in: UInt64) -> UInt64:
-    """`portable_log64`, statement for statement."""
+def sf64_exp(x: UInt64) -> UInt64:
+    """`portable_exp64`, statement for statement (the steps of `_exp_step`, each a compile-time one)."""
+    return _exp_body[False](x)
+
+
+def sf64_exp_looped(x: UInt64) -> UInt64:
+    """`sf64_exp` with its steps in a run-time loop: the same operations on the same operands in the same order, each kind
+    inlined once. For the float64 words of an Apple kernel (core/d64_words.mojo `dexp`)."""
+    return _exp_body[True](x)
+
+
+@always_inline
+def _log_step(s: Int, far: Bool, low: Bool, m: UInt64, ye: UInt64, mut xm: UInt64, mut z: UInt64, mut num: UInt64,
+              mut den: UInt64, mut w: UInt64):
+    """Step s (0 .. 21) of `portable_log64` for a mantissa m in [1/2, 1), `far` its arm for an exponent beyond +-2 and `low`
+    m below sqrt(1/2); ye the exponent as a double. The registers: xm the reduced argument, z first m - 1/2 or m - 1 and from
+    step 4 on xm^2, num and den the two polynomials (in z for `far`, in xm else), w the running value; the answer is z.
+      0, 1   far: z = m - 1/2, and - 1/2 again unless low; near and not low: xm = m - 1
+      2      far: w = 1/2 (z if low else m) + 1/2; near and low: xm = 2 m - 1
+      3      far: xm = z / w                               4   z = xm xm
+      5 .. 9 num = c0 v + c1, then num v + c (two more steps for far, four for near)
+      10     den = v + d0;  11 .. 14 den = den v + d (two steps for far, four for near)
+      15 .. 17 w = xm ((z num) / den)                      18  w = ye C2 + w
+      19     near: w = z (-1/2) + w                        20  z = w + xm (far), xm + w (near)     21  z = ye C1 + z"""
+    var v = z if far else xm
+    # the step's fused multiply-add, if it has one
+    var fused = False
+    var fa = SF64_ZERO
+    var fb = SF64_ZERO
+    var fc = SF64_ZERO
+    if s == 2:
+        if far:
+            fused = True
+            fa = _HALF
+            fb = z if low else m
+            fc = _HALF
+        elif low:
+            fused = True
+            fa = _TWO
+            fb = m
+            fc = _NONE
+    elif s == 5:
+        fused = True
+        fa = _L_R0 if far else _L_P0
+        fb = v
+        fc = _L_R1 if far else _L_P1
+    elif s == 6:
+        fused = True
+        fa = num
+        fb = v
+        fc = _L_R2 if far else _L_P2
+    elif s >= 7 and s <= 9:
+        if not far:
+            fused = True
+            fa = num
+            fb = v
+            fc = _L_P3
+            if s == 8:
+                fc = _L_P4
+            elif s == 9:
+                fc = _L_P5
+    elif s == 11:
+        fused = True
+        fa = den
+        fb = v
+        fc = _L_S1 if far else _L_Q1
+    elif s == 12:
+        fused = True
+        fa = den
+        fb = v
+        fc = _L_S2 if far else _L_Q2
+    elif s == 13 or s == 14:
+        if not far:
+            fused = True
+            fa = den
+            fb = v
+            fc = _L_Q3 if s == 13 else _L_Q4
+    elif s == 18:
+        fused = True
+        fa = ye
+        fb = _L_C2
+        fc = w
+    elif s == 19:
+        if not far:
+            fused = True
+            fa = z
+            fb = _NHALF
+            fc = w
+    elif s == 21:
+        fused = True
+        fa = ye
+        fb = _L_C1
+        fc = z
+    if fused:
+        var got = sf64_fma(fa, fb, fc)
+        if s == 2:
+            if far:
+                w = got
+            else:
+                xm = got
+        elif s <= 9:
+            num = got
+        elif s <= 14:
+            den = got
+        elif s <= 19:
+            w = got
+        else:
+            z = got
+    # the step's sum, if it has one
+    var added = False
+    var aa = SF64_ZERO
+    var ab = SF64_ZERO
+    if s == 0:
+        if far or not low:
+            added = True
+            aa = m
+            ab = _NHALF if far else _NONE
+    elif s == 1:
+        if far and not low:
+            added = True
+            aa = z
+            ab = _NHALF
+    elif s == 10:
+        added = True
+        aa = v
+        ab = _L_S0 if far else _L_Q0
+    elif s == 20:
+        added = True
+        aa = w if far else xm
+        ab = xm if far else w
+    if added:
+        var total = sf64_add(aa, ab)
+        if s == 0 and not far:
+            xm = total
+        elif s == 10:
+            den = total
+        else:
+            z = total
+    # the step's product
+    if s == 4 or s == 15 or s == 17:
+        var ma = xm
+        var mb = xm
+        if s == 15:
+            ma = z
+            mb = num
+        elif s == 17:
+            mb = num
+        var product = sf64_mul(ma, mb)
+        if s == 4:
+            z = product
+        elif s == 15:
+            num = product
+        else:
+            w = product
+    # the step's quotient
+    if (s == 3 and far) or s == 16:
+        var quotient = sf64_div(z if s == 3 else num, w if s == 3 else den)
+        if s == 3:
+            xm = quotient
+        else:
+            num = quotient
+
+
+@always_inline
+def _log_body[LOOPED: Bool](x_in: UInt64) -> UInt64:
     var x = x_in
     if sf64_is_nan(x):
         return SF64_NAN
@@ -748,54 +1013,46 @@ def sf64_log(x_in: UInt64) -> UInt64:
         e = -54
     e += _exp_of(x) - 1022
     var m = (x & SF64_FRAC) | UInt64(0x3FE0000000000000)
-    var z: UInt64
-    var y: UInt64
-    var xm: UInt64
-    if e > 2 or e < -2:
-        if sf64_lt(m, _SQRTH):
-            e -= 1
-            z = sf64_sub(m, _HALF)
-            y = sf64_fma(_HALF, z, _HALF)
-        else:
-            z = sf64_sub(m, _HALF)
-            z = sf64_sub(z, _HALF)
-            y = sf64_fma(_HALF, m, _HALF)
-        xm = sf64_div(z, y)
-        z = sf64_mul(xm, xm)
-        var r = sf64_fma(_L_R0, z, _L_R1)
-        r = sf64_fma(r, z, _L_R2)
-        var sq = sf64_add(z, _L_S0)
-        sq = sf64_fma(sq, z, _L_S1)
-        sq = sf64_fma(sq, z, _L_S2)
-        z = sf64_mul(xm, sf64_div(sf64_mul(z, r), sq))
-        var ye = sf64_from_int(e)
-        z = sf64_fma(ye, _L_C2, z)
-        z = sf64_add(z, xm)
-        z = sf64_fma(ye, _L_C1, z)
-        return z
-    if sf64_lt(m, _SQRTH):
+    var far = e > 2 or e < -2
+    var low = sf64_lt(m, _SQRTH)
+    if low:
         e -= 1
-        xm = sf64_fma(_TWO, m, _NONE)
+    var ye = sf64_from_int(e)
+    var xm = SF64_ZERO
+    var z = SF64_ZERO
+    var num = SF64_ZERO
+    var den = SF64_ZERO
+    var w = SF64_ZERO
+    comptime if LOOPED:
+        for s in range(_LOG_STEPS):  # small-loop(the twenty-two steps of one logarithm)
+            _log_step(s, far, low, m, ye, xm, z, num, den, w)
     else:
-        xm = sf64_sub(m, SF64_ONE)
-    z = sf64_mul(xm, xm)
-    var pp = sf64_fma(_L_P0, xm, _L_P1)
-    pp = sf64_fma(pp, xm, _L_P2)
-    pp = sf64_fma(pp, xm, _L_P3)
-    pp = sf64_fma(pp, xm, _L_P4)
-    pp = sf64_fma(pp, xm, _L_P5)
-    var qq = sf64_add(xm, _L_Q0)
-    qq = sf64_fma(qq, xm, _L_Q1)
-    qq = sf64_fma(qq, xm, _L_Q2)
-    qq = sf64_fma(qq, xm, _L_Q3)
-    qq = sf64_fma(qq, xm, _L_Q4)
-    y = sf64_mul(xm, sf64_div(sf64_mul(z, pp), qq))
-    var ye2 = sf64_from_int(e)
-    y = sf64_fma(ye2, _L_C2, y)
-    y = sf64_fma(z, _NHALF, y)
-    z = sf64_add(xm, y)
-    z = sf64_fma(ye2, _L_C1, z)
+        # the two decisions once, as before; under each the steps are compile-time ones
+        if far:
+            if low:
+                comptime for s in range(_LOG_STEPS):
+                    _log_step(s, True, True, m, ye, xm, z, num, den, w)
+            else:
+                comptime for s in range(_LOG_STEPS):
+                    _log_step(s, True, False, m, ye, xm, z, num, den, w)
+        elif low:
+            comptime for s in range(_LOG_STEPS):
+                _log_step(s, False, True, m, ye, xm, z, num, den, w)
+        else:
+            comptime for s in range(_LOG_STEPS):
+                _log_step(s, False, False, m, ye, xm, z, num, den, w)
     return z
+
+
+def sf64_log(x_in: UInt64) -> UInt64:
+    """`portable_log64`, statement for statement (the steps of `_log_step`, each a compile-time one)."""
+    return _log_body[False](x_in)
+
+
+def sf64_log_looped(x_in: UInt64) -> UInt64:
+    """`sf64_log` with its steps in a run-time loop: the same operations on the same operands in the same order, each kind
+    inlined once. For the float64 words of an Apple kernel (core/d64_words.mojo `dlog`)."""
+    return _log_body[True](x_in)
 
 
 def sf64_pow(x: UInt64, p: UInt64) -> UInt64:
