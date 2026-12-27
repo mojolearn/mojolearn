@@ -157,7 +157,7 @@ def mamba3_backward_gate_skip_into(
         var _l1_a14 = Int32(dims.d_inner)
         def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7, imm _l1_a8, imm _l1_a9, imm _l1_a10, imm _l1_a11, imm _l1_a12, imm _l1_a13, imm _l1_a14}:
             mamba3_gate_skip_backward_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8, _l1_a9, _l1_a10, _l1_a11, _l1_a12, _l1_a13, _l1_a14)
-        host_launch(_launch_1, launch_count((_grid(cells), 1, 1), (M3_BWD_TPB, 1, 1)), 0)
+        host_launch(_launch_1, launch_count((_grid(cells), 1, 1), (M3_BWD_TPB, 1, 1)), 4 * M3_HEADDIM + 48)  # (lane w944a: these launches stated 0; one index's scalar operations from its cell's loops)
     else:
         ctx.enqueue_function[mamba3_gate_skip_backward_kernel](
             d_skip.unsafe_ptr(), d_z.unsafe_ptr(), d_v.unsafe_ptr(),
@@ -287,7 +287,7 @@ def mamba3_backward_qkdot_into(
         var _l2_a16 = Int32(dims.nheads)
         def _launch_2(gid_: Int) {imm _l2_a0, imm _l2_a1, imm _l2_a2, imm _l2_a3, imm _l2_a4, imm _l2_a5, imm _l2_a6, imm _l2_a7, imm _l2_a8, imm _l2_a9, imm _l2_a10, imm _l2_a11, imm _l2_a12, imm _l2_a13, imm _l2_a14, imm _l2_a15, imm _l2_a16}:
             mamba3_qkdot_backward_kernel_cell(gid_, _l2_a0, _l2_a1, _l2_a2, _l2_a3, _l2_a4, _l2_a5, _l2_a6, _l2_a7, _l2_a8, _l2_a9, _l2_a10, _l2_a11, _l2_a12, _l2_a13, _l2_a14, _l2_a15, _l2_a16)
-        host_launch(_launch_2, launch_count((_grid(cells), 1, 1), (M3_BWD_TPB, 1, 1)), 0)
+        host_launch(_launch_2, launch_count((_grid(cells), 1, 1), (M3_BWD_TPB, 1, 1)), 4 * M3_D_STATE + 16)
     else:
         ctx.enqueue_function[mamba3_qkdot_backward_kernel](
             d_b.unsafe_ptr(), d_c.unsafe_ptr(), d_b_bias.unsafe_ptr(),
@@ -1167,7 +1167,7 @@ def mamba3_backward_s16_s15_into(
                     var _l3_a11 = Int32(qsize)
                     def _launch_3(gid_: Int) {imm _l3_a0, imm _l3_a1, imm _l3_a2, imm _l3_a3, imm _l3_a4, imm _l3_a5, imm _l3_a6, imm _l3_a7, imm _l3_a8, imm _l3_a9, imm _l3_a10, imm _l3_a11}:
                         mamba3_s16_qk_backward_kernel_cell(gid_, _l3_a0, _l3_a1, _l3_a2, _l3_a3, _l3_a4, _l3_a5, _l3_a6, _l3_a7, _l3_a8, _l3_a9, _l3_a10, _l3_a11)
-                    host_launch(_launch_3, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 0)
+                    host_launch(_launch_3, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 4 * M3_HEADDIM * qsize)
                 else:
                     ctx.enqueue_function[mamba3_s16_qk_backward_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_v.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(_grid(cells),1,1), block_dim=(M3_BWD_TPB,1,1))
                 _s16_tick(ctx, ton, tk, "qk_naive")
@@ -1239,7 +1239,7 @@ def mamba3_backward_s16_s15_into(
                         var _l10_a11 = Int32(qsize)
                         def _launch_10(gid_: Int) {imm _l10_a0, imm _l10_a1, imm _l10_a2, imm _l10_a3, imm _l10_a4, imm _l10_a5, imm _l10_a6, imm _l10_a7, imm _l10_a8, imm _l10_a9, imm _l10_a10, imm _l10_a11}:
                             mamba3_s16_qk_backward_kernel_cell(gid_, _l10_a0, _l10_a1, _l10_a2, _l10_a3, _l10_a4, _l10_a5, _l10_a6, _l10_a7, _l10_a8, _l10_a9, _l10_a10, _l10_a11)
-                        host_launch(_launch_10, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 0)
+                        host_launch(_launch_10, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 4 * M3_HEADDIM * qsize)
                     else:
                         ctx.enqueue_function[mamba3_s16_qk_backward_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_v.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(_grid(cells),1,1), block_dim=(M3_BWD_TPB,1,1))
                     _s16_tick(ctx, ton, tk, "qk_naive_nofit")
@@ -1260,7 +1260,7 @@ def mamba3_backward_s16_s15_into(
                 var _l11_a11 = Int32(qsize)
                 def _launch_11(gid_: Int) {imm _l11_a0, imm _l11_a1, imm _l11_a2, imm _l11_a3, imm _l11_a4, imm _l11_a5, imm _l11_a6, imm _l11_a7, imm _l11_a8, imm _l11_a9, imm _l11_a10, imm _l11_a11}:
                     mamba3_s16_qk_backward_kernel_cell(gid_, _l11_a0, _l11_a1, _l11_a2, _l11_a3, _l11_a4, _l11_a5, _l11_a6, _l11_a7, _l11_a8, _l11_a9, _l11_a10, _l11_a11)
-                host_launch(_launch_11, launch_count((_grid(qcells),1,1), (M3_BWD_TPB,1,1)), 0)
+                host_launch(_launch_11, launch_count((_grid(qcells),1,1), (M3_BWD_TPB,1,1)), 4 * M3_HEADDIM * qsize)
             else:
                 ctx.enqueue_function[mamba3_s16_qk_backward_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_v.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(_grid(qcells),1,1), block_dim=(M3_BWD_TPB,1,1))
         comptime if HOST_COLUMN:
@@ -1286,7 +1286,7 @@ def mamba3_backward_s16_s15_into(
         var _l14_a5 = Int32(b*l*dims.nheads)
         def _launch_14(gid_: Int) {imm _l14_a0, imm _l14_a1, imm _l14_a2, imm _l14_a3, imm _l14_a4, imm _l14_a5}:
             mamba3_s15_backward_kernel_cell(gid_, _l14_a0, _l14_a1, _l14_a2, _l14_a3, _l14_a4, _l14_a5)
-        host_launch(_launch_14, launch_count((_grid(b*l*dims.nheads),1,1), (M3_BWD_TPB,1,1)), 0)
+        host_launch(_launch_14, launch_count((_grid(b*l*dims.nheads),1,1), (M3_BWD_TPB,1,1)), 4 * M3_D_STATE + 16)
     else:
         ctx.enqueue_function[mamba3_s15_backward_kernel](d_krot.unsafe_ptr(), d_scale.unsafe_ptr(), d_ks.unsafe_ptr(), krot.unsafe_ptr(), scale.unsafe_ptr(), Int32(b*l*dims.nheads), grid_dim=(_grid(b*l*dims.nheads),1,1), block_dim=(M3_BWD_TPB,1,1))
 
@@ -1765,7 +1765,7 @@ def mamba3_backward_angle_into(
         var _l19_a4 = Int32(dims.nheads)
         def _launch_19(gid_: Int) {imm _l19_a0, imm _l19_a1, imm _l19_a2, imm _l19_a3, imm _l19_a4}:
             mamba3_angle_chunk_sum_kernel_cell(gid_, _l19_a0, _l19_a1, _l19_a2, _l19_a3, _l19_a4)
-        host_launch(_launch_19, launch_count((_grid(work),1,1), (M3_BWD_TPB,1,1)), 0)
+        host_launch(_launch_19, launch_count((_grid(work),1,1), (M3_BWD_TPB,1,1)), 4 * M3_ANGLE_SUFFIX_CHUNK)
     else:
         ctx.enqueue_function[mamba3_angle_chunk_sum_kernel](sums.unsafe_ptr(),d_theta.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),grid_dim=(_grid(work),1,1),block_dim=(M3_BWD_TPB,1,1))
     comptime if IDN_M3_ANGLE_CARRY_CACHE:
@@ -1777,7 +1777,7 @@ def mamba3_backward_angle_into(
             var _l20_a2 = Int32(nk)
             def _launch_20(gid_: Int) {imm _l20_a0, imm _l20_a1, imm _l20_a2}:
                 nn38_angle_chunk_seeds_kernel_cell(gid_, _l20_a0, _l20_a1, _l20_a2)
-            host_launch(_launch_20, launch_count((_grid(chains),1,1), (M3_BWD_TPB,1,1)), 0)
+            host_launch(_launch_20, launch_count((_grid(chains),1,1), (M3_BWD_TPB,1,1)), 4 * nk)
         else:
             ctx.enqueue_function[nn38_angle_chunk_seeds_kernel](sums.unsafe_ptr(),Int32(chains),Int32(nk),grid_dim=(_grid(chains),1,1),block_dim=(M3_BWD_TPB,1,1))
     comptime if HOST_COLUMN:
@@ -1790,7 +1790,7 @@ def mamba3_backward_angle_into(
         var _l21_a5 = Int32(dims.nheads)
         def _launch_21(gid_: Int) {imm _l21_a0, imm _l21_a1, imm _l21_a2, imm _l21_a3, imm _l21_a4, imm _l21_a5}:
             mamba3_angle_suffix_kernel_cell(gid_, _l21_a0, _l21_a1, _l21_a2, _l21_a3, _l21_a4, _l21_a5)
-        host_launch(_launch_21, launch_count((_grid(work),1,1), (M3_BWD_TPB,1,1)), 0)
+        host_launch(_launch_21, launch_count((_grid(work),1,1), (M3_BWD_TPB,1,1)), 4 * (M3_ANGLE_SUFFIX_CHUNK + nk))
     else:
         ctx.enqueue_function[mamba3_angle_suffix_kernel](d_rate.unsafe_ptr(),d_theta.unsafe_ptr(),sums.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),grid_dim=(_grid(work),1,1),block_dim=(M3_BWD_TPB,1,1))
     var m=b*l
@@ -1806,7 +1806,7 @@ def mamba3_backward_angle_into(
         var _l22_a7 = Int32(dims.col_angle())
         def _launch_22(gid_: Int) {imm _l22_a0, imm _l22_a1, imm _l22_a2, imm _l22_a3, imm _l22_a4, imm _l22_a5, imm _l22_a6, imm _l22_a7}:
             mamba3_angle_suffix_dt_kernel_cell(gid_, _l22_a0, _l22_a1, _l22_a2, _l22_a3, _l22_a4, _l22_a5, _l22_a6, _l22_a7)
-        host_launch(_launch_22, launch_count((_grid(m*dims.nheads),1,1), (M3_BWD_TPB,1,1)), 0)
+        host_launch(_launch_22, launch_count((_grid(m*dims.nheads),1,1), (M3_BWD_TPB,1,1)), 4 * M3_NUM_ROPE_ANGLES + 16)
     else:
         ctx.enqueue_function[mamba3_angle_suffix_dt_kernel](d_dt.unsafe_ptr(),d_rate.unsafe_ptr(),in_proj.unsafe_ptr(),dt.unsafe_ptr(),Int32(m),Int32(dims.nheads),Int32(dims.d_in_proj()),Int32(dims.col_angle()),grid_dim=(_grid(m*dims.nheads),1,1),block_dim=(M3_BWD_TPB,1,1))
     # d_angle half only (do_dt = 0): it reads the finished d_rate.
@@ -1826,7 +1826,7 @@ def mamba3_backward_angle_into(
         var _l23_a11 = Int32(0)
         def _launch_23(gid_: Int) {imm _l23_a0, imm _l23_a1, imm _l23_a2, imm _l23_a3, imm _l23_a4, imm _l23_a5, imm _l23_a6, imm _l23_a7, imm _l23_a8, imm _l23_a9, imm _l23_a10, imm _l23_a11}:
             mamba3_angle_reduce_kernel_cell(gid_, _l23_a0, _l23_a1, _l23_a2, _l23_a3, _l23_a4, _l23_a5, _l23_a6, _l23_a7, _l23_a8, _l23_a9, _l23_a10, _l23_a11)
-        host_launch(_launch_23, launch_count((_grid(m*M3_NUM_ROPE_ANGLES),1,1), (M3_BWD_TPB,1,1)), 0)
+        host_launch(_launch_23, launch_count((_grid(m*M3_NUM_ROPE_ANGLES),1,1), (M3_BWD_TPB,1,1)), 4 * (dims.nheads + M3_NUM_ROPE_ANGLES * l))
     else:
         ctx.enqueue_function[mamba3_angle_reduce_kernel](d_angle.unsafe_ptr(),d_dt.unsafe_ptr(),d_rate.unsafe_ptr(),d_theta.unsafe_ptr(),in_proj.unsafe_ptr(),dt.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(dims.d_in_proj()),Int32(dims.col_angle()),Int32(0),grid_dim=(_grid(m*M3_NUM_ROPE_ANGLES),1,1),block_dim=(M3_BWD_TPB,1,1))
 
@@ -1986,7 +1986,7 @@ def mamba3_backward_seg_adt_into(
         var _l25_a8 = Int32(qs)
         def _launch_25(gid_: Int) {imm _l25_a0, imm _l25_a1, imm _l25_a2, imm _l25_a3, imm _l25_a4, imm _l25_a5, imm _l25_a6, imm _l25_a7, imm _l25_a8}:
             mamba3_s16_dseg_kernel_cell(gid_, _l25_a0, _l25_a1, _l25_a2, _l25_a3, _l25_a4, _l25_a5, _l25_a6, _l25_a7, _l25_a8)
-        host_launch(_launch_25, launch_count((_grid(segcells),1,1), (M3_BWD_TPB,1,1)), 0)
+        host_launch(_launch_25, launch_count((_grid(segcells),1,1), (M3_BWD_TPB,1,1)), 4 * (M3_D_STATE + M3_HEADDIM))
     else:
         ctx.enqueue_function[mamba3_s16_dseg_kernel](d_seg.unsafe_ptr(),d_y.unsafe_ptr(),q.unsafe_ptr(),k.unsafe_ptr(),v.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(_grid(segcells),1,1),block_dim=(M3_BWD_TPB,1,1))
     comptime if HOST_COLUMN:
@@ -2000,7 +2000,7 @@ def mamba3_backward_seg_adt_into(
         var _l26_a6 = Int32(qs)
         def _launch_26(gid_: Int) {imm _l26_a0, imm _l26_a1, imm _l26_a2, imm _l26_a3, imm _l26_a4, imm _l26_a5, imm _l26_a6}:
             mamba3_seg_to_adt_kernel_cell(gid_, _l26_a0, _l26_a1, _l26_a2, _l26_a3, _l26_a4, _l26_a5, _l26_a6)
-        host_launch(_launch_26, launch_count((_grid(hcells),1,1), (M3_BWD_TPB,1,1)), 0)
+        host_launch(_launch_26, launch_count((_grid(hcells),1,1), (M3_BWD_TPB,1,1)), qs * qs)
     else:
         ctx.enqueue_function[mamba3_seg_to_adt_kernel](d_adt.unsafe_ptr(),d_seg.unsafe_ptr(),seg.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(_grid(hcells),1,1),block_dim=(M3_BWD_TPB,1,1))
 
@@ -2127,7 +2127,7 @@ def mamba3_backward_bcnorm_into(ctx:DeviceContext,mut dx:DeviceBuffer[DType.floa
         var _l29_a8 = Int32(col)
         def _launch_29(gid_: Int) {imm _l29_a0, imm _l29_a1, imm _l29_a2, imm _l29_a3, imm _l29_a4, imm _l29_a5, imm _l29_a6, imm _l29_a7, imm _l29_a8}:
             mamba3_bcnorm_backward_kernel_cell(gid_, _l29_a0, _l29_a1, _l29_a2, _l29_a3, _l29_a4, _l29_a5, _l29_a6, _l29_a7, _l29_a8)
-        host_launch(_launch_29, launch_count((_grid(m),1,1), (M3_BWD_TPB,1,1)), 0)
+        host_launch(_launch_29, launch_count((_grid(m),1,1), (M3_BWD_TPB,1,1)), 4 * M3_D_STATE * (2 * dims.nheads + 3))
     else:
         ctx.enqueue_function[mamba3_bcnorm_backward_kernel](dx.unsafe_ptr(),dwrow.unsafe_ptr(),dy.unsafe_ptr(),raw.unsafe_ptr(),weight.unsafe_ptr(),Int32(m),Int32(dims.nheads),Int32(dims.d_in_proj()),Int32(col),grid_dim=(_grid(m),1,1),block_dim=(M3_BWD_TPB,1,1))
 
@@ -2347,7 +2347,7 @@ def mamba3_backward_block_norm_into(
         var _l31_a7 = Int32(dims.d_model)
         def _launch_31(gid_: Int) {imm _l31_a0, imm _l31_a1, imm _l31_a2, imm _l31_a3, imm _l31_a4, imm _l31_a5, imm _l31_a6, imm _l31_a7}:
             mamba3_block_norm_backward_kernel_cell(gid_, _l31_a0, _l31_a1, _l31_a2, _l31_a3, _l31_a4, _l31_a5, _l31_a6, _l31_a7)
-        host_launch(_launch_31, launch_count((_grid(m), 1, 1), (M3_BWD_TPB, 1, 1)), 0)
+        host_launch(_launch_31, launch_count((_grid(m), 1, 1), (M3_BWD_TPB, 1, 1)), 8 * dims.d_model)
     else:
         ctx.enqueue_function[mamba3_block_norm_backward_kernel](
             dx.unsafe_ptr(), dw_rows.unsafe_ptr(), dy.unsafe_ptr(), x.unsafe_ptr(),
@@ -2854,7 +2854,7 @@ def mamba3_backward_s17_operands_into(ctx:DeviceContext,mut dq:DeviceBuffer[DTyp
                 var _l36_a15 = Int32(qs)
                 def _launch_36(gid_: Int) {imm _l36_a0, imm _l36_a1, imm _l36_a2, imm _l36_a3, imm _l36_a4, imm _l36_a5, imm _l36_a6, imm _l36_a7, imm _l36_a8, imm _l36_a9, imm _l36_a10, imm _l36_a11, imm _l36_a12, imm _l36_a13, imm _l36_a14, imm _l36_a15}:
                     mamba3_s17_operands_kernel_cell(gid_, _l36_a0, _l36_a1, _l36_a2, _l36_a3, _l36_a4, _l36_a5, _l36_a6, _l36_a7, _l36_a8, _l36_a9, _l36_a10, _l36_a11, _l36_a12, _l36_a13, _l36_a14, _l36_a15)
-                host_launch(_launch_36, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 0)
+                host_launch(_launch_36, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 16 * M3_D_STATE * M3_HEADDIM)
             else:
                 ctx.enqueue_function[mamba3_s17_operands_kernel](dq.unsafe_ptr(),ddr.unsafe_ptr(),dk.unsafe_ptr(),dv.unsafe_ptr(),ddc.unsafe_ptr(),dy.unsafe_ptr(),q.unsafe_ptr(),k.unsafe_ptr(),v.unsafe_ptr(),dacs.unsafe_ptr(),states.unsafe_ptr(),dstates.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
     comptime if M3_S17_TAIL_SHARED:
@@ -2908,7 +2908,7 @@ def mamba3_backward_dacs_to_adt_into(ctx:DeviceContext,mut d_adt:DeviceBuffer[DT
         var _l38_a5 = Int32(qs)
         def _launch_38(gid_: Int) {imm _l38_a0, imm _l38_a1, imm _l38_a2, imm _l38_a3, imm _l38_a4, imm _l38_a5}:
             mamba3_dacs_reverse_kernel_cell(gid_, _l38_a0, _l38_a1, _l38_a2, _l38_a3, _l38_a4, _l38_a5)
-        host_launch(_launch_38, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 0)
+        host_launch(_launch_38, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 4 * qs)
     else:
         ctx.enqueue_function[mamba3_dacs_reverse_kernel](d_adt.unsafe_ptr(),d_dacs.unsafe_ptr(),Int32(b),Int32(l),Int32(nh),Int32(qs),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
 
@@ -2985,7 +2985,7 @@ def mamba3_backward_s15_only_into(ctx:DeviceContext,mut d_krot:DeviceBuffer[DTyp
         var _l44_a5 = Int32(rows)
         def _launch_44(gid_: Int) {imm _l44_a0, imm _l44_a1, imm _l44_a2, imm _l44_a3, imm _l44_a4, imm _l44_a5}:
             mamba3_s15_backward_kernel_cell(gid_, _l44_a0, _l44_a1, _l44_a2, _l44_a3, _l44_a4, _l44_a5)
-        host_launch(_launch_44, launch_count((_grid(rows),1,1), (M3_BWD_TPB,1,1)), 0)
+        host_launch(_launch_44, launch_count((_grid(rows),1,1), (M3_BWD_TPB,1,1)), 4 * M3_D_STATE + 16)
     else:
         ctx.enqueue_function[mamba3_s15_backward_kernel](d_krot.unsafe_ptr(),d_scale.unsafe_ptr(),d_kscaled.unsafe_ptr(),krot.unsafe_ptr(),scale.unsafe_ptr(),Int32(rows),grid_dim=(_grid(rows),1,1),block_dim=(M3_BWD_TPB,1,1))
 
