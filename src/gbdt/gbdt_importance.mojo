@@ -821,7 +821,7 @@ def gbdt_imp_leaf_weights_host(
             pp[2 * s] = UInt32(total & UInt64(0xFFFFFFFF))
             pp[2 * s + 1] = UInt32(total >> UInt64(32))
 
-    host_parallelize(_join, joins)
+    host_parallelize(_join, joins, 2 * slots * (tasks + 4))
     _ = len(acc)  # the row tasks and the join read it through `ap`
     _ = len(bins)
 

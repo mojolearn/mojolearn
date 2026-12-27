@@ -69,6 +69,17 @@ def _exported_scalar(plan: MemberPlan, mut call: MemberCall, absent: Float64) ra
     return absent
 
 
+def logit_fit_work(n: Int, d: Int) -> Int:
+    """One `logit_fit` in scalar operations (core/host_predict_threads.mojo's unit): some fifty evaluations, each a
+    row's product, link and gradient."""
+    return 50 * n * (4 * d + 40)
+
+
+def linear_fit_work(n: Int, d: Int) -> Int:
+    """One `linear_fit`: the d x d products over the rows and the solve."""
+    return 2 * d * d * (n + d) + 16 * n * (d + 1)
+
+
 def logit_fit(x: F32P, t: F32P, n: Int, d: Int, spec: LogitSpec, coef: F32P) raises -> Int:
     """The LogisticRegression member's fit of the 0/1 float32 labels t on the n x d float32 rows x: coef receives
     d coefficients then the intercept (word d, left as the caller set it when not fitted). Returns the iterations."""

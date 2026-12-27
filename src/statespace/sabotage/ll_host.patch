@@ -9,4 +9,4 @@ diff --git a/statespace/host_run.mojo b/statespace/host_run.mojo
 +                kf_ll_one(b, nt - 1, ltp, llp)  # SABOTAGE statespace-ll-cpu (lane nf-kalman): the host sums the wrong terms
          _ = len(ws)  # read through wp by every filter above
 
-     host_parallelize(task, tasks)
+     host_parallelize(task, tasks, work)

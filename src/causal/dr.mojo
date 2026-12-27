@@ -40,7 +40,7 @@ from causal.bodies import (
     DRS_ATT, DRS_ATE_SE, DRS_ATT_SE, DRS_COUNT,
 )
 from causal.causal_words import LogitSpec, LinearSpec, REG_OLS
-from causal.nuisance import logit_fit, logit_proba, linear_fit, linear_predict
+from causal.nuisance import logit_fit, logit_fit_work, logit_proba, linear_fit, linear_fit_work, linear_predict
 from causal.propensity import clip_into
 from causal.folds import rows_matching
 
@@ -143,7 +143,9 @@ def dr_nuisance_fits(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int]
             except problem:
                 fail[u] = String(problem)
 
-        host_parallelize(unit, units)
+        # a fold's three fits on its training rows, all but a k-th of the n; the two outcome fits share them by arm
+        var m = n - n // max(k, 1)
+        host_parallelize(unit, units, k * (logit_fit_work(m, d) + linear_fit_work(m, d)))
         for u in range(units):  # small-loop(one failure word per unit)
             if failures[u].byte_length() > 0:
                 raise Error(failures[u])
@@ -192,7 +194,8 @@ def dr_post(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int,
                       imm m0p, imm m1p}:
         _unit_predict(u % 3, u // 3, x, d, t, n, folds_view, logit_intercept, cp + u * w, ep, m0p, m1p)
 
-    host_parallelize(unit, units)
+    # every unit tests the n rows' folds; the three models read each row once, copied and multiplied
+    host_parallelize(unit, units, units * 4 * n + 3 * n * (10 * d + 32))
     clip_into(ep, n, min_propensity, 1.0 - min_propensity)
     var cols = List[Float64](length=3 * n, fill=0.0)  # phi, the ATT terms, T
     var cw = w64(Int(cols.unsafe_ptr()))

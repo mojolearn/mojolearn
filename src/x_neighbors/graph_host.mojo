@@ -10,38 +10,72 @@ from x_neighbors.host_ops import X_NEIGHBORS_HOST_SABOTAGE
 from x_neighbors.graph_par import (
     GA, GExec, Lay, LP, FPU, IPU, LPU, GP_NST, gp_item, pr_drive, lv_drive, pr_drive_csr, lv_drive_csr,
     ld_drive, ld_drive_csr, sn_drive, pg_drive, sr_drive, ph_drive, sr_cut_drive,
+    GP_SCAN_PART, GP_SCAN_FIN, GP_SCAN_BLOCK, GP_FPART, GP_FOLD_BLOCK, GP_SORT_RUN_ST, GP_SORT_RUN, PR_DPART, PR_APART,
+    PR_ADPART, PR_ROWSUM, PR_COLCNT, PR_COLFILL, LV_ROWCNT, LV_FILL, LV_MOVE, LD_REFINE, SN_ROW,
 )
 from core.host_parallel import host_parallelize
 
-comptime GP_HOST_GRAIN = 4096
-"""Items per host task of one launch. A graph item is a few to a few
-hundred loads (a row, a cell, a scan block), so 4096 of them outweigh a
-pool hop by orders of magnitude while a launch of 10^5 items still spreads
-over 25 tasks; a launch below one grain (the scalar stages, small graphs)
-runs inline. A cost rule over item counts, not a dataset shape."""
+comptime GP_HOST_CHUNK_WORK = 1 << 18
+"""Scalar operations (core/host_predict_threads.mojo's unit) in one chunk of
+a launch: several chunks a thread, taken as threads fall free, because a
+graph's rows are uneven; the grain rule decides how many threads take them
+from the launch's whole work. A cost rule, not a dataset shape."""
+
+comptime GP_ITEM_WORK = 64
+"""An item's work where it is a node, a cell or an edge: some tens of loads
+and steps (a sparse row of ordinary degree among them)."""
+
+
+@always_inline
+def gp_item_work[S: Int](g: GA) -> Int:
+    """The scalar operations of one item of stage S (read once a launch): a
+    block of a scan or a fold, a run of the sort, a dense row (`g.n0` cells),
+    a node's look over its neighbours' communities, else GP_ITEM_WORK."""
+    comptime if S == GP_SCAN_PART or S == GP_SCAN_FIN:
+        return 2 * GP_SCAN_BLOCK
+    elif S == GP_FPART or S == PR_DPART or S == PR_APART:
+        return 2 * GP_FOLD_BLOCK
+    elif S == PR_ADPART:
+        return 4 * GP_FOLD_BLOCK
+    elif S == GP_SORT_RUN_ST:
+        return GP_SORT_RUN * GP_SORT_RUN
+    elif S == PR_ROWSUM or S == PR_COLCNT or S == PR_COLFILL or S == LV_ROWCNT or S == LV_FILL:
+        return max(2 * g.n0, GP_ITEM_WORK)
+    elif S == LV_MOVE or S == LD_REFINE or S == SN_ROW:
+        return 8 * GP_ITEM_WORK
+    else:
+        return GP_ITEM_WORK
+
+
+@always_inline
+def gp_host_grain(item_work: Int) -> Int:
+    """Items a chunk of a launch whose items are `item_work` operations."""
+    return max(1, GP_HOST_CHUNK_WORK // item_work)
 
 
 def gp_host_run[S: Int](count: Int, g: GA):
     """Stage S's items 0 .. count - 1 on the host. Lane sc-graph-1
     (2026-11-28): the items of one launch run across the host's cores in
-    GP_HOST_GRAIN chunks. graph_par's contract (no item reads what another
+    `gp_host_grain` chunks. graph_par's contract (no item reads what another
     item of the same launch writes; shared counters are integer atomics) is
     what lets the device run them at once, so the bits are the ascending
     loop's. A launch of one chunk stays on the calling thread (no pool hop
     for a scalar stage)."""
-    var tasks = (count + GP_HOST_GRAIN - 1) // GP_HOST_GRAIN
+    var work = gp_item_work[S](g)
+    var grain = gp_host_grain(work)
+    var tasks = (count + grain - 1) // grain
     if tasks <= 1:
         for t in range(count):  # one chunk: the items in ascending order on this thread
             gp_item[S](t, g)
         return
 
-    def chunk(k: Int) {imm g, imm count}:
-        var lo = k * GP_HOST_GRAIN
-        var hi = min(lo + GP_HOST_GRAIN, count)
+    def chunk(k: Int) {imm g, imm count, imm grain}:
+        var lo = k * grain
+        var hi = min(lo + grain, count)
         for t in range(lo, hi):  # the chunk's items in ascending order
             gp_item[S](t, g)
 
-    host_parallelize(chunk, tasks)
+    host_parallelize(chunk, tasks, count * work)
 
 
 struct GraphCpu(GExec):
