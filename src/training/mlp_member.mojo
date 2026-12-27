@@ -34,6 +34,15 @@ MEMBER_OP_NEW parameters (Float64 words, `21 + H` of them):
   takes core/seed_none.mojo `seed_of_none(SEED_NONE_MODEL)`, the fixed seed 0
   (Andrew, 2026-12-08), and words 17 and 18 are not read; 0: the seed words);
   [21 .. 21 + H) the hidden layer widths.
+THE OPERAND FORMAT'S WORD (lane w951, 2026-12-26; core/schema/mlp.json `operand_format`, pack word 21): the schema
+packs `22 + H` words: [21] the operand format (0 'float32', 1 'fp8'), then the widths at [22 .. 22 + H). The `21 + H`
+form above (a caller that packs the words itself and has no such word) is still taken, and is float32. The word says
+how the layer products of every later fit, partial_fit, predict, predict_proba and score of the state are computed:
+1 calls the FP8 model table (sequence/seam_fp8_model.mojo: FP8 operands, float32 accumulation;
+sequence/fp8_mlp_step.mojo has THE SCALING RULE) where 0 calls the route's float32 table, with the same request.
+Read once a public call (`_model_entry_of`: one compare; the float32 table's entry is the route's, as before).
+Nothing else of the member depends on it: the fitted blocks, the checkpoint and the resident weights are the float32
+master weights in both forms.
 
 VIEWS: X dense row-major host float32. Regressor: y host float32, rows x
 outputs (multi-output allowed). Classifier: y host int32 class codes
@@ -174,6 +183,9 @@ from core.member_history import fit_option, history_asked
 from core.holdout_split import holdout_count, holdout_mask, holdout_order
 from std.math import inf
 from core.log_words import log_words32_wide  # the log of a probability block (lane w904)
+# lane w951: the FP8 model table's entry (the direct name in the single library; in a split build its unit's answer:
+# this file compiles no FP8 module there)
+from sequence.seam_fp8_model import fp8nn_entry_mlp_model
 
 #: The schema query of MLPClassifier.predict_log_proba (core/schema/mlp.json "query": 1): PREDICT_PROBA with
 #: MEMBER_FAMILY_QUERY and call.block 1 writes log(predict_proba) (core/log_words.mojo `log_words32_wide`).
@@ -183,6 +195,11 @@ comptime MLP_QUERY_LOG_PROBA = 1
 # {"fit_option": 0 / 1}), read once per fit
 comptime MLP_FIT_OPTION_EARLY = 0
 comptime MLP_FIT_OPTION_VAL_FRACTION = 1
+
+#: The operand format's word (core/schema/mlp.json `operand_format` "spellings"; module note): the number format of the
+#: operands of the layer products. Read once a public call; the FP8 table's entry comes through its seam.
+comptime MLP_OPERAND_F32 = 0
+comptime MLP_OPERAND_FP8 = 1
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -368,6 +385,23 @@ def _f32_words(view: MemberMatrix) -> List[Float32]:
 
 def _model_entry(route: DeviceRoute) -> XseqNeuralEntry:
     return XseqNeuralEntry(route.entry.call, route.entry.word)
+
+
+def _operand_fp8(slot: _SlotP) -> Bool:
+    """Whether the state's NEW words ask for FP8 operands (module note, THE OPERAND FORMAT'S WORD): the `22 + H` form
+    with word 21 set. Two length reads and a compare."""
+    return (len(slot[].words) == _FIXED_WORDS + 1 + len(slot[].hidden)
+            and slot[].words[_FIXED_WORDS] == Float64(MLP_OPERAND_FP8))
+
+
+def _model_entry_of(slot: _SlotP, route: DeviceRoute) raises -> XseqNeuralEntry:
+    """The model table of a fit or a predict of this state, chosen once a public call, outside every loop: the
+    route's float32 table (`_model_entry`, as before), or, for a state built with operand_format='fp8', the FP8 model
+    table of this library's column (sequence/seam_fp8_model.mojo; a private workspace per descriptor call, word 0, as
+    the C library's float32 route gives). The request, its buffers and its result words are the same for both."""
+    if _operand_fp8(slot):
+        return XseqNeuralEntry(fp8nn_entry_mlp_model(), 0)
+    return _model_entry(route)
 
 
 def _output_entry(route: DeviceRoute) -> XseqNeuralEntry:
@@ -588,22 +622,25 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var floats: List[Float64] = [w[4], w[5], w[6], w[7], w[8], w[9], w[10], w[11]]
     # THE RESIDENT ROUTE (core/seq_member_rows.mojo): X in the scope's store
     # and the fold taken on the device, or the fold gathered on the host.
+    # the model table of this fit (lane w951): the route's float32 one, or the FP8 one for operand_format='fp8'; chosen
+    # here, once, before the rows are opened (a refusal of the choice leaves nothing to close)
+    var model = _model_entry_of(slot, route)
     var held = seq_rows_open(call, call[].y.cols, estimator)
     var n_iter = 0
     try:
         if early:
             var words = _held_out_order(rows, n_val, held.y if slot[].classifier else 0, call[].classes, shuffle_seed)
-            n_iter = xseq_run_mlp_fit(_model_entry(route), request, floats, held.x, held.y, base,
+            n_iter = xseq_run_mlp_fit(model, request, floats, held.x, held.y, base,
                 Int(curve.unsafe_ptr()), Int(loop.unsafe_ptr()) if keep else 0, progress_at, 0,
                 Int(moments.unsafe_ptr()) if keep else 0, 0, Int(order.unsafe_ptr()) if want_order else 0,
                 n_val=n_val, val_order=Int(words.unsafe_ptr()), val_scores=Int(scores.unsafe_ptr()))
             _ = len(words)  # the order words live past the run
         elif keep:
-            n_iter = xseq_run_mlp_fit(_model_entry(route), request, floats, held.x, held.y, base,
+            n_iter = xseq_run_mlp_fit(model, request, floats, held.x, held.y, base,
                 Int(curve.unsafe_ptr()), Int(loop.unsafe_ptr()), progress_at, previous_moments,
                 Int(moments.unsafe_ptr()), previous_order, Int(order.unsafe_ptr()) if want_order else 0)
         else:
-            n_iter = xseq_run_mlp_fit(_model_entry(route), request, floats, held.x, held.y, base,
+            n_iter = xseq_run_mlp_fit(model, request, floats, held.x, held.y, base,
                 Int(curve.unsafe_ptr()))
     finally:
         seq_rows_close(call, held)
@@ -692,11 +729,13 @@ def _forward(slot: _SlotP, call: _CallP, proba2: Bool, width: Int, dst: Int, est
     # predict only, as the estimator's own predict door does; a host
     # executor ignores the three words.
     slot[].named = True
+    # the model table of this predict (lane w951): the route's float32 one, or the FP8 one for operand_format='fp8'
+    var model = _model_entry_of(slot, call[].route)
     var held = seq_rows_open(call, 0, estimator)
     var request = XseqMlpPredictRequest(held.n, features, Int(slot[].scalars[5]), Int(w[1]),
         Int(slot[].scalars[4]), hidden^, proba2, width, len(slot[].params), Int(slot), slot[].token)
     try:
-        xseq_run_mlp_predict(_model_entry(call[].route), request, held.x, Int(slot[].params.unsafe_ptr()), dst)
+        xseq_run_mlp_predict(model, request, held.x, Int(slot[].params.unsafe_ptr()), dst)
     finally:
         seq_rows_close(call, held)
     _ = held^  # the gathered words live past the run
@@ -1072,8 +1111,15 @@ def _checked_words(call: _CallP, mut words: List[Float64], mut hidden: List[Int]
         raise Error("member ABI: an MLP member takes at least twenty-one parameters")
     var w = _F64P(unsafe_from_address=call[].params)
     var layers = Int(w[19])
-    if layers < 0 or call[].param_count != _FIXED_WORDS + layers:
-        raise Error("member ABI: an MLP member takes 21 + (hidden layer count) parameters")
+    # THE OPERAND FORMAT'S WORD (module note; lane w951): the schema's `22 + H` words carry it at [21], before the
+    # widths; the `21 + H` form has none and is float32. One compare more a NEW or a PARTIAL_FIT's renewal.
+    var formed = layers >= 0 and call[].param_count == _FIXED_WORDS + 1 + layers
+    if layers < 0 or (not formed and call[].param_count != _FIXED_WORDS + layers):
+        raise Error("member ABI: an MLP member takes 21 + (hidden layer count) parameters, or 22 + (hidden layer "
+            + "count) with the operand format's word")
+    if formed and w[_FIXED_WORDS] != Float64(MLP_OPERAND_F32) and w[_FIXED_WORDS] != Float64(MLP_OPERAND_FP8):
+        raise Error("ValueError: operand_format must be one of ['float32', 'fp8']")
+    var tail = _FIXED_WORDS + (1 if formed else 0)
     if w[0] != 0.0 and w[0] != 1.0:
         raise Error("member ABI: unknown MLP member kind")
     if w[1] < 0.0 or w[1] > 3.0 or w[2] < 0.0 or w[2] > 1.0 or w[3] < 0.0 or w[3] > 2.0:
@@ -1087,7 +1133,7 @@ def _checked_words(call: _CallP, mut words: List[Float64], mut hidden: List[Int]
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=call[].param_count)
     hidden = List[Int]()
     for l in range(layers):  # driver-loop: over hidden layer size words
-        hidden.append(Int(w[_FIXED_WORDS + l]))
+        hidden.append(Int(w[tail + l]))
     xseq_run_mlp_hidden_check(hidden)
 
 
