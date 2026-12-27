@@ -1015,7 +1015,8 @@ def vm_ask(z: D64, kappa: D64, whole: D64, upper: Bool, far: Bool) -> D64:
 
 @always_inline
 def vm_log_side(x: D64, kappa: D64, whole: D64, upper: Bool, line: Bool) -> D64:
-    """The logarithm of von Mises' lower or `upper` tail IN AN APPLE KERNEL, `whole` = `vm_whole`(kappa): the tail asked for,
+    """The logarithm of von Mises' lower or `upper` tail, ONE BODY on every column (audit w961a: lane w953 wrote it for an Apple
+    kernel beside `cont_log_tail`'s and `law_log_tail`'s rows), `whole` = `vm_whole`(kappa), formed once: the tail asked for,
     above one half the other one, and a tail that has left the float64 range from its own logarithm, are turns at one site of
     `vm_ask`. `line` False: `cont_log_tail`'s rule for the wrapped law (the far logarithm inside one turn, of a tail not below
     0); True: `law_log_tail`'s for the law on [-pi, pi] (core/contin_laws.mojo, vonmises_line)."""
@@ -2332,8 +2333,9 @@ def cont_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
         r = normal_outside_log(x)
     elif is_apple_gpu() and _noncentral(DIST):
         r = _noncentral_log_side[DIST](x, s1, s2, s3, UPPER)
-    elif is_apple_gpu() and DIST == CONT_VONMISES:
-        r = vm_log_side(x, s1, vm_whole(s1), UPPER, False)  # (ONE SITE: the statements of the branch below, I_0 formed once)
+    elif DIST == CONT_VONMISES:
+        # (audit w961a: every column's, which formed I_0 again for the other tail and for the far logarithm: the same words)
+        r = vm_log_side(x, s1, vm_whole(s1), UPPER, False)
     else:
         var own = _own_tail[DIST, UPPER](x, s1, s2, s3)
         if dgt(own, D64_HALF):
@@ -2349,10 +2351,6 @@ def cont_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
             comptime if DIST == CONT_NCT or DIST == CONT_NCX2 or DIST == CONT_NCF:
                 if dlt(own, _E_300):
                     r = _noncentral_far_log[DIST](x, s1, s2, s3, UPPER)
-            elif DIST == CONT_VONMISES:
-                # (inside one turn: past it the tail of the unwrapped angle is below 0 and has no logarithm)
-                if dlt(own, _E_300) and dge(own, D64_ZERO) and dle(dabs(x), _PI):
-                    r = vm_far_log(dabs(x), s1)
     return dadd(r, D64_ZERO)  # (-0 as +0)
 
 

@@ -259,6 +259,13 @@ def test_vonmises_forms() raises:
     # turn adds 1): 1/2 + 7 / 6.283185307179586 = 1.6140846016432674 at 7, and the upper one 1 less it
     _near(vm_ask(dw(7.0), D64_ZERO, vm_whole(D64_ZERO), False, False), 1.6140846016432674, 1e-13, "von Mises' lower tail at 7, kappa 0")
     _near(vm_ask(dw(7.0), D64_ZERO, vm_whole(D64_ZERO), True, False), -0.6140846016432674, 1e-13, "von Mises' upper tail at 7, kappa 0")
+    # and its logarithm, one body too (`vm_log_side`): at -pi / 2 the upper tail is 3/4, read from the lower one, 1/4, by both laws
+    _near(vm_log_side(dw(-1.5707963267948966), D64_ZERO, vm_whole(D64_ZERO), True, False), -0.2876820724517809, 1e-13,
+          "the logarithm of von Mises' upper tail at -pi / 2, kappa 0")
+    _near(cont_log_tail[CONT_VONMISES, True](dw(-1.5707963267948966), D64_ZERO, D64_ZERO, D64_ZERO), -0.2876820724517809, 1e-13,
+          "stats.vonmises.logsf at -pi / 2, kappa 0")
+    _near(law_log_tail[LAW_VONMISES_LINE, True](dw(-1.5707963267948966), D64_ZERO, D64_ZERO, D64_ZERO), -0.2876820724517809, 1e-13,
+          "stats.vonmises_line.logsf at -pi / 2, kappa 0")
 
 
 # ---------------------------------------------------------------- core/contin_laws.mojo

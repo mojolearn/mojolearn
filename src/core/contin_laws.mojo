@@ -2267,8 +2267,8 @@ def law_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: 
             r = _integral_log_tail[DIST, UPPER](x, s1, s2, s3, s4)
             if dgt(r, dneg(_LN2)):
                 r = sd_log1p(dneg(law_tail[DIST, not UPPER](x, s1, s2, s3, s4)))
-        elif is_apple_gpu() and DIST == LAW_VONMISES_LINE:
-            r = vm_log_side(x, s1, vm_whole(s1), UPPER, True)  # (ONE SITE: the statements of the branch below, I_0 formed once)
+        elif DIST == LAW_VONMISES_LINE:
+            r = vm_log_side(x, s1, vm_whole(s1), UPPER, True)  # (every column's: `cont_log_tail`'s row of the wrapped law)
         else:
             var own = law_tail[DIST, UPPER](x, s1, s2, s3)
             if dgt(own, D64_HALF):
