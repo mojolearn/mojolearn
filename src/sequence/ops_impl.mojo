@@ -20,7 +20,7 @@ from sequence.ops import TSA2_STL, TSA2_VAR
 from sequence.ops import FP, OP_STL, OP_SEG_SUMSQ, OP_LAMB_UPD, OP_LAMB_RATIO, OP_LAMB_BLK, OP_LAMB_SEGFOLD, OP_LAMB_CLIP, OP_LAMB_TRUST, OP_LAMB_APPLY_ALL, OP_LN_FWD, OP_LN_BWD_X, OP_LN_BWD_W, OP_THETA, OP_CROSTON, OP_ETS, OP_GARCH, OP_PROPHET_FEATURES, OP_PROPHET_FIT, OP_PROPHET_PREDICT, OP_MOE_ROUTE, OP_MOE_HIDDEN, OP_MOE_OUT, OP_DIVS, OP_FILL, OP_VAR_DESIGN, OP_COLSCALE, OP_CHOLSOLVE, OP_ROWSCALE, OP_VAR_FORECAST, OP_SUB, OP_SCALE, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_SGD, OPT_LION, OPT_SK_ADAM, OPT_SK_SGD, OPT_NADAM
 from sequence.recurrent import gemm
 from sequence.layernorm_core import layer_norm_fwd_core, layer_norm_bwd_core
-from sequence.mlp_fit import MLPNet, mlp_fit, mlp_predict
+from sequence.mlp_fit import MLPNet, MLPStep, MLPStepF32, mlp_fit_step, mlp_predict_step  # lane w951: the step's form
 from sequence.recurrent import TASK_CE, TASK_MSE, Net, OptConfig, OptState, RnnOptions, opt_scalars, opt_step
 from sequence.rnn_fit import rnn_fit  # lane untangle-nn: the fit loops moved unchanged to sequence/rnn_fit.mojo
 from sequence.rnn_fit import rnn_fit_stream  # lane stream-fits
@@ -704,7 +704,16 @@ def _mlp_net(ip: List[Int], at: Int, D: Int, O: Int, act: Int, out_act: Int) rai
 
 def mlp_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64],
                           x_device: Bool = False) raises -> Int:
-    """addrs = [X (N, D), Y (N, O), params (in/out), loss_curve (max_iter, out)
+    """MLP_FIT in the float32 form (sequence/mlp_fit.mojo `MLPStepF32`): `mlp_fit_impl_step`, which has the request's
+    words. The name and the signature every caller had before the seam (lane w951); once per fit."""
+    var step = MLPStepF32()
+    return mlp_fit_impl_step(ex, step, addrs, ip, fp, x_device)
+
+
+def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[Int], ip: List[Int],
+                                           fp: List[Float64], x_device: Bool = False) raises -> Int:
+    """MLP_FIT's request, in the form `step` of its layer products (sequence/mlp_fit.mojo `MLPStep`).
+    addrs = [X (N, D), Y (N, O), params (in/out), loss_curve (max_iter, out)
     (, fit loop record words: sequence/fit_loop_words.mojo, lane alm-neural)];
     ip = [N, D, O, act, out_act, loss, solver, lr_schedule, nesterov, batch,
     max_iter, shuffle, seed, n_iter_no_change, n_hidden, h_1, ..., h_n];
@@ -757,21 +766,23 @@ def mlp_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
         raise Error("mlp_fit: missing optimizer checkpoint storage")
     var n_iter: Int
     if early:
-        n_iter = mlp_fit[True](ex, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
-                               fptr(addrs[3], "loss_curve"), ival(ip, 5), ival(ip, 6), ival(ip, 7), ival(ip, 8) != 0,
-                               batch, max_iter, ival(ip, 11) != 0, UInt64(ival(ip, 12)), ival(ip, 13),
-                               fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
-                               fp[5], fval(fp, 6), fp[7], y_codes, addrs[4], x_device, addrs[5], addrs[6], addrs[7],
-                               addrs[8], addrs[9], n_val, addrs[10], addrs[11])
+        n_iter = mlp_fit_step[True](
+            ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
+            fptr(addrs[3], "loss_curve"), ival(ip, 5), ival(ip, 6), ival(ip, 7), ival(ip, 8) != 0,
+            batch, max_iter, ival(ip, 11) != 0, UInt64(ival(ip, 12)), ival(ip, 13),
+            fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
+            fp[5], fval(fp, 6), fp[7], y_codes, addrs[4], x_device, addrs[5], addrs[6], addrs[7],
+            addrs[8], addrs[9], n_val, addrs[10], addrs[11])
     else:
-        n_iter = mlp_fit(ex, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
-                         fptr(addrs[3], "loss_curve"), ival(ip, 5), ival(ip, 6), ival(ip, 7), ival(ip, 8) != 0,
-                         batch, max_iter, ival(ip, 11) != 0, UInt64(ival(ip, 12)), ival(ip, 13),
-                         fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
-                         fp[5], fval(fp, 6), fp[7], y_codes, addrs[4] if len(addrs) >= 5 else 0, x_device,
-                         addrs[5] if checkpoint else 0, addrs[6] if checkpoint else 0,
-                         addrs[7] if checkpoint else 0, addrs[8] if checkpoint else 0,
-                         addrs[9] if checkpoint else 0)
+        n_iter = mlp_fit_step(
+            ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
+            fptr(addrs[3], "loss_curve"), ival(ip, 5), ival(ip, 6), ival(ip, 7), ival(ip, 8) != 0,
+            batch, max_iter, ival(ip, 11) != 0, UInt64(ival(ip, 12)), ival(ip, 13),
+            fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
+            fp[5], fval(fp, 6), fp[7], y_codes, addrs[4] if len(addrs) >= 5 else 0, x_device,
+            addrs[5] if checkpoint else 0, addrs[6] if checkpoint else 0,
+            addrs[7] if checkpoint else 0, addrs[8] if checkpoint else 0,
+            addrs[9] if checkpoint else 0)
     if profile:
         print("AG_PROFILE fit=mlp_fit")
         print(ag_profile_report())
@@ -779,7 +790,16 @@ def mlp_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
 
 
 def mlp_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], x_device: Bool = False) raises -> Int:
-    """addrs = [X (N, D), params, out (N, O)]; ip = [N, D, O, act, out_act,
+    """MLP_PREDICT in the float32 form (sequence/mlp_fit.mojo `MLPStepF32`): `mlp_predict_impl_step`. The name and the
+    signature every caller had before the seam (lane w951); once per predict."""
+    var step = MLPStepF32()
+    return mlp_predict_impl_step(ex, step, addrs, ip, x_device)
+
+
+def mlp_predict_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[Int], ip: List[Int],
+                                               x_device: Bool = False) raises -> Int:
+    """MLP_PREDICT's request, in the form `step` of its layer products (sequence/mlp_fit.mojo `MLPStep`).
+    addrs = [X (N, D), params, out (N, O)]; ip = [N, D, O, act, out_act,
     chunk, n_hidden, h_1, ..., h_n]."""
     if len(ip) < 7:
         raise Error("mlp_predict: requires 3 addresses and >= 7 integer parameters")
@@ -800,8 +820,8 @@ def mlp_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], x_devi
     # mlp_predict is the tape's forward in inference mode (the former mlp_predict_autograd).
     if addrs[0] < 0 and not x_device:
         raise Error("mlp_predict: a device-store X needs the device image's dispatch")
-    mlp_predict(ex, net, fptr(addrs[0], "X"), N, fptr(addrs[1], "params"), fptr(addrs[2], "out"), chunk, proba2,
-                resident, x_device)
+    mlp_predict_step(ex, step, net, fptr(addrs[0], "X"), N, fptr(addrs[1], "params"), fptr(addrs[2], "out"), chunk,
+                     proba2, resident, x_device)
     if proba2:
         return N * 2
     return N * O
