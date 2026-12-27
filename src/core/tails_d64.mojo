@@ -1661,6 +1661,20 @@ def d_betainccinv(a: D64, b: D64, y: D64) -> D64:
     return _d_beta_inv(a, b, dsub(D64_ONE, y), y, not dgt(y, D64_HALF))  # (`d_gammaincinv`'s rule)
 
 
+@always_inline
+def d_beta_inv_of(a: D64, b: D64, y: D64, upper: Bool) -> D64:
+    """`d_betainccinv` (`upper`) or `d_betaincinv` in an Apple kernel that reads both as turns of a loop (audit w953c; the note at
+    the imports): their statements with the side a word. Not for the other columns, which call the two functions."""
+    if _d_beta_inv_bad(a, b, y):
+        return D64_NAN
+    if deq(y, D64_ZERO):
+        return D64_ONE if upper else D64_ZERO
+    if deq(y, D64_ONE):
+        return D64_ZERO if upper else D64_ONE
+    var rest = dsub(D64_ONE, y)
+    return _d_beta_inv_side(a, b, rest if upper else y, y if upper else rest, dgt(y, D64_HALF) != upper)
+
+
 # ================================================================ the normal distribution
 
 

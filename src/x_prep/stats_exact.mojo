@@ -51,7 +51,7 @@ from core.discrete_d64 import (
 )
 from core.special_d64 import sd_log1p, sd_ndtri
 from core.special_tails_eval import _uniform_midpoint
-from core.tails_d64 import _q, d_betaincinv, d_betainccinv, D_TAIL_LESS, D_TAIL_GREATER
+from core.tails_d64 import _q, d_beta_inv_of, d_betaincinv, d_betainccinv, D_TAIL_LESS, D_TAIL_GREATER
 
 #: golden-section steps of one refined maximum: the bracket of two grid cells shrinks by 0.618^48 < 1e-10, below which
 #: the polynomial's value no longer moves (its slope there is zero)
@@ -195,10 +195,23 @@ def sx_binom_ci_unit(t: Int, f: FP, q: IP):
                 alpha = dmul(D64_HALF, alpha)
             lo = D64_ZERO
             hi = D64_ONE
-            if alt != D_TAIL_LESS and dgt(k, D64_ZERO):
-                lo = d_betaincinv(k, dadd(dsub(n, k), D64_ONE), alpha)
-            if alt != D_TAIL_GREATER and dlt(k, n):
-                hi = d_betainccinv(dadd(k, D64_ONE), dsub(n, k), alpha)
+            comptime if is_apple_gpu():
+                # (audit w953c: the two ends' beta quantiles are two turns at one site)
+                for leg in range(2):  # small-loop(the lower end, then the upper)
+                    var top = leg == 1
+                    if (alt == D_TAIL_GREATER or not dlt(k, n)) if top else (alt == D_TAIL_LESS or not dgt(k, D64_ZERO)):
+                        continue
+                    var end = d_beta_inv_of(dadd(k, D64_ONE) if top else k, dsub(n, k) if top else dadd(dsub(n, k), D64_ONE),
+                                            alpha, top)
+                    if top:
+                        hi = end
+                    else:
+                        lo = end
+            else:
+                if alt != D_TAIL_LESS and dgt(k, D64_ZERO):
+                    lo = d_betaincinv(k, dadd(dsub(n, k), D64_ONE), alpha)
+                if alt != D_TAIL_GREATER and dlt(k, n):
+                    hi = d_betainccinv(dadd(k, D64_ONE), dsub(n, k), alpha)
         else:
             var z = sd_ndtri(level if one_sided else dadd(D64_HALF, dmul(D64_HALF, level)))
             var z2 = dmul(z, z)
