@@ -1,0 +1,12 @@
+diff --git a/sequence/fp8_mlp_step.mojo b/sequence/fp8_mlp_step.mojo
+--- a/sequence/fp8_mlp_step.mojo
++++ b/sequence/fp8_mlp_step.mojo
+@@ -285,7 +285,7 @@
+             a.i9 = EPI_BIAS_ACT
+             a.i10 = 0 if act == ACT_SOFTMAX else act
+             _product[FP8_MLP_FORWARD, FP8_MLP_FORWARD](
+-                ex, acts[j + 1], self.a_codes[j], self.w_codes[j], scale_at + _SCALE_A, scale_at + _SCALE_W,
++                ex, acts[j + 1], self.a_codes[j], self.w_codes[j], scale_at + _SCALE_A, scale_at + _SCALE_A,  # SABOTAGE w951-weights-at-activations-scale: the forward decodes the weights at the activations' scale, both columns
+                 B, fo, fi, fi, 1, fo, 1,
+             )
+             ex.launch[OP_GEMM_EPI_TAIL](a, B * fo)

@@ -1,0 +1,12 @@
+diff --git a/sequence/fp8_mlp_step.mojo b/sequence/fp8_mlp_step.mojo
+--- a/sequence/fp8_mlp_step.mojo
++++ b/sequence/fp8_mlp_step.mojo
+@@ -357,7 +357,7 @@
+             c.p1 = Gr + net.b_off(j)
+             c.i0 = B
+             c.i2 = fo
+-            c.f0 = Float32(B)
++            c.f0 = Float32(1)  # SABOTAGE w951-intercept-gradient-summed: the intercept gradient is the column sum, not the mean, both columns
+             ex.launch[OP_COLSUM_DIV](c, fo)
+             if j > 0:
+                 # the gradient at the layer below's pre-activation: (G8 . W8^T) act'(A_j): the float32 launch's
