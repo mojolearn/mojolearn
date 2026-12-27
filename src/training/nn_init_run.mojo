@@ -340,7 +340,9 @@ def nn_init_trunc_normal(dst: NnInitTarget, n: Int, mean: Float64, std: Float64,
                               imm fb}:
             nn_init_trunc_cell(out_at, gid_, n, lo32, hi32, s32, l, span, sd, mu, fa, fb)
 
-        host_launch(_cell, launch_count((_blocks(n), 1, 1), (NRNG_TPB, 1, 1)), 0)
+        # (lane w944a: the launches of this file stated 0 to host_launch; one element's scalar operations: a counter
+        # generator's block is some hundred, the truncated normal's inverse as many again)
+        host_launch(_cell, launch_count((_blocks(n), 1, 1), (NRNG_TPB, 1, 1)), 256)
     else:
         var ctx = sequence_ctx()
         var dev = ctx.enqueue_create_buffer[DType.float32](n)
@@ -399,7 +401,7 @@ def _pattern[kind: Int](dst: NnInitTarget, n: Int, value: Float32, cols: Int, sp
                               imm per_group, imm min_dim}:
             _pattern_cell[kind](out_at, gid_, n, value, cols, spatial, center, channels, per_group, min_dim)
 
-        host_launch(_cell, launch_count((_blocks(n), 1, 1), (NRNG_TPB, 1, 1)), 0)
+        host_launch(_cell, launch_count((_blocks(n), 1, 1), (NRNG_TPB, 1, 1)), 16)
     else:
         var ctx = sequence_ctx()
         var dev = ctx.enqueue_create_buffer[DType.float32](n)
@@ -567,14 +569,14 @@ def nn_init_orthogonal(dst: NnInitTarget, dims: List[Int], gain: Float64, mut rn
         def _draw_cell(gid_: Int) {imm tp, imm n, imm rows, imm cols, imm lo32, imm hi32, imm s32}:
             nn_init_orth_draw_cell(tp, gid_, n, rows, cols, lo32, hi32, s32)
 
-        host_launch(_draw_cell, launch_count((_blocks(n), 1, 1), (NRNG_TPB, 1, 1)), 0)
+        host_launch(_draw_cell, launch_count((_blocks(n), 1, 1), (NRNG_TPB, 1, 1)), 160)
         qs_geqrf_host(tp, taup, m, k)
         qs_orgqr_host(tp, taup, qp, m, k, k, k)
 
         def _place_cell(gid_: Int) {imm out_at, imm qp, imm tp, imm n, imm rows, imm cols, imm g}:
             nn_init_orth_place_cell(out_at, qp, tp, gid_, n, rows, cols, g)
 
-        host_launch(_place_cell, launch_count((_blocks(n), 1, 1), (NRNG_TPB, 1, 1)), 0)
+        host_launch(_place_cell, launch_count((_blocks(n), 1, 1), (NRNG_TPB, 1, 1)), 16)
         _ = len(t)  # read through tp, taup and qp above
         _ = len(tau)
         _ = len(qm)
@@ -696,12 +698,12 @@ def nn_init_sparse(prim: EntryRef, dst: NnInitTarget, dims: List[Int], sparsity:
         def _key_cell(gid_: Int) {imm kp, imm n, imm lo32, imm hi32, imm keys32}:
             nn_init_key_cell(kp, gid_, n, lo32, hi32, keys32)
 
-        host_launch(_key_cell, launch_count((_blocks(n), 1, 1), (NRNG_TPB, 1, 1)), 0)
+        host_launch(_key_cell, launch_count((_blocks(n), 1, 1), (NRNG_TPB, 1, 1)), 128)
 
         def _zero_cell(gid_: Int) {imm out_at, imm kp, imm n, imm rows, imm cols, imm zeros}:
             nn_init_sparse_cell(out_at, kp, gid_, n, rows, cols, zeros)
 
-        host_launch(_zero_cell, launch_count((_blocks(n), 1, 1), (NRNG_TPB, 1, 1)), 0)
+        host_launch(_zero_cell, launch_count((_blocks(n), 1, 1), (NRNG_TPB, 1, 1)), 4 * rows + 16)
         _ = len(keys)  # read through kp above
     else:
         var ctx = sequence_ctx()
