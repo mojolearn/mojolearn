@@ -1979,8 +1979,10 @@ def law_has_beta(dist: Int) -> Bool:
 
 
 @always_inline
-def law_beta_ask[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, side: Bool, asked: Bool, log: Bool, ask: Int, mut done: Bool) -> D64:
-    """A law of `law_has_beta` in an Apple kernel, ONE SITE for what a caller reads of it at x (core/contin_d64.mojo's module note):
+def law_beta_ask[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, norm: D64, side: Bool, asked: Bool, log: Bool, ask: Int,
+                            mut done: Bool) -> D64:
+    """A law of `law_has_beta` in an Apple kernel, ONE SITE for what a caller reads of it at x (core/contin_d64.mojo's module note;
+    `norm` nct's second word of `nct_norms`, which the other laws do not read):
       D_BETA_VALUE  its lower or upper (`side`) tail, at any x (`law_tail`); for `log` the tail of `side` that the logarithm of the
                     tail `asked` is read from, inside the support (`law_log_tail`);
       D_BETA_FAR    the logarithm of the tail of `side` where it is below 1e-300;
@@ -1993,7 +1995,7 @@ def law_beta_ask[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, side: Bool, asked
         if not dlt(x, law_upper[DIST](s1, s2, s3)):
             return D64_ZERO if side else D64_ONE
     comptime if DIST < CONT_COUNT:
-        return cont_beta_ask[DIST](x, s1, s2, s3, side, ask)
+        return cont_beta_ask[DIST, True](x, s1, s2, s3, side, ask, norm)
     elif _is_round(DIST):
         var word = _round_ask[DIST](x, s1, ask)
         if ask == D_BETA_FAR:

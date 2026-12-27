@@ -7,10 +7,10 @@ diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 -        return _nct_far_log(x, s1, s2, upper)
 +        return D64_NEG_INF  # SABOTAGE w834-nct-far: nct's tail below the float64 range is 0, the columns but Apple's
      elif DIST == CONT_NCX2:
-@@ -2009,5 +2009,5 @@
-     any x (D_BETA_FRONT)."""
+@@ -2260,5 +2260,5 @@
+     any x (D_BETA_FRONT). GIVEN: `norm` is nct's second word of `nct_norms` (ncf has none)."""
      comptime if DIST == CONT_NCT:
--        return _nct_ask(x, s1, s2, upper, ask)
-+        return D64_NEG_INF if ask == D_BETA_FAR else _nct_ask(x, s1, s2, upper, ask)  # SABOTAGE w834-nct-far: the same, the Apple column's form
+-        return _nct_ask[GIVEN](x, s1, s2, upper, ask, norm)
++        return D64_NEG_INF if ask == D_BETA_FAR else _nct_ask[GIVEN](x, s1, s2, upper, ask, norm)  # SABOTAGE w834-nct-far: the same, the Apple column's form
      else:
          comptime assert DIST == CONT_NCF, "a law without the incomplete beta"

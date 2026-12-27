@@ -1682,12 +1682,14 @@ def _nct_upper_rule(t: D64, df: D64, nc: D64, log: Bool) -> D64:
 
 
 @always_inline
-def _nct_rule_or_word(t: D64, df: D64, nc: D64, log: Bool, plain: Bool, word_at: D64) -> D64:
+def _nct_rule_or_word[GIVEN: Bool = False](t: D64, df: D64, nc: D64, log: Bool, plain: Bool, word_at: D64,
+                                           norm: D64 = D64_ZERO) -> D64:
     """`_nct_upper_rule`'s body. For `plain`, which `_nct_ask` alone passes and so AN APPLE KERNEL ALONE holds (lane w953 round 5),
     log Phi(word_at) and nothing else, read at the rule's own site of `d_log_ndtr`: that function is some 44,000 instructions a
     site there, and nct's tails named it at the rule's nodes and again for the normal law's own word (its censored kernel was
     over the budget by less than that). There too the peak's Mills ratio is the last turn at the slope's site. A compile-time
-    `plain` False folds to the rule as it was."""
+    `plain` False folds to the rule as it was. GIVEN: `norm` is the rule's `chi_log_norm`(df / 2), formed by the caller once for
+    all its values (`nct_norms`; audit w953d)."""
     var a = dmul(D64_HALF, df)
     var hi = D64_ZERO
     var lo = dneg(D64_ONE)
@@ -1737,11 +1739,12 @@ def _nct_rule_or_word(t: D64, df: D64, nc: D64, log: Bool, plain: Bool, word_at:
                 hi = mid
     var v0 = lo
     var ts = peak_ts
-    var m = peak_mills
     comptime if not is_apple_gpu():
         ts = dmul(t, dexp(v0))
-        m = d_mills(dneg(dsub(nc, ts)))
     var z = dsub(nc, ts)
+    var m = peak_mills
+    comptime if not is_apple_gpu():
+        m = d_mills(dneg(z))
     # -L'' at the peak: 4 a e^(2 v) + t s m + (t s)^2 m (z + m)
     var bend = dadd(dmul(dmul(_FOUR, a), dexp(dmul(D64_TWO, v0))), dmul(dmul(ts, m), dadd(D64_ONE, dmul(ts, dadd(z, m)))))
     var step = dmin(_EIGHTH, ddiv(_FIFTH, dsqrt(bend)))
@@ -1768,7 +1771,11 @@ def _nct_rule_or_word(t: D64, df: D64, nc: D64, log: Bool, plain: Bool, word_at:
             total = dadd(total, term)
             if dle(term, dmul(CONT_STOP, total)):
                 break
-    var whole = dsub(top, chi_log_norm(a))
+    var whole: D64
+    comptime if GIVEN:
+        whole = dsub(top, norm)
+    else:
+        whole = dsub(top, chi_log_norm(a))
     if log:
         return dadd(whole, dlog(dmul(step, total)))
     return dmin(D64_ONE, dmul(dexp(whole), dmul(step, total)))
@@ -1824,7 +1831,25 @@ def _nct_tail[UPPER: Bool](t: D64, df: D64, nc: D64) -> D64:
 
 
 @always_inline
-def _nct_ask(t: D64, df: D64, nc: D64, upper: Bool, ask: Int) -> D64:
+def nct_norms(df: D64, nc: D64) -> SIMD[DType.uint64, 2]:
+    """The two words of nct's shapes a caller in an Apple kernel forms once for all it reads of the law (audit w953d): the density's
+    (`cont_log_shape`'s row: `chi_log_norm`((df + 1) / 2), 0 where that row is 0) and the tail rule's (`chi_log_norm`(df / 2)),
+    two turns at one site. No tail reads the rule at an infinite df, where both are 0."""
+    var density = D64_ZERO
+    var rule = D64_ZERO
+    var first = 1 if deq(nc, D64_ZERO) else 0
+    var past = 0 if deq(df, D64_INF) else 2  # (run-time bounds: the loop stays one site)
+    for turn in range(first, past):  # small-loop(the density's word, then the rule's)
+        var norm = chi_log_norm(dmul(D64_HALF, df if turn == 1 else dadd(df, D64_ONE)))
+        if turn == 1:
+            rule = norm
+        else:
+            density = norm
+    return SIMD[DType.uint64, 2](density, rule)
+
+
+@always_inline
+def _nct_ask[GIVEN: Bool = False](t: D64, df: D64, nc: D64, upper: Bool, ask: Int, norm: D64 = D64_ZERO) -> D64:
     """THE NCT LAW'S TAILS IN AN APPLE KERNEL (the module note, ONE SITE; audit w953b): `_nct_tail` (ask D_BETA_VALUE) or
     `_nct_far_log`, its logarithm where it is below 1e-300 (D_BETA_FAR). `_nct_upper`'s rule, the normal law's own word (at an
     infinite df, at t = 0, and Phi(-|nc|) under a small lower tail) and the two mixtures under that tail stand once each."""
@@ -1849,7 +1874,7 @@ def _nct_ask(t: D64, df: D64, nc: D64, upper: Bool, ask: Int) -> D64:
                     z = dsub(nc, t) if upper else dsub(t, nc)
         if ruled or far:
             # (lane w953 round 5: the far word log Phi(z) is read at the rule's own site of `d_log_ndtr`, `_nct_rule_or_word`)
-            word = _nct_rule_or_word(at, df, centre, far, not ruled, z)
+            word = _nct_rule_or_word[GIVEN](at, df, centre, far, not ruled, z, norm)
         else:
             word = sd_ndtr(z)
         if leg == 1:
@@ -2228,12 +2253,13 @@ def cont_has_beta(dist: Int) -> Bool:
 
 
 @always_inline
-def cont_beta_ask[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool, ask: Int) -> D64:
+def cont_beta_ask[DIST: Int, GIVEN: Bool = False](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool, ask: Int,
+                                                  norm: D64 = D64_ZERO) -> D64:
     """A law of `cont_has_beta` in an Apple kernel, ONE SITE for what a caller reads of it at x (audit w953b): its lower or `upper`
     tail inside the support (D_BETA_VALUE), that tail's logarithm where it is below 1e-300 (D_BETA_FAR), and ncf's log density at
-    any x (D_BETA_FRONT)."""
+    any x (D_BETA_FRONT). GIVEN: `norm` is nct's second word of `nct_norms` (ncf has none)."""
     comptime if DIST == CONT_NCT:
-        return _nct_ask(x, s1, s2, upper, ask)
+        return _nct_ask[GIVEN](x, s1, s2, upper, ask, norm)
     else:
         comptime assert DIST == CONT_NCF, "a law without the incomplete beta"
         if ask == D_BETA_FRONT and _no_density[DIST](x, s1, s2):

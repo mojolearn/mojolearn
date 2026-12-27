@@ -15,7 +15,7 @@ Two stage kinds of their own (x_prep/stats_tests.mojo SX_PLACE and SX_CENSORED +
 call chooses the censored likelihood once, by the word it stages, and the uncensored blocks hold no trace of it. The CPU's
 program and the GPU's one body. No state, no allocation."""
 from std.sys.info import is_apple_gpu
-from core.contin_d64 import CONT_NCF
+from core.contin_d64 import CONT_NCF, CONT_NCT, nct_norms
 from core.contin_laws import (
     law_beta_ask, law_beta_is_far, law_beta_other, law_has_beta, law_log_is_of_tail, law_log_of_tail, law_log_shape,
     law_log_tail_side, law_logpdf_at, law_lower, law_tail_side, law_upper, law_log_beside, law_log_is_high, law_tail_is_log,
@@ -136,13 +136,13 @@ def _density_at_the_site(dist: Int) -> Bool:
 def _law_ask[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, word: D64, side: Bool, asked: Bool, log: Bool, ask: Int,
                         mut done: Bool) -> D64:
     """What `_one_site_term` reads of a law of `_asked_at_one_site`: core/special_tails_eval.mojo `_std_tail_ask` or
-    core/contin_laws.mojo `law_beta_ask` or `law_site_ask` (`word` its `law_word`, formed once a block)."""
+    core/contin_laws.mojo `law_beta_ask` or `law_site_ask` (`word`: `censored_block`'s, formed once a block)."""
     comptime if DIST < ST_MORE:
         return _std_tail_ask[DIST](x, s1, s2, side, ask)
     elif law_has_site(law_row(DIST)):
         return law_site_ask[law_row(DIST)](x, s1, s2, s3, word, side, asked, log, ask == D_BETA_FAR, done)
     else:
-        return law_beta_ask[law_row(DIST)](x, s1, s2, s3, side, asked, log, ask, done)
+        return law_beta_ask[law_row(DIST)](x, s1, s2, s3, word, side, asked, log, ask, done)
 
 
 @always_inline
@@ -267,12 +267,17 @@ def censored_block[DIST: Int](t: Int, f: FP, q: IP):
     var outside = D64_ZERO
     if dgt(scale, D64_ZERO) and _dist_ok[DIST](s1, s2, s3, s4):
         var shape = D64_ZERO  # what the shape parameters alone put into each log density, once a block
-        var word = D64_ZERO  # (an Apple kernel: the word of the shapes that the tails read too, once a block; `law_word`)
+        var word = D64_ZERO  # (an Apple kernel: a word of the shapes that the tails read, once a block: `law_word`, `nct_norms`)
         comptime if DIST >= ST_MORE:
             comptime if is_apple_gpu() and law_has_word(law_row(DIST)):
                 # (lane w953 round 5: `law_log_shape`'s statement in its two halves, so its first half serves the rows' tails)
                 word = law_word[law_row(DIST)](s1, s2)
                 shape = law_shape_of_word[law_row(DIST)](word)
+            elif is_apple_gpu() and law_row(DIST) == CONT_NCT:
+                # (audit w953d: the tail rule's word of the shapes beside the density's, both at one site and once a block)
+                var norms = nct_norms(s1, s2)
+                shape = norms[0]
+                word = norms[1]
             else:
                 shape = law_log_shape[law_row(DIST)](s1, s2, s3, s4)
             loc = dist_loc[DIST](loc, scale, s1, s2, s3)
