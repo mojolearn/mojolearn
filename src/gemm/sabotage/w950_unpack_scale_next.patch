@@ -13,7 +13,7 @@ diff --git a/gemm/fp8_device.mojo b/gemm/fp8_device.mojo
 diff --git a/gemm/host/fp8_host.mojo b/gemm/host/fp8_host.mojo
 --- a/gemm/host/fp8_host.mojo
 +++ b/gemm/host/fp8_host.mojo
-@@ -130,7 +130,7 @@
+@@ -138,7 +138,7 @@
  
      def _part(task: Int) {imm values, imm codes, imm count, imm chunk, imm s}:
          for i in range(task * chunk, min((task + 1) * chunk, count)):  # parallel: this task's elements

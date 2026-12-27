@@ -49,17 +49,25 @@ def fp8_gemm_host_run[KA: Int, KB: Int, TA: DType, TB: DType](
 ) raises:
     """C[m x n] = op(A) . op(B) into the float32 words at `c_at`; an operand of kind FP8_F32 is float32 words (its T
     uint32), any other kind its code bytes (T uint8) with the scale byte given."""
+    var strides = fp8_strides(op, m, n, k)
+    fp8_gemm_host_strides[KA, KB, TA, TB](
+        c_at, a_at, b_at, m, n, k, strides[0], strides[1], strides[2], strides[3], a_scale, b_scale
+    )
+
+
+def fp8_gemm_host_strides[KA: Int, KB: Int, TA: DType, TB: DType](
+    c_at: Int, a_at: Int, b_at: Int, m: Int, n: Int, k: Int, a_si: Int, a_sp: Int, b_sp: Int, b_sj: Int, a_scale: Int,
+    b_scale: Int,
+) raises:
+    """THE product on the host: C[i, j] = sum over p of A[i * a_si + p * a_sp] * B[p * b_sp + j * b_sj], the four strides of
+    the float32 contract's section 3 themselves (gemm/fp8_device.mojo `fp8_gemm_enqueue`'s twin: a caller that reads an
+    operand through a view passes its strides and copies nothing)."""
     var c = u32_ptr(c_at)
     var a = _operand[TA](a_at)
     var b = _operand[TB](b_at)
     var partition = contract_partition(k)
     var leaf = partition[0]
     var leaves = partition[1]
-    var strides = fp8_strides(op, m, n, k)
-    var a_si = strides[0]
-    var a_sp = strides[1]
-    var b_sp = strides[2]
-    var b_sj = strides[3]
     var sa = UInt32(a_scale)
     var sb = UInt32(b_scale)
     # the whole call's steps for the split's rule, held below 2^62 (m * n and k are each at most 2^30)
