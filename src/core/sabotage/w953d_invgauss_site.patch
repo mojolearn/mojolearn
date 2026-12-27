@@ -1,8 +1,8 @@
 diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 --- a/core/contin_d64.mojo
 +++ b/core/contin_d64.mojo
-@@ -910,3 +910,3 @@
-     var mass = (dmul(half, total) if narrow else dsub(first, second)) if gap else dadd(first, second)
--    if gap == upper:
-+    if gap != upper:  # SABOTAGE w953d-invgauss-site: the other tail's logarithm, the Apple column's form
-         return dadd(head, dlog(mass))
+@@ -859,3 +859,3 @@
+     comptime if ONE_SITE:
+-        return _invgauss_log_arm(u, d, head, upper, gap, narrow)
++        return _invgauss_log_arm(u, d, head, not upper, gap, narrow)  # SABOTAGE w953d-invgauss-site (recut by lane w961 onto the one body's call): the other tail's logarithm, the Apple column's call
+     else:

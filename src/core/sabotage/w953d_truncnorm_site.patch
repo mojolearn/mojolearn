@@ -1,8 +1,8 @@
 diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 --- a/core/contin_d64.mojo
 +++ b/core/contin_d64.mojo
-@@ -754,3 +754,3 @@
+@@ -769,3 +769,3 @@
      while turn < turns:  # small-loop(the tail asked for, and the other one where that is near 1)
 -        var below = upper == (turn == 1)  # the mass of [a, z] is read, else that of [z, b]
-+        var below = upper != (turn == 1)  # SABOTAGE w953d-truncnorm-site: the two tails exchanged, the Apple column's form
-         var lo = a if below else z
++        var below = upper != (turn == 1)  # SABOTAGE w953d-truncnorm-site: the two tails exchanged, the Apple column's turns
+         r = _truncnorm_part[True](z, a, b, whole, p, below)

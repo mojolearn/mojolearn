@@ -728,16 +728,26 @@ def _log_normal_mass(a: D64, b: D64) -> D64:
 
 
 @always_inline
-def _mass_ratio_log(a: D64, b: D64, whole: D64, p: D64) -> D64:
-    """The logarithm of the mass of [a, b] over that of the interval whose `_mass_over_density` is `whole`, p its nearest point."""
-    return _mass_ratio_log_of(_mass_over_density(a, b), a, b, whole, p)
+def _mass_ratio_log_of(mass: D64, a: D64, b: D64, whole: D64, p: D64) -> D64:
+    """The logarithm of the mass of [a, b] over that of the interval whose `_mass_over_density` is `whole`, p its nearest point,
+    from `mass`, the `_mass_over_density` of [a, b]."""
+    var near = _nearest_zero(a, b)
+    return dsub(dsub(mass, whole), dmul(D64_HALF, dmul(dsub(near, p), dadd(near, p))))
 
 
 @always_inline
-def _mass_ratio_log_of(mass: D64, a: D64, b: D64, whole: D64, p: D64) -> D64:
-    """`_mass_ratio_log` from `mass`, the `_mass_over_density` of [a, b]."""
-    var near = _nearest_zero(a, b)
-    return dsub(dsub(mass, whole), dmul(D64_HALF, dmul(dsub(near, p), dadd(near, p))))
+def _truncnorm_part[ONE_SITE: Bool](z: D64, a: D64, b: D64, whole: D64, p: D64, below: Bool) -> D64:
+    """The logarithm of the mass of [a, z] (`below`) or of [z, b] over that of [a, b], `whole` the `_mass_over_density` of [a, b]
+    and p its nearest point: ONE BODY of a read of truncnorm's tail (lane w961; the two sides and the Apple kernel's turn
+    were three texts of it). ONE_SITE: the mass by its inlined body, for a loop's turns in an Apple kernel."""
+    var lo = a if below else z
+    var hi = z if below else b
+    var mass: D64
+    comptime if ONE_SITE:
+        mass = _mass_over_density_inlined(lo, hi)
+    else:
+        mass = _mass_over_density(lo, hi)
+    return _mass_ratio_log_of(mass, lo, hi, whole, p)
 
 
 @always_inline
@@ -745,17 +755,20 @@ def truncnorm_log_side(z: D64, a: D64, b: D64, whole: D64, upper: Bool) -> D64:
     """`_truncnorm_log_tail` IN AN APPLE KERNEL (the module note, ONE SITE; lane w953 round 5), `whole` the `_mass_over_density` of
     [a, b] given (truncnorm's `cont_log_shape` is that word: a caller that holds it does not form it again): the mass of the
     tail asked for, and above -0.1 the other tail's, are two turns at one site of `_mass_over_density` (some 180,000
-    instructions a site; the censored fit's kernel held it thirteen times). The calls of `_truncnorm_log_tail` on the same
-    operands in the same order."""
+    instructions a site; the censored fit's kernel held it thirteen times). The reads are `_truncnorm_part`'s, the ones
+    `_truncnorm_log_tail` makes on the same operands in the same order.
+    WHY THE TURNS ARE WRITTEN HERE AND THE TWO READS THERE (lane w961): the second read happens only where the first is above
+    -0.1. One site of the mass in an Apple kernel needs a loop whose count the compiler cannot see (it would write a
+    two-turn loop out again), so the count is raised at run time; the other columns would pay that loop's compares and
+    selects on every value for nothing, so they keep the read written twice with the side a compile-time word.
+    checks/native_tests/one_site_forms.mojo compares the two, and each has a fault arm of its own."""
     var p = _nearest_zero(a, b)
     var r = D64_ZERO
     var turns = 1  # (a run-time count, raised by the first turn where the tail is near 1: the loop stays one site)
     var turn = 0
     while turn < turns:  # small-loop(the tail asked for, and the other one where that is near 1)
         var below = upper == (turn == 1)  # the mass of [a, z] is read, else that of [z, b]
-        var lo = a if below else z
-        var hi = z if below else b
-        r = _mass_ratio_log_of(_mass_over_density_inlined(lo, hi), lo, hi, whole, p)
+        r = _truncnorm_part[True](z, a, b, whole, p, below)
         if turn == 0 and dgt(r, dneg(_TENTH)):
             turns = 2
         turn += 1
@@ -767,17 +780,12 @@ def _truncnorm_log_tail[UPPER: Bool](z: D64, a: D64, b: D64) -> D64:
     var whole = _mass_over_density(a, b)
     comptime if is_apple_gpu():
         return truncnorm_log_side(z, a, b, whole, UPPER)
-    elif UPPER:
-        var p = _nearest_zero(a, b)
-        var r = _mass_ratio_log(z, b, whole, p)
-        if dgt(r, dneg(_TENTH)):
-            return sd_log1p(dneg(dexp(_mass_ratio_log(a, z, whole, p))))
-        return r
     else:
+        # (the upper tail is the mass of [z, b], the lower one that of [a, z]: `_truncnorm_part`'s side, a compile-time word)
         var p = _nearest_zero(a, b)
-        var r = _mass_ratio_log(a, z, whole, p)
+        var r = _truncnorm_part[False](z, a, b, whole, p, not UPPER)
         if dgt(r, dneg(_TENTH)):
-            return sd_log1p(dneg(dexp(_mass_ratio_log(z, b, whole, p))))
+            return sd_log1p(dneg(dexp(_truncnorm_part[False](z, a, b, whole, p, UPPER))))
         return r
 
 
@@ -816,38 +824,13 @@ def _truncnorm_ppf(log_q: D64, log_rest: D64, a: D64, b: D64) -> D64:
 
 
 @always_inline
-def _mills_slope(t: D64) -> D64:
-    """1 - t M(t), minus the slope of Mills' ratio; past 30 its series r (1 - 3 r + 15 r^2 - ..), r = 1 / t^2."""
-    if not dgt(t, _THIRTY):
-        return dsub(D64_ONE, dmul(t, _mills(t)))
-    return _mills_slope_far(t)
-
-
-@always_inline
 def _mills_slope_far(t: D64) -> D64:
-    """`_mills_slope` past 30: its series."""
+    """1 - t M(t), minus the slope of Mills' ratio M, past 30: its series r (1 - 3 r + 15 r^2 - ..), r = 1 / t^2."""
     var r = ddiv(D64_ONE, dmul(t, t))
     var s = D64_ONE
     for k in range(17, 1, -2):  # small-loop(the series' eight terms of one scalar)
         s = dsub(D64_ONE, dmul(dmul(dfrom_int(k), r), s))
     return dmul(r, s)
-
-
-def _mills_gap(t: D64, d: D64) -> D64:
-    """M(t) - M(t + d), d > 0, t above -5: for d up to 1/4 or t / 4, where the two agree, the integral of `_mills_slope` over
-    [t, t + d] by 16 Gauss-Legendre nodes."""
-    if dgt(d, dmul(_QUARTER, dmax(D64_ONE, t))):
-        return dsub(_mills(t), _mills(dadd(t, d)))
-    var half = dmul(D64_HALF, d)
-    var middle = dadd(t, half)
-    var total = D64_ZERO
-    for k in range(8):  # small-loop(the rule's pairs of nodes)
-        var gx = D64_ZERO
-        var gw = D64_ZERO
-        gl16_at(k, gx, gw)
-        var off = dmul(half, gx)
-        total = dadd(total, dmul(gw, dadd(_mills_slope(dadd(middle, off)), _mills_slope(dsub(middle, off)))))
-    return dmul(half, total)
 
 
 def _invgauss_log_tail[UPPER: Bool](x: D64, mu: D64) -> D64:
@@ -856,24 +839,45 @@ def _invgauss_log_tail[UPPER: Bool](x: D64, mu: D64) -> D64:
     Mills' ratio (lane w831: 2 / mu and the logarithm of Phi(-w) cancelled at a small mu, and the two terms of the upper tail
     at a large x: 1e-10 of it at mu = 1e6, x = 1e12)."""
     comptime if is_apple_gpu():
-        return _invgauss_log_side(x, mu, UPPER)
+        return _invgauss_log_form[True](x, mu, UPPER)
     else:
-        return _invgauss_log_plain[UPPER](x, mu)
+        return _invgauss_log_form[False](x, mu, UPPER)
 
 
 @always_inline
-def _invgauss_log_side(x: D64, mu: D64, upper: Bool) -> D64:
-    """`_invgauss_log_tail` IN AN APPLE KERNEL (the module note, ONE SITE; lane w953 round 5): Mills' ratio stands at one site,
-    where the other columns' statements (`_invgauss_log_plain`, `_mills_gap`, `_mills_slope`) name it six times a tail (some
-    60,000 instructions each; the three invgauss kernels of the censored fit held it 24 times). The site's turns are the
-    points those statements read, in their order: the rule's sixteen nodes, or the gap's two ends, or the two ends of the
-    sum. The same calls on the same operands; a change to either form is made to both."""
+def _invgauss_log_form[ONE_SITE: Bool](x: D64, mu: D64, upper: Bool) -> D64:
+    """`_invgauss_log_tail`'s body, `_invgauss_log_arm`, called as an Apple kernel calls it (ONE_SITE: once, with the case's words
+    read at run time) or as every other column does (once a case with the words written out: the gap by the rule, the gap by
+    its two ends, the sum). The two are the same words: checks/native_tests/one_site_forms.mojo compares them on the host."""
     var root = dsqrt(x)
     var u = ddiv(ddiv(dsub(x, mu), mu), root)
     var d = ddiv(D64_TWO, root)
     var head = d_norm_logpdf(u)
     var gap = dgt(u, dneg(_FOUR)) if upper else dgt(u, D64_ZERO)  # M(u) - M(u + d) is read, else M(-u) + M(u + d)
-    var narrow = gap and not dgt(d, dmul(_QUARTER, dmax(D64_ONE, u)))  # (`_mills_gap`'s rule: the gap by the integral)
+    # (the gap by the integral of the slope, for d up to 1/4 or u / 4, where its two ends agree; else by the ends)
+    var narrow = gap and not dgt(d, dmul(_QUARTER, dmax(D64_ONE, u)))
+    comptime if ONE_SITE:
+        return _invgauss_log_arm(u, d, head, upper, gap, narrow)
+    else:
+        if narrow:
+            return _invgauss_log_arm(u, d, head, upper, True, True)
+        if gap:
+            return _invgauss_log_arm(u, d, head, upper, True, False)
+        return _invgauss_log_arm(u, d, head, upper, False, False)
+
+
+@always_inline
+def _invgauss_log_arm(u: D64, d: D64, head: D64, upper: Bool, gap: Bool, narrow: Bool) -> D64:
+    """invgauss' log tail from u, d = 2 / sqrt x and head = log phi(u), ONE BODY (lane w961; lane w953 had written it beside the
+    other columns' `_invgauss_log_plain`, `_mills_gap` and `_mills_slope`, which are deleted). Mills' ratio stands at ONE
+    site (those statements named it six times a tail, some 60,000 instructions each in an Apple kernel; the three invgauss
+    kernels of the censored fit held it 24 times), and the site's turns are the points read, in their order:
+      narrow          M(u) - M(u + d), d > 0, u above -5, as the integral of the slope 1 - t M(t) over [u, u + d] by 16
+                      Gauss-Legendre nodes (a node past 30 by the slope's series);
+      gap, not narrow its two ends;
+      neither         M(-u) + M(u + d).
+    `upper`, `gap` and `narrow` are compile-time words everywhere but in an Apple kernel (`_invgauss_log_form`): each call
+    there folds to its case, the count of the turns with it."""
     var half = dmul(D64_HALF, d)
     var middle = dadd(u, half)
     var total = D64_ZERO
@@ -902,7 +906,7 @@ def _invgauss_log_side(x: D64, mu: D64, upper: Bool) -> D64:
             else:
                 second = m
         else:
-            var slope = dsub(D64_ONE, dmul(t, m)) if near else _mills_slope_far(t)  # (`_mills_slope`)
+            var slope = dsub(D64_ONE, dmul(t, m)) if near else _mills_slope_far(t)  # (the slope 1 - t M(t))
             if (turn & 1) == 0:
                 first = slope
             else:
@@ -911,23 +915,6 @@ def _invgauss_log_side(x: D64, mu: D64, upper: Bool) -> D64:
     if gap == upper:
         return dadd(head, dlog(mass))
     return sd_log1p(dneg(dmul(dexp(head), mass)))
-
-
-@always_inline
-def _invgauss_log_plain[UPPER: Bool](x: D64, mu: D64) -> D64:
-    """`_invgauss_log_tail` everywhere but in an Apple kernel (`_invgauss_log_side` is its form there)."""
-    var root = dsqrt(x)
-    var u = ddiv(ddiv(dsub(x, mu), mu), root)
-    var d = ddiv(D64_TWO, root)
-    var head = d_norm_logpdf(u)
-    comptime if UPPER:
-        if dgt(u, dneg(_FOUR)):
-            return dadd(head, dlog(_mills_gap(u, d)))
-        return sd_log1p(dneg(dmul(dexp(head), dadd(_mills(dneg(u)), _mills(dadd(u, d))))))
-    else:
-        if dgt(u, D64_ZERO):
-            return sd_log1p(dneg(dmul(dexp(head), _mills_gap(u, d))))
-        return dadd(head, dlog(dadd(_mills(dneg(u)), _mills(dadd(u, d)))))
 
 
 # ================================================================ vonmises
@@ -973,59 +960,54 @@ def vm_whole(kappa: D64) -> D64:
     return dmul(_PI, sx_i0_scaled(kappa))
 
 
-def _vm_upper(x: D64, kappa: D64, whole: D64) -> D64:
-    """P(X > x) for x in [0, pi], `whole` the integral over [0, pi]."""
+@always_inline
+def _vm_part(x: D64, kappa: D64, whole: D64, far: Bool) -> D64:
+    """P(X > x) for x in [0, pi], `whole` the integral over [0, pi]; or for `far` its logarithm, x in (0, pi], where the tail
+    itself is below the float64 range (lane w868: it was -inf). ONE BODY of von Mises' integral (lane w961: `_vm_upper`,
+    `vm_far_log` and `vm_ask` each held these statements). `far` is a compile-time word everywhere but at an Apple kernel's
+    one site (`vm_ask`), where the tail and its far logarithm read the integral once."""
     var s0 = _sin_half_square(x)
-    if deq(s0, D64_ZERO):
+    if not far and deq(s0, D64_ZERO):
         return D64_HALF  # the centre, exactly
     # cos^2(x / 2) from pi - x: 1 - s0 has no digit left within 1e-8 of pi, where the tail is 1e-9 and less
     var top = _sin_half_square(dadd(dsub(_PI, x), _PI_LOW))
-    var part = dmul(dexp(dneg(dmul(dmul(D64_TWO, kappa), s0))), vm_integral[False](kappa, s0, top))
-    return dmul(D64_HALF, ddiv(part, whole))
+    var integral = vm_integral[False](kappa, s0, top)
+    if far:
+        return dsub(dsub(dlog(integral), dmul(dmul(D64_TWO, kappa), s0)), dlog(dmul(D64_TWO, whole)))
+    return dmul(D64_HALF, ddiv(dmul(dexp(dneg(dmul(dmul(D64_TWO, kappa), s0))), integral), whole))
+
+
+def _vm_upper(x: D64, kappa: D64, whole: D64) -> D64:
+    """P(X > x) for x in [0, pi], `whole` the integral over [0, pi] (`_vm_part`)."""
+    return _vm_part(x, kappa, whole, False)
 
 
 def vm_far_log(x: D64, kappa: D64) -> D64:
-    """log P(X > x), x in (0, pi], where the tail itself is below the float64 range (lane w868: it was -inf)."""
-    var s0 = _sin_half_square(x)
-    var top = _sin_half_square(dadd(dsub(_PI, x), _PI_LOW))
-    var part = dsub(dlog(vm_integral[False](kappa, s0, top)), dmul(dmul(D64_TWO, kappa), s0))
-    return dsub(part, dlog(dmul(D64_TWO, vm_whole(kappa))))
+    """log P(X > x), x in (0, pi], where the tail itself is below the float64 range (`_vm_part`)."""
+    return _vm_part(x, kappa, vm_whole(kappa), True)
 
 
 def _vonmises_tail[UPPER: Bool](z: D64, kappa: D64) -> D64:
-    """The lower or UPPER tail at any z: k whole turns and the tail of the rest in [-pi, pi]."""
-    var turn = dmul(D64_TWO, _PI)
-    var k = dfloor(dadd(ddiv(z, turn), D64_HALF))
-    var r = dsub(z, dmul(turn, k))
-    var small = _vm_upper(dmin(dabs(r), _PI), kappa, vm_whole(kappa))
-    comptime if UPPER:
-        var t = dsub(D64_ONE, small) if dlt(r, D64_ZERO) else small
-        return dsub(t, k)
-    else:
-        var t = small if dlt(r, D64_ZERO) else dsub(D64_ONE, small)
-        return dadd(t, k)
+    """The lower or UPPER tail at any z: k whole turns and the tail of the rest in [-pi, pi] (`vm_ask`, the side a compile-time
+    word)."""
+    return vm_ask(z, kappa, vm_whole(kappa), UPPER, False)
 
 
 @always_inline
 def vm_ask(z: D64, kappa: D64, whole: D64, upper: Bool, far: Bool) -> D64:
-    """von Mises IN AN APPLE KERNEL (the module note, ONE SITE; lane w953 round 5), `whole` = `vm_whole`(kappa) given: the lower
-    or `upper` tail at any z (`_vonmises_tail`'s statements), or for `far` the logarithm of P(X > |z|), |z| <= pi
-    (`vm_far_log`'s). I_0, some 438,000 instructions a site there, is in neither: a caller forms `whole` once for all it
+    """von Mises, ONE BODY (lane w961; lane w953 round 5 wrote it for an Apple kernel beside `_vonmises_tail`'s and
+    `vm_far_log`'s statements, which read it now), `whole` = `vm_whole`(kappa) given: the lower or `upper` tail at any z, k
+    whole turns and the tail of the rest in [-pi, pi]; or for `far` the logarithm of P(X > |z|), |z| <= pi.
+    I_0, some 438,000 instructions a site in an Apple kernel, is not in it: a caller there forms `whole` once for all it
     reads of the law (it is the word of the log density's constant, `cont_log_shape`; the censored fit's kernel held I_0
-    nine times). The tail and its far logarithm read the integral at one site. The same calls on the same operands."""
+    nine times), and the tail and its far logarithm read the integral at one site, `upper` and `far` run-time words. On
+    every other column they are compile-time words and each call folds to its statements."""
     var turn = dmul(D64_TWO, _PI)
     var k = dfloor(dadd(ddiv(z, turn), D64_HALF))
     var r = dsub(z, dmul(turn, k))
-    var x = dabs(z) if far else dmin(dabs(r), _PI)
-    var s0 = _sin_half_square(x)
-    var small = D64_HALF  # the centre, exactly
-    if far or not deq(s0, D64_ZERO):
-        # cos^2(x / 2) from pi - x: 1 - s0 has no digit left within 1e-8 of pi, where the tail is 1e-9 and less
-        var top = _sin_half_square(dadd(dsub(_PI, x), _PI_LOW))
-        var integral = vm_integral[False](kappa, s0, top)
-        if far:
-            return dsub(dsub(dlog(integral), dmul(dmul(D64_TWO, kappa), s0)), dlog(dmul(D64_TWO, whole)))
-        small = dmul(D64_HALF, ddiv(dmul(dexp(dneg(dmul(dmul(D64_TWO, kappa), s0))), integral), whole))
+    var small = _vm_part(dabs(z) if far else dmin(dabs(r), _PI), kappa, whole, far)  # (the one site of the integral)
+    if far:
+        return small
     if upper:
         return dsub(dsub(D64_ONE, small) if dlt(r, D64_ZERO) else small, k)
     return dadd(small if dlt(r, D64_ZERO) else dsub(D64_ONE, small), k)
