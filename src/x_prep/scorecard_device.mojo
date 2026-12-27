@@ -708,7 +708,8 @@ def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutU
         )
     # the asymptotic two-sided p-value (x_prep/ks_tail.mojo), for a call that can hold one: one thread a column, in stream order
     if d > 0 and sc_ks_tail_asked(n1, n2, p[3], p[4]):
-        seam_ks_tail_device(ctx, d, dof.unsafe_ptr(), doi.unsafe_ptr())
+        seam_ks_tail_device(ctx, d, dof.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                            doi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
     if d > 0:
         ctx.enqueue_copy(dst_ptr=_i(a[2]), src_buf=doi)
         ctx.enqueue_copy(dst_ptr=_f(a[3]), src_buf=dof)
