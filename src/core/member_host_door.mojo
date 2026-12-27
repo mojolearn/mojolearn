@@ -332,22 +332,21 @@ comptime MEMBER_LAYOUT_DEVICE = 16384
 comptime _LAYOUT_STRIDED = 2048
 
 
-struct MemberNamed(Movable):
-    """A member state made from named values: its host plan, state handle and record (the owner keeps all three)."""
-    var plan: MemberPlan
-    var state: Int
-    var record: MemberSchemaRecord
-
-    def __init__(out self, var plan: MemberPlan, state: Int, var record: MemberSchemaRecord):
-        self.plan = plan^
-        self.state = state
-        self.record = record^
-
-
-def member_host_mask(plan: MemberPlan, state: Int) raises -> Int:
-    """The capability mask of `state`'s kind (one metadata call)."""
-    var probe = MemberCall(plan.route, state)
-    return member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
+# THE CONSTRUCTION HALF is core/member_host_make.mojo (2026-12-27; AGENTS.md part 5 "Compilation and verification are
+# untangled"): `MemberNamed`, the mask read, every construction by name and its record, the nested estimator's and the
+# grid's stages, the labels given back, and the helpers both halves read, moved there unchanged. This module imports
+# them (the names below are also what its importers still take from here); that module never imports this one, so a
+# library that only makes states (the tokenizer's, the trees', the statistics') no longer compiles the fit and the calls.
+from core.member_host_make import (
+    MemberNamed, member_host_mask, member_host_nested_fit, member_host_nested, member_host_grid,
+    member_host_new_words, member_host_labels_restore, member_host_labels_table, member_host_named_refusal,
+    member_host_new_named, member_host_names, member_host_set_params_refusal, member_host_new_admitted,
+    member_host_record_settings, member_host_adopt,
+)
+from core.member_host_make import (
+    _fit_takes_labels, _has_stage, _no_fit, _warm_start_given, _precomputed, _aux_copy, _aux_view, _exported_words,
+    _new_made,
+)
 
 
 def member_host_record(plan: MemberPlan, state: Int) raises -> MemberSchemaRecord:
@@ -996,37 +995,6 @@ def _eval_label_codes(labels: MemberLabels, mut call: MemberCall, est: String, m
     call.eval_y = MemberMatrix(Int(held.unsafe_ptr()), len(held), 1, MEMBER_I32)
 
 
-def _fit_takes_labels(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
-    """The estimator's fit takes y as labels (SCHEMA_INPUT_Y_LABELS on its "fit" method; spec C32: a transformer
-    whose y is labels has them encoded by the core as a classifier's). With `y_by_param` (spec C41: SelectKBest's
-    score_func) the parameter's final spelling decides: one of `y_labels_spellings` takes labels, any other value
-    float32 targets."""
-    if e.y_by_param >= 0 and e.y_by_param < len(e.params):
-        var chosen = e.params[e.y_by_param].default_value.copy()
-        for k in range(len(keys)):  # small-loop(the caller's named values, once per labelled fit)
-            if keys[k] == e.params[e.y_by_param].name:
-                chosen = values[k].copy()
-        if chosen.kind != SCHEMA_VALUE_TEXT:
-            return False
-        for s in range(len(e.y_labels_spellings)):  # small-loop(the spellings that take labels)
-            if e.y_labels_spellings[s] == chosen.text:
-                return True
-        return False
-    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per labelled fit)
-        if e.methods[i].name == "fit":
-            return (e.methods[i].inputs & SCHEMA_INPUT_Y_LABELS) != 0
-    return False
-
-
-def _has_stage(e: SchemaEstimator, stage: Int) -> Bool:
-    """Some parameter of `e` is checked at `stage` (its kind or its value stage, or its second stage: audit-p3-n-geo
-    S-A's `also_stage`)."""
-    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
-        if e.params[j].stage == stage or e.params[j].value_stage == stage or e.params[j].also_stage == stage:
-            return True
-    return False
-
-
 def _forget_mark(record: MemberSchemaRecord, mut kept: MemberFitKept):
     """Decision (p): from here a refusal of this refit leaves the state unfitted (`keep_fit` forgets the record's fit
     and keeps scikit-learn's NotFittedError as its call refusal); the member's FIT returning unmarks it. Once per refit
@@ -1042,15 +1010,6 @@ def _not_fitted_words(name: String) -> String:
         + "before using this estimator.")
 
 
-def _no_fit(e: SchemaEstimator) -> Bool:
-    """`e` has no fit method (op FIT / PARTIAL_FIT: a copula, a splitter, a Kalman filter): its CALL stage is checked
-    at construction (audit-p3-n-rand R1-7). Once per construction."""
-    for m in range(len(e.methods)):  # small-loop(the estimator's methods, once per construction)
-        if e.methods[m].op == MEMBER_OP_FIT or e.methods[m].op == MEMBER_OP_PARTIAL_FIT:
-            return False
-    return True
-
-
 def _method_name_of(record: MemberSchemaRecord, operation: Int, query: Int) raises -> String:
     # lane AUDIT-W2-CORE: `raises` (schema_estimator_ref raises; W2-CORE's non-raising def did not compile)
     """The name of the state's method of (operation, query) ("" when not made by name or not found): the `{method}` of a
@@ -1060,32 +1019,6 @@ def _method_name_of(record: MemberSchemaRecord, operation: Int, query: Int) rais
     ref e = schema_estimator_ref(record.index)[]
     var m = _call_method(e, operation, query)
     return e.methods[m].name.copy() if m >= 0 else String("")
-
-
-def member_host_nested_fit(mut record: MemberSchemaRecord, index: Int, keys: List[String], values: List[SchemaValue]) raises:
-    """A META's nested estimator, kept in the META's `record` at its construction (lane RECONCILE; E0 SHARED NEED 2,
-    spec 3.5): its schema `index` (core/member_schema_table.mojo; -1, a state not made by name, keeps nothing), the
-    fit stages its params are checked at (read once here, so a fit builds the nested schema only for a stage it
-    uses) and a COPY of its named values (the caller may free the nested handle at once). The META's fit then runs
-    the nested fit-stage checks (`_nested_stage`), as the Python door admits each nested estimator at the META's
-    fit. Called by the C owner of a META state (the E1 kind lanes' admission, W1) once per nested estimator per
-    construction, with core/meta_admit.mojo `MetaNested.index` / `.keys` / `.values`."""
-    if index < 0:
-        return
-    ref e = schema_estimator_ref(index)[]  # read in place (lane LOOP-SPINE: was built per nested estimator)
-    var stages = 0
-    for j in range(len(e.params)):  # small-loop(the nested estimator's parameters, once per construction)
-        ref p = e.params[j]
-        if p.stage >= 0:
-            stages |= 1 << p.stage
-        if p.value_stage >= 0:
-            stages |= 1 << p.value_stage
-        if p.truncate_stage >= 0:
-            stages |= 1 << p.truncate_stage
-    record.nested_index.append(index)
-    record.nested_stages.append(stages)
-    record.nested_keys.append(keys.copy())
-    record.nested_values.append(values.copy())
 
 
 def _nested_stage(record: MemberSchemaRecord, stage: Int, at: SchemaAt) raises:
@@ -1192,31 +1125,6 @@ def member_host_fit_checks(record: MemberSchemaRecord, operation: Int) raises:
     var stages: List[Int] = [SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA]
     for s in range(len(stages)):  # small-loop(the four fit stages)
         _stage_checks(record, e, named_read, e, no_keywords, False, stages[s], at)
-
-
-def _warm_start_given(keys: List[String], values: List[SchemaValue]) -> Bool:
-    """The named values set warm_start=True (lane w694: decision (p)'s forget point of a warm refit). The default,
-    False, is never a named value that is True."""
-    for k in range(len(keys)):  # small-loop(the caller's named values, once per construction)
-        if keys[k] == "warm_start" and (values[k].kind == SCHEMA_VALUE_BOOL or values[k].kind == SCHEMA_VALUE_INT):
-            return values[k].integer != 0
-    return False
-
-
-def _precomputed(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
-    """The estimator's affinity / metric / kernel is 'precomputed' (given; spec C30's Spectral and OneClassSVM
-    rows: X is then a square matrix). A default of 'precomputed' is read too."""
-    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
-        ref p = e.params[j]
-        if p.name != "affinity" and p.name != "metric" and p.name != "kernel":
-            continue
-        var text = p.default_value.text.copy() if p.default_value.kind == SCHEMA_VALUE_TEXT else String("")
-        for k in range(len(keys)):  # small-loop(the caller's named values)
-            if keys[k] == p.name:
-                text = values[k].text.copy() if values[k].kind == SCHEMA_VALUE_TEXT else String("")
-        if text == "precomputed":
-            return True
-    return False
 
 
 def _cw_key_is(value: SchemaValue, key: Int, table: MemberLabels, c: Int, coded: Bool) raises -> Bool:
@@ -4210,103 +4118,6 @@ def member_host_feature_names(plan: MemberPlan, record: MemberSchemaRecord, stat
     raise Error("AttributeError: '" + e.name + "' object has no attribute 'get_feature_names_out'")
 
 
-def member_host_nested(plan: MemberPlan, state: Int, record: MemberSchemaRecord, handle: Int) -> SchemaNested:
-    """What the C state `handle` (whose entry holds `plan`, the member's `state` word and `record`) is, for a META or
-    a function that takes it as an ESTIMATOR value (C_LIBRARY_PASS3_SPEC.md 3.3; lane R1 READER-3): its family,
-    kind, schema estimator, role, capability mask, class name, and whether it holds a fit (its fitted shape reads:
-    one shape read, which refuses an unfitted state). The adapter that resolves the handle (the C library, through
-    its state table) calls this once per nested handle per construction, BEFORE the reader checks the value."""
-    var fitted = False
-    try:
-        _ = member_host_shape(plan, state, record.mask, record.kind, record.fitted_shape)
-        fitted = True
-    except:
-        fitted = False
-    var nested = SchemaNested(Int64(handle), plan.family, record.kind, record.index, record.role, record.mask, fitted,
-                              record.name.copy())
-    nested.state = state  # lane wire-core: the member's word, for a {"state_words": k} pack (one word copied)
-    if (record.role == SCHEMA_ESTIMATOR_SPEC or plan.family == MEMBER_FAMILY_NN_LAYER
-            or record.role == SCHEMA_ESTIMATOR_CLUSTERER):
-        # (audit w735a: a clusterer too: Birch(n_clusters=<a clusterer>) copies its construction words at its own,
-        # hierarchy/birch_schema.mojo. One compare more per nested handle per construction, and for a clusterer one copy
-        # of its words.)
-        # a specification's value IS its words (lane M-GP R1-2: the GP kernels); lane w640b (S4): a standalone layer's
-        # (nn.Conv2d, the pools, the batch norms, nn.Embedding, nn.LayerNorm) too, which Sequential(*layers) and
-        # append read as its declaration (autograd/sequential_admit.mojo `seq_standalone_decl_words`). One copy of a
-        # few words per nested handle per construction, never in a fit.
-        nested.words = record.words.copy()
-    return nested^
-
-
-def member_host_grid(mut record: MemberSchemaRecord, grid: Int, key: String, values: List[SchemaValue]) raises:
-    """One entry of a search's param_grid / param_distributions (C_LIBRARY_PASS3_SPEC.md 3.3
-    `mojolearn_estimator_grid`; lane R1 READER-3): dict `grid` (its index in a list of dicts), key `key`, its
-    candidate values, checked once here: the search takes a grid (a SCHEMA_PARAM_GRID parameter), the list is not
-    empty (Python's words, bindings/msel_parameter_grid_door.mojo:37), and each candidate is a value the nested
-    estimator's parameter `key` takes at its construction (the nested estimator's own refusal words). A key
-    `a__b` (a parameter of an estimator nested in the nested one) is kept as given: its candidates are checked
-    when the search's run sets them (core/msel_search_run.mojo). Kept in the record for the fit (lane E1c expands
-    the candidates in ParameterGrid order). Once per entry, before the fit.
-    Lane core-params (rows 18, 35): a WHOLE grid (one TREE value, at construction, set_params or the grid entry) is
-    read by core/member_host_params.mojo `member_host_grid_value` (its shape and candidates: core/member_param_tree.mojo
-    `tree_grid_entries`), which calls this stage once per (dict, key) entry: one grid stage."""
-    if not record.named():
-        raise Error("ValueError: mojolearn core: a parameter grid is read by the schema: make the search by name")
-    ref e = schema_estimator_ref(record.index)[]  # read in place (lane LOOP-SPINE)
-    var takes = False
-    var nested_index = -1
-    for j in range(len(e.params)):  # small-loop(the search's parameters, once per grid entry)
-        if e.params[j].reads == SCHEMA_PARAM_GRID:
-            takes = True
-        if e.params[j].reads == SCHEMA_ESTIMATOR and nested_index < 0:
-            for k in range(len(record.keys)):  # small-loop(the search's named values)
-                if record.keys[k] == e.params[j].name and len(record.values[k].nested) > 0:
-                    nested_index = record.values[k].nested[0].index
-    if not takes:
-        raise Error("TypeError: mojolearn core C API: " + e.name + " takes no parameter grid")
-    if grid < 0:
-        raise Error("ValueError: mojolearn core C API: grid " + String(grid) + " is not the index of a dict in a list")
-    if len(values) == 0:
-        # the Python door's words with Python's repr of the key (bindings/msel_parameter_grid_door.mojo:37) and the
-        # class scikit-learn's ParameterGrid raises, as every C refusal names its class (lane P3-R1-AUDIT: the
-        # prefix was missing and the key was quoted by hand)
-        raise Error("ValueError: Parameter grid for parameter " + schema_repr_text(key)
-            + " need to be a non-empty sequence.")
-    # a ParameterGrid / ParameterSampler (role spec) has no nested estimator: its keys and values are any, as Python's
-    # ParameterGrid checks neither (lane N-SPLIT R1-2)
-    if key.find("__") < 0 and e.role != SCHEMA_ESTIMATOR_SPEC:
-        if nested_index < 0:
-            raise Error("ValueError: mojolearn core C API: " + e.name + "'s grid keys are checked by the nested "
-                + "estimator's schema: make its estimator by name and give it before the grid")
-        ref nested = schema_estimator_ref(nested_index)[]  # read in place (lane LOOP-SPINE)
-        # lane w31-bc (parity_b_meta test_search_hands_device, cpc1-0098): each candidate is checked as Python's
-        # clone(estimator).set_params(key=v) is, ON the nested estimator's own settings (kept in the record at the
-        # search's construction, `member_host_nested_fit`), with the key set; the key alone was checked, so a nested
-        # class with a required parameter (VotingClassifier's estimators) refused every grid "missing 1 required
-        # positional argument". One copy of the nested settings per grid entry
-        var base_keys = List[String]()
-        var base_values = List[SchemaValue]()
-        if len(record.nested_index) > 0 and record.nested_index[0] == nested_index:
-            base_keys = record.nested_keys[0].copy()
-            base_values = record.nested_values[0].copy()
-        var at = -1
-        for k in range(len(base_keys)):  # small-loop(the nested estimator's named values)
-            if base_keys[k] == key:
-                at = k
-        if at < 0:
-            at = len(base_keys)
-            base_keys.append(key.copy())
-            base_values.append(values[0].copy())
-        for k in range(len(values)):  # small-loop(the candidates of one grid entry, once per entry)
-            base_values[at] = values[k].copy()
-            schema_check_on(nested, base_keys, base_values, SCHEMA_STAGE_CONSTRUCT, True)
-    record.grid_dicts.append(grid)
-    record.grid_keys.append(key.copy())
-    record.grid_counts.append(len(values))
-    for k in range(len(values)):  # small-loop(the candidates of one grid entry)
-        record.grid_values.append(values[k].copy())
-
-
 def member_host_folds(mut record: MemberSchemaRecord, fold: Int, train: Int, n_train: Int, test: Int,
                       n_test: Int) raises:
     """Explicit folds of a `cv` parameter (C_LIBRARY_PASS3_SPEC.md 3.3 `mojolearn_estimator_folds(state, k, train,
@@ -4346,39 +4157,6 @@ def member_host_aux_admit(e: SchemaEstimator, packed: SchemaPacked, mut aux: Lis
     _aux_copy(packed, aux, parts)
 
 
-def _aux_copy(packed: SchemaPacked, mut aux: List[Float32], mut parts: List[Int]) raises:
-    """THE AUX COPY (C_LIBRARY_PASS3_SPEC.md 2.5; lane R1 READER-3): every array parameter the schema packs as an
-    auxiliary buffer (`"pack": {"aux": k}`), rounded to float32 (the member's dtype, as the Python door hands it),
-    end to end in ascending aux index into the state's own `aux` words; `parts` per array [aux index, first word,
-    rows, cols] (a vector is 1 x n). Once per construction of such a state."""
-    var top = -1
-    for j in range(len(packed.aux_index)):  # small-loop(the aux arrays of one estimator: one to three)
-        if packed.aux_index[j] > top:
-            top = packed.aux_index[j]
-    for want in range(top + 1):  # small-loop(the aux indexes, in order)
-        for j in range(len(packed.aux_index)):  # small-loop(the aux arrays of one estimator)
-            if packed.aux_index[j] != want:
-                continue
-            ref value = packed.aux[j]
-            # lane LENT: a LENT view is read in the caller's memory: this float32 conversion is its one copy
-            var count = lent_len(value)
-            var src = lent_f64_ptr(value)
-            var cols = value.cols if value.cols > 0 else count
-            var rows = count // cols if cols > 0 else 0
-            parts.append(want)
-            parts.append(len(aux))
-            parts.append(rows)
-            parts.append(cols)
-            for k in range(count):  # small-loop(the elements of one parameter array, once per construction)
-                var v = src[k]
-                var w = Float32(v)
-                if (w - w) != (w - w) and (v - v) == (v - v):
-                    # lane AUDIT-P3-N-FCST (SHARED NEED D): a finite float64 that rounds to infinity is refused by its
-                    # column, as the Python doors' cast (core/admitted_input_nd.mojo `admitted_cast_nd_f32`; 0 for a vector)
-                    admitted_f64_overflow_refuse(k % cols if value.cols > 0 else 0)
-                aux.append(w)
-
-
 def _aux_lend(record: MemberSchemaRecord, mut call: MemberCall):
     """THE AUX LENDING (C_LIBRARY_PASS3_SPEC.md 2.5; lane R1 READER-3), at every FIT / PARTIAL_FIT of a state with
     aux arrays: `call.flags` MEMBER_SEEDS_LENT and the state's own float32 aux words as one dense host view, the
@@ -4395,26 +4173,6 @@ def _aux_lend(record: MemberSchemaRecord, mut call: MemberCall):
     if len(record.aux_parts) == 0:
         return
     _aux_view(record.aux, record.aux_parts, record.role, record.aux_eval_x, call)
-
-
-def _aux_view(aux: List[Float32], parts: List[Int], role: Int, eval_x: Bool, mut call: MemberCall):
-    """The aux words as one dense host view in `call` (MEMBER_SEEDS_LENT; `call.eval_x` for a regressor or classifier
-    or an estimator whose aux slot is eval_x, else `call.y`): ONE array in its own shape (rows x cols; a vector 1 x n),
-    several end to end as 1 x total. At NEW and at every fit (lane AUDIT-P3-N-FCST split it out of `_aux_lend`,
-    unchanged)."""
-    var rows = 1
-    var cols = len(aux)
-    if len(parts) == 4:
-        rows = parts[2]
-        cols = parts[3]
-    var view = MemberMatrix(Int(aux.unsafe_ptr()), rows, cols, MEMBER_F32)
-    call.flags |= MEMBER_SEEDS_LENT
-    # an estimator whose member reads y as its own target but its aux in eval_x (UMAP's init array: M-MANI SN3,
-    # "aux_slot": "eval_x") is lent there too
-    if role == SCHEMA_ESTIMATOR_REGRESSOR or role == SCHEMA_ESTIMATOR_CLASSIFIER or eval_x:
-        call.eval_x = view
-    else:
-        call.y = view  # an unsupervised fit's y (ignored, as scikit-learn ignores it) gives way to the aux words
 
 
 def _needs_settings(family: Int) -> Bool:
@@ -5002,26 +4760,6 @@ def _fit_outputs_before_state(plan: MemberPlan, record: MemberSchemaRecord, oper
     var asked = member_present_asked_dtype(plan.family, record.kind, record.fit_words, operation)
     var sized: List[Int] = [rows, call.out_cols, call.out_dtype if asked < 0 else asked]
     return sized^
-
-
-def _exported_words(plan: MemberPlan, state: Int, block: Int, first: Int, owner: String, what: String,
-                    mut lead: Float64) raises -> List[Float64]:
-    """The words of the dense float64 block `block` a member exports, from word `first` on, owned: a specification's
-    (`member_host_attribute_state`, whose word 0, the kind, goes to `lead`; `member_host_adopt`). The one place the two
-    read a member's view. One export and one copy of a few words; once per state made from words."""
-    var export = MemberCall(plan.route, state)
-    export.block = block
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
-    var view = export.dst
-    var count = view.rows * view.cols
-    if view.dtype != MEMBER_F64 or count < 1 or (view.rows > 1 and view.stride != view.cols):
-        raise Error("RuntimeError: mojolearn core: " + owner + "." + what + " exports no dense float64 spec words")
-    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data + view.offset * view.stride * 8)
-    lead = src[0]
-    var words = List[Float64](capacity=count - first)
-    for k in range(first, count):  # small-loop(the spec words of one state, once per read)
-        words.append(src[k])
-    return words^
 
 
 def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
