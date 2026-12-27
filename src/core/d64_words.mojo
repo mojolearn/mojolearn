@@ -60,6 +60,7 @@ from core.soft_f64 import (
     sf64_from_f32,
     sf64_to_f32,
     sf64_pow,
+    sf64_pow_inlined,
 )
 from checks.mode_policy import ROW_CONTRACT_FREE
 from checks.numerics import (
@@ -180,6 +181,15 @@ def dpow(a: D64, p: D64) -> D64:
         return sf64_pow(a, p)
     else:
         return dw(portable_pow64(dv(a), dv(p)))
+
+
+@always_inline
+def dpow_inlined(a: D64, p: D64) -> D64:
+    """`dpow` with the body inlined in an Apple kernel, for a loop's turns there (`sf64_pow_inlined`'s note); `dpow` elsewhere."""
+    comptime if is_apple_gpu() and not CF_D64_DEVICE_NATIVE:
+        return sf64_pow_inlined(a, p)
+    else:
+        return dpow(a, p)
 
 
 @always_inline

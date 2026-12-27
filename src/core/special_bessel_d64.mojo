@@ -55,7 +55,7 @@ from std.memory import bitcast
 from std.sys.info import is_apple_gpu
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog,
-    dfma, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfrom_int, dto_int,
+    dfma, dpow, dpow_inlined, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfrom_int, dto_int,
 )
 from core.dd_words import DD, dd_add, dd_div, dd_mul, dd_mul_d, dd_of, dd_two_sum
 from core.d64_math import D64_PI, d_horner, drgamma1p, dsinpi, dcospi, dsinh, dcosh
@@ -372,6 +372,24 @@ def _k_fraction(mu: D64, x: D64) -> SIMD[DType.uint64, 2]:
 def _power_term(nu: D64, x: D64) -> D64:
     """(x / 2)^nu / Gamma(nu + 1): the leading term of J and I."""
     return dmul(dpow(dmul(D64_HALF, x), nu), sx_rgamma(dadd(nu, D64_ONE)))
+
+
+@always_inline
+def _tiny_powers(nu: D64, x: D64, want_low: Bool, want_high: Bool) -> SIMD[DType.uint64, 2]:
+    """IN AN APPLE KERNEL (the module note, ONE SITE): ((x / 2)^nu, (2 / x)^nu), each where it is wanted, else 0. The leading
+    terms of J and I, and of Y and K, at a tiny x each name the power, some 130,000 instructions a site there: the two are two
+    turns at one site (the power's body inlined, so the loop stays one). The other columns' own calls on the same operands."""
+    var low = D64_ZERO
+    var high = D64_ZERO
+    for turn in range(2):  # small-loop(the leading term's power, then the other function's)
+        var wanted = want_high if turn == 1 else want_low
+        if wanted:
+            var power = dpow_inlined(ddiv(D64_TWO, x) if turn == 1 else dmul(D64_HALF, x), nu)
+            if turn == 1:
+                high = power
+            else:
+                low = power
+    return SIMD[DType.uint64, 2](low, high)
 
 
 def _times_exp(value: D64, x: D64) -> D64:
@@ -795,15 +813,23 @@ def _jy(nu: D64, x: D64, want_j: Bool, want_y: Bool) -> SIMD[DType.uint64, 2]:
     var tiny_j = D64_ZERO
     var series = SIMD[DType.uint64, 2](D64_ZERO, D64_ZERO)
     if dlt(x, _SMALL_X):
-        tiny_j = _power_term(nu, x) if want_j else D64_ZERO
-        if not want_y:
-            return SIMD[DType.uint64, 2](tiny_j, D64_ZERO)
-        if dge(nu, D64_HALF):
-            var y = dmul(ddiv(sx_gamma(nu), D64_PI), dpow(ddiv(D64_TWO, x), nu))
-            return SIMD[DType.uint64, 2](tiny_j, dneg(y))
         comptime if is_apple_gpu():
+            var big = want_y and dge(nu, D64_HALF)
+            var powers = _tiny_powers(nu, x, want_j, big)
+            tiny_j = dmul(powers[0], sx_rgamma(dadd(nu, D64_ONE))) if want_j else D64_ZERO  # (`_power_term`)
+            if not want_y:
+                return SIMD[DType.uint64, 2](tiny_j, D64_ZERO)
+            if big:
+                var y = dmul(ddiv(sx_gamma(nu), D64_PI), powers[1])
+                return SIMD[DType.uint64, 2](tiny_j, dneg(y))
             lone = True  # (nu < 1/2 here: no step is taken below, mu is nu itself, and the site below reads the series at (nu, x))
         else:
+            tiny_j = _power_term(nu, x) if want_j else D64_ZERO
+            if not want_y:
+                return SIMD[DType.uint64, 2](tiny_j, D64_ZERO)
+            if dge(nu, D64_HALF):
+                var y = dmul(ddiv(sx_gamma(nu), D64_PI), dpow(ddiv(D64_TWO, x), nu))
+                return SIMD[DType.uint64, 2](tiny_j, dneg(y))
             return SIMD[DType.uint64, 2](tiny_j, _temme[True](nu, x)[0])
     var steps: Int
     if near:
@@ -882,22 +908,27 @@ def _ik_inlined[WITH_I: Bool](nu: D64, x: D64, want_k: Bool) -> SIMD[DType.uint6
         return _ik_large(nu, x, _hypotenuse(nu, x))
     if dlt(x, _SMALL_X):
         var i = D64_ZERO
-        comptime if WITH_I:
-            i = _power_term(nu, x)
         var k = D64_ZERO
-        if want_k:
-            if dge(nu, D64_HALF):
-                k = dmul(dmul(D64_HALF, sx_gamma(nu)), dpow(ddiv(D64_TWO, x), nu))
-            else:
-                comptime if is_apple_gpu():
-                    lone = True  # (nu < 1/2: no step is taken below, mu is nu itself, and the site below reads the series)
-                else:
-                    k = _temme[False](nu, x)[0]
         comptime if is_apple_gpu():
+            var big = want_k and dge(nu, D64_HALF)
+            var powers = _tiny_powers(nu, x, WITH_I, big)
+            comptime if WITH_I:
+                i = dmul(powers[0], sx_rgamma(dadd(nu, D64_ONE)))  # (`_power_term`)
+            if big:
+                k = dmul(dmul(D64_HALF, sx_gamma(nu)), powers[1])
+            elif want_k:
+                lone = True  # (nu < 1/2: no step is taken below, mu is nu itself, and the site below reads the series)
             if not lone:
                 return SIMD[DType.uint64, 4](i, D64_ZERO, k, D64_ZERO)
             tiny_i = i
         else:
+            comptime if WITH_I:
+                i = _power_term(nu, x)
+            if want_k:
+                if dge(nu, D64_HALF):
+                    k = dmul(dmul(D64_HALF, sx_gamma(nu)), dpow(ddiv(D64_TWO, x), nu))
+                else:
+                    k = _temme[False](nu, x)[0]
             return SIMD[DType.uint64, 4](i, D64_ZERO, k, D64_ZERO)
     var steps = dto_int(dadd(nu, D64_HALF))
     var mu = dsub(nu, dfrom_int(steps))

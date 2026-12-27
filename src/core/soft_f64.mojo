@@ -1063,6 +1063,13 @@ def sf64_pow(x: UInt64, p: UInt64) -> UInt64:
     these operations (lane cpu4-umap, 2026-10-04): the UMAP transform's
     attraction term and supervised UMAP's set intersection run it on the
     device on every vendor, the host column runs this same function."""
+    return sf64_pow_inlined(x, p)
+
+
+@always_inline
+def sf64_pow_inlined(x: UInt64, p: UInt64) -> UInt64:
+    """`sf64_pow`'s body, for a loop's turns in an Apple kernel (lane w953 round 5: core/special_bessel_d64.mojo holds the
+    power at one site, and a short loop keeps one site only where its body is the inlined function, AGENTS.md part 6)."""
     comptime ABS = UInt64(0x7FFFFFFFFFFFFFFF)
     var axb = x & ABS
     var apb = p & ABS
