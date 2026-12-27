@@ -587,9 +587,10 @@ def sh_check_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
-def _ik_two(v: D64, x: D64) -> SIMD[DType.uint64, 4]:
-    """(a, d, a', d') with I_v(x) exp(-x) = a exp(d) and I_(v+1)(x) exp(-x) = a' exp(d'). In an Apple kernel two turns at one site."""
-    comptime if is_apple_gpu():
+def _ik_two[ONE_SITE: Bool](v: D64, x: D64) -> SIMD[DType.uint64, 4]:
+    """(a, d, a', d') with I_v(x) exp(-x) = a exp(d) and I_(v+1)(x) exp(-x) = a' exp(d'). ONE_SITE (an Apple kernel): two turns at one
+    site, whose body is I_v's inlined one. The two forms are the same words (checks/native_tests/one_site_forms.mojo)."""
+    comptime if ONE_SITE:
         var low = SIMD[DType.uint64, 4](D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO)
         var high = SIMD[DType.uint64, 4](D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO)
         for turn in range(2):  # small-loop(the two orders)
@@ -606,7 +607,7 @@ def _ik_two(v: D64, x: D64) -> SIMD[DType.uint64, 4]:
 
 
 @always_inline
-def _fisher_parts(v: D64, x: D64) -> SIMD[DType.uint64, 2]:
+def _fisher_parts[ONE_SITE: Bool](v: D64, x: D64) -> SIMD[DType.uint64, 2]:
     """(log(I_v(x) exp(-x)), I_(v+1)(x) / I_v(x)), x > 0: the constant's Bessel function and the resultant, which read I_v once.
     Below 1e-10 each is its series' first term, which is all of it."""
     if dlt(x, _dk[1e-10]()):
@@ -614,16 +615,16 @@ def _fisher_parts(v: D64, x: D64) -> SIMD[DType.uint64, 2]:
             dsub(dsub(dmul(v, dlog(dmul(D64_HALF, x))), sd_gammaln(dadd(v, D64_ONE))), x),
             ddiv(x, dmul(D64_TWO, dadd(v, D64_ONE))),
         )
-    var two = _ik_two(v, x)
+    var two = _ik_two[ONE_SITE](v, x)
     return SIMD[DType.uint64, 2](dadd(dlog(two[0]), two[1]), dmul(ddiv(two[2], two[0]), dexp(dsub(two[3], two[1]))))
 
 
 @always_inline
-def _resultant(v: D64, x: D64) -> D64:
+def _resultant[ONE_SITE: Bool](v: D64, x: D64) -> D64:
     """I_(v+1)(x) / I_v(x): the length of the mean of the distribution."""
     if dlt(x, _dk[1e-10]()):
         return ddiv(x, dmul(D64_TWO, dadd(v, D64_ONE)))
-    var two = _ik_two(v, x)
+    var two = _ik_two[ONE_SITE](v, x)
     return dmul(ddiv(two[2], two[0]), dexp(dsub(two[3], two[1])))
 
 
@@ -657,6 +658,38 @@ def _fisher_step(a: D64, r: D64, n: Int, mut kappa: D64, mut low: D64, mut high:
 
 
 @always_inline
+def _fisher_kappa[ONE_SITE: Bool](v: D64, r: D64, s: D64, n: Int) -> D64:
+    """`sh_fisher_fit_unit`'s kappa for the resultant r (s its square) at the order v of n coordinates; NaN outside the bracket.
+    ONE_SITE (an Apple kernel; the note above `_ik_two`): the bracket's lower end, its upper end and Newton's steps are turns at
+    one site of the resultant, the calls of the other form on the same operands in the same order."""
+    var low = _dk[1e-8]()
+    var high = _dk[1e9]()
+    var kappa = low
+    comptime if ONE_SITE:
+        for turn in range(202):  # small-loop(the bracket's two ends, then Newton's steps)
+            var a = _resultant[ONE_SITE](v, kappa)
+            if turn == 0:
+                if not dle(a, r):
+                    return D64_NAN
+                kappa = high
+            elif turn == 1:
+                if not dle(r, a):
+                    return D64_NAN
+                kappa = _fisher_start(r, s, n, low, high)
+            elif _fisher_step(a, r, n, kappa, low, high):
+                break
+    else:
+        if not (dle(_resultant[ONE_SITE](v, low), r) and dle(r, _resultant[ONE_SITE](v, high))):
+            return D64_NAN
+        kappa = _fisher_start(r, s, n, low, high)
+        for _ in range(200):  # small-loop(Newton's steps)
+            var a = _resultant[ONE_SITE](v, kappa)
+            if _fisher_step(a, r, n, kappa, low, high):
+                break
+    return kappa
+
+
+@always_inline
 def _fisher_order(n: Int) -> D64:
     return dsub(dmul(D64_HALF, dfrom_int(n)), D64_ONE)
 
@@ -667,7 +700,11 @@ def sh_fisher_norm_unit(t: Int, f: FP, q: IP):
     var kappa = _get_d(f, p(q, 0))
     var v = _fisher_order(n)
     var r = dsub(dmul(v, dlog(kappa)), dmul(dmul(D64_HALF, dfrom_int(n)), _LOG_2PI))
-    var parts = _fisher_parts(v, kappa)
+    var parts: SIMD[DType.uint64, 2]
+    comptime if is_apple_gpu():
+        parts = _fisher_parts[True](v, kappa)
+    else:
+        parts = _fisher_parts[False](v, kappa)
     r = dsub(r, parts[0])
     _put_d(f, p(q, 2), r)
     _put_d(f, p(q, 2) + 2, dsub(dmul(kappa, dsub(D64_ONE, parts[1])), r))
@@ -793,38 +830,11 @@ def sh_fisher_fit_unit(t: Int, f: FP, q: IP):
     for i in range(n):  # the coordinates
         _put_d(f, p(q, 3) + 2 * i, ddiv(ddiv(_get_d(f, p(q, 0) + 2 * i), dfrom_int(p(q, 2))), r))
     var v = _fisher_order(n)
-    var low = _dk[1e-8]()
-    var high = _dk[1e9]()
-    var kappa = low
+    var kappa: D64
     comptime if is_apple_gpu():
-        # (ONE SITE, the note above `_ik_two`) the bracket's lower end, its upper end and Newton's steps are turns at one site of
-        # the resultant: the calls of the other columns, on the same operands in the same order
-        var held = True
-        for turn in range(202):  # small-loop(the bracket's two ends, then Newton's steps)
-            var a = _resultant(v, kappa)
-            if turn == 0:
-                if not dle(a, r):
-                    held = False
-                    break
-                kappa = high
-            elif turn == 1:
-                if not dle(r, a):
-                    held = False
-                    break
-                kappa = _fisher_start(r, s, n, low, high)
-            elif _fisher_step(a, r, n, kappa, low, high):
-                break
-        if not held:
-            kappa = D64_NAN
+        kappa = _fisher_kappa[True](v, r, s, n)
     else:
-        if not (dle(_resultant(v, low), r) and dle(r, _resultant(v, high))):
-            _put_d(f, p(q, 3) + 2 * n, D64_NAN)
-            return
-        kappa = _fisher_start(r, s, n, low, high)
-        for _ in range(200):  # small-loop(Newton's steps)
-            var a = _resultant(v, kappa)
-            if _fisher_step(a, r, n, kappa, low, high):
-                break
+        kappa = _fisher_kappa[False](v, r, s, n)
     _put_d(f, p(q, 3) + 2 * n, kappa)
 
 

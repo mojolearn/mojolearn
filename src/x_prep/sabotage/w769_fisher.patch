@@ -1,8 +1,8 @@
 diff --git a/x_prep/stats_vectors.mojo b/x_prep/stats_vectors.mojo
 --- a/x_prep/stats_vectors.mojo
 +++ b/x_prep/stats_vectors.mojo
-@@ -670,6 +670,6 @@
-     var parts = _fisher_parts(v, kappa)
+@@ -707,6 +707,6 @@
+         parts = _fisher_parts[False](v, kappa)
      r = dsub(r, parts[0])
      _put_d(f, p(q, 2), r)
 -    _put_d(f, p(q, 2) + 2, dsub(dmul(kappa, dsub(D64_ONE, parts[1])), r))
@@ -27,10 +27,10 @@ diff --git a/x_prep/stats_vectors.mojo b/x_prep/stats_vectors.mojo
 
 
  def sh_fisher_sum_unit(t: Int, f: FP, q: IP):
-@@ -825,7 +825,7 @@
-             var a = _resultant(v, kappa)
-             if _fisher_step(a, r, n, kappa, low, high):
-                 break
+@@ -835,7 +835,7 @@
+         kappa = _fisher_kappa[True](v, r, s, n)
+     else:
+         kappa = _fisher_kappa[False](v, r, s, n)
 -    _put_d(f, p(q, 3) + 2 * n, kappa)
 +    _put_d(f, p(q, 3) + 2 * n, dmul(D64_HALF, kappa))  # SABOTAGE w769-fisher: both columns
 
