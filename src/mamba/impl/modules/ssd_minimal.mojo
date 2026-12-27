@@ -1218,7 +1218,7 @@ def ssd_forward(
             var _l1_a7 = Int32(cd)
             def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7}:
                 m2_discretize_cell_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7)
-            host_launch(_launch_1, launch_count((_grid(b * t_work * nh * M2_HEADDIM), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+            host_launch(_launch_1, launch_count((_grid(b * t_work * nh * M2_HEADDIM), 1, 1), (MAMBA2_TPB, 1, 1)), 48)  # (lane w944a: these launches stated 0; one index's scalar operations from its cell's loops, mamba2_ssd_body.mojo)
         else:
             ctx.enqueue_function[m2_discretize_cell_kernel](
                 xd.unsafe_ptr(),
@@ -1245,7 +1245,7 @@ def ssd_forward(
             var _l2_a7 = Int32(cd)
             def _launch_2(gid_: Int) {imm _l2_a0, imm _l2_a1, imm _l2_a2, imm _l2_a3, imm _l2_a4, imm _l2_a5, imm _l2_a6, imm _l2_a7}:
                 m2_discretize_kernel_cell(gid_, _l2_a0, _l2_a1, _l2_a2, _l2_a3, _l2_a4, _l2_a5, _l2_a6, _l2_a7)
-            host_launch(_launch_2, launch_count((_grid(b * t_work * nh), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+            host_launch(_launch_2, launch_count((_grid(b * t_work * nh), 1, 1), (MAMBA2_TPB, 1, 1)), 4 * M2_HEADDIM + 48)
         else:
             ctx.enqueue_function[m2_discretize_kernel](
                 xd.unsafe_ptr(),
@@ -1270,7 +1270,7 @@ def ssd_forward(
         var _l3_a6 = Int32(qv)
         def _launch_3(gid_: Int) {imm _l3_a0, imm _l3_a1, imm _l3_a2, imm _l3_a3, imm _l3_a4, imm _l3_a5, imm _l3_a6}:
             m2_chunk_cumsum_kernel_cell(gid_, _l3_a0, _l3_a1, _l3_a2, _l3_a3, _l3_a4, _l3_a5, _l3_a6)
-        host_launch(_launch_3, launch_count((_grid(b * nh * nc), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+        host_launch(_launch_3, launch_count((_grid(b * nh * nc), 1, 1), (MAMBA2_TPB, 1, 1)), 2 * qv * qv)
     else:
         ctx.enqueue_function[m2_chunk_cumsum_kernel](
             dacs.unsafe_ptr(),
@@ -1294,7 +1294,7 @@ def ssd_forward(
         var _l4_a6 = Int32(qv)
         def _launch_4(gid_: Int) {imm _l4_a0, imm _l4_a1, imm _l4_a2, imm _l4_a3, imm _l4_a4, imm _l4_a5, imm _l4_a6}:
             m2_seg_l_kernel_cell(gid_, _l4_a0, _l4_a1, _l4_a2, _l4_a3, _l4_a4, _l4_a5, _l4_a6)
-        host_launch(_launch_4, launch_count((_grid(b * nc * nh * qv), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+        host_launch(_launch_4, launch_count((_grid(b * nc * nh * qv), 1, 1), (MAMBA2_TPB, 1, 1)), 2 * qv * qv + 40 * qv)
     else:
         ctx.enqueue_function[m2_seg_l_kernel](
             seg_l.unsafe_ptr(),
@@ -1338,7 +1338,7 @@ def ssd_forward(
             var _l6_a7 = Int32(qv)
             def _launch_6(gid_: Int) {imm _l6_a0, imm _l6_a1, imm _l6_a2, imm _l6_a3, imm _l6_a4, imm _l6_a5, imm _l6_a6, imm _l6_a7}:
                 m2_cb_g_kernel_cell(gid_, _l6_a0, _l6_a1, _l6_a2, _l6_a3, _l6_a4, _l6_a5, _l6_a6, _l6_a7)
-            host_launch(_launch_6, launch_count((_grid(b * nc * qv * qv), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+            host_launch(_launch_6, launch_count((_grid(b * nc * qv * qv), 1, 1), (MAMBA2_TPB, 1, 1)), 4 * M2_D_STATE)
         else:
             ctx.enqueue_function[m2_cb_g_kernel](
                 cb_g.unsafe_ptr(),
@@ -1372,7 +1372,7 @@ def ssd_forward(
                 var _l7_a7 = Int32(qv)
                 def _launch_7(gid_: Int) {imm _l7_a0, imm _l7_a1, imm _l7_a2, imm _l7_a3, imm _l7_a4, imm _l7_a5, imm _l7_a6, imm _l7_a7}:
                     m2_retained_gl_kernel_cell(gid_, _l7_a0, _l7_a1, _l7_a2, _l7_a3, _l7_a4, _l7_a5, _l7_a6, _l7_a7)
-                host_launch(_launch_7, launch_count((_grid(cells),1,1), (MAMBA2_TPB,1,1)), 0)
+                host_launch(_launch_7, launch_count((_grid(cells),1,1), (MAMBA2_TPB,1,1)), 16)
             else:
                 ctx.enqueue_function[m2_retained_gl_kernel](retained[0].unsafe_ptr(),cb_g.unsafe_ptr(),seg_l.unsafe_ptr(),Int32(b),Int32(t_work),Int32(nh),Int32(nc),Int32(qv),grid_dim=(_grid(cells),1,1),block_dim=(MAMBA2_TPB,1,1))
             comptime if HOST_COLUMN:
@@ -1411,7 +1411,7 @@ def ssd_forward(
             var _l10_a9 = Int32(qv)
             def _launch_10(gid_: Int) {imm _l10_a0, imm _l10_a1, imm _l10_a2, imm _l10_a3, imm _l10_a4, imm _l10_a5, imm _l10_a6, imm _l10_a7, imm _l10_a8, imm _l10_a9}:
                 m2_ydiag_kernel_cell(gid_, _l10_a0, _l10_a1, _l10_a2, _l10_a3, _l10_a4, _l10_a5, _l10_a6, _l10_a7, _l10_a8, _l10_a9)
-            host_launch(_launch_10, launch_count((_grid(b * t_work * nh * M2_HEADDIM), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+            host_launch(_launch_10, launch_count((_grid(b * t_work * nh * M2_HEADDIM), 1, 1), (MAMBA2_TPB, 1, 1)), 8 * qv)
         else:
             ctx.enqueue_function[m2_ydiag_kernel](
                 ydiag.unsafe_ptr(),
@@ -1435,7 +1435,7 @@ def ssd_forward(
         var _l11_a3 = Int32(qv)
         def _launch_11(gid_: Int) {imm _l11_a0, imm _l11_a1, imm _l11_a2, imm _l11_a3}:
             m2_decay_kernel_cell(gid_, _l11_a0, _l11_a1, _l11_a2, _l11_a3)
-        host_launch(_launch_11, launch_count((_grid(b * nh * nc * qv), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+        host_launch(_launch_11, launch_count((_grid(b * nh * nc * qv), 1, 1), (MAMBA2_TPB, 1, 1)), 40)
     else:
         ctx.enqueue_function[m2_decay_kernel](
             decay.unsafe_ptr(),
@@ -1481,7 +1481,7 @@ def ssd_forward(
             var _l13_a11 = Int32(qv)
             def _launch_13(gid_: Int) {imm _l13_a0, imm _l13_a1, imm _l13_a2, imm _l13_a3, imm _l13_a4, imm _l13_a5, imm _l13_a6, imm _l13_a7, imm _l13_a8, imm _l13_a9, imm _l13_a10, imm _l13_a11}:
                 m2_cstate_kernel_cell(gid_, _l13_a0, _l13_a1, _l13_a2, _l13_a3, _l13_a4, _l13_a5, _l13_a6, _l13_a7, _l13_a8, _l13_a9, _l13_a10, _l13_a11)
-            host_launch(_launch_13, launch_count((_grid(b * nc * nh * M2_HEADDIM * M2_D_STATE), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+            host_launch(_launch_13, launch_count((_grid(b * nc * nh * M2_HEADDIM * M2_D_STATE), 1, 1), (MAMBA2_TPB, 1, 1)), 8 * qv)
         else:
             ctx.enqueue_function[m2_cstate_kernel](
                 cstate.unsafe_ptr(),
@@ -1513,7 +1513,7 @@ def ssd_forward(
         var _l14_a9 = Int32(n_completed)
         def _launch_14(gid_: Int) {imm _l14_a0, imm _l14_a1, imm _l14_a2, imm _l14_a3, imm _l14_a4, imm _l14_a5, imm _l14_a6, imm _l14_a7, imm _l14_a8, imm _l14_a9}:
             m2_statepass_kernel_cell(gid_, _l14_a0, _l14_a1, _l14_a2, _l14_a3, _l14_a4, _l14_a5, _l14_a6, _l14_a7, _l14_a8, _l14_a9)
-        host_launch(_launch_14, launch_count((_grid(b * nh * M2_HEADDIM * M2_D_STATE), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+        host_launch(_launch_14, launch_count((_grid(b * nh * M2_HEADDIM * M2_D_STATE), 1, 1), (MAMBA2_TPB, 1, 1)), nc * nc * (24 + nc) + 40 * nc)
     else:
         ctx.enqueue_function[m2_statepass_kernel](
             pass_states.unsafe_ptr(),
@@ -1568,7 +1568,7 @@ def ssd_forward(
             var _l16_a12 = Int32(qv)
             def _launch_16(gid_: Int) {imm _l16_a0, imm _l16_a1, imm _l16_a2, imm _l16_a3, imm _l16_a4, imm _l16_a5, imm _l16_a6, imm _l16_a7, imm _l16_a8, imm _l16_a9, imm _l16_a10, imm _l16_a11, imm _l16_a12}:
                 m2_yoff_y_kernel_cell(gid_, _l16_a0, _l16_a1, _l16_a2, _l16_a3, _l16_a4, _l16_a5, _l16_a6, _l16_a7, _l16_a8, _l16_a9, _l16_a10, _l16_a11, _l16_a12)
-            host_launch(_launch_16, launch_count((_grid(b * t_work * nh * M2_HEADDIM), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+            host_launch(_launch_16, launch_count((_grid(b * t_work * nh * M2_HEADDIM), 1, 1), (MAMBA2_TPB, 1, 1)), 4 * M2_D_STATE + 40)
         else:
             ctx.enqueue_function[m2_yoff_y_kernel](
                 yoff.unsafe_ptr(),
