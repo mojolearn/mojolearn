@@ -62,8 +62,8 @@ from core.special_d64 import sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_gammaln_
 from core.special_dist_d64 import gl16_at, sx_kolmogorov
 from core.tails_d64 import (
     _d_gamma_log_front, _d_log1pmx, _d_stirling_tail, d_beta_log_front, d_beta_low_log, d_beta_odds_inv, d_betainc, d_betaincc,
-    d_betaincinv, d_gamma_temme_at, d_gammainc, d_gammaincc, d_gammaincinv, d_gammainccinv, d_log_beta_lower,
-    d_log_gamma_ratio, d_log_gamma_tail, d_log_gamma_temme_at, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_past_30, d_normal_sf2,
+    d_betaincinv, d_gamma_inv_of, d_gamma_side, d_gamma_temme_at, d_gammainc, d_gammaincc, d_gammaincinv, d_gammainccinv, d_log_beta_lower,
+    d_log_gamma_ratio, d_log_gamma_tail, d_log_gamma_tail_of, d_log_gamma_temme_at, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_past_30, d_normal_sf2,
 )
 
 #: the rows after core/contin_d64.mojo's (scipy.stats' name, its shape parameters in SciPy's order)
@@ -768,7 +768,7 @@ def _gamma_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64) -> D64:
         if dlt(y, _E_300):
             var ly = _gamma_log_value[DIST](x, s1, s2)
             return gamma_low_tail[True](a, ly) if high else gamma_low_tail[False](a, ly)
-    return d_gammaincc(a, y) if high else d_gammainc(a, y)
+    return d_gamma_side(a, y, high)
 
 
 @always_inline
@@ -793,7 +793,7 @@ def _gamma_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64) -> D64:
         if dlt(y, _E_300):
             var ly = _gamma_log_value[DIST](x, s1, s2)
             return gamma_low_log_tail[True](a, ly) if high else gamma_low_log_tail[False](a, ly)
-    return d_log_gamma_tail[True](a, y) if high else d_log_gamma_tail[False](a, y)
+    return d_log_gamma_tail_of(a, y, high)
 
 
 @always_inline
@@ -824,7 +824,7 @@ def _gamma_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64) -> D64:
                 return _pearson_near(z, s1)
     var a = _law_gamma_shape[DIST](s1)
     var high = _gamma_falls[DIST](s1, s2) != UPPER
-    var y = d_gammainccinv(a, q) if high else d_gammaincinv(a, q)
+    var y = d_gamma_inv_of(a, q, high)
     comptime if _is_gamma_power(DIST):
         if dlt(y, _E_300):
             var ly = gamma_low_quantile[True](a, q) if high else gamma_low_quantile[False](a, q)
@@ -2590,7 +2590,7 @@ def law_log_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64) -> D64:
     comptime SIDE = _side(DIST)
     comptime if DIST == LAW_GENGAMMA or DIST == LAW_NAKAGAMI:
         var high = _gamma_falls[DIST](s1, s2) != UPPER
-        var y = d_gammainccinv(s1, q) if high else d_gammaincinv(s1, q)
+        var y = d_gamma_inv_of(s1, q, high)
         if dlt(y, _E_300):
             var ly = gamma_low_quantile[True](s1, q) if high else gamma_low_quantile[False](s1, q)
             return ddiv(ly, s2) if DIST == LAW_GENGAMMA else dmul(D64_HALF, dsub(ly, dlog(s1)))

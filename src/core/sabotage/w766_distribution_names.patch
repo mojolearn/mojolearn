@@ -1,34 +1,30 @@
 diff --git a/core/special_dist_d64.mojo b/core/special_dist_d64.mojo
 --- a/core/special_dist_d64.mojo
 +++ b/core/special_dist_d64.mojo
-@@ -110,4 +110,4 @@
-     if above:
--        return d_betainc(dadd(k, D64_ONE), rest, p, q)
--    return d_betaincc(dadd(k, D64_ONE), rest, p, q)
-+        return d_betainc(dadd(k, D64_TWO), rest, p, q)  # SABOTAGE w766-distribution-names: one success more
-+    return d_betaincc(dadd(k, D64_TWO), rest, p, q)  # SABOTAGE w766-distribution-names
+@@ -128,3 +128,3 @@
+     # (`d_betainc` above, `d_betaincc` else: the one arm of the two)
+-    return d_beta_side(dadd(k, D64_ONE), rest, p, q, not above)
++    return d_beta_side(dadd(k, D64_TWO), rest, p, q, not above)  # SABOTAGE w766-distribution-names: one success more
 
 @@ -125,3 +125,3 @@
          return dneg(sd_expm1(ddiv(dlog(y), rest)))
 -    return d_betainccinv(dadd(k, D64_ONE), rest, y)
 +    return d_betainccinv(dadd(k, D64_TWO), rest, y)  # SABOTAGE w766-distribution-names
 
-@@ -139,4 +139,4 @@
-     if deq(upper, D64_ZERO):
--        return d_betainc(n, dadd(k, D64_ONE), p, q)
--    return d_betaincc(n, dadd(k, D64_ONE), p, q)
-+        return d_betainc(n, dadd(k, D64_TWO), p, q)  # SABOTAGE w766-distribution-names
-+    return d_betaincc(n, dadd(k, D64_TWO), p, q)  # SABOTAGE w766-distribution-names
+@@ -155,3 +155,3 @@
+     var q = dsub(D64_ONE, p)
+-    return d_beta_side(n, dadd(k, D64_ONE), p, q, not deq(upper, D64_ZERO))
++    return d_beta_side(n, dadd(k, D64_TWO), p, q, not deq(upper, D64_ZERO))  # SABOTAGE w766-distribution-names
 
 @@ -151,3 +151,3 @@
          return D64_NAN
 -    return d_betaincinv(n, dadd(k, D64_ONE), y)
 +    return d_betaincinv(n, dadd(k, D64_TWO), y)  # SABOTAGE w766-distribution-names
 
-@@ -162,3 +162,3 @@
+@@ -177,3 +177,3 @@
      var shape = dadd(dfloor(k_in), D64_ONE)
--    return d_gammainc(shape, m) if above else d_gammaincc(shape, m)
-+    return d_gammaincc(shape, m) if above else d_gammainc(shape, m)  # SABOTAGE w766-distribution-names: the two sums exchanged
+-    return d_gamma_side(shape, m, not above)
++    return d_gamma_side(shape, m, above)  # SABOTAGE w766-distribution-names: the two sums exchanged
 
 @@ -169,3 +169,3 @@
          return D64_NAN

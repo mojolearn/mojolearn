@@ -488,6 +488,15 @@ def d_log_gamma_tail[UPPER: Bool](a: D64, x: D64) -> D64:
 
 
 @always_inline
+def d_log_gamma_tail_of(a: D64, x: D64, upper: Bool) -> D64:
+    """`d_log_gamma_tail` of a side known at run time: the call of that side, or in an Apple kernel the one arm."""
+    comptime if is_apple_gpu():
+        return d_log_gamma_side(a, x, upper)
+    else:
+        return d_log_gamma_tail[True](a, x) if upper else d_log_gamma_tail[False](a, x)
+
+
+@always_inline
 def d_log_gamma_side(a: D64, x: D64, upper: Bool) -> D64:
     """`d_log_gamma_tail`, ONE ARM for its two sides (the note at the imports)."""
     if not dgt(x, D64_ZERO):
@@ -593,7 +602,7 @@ def _d_gamma_inv_far(a: D64, start: D64, target: D64, upper: Bool) -> D64:
         if deq(x, D64_ZERO):
             return x
     for _ in range(_FAR_STEPS):  # small-loop(Newton steps of one scalar)
-        var level = d_log_gamma_tail[True](a, x) if upper else d_log_gamma_tail[False](a, x)
+        var level = d_log_gamma_tail_of(a, x, upper)
         var over = dsub(level, goal)
         var slope = dexp(dsub(_d_gamma_log_front(a, x), level))  # |d level / d log x|
         var move = ddiv(over, slope)
@@ -639,7 +648,12 @@ def _d_gamma_inv(a: D64, p: D64, q: D64, upper: Bool) -> D64:
             return D64_ZERO
         if deq(x, D64_INF):
             return x
-        var err = dsub(q, d_upper_gamma_q(a, x)) if upper else dsub(d_lower_gamma_p(a, x), p)
+        var err: D64
+        comptime if is_apple_gpu():
+            var tail = _d_gamma_pq(a, x, upper)
+            err = dsub(q, tail) if upper else dsub(tail, p)
+        else:
+            err = dsub(q, d_upper_gamma_q(a, x)) if upper else dsub(d_lower_gamma_p(a, x), p)
         var t = ddiv(dexp(_d_gamma_log_front(a, x)), x)
         if not dgt(t, D64_ZERO):
             break
@@ -676,6 +690,23 @@ def d_gammainccinv(a: D64, y: D64) -> D64:
     if deq(y, D64_ONE):
         return D64_ZERO
     return _d_gamma_inv(a, dsub(D64_ONE, y), y, not dgt(y, D64_HALF))  # (`d_gammaincinv`'s rule)
+
+
+@always_inline
+def d_gamma_inv_of(a: D64, y: D64, upper: Bool) -> D64:
+    """`d_gammainccinv` (`upper`) or `d_gammaincinv`, the side known at run time: the call of that side, or in an Apple kernel the
+    two as one site of `_d_gamma_inv` (the note at the imports)."""
+    comptime if is_apple_gpu():
+        if disnan(a) or disnan(y) or not dgt(a, D64_ZERO) or deq(a, D64_INF) or dlt(y, D64_ZERO) or dgt(y, D64_ONE):
+            return D64_NAN
+        if deq(y, D64_ZERO):
+            return D64_INF if upper else D64_ZERO
+        if deq(y, D64_ONE):
+            return D64_ZERO if upper else D64_INF
+        var rest = dsub(D64_ONE, y)
+        return _d_gamma_inv(a, rest if upper else y, y if upper else rest, dgt(y, D64_HALF) != upper)
+    else:
+        return d_gammainccinv(a, y) if upper else d_gammaincinv(a, y)
 
 
 # ================================================================ the incomplete beta function
@@ -1311,7 +1342,12 @@ def d_beta_odds_inv(a: D64, b: D64, p: D64, q: D64) -> D64:
     symmetric law exactly."""
     if deq(p, q) and deq(a, b):
         return D64_ZERO
-    return _d_beta_low_odds(a, b, p, q) if dle(p, q) else dneg(_d_beta_low_odds(b, a, q, p))
+    comptime if is_apple_gpu():
+        var low = dle(p, q)
+        var l = _d_beta_low_odds(a if low else b, b if low else a, p if low else q, q if low else p)
+        return l if low else dneg(l)
+    else:
+        return _d_beta_low_odds(a, b, p, q) if dle(p, q) else dneg(_d_beta_low_odds(b, a, q, p))
 
 
 def _d_beta_inv(a: D64, b: D64, p: D64, q: D64, upper: Bool) -> D64:
@@ -1320,7 +1356,11 @@ def _d_beta_inv(a: D64, b: D64, p: D64, q: D64, upper: Bool) -> D64:
     f(x) = I_x - p = q - (1 - I_x), f' the density; a target below 1e-5 by `_d_beta_low_odds` (Halley's steps there move the
     tail by a factor e^2 at most, and twenty of them did not reach a root the start is far from: lane w831)."""
     if dlt(q if upper else p, _FAR_TAIL):
-        return _d_odds_share(dneg(_d_beta_low_odds(b, a, q, p)) if upper else _d_beta_low_odds(a, b, p, q))
+        comptime if is_apple_gpu():
+            var l = _d_beta_low_odds(b if upper else a, a if upper else b, q if upper else p, p if upper else q)
+            return _d_odds_share(dneg(l) if upper else l)
+        else:
+            return _d_odds_share(dneg(_d_beta_low_odds(b, a, q, p)) if upper else _d_beta_low_odds(a, b, p, q))
     var a1 = dsub(a, D64_ONE)
     var b1 = dsub(b, D64_ONE)
     var x: D64
@@ -1360,7 +1400,12 @@ def _d_beta_inv(a: D64, b: D64, p: D64, q: D64, upper: Bool) -> D64:
         if deq(x, D64_ZERO) or deq(x, D64_ONE):
             return x
         var y = dsub(D64_ONE, x)
-        var err = dsub(q, d_betaincc(a, b, x, y)) if upper else dsub(d_betainc(a, b, x, y), p)
+        var err: D64
+        comptime if is_apple_gpu():
+            var tail = d_beta_side(a, b, x, y, upper)
+            err = dsub(q, tail) if upper else dsub(tail, p)
+        else:
+            err = dsub(q, d_betaincc(a, b, x, y)) if upper else dsub(d_betainc(a, b, x, y), p)
         var t = ddiv(dexp(d_beta_log_front(a, b, x, y)), dmul(x, y))
         if not dgt(t, D64_ZERO):
             break

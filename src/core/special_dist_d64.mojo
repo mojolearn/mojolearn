@@ -30,7 +30,7 @@ from core.special_d64 import (
     sd_expm1, sd_log1p, sd_log1p_core, sd_ndtr, sd_zeta, sd_zeta_riemann, _sd_is_inf, _sd_is_integer,
 )
 from core.tails_d64 import (
-    _d_stirling_tail, d_betainc, d_betaincc, d_betaincinv, d_betainccinv, d_gammainc, d_gammaincc, d_gammainccinv,
+    _d_stirling_tail, d_beta_side, d_betaincinv, d_betainccinv, d_gamma_side, d_gammainccinv,
 )
 from core.z64_words import Z64, z_div as _div, z_exp as _exp, z_log as _log, z_mul as _mul, z_size as _size
 
@@ -125,9 +125,8 @@ def sx_bdtr(k_in: D64, n_in: D64, p: D64, upper: D64) -> D64:
         var level = dmul(rest, sd_log1p(dneg(p)))
         return dneg(sd_expm1(level)) if above else dexp(level)
     var q = dsub(D64_ONE, p)
-    if above:
-        return d_betainc(dadd(k, D64_ONE), rest, p, q)
-    return d_betaincc(dadd(k, D64_ONE), rest, p, q)
+    # (`d_betainc` above, `d_betaincc` else: the one arm of the two)
+    return d_beta_side(dadd(k, D64_ONE), rest, p, q, not above)
 
 
 def sx_bdtri(k_in: D64, n_in: D64, y: D64) -> D64:
@@ -154,9 +153,7 @@ def sx_nbdtr(k_in: D64, n_in: D64, p: D64, upper: D64) -> D64:
     if dlt(k, D64_ZERO) or not dgt(n, D64_ZERO):
         return D64_NAN
     var q = dsub(D64_ONE, p)
-    if deq(upper, D64_ZERO):
-        return d_betainc(n, dadd(k, D64_ONE), p, q)
-    return d_betaincc(n, dadd(k, D64_ONE), p, q)
+    return d_beta_side(n, dadd(k, D64_ONE), p, q, not deq(upper, D64_ZERO))
 
 
 def sx_nbdtri(k_in: D64, n_in: D64, y: D64) -> D64:
@@ -178,7 +175,7 @@ def sx_pdtr(k_in: D64, m: D64, upper: D64) -> D64:
     if deq(m, D64_ZERO) or k_in == D64_INF:
         return D64_ZERO if above else D64_ONE
     var shape = dadd(dfloor(k_in), D64_ONE)
-    return d_gammainc(shape, m) if above else d_gammaincc(shape, m)
+    return d_gamma_side(shape, m, not above)
 
 
 def sx_pdtri(k: D64, y: D64) -> D64:
