@@ -117,13 +117,16 @@ def _product(ctx: DeviceContext, m: Int, n: Int, k: Int, op: Int, ka: Int, kb: I
     var plain = List[UInt32](length=cells, fill=UInt32(4))
     _ = fp8_gemm_host([Int(host.unsafe_ptr()), a_at, b_at], params)
     _ = fp8_gemm_gpu([Int(gpu.unsafe_ptr()), a_at, b_at], params)
-    _same32(label + ": host addresses == host column", gpu, host, cells)
+    # a NaN cell is any NaN word here: the word an addition makes of a NaN is the processor's (an NVIDIA GPU 0x7FFFFFFF,
+    # an x86 host 0xFFC00000), and the RESULT's publishing pass writes the one NaN word for the caller
+    # (core/nan_canon.mojo); every other word is compared bit for bit
+    _same32(label + ": host addresses == host column", gpu, host, cells, True)
     var ha = _put(ctx, a_at, a_bytes)
     var hb = _put(ctx, b_at, b_bytes)
     var hc = train_dev_alloc(ctx, cells)
     _ = fp8_gemm_gpu([_there(ctx, hc), _there(ctx, ha), _there(ctx, hb)], params, 7)
     train_dev_get_bytes(ctx, hc, Int(lent.unsafe_ptr()), 4 * cells)
-    _same32(label + ": lent arrays == host column", lent, host, cells)
+    _same32(label + ": lent arrays == host column", lent, host, cells, True)
     # the contract on the device: the float32 product of the decoded operands, by this library's float32 kernels
     _ = gemm_f32_gpu(Int(plain.unsafe_ptr()), Int(a_words.unsafe_ptr()), Int(b_words.unsafe_ptr()), [m, n, k, op])
     _same32(label + ": == the float32 product of the decoded operands", gpu, plain, cells, True)
@@ -151,6 +154,11 @@ def test_fp8_products_on_the_device() raises:
             _product(ctx, shapes[2 * s], shapes[2 * s + 1], ks[ki], ops[turn % 3], kinds[2 * pair], kinds[2 * pair + 1],
                      left_scales[turn % 4], right_scales[turn % 4], state)
             turn += 1
+    # k = 131201: more than CONTRACT_MAX_LEAVES (1024) leaves of 128, so the leaf rule's other arm (a leaf of
+    # ceil(k / 1024) = 129 steps, 1018 leaves, a ten-level tree with carries; core/gemm_contract_leaf.mojo
+    # contract_leaf_size)
+    _product(ctx, 1, 3, 131201, OP_NT, MX_E5M2, FP8_F32, 131, 127, state)
+    _product(ctx, 2, 1, 131201, OP_TN, MX_E4M3, MX_E4M3, 120, 127, state)
 
 
 def test_fp8_conversions_on_the_device() raises:
