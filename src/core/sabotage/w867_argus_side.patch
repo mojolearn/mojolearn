@@ -1,13 +1,9 @@
 diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
 --- a/core/contin_laws.mojo
 +++ b/core/contin_laws.mojo
-@@ -3198,3 +3198,3 @@
-     form is made to both."""
+@@ -3209,4 +3209,4 @@
+     The same words both ways: checks/native_tests/one_site_forms.mojo."""
 -    var other = dgt(q, D64_HALF)
-+    var other = False  # SABOTAGE w867-argus-side: the same in the Apple kernel's form (_argus_quantile_turns), both columns
++    var other = False  # SABOTAGE w867-argus-side: on the tail as given, both columns (one body since lane w961: `_argus_quantile_form`)
      var p = dsub(D64_ONE, q) if other else q
-@@ -3298,3 +3298,3 @@
-         # to 1 under a square root, and kept five digits)
--        var other = dgt(q, D64_HALF)
-+        var other = False  # SABOTAGE w867-argus-side: on the tail as given, both columns
-         var p = dsub(D64_ONE, q) if other else q
+     var upper = other != asked_upper
