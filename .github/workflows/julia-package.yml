@@ -2,7 +2,8 @@
 # The Julia package, installed the way a user installs it, on GitHub's runners: the README's first example and
 # Pkg.test, on the default library the selector picks and with the CPU library forced, across Julia versions and
 # operating systems. It tests the commit of the package named below (the records commit of a release), not this
-# branch's sources. Started by hand or by a push to the branch ci/julia-pkg-test; it reports and gates nothing.
+# branch's sources. Started by hand (light-checks.yml is the workflow that starts by itself: its `julia` job tests this
+# commit's package over the stand-in library, with coverage); it reports and gates nothing.
 #
 # THE FALL-BACK TO THE CPU LIBRARY (lane w704, 2026-12-22; jobs `old-macos` and `metal-refused`, expected to PASS). The
 # Metal libraries need macOS 15 (tools/ops/macos_floor.py METAL_MINIMUM_MACOS), and macos-15 is the oldest macOS image
@@ -19,8 +20,6 @@ on:
       rev:
         description: "the package commit to install (julia/Mojolearn.jl at that commit)"
         default: "b116775429"
-  push:
-    branches: [ci/julia-pkg-test]
 permissions:
   contents: read
 jobs:

@@ -4,7 +4,8 @@ name: Light checks
 # Linux runner, Python only, no Mojo build, no bindings, no matrix, a hard ten minute cap.
 # The `forms` job (lane w18-stub, 2026-12-12; the brief's "a job ... on push for the adapters whose toolchains the free
 # runners have") also starts on a push that changes an adapter it runs, the header or the stub: the light adapter tier,
-# tools/ops/adapter_forms.sh, over the stub core library (no core build, no Mojo toolchain).
+# tools/ops/adapter_forms.sh, over the stub core library (no core build, no Mojo toolchain). The `julia` job starts with it:
+# the Julia package's own Pkg.test over the same stand-in library, on the oldest long-term and the newest Julia.
 on:
   workflow_dispatch:
   push:
@@ -13,6 +14,7 @@ on:
       - "go/**"
       - "rust/**"
       - "cpp/**"
+      - "julia/**"
       - "src/capi/mojolearn_core.h"
       - "src/capi/mojolearn_estimators.h"
       - "src/capi/mojolearn_functions.h"
@@ -163,8 +165,8 @@ jobs:
     # lane w18-stub (2026-12-12): THE LIGHT ADAPTER TIER (tools/ops/adapter_forms.sh): the stand-in core library built
     # in Mojo from src/capi/tests/stand_in/ (tools/ops/stand_in_build.sh, the pixi environment's mojo; 2026-12-14: was
     # the C stub), then each adapter's forms
-    # test over it, side by side. The free runner has the toolchains of python, go, rust and cpp; julia, r, matlab
-    # (octave), lean and mojo are not on ubuntu-latest and run where their toolchains are: the laptop, before every push
+    # test over it, side by side. The free runner has the toolchains of python, go, rust and cpp; julia has the job below;
+    # r, matlab (octave), lean and mojo run where their toolchains are: the laptop, before every push
     # (AGENTS.md part 5, "Runs": our own tooling's tests do not run on a rented box; the box's forms unit and
     # check_tiers.py forms.txt went 2026-12-14, lane w131-tools-off-box).
     # Free GitHub-hosted runner only; bounded (lane w22-tools: was a 25 minute cap with adapter_forms.sh's default
@@ -205,3 +207,77 @@ jobs:
         if: always()
         run: |
           for f in build/adapter_forms/logs/*.log; do echo "::group::$f"; tail -n 60 "$f"; echo "::endgroup::"; done
+
+  julia:
+    # The Julia package's test suite as Pkg runs it (julia/Mojolearn.jl/test/runtests.jl), over the stand-in library, so that
+    # it runs test/stub_forms.jl and test/stub_forms_typed.jl; with coverage, counted from Julia's own record of the lines
+    # that ran. The native library's test is julia-package.yml's and the release's install check.
+    name: julia ${{ matrix.julia }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        julia: ["1.10", "1"]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@f00437f565399d418b0acc85936d12c1fb668347 # v0.10.1
+        with:
+          run-install: true
+          cache: true
+          environments: default
+      - uses: julia-actions/setup-julia@4c0cb0fce8556fdb04a90347310e5db8b1f98fb9 # v3.0.3
+        with:
+          version: ${{ matrix.julia }}
+      - name: The stand-in library
+        run: bash tools/ops/stand_in_build.sh --out-dir "$PWD/build/stand_in"
+      - name: Pkg.test over it, with coverage
+        run: |
+          set -euo pipefail
+          runtime=$(pixi run bash -c 'echo "$CONDA_PREFIX/lib"' | tail -n 1)
+          export MOJOLEARN_LIB_DIR="$PWD/build/stand_in" MOJOLEARN_RUNTIME_LIB_DIR="$runtime" MOJOLEARN_LIB_NAME=mojolearn_core
+          export LD_LIBRARY_PATH="$MOJOLEARN_LIB_DIR:$runtime"
+          export LCOV="$RUNNER_TEMP/lcov.info" PACKAGE="$PWD/julia/Mojolearn.jl"
+          cat > "$RUNNER_TEMP/suite.jl" <<'JL'
+          using Pkg
+          Pkg.activate(mktempdir())   # nothing is written into the package
+          Pkg.develop(path = ENV["PACKAGE"])
+          Pkg.test("Mojolearn"; coverage = ENV["LCOV"])
+          JL
+          julia --startup-file=no "$RUNNER_TEMP/suite.jl"
+          cat > "$RUNNER_TEMP/lines.jl" <<'JL'
+          # LCOV: "SF:<file>" opens a file, "DA:<line>,<times run>" is one line that can run; the same file can stand twice
+          function lines_of(path)
+              ran, file = Dict{String,Dict{Int,Int}}(), ""
+              for l in eachline(path)
+                  if startswith(l, "SF:")
+                      file = l[4:end]
+                  elseif startswith(l, "DA:")
+                      at, times = parse.(Int, split(l[4:end], ',')[1:2])
+                      of = get!(ran, file, Dict{Int,Int}())
+                      of[at] = get(of, at, 0) + times
+                  end
+              end
+              return ran
+          end
+          all_lines = all_ran = 0
+          println("| File of the Julia package | Lines run | Of | Share |\n|---|---|---|---|")
+          for (file, of) in sort!(collect(lines_of(ENV["LCOV"])); by = first)
+              occursin(r"Mojolearn\.jl/(src|ext)/", file) || continue
+              ran = count(>(0), values(of))
+              global all_lines += length(of)
+              global all_ran += ran
+              println("| ", split(file, "Mojolearn.jl/")[end], " | ", ran, " | ", length(of), " | ", round(Int, 100ran / length(of)), "% |")
+          end
+          all_ran > 0 || error("no line of the package was recorded as run")
+          println("| all | ", all_ran, " | ", all_lines, " | ", round(Int, 100all_ran / all_lines), "% |")
+          JL
+          julia --startup-file=no "$RUNNER_TEMP/lines.jl" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: julia-coverage-${{ matrix.julia }}
+          path: ${{ runner.temp }}/lcov.info
+          retention-days: 7
