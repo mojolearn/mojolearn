@@ -1,7 +1,7 @@
 diff --git a/randstreams/qmc_improve.mojo b/randstreams/qmc_improve.mojo
 --- a/randstreams/qmc_improve.mojo
 +++ b/randstreams/qmc_improve.mojo
-@@ -169,7 +169,7 @@
+@@ -171,7 +171,7 @@
              var held = x.unsafe_load(one)
              x.unsafe_store(one, x.unsafe_load(two))
              x.unsafe_store(two, held)

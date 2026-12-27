@@ -2849,3 +2849,6 @@ checks/native_tests/host_grain_check.mojo	umap/sabotage/w944_transform_epochs.pa
 # answer; both columns. qmc_improve_check test_host_walk FAILS against the serial walk (the check sets the ceilings itself:
 # any machine), test_device_walk on a GPU
 checks/native_tests/qmc_improve_check.mojo	randstreams/sabotage/w949_batch_leak.patch
+# a round too small to split judges several exchanges on one thread and throws most away: the same words, more work.
+# qmc_improve_check test_host_walk FAILS on the count of exchanges judged (host column; any machine)
+checks/native_tests/qmc_improve_check.mojo	randstreams/sabotage/w949_serial_batch.patch

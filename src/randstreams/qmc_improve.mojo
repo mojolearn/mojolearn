@@ -33,8 +33,10 @@ from core.d64_words import (
     dmul, dneg, dsub, dto_f32, dw,
 )
 from core.discrepancy_d64 import cd_own, cd_pair
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work, host_predict_workers
+from core.host_parallel import host_nested_units, host_parallelize
+from core.host_predict_threads import (
+    HOST_MIN_TASK_WORK, host_predict_chunk, host_predict_task_count_work, host_predict_workers,
+)
 from randstreams.stream import RandStream, rs_integer_at, rs_stream, rs_u32_at
 
 #: THE WORDS of `optimization`: none, 'random-cd', 'lloyd'
@@ -176,7 +178,9 @@ def cd_take(x: QiF32P, n: Int, d: Int, s: RandStream, helps: QiI32P, state: QiI3
     state.unsafe_store(1, state.unsafe_load(1) + Int32(size))
 
 
-def _improve_cd_host(x: QiF32P, n: Int, d: Int, seed: UInt64, call: UInt64):
+def _improve_cd_host[counted: Bool = False](x: QiF32P, n: Int, d: Int, seed: UInt64, call: UInt64) -> Int:
+    """The walk on the host. Answers how many exchanges it judged, the ones thrown away among them, where `counted` (a check's
+    question; else 0, and nothing is counted)."""
     var s = rs_stream(seed, RS_TAG_IMPROVE + call)
     var blocks = (n + CD_BLOCK - 1) // CD_BLOCK
     var sums = List[UInt64](length=CD_UNCHANGED * blocks, fill=UInt64(0))
@@ -185,23 +189,39 @@ def _improve_cd_host(x: QiF32P, n: Int, d: Int, seed: UInt64, call: UInt64):
     var sp = QiU64P(unsafe_from_address=Int(sums.unsafe_ptr()))
     var hp = QiI32P(unsafe_from_address=Int(helps.unsafe_ptr()))
     var tp = QiI32P(unsafe_from_address=Int(state.unsafe_ptr()))
-    # THE BATCH. What is judged after an exchange that helps is thrown away, so a round judges one exchange a worker, twice as
-    # many after a round without help, and one a worker again after a help; never more than are left (cd_round_size, which is
-    # what a device's round judges). The walk is the serial one whatever the batch: exchange p's draws are the stream's numbers
-    # 3p to 3p + 2, it is judged against the points every earlier help left, the state counts exchanges and no rounds, and the
-    # sums' blocks are cut by CD_BLOCK alone. So neither the batch nor the worker count moves a bit.
-    var least = max(host_predict_workers(), 1)
-    var batch = least
+    # THE BATCH. What is judged after an exchange that helps is thrown away, so exchanges are judged at once only where the
+    # grain rule runs them side by side. With `work` one exchange's operations and G the least a task is given:
+    #   least  the tasks a round of one exchange a worker is split into; a round after a help judges that many
+    #   forks  the fewest exchanges that are split at all (2 G operations); a smaller round would judge them one after another
+    #          on this thread, so it judges one, the serial walk's own count, on a machine of any core count
+    #   most   one exchange a worker, or one G a worker where an exchange is less: a larger round has no more tasks, only longer
+    #          ones. (The rule's task count itself is no cap: under G an exchange it is below every batch, so nothing would fork.)
+    # Between them a round judges as many as have failed since the last help, and `least` more: twice as many each time.
+    # The walk is the serial one whatever the batches: exchange p's draws are the stream's numbers 3p to 3p + 2, it is judged
+    # against the points every earlier help left, the state counts exchanges and no rounds, and the sums' blocks are cut by
+    # CD_BLOCK alone. So neither the batches nor the worker count moves a bit.
+    # `work`: n points of d coordinates, each two pair factors, two products and three widenings that run side by side, taken as
+    # 16 of the grain rule's operations (an estimate; it moves threads, never a bit).
+    var work = n * d * 16
+    var workers = host_nested_units(host_predict_workers())  # (one inside another split's task)
+    var least = host_predict_task_count_work(workers, workers * work)
+    var forks = (2 * HOST_MIN_TASK_WORK + work - 1) // work if workers > 1 else CD_UNCHANGED + 1
+    var most = workers * ((HOST_MIN_TASK_WORK + work - 1) // work)
+    var judged = 0
     while True:  # driver-loop: over the rounds (each judges an exchange at least, 10,000 in all)
         var left = cd_round_size(tp)
         if left == 0:
             break
-        var size = min(left, batch)
+        var size = min(left, min(Int(tp.unsafe_load(1)) + least, most))
+        var tasks = 1
+        if size < forks:
+            size = 1
+        else:
+            tasks = host_predict_task_count_work(size * blocks, size * work)
+        comptime if counted:
+            judged += size
         var units = size * blocks
         var first = Int(tp.unsafe_load(0))
-        # the work of one exchange: n points of d coordinates, each two pair factors, two products and three widenings that run
-        # side by side, taken as 16 of the grain rule's operations (an estimate; it moves threads, never a bit)
-        var tasks = max(host_predict_task_count_work(units, size * n * d * 16), 1)
         var chunk = host_predict_chunk(units, tasks)
 
         def task(t: Int) {imm x, imm sp, imm n, imm d, imm s, imm first, imm blocks, imm units, imm chunk}:
@@ -210,12 +230,15 @@ def _improve_cd_host(x: QiF32P, n: Int, d: Int, seed: UInt64, call: UInt64):
                 var b = e - u * blocks
                 sp.unsafe_store(e, cd_sum_at(x, n, d, s, first + u, b * CD_BLOCK, min(n, (b + 1) * CD_BLOCK)))
 
-        host_parallelize(task, tasks)
+        if tasks == 1:
+            task(0)
+        else:
+            host_parallelize(task, tasks)
         for u in range(size):  # small-loop(a round's exchanges)
             hp.unsafe_store(u, Int32(1 if cd_helps(x, n, d, s, first + u, sp + u * blocks, blocks) else 0))
         cd_take(x, n, d, s, hp, tp, size)
-        batch = least if tp.unsafe_load(1) == 0 else 2 * batch  # (0 only after a help: a round without one counts its exchanges)
     _ = len(sums) + len(helps) + len(state)  # read through their pointers
+    return judged
 
 
 def cd_sum_kernel(x: QiF32P, sums: QiU64P, state: QiI32P, n: Int32, d: Int32, seed_lo: UInt32, seed_hi: UInt32,
@@ -657,7 +680,7 @@ def qmc_improve_host(word: Int, x: QiF32P, n: Int, d: Int, seed: UInt64, call: U
     if word == QMC_LLOYD:
         _improve_lloyd_host(x, n, d, seed, call)
     elif d > 1:  # (one coordinate's discrepancy does not see its order)
-        _improve_cd_host(x, n, d, seed, call)
+        _ = _improve_cd_host(x, n, d, seed, call)
 
 
 def qmc_improve_device(ctx: DeviceContext, word: Int, x: QiF32P, n: Int, d: Int, seed: UInt64, call: UInt64) raises:

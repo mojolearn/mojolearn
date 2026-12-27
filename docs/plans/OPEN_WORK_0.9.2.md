@@ -1203,9 +1203,6 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   `survx/aj.mojo`, `core/padjust64.mojo` (sites and weights: the end of `w944a/weights.tsv`).
 - The host's vectorised GEMM splits from about 0.1 ms of work, because the rule takes 1 ns an operation; whether that
   split point is right is not measured (`x_cnn/host/gemm_host.mojo` `gemm_tasks`).
-- `LatinHypercube(optimization='random-cd')` on the host judges up to 100 exchanges a round and keeps the first that
-  helps, so most of an early round is thrown away. A batch that starts at the worker count and doubles after one without
-  help gives the same walk and the same bits (`randstreams/qmc_improve.mojo`; the exact change: `w948/needs.txt`).
 - A packaged model's file is read once by verify's digest check and once by the import, which takes a path: one read
   needs an import from bytes.
 - A search nested in another meta-estimator refuses a `y` with a class its frozen classifier never saw; a search on its
