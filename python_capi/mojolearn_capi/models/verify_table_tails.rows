@@ -1,10 +1,10 @@
-MOJOLEARN-VERIFY-DATA 2 table tails 1004757710231262398 a3ebb0aadb05e92177c6ed9f0479983b722c3db148191c4727319d9b7ded9b68
+MOJOLEARN-VERIFY-DATA 2 table tails 1004757710231262398 bc6dcdb1ce2c7b5f83e6ca91102f26b784fd1210693a6cd31c0bc611d0410955
 unit 5
 tails
 layout 10
 4282355162
 lanes 3
-422
+423
 reach 7905
 M
 N
@@ -1676,6 +1676,9 @@ i4282355162;s34:identity.w871.skewnorm-step-eighthi1;s0:i0;i0;i0;i58;t7963;i11;s
 row 339
 0
 i4282355162;s33:identity.w871.skewnorm-step-shapei1;s0:i0;i0;i0;i58;t7963;i11;s1:qi1;i1;i1;i1;i0;h8:a4703d0ad7a3d03fi11;s1:ai1;i1;i3;i1;i1;t8185;i44;s6:resulti45;i17;i46;i3;i43;x3f996b37605703f3i43;x3f996b37605703f3i43;x3f996b37605703f3i47;x3d719799812dea11i48;s0:i49;i1;i50;i-1;i44;s6:resulti45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 305
+0
+i4282355162;s26:identity.w953.t-beside-fari1;s0:i0;i0;i0;i58;t7665;i11;s1:xi1;i1;i1;i1;i0;h8:0000000000884240i11;s2:dfi1;i1;i1;i1;i0;h8:00003426f56b0c43i44;s6:resulti45;i17;i46;i1;i43;xc0859ac6173d4217i47;x3e112e0be826d695i48;s0:i49;i1;i50;i-1;i44;s6:resulti45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 296
 0
 i4282355162;s37:identity.judged.poisson-infinite-meani1;s0:i0;i0;i0;i58;t8237;i11;s1:ki1;i1;i3;i1;i1;t8257;i11;s2:mui1;i1;i1;i1;i0;h8:000000000000f07fi44;s6:resulti45;i33;i46;i3;i43;d1;i43;d1;i43;d0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i3;i44;s6:resulti45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.

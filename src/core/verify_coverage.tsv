@@ -4436,7 +4436,7 @@ stats.rdist.logpdf	function	1	1	stats.rdist.logpdf[answer]		-
 stats.rdist.cdf	function	1	1	stats.rdist.cdf[answer]		-
 stats.rdist.logcdf	function	1	2	identity.law.rdist.lower[fn:stats.rdist.ppf,fn:stats.rdist.logcdf,answer]; stats.rdist.logcdf[answer]		-
 stats.rdist.sf	function	1	1	stats.rdist.sf[answer]		-
-stats.rdist.logsf	function	1	2	identity.law.rdist.upper[fn:stats.rdist.isf,fn:stats.rdist.logsf,answer]; stats.rdist.logsf[answer]		-
+stats.rdist.logsf	function	1	3	identity.law.rdist.upper[fn:stats.rdist.isf,fn:stats.rdist.logsf,answer]; stats.rdist.logsf[answer]; identity.w953.rdist-log[answer]		-
 stats.rdist.ppf	function	1	2	identity.law.rdist.lower[fn:stats.rdist.ppf,fn:stats.rdist.logcdf,answer]; stats.rdist.ppf[answer]		-
 stats.rdist.isf	function	1	2	identity.law.rdist.upper[fn:stats.rdist.isf,fn:stats.rdist.logsf,answer]; stats.rdist.isf[answer]		-
 stats.rdist.mean	function	1	1	stats.rdist.mean[answer]		-
@@ -4651,7 +4651,7 @@ stats.directional_stats	function	1	1	stats.directional_stats[answer]		-
 stats.t.cdf	function	1	1	stats.t.cdf[answer]		-
 stats.t.sf	function	1	1	stats.t.sf[answer]		-
 stats.t.logcdf	function	1	1	stats.t.logcdf[answer]		-
-stats.t.logsf	function	1	2	stats.t.logsf[answer]; identity.w866.t-far-log[answer]		-
+stats.t.logsf	function	1	3	stats.t.logsf[answer]; identity.w866.t-far-log[answer]; identity.w953.t-beside-far[answer]		-
 stats.t.ppf	function	1	2	stats.t.ppf[answer]; identity.w831.t-ppf-many-degrees[answer]		-
 stats.t.isf	function	1	1	stats.t.isf[answer]		-
 stats.t.pdf	function	1	1	stats.t.pdf[answer]		-
