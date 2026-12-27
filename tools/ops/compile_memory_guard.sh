@@ -12,7 +12,12 @@
 # and ends ALL of them, the compile fails in words and the slot is freed, when
 #   - one Metal tool process (air-lld, metal, metallib, metal-as) holds more than MOJOLEARN_METAL_TOOL_MEM_GB
 #     (default 4; the whole decomposition unit, hundreds of kernels, peaked at 5.7 GiB for the WHOLE tree), or
-#   - the tree together holds more than MOJOLEARN_COMPILE_MEM_GB (default 60 percent of physical memory), or
+#   - the tree together holds more than MOJOLEARN_COMPILE_MEM_GB (default: the machine's physical memory), or
+#     (2026-12-27, measured on unit prep's Metal compile: the mojo compiler's own footprint reached 10 to 12 GiB on
+#     this 16 GiB machine with the free-memory level at 66 to 78 percent and swap flat: a footprint counts compressed
+#     pages at their full size and the compiler's pages compress well. So for the compiler the footprint alone is no
+#     sign of trouble below physical memory; the swap and free-level stops below are the measures of the machine, and
+#     the 4 GiB limit of a Metal tool, whose growth did fill swap, is unchanged and is never raised.)
 #   Sizes are PHYSICAL FOOTPRINTS (tools/ops/proc_footprint.py), not resident sizes: at 21:30 the same day a link run
 #   with the tool limit raised to 8 GiB to measure it showed 3 GiB resident while 20 GiB of swap filled in 15 minutes;
 #   the resident size falls as macOS compresses and swaps the pages. For the same reason:
@@ -28,7 +33,7 @@ root=$1; rec=$2
 [ "$(uname -s)" = Darwin ] || exit 0
 phys_kb=$(( $(/usr/sbin/sysctl -n hw.memsize) / 1024 ))
 tool_kb=$(awk -v g="${MOJOLEARN_METAL_TOOL_MEM_GB:-4}" 'BEGIN{printf "%d", g*1048576}')
-tree_kb=$(awk -v g="${MOJOLEARN_COMPILE_MEM_GB:-}" -v p="$phys_kb" 'BEGIN{printf "%d", (g==""? p*0.6 : g*1048576)}')
+tree_kb=$(awk -v g="${MOJOLEARN_COMPILE_MEM_GB:-}" -v p="$phys_kb" 'BEGIN{printf "%d", (g==""? p*1.0 : g*1048576)}')
 floor=${MOJOLEARN_COMPILE_FREE_FLOOR:-15}
 here=$(cd "$(dirname "$0")" && pwd)
 swap_mb() { /usr/sbin/sysctl -n vm.swapusage | sed -n 's/.*used = \([0-9]*\).*/\1/p'; }
