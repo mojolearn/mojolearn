@@ -4,8 +4,8 @@
 networks the package ships in its models directory (MNIST-12, MobileNet V3 Small, BERT-Tiny: the catalog's verified
 entries, transformer/model_catalog.json "package" "file"), found at run time, never embedded in a compiled library.
 
-`package_model_path` is the ONE resolver: the core verify's packaged models (core/verify_scratch.mojo
-`verify_scratch_text`'s "{models_dir}/", core/verify_run.mojo, core/verify_data.mojo) and the public
+`package_model_path` is the ONE resolver: the core verify's packaged models (core/verify_run.mojo's "{models_dir}/"
+values and their digest check, core/verify_data.mojo) and the public
 `models.verify_catalog_entry` with no `source` (autograd/hf_catalog_verify.mojo: the catalog entry's packaged file,
 so every language reaches a packaged model by its catalog name) call it, and `package_model_or_path` (audit w632a:
 import_model's and importers.onnx.read's bare packaged file name, the catalog's import line). It was core/verify_scratch.mojo

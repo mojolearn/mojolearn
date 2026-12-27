@@ -29,8 +29,8 @@ A GraphIR source (lane NN1's state 62.3 that importers.onnx.read makes; lane nn2
 read is the artifact (its hash), and the import lowers the read graph (`onnx_import` over the reader's buffers).
 
 Cost (AGENTS.md "Care"): once per call: the catalog parsed, the artifact read once (its hash and its import are of the
-same bytes; a GraphIR's bytes are the ones it holds, no file read), each input hashed once and handed to the program by view (no copy for a float32 C-order input), the outputs hashed
-once. The import and the replay are the session's own (parallel inside); the steps are serial by nature (one model).
+same bytes; a GraphIR's bytes are the ones it holds, no file read), each input hashed once and handed to the program by
+view (no copy for a float32 C-order input), the outputs hashed once. The import and the replay are the session's own (parallel inside); the steps are serial by nature (one model).
 """
 from std.time import perf_counter_ns
 from core.native_descriptor_abi import NativeDescriptorError
@@ -205,8 +205,8 @@ def catalog_verify_run[E: Exec & Movable & Deinitable, KIND: Int](
 ) raises -> List[UInt8]:
     """The steps of the module note; the report as JSON text (the door's dict, its keys in its order). `reader`
     (lane nn2b2): a GraphIR source's reader handle (0: `source` is the artifact's path); a GraphIR's `source` is the
-    file it read, the bytes it holds are the artifact's (their hash), and the import lowers the read graph (autograd/import_lower.mojo
-    `onnx_import`, the door's GraphIR form)."""
+    file it read, the bytes it holds are the artifact's (their hash), and the import lowers the read graph
+    (autograd/import_lower.mojo `onnx_import`, the door's GraphIR form)."""
     var doc = JsonDoc()
     var entry = _catalog_entry(name, doc)
     if _text_at(doc, entry, "status") != "verified":
