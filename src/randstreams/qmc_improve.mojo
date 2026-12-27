@@ -11,8 +11,9 @@ The factors of the discrepancy are core/discrepancy_d64.mojo's, the counter stre
 
 RANDOM-CD. SciPy exchanges one coordinate of two points drawn at random, keeps the exchange where the centered discrepancy
 falls, and stops after 100 exchanges in a row that do not help, or 10,000. Exchange p here is a function of the stream and p
-alone, so the 100 that may follow are judged at once against the points as they stand: the first that helps is made and the
-rest are judged again, which is the serial walk's order and its answer. With q the pair's factor, s the point's own, and
+alone, so several that follow (a kernel's round all 100, the host's a batch: `_improve_cd_host`) are judged at once against the
+points as they stand: the first that helps is made and the rest are judged again, which is the serial walk's order and its
+answer. With q the pair's factor, s the point's own, and
 products over the other coordinates R, B, A of points 1 and 2, n^2 times the change is
   2 sum_j (R_1j - R_2j) (q(x_2k, x_jk) - q(x_1k, x_jk)) + (B_1 - B_2) (q(x_2k, x_2k) - q(x_1k, x_1k))
   - 2 n (A_1 - A_2) (s(x_2k) - s(x_1k)),  j over the other points.
@@ -33,7 +34,7 @@ from core.d64_words import (
 )
 from core.discrepancy_d64 import cd_own, cd_pair
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work, host_predict_workers
 from randstreams.stream import RandStream, rs_integer_at, rs_stream, rs_u32_at
 
 #: THE WORDS of `optimization`: none, 'random-cd', 'lloyd'
@@ -155,9 +156,9 @@ def cd_round_size(state: QiI32P) -> Int:
 
 
 @always_inline
-def cd_take(x: QiF32P, n: Int, d: Int, s: RandStream, helps: QiI32P, state: QiI32P):
-    """The first exchange of the round that helps is made, and the state moved on past it, or past them all."""
-    var size = cd_round_size(state)
+def cd_take(x: QiF32P, n: Int, d: Int, s: RandStream, helps: QiI32P, state: QiI32P, size: Int):
+    """The first exchange that helps of the `size` judged (at most cd_round_size(state)) is made, and the state moved on past
+    it, or past them all. An exchange judged after it is judged again, by its own number, so `size` moves no bit."""
     var first = Int(state.unsafe_load(0))
     for u in range(size):  # small-loop(a round's exchanges, at most 100)
         if helps.unsafe_load(u) != 0:
@@ -184,12 +185,22 @@ def _improve_cd_host(x: QiF32P, n: Int, d: Int, seed: UInt64, call: UInt64):
     var sp = QiU64P(unsafe_from_address=Int(sums.unsafe_ptr()))
     var hp = QiI32P(unsafe_from_address=Int(helps.unsafe_ptr()))
     var tp = QiI32P(unsafe_from_address=Int(state.unsafe_ptr()))
+    # THE BATCH. What is judged after an exchange that helps is thrown away, so a round judges one exchange a worker, twice as
+    # many after a round without help, and one a worker again after a help; never more than are left (cd_round_size, which is
+    # what a device's round judges). The walk is the serial one whatever the batch: exchange p's draws are the stream's numbers
+    # 3p to 3p + 2, it is judged against the points every earlier help left, the state counts exchanges and no rounds, and the
+    # sums' blocks are cut by CD_BLOCK alone. So neither the batch nor the worker count moves a bit.
+    var least = max(host_predict_workers(), 1)
+    var batch = least
     while True:  # driver-loop: over the rounds (each judges an exchange at least, 10,000 in all)
-        var size = cd_round_size(tp)
-        if size == 0:
+        var left = cd_round_size(tp)
+        if left == 0:
             break
+        var size = min(left, batch)
         var units = size * blocks
-        var first = Int(state[0])
+        var first = Int(tp.unsafe_load(0))
+        # the work of one exchange: n points of d coordinates, each two pair factors, two products and three widenings that run
+        # side by side, taken as 16 of the grain rule's operations (an estimate; it moves threads, never a bit)
         var tasks = max(host_predict_task_count_work(units, size * n * d * 16), 1)
         var chunk = host_predict_chunk(units, tasks)
 
@@ -202,7 +213,8 @@ def _improve_cd_host(x: QiF32P, n: Int, d: Int, seed: UInt64, call: UInt64):
         host_parallelize(task, tasks)
         for u in range(size):  # small-loop(a round's exchanges)
             hp.unsafe_store(u, Int32(1 if cd_helps(x, n, d, s, first + u, sp + u * blocks, blocks) else 0))
-        cd_take(x, n, d, s, hp, tp)
+        cd_take(x, n, d, s, hp, tp, size)
+        batch = least if tp.unsafe_load(1) == 0 else 2 * batch  # (0 only after a help: a round without one counts its exchanges)
     _ = len(sums) + len(helps) + len(state)  # read through their pointers
 
 
@@ -233,7 +245,7 @@ def cd_take_kernel(x: QiF32P, state: QiI32P, helps: QiI32P, n: Int32, d: Int32, 
     if Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x) != 0:
         return
     var s = _drawn(seed_lo, seed_hi, RS_TAG_IMPROVE + call.cast[DType.uint64]())
-    cd_take(x, Int(n), Int(d), s, helps, state)
+    cd_take(x, Int(n), Int(d), s, helps, state, cd_round_size(state))
 
 
 def _improve_cd_device(ctx: DeviceContext, x: QiF32P, n: Int, d: Int, seed: UInt64, call: UInt64) raises:
