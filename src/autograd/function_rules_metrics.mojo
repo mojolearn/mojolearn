@@ -1370,7 +1370,7 @@ def _apart(mut r: RuleBuild, s: _Pairs, v: List[Int], given_g: Int, given_y: Int
         _give_side(r, s, side, moved)
     if r.wants(s.at[2]):
         # (a table with itself holds each pair twice)
-        r.give(s.at[2], r.backward.scale(made[2], Float32(0.5 if s.same else 1.0)))
+        r.give(s.at[2], r.backward.scale(made[2], Float32(0.5) if s.same else Float32(1.0)))
 
 
 def _slopes(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, w: Int, g: Int, y: Int, take: List[Bool]) raises -> List[Int]:

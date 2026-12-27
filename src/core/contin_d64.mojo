@@ -60,7 +60,7 @@ from core.special_d64 import (
     sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1mexp, sd_log1p, sd_log_expit, sd_logaddexp, sd_logit, sd_ndtr, sd_ndtri,
     sd_xlog1py, sd_xlogy,
 )
-from core.special_dist_d64 import gl16_node
+from core.special_dist_d64 import gl16_at
 from core.special_erf_d64 import sx_erfcx
 from core.tails_d64 import (
     _d_gamma_log_front, _d_odds_share, _d_stirling_tail, d_beta_lead_log, d_beta_log_front, d_beta_low_log, d_betainc, d_betaincc,
@@ -749,9 +749,11 @@ def _mills_gap(t: D64, d: D64) -> D64:
     var middle = dadd(t, half)
     var total = D64_ZERO
     for k in range(8):  # small-loop(the rule's pairs of nodes)
-        var node = gl16_node(k)
-        var off = dmul(half, node[0])
-        total = dadd(total, dmul(node[1], dadd(_mills_slope(dadd(middle, off)), _mills_slope(dsub(middle, off)))))
+        var gx = D64_ZERO
+        var gw = D64_ZERO
+        gl16_at(k, gx, gw)
+        var off = dmul(half, gx)
+        total = dadd(total, dmul(gw, dadd(_mills_slope(dadd(middle, off)), _mills_slope(dsub(middle, off)))))
     return dmul(half, total)
 
 
@@ -918,11 +920,13 @@ def _skew_centre_step(x: D64, target: D64, a: D64) -> D64:
     var u = dmul(D64_HALF, dmul(x, x))
     var total = D64_ZERO
     for k in range(8):  # small-loop(the rule's pairs of nodes)
-        var node = gl16_node(k)
+        var gx = D64_ZERO
+        var gw = D64_ZERO
+        gl16_at(k, gx, gw)
         for side in range(2):  # small-loop(the node above and below the middle)
-            var t = dmul(a, dmul(D64_HALF, dadd(D64_ONE, node[0] if side == 0 else dneg(node[0]))))
+            var t = dmul(a, dmul(D64_HALF, dadd(D64_ONE, gx if side == 0 else dneg(gx))))
             var wide = dadd(D64_ONE, dmul(t, t))
-            total = dadd(total, dmul(node[1], ddiv(dneg(sd_expm1(dneg(dmul(u, wide)))), wide)))
+            total = dadd(total, dmul(gw, ddiv(dneg(sd_expm1(dneg(dmul(u, wide)))), wide)))
     # the integral over [0, a] is a times the rule's mean (the weights add up to 2); its sign is a's
     var arc = ddiv(dmul(a, dmul(D64_HALF, total)), _PI)
     var rise = dadd(dmul(D64_HALF, sd_erf(ddiv(x, _SQRT2))), arc)

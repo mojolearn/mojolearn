@@ -160,6 +160,6 @@ def cd_fit_host_into(
     # the length check with the other outputs (the refusal says "nothing written")
     ip[1] = Float32(out.gap / Float64(n_rows))
     if precompute == CD_PRECOMPUTE_GIVEN:
-        ip[2] = Float32(1.0 if out.put_aside else 0.0)
+        ip[2] = Float32(1.0) if out.put_aside else Float32(0.0)
     n_iter = out.n_iter
     return n_iter

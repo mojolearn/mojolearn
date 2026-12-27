@@ -472,7 +472,7 @@ def su_count_unit(t: Int, f: FP, q: IP):
     """q = [REC, OUT, WORD]; t = record. The count in word WORD of one record (0 the values taken, 1 the NaNs, 2 the values
     outside the domain) as 0 or 1 in a float32 word: a flag the entry sums (x_prep/stats_measures_entry.mojo
     `_fsum_tree`)."""
-    f.unsafe_store(p(q, 1) + t, Float32(1.0 if st_get64(f, p(q, 0) + 2 * SU_REC * t + 2 * p(q, 2)) > 0 else 0.0))
+    f.unsafe_store(p(q, 1) + t, Float32(1.0) if st_get64(f, p(q, 0) + 2 * SU_REC * t + 2 * p(q, 2)) > 0 else Float32(0.0))
 
 
 # ---------------------------------------------------------------- scores

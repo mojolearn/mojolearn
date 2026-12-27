@@ -535,16 +535,24 @@ def ic_scan(u: Int, a: InterpArgs, w: StPtr):
         w[a.i0 + u] = dcanon(dadd(w[a.i1 + (i // IP_RUN) * curves + (u - i * curves)], w[a.i0 + u]))
 
 
+# NO TWO-WORD VECTOR in the two functions below (lane w947, 2026-12-26). They held each end's words in SIMD[DType.uint64, 2]
+# values, some of them indexed by the loop's variable (`ends[e]`, `whole[e] = ..`). Apple's air-lld (metal 32023.883) segfaults on
+# the kernel Mojo 1.2.0 writes for that, and air-opt says of its AIR "Inserted value type doesn't match aggregate type"; the cell
+# with scalars alone links. The AIR and the one command that crashes: ~/mojolearn-evidence/w945/repro/. The words are now scalars:
+# the same operations in the same order, the same bits. Restore the pair when the toolchain links it (src/sequence/README.md).
+
+
 @always_inline
-def _area_to(x: D64, v: Int, a: InterpArgs, w: StPtr) -> SIMD[DType.uint64, 2]:
+def _area_to(x: D64, v: Int, a: InterpArgs, w: StPtr, mut rest: D64) -> D64:
     """The integral of curve v from the first breakpoint to x, by the antiderivative's piece: its constant, the integral of the
-    pieces before it, and the rest. Apart, so that between two places of one piece the constants cancel whole (lane w831: a
-    short range far along lost the digits of all that lies before it)."""
+    pieces before it (returned), and the rest (in `rest`). Apart, so that between two places of one piece the constants cancel
+    whole (lane w831: a short range far along lost the digits of all that lies before it)."""
     var i = pw_segment(w + a.i0, a.i4, x)
     var c = w + a.i1 + i * a.i10 + v
     var step = a.i4 * a.i10
     var z = dsub(x, w[a.i0 + i])
-    return SIMD[DType.uint64, 2](c[(a.i6 - 1) * step], dmul(z, pw_horner(c, step, a.i6 - 1, z, 0)))
+    rest = dmul(z, pw_horner(c, step, a.i6 - 1, z, 0))
+    return c[(a.i6 - 1) * step]
 
 
 @always_inline
@@ -554,11 +562,15 @@ def ic_piece_area(v: Int, a: InterpArgs, w: StPtr):
     each the whole integral); i10 V."""
     var low = w[a.i0]
     var high = w[a.i0 + a.i4]
-    var ends = SIMD[DType.uint64, 2](w[a.i2], w[a.i2 + 1])
-    var whole = SIMD[DType.uint64, 2](D64_ZERO, D64_ZERO)
-    var parts = SIMD[DType.uint64, 2](D64_ZERO, D64_ZERO)
+    # whole and part of the end before (0) and of this one (1): the lower and the upper end after the loop
+    var whole0 = D64_ZERO
+    var part0 = D64_ZERO
+    var whole1 = D64_ZERO
+    var part1 = D64_ZERO
     for e in range(2):  # the two ends
-        var x = ends[e]
+        whole0 = whole1
+        part0 = part1
+        var x = w[a.i2 + e]
         if disnan(x) or (a.i7 != OUT_EXTEND and a.i7 != OUT_PERIOD and (dlt(x, low) or dgt(x, high))):
             w[a.i3 + v] = D64_NAN
             return
@@ -566,15 +578,13 @@ def ic_piece_area(v: Int, a: InterpArgs, w: StPtr):
             var span = dsub(high, low)
             var turns = dfloor(ddiv(dsub(x, low), span))
             var rest = dsub(x, dmul(turns, span))
-            var all_of_it = _area_to(high, v, a, w)
-            var area = _area_to(rest, v, a, w)
-            whole[e] = dadd(dmul(turns, dadd(all_of_it[0], all_of_it[1])), area[0])
-            parts[e] = area[1]
+            var last_part = D64_ZERO
+            var last_whole = _area_to(high, v, a, w, last_part)
+            var before = _area_to(rest, v, a, w, part1)
+            whole1 = dadd(dmul(turns, dadd(last_whole, last_part)), before)
         else:
-            var area = _area_to(x, v, a, w)
-            whole[e] = area[0]
-            parts[e] = area[1]
-    w[a.i3 + v] = dcanon(dadd(dsub(whole[1], whole[0]), dsub(parts[1], parts[0])))
+            whole1 = _area_to(x, v, a, w, part1)
+    w[a.i3 + v] = dcanon(dadd(dsub(whole1, whole0), dsub(part1, part0)))
 
 
 # ---------------------------------------------------------------- the roots of a piece

@@ -55,7 +55,7 @@ def _visible_on(act: F32Ptr, visible: F32Ptr, i: Int, d: Int, seed: UInt32, stre
 
 @always_inline
 def rbm_visible_cell(act: F32Ptr, visible: F32Ptr, v_neg: F32Ptr, i: Int, d: Int, seed: UInt32, stream: UInt32):
-    v_neg.unsafe_store(i, Float32(1.0 if _visible_on(act, visible, i, d, seed, stream) else 0.0))
+    v_neg.unsafe_store(i, Float32(1.0) if _visible_on(act, visible, i, d, seed, stream) else Float32(0.0))
 
 
 @always_inline
@@ -75,7 +75,7 @@ def rbm_hidden_cell(act: F32Ptr, hidden: F32Ptr, h_neg: F32Ptr, chain: F32Ptr, i
                     stream: UInt32):
     var p = ftz(identical_sigmoid(add(act.unsafe_load(i), hidden.unsafe_load(i % k))))
     h_neg.unsafe_store(i, p)
-    chain.unsafe_store(i, Float32(1.0 if rand_cell(i, seed, stream, 0) < p else 0.0))
+    chain.unsafe_store(i, Float32(1.0) if rand_cell(i, seed, stream, 0) < p else Float32(0.0))
 
 
 @always_inline

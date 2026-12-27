@@ -92,7 +92,7 @@ def _triu_rows_kernel(src: F32Ptr, dst: F32Ptr, r_in: Int32, c_in: Int32):
 @always_inline
 def eye_word(t: Int, c: Int) -> Float32:
     """Word t of the identity of c columns, row by row."""
-    return Float32(1.0 if t // c == t % c else 0.0)
+    return Float32(1.0) if t // c == t % c else Float32(0.0)
 
 
 def _eye_kernel(dst: F32Ptr, cells: Int32, c: Int32):

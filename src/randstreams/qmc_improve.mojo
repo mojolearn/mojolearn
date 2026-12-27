@@ -352,14 +352,16 @@ def lloyd_move_at(x: QiF32P, n: Int, d: Int, i: Int, s: RandStream, step: D64, r
             ways.unsafe_store(v * d + c, Int32(v ^ (1 << c)))
     var whole = True
     var reach = dmul(dmul(dfrom_int(2 * d), _FAR), _FAR)  # twice the square of the farthest corner's distance
-    var mine = SIMD[DType.uint64, 8](0)
+    # (arrays, not vectors: a coordinate's word is chosen by the loop's variable, at run time; lane w952, AGENTS.md part 6.
+    # `gap` is made once: every word that is read is written first for each other point)
+    var mine = Array[UInt64, 8](fill=D64_ZERO)
+    var gap = Array[UInt64, 8](fill=D64_ZERO)
     for c in range(d):  # small-loop(the coordinates)
         mine[c] = _jogged(x, d, s, i, c)
     for j in range(n):  # the other points, a cut each
         if j == i:
             continue
         # the bisector: gap . y = |gap|^2 / 2
-        var gap = SIMD[DType.uint64, 8](0)
         var half = D64_ZERO
         for c in range(d):  # small-loop(the coordinates)
             gap[c] = dsub(_jogged(x, d, s, j, c), mine[c])

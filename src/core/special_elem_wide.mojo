@@ -462,7 +462,7 @@ def _walk_sphere[OP: Int](first: Int, last: Int, m: Int, reach: Int, theta: D64,
             else:
                 state = sphere_step(SIMD[DType.uint64, 4](
                     states[4 * t], states[4 * t + 1], states[4 * t + 2], states[4 * t + 3]), n, size, turn[1])
-            for k in range(4):  # small-loop(the state's words)
+            comptime for k in range(4):  # (the state's words: each lane a compile-time one, lane w952)
                 states[4 * t + k] = state[k]
             v[t] = sphere_value(state, own)
         if n >= first:

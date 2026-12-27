@@ -18247,6 +18247,122 @@ func LinalgOrthDevice(v string) Option { return With("device", Str(v)) }
 // LinalgOrthDeviceNone sets device to None.
 func LinalgOrthDeviceNone() Option { return With("device", None()) }
 
+var fnLinalgToMxfp8 = &function{path: "linalg.to_mxfp8"}
+
+// LinalgToMxfp8 is linalg.to_mxfp8: Pack float32 values into 8-bit floating-point elements with one shared power-of-two scale for every 32 of them (the MXFP8 formats of the Open Compute Project's Microscaling Formats specification, version 1.0). The blocks lie along the last axis: each row is cut into blocks of 32 from its start, and the last block of a row may be shorter. codes has x's shape, one byte an element; scales has x's shape with its last extent the number of blocks of a row, and a scale byte s stands for 2**(s - 127). The scale is the largest power of two not above the block's largest magnitude, divided by the largest power of two of the element format (2**8 for 'e4m3', 2**15 for 'e5m2'), and at least 2**-127. Each value divided by its scale is rounded to the nearest element, ties to even. A magnitude that is past the largest finite element (448, or 57344) after rounding becomes that element, with its sign; with saturate=False it becomes a NaN ('e4m3', which has no infinity) or an infinity ('e5m2'). These are the specification's saturate and overflow methods. An infinity counts as the largest finite float32 for the scale of its block, and is past the largest element. A NaN stays a NaN and does not change the scale. A block of zeros has the scale byte 0. The specification leaves the scale of a block with an infinity, a NaN or only zeros open; these are this library's rules. The same bytes on the CPU and on every GPU, in both modes. from_mxfp8 is the way back. Raises ValueError for an x without an axis or without an element. Example: to_mxfp8([1.0, 2.0, -0.5]) is codes [0x70, 0x78, 0xE8] and scales [120]. An x of shape (4, 100) has codes of shape (4, 100) and scales of shape (4, 4).
+// Its arrays: x (F32).
+// Its options: LinalgToMxfp8Element, LinalgToMxfp8Saturate, LinalgToMxfp8Device.
+// It returns the function's outputs by name: codes (data), scales (data).
+//
+// Arrays:
+//   - x: Values with at least one axis, converted to float32 once.
+//
+// Outputs:
+//   - codes: The elements, one uint8 each, x's shape: the sign in the highest bit, then the
+//     exponent, then the fraction.
+//   - scales: One uint8 scale for every 32 elements of a row: s stands for 2**(s - 127).
+func LinalgToMxfp8(x Array, opts ...Option) (Outputs, error) {
+	return fnLinalgToMxfp8.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// LinalgToMxfp8Element sets element: The element format: 'e4m3' (4 exponent and 3 fraction bits) or 'e5m2' (5 and 2: a wider range, fewer digits). One of 'e4m3', 'e5m2'. Default: 'e4m3'.
+func LinalgToMxfp8Element(v string) Option { return With("element", Str(v)) }
+
+// LinalgToMxfp8Saturate sets saturate: What a magnitude past the largest finite element becomes: that element (True), or a NaN for 'e4m3' and an infinity for 'e5m2' (False). Default: True.
+func LinalgToMxfp8Saturate(v bool) Option { return With("saturate", Bool(v)) }
+
+// LinalgToMxfp8Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func LinalgToMxfp8Device(v string) Option { return With("device", Str(v)) }
+
+// LinalgToMxfp8DeviceNone sets device to None.
+func LinalgToMxfp8DeviceNone() Option { return With("device", None()) }
+
+var fnLinalgFromMxfp8 = &function{path: "linalg.from_mxfp8"}
+
+// LinalgFromMxfp8 is linalg.from_mxfp8: Unpack 8-bit floating-point elements with one shared power-of-two scale for every 32 of them (to_mxfp8's answer) to float32: each value is its element times 2**(s - 127), s the scale byte of its block. Every such product is a float32 exactly, except one of 2**128 or more, which to_mxfp8 never writes: it is the infinity of its sign. The scale byte 255 is a NaN and makes every element of its block NaN; an element that is a NaN, or an infinity ('e5m2'), stays one. The same bits on the CPU and on every GPU, in both modes. count is the elements of a row, as in from_mxfp4; an element is one byte here, so it can only be codes' last extent. Raises ValueError for another count, or unless scales has codes' shape with its last extent one for every 32 elements of a row, the last block of a row being possibly shorter. Example: from_mxfp8([0x70, 0x78, 0xE8], [120]) is [1.0, 2.0, -0.5].
+// Its arrays: codes (U8/I32/I64); scales (U8/I32/I64).
+// Its options: LinalgFromMxfp8Element, LinalgFromMxfp8Count, LinalgFromMxfp8Device.
+// It returns the function's outputs by name: values (array).
+//
+// Arrays:
+//   - codes: The elements, one uint8 each.
+//   - scales: One uint8 scale for every 32 elements of a row.
+//
+// Outputs:
+//   - values: The float32 values, codes' shape.
+func LinalgFromMxfp8(codes Array, scales Array, opts ...Option) (Outputs, error) {
+	return fnLinalgFromMxfp8.call([]fnArray{{"codes", codes, rankAsGiven}, {"scales", scales, rankAsGiven}}, opts)
+}
+
+// LinalgFromMxfp8Element sets element: The element format the codes were packed in: 'e4m3' or 'e5m2'. One of 'e4m3', 'e5m2'. Default: 'e4m3'.
+func LinalgFromMxfp8Element(v string) Option { return With("element", Str(v)) }
+
+// LinalgFromMxfp8Count sets count: The elements of a row: codes' last extent (None is that). Default: None.
+func LinalgFromMxfp8Count(v int64) Option { return With("count", Int(v)) }
+
+// LinalgFromMxfp8CountNone sets count to None.
+func LinalgFromMxfp8CountNone() Option { return With("count", None()) }
+
+// LinalgFromMxfp8Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func LinalgFromMxfp8Device(v string) Option { return With("device", Str(v)) }
+
+// LinalgFromMxfp8DeviceNone sets device to None.
+func LinalgFromMxfp8DeviceNone() Option { return With("device", None()) }
+
+var fnLinalgToMxfp4 = &function{path: "linalg.to_mxfp4"}
+
+// LinalgToMxfp4 is linalg.to_mxfp4: Pack float32 values into 4-bit floating-point elements with one shared power-of-two scale for every 32 of them (the MXFP4 format of the Open Compute Project's Microscaling Formats specification, version 1.0). An element holds 0, 0.5, 1, 1.5, 2, 3, 4 or 6 and a sign. The blocks lie along the last axis: each row is cut into blocks of 32 from its start, and the last block of a row may be shorter. codes holds two elements a byte, the first in the low four bits; a row of odd length leaves the high four bits of its last byte 0. scales has x's shape with its last extent the number of blocks of a row, and a scale byte s stands for 2**(s - 127). The scale is the largest power of two not above the block's largest magnitude, divided by 4, and at least 2**-127. Each value divided by its scale is rounded to the nearest element, ties to even; a magnitude past 6 becomes 6. An infinity counts as the largest finite float32 and becomes 6. The format has no NaN: a NaN makes the scale of its block the NaN 255 and the block's codes 0, and every element of that block unpacks to NaN. A block of zeros has the scale byte 0. The specification leaves the scale of a block with an infinity, a NaN or only zeros open, and the order of two elements in a byte; these are this library's rules. The same bytes on the CPU and on every GPU, in both modes. from_mxfp4 is the way back. Raises ValueError for an x without an axis or without an element. Example: to_mxfp4([4.0, 1.0, -2.0]) is codes [0x26, 0x0C] and scales [127]. An x of shape (4, 99) has codes of shape (4, 50) and scales of shape (4, 4).
+// Its arrays: x (F32).
+// Its options: LinalgToMxfp4Device.
+// It returns the function's outputs by name: codes (data), scales (data).
+//
+// Arrays:
+//   - x: Values with at least one axis, converted to float32 once.
+//
+// Outputs:
+//   - codes: The elements, two a uint8, the first in the low four bits: x's shape with its last
+//     extent halved, rounded up.
+//   - scales: One uint8 scale for every 32 elements of a row: s stands for 2**(s - 127), and 255
+//     for NaN.
+func LinalgToMxfp4(x Array, opts ...Option) (Outputs, error) {
+	return fnLinalgToMxfp4.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// LinalgToMxfp4Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func LinalgToMxfp4Device(v string) Option { return With("device", Str(v)) }
+
+// LinalgToMxfp4DeviceNone sets device to None.
+func LinalgToMxfp4DeviceNone() Option { return With("device", None()) }
+
+var fnLinalgFromMxfp4 = &function{path: "linalg.from_mxfp4"}
+
+// LinalgFromMxfp4 is linalg.from_mxfp4: Unpack 4-bit floating-point elements with one shared power-of-two scale for every 32 of them (to_mxfp4's answer) to float32: each value is its element times 2**(s - 127), s the scale byte of its block. codes holds two elements a byte, the first in the low four bits, so a row of k bytes holds 2 k elements; a row of odd length is asked for with count=2 k - 1, which drops the last byte's high four bits. Every product is a float32 exactly, except one of 2**128 or more, which to_mxfp4 never writes: it is the infinity of its sign. The scale byte 255 is a NaN and makes every element of its block NaN. The same bits on the CPU and on every GPU, in both modes. Raises ValueError for another count, or unless scales has codes' shape with its last extent one for every 32 elements of a row, the last block of a row being possibly shorter. Example: from_mxfp4([0x26, 0x0C], [127], count=3) is [4.0, 1.0, -2.0].
+// Its arrays: codes (U8/I32/I64); scales (U8/I32/I64).
+// Its options: LinalgFromMxfp4Count, LinalgFromMxfp4Device.
+// It returns the function's outputs by name: values (data).
+//
+// Arrays:
+//   - codes: The elements, two a uint8, the first in the low four bits.
+//   - scales: One uint8 scale for every 32 elements of a row.
+//
+// Outputs:
+//   - values: The float32 values, codes' shape with its last extent the elements of a row.
+func LinalgFromMxfp4(codes Array, scales Array, opts ...Option) (Outputs, error) {
+	return fnLinalgFromMxfp4.call([]fnArray{{"codes", codes, rankAsGiven}, {"scales", scales, rankAsGiven}}, opts)
+}
+
+// LinalgFromMxfp4Count sets count: The elements of a row: twice codes' last extent (None), or one less for a row of odd length. Default: None.
+func LinalgFromMxfp4Count(v int64) Option { return With("count", Int(v)) }
+
+// LinalgFromMxfp4CountNone sets count to None.
+func LinalgFromMxfp4CountNone() Option { return With("count", None()) }
+
+// LinalgFromMxfp4Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func LinalgFromMxfp4Device(v string) Option { return With("device", Str(v)) }
+
+// LinalgFromMxfp4DeviceNone sets device to None.
+func LinalgFromMxfp4DeviceNone() Option { return With("device", None()) }
+
 var fnLinalgMatrixBalance = &function{path: "linalg.matrix_balance"}
 
 // LinalgMatrixBalance is linalg.matrix_balance: Balance a square matrix (scipy.linalg.matrix_balance): B = T^-1 A T, where T permutes the eigenvalues that stand alone to the ends (permute) and scales the rest by powers of 2 until each row's norm is near its column's (scale). Returns (B, T), or with separate=True the scales and the permutation in T's place: (B, scale, perm), where SciPy pairs the last two. A real matrix; float32 is answered as float32. The scales are chosen in float64, one line of the matrix after another, each line's norms and products on the library's device; the bits are the same everywhere. Raises ValueError for a matrix that is not square, or an infinity or NaN. Example: matrix_balance([[1, 64], [1, 1]]) is ([[1, 8], [8, 1]], [[8, 0], [0, 1]]).
@@ -18283,6 +18399,116 @@ func LinalgMatrixBalanceDevice(v string) Option { return With("device", Str(v)) 
 
 // LinalgMatrixBalanceDeviceNone sets device to None.
 func LinalgMatrixBalanceDeviceNone() Option { return With("device", None()) }
+
+var fnLinalgMatmulFp8 = &function{path: "linalg.matmul_fp8"}
+
+// LinalgMatmulFp8 is linalg.matmul_fp8: Matrix product op(a) @ op(b) of two 2-D arrays of which one or both hold 8-bit floating-point codes (uint8, as to_fp8 returns them), with a float32 product. An operand of codes has an element format ('e4m3': 4 exponent and 3 fraction bits; 'e5m2': 5 and 2) and one scale byte s for the whole array, which stands for 2**(s - 127); the other operand may be float32 numbers. Each code is turned into its exact float32 value as it is read, and the sums are float32 sums in the one fixed order of linalg.matmul, so in identical mode the product has exactly the bits of linalg.matmul(from_fp8(a, scale_a, element_a), from_fp8(b, scale_b, element_b)), the same on the CPU and on every GPU; fast mode runs the same computation. The arithmetic is float32; what the codes save is the memory of the operands, a quarter of float32's. A NaN code, or the scale byte 255, makes the cells it enters NaN. Raises TypeError when neither operand is uint8 codes, ValueError for operands that are not 2-D, for contracted extents that differ, for both transposes together, and for a scale or an element format given for a float32 operand. Example: codes, scale = to_fp8([[1.0, 2.0], [3.0, 4.0]]) gives the uint8 codes [[104, 112], [116, 120]] and the scale 121, and matmul_fp8(codes, [[1.0], [1.0]], scale_a=scale) is [[3.0], [7.0]].
+// Its arrays: a (F32/U8); b (F32/U8).
+// Its options: LinalgMatmulFp8ScaleA, LinalgMatmulFp8ScaleB, LinalgMatmulFp8ElementA, LinalgMatmulFp8ElementB, LinalgMatmulFp8TransposeA, LinalgMatmulFp8TransposeB, LinalgMatmulFp8Device.
+// It returns the function's outputs by name: product (data).
+//
+// Arrays:
+//   - a: The left operand, (m, k), or (k, m) with transpose_a: uint8 codes, or float32 numbers.
+//   - b: The right operand, (k, n), or (n, k) with transpose_b: uint8 codes, or float32 numbers.
+//
+// Outputs:
+//   - product: The (m, n) float32 product.
+func LinalgMatmulFp8(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnLinalgMatmulFp8.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
+}
+
+// LinalgMatmulFp8ScaleA sets scale_a: The scale byte of a's codes, 0 to 255, as to_fp8 returned it: s stands for 2**(s - 127), and 255 for NaN. None is 127, a scale of 1. Refused for a float32 a. Default: None.
+func LinalgMatmulFp8ScaleA(v int64) Option { return With("scale_a", Int(v)) }
+
+// LinalgMatmulFp8ScaleANone sets scale_a to None.
+func LinalgMatmulFp8ScaleANone() Option { return With("scale_a", None()) }
+
+// LinalgMatmulFp8ScaleB sets scale_b: The scale byte of b's codes; None is 127. Refused for a float32 b. Default: None.
+func LinalgMatmulFp8ScaleB(v int64) Option { return With("scale_b", Int(v)) }
+
+// LinalgMatmulFp8ScaleBNone sets scale_b to None.
+func LinalgMatmulFp8ScaleBNone() Option { return With("scale_b", None()) }
+
+// LinalgMatmulFp8ElementA sets element_a: The element format of a's codes: 'e4m3' (None is that) or 'e5m2'. Refused for a float32 a. One of 'e4m3', 'e5m2'. Default: None.
+func LinalgMatmulFp8ElementA(v string) Option { return With("element_a", Str(v)) }
+
+// LinalgMatmulFp8ElementANone sets element_a to None.
+func LinalgMatmulFp8ElementANone() Option { return With("element_a", None()) }
+
+// LinalgMatmulFp8ElementB sets element_b: The element format of b's codes: 'e4m3' (None is that) or 'e5m2'. Refused for a float32 b. One of 'e4m3', 'e5m2'. Default: None.
+func LinalgMatmulFp8ElementB(v string) Option { return With("element_b", Str(v)) }
+
+// LinalgMatmulFp8ElementBNone sets element_b to None.
+func LinalgMatmulFp8ElementBNone() Option { return With("element_b", None()) }
+
+// LinalgMatmulFp8TransposeA sets transpose_a: The stored a is the transpose of the left operand. Nothing is copied: the same codes and the same scale are read down the columns. Default: False.
+func LinalgMatmulFp8TransposeA(v bool) Option { return With("transpose_a", Bool(v)) }
+
+// LinalgMatmulFp8TransposeB sets transpose_b: The stored b is the transpose of the right operand; both flags together are refused. Default: False.
+func LinalgMatmulFp8TransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
+
+// LinalgMatmulFp8Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func LinalgMatmulFp8Device(v string) Option { return With("device", Str(v)) }
+
+// LinalgMatmulFp8DeviceNone sets device to None.
+func LinalgMatmulFp8DeviceNone() Option { return With("device", None()) }
+
+var fnLinalgToFp8 = &function{path: "linalg.to_fp8"}
+
+// LinalgToFp8 is linalg.to_fp8: Pack float32 values into 8-bit floating-point codes with one power-of-two scale for the whole array, the form linalg.matmul_fp8 multiplies. Returns (codes, scale): codes has x's shape, one uint8 an element (the sign in the highest bit, then the exponent, then the fraction); scale is an integer s, 0 to 254, that stands for 2**(s - 127). The scale is the largest power of two not above the array's largest magnitude, divided by the largest power of two of the element format (2**8 for 'e4m3', 2**15 for 'e5m2'), and at least 2**-127; an array of zeros has the scale 0. Each value divided by the scale is rounded to the nearest element, ties to even; a magnitude past the largest finite element (448, or 57344) becomes that element, or with saturate=False a NaN ('e4m3') or an infinity ('e5m2'). An infinity counts as the largest finite float32; a NaN stays a NaN and does not change the scale. These are linalg.to_mxfp8's rules with the whole array as one block. An array and its transpose have the same scale, so a packed matrix is multiplied from either side without packing it again. The same bytes on the CPU and on every GPU, in both modes. from_fp8 is the way back. Raises ValueError for an x without an element. Example: to_fp8([1.0, 2.0, -0.5]) is codes [0x70, 0x78, 0xE8] and scale 120.
+// Its arrays: x (F32).
+// Its options: LinalgToFp8Element, LinalgToFp8Saturate, LinalgToFp8Device.
+// It returns the function's outputs by name: codes (data), scale (data).
+//
+// Arrays:
+//   - x: Values of any shape, converted to float32 once.
+//
+// Outputs:
+//   - codes: The elements, one uint8 each, x's shape.
+//   - scale: The array's one scale byte, an integer: s stands for 2**(s - 127).
+func LinalgToFp8(x Array, opts ...Option) (Outputs, error) {
+	return fnLinalgToFp8.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// LinalgToFp8Element sets element: The element format: 'e4m3' (4 exponent and 3 fraction bits) or 'e5m2' (5 and 2: a wider range, fewer digits). One of 'e4m3', 'e5m2'. Default: 'e4m3'.
+func LinalgToFp8Element(v string) Option { return With("element", Str(v)) }
+
+// LinalgToFp8Saturate sets saturate: What a magnitude past the largest finite element becomes: that element (True), or a NaN for 'e4m3' and an infinity for 'e5m2' (False). Default: True.
+func LinalgToFp8Saturate(v bool) Option { return With("saturate", Bool(v)) }
+
+// LinalgToFp8Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func LinalgToFp8Device(v string) Option { return With("device", Str(v)) }
+
+// LinalgToFp8DeviceNone sets device to None.
+func LinalgToFp8DeviceNone() Option { return With("device", None()) }
+
+var fnLinalgFromFp8 = &function{path: "linalg.from_fp8"}
+
+// LinalgFromFp8 is linalg.from_fp8: Unpack 8-bit floating-point codes with one power-of-two scale for the whole array (to_fp8's answer) to float32: each value is its element times 2**(scale - 127). Every such product is a float32 exactly, except one of 2**128 or more, which to_fp8 never writes: it is the infinity of its sign. The scale 255 is a NaN and makes every value NaN; a code that is a NaN, or an infinity ('e5m2'), stays one. These are the values linalg.matmul_fp8 multiplies. The same bits on the CPU and on every GPU, in both modes. Raises ValueError for a scale outside 0 to 255. Example: from_fp8([0x70, 0x78, 0xE8], 120) is [1.0, 2.0, -0.5].
+// Its arrays: codes (U8/I32/I64).
+// Its options: LinalgFromFp8Scale, LinalgFromFp8Element, LinalgFromFp8Device.
+// It returns the function's outputs by name: values (data).
+//
+// Arrays:
+//   - codes: The elements, one uint8 each, of any shape.
+//
+// Outputs:
+//   - values: The float32 values, codes' shape.
+func LinalgFromFp8(codes Array, opts ...Option) (Outputs, error) {
+	return fnLinalgFromFp8.call([]fnArray{{"codes", codes, rankAsGiven}}, opts)
+}
+
+// LinalgFromFp8Scale sets scale: The array's scale byte, 0 to 255, as to_fp8 returned it; 127 is a scale of 1. Default: 127.
+func LinalgFromFp8Scale(v int64) Option { return With("scale", Int(v)) }
+
+// LinalgFromFp8Element sets element: The element format the codes were packed in: 'e4m3' or 'e5m2'. One of 'e4m3', 'e5m2'. Default: 'e4m3'.
+func LinalgFromFp8Element(v string) Option { return With("element", Str(v)) }
+
+// LinalgFromFp8Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func LinalgFromFp8Device(v string) Option { return With("device", Str(v)) }
+
+// LinalgFromFp8DeviceNone sets device to None.
+func LinalgFromFp8DeviceNone() Option { return With("device", None()) }
 
 var fnLinalgSqrtm = &function{path: "linalg.sqrtm"}
 

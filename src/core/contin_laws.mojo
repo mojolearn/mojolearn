@@ -56,7 +56,7 @@ from core.d64_words import (
 )
 from core.special_bessel_d64 import sx_iv
 from core.special_d64 import sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_gammaln_pub, sd_log1mexp, sd_log1p, sd_logaddexp, sd_logit, sd_ndtr, sd_ndtri, sd_softplus
-from core.special_dist_d64 import gl16_node, sx_kolmogorov
+from core.special_dist_d64 import gl16_at, sx_kolmogorov
 from core.tails_d64 import (
     _d_gamma_log_front, _d_log1pmx, _d_stirling_tail, d_beta_log_front, d_beta_low_log, d_beta_odds_inv, d_betainc, d_betaincc,
     d_betaincinv, d_gamma_temme_at, d_gammainc, d_gammaincc, d_gammaincinv, d_gammainccinv, d_log_beta_lower,
@@ -860,12 +860,14 @@ def _argus_mass(x: D64, chi: D64) -> D64:
     var middle = dsub(top, half)
     var total = D64_ZERO
     for k in range(8):  # small-loop(the rule's pairs of nodes)
-        var node = gl16_node(k)
-        var off = dmul(half, node[0])
+        var gx = D64_ZERO
+        var gw = D64_ZERO
+        gl16_at(k, gx, gw)
+        var off = dmul(half, gx)
         var one = dadd(middle, off)
         var two = dsub(middle, off)
         var pair = dadd(dmul(dsqrt(one), dexp(dneg(one))), dmul(dsqrt(two), dexp(dneg(two))))
-        total = dadd(total, dmul(node[1], pair))
+        total = dadd(total, dmul(gw, pair))
     return ddiv(dmul(dmul(D64_TWO, half), total), dsqrt(_PI))  # 1 / Gamma(3/2) = 2 / sqrt(pi)
 
 
@@ -1128,18 +1130,20 @@ def _breit_rule[UPPER: Bool](x: D64, rho: D64) -> D64:
     quantile there 8e-14 off.)"""
     var total = D64_ZERO
     for k in range(8):  # small-loop(the rule's pairs of nodes)
-        var node = gl16_node(k)
+        var gx = D64_ZERO
+        var gw = D64_ZERO
+        gl16_at(k, gx, gw)
         for side in range(2):  # small-loop(the node above and below the middle)
-            var u = dmul(D64_HALF, dadd(D64_ONE, node[0] if side == 0 else dneg(node[0])))
+            var u = dmul(D64_HALF, dadd(D64_ONE, gx if side == 0 else dneg(gx)))
             comptime if UPPER:
                 var s = ddiv(dmul(rho, u), x)
                 var one = dsub(D64_ONE, dmul(s, s))
                 var two = ddiv(dmul(s, u), x)
-                total = dadd(total, dmul(node[1], ddiv(dmul(u, u), dadd(dmul(one, one), dmul(two, two)))))
+                total = dadd(total, dmul(gw, ddiv(dmul(u, u), dadd(dmul(one, one), dmul(two, two)))))
             else:
                 var t = dmul(x, u)
                 var a = dmul(dsub(t, rho), dadd(t, rho))
-                total = dadd(total, ddiv(node[1], dadd(dmul(a, a), dmul(rho, rho))))
+                total = dadd(total, ddiv(gw, dadd(dmul(a, a), dmul(rho, rho))))
     var half = dmul(D64_HALF, total)
     return half
 

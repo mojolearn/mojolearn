@@ -531,7 +531,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     ss_from_lower(gram_a, k)
     for i in range(q):  # small-loop(the rows of S: the first k are X)
         for j in range(k):
-            gram_a.append(Float32(1.0 if i == j else 0.0))
+            gram_a.append(Float32(1.0) if i == j else Float32(0.0))
     var pack = _stepped(ops, st, gram_a, k, False)
     var values = List[Float32](length=k, fill=Float32(0.0))
     if not _ritz_values(pack, k, q, k, st.largest, values):

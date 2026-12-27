@@ -243,9 +243,9 @@ def sy_range_unit(t: Int, f: FP, q: IP):
     st_put64(f, dst + 8, nans)
     st_put64(f, dst + 10, refused)
     if p(q, 3) >= 0:
-        st(f, p(q, 3) + t, Float32(1.0 if nans > 0 else 0.0))
+        st(f, p(q, 3) + t, Float32(1.0) if nans > 0 else Float32(0.0))
     if p(q, 4) >= 0:
-        st(f, p(q, 4) + t, Float32(1.0 if refused > 0 else 0.0))
+        st(f, p(q, 4) + t, Float32(1.0) if refused > 0 else Float32(0.0))
 
 
 def sy_mean_unit(t: Int, f: FP, q: IP):
@@ -549,7 +549,7 @@ def sy_correlation_unit(t: Int, f: FP, q: IP):
     var s = SIMD[DType.uint64, 8](0)
     for b in range(nb):  # the candidate's blocks
         var rec = p(q, 0) + 12 * (t * nb + b)
-        for k in range(5):  # small-loop(the record's sums)
+        comptime for k in range(5):  # (the record's sums: each lane a compile-time one, lane w952)
             s[k] = dadd(s[k], _get_d(f, rec + 2 * k))
     var centre = _get_d(f, p(q, 0) + 12 * t * nb + 10)
     var n = dfrom_int(p(q, 3))
@@ -777,7 +777,7 @@ def sy_expectile_sum_unit(t: Int, f: FP, q: IP):
     var weights = p(q, 1)
     if weights >= 0:
         weights += 2 * line * p(q, 2)
-    var s = SIMD[DType.uint64, 4](0)
+    var s = Array[UInt64, 4](fill=D64_ZERO)  # (an array: the word is chosen by the value's side, at run time; lane w952)
     if st_get64(f, state + 2) == 0:
         for i in range(b * SU_BLOCK, min(p(q, 2), (b + 1) * SU_BLOCK)):  # one block's values
             var x = _get_d(f, values + 2 * i)
@@ -802,7 +802,7 @@ def sy_expectile_step_unit(t: Int, f: FP, q: IP):
         return
     var s = SIMD[DType.uint64, 4](0)
     for b in range(p(q, 1)):  # the line's blocks
-        for k in range(4):  # small-loop(the record)
+        comptime for k in range(4):  # (the record: each lane a compile-time one, lane w952)
             s[k] = dadd(s[k], _get_d(f, p(q, 0) + 8 * (t * p(q, 1) + b) + 2 * k))
     var alpha = _get_d(f, p(q, 2))
     var under = dsub(D64_ONE, alpha)

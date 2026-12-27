@@ -80,16 +80,17 @@ def _contract(m: Int, n: Int, k: Int, op: Int, ka: Int, kb: Int, sa: Int, sb: In
     var b_codes = _codes(n * k, state)
     var a_words = _words(m * k, state)
     var b_words = _words(n * k, state)
+    # the float32 words are settled first: an address is taken only from storage that is not replaced after it
+    if ka != FP8_F32:
+        a_words = _decoded(a_codes, m * k, ka, sa)
+    if kb != FP8_F32:
+        b_words = _decoded(b_codes, n * k, kb, sb)
     var a_at = Int(a_codes.unsafe_ptr())
     var b_at = Int(b_codes.unsafe_ptr())
     if ka == FP8_F32:
         a_at = Int(a_words.unsafe_ptr())
-    else:
-        a_words = _decoded(a_codes, m * k, ka, sa)
     if kb == FP8_F32:
         b_at = Int(b_words.unsafe_ptr())
-    else:
-        b_words = _decoded(b_codes, n * k, kb, sb)
     var got = List[UInt32](length=m * n, fill=UInt32(1))
     var want = List[UInt32](length=m * n, fill=UInt32(2))
     var cells = fp8_gemm_native([Int(got.unsafe_ptr()), a_at, b_at], [m, n, k, op, ka, kb, sa, sb])
@@ -168,6 +169,8 @@ def test_products_by_hand() raises:
                         [2, 1, 2, OP_NN, MX_E4M3, FP8_F32, 255, 127])
     require(_is_nan(cw[0]) and _is_nan(cw[1]), "the scale byte 255")
     _ = len(special)
+    _ = len(a)
+    _ = len(ones)
     _ = len(ones)
     # THE FOLD: k = 385 is four leaves (0 .. 127, 128 .. 255, 256 .. 383, 384). At the scale 2^4 (byte 131) 0x78 is 2^12 and
     # 0x18 is 1: the products are 2^24 at step 0 and 1 at steps 256 and 384, so the leaves are 2^24, 0, 1, 1 and the tree

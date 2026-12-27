@@ -105,20 +105,16 @@ case "$target" in
         # (bindings/merged_build.sh, the release's MOJOLEARN_APPLE_ACCELERATOR, tools/bincache.py), so the C Metal
         # library is built for the same accelerator unless the caller names another; and the wheel's minimum macOS
         # (merged_build.sh's link flags, MACOS_FLOOR 11.0) instead of the SDK's
-        # THE METAL PAYLOADS' MINIMUM MACOS IS THIS TARGET'S NAME (lane w508, 2026-12-19). The Mojo compiler writes each
-        # kernel's AIR with its own target triple and packs it with `xcrun -sdk macosx metal` into the embedded
-        # metallib; metal-objdump reads that triple's version as the payload's platform version (tools/ops/macos_floor.py
-        # metal_floor). The compiler holds two triples, air64-apple-macosx15.0.0 and air64-apple-macosx26.0.0 (the
-        # Mojo 1.2.0 binary's strings beside `metal.air_target_triple`), and its target table has two Apple targets per
-        # chip: `apple-m1` and `apple-m1-metal4` ("Apple M1 (Metal 4.0 / macOS 26+)"; Modular's Hardware compatibility
-        # page: "Each chip has a second arch target for Metal 4, which requires macOS 26 or later"). The family spelling
-        # `metal:1` named neither: on the release laptop (macOS 26, Xcode 26, whose SDK declares Metal 4) it took the
-        # Metal 4 form, so every payload of 0.9.1 carried air64-apple-macosx26.0.0 (47 of 47 AIR modules of
-        # libmojolearn_unit_nnmodels_metal_identical.dylib) and the wheel was tagged macosx_26_0. `apple-m1` is the
-        # documented M1 target without Metal 4: its AIR is macOS 15, the Mojo runtime's own floor, so the wheel installs
-        # on macOS 15 and later. The pack holds it there (tools/release_tool/build_macos.py --macos-floor 15.0: a payload
-        # above it refuses the wheel). core/apple_air.mojo picks the pre-Metal-4 simdgroup spelling for this target.
-        # The name is stated once, with the minimum macOS it gives: tools/ops/macos_floor.py METAL_ACCELERATOR.
+        # THE METAL PAYLOADS' MINIMUM MACOS (lane w508, 2026-12-19; corrected by lane w943, 2026-12-26). The Mojo compiler
+        # passes each kernel to `xcrun -sdk macosx metal` with no macOS version, and Apple's tool then takes the newest
+        # macOS of the installed SDK: 0.9.1 (built for `metal:1`) and the first build for `apple-m1` both carried
+        # air64-apple-macosx26.0.0 in every payload, although both names are the same Metal 3.2 / AIR 2.7 target in the
+        # libraries. So the name alone does not decide it: tools/compile_slot.sh gives the compile of a Metal target
+        # MACOSX_DEPLOYMENT_TARGET = tools/ops/macos_floor.py METAL_MINIMUM_MACOS, which Apple's tool reads. A Metal
+        # build therefore runs with --slot; one without it is refused by the payload check below when the SDK is newer.
+        # (The unset below is for the links, whose minimum macOS is in the flags.) The name still matters: `apple-m1`
+        # is the target without Metal 4 (`apple-m1-metal4` needs macOS 26), core/apple_air.mojo picks the pre-Metal-4
+        # simdgroup spelling for it, and it is stated once: tools/ops/macos_floor.py METAL_ACCELERATOR.
         apple_accel=${MOJOLEARN_APPLE_ACCELERATOR-$(python3 "$(dirname "$0")/macos_floor.py" --metal-accelerator)}
         case "$apple_accel" in
             *[!A-Za-z0-9:_.-]*) echo "capi_build: MOJOLEARN_APPLE_ACCELERATOR='$apple_accel': ONE accelerator name (e.g. apple-m1)" >&2; exit 2 ;;

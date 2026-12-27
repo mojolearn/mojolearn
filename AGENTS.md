@@ -1327,6 +1327,14 @@ can bundle changes together and require more compiles than necessary". The orche
   candidate: it never touches main, tags or PyPI (Andrew, 2026-11-09).
 - Mac compiles (the release's Apple build) go through the slot semaphore: `bash tools/compile_slot.sh <command>`.
   The slot count and the laptop's one-compiler-worker rule live in that script and only there.
+- **A laptop compile has a memory limit (Andrew, 2026-12-26: "take steps to make sure we don't have crashes like that
+  again ... set limits ... to how we are doing things with metal").** The laptop panicked twice on 2026-12-26 because
+  Apple's Metal linker grew past 20 GiB on one kernel. Every laptop compile, Metal ones above all, runs through
+  `tools/compile_slot.sh`, whose watcher (`tools/ops/compile_memory_guard.sh`: the limits and the evidence are there)
+  ends the compile before the machine runs out of memory. Never run `mojo build`, `metal`, `air-lld` or a tool that
+  calls them on the laptop outside the slot, and never with the watcher off. A compile the watcher ended is a
+  defect in the kernel it names: fix the kernel (or record the ask for Modular / Apple); never raise the limit to
+  get it through. One compile at a time on the laptop.
 - **Apple compiles start on the laptop, with the round (Andrew, 2026-11-30).** The laptop builds the Apple wheel's
   units itself, started when the GitHub build of an integration round is dispatched; it never waits on hosted
   macOS runners (2026-11-30: a hosted run sat queued 35 minutes, built 26 of 97 units in the next 70 and ended

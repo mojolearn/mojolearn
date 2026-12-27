@@ -25,8 +25,8 @@ diff --git a/x_prep/stats_goodness.mojo b/x_prep/stats_goodness.mojo
          var under = dmul(dmul(dfrom_int(total - 1), dfrom_int(total - 2)), dfrom_int(total - 3))
 -        stat = ddiv(dsub(a2, m), dsqrt(ddiv(top, under)))
 +        stat = dsub(a2, m)  # SABOTAGE w765b-goodness-terms: not standardized, both columns
-         if dlt(stat, _critical(0, m)):
-             pv = _critical_level(0)
+         if dlt(stat, _critical[0](m)):
+             pv = _critical_level[0]()
              cap = Float32(-1)
 @@ -640,7 +640,7 @@
                      var gap = dsub(_get_d(f, p(q, 0) + 4 * (t * w + i)), _get_d(f, p(q, 1) + 4 * (t * w + i)))

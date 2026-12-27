@@ -3,6 +3,6 @@ diff --git a/image/ndi_entry.mojo b/image/ndi_entry.mojo
 +++ b/image/ndi_entry.mojo
 @@ -504,3 +504,3 @@ def _form(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int
          var axis = r.axis(len(p.dims), _where("sobel" if sobel else "prewitt"))
--        _ = _edge(p, axis, Float32(2.0 if sobel else 1.0), ndi_fmodes(r.mode_text(), len(p.dims)), 0, 1, 0)
+-        _ = _edge(p, axis, Float32(2.0) if sobel else Float32(1.0), ndi_fmodes(r.mode_text(), len(p.dims)), 0, 1, 0)
 +        _ = _edge(p, axis, Float32(1.0), ndi_fmodes(r.mode_text(), len(p.dims)), 0, 1, 0)  # SABOTAGE w753-sobel-centre: sobel runs prewitt
      elif operation == NDIMAGE_FN_LAPLACE:
