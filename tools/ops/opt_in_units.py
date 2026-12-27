@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE OPT-IN UNITS of the split C library (lane w955, 2026-12-26; AGENTS.md part 5 "Compilation and verification are
+untangled"): library units whose code runs only for a caller that gives one parameter one value.
+
+WHY. The planning tools read which units a verify test can run from the seams (tools/ops/check_tiers.py THE SEAM REACH):
+a unit whose files hold a split form reaches the unit that form calls. For a unit entered only on request that edge is
+false for every test that does not ask, so an edit of the unit re-recorded every verify test of its caller and
+replayed the caller's conformance cases.
+
+THE ENTRY (tools/ops/capi_units.json, a unit's optional "opt_in"):
+
+    "opt_in": {"seam": "<the seam module, a key of front.overlay>", "param": "<parameter>", "value": "<its text value>"}
+
+It states: the unit is entered through that seam only by a state built with that parameter at that value. Then
+  - the edge (seam, unit) is no reach of any library that holds the seam (`edges`; check_tiers.unit_reach). Another
+    seam that calls the unit, and another unit the same seam calls, stay edges;
+  - a verify test that asks (`asks`) lies in the opt-in unit's own table and reference file, whatever estimator it
+    makes (tools/ops/gen_verify_table.py verify_units). Its row still reaches the units of every class and function it
+    names, so it is run again when its caller's unit changes;
+  - a conformance case that asks belongs to the opt-in unit beside the units of its names (check_tiers.case_index).
+The parameter's default is never the opted value (`default_problems`), and the seam's split form calls the unit
+(tools/ops/check_split_seams.py): both are checked, because a wrong entry would leave a test carried that must run.
+No build step reads the entry.
+
+HOW A TEST IS MATCHED (`asks`). On its parsed source, never on its text: a parameter NAME together with its VALUE. The
+name is the parameter's, alone or as the last part of a nested name (`mlp__operand_format`); the value is one whole
+text equal to the opted one, anywhere in what that name is given (a construct value, a make's, a set_params or grid
+candidate, a call's keyword, an entry of a dict or a pair). A note, a refusal's words or another parameter that merely
+holds the words does not match. A wrong yes costs an extra run (the test still reaches its own classes); a wrong no
+would skip one, so a test whose source cannot show the value (a state read from stored bytes, a function that builds
+such a state itself) must not be written without naming the parameter in its construction.
+
+Stdlib only; pure functions over parsed JSON. PARALLEL PLAN: none; one short walk per test, inside the callers' passes.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+KEYS = ("seam", "param", "value")
+#: the keys under which a construct value, a case value or a grid entry names its parameter
+NAMED_BY = ("param", "key")
+
+
+class OptInError(ValueError):
+    """An "opt_in" entry of the unit map that does not read (its words name the unit)."""
+
+
+def entries(m: dict) -> list[tuple[str, str, str, str]]:
+    """[(unit, seam, param, value)] of the unit map M, in its order. OptInError when an entry is not three nonempty
+    texts, names a seam the front does not overlay, or repeats another unit's parameter and value (one test would then
+    belong to two tables)."""
+    overlay = (m.get("front") or {}).get("overlay") or {}
+    out, seen = [], {}
+    for u in m.get("units", []):
+        o = u.get("opt_in")
+        if o is None:
+            continue
+        name = u["unit"]
+        if not isinstance(o, dict) or set(o) != set(KEYS) or not all(isinstance(o[k], str) and o[k] for k in KEYS):
+            raise OptInError("unit %s: opt_in is {\"seam\", \"param\", \"value\"}, three texts" % name)
+        if o["seam"] not in overlay:
+            raise OptInError("unit %s: opt_in names the seam %s, which is no key of front.overlay" % (name, o["seam"]))
+        ask = (o["param"], o["value"])
+        if ask in seen:
+            raise OptInError("units %s and %s: both opt_in on %s=%r" % (seen[ask], name, *ask))
+        seen[ask] = name
+        out.append((name, o["seam"], o["param"], o["value"]))
+    return out
+
+
+def edges(m: dict) -> set[tuple[str, str]]:
+    """{(seam module, unit)}: the seam calls that are no reach of the library holding the seam (module note)."""
+    return {(seam, unit) for unit, seam, _param, _value in entries(m)}
+
+
+def of_repo(repo) -> list[tuple[str, str, str, str]]:
+    """`entries` of REPO's unit map; [] when it has none."""
+    path = Path(repo) / "tools" / "ops" / "capi_units.json"
+    return entries(json.loads(path.read_text())) if path.is_file() else []
+
+
+def _names(word, param: str) -> bool:
+    return isinstance(word, str) and (word == param or word.endswith("__" + param))
+
+
+def _holds(x, value: str) -> bool:
+    """Whether the parsed value X is, or holds at any depth, the text VALUE."""
+    stack = [x]
+    while stack:
+        v = stack.pop()
+        if isinstance(v, str):
+            if v == value:
+                return True
+        elif isinstance(v, dict):
+            stack.extend(v.values())
+        elif isinstance(v, (list, tuple)):
+            stack.extend(v)
+    return False
+
+
+def asks(source, param: str, value: str) -> bool:
+    """Whether the parsed test or case SOURCE gives parameter PARAM the text VALUE anywhere (module note HOW A TEST IS
+    MATCHED): in the form {"param" | "key": name, <its value>}, {name: value} or [name, value]."""
+    stack = [source]
+    while stack:
+        x = stack.pop()
+        if isinstance(x, dict):
+            if (any(_names(x.get(k), param) for k in NAMED_BY)
+                    and any(_holds(v, value) for k, v in x.items() if k not in NAMED_BY)):
+                return True
+            if any(_names(k, param) and _holds(v, value) for k, v in x.items()):
+                return True
+            stack.extend(v for v in x.values() if isinstance(v, (dict, list, tuple)))
+        elif isinstance(x, (list, tuple)):
+            if any(_names(v, param) for v in x) and any(_holds(v, value) for v in x):
+                return True
+            stack.extend(v for v in x if isinstance(v, (dict, list, tuple)))
+    return False
+
+
+def default_problems(m: dict, estimators) -> list[str]:
+    """Every opt-in parameter that no estimator of ESTIMATORS (the manifest's rows) takes, or whose default is the
+    opted value (every test that leaves it out would then enter the unit with no edge to say so)."""
+    problems = []
+    for unit, _seam, param, value in entries(m):
+        found = [(e.get("name"), p) for e in estimators if isinstance(e, dict)
+                 for p in e.get("params") or [] if isinstance(p, dict) and p.get("name") == param]
+        if not found:
+            problems.append("unit %s: no estimator takes its opt_in parameter %s" % (unit, param))
+        problems += ["unit %s: %s's default of %s is the opted value %r" % (unit, name, param, value)
+                     for name, p in found if p.get("default") == value]
+    return problems
