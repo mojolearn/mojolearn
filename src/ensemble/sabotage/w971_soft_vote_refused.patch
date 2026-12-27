@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_frozen_admit.mojo b/ensemble/meta_frozen_admit.mojo
+--- a/ensemble/meta_frozen_admit.mojo
++++ b/ensemble/meta_frozen_admit.mojo
+@@ -149,7 +149,7 @@
+     if kind == META_VOTE_CLASSIFIER:
+         if flag == 0.0:
+             return _place_or_value(frozen_codes_within(known, k), name)
+-        if count == k:
++        if count < 0:  # SABOTAGE w971-soft-vote-refused (lane w971): a soft vote takes no columns of other names
+             return FROZEN_IN_PLACE
+         raise Error(meta_frozen_refusal(name, "voting='soft' averages its estimators' probabilities column by column"))
+     if kind == META_BAG_CLASSIFIER:

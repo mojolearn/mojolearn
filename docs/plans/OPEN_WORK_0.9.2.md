@@ -1295,16 +1295,15 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   its digest and its import; a search over a frozen classifier inside another search or an RFE, which serves a `y` with a
   class that classifier never saw as the search alone does; the byte language model's FP8 and FP4 loading (section E1b).
   Audit w965a: such a search is also served inside a `Pipeline` whose last step alone reads `y`, a
-  `MultiOutputClassifier` and a `FixedThresholdClassifier`; every other meta-estimator refuses other classes in words.
+  `MultiOutputClassifier` and a `FixedThresholdClassifier`; the other meta-estimators: lane w971, below.
   The commands: `~/mojolearn-evidence/w965/needs.txt`.
-- **A `FrozenEstimator` DIRECTLY inside a meta-estimator that hands codes, with as many classes in `y` as the frozen
-  classifier's but other ones (found by audit w965a, 2026-12-27; older than lane w965).** `VotingClassifier`,
-  `StackingClassifier`, `BaggingClassifier`, `MultiOutputClassifier`, `SelfTrainingClassifier`,
-  `FixedThresholdClassifier` and `TunedThresholdClassifierCV` give the frozen classifier's class k the name of `y`'s class
-  k: `_fit_frozen` (`src/ensemble/ensemble_member.mojo`) sees codes and can compare the counts alone. A search over the
-  frozen classifier in the same place is now compared by its labels (`_handed_check`,
-  `src/model_selection/meta_admit_search.mojo`), and `CalibratedClassifierCV` and `Pipeline` compare theirs. The repair:
-  the labels of the fit reach the nested frozen plan at the fit-time admission of these kinds, at any depth.
+- To compile and run (lane w971, written 2026-12-27): a frozen classifier directly, at the end of a `Pipeline` or below a
+  search inside each meta-estimator, where `y` holds other classes than it was fitted on: one comparison per fit
+  (`src/ensemble/meta_frozen_admit.mojo`, whose note says what scikit-learn 1.9.1 does for each kind) and that answer, or
+  a refusal in words where scikit-learn raises. The commands: `~/mojolearn-evidence/w971/needs.txt`. Left to
+  `src/core/member_schema_run.mojo` (lane w968a's file; the exact text is in needs.txt section 5): a
+  `SelfTrainingClassifier`'s `transduction_` where `y` holds a label the frozen classifier never saw is refused in words,
+  since an attribute's codes are named by `classes_` alone.
 
 - (OWNER: lane w961) **Far logarithms of t, f and beta at very large shapes (found by audit w953b, 2026-12-27; older than that lane).**
   `logcdf` / `logsf` below 1e-300 at shapes past about 1e11 lose digits (`stats.t.logsf(40, 1e15)`: relative error

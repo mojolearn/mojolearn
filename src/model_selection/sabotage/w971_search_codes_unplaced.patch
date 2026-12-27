@@ -1,0 +1,12 @@
+diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
+--- a/model_selection/meta_admit_search.mojo
++++ b/model_selection/meta_admit_search.mojo
+@@ -1229,7 +1229,7 @@
+         labels.seen = own.count()
+         words.kept = kept^
+         if not joins:
+-            words.places = places^
++            words.places = List[Int]()  # SABOTAGE w971-search-codes-unplaced (lane w971): the search is not told what the codes handed to it stand for
+         return words^
+     var held = List[Int]()
+     var count = known[0].count()
