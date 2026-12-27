@@ -29,7 +29,7 @@ from core.d64_words import (
 from core.special_d64 import sd_log1p
 from core.special_tails_eval import (
     _dist_ok, _std_cdf, _std_log_tail, _std_logpdf, _std_sf, dist_fourth, dist_loc, law_row, ST_MORE,
-    _std_far_done, _std_far_least, _std_tail_ask, ST_NORM,
+    _std_far_done, _FAR_LEAST, _std_tail_ask, ST_NORM,
 )
 from core.tails_d64 import D_BETA_FAR, D_BETA_FRONT, D_BETA_VALUE, d_log_ndtr
 from x_prep.common import FP, IP, ld, p, st
@@ -216,7 +216,7 @@ def _one_site_term[DIST: Int](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2
                     continue
                 var far: Bool
                 comptime if DIST < ST_MORE:
-                    far = dlt(v, _std_far_least[DIST]())
+                    far = dlt(v, _FAR_LEAST)
                 else:
                     far = _law_is_far[DIST](v, other, at)
                 if far:
