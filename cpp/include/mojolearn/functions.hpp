@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(253312187098009575LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(533594055045757770LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -19149,6 +19149,96 @@ inline Outputs matrix_balance(const Input &A, const matrix_balance_params &param
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
     return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of matmul_fp8 (Python's names); a field left unset is not sent: the core's default applies.
+struct matmul_fp8_params {
+    std::optional<Value> scale_a;  ///< int or None, default None: The scale byte of a's codes, 0 to 255, as to_fp8 returned it: s stands for 2**(s - 127), and 255 for NaN. None is 127, a scale of 1. Refused for a float32 a.
+    std::optional<Value> scale_b;  ///< int or None, default None: The scale byte of b's codes; None is 127. Refused for a float32 b.
+    std::optional<Value> element_a;  ///< str or None, default None: The element format of a's codes: 'e4m3' (None is that) or 'e5m2'. Refused for a float32 a.
+    std::optional<Value> element_b;  ///< str or None, default None: The element format of b's codes: 'e4m3' (None is that) or 'e5m2'. Refused for a float32 b.
+    std::optional<Value> transpose_a;  ///< bool, default False: The stored a is the transpose of the left operand. Nothing is copied: the same codes and the same scale are read down the columns.
+    std::optional<Value> transpose_b;  ///< bool, default False: The stored b is the transpose of the right operand; both flags together are refused.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<matmul_fp8_params>(*this, false, {{"scale_a", &matmul_fp8_params::scale_a}, {"scale_b", &matmul_fp8_params::scale_b}, {"element_a", &matmul_fp8_params::element_a}, {"element_b", &matmul_fp8_params::element_b}, {"transpose_a", &matmul_fp8_params::transpose_a}, {"transpose_b", &matmul_fp8_params::transpose_b}, {"device", &matmul_fp8_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Matrix product op(a) @ op(b) of two 2-D arrays of which one or both hold 8-bit floating-point codes (uint8, as to_fp8 returns them), with a float32 product. An operand of codes has an element format ('e4m3': 4 exponent and 3 fraction bits; 'e5m2': 5 and 2) and one scale byte s for the whole array, which stands for 2**(s - 127); the other operand may be float32 numbers. Each code is turned into its exact float32 value as it is read, and the sums are float32 sums in the one fixed order of linalg.matmul, so in identical mode the product has exactly the bits of linalg.matmul(from_fp8(a, scale_a, element_a), from_fp8(b, scale_b, element_b)), the same on the CPU and on every GPU; fast mode runs the same computation. The arithmetic is float32; what the codes save is the memory of the operands, a quarter of float32's. A NaN code, or the scale byte 255, makes the cells it enters NaN. Raises TypeError when neither operand is uint8 codes, ValueError for operands that are not 2-D, for contracted extents that differ, for both transposes together, and for a scale or an element format given for a float32 operand. Example: codes, scale = to_fp8([[1.0, 2.0], [3.0, 4.0]]) gives the uint8 codes [[104, 112], [116, 120]] and the scale 121, and matmul_fp8(codes, [[1.0], [1.0]], scale_a=scale) is [[3.0], [7.0]].
+/// Python: matmul_fp8(a, b, *, scale_a=None, scale_b=None, element_a=None, element_b=None, transpose_a=False, transpose_b=False, device=None). Returns the array product (F32 [...]).
+/// Arrays:
+/// - a: The left operand, (m, k), or (k, m) with transpose_a: uint8 codes, or float32 numbers.
+/// - b: The right operand, (k, n), or (n, k) with transpose_b: uint8 codes, or float32 numbers.
+/// Outputs:
+/// - product: The (m, n) float32 product.
+inline AnyArray matmul_fp8(const Input &a, const Input &b, const matmul_fp8_params &params = matmul_fp8_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.matmul_fp8");  // found once per process
+    static const char *const names[] = {"a", "b"};
+    const Input arrays[] = {a, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of to_fp8 (Python's names); a field left unset is not sent: the core's default applies.
+struct to_fp8_params {
+    std::optional<Value> element;  ///< str, default 'e4m3': The element format: 'e4m3' (4 exponent and 3 fraction bits) or 'e5m2' (5 and 2: a wider range, fewer digits).
+    std::optional<Value> saturate;  ///< bool, default True: What a magnitude past the largest finite element becomes: that element (True), or a NaN for 'e4m3' and an infinity for 'e5m2' (False).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<to_fp8_params>(*this, false, {{"element", &to_fp8_params::element}, {"saturate", &to_fp8_params::saturate}, {"device", &to_fp8_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Pack float32 values into 8-bit floating-point codes with one power-of-two scale for the whole array, the form linalg.matmul_fp8 multiplies. Returns (codes, scale): codes has x's shape, one uint8 an element (the sign in the highest bit, then the exponent, then the fraction); scale is an integer s, 0 to 254, that stands for 2**(s - 127). The scale is the largest power of two not above the array's largest magnitude, divided by the largest power of two of the element format (2**8 for 'e4m3', 2**15 for 'e5m2'), and at least 2**-127; an array of zeros has the scale 0. Each value divided by the scale is rounded to the nearest element, ties to even; a magnitude past the largest finite element (448, or 57344) becomes that element, or with saturate=False a NaN ('e4m3') or an infinity ('e5m2'). An infinity counts as the largest finite float32; a NaN stays a NaN and does not change the scale. These are linalg.to_mxfp8's rules with the whole array as one block. An array and its transpose have the same scale, so a packed matrix is multiplied from either side without packing it again. The same bytes on the CPU and on every GPU, in both modes. from_fp8 is the way back. Raises ValueError for an x without an element. Example: to_fp8([1.0, 2.0, -0.5]) is codes [0x70, 0x78, 0xE8] and scale 120.
+/// Python: to_fp8(x, element='e4m3', *, saturate=True, device=None). Returns the outputs by name: codes (data), scale (data).
+/// Arrays:
+/// - x: Values of any shape, converted to float32 once.
+/// Outputs:
+/// - codes: The elements, one uint8 each, x's shape.
+/// - scale: The array's one scale byte, an integer: s stands for 2**(s - 127).
+inline Outputs to_fp8(const Input &x, const to_fp8_params &params = to_fp8_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.to_fp8");  // found once per process
+    static const char *const names[] = {"x"};
+    const Input arrays[] = {x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of from_fp8 (Python's names); a field left unset is not sent: the core's default applies.
+struct from_fp8_params {
+    std::optional<Value> scale;  ///< int, default 127: The array's scale byte, 0 to 255, as to_fp8 returned it; 127 is a scale of 1.
+    std::optional<Value> element;  ///< str, default 'e4m3': The element format the codes were packed in: 'e4m3' or 'e5m2'.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<from_fp8_params>(*this, false, {{"scale", &from_fp8_params::scale}, {"element", &from_fp8_params::element}, {"device", &from_fp8_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Unpack 8-bit floating-point codes with one power-of-two scale for the whole array (to_fp8's answer) to float32: each value is its element times 2**(scale - 127). Every such product is a float32 exactly, except one of 2**128 or more, which to_fp8 never writes: it is the infinity of its sign. The scale 255 is a NaN and makes every value NaN; a code that is a NaN, or an infinity ('e5m2'), stays one. These are the values linalg.matmul_fp8 multiplies. The same bits on the CPU and on every GPU, in both modes. Raises ValueError for a scale outside 0 to 255. Example: from_fp8([0x70, 0x78, 0xE8], 120) is [1.0, 2.0, -0.5].
+/// Python: from_fp8(codes, scale=127, element='e4m3', *, device=None). Returns the array values (F32 [...]).
+/// Arrays:
+/// - codes: The elements, one uint8 each, of any shape.
+/// Outputs:
+/// - values: The float32 values, codes' shape.
+inline AnyArray from_fp8(const Input &codes, const from_fp8_params &params = from_fp8_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.from_fp8");  // found once per process
+    static const char *const names[] = {"codes"};
+    const Input arrays[] = {codes};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
 }
 
 } // namespace linalg

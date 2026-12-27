@@ -456,7 +456,7 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "tailsmore", "tailslast", "laws", "recipe", "evidence", "index",
                                         "filters", "special", "specialmore", "speciallast", "optimize", "optsearch",
                                         "integrate", "kalman", "kalmanwide", "kalmanfit", "stagebase", "stagemap",
-                                        "stagecells", "stagetests", "stagefits", "stagesums", "stagelast", "fp8"}
+                                        "stagecells", "stagetests", "stagefits", "stagesums", "stagelast", "fpeight"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}

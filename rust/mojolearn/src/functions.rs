@@ -48162,6 +48162,220 @@ pub mod linalg {
 
     static F_MATRIX_BALANCE: FunctionCell = FunctionCell::new(c"linalg.matrix_balance");
 
+    /// Matrix product op(a) @ op(b) of two 2-D arrays of which one or both hold 8-bit floating-point codes (uint8, as to_fp8 returns them), with a float32 product. An operand of codes has an element format ('e4m3': 4 exponent and 3 fraction bits; 'e5m2': 5 and 2) and one scale byte s for the whole array, which stands for 2**(s - 127); the other operand may be float32 numbers. Each code is turned into its exact float32 value as it is read, and the sums are float32 sums in the one fixed order of linalg.matmul, so in identical mode the product has exactly the bits of linalg.matmul(from_fp8(a, scale_a, element_a), from_fp8(b, scale_b, element_b)), the same on the CPU and on every GPU; fast mode runs the same computation. The arithmetic is float32; what the codes save is the memory of the operands, a quarter of float32's. A NaN code, or the scale byte 255, makes the cells it enters NaN. Raises TypeError when neither operand is uint8 codes, ValueError for operands that are not 2-D, for contracted extents that differ, for both transposes together, and for a scale or an element format given for a float32 operand. Example: codes, scale = to_fp8([[1.0, 2.0], [3.0, 4.0]]) gives the uint8 codes [[104, 112], [116, 120]] and the scale 121, and matmul_fp8(codes, [[1.0], [1.0]], scale_a=scale) is [[3.0], [7.0]].
+    ///
+    /// Its outputs: `product` (data). Optional arguments through [`MatmulFp8`].
+    ///
+    /// - `a`: The left operand, (m, k), or (k, m) with transpose_a: uint8 codes, or float32 numbers.
+    /// - `b`: The right operand, (k, n), or (n, k) with transpose_b: uint8 codes, or float32 numbers.
+    /// - `product`: The (m, n) float32 product.
+    ///
+    pub fn matmul_fp8<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> MatmulFp8<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        call.array(c"b", b.into());
+        MatmulFp8 { call }
+    }
+
+    /// The call of [`matmul_fp8`]: its optional arguments, then [`MatmulFp8::call`].
+    #[must_use]
+    pub struct MatmulFp8<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> MatmulFp8<'a> {
+        /// The scale byte of a's codes, 0 to 255, as to_fp8 returned it: s stands for 2**(s - 127), and 255 for NaN. None is 127, a scale of 1. Refused for a float32 a (default `None`).
+        pub fn scale_a(mut self, scale_a: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"scale_a", match scale_a { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// The scale byte of b's codes; None is 127. Refused for a float32 b (default `None`).
+        pub fn scale_b(mut self, scale_b: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"scale_b", match scale_b { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// The element format of a's codes: 'e4m3' (None is that) or 'e5m2'. Refused for a float32 a (default `None`).
+        pub fn element_a(mut self, element_a: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"element_a", match element_a { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The element format of b's codes: 'e4m3' (None is that) or 'e5m2'. Refused for a float32 b (default `None`).
+        pub fn element_b(mut self, element_b: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"element_b", match element_b { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The stored a is the transpose of the left operand. Nothing is copied: the same codes and the same scale are read down the columns (default `False`).
+        pub fn transpose_a(mut self, transpose_a: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"transpose_a", Value::Bool(transpose_a));
+            self
+        }
+
+        /// The stored b is the transpose of the right operand; both flags together are refused (default `False`).
+        pub fn transpose_b(mut self, transpose_b: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"transpose_b", Value::Bool(transpose_b));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MATMUL_FP8)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_MATMUL_FP8, &call)
+        }
+    }
+
+    static F_MATMUL_FP8: FunctionCell = FunctionCell::new(c"linalg.matmul_fp8");
+
+    /// Pack float32 values into 8-bit floating-point codes with one power-of-two scale for the whole array, the form linalg.matmul_fp8 multiplies. Returns (codes, scale): codes has x's shape, one uint8 an element (the sign in the highest bit, then the exponent, then the fraction); scale is an integer s, 0 to 254, that stands for 2**(s - 127). The scale is the largest power of two not above the array's largest magnitude, divided by the largest power of two of the element format (2**8 for 'e4m3', 2**15 for 'e5m2'), and at least 2**-127; an array of zeros has the scale 0. Each value divided by the scale is rounded to the nearest element, ties to even; a magnitude past the largest finite element (448, or 57344) becomes that element, or with saturate=False a NaN ('e4m3') or an infinity ('e5m2'). An infinity counts as the largest finite float32; a NaN stays a NaN and does not change the scale. These are linalg.to_mxfp8's rules with the whole array as one block. An array and its transpose have the same scale, so a packed matrix is multiplied from either side without packing it again. The same bytes on the CPU and on every GPU, in both modes. from_fp8 is the way back. Raises ValueError for an x without an element. Example: to_fp8([1.0, 2.0, -0.5]) is codes [0x70, 0x78, 0xE8] and scale 120.
+    ///
+    /// Its outputs: `codes` (data), `scale` (data). Optional arguments through [`ToFp8`].
+    ///
+    /// - `x`: Values of any shape, converted to float32 once.
+    /// - `codes`: The elements, one uint8 each, x's shape.
+    /// - `scale`: The array's one scale byte, an integer: s stands for 2**(s - 127).
+    ///
+    pub fn to_fp8<'a>(x: impl Into<ArrayRef<'a>>) -> ToFp8<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        ToFp8 { call }
+    }
+
+    /// The call of [`to_fp8`]: its optional arguments, then [`ToFp8::call`].
+    #[must_use]
+    pub struct ToFp8<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ToFp8<'a> {
+        /// The element format: 'e4m3' (4 exponent and 3 fraction bits) or 'e5m2' (5 and 2: a wider range, fewer digits) (default `'e4m3'`).
+        pub fn element(mut self, element: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"element", Value::Text(element.to_owned()));
+            self
+        }
+
+        /// What a magnitude past the largest finite element becomes: that element (True), or a NaN for 'e4m3' and an infinity for 'e5m2' (False) (default `True`).
+        pub fn saturate(mut self, saturate: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"saturate", Value::Bool(saturate));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_TO_FP8)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_TO_FP8, &call)
+        }
+    }
+
+    static F_TO_FP8: FunctionCell = FunctionCell::new(c"linalg.to_fp8");
+
+    /// Unpack 8-bit floating-point codes with one power-of-two scale for the whole array (to_fp8's answer) to float32: each value is its element times 2**(scale - 127). Every such product is a float32 exactly, except one of 2**128 or more, which to_fp8 never writes: it is the infinity of its sign. The scale 255 is a NaN and makes every value NaN; a code that is a NaN, or an infinity ('e5m2'), stays one. These are the values linalg.matmul_fp8 multiplies. The same bits on the CPU and on every GPU, in both modes. Raises ValueError for a scale outside 0 to 255. Example: from_fp8([0x70, 0x78, 0xE8], 120) is [1.0, 2.0, -0.5].
+    ///
+    /// Its outputs: `values` (data). Optional arguments through [`FromFp8`].
+    ///
+    /// - `codes`: The elements, one uint8 each, of any shape.
+    /// - `values`: The float32 values, codes' shape.
+    ///
+    pub fn from_fp8<'a>(codes: impl Into<ArrayRef<'a>>) -> FromFp8<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"codes", codes.into());
+        FromFp8 { call }
+    }
+
+    /// The call of [`from_fp8`]: its optional arguments, then [`FromFp8::call`].
+    #[must_use]
+    pub struct FromFp8<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> FromFp8<'a> {
+        /// The array's scale byte, 0 to 255, as to_fp8 returned it; 127 is a scale of 1 (default `127`).
+        pub fn scale(mut self, scale: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"scale", Value::Int(scale));
+            self
+        }
+
+        /// The element format the codes were packed in: 'e4m3' or 'e5m2' (default `'e4m3'`).
+        pub fn element(mut self, element: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"element", Value::Text(element.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_FROM_FP8)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_FROM_FP8, &call)
+        }
+    }
+
+    static F_FROM_FP8: FunctionCell = FunctionCell::new(c"linalg.from_fp8");
+
     /// Matrix square root (scipy.linalg.sqrtm): the principal square root X, X @ X = A, whose eigenvalues have a non-negative real part. A is (N, N), or a stack (..., N, N) taken matrix by matrix. The result is float32 when no eigenvalue of any A is negative, complex64 for the whole call otherwise. The square root is taken on A's complex Schur form by the recurrence of the triangular matrix, one order on every device, so the same bits come out on the CPU and on every GPU. A singular A may have no square root: the call then warns (RuntimeWarning) that the result may be inaccurate, as SciPy does. Differences from SciPy: the result is float32 or complex64 (float64 input is converted once), and a one-element A of fewer than two dimensions gives [[sqrt(a)]]. Raises LinAlgError when A is not square, ValueError for an infinity or NaN. Example: sqrtm([[1, 3], [1, 4]]) is [[0.7559, 1.1339], [0.3780, 1.8898]].
     ///
     /// Its outputs: `sqrtm` (data). Optional arguments through [`Sqrtm`].

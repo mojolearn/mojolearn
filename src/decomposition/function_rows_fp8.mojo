@@ -4,7 +4,7 @@
 table `mojolearn.fp8.functions.v1` (gemm/fp8_fn_entry.mojo; core/schema/functions/linalg_fp8.json: linalg.matmul_fp8,
 to_fp8 and from_fp8). ONE entry on every column, with no companion: the entry calls its column's run directly. Wired in
 core/function_route_rows.mojo and in the split library's fp8 unit, which holds nothing else (tools/ops/capi_units.json;
-capi/split/unit_fp8.mojo): an edit of an FP8 file rebuilds that unit alone. No state."""
+capi/split/unit_fpeight.mojo: unit `fpeight`, a unit name holds letters only): an edit of an FP8 file rebuilds that unit alone. No state."""
 from core.entry_table import EntryRef, entry_ref_word
 from core.function_route_type import FunctionRoute
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR

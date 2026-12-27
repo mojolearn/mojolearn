@@ -980,7 +980,7 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   (`gemm/host/fp8_host.mojo`) and its device kernel (`gemm/fp8_device.mojo`, one thread a cell). The contract, and the
   native checks' main test on both columns: the product equals `linalg.matmul` of the unpacked operands bit for bit.
   A table and a library unit of its own (`mojolearn.fp8.functions.v1`, `gemm/fp8_fn_entry.mojo`,
-  `capi/split/unit_fp8.mojo`): an edit of an FP8 file rebuilds that unit alone; no file of the float32 product was
+  `capi/split/unit_fpeight.mojo`): an edit of an FP8 file rebuilds that unit alone; no file of the float32 product was
   edited. `fast` runs the same computation (no fast-only branch). What phase 2 needs of it:
   `~/mojolearn-evidence/w950/PHASE2_INTERFACE.md`. The device product has the flat plan only (one thread a cell); a
   tiled plan that decodes into a tile's shared memory is a speed question for after the first measurement.

@@ -11,7 +11,7 @@ gemm/fp8_cells.mojo's; here are the shapes, the refusals and where the words lie
    1  linalg.to_fp8          the tensor's pack (`fp8_pack_native`)
    2  linalg.from_fp8        the tensor's unpack (`fp8_unpack_native`)
 
-A TABLE AND A LIBRARY UNIT OF ITS OWN (capi/split/unit_fp8.mojo), not three more operations of the linear algebra's
+A TABLE AND A LIBRARY UNIT OF ITS OWN (capi/split/unit_fpeight.mojo: unit `fpeight`, a unit name holds letters only), not three more operations of the linear algebra's
 entry: that entry (gemm/linalg_fn_entry.mojo) and its operations table are compiled with the float32 product, and an edit
 of an FP8 file would rebuild their units and make their verify tests stale. This file imports the floor (core/), the cells
 and the two columns' runs; it is the same on every column and calls its column's run directly (a compile-time choice:

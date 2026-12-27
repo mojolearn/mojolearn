@@ -7,7 +7,7 @@ bits agree by construction. A leaf: it imports the element cells (gemm/mx_cells.
 (gemm/checks/gemm_fold.mojo) and its two seams (checks/numerics.mojo `ftz`, checks/rtf_seam.mojo `rtf_mul_add`), and no
 GPU module.
 
-UNTANGLED. The table mojolearn.fp8.functions.v1 (gemm/fp8_fn_entry.mojo) is a library unit of its own (capi/split/unit_fp8.mojo):
+UNTANGLED. The table mojolearn.fp8.functions.v1 (gemm/fp8_fn_entry.mojo) is a library unit of its own (capi/split/unit_fpeight.mojo: unit `fpeight`, a unit name holds letters only):
 the float32 product's kernels, tables and entries import nothing of these files, so an edit here rebuilds that unit and
 no unit of the float32 product. This file reads the fold, the leaf rule and the two seams, which that product reads too.
 
