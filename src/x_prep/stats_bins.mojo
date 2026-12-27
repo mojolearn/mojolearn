@@ -20,14 +20,13 @@ Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No sta
 """
 from x_prep.common import FP, IP, p, ld, raw, ldi, sti, is_nan, canonical_nan
 from x_prep.stats_measures import _dk, _get_d, _put_d, st_get64, st_put64
-from x_prep.stats_multiple import SQ_BASE, SQ_N
 from x_prep.stats_summary import SU_BLOCK
+from core.prep_stage_words import SB_BASE
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog,
     disnan, dlt, dle, dgt, deq, dneg, dabs, dfrom_int, dfrom_f32, dfloor, dto_f32, dto_int, dmin, dmax,
 )
 
-comptime SB_BASE = SQ_BASE + SQ_N
 comptime SB_LIMIT = SB_BASE + 0
 comptime SB_SCORE = SB_BASE + 1
 comptime SB_EDGES = SB_BASE + 2

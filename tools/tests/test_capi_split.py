@@ -390,13 +390,40 @@ def test_the_real_build_steps_are_read_without_their_comments():
              (b"\nsplit=0\n", b"\nsplit=1\n")),
             ("tools/ops/capi_split.py", (b"# THE BUILD STEPS ARE KEYED WITHOUT THEIR COMMENTS",
                                          b"# the build steps are keyed without their comments"),
-             (b"SPLIT_UNIT_SLOTS = 64", b"SPLIT_UNIT_SLOTS = 65"))):
+             (b"SPLIT_UNIT_SLOTS = 128", b"SPLIT_UNIT_SLOTS = 129"))):
         data = (cs.REPO / rel).read_bytes()
         assert comment[0] in data and data.count(code[0]) == 1, rel
         assert cs.key_file_bytes(rel, data).startswith(b"mojolearn.key-code.v1 "), rel  # read, not keyed raw
         assert _same(rel, data, data.replace(comment[0], comment[1])), rel
         assert _same(rel, data, data + b"\n# a comment at the end\n\n"), rel
         assert not _same(rel, data, data.replace(code[0], code[1])), rel
+
+
+def test_an_edit_of_a_law_reaches_the_launch_files_that_read_one_and_neither_runner():
+    """Audit w956a (2026-12-27): the stage kernels stand in four files, and a launch unit's closure is its own file's. The files
+    that launch no law, and the two runners of unit prep (their dispatch is a split form there: the single forms are not
+    followed), reach neither the laws' table, nor the maps, nor a law's rows."""
+    from pathlib import Path
+    src = Path(cs.SRC)
+
+    def reach(rel, skip=()):
+        return {p.relative_to(src).as_posix() for p in cs.closure(src, rel, skip=skip)[0]}
+    laws = {"core/contin_laws.mojo", "core/special_tails_eval.mojo", "x_prep/stats_ktests.mojo", "x_prep/stats_censored.mojo"}
+    base, rows, fits, sums = (reach("x_prep/launch_%s.mojo" % name) for name in ("base", "laws", "fits", "sums"))
+    assert laws <= rows
+    assert not laws & base and not laws & fits and not laws & sums
+    # each group holds its own dispatch file and no other group's
+    own = {"x_prep/stats_tests.mojo": base, "x_prep/stats_units_laws.mojo": rows, "x_prep/stats_units_fits.mojo": fits,
+           "x_prep/stats_units_sums.mojo": sums}
+    for rel, group in own.items():
+        assert [r for r, g in own.items() if rel in g] == [rel], rel
+    single = ("x_prep/seam_launch.mojo", "x_prep/host/seam_stages.mojo")
+    families = laws | set(own) | {"x_prep/units.mojo", "x_prep/sc_prep.mojo", "x_prep/markers.mojo", "x_prep/stage_split.mojo"}
+    for runner in ("x_prep/device.mojo", "x_prep/host/program.mojo", "x_prep/scorecard_device.mojo"):
+        assert not families & reach(runner, single), runner
+    # the split forms name no family either
+    for form in single:
+        assert not [r for r in reach("capi/split/front/" + form) if r.startswith("x_prep/")], form
 
 
 def test_the_library_build_key_moves_with_a_code_edit_of_a_build_step_and_not_with_a_comment(tmp_path, monkeypatch):

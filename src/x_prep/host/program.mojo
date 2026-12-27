@@ -22,14 +22,10 @@ word runs is x_prep/host/seam_stages.mojo's (lane w860, 2026-12-25)."""
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
 from x_prep.common import FP, IP, STAGE_INTS
-from x_prep.units import N_OPS
-from x_prep.py2mojo import P2M_BASE, P2M_N
-from x_prep.fam2 import F2_BASE, F2_N
+# (audit w956a) this file names no family: the assertions over the families' ranges are made where the stages are compiled
+# (x_prep/stage_split.mojo `check_stage_kinds`), so an edit of a stage's unit or of a law does not rebuild the unit that runs the
+# programs (x_prep/device.mojo is the same)
 from x_prep.host.seam_stages import seam_host_stage_admit, seam_host_stage_run, seam_host_stages
-from x_prep.markers import SC_BASE, SC_N
-from x_prep.sc_prep import SP_BASE, SP_N
-from x_prep.stats_tests import ST_BASE
-from x_prep.stage_split import check_stage_kinds
 
 
 def run_program_host(arena_addr: Int, arena_len: Int, prog_addr: Int, stages: Int) raises:
@@ -37,12 +33,6 @@ def run_program_host(arena_addr: Int, arena_len: Int, prog_addr: Int, stages: In
 
 
 def run_program_host_ptr(f: FP, arena_len: Int, qbase: IP, stages: Int) raises:
-    comptime assert N_OPS <= P2M_BASE, "x_prep: the base kinds must end below P2M_BASE"
-    comptime assert P2M_BASE + P2M_N <= F2_BASE, "x_prep: the P2M kinds must end below F2_BASE"
-    comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
-    comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
-    comptime assert SP_BASE + SP_N <= ST_BASE, "x_prep: the SP kinds must end below ST_BASE"
-    check_stage_kinds()
     # THE STAGE DISPATCH (x_prep/host/seam_stages.mojo): nothing is built per run
     var table = seam_host_stages()
     for s in range(stages):

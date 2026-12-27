@@ -25,7 +25,7 @@ from optimize.evolve_body import (
 from optimize.linalg_body import PI
 from std.memory import bitcast
 from x_prep.common import FP, IP, ldi, p
-from x_prep.stats_ktests import SK_AD_REC
+from x_prep.stats_shared import SK_AD_REC
 from x_prep.stats_measures import _get_d, _put_d
 
 comptime FB_MOVE = 0

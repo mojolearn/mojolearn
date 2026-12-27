@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Lane af-ptimpute (2026-10-03): PowerTransformer's evaluation and the
@@ -36,22 +37,20 @@ call to this file (x_prep/device.mojo gates every launch).
 """
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from x_prep.common import FP, IP, STAGE_INTS, p, is_nan, sti
 from x_prep.prims import logf, sub, mul
 from x_prep.transform import PT_STATE, pt_finish, power_log, power_from_log
 from x_prep.pt_score import SCORE_WORDS, score_tile, score_finish
-from x_prep.pt_center import PT_SCORE_STABLE
+#: the switches, in a file every build reads (audit w956a); their history and tombstones stay below
+from x_prep.fastpt_switch import PT_COLBATCH, PT_SCORE, SI_ONEPASS
 
 # TOMBSTONE: MOJOLEARN_AFCL_P01 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 9995c7281f.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P01.patch
 # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P01: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
-comptime _FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 # HOLD-quality, 2026-10-04, gap26-pt-score-quality, source bc112b172:
 # stress worst per-column regressions: lambda .01330737 (gate 1e-5),
 # NLL/sample 4.083e-7 (1e-7), transform RMS 9.606e-5 (1e-5);
@@ -63,7 +62,6 @@ comptime _FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_
 # Explicitly disables speculation, whose objective tree is incompatible.
 # TOMBSTONE: MOJOLEARN_PT_SCORE (DROP quality, EXP:2280; the stable score is the FAST+Apple default through PT_SCORE_STABLE) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 1de4f202c5.
 # Restore: git apply experiments/removed/MOJOLEARN_PT_SCORE.patch
-comptime PT_SCORE = _FAST_APPLE and PT_SCORE_STABLE
 # TOMBSTONE: MOJOLEARN_PTIMPUTE_ALL (DROP quality: M3 batchv-pt-all-istella 2,258 -> 512 ms, but M2 lambda max relative
 # shift 9.5e-3, sklearn-f64 lambda error 5.7e-3 -> 6.3e-3 fails the 1e-4 gate) deleted 2026-10-09 on lane/owed-deletions-D2:
 # the bundle alias; code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_PTIMPUTE_ALL.patch
@@ -80,7 +78,6 @@ comptime PT_SCORE = _FAST_APPLE and PT_SCORE_STABLE
 # TOMBSTONE: MOJOLEARN_PT_COLBATCH (DROP quality: the opt-in name alone; its kernels stay as the PT_SCORE default path)
 # deleted 2026-11-08 by 4da10a301b; code recoverable at 41ffcec665.
 # Restore: git apply experiments/removed/MOJOLEARN_PT_COLBATCH.patch
-comptime PT_COLBATCH = _FAST_APPLE and PT_SCORE
 # TOMBSTONE: MOJOLEARN_PT_FUSED_TRANSFORM (DROP quality, with COLBATCH: batchv-pt-nospec-* lambda shift 9.5e-3; never A/B-ed
 # alone; off under the default PT_SCORE_STABLE) deleted 2026-10-09 on lane/owed-deletions-D2; code recoverable at
 # b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_PT_FUSED_TRANSFORM.patch
@@ -92,12 +89,8 @@ comptime PT_COLBATCH = _FAST_APPLE and PT_SCORE
 # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_SI_ONEPASS: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 # TOMBSTONE: MOJOLEARN_SI_ONEPASS_OFF (old path; the one-pass col_stats is the FAST+Apple default, EXP:1888) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 8193833d2e.
 # Restore: git apply experiments/removed/MOJOLEARN_SI_ONEPASS_OFF.patch
-comptime SI_ONEPASS = _FAST_APPLE
-#: the bits `x_prep_ptimpute_flags` exports (registered only when nonzero):
-#: the Python layer shrinks the buffers the device no longer touches by them
-#: (bit 2 was PT_SPEC, bit 4 PT_FUSED_TRANSFORM and bit 16 PT_FOLD_NOX, all deleted 2026-10-09)
-comptime PTIMPUTE_FLAGS = ((1 if PT_COLBATCH else 0)
-                           + (8 if SI_ONEPASS else 0) + (32 if PT_SCORE_STABLE else 0))
+#: (PTIMPUTE_FLAGS, x_prep/fastpt_switch.mojo: bit 2 was PT_SPEC, bit 4 PT_FUSED_TRANSFORM and bit 16 PT_FOLD_NOX, all deleted
+#: 2026-10-09)
 
 #: threads per block of the finish kernels (a block a column, a tree)
 comptime TGR = 256
@@ -114,7 +107,6 @@ comptime ROWS_NARROW = 64
 comptime PT_MAXM = 7
 
 comptime OP_COL_STATS = 1
-comptime OP_PT_MAP = 105
 comptime OP_PT_FOLD = 106
 
 

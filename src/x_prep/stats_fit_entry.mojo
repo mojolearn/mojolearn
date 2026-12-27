@@ -98,7 +98,7 @@ from x_prep.stats_fit import (
 )
 from x_prep.stats_search_step import SF_SEARCH_HEAD, SFS_ENDED, sf_search_points, sf_search_rows_at, sf_search_words
 from x_prep.stats_ktests import SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC_STEP, SK_AD_REC, SK_BLOCK, SK_DIST, SK_DIST_NLL, SK_DIST_SPACING
-from x_prep.stats_tests import SX_CENSORED, SX_PLACE
+from core.prep_stage_words import SX_CENSORED, SX_PLACE
 from x_prep.stats_measures import SM_FLAG_INT_BELOW
 from x_prep.stats_measures_entry import _copy_words, _flag_word, _mint, _read_d, _refuse_if, _sorted_lines, _words
 from x_prep.stats_nulls_run import sorted_lines64

@@ -44,9 +44,13 @@ file launches every one of them from one line, so no choice of functions separat
 that reaches the same file, every kernel would be compiled whatever the numbers say, so the two together are refused.
 The compiler reuses kernels that linked in an earlier run and hands Apple's tools the others only.
 
---prep-op takes ONE stage kernel of unit prep by its op word, a compile-time expression (lane w952): the generic launch of
-x_prep/device.mojo `_launch_kind[word]`, so the kernel is the product's (`st_kernel[word]`, `prep_kernel[word]`, ..) on the
-product's grid. A unit kernel that chooses among formulas by a run-time word is taken apart with --prep-unit-fn
+--prep-op takes ONE stage kernel of the prep programs by its op word, a compile-time expression (lane w952): the generic launch
+of x_prep/launch.mojo `_launch_kind[word]`, so the kernel is the product's (`laws_kernel[word]`, `prep_kernel[word]`, ..) on the
+product's grid. (Since lane w956 the stage kernels are compiled by the units launchbase .. launchcensored, by range of op
+words, core/device_launch_ranges.mojo: `--unit launchrows --out-dir DIR` builds one of them whole; --prep-op and
+--prep-unit-fn still take --unit prep, whose stage holds the same files; x_prep/launch.mojo itself, which no unit of a split
+library imports, is copied into it as below. A continuous law's one-sample row is six kernels,
+which `_launch_kind` does not launch: take one with --prep-unit-fn "x_prep.stats_ktests:sk_dist_form_unit[law, formula]".) A unit kernel that chooses among formulas by a run-time word is taken apart with --prep-unit-fn
 module:function[values]: a kernel written into the stage that calls that one unit function (t, f, q) and nothing else. The names
 of an expression are imported from the first of NAME_MODULES that defines them (--names-from adds a module). Both stand alone,
 as --cells does, and take --unit prep.
@@ -110,7 +114,7 @@ CRASH_DB = REPO / ".pixi" / "envs" / "default" / "share" / "max" / "crashdb"
 GUARD_DIR = Path.home() / "mojolearn-evidence" / "compile-guard"
 #: the modules a --prep-op / --prep-unit-fn expression's names are looked up in, in this order
 NAME_MODULES = ("x_prep.stats_tests", "x_prep.stats_ktests", "x_prep.stage_split", "core.special_tails_eval",
-                "core.contin_d64", "core.contin_laws", "core.discrete_d64", "x_prep.units")
+                "core.contin_d64", "core.contin_laws", "core.discrete_d64", "x_prep.units", "core.prep_stage_words")
 _UNIT_FN = re.compile(r"^([a-z_][\w.]*):([A-Za-z_]\w*)((?:\[[\w\s+\-*(),]+\])?)$")
 _CALL = re.compile(r"^([a-z_][\w.]*):([A-Za-z_]\w*)((?:\[[\w, ]+\])?)$")
 #: how a word of the caller's becomes an argument of each type a chosen function may take
@@ -260,7 +264,7 @@ def root_text(src, calls, cells=(), ops=(), unit_fns=(), modules=NAME_MODULES):
     for op in ops:
         for module, names in expression_imports(src, op, modules).items():
             imports.setdefault(module, set()).update(names)
-        imports.setdefault("x_prep.device", set()).add("_launch_kind")
+        imports.setdefault("x_prep.launch", set()).add("_launch_kind")  # (lane w956: out of x_prep/device.mojo)
         body.append("        _launch_kind[%s](ctx, f, q, 1)" % op.strip())
     for number, unit_fn in enumerate(unit_fns):
         m = _UNIT_FN.match(unit_fn)
@@ -659,7 +663,8 @@ def run(args, src=None):
     (out_dir / MARKER).write_text(MARKER_TEXT)
     subprocess.run(["bash", str(REPO / "tools" / "ops" / "write_build_sources.sh"), "metal_isolate"], check=True)
     root = dict(capi_split.stage(m, tree))[args.unit]
-    extra = stage_named(src or SRC, tree, unit_fns + list(calls or []))
+    # (audit w956a: x_prep/launch.mojo names every family's launcher, so no unit of a split library imports it)
+    extra = stage_named(src or SRC, tree, (["x_prep.launch:_launch_kind"] if ops else []) + unit_fns + list(calls or []))
     patches = list(getattr(args, "stage_patch", []))
     patch_stage(tree, patches)
     if not own_root:

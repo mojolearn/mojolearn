@@ -35,8 +35,7 @@ Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No sta
 """
 from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, raw, ldi, is_nan, canonical_nan
-from x_prep.stats_fit import SF_BASE, SF_N
-from x_prep.func_special import SE_N
+from core.prep_stage_words import SU_BASE
 from x_prep.stats_measures import _get_d, _put_d, st_get64, st_put64
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog,
@@ -44,8 +43,7 @@ from core.d64_words import (
 )
 from core.special_elem_d64 import sx_sincos
 
-#: The op words of this kind: after FunctionTransformer's functions (x_prep/stats_tests.mojo SE_BASE), the last of the range
-comptime SU_BASE = SF_BASE + SF_N + SE_N
+#: The op words of this kind: from SU_BASE (core/prep_stage_words.mojo), behind FunctionTransformer's functions
 
 # ---- the terms of `_fold`: op word SU_BASE + SUT_*
 #: w x and w

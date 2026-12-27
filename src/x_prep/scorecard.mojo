@@ -52,7 +52,7 @@ from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
 from x_prep.prims import quantile_lerp_frac  # audit w530-t20a: the one interpolation body (sc_lerp folded onto it)
 from x_prep.stats import F32_MAX
 from core.tails_d64 import d_gammaincc_f32  # lanes w530-t1 / w530-t2: the one incomplete gamma (x_prep/stats.mojo gammaincc deleted)
-from x_prep.markers import _f32
+from x_prep.prims import _f32  # audit w956a: out of x_prep/markers.mojo, whose units this file does not run
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, dfrom_f32, dfrom_int, dto_int, dfloor, dge, dle, dlt, dgt, dadd, dsub, dmul, ddiv,
 )

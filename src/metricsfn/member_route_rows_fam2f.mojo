@@ -103,7 +103,7 @@ from x_prep.seam_prep import seam_xp_transport_host, seam_xp_transport_device, s
 from core.transport_abi import XP_OP_COUNT
 from x_prep.prep3 import PREP3_MAXABS
 from x_prep.cat_cls2 import CAT_CLS2_PACK
-from x_prep.fastpt import PTIMPUTE_FLAGS
+from x_prep.fastpt_switch import PTIMPUTE_FLAGS
 from x_prep.image_words import (
     X_PREP_FAST_UNIQUE, SPLINE_FAST_FUSED, X_PREP_TARGET_SCRATCH, X_PREP_IDN_FAM_PUBLISHED, X_PREP_IDN_FAM,
     X_PREP_C08_ROUTES, X_PREP_CLS2_CAT,

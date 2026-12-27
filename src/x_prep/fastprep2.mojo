@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """FAST + Apple device paths of lane/apple-fast-prep2 (2026-10-02), one per
@@ -45,26 +46,21 @@ the host at dispatch time):
       X; the same order statistics, so the same words as sort + quantile.
       Up to 4 fractions per column (QS_MAXT / 2).
 """
-from core.classical_fast_nvamd import CF_PREP2_FAST
 from std.atomic import Atomic
 from max.gpu import block_idx, block_dim, thread_idx
 from std.memory import bitcast, stack_allocation
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz
+from checks.numerics import ftz
 from x_prep.common import FP, IP, STAGE_INTS, p, ld, ldi, st
 from x_prep.prims import add, sub, mul, div, sqrtf, quantile_lerp_frac
 from x_prep.eigh import MAX_SWEEPS
 from x_prep.target import te_value
 from x_prep.dradix import RUP, radix_word, radix_load_kernel
-from core.env_switches import x_prep_fast_ii_conv_on, x_prep_fast_ii_gram_tile_on
 
-#: FAST on Apple only
-# lane fast-2-classical (2026-12-02): `or CF_PREP2_FAST` opens this Apple-measured route on the NVIDIA and AMD fast set
-# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
-comptime PREP2_FAST = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_PREP2_FAST
+#: the switches (PREP2_FAST, `Prep2Switches`), in a file every build reads (audit w956a)
+from x_prep.fastprep2_switch import Prep2Switches
 #: (FAST + Apple, default ON since 2026-10-04) IterativeImputer's eigh stage (one cyclic
 #: Jacobi per matrix, `eigh_unit` on ONE thread, run once per feature per
 #: round by BayesianRidge) on a 32-thread threadgroup per matrix
@@ -135,21 +131,6 @@ comptime OP_EIGH = 18
 comptime OP_II_GRAM = 54
 comptime OP_II_CONV = 59
 
-
-
-struct Prep2Switches(Copyable, Movable):
-    """The lane's switches, read once per program on the host (every field
-    False outside FAST + Apple): the env switches. te_global, te_enc and
-    eigh always take their threadgroup forms under PREP2_FAST."""
-    var ii_conv: Bool
-    var ii_gram_tile: Bool
-
-    def __init__(out self):
-        self.ii_conv = False
-        self.ii_gram_tile = False
-        comptime if PREP2_FAST:
-            self.ii_conv = x_prep_fast_ii_conv_on()
-            self.ii_gram_tile = x_prep_fast_ii_gram_tile_on()
 
 
 # ------------------------------------------------------------ TargetEncoder

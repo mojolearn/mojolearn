@@ -277,7 +277,7 @@ def test_the_root_launches_one_prep_kernel_by_its_op_word_and_one_unit_function_
                         ["x_prep.stats_ktests:_ppf_value[ST_MORE + CONT_SKEWNORM]"])
     for line in ("from core.contin_d64 import CONT_SKEWNORM\n", "from core.special_tails_eval import ST_MORE\n",
                  "from max.gpu import block_dim, block_idx, thread_idx\n", "from x_prep.common import FP, IP\n",
-                 "from x_prep.device import _launch_kind\n", "from x_prep.stats_ktests import SK_DIST, _ppf_value\n",
+                 "from x_prep.launch import _launch_kind\n", "from x_prep.stats_ktests import SK_DIST, _ppf_value\n",
                  "from x_prep.store_slot import x_prep_ctx\n"):
         assert line in text, line
     # the product's own launch of that word: the kernel and the grid are the product's
@@ -303,9 +303,11 @@ def test_the_real_tree_names_the_kernel_of_one_distribution():
                         ["x_prep.stats_ktests:_ppf_value[ST_MORE + CONT_SKEWNORM]"])
     assert "from x_prep.stats_ktests import SK_DIST, _ppf_value\n" in text
     assert "from core.special_tails_eval import ST_MORE\n" in text and "from core.contin_d64 import CONT_SKEWNORM\n" in text
-    # x_prep/device.mojo still has the launch this root calls, with these parameters
-    device = (MI.SRC / "x_prep" / "device.mojo").read_text()
-    assert "def _launch_kind[K: Int](ctx: DeviceContext, f: FP, q: IP, total: Int) raises:" in device
+    # x_prep/launch.mojo still has the launch this root calls, with these parameters (lane w956: out of x_prep/device.mojo,
+    # which names no stage kernel any more)
+    launch = (MI.SRC / "x_prep" / "launch.mojo").read_text()
+    assert "def _launch_kind[K: Int](ctx: DeviceContext, f: FP, q: IP, total: Int) raises:" in launch
+    assert "_launch_kind" not in (MI.SRC / "x_prep" / "device.mojo").read_text().replace("`_launch_kind`", "")
     assert "def x_prep_ctx() raises -> DeviceContext:" in (MI.SRC / "x_prep" / "store_slot.mojo").read_text()
 
 

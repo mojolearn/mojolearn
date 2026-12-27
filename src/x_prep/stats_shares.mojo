@@ -20,10 +20,10 @@ Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No sta
 """
 from x_prep.common import FP, IP, p, ld, raw, ldi, is_nan
 from x_prep.sc_prep import _rank_before, _rank_order
-from x_prep.stats_ktests import SK_REC
+from x_prep.stats_shared import SK_REC
 from x_prep.stats_measures import _carry, _get_d, _put_d, _two_word, st_get64, st_put64
-from x_prep.stats_pairs import SV_BASE, SV_N
 from x_prep.stats_summary import SU_BLOCK
+from core.prep_stage_words import SW_BASE
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dlog, dpow,
     disnan, dlt, dgt, deq, dneg, dabs, dfrom_int, dfrom_f32, dfloor, dto_int, dmin,
@@ -31,7 +31,6 @@ from core.d64_words import (
 from core.special_d64 import sd_entr, sd_expm1, sd_log1p, sd_ndtri, sd_rel_entr
 from core.tails_d64 import d_chdtr, d_chdtrc, d_normal_p, d_student_p, D_TAIL_GREATER
 
-comptime SW_BASE = SV_BASE + SV_N
 comptime SW_SUM = SW_BASE + 0
 comptime SW_TOTAL = SW_BASE + 1
 # ---- the terms of `_share`: op word SW_TERM + SWT_*

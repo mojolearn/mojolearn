@@ -5,7 +5,7 @@
 units of kind K, on the calling thread or as contiguous ranges across the pool (x_prep/host/program.mojo THE THREAD SPLIT).
 
 WHAT IT COSTS TO COMPILE. An instance unrolls its family's whole dispatch (`_host_unit` below, then x_prep/units.mojo `run_unit` or
-x_prep/stats_tests.mojo `run_st_unit`: hundreds of `comptime if` an instance) twice, for the calling thread's loop and the
+x_prep/stats_units.mojo `run_st_unit`: hundreds of `comptime if` an instance) twice, for the calling thread's loop and the
 tasks'. 1,212 instances in one module peaked at 56 GiB of compiler memory, so a split library compiles them by ranges of op
 words in its own stack units (`host_stages_put`, core/host_stage_ranges.mojo); the single library's dispatch
 (x_prep/host/seam_stages.mojo) names them all."""
@@ -21,14 +21,15 @@ from x_prep.fam2 import F2_BASE, F2_N, run_f2_unit
 from x_prep.func_special import se_served
 from x_prep.markers import SC_BASE, SC_N, run_sc_unit
 from x_prep.sc_prep import SP_BASE, SP_N, run_sp_unit
-from x_prep.stats_tests import ST_BASE, ST_N, run_st_unit
+from core.prep_stage_words import ST_BASE, ST_N
+from x_prep.stats_units import run_st_unit
 from x_prep.stats_ktests import SK_BLOCK, SK_DIST_PPF
 from x_prep.stats_nulls import (
     SN_BOUNDED, SN_CENTRE, SN_MASK, SN_NEAR_END, SN_PLACE, SN_RANK, SN_TAKE, SN_UNIFORM, SN_WEIGHTS,
 )
 from x_prep.stats_fit_bounds import FB_FOLD, FB_MOVE, FB_PLACE, FB_ROW, FB_SPREAD, FB_TAKE, FB_TRIAL
 from x_prep.stage_split import (
-    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_WORDS,
+    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_WORDS, check_stage_kinds,
 )
 from x_prep.host.sort import sort_cols_host_unit, sort_cols_host_column
 from x_prep.host.power import pt_fit_host_unit
@@ -295,6 +296,7 @@ def host_stages_put[LO: Int, HI: Int](table: Int, words: Int) raises:
     comptime assert STAGE_WORDS <= HOST_STAGE_WORDS, (
         "x_prep: the stage table passed HOST_STAGE_WORDS of core/host_stage_ranges.mojo: raise it, and the slot's version with it"
         " (core/split_host_stages.mojo)")
+    check_stage_kinds()
     if words != HOST_STAGE_WORDS:
         raise Error("RuntimeError: mojolearn core: the host stage table has " + String(words) + " words, not "
                     + String(HOST_STAGE_WORDS))

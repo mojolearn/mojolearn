@@ -29,8 +29,8 @@ Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No sta
 from x_prep.common import FP, IP, p, ld, raw, ldi, is_nan
 from x_prep.sc_prep import _rank_before, _rank_order
 from x_prep.stats_measures import _carry, _dk, _get_d, _mul2_add, _put_d, _two_word, st_get64, st_put64
-from x_prep.stats_ranks import SR_BASE, SR_N
 from x_prep.stats_summary import SU_BLOCK
+from core.prep_stage_words import SG_BASE
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, dpow, disnan,
     dlt, dle, dgt, deq, dneg, dabs, dfrom_int, dfrom_f32, dmin, dmax, dw,
@@ -42,7 +42,6 @@ from core.special_elem_d64 import sx_sincos
 from core.sym_jacobi64 import dsym_rotation  # lane w886: the one rotation
 from core.tails_d64 import d_betaincinv, d_chdtrc, d_log_ndtr
 
-comptime SG_BASE = SR_BASE + SR_N
 comptime SG_CVM_FIN = SG_BASE + 0
 comptime SG_CVM2_SUM = SG_BASE + 1
 comptime SG_CVM2_FIN = SG_BASE + 2

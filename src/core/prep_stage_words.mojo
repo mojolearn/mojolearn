@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE OP WORDS OF THE STATISTICS' STAGES, STATED ONCE (audit w956a, 2026-12-27): where each family's run of words begins in the
+stage table of the prep programs, and how many words it has. The ranges stand one behind the other: the tests', the measures',
+the k-sample tests' with a row a law, the fits', FunctionTransformer's special functions', twelve runs of the summary
+statistics, and the censored fits'.
+
+WHY A LEAF. Each family's file took its first word from the file of the family before it, so the twelfth compiled the eleven
+others and, through them, every law of core/contin_laws.mojo; and the runner's cuts (core/device_launch_ranges.mojo) could only
+be numbers written by hand. A family's file now reads its first word here and imports another family's file for a body it calls,
+never for a number. An edit of a unit's body changes nothing here; a word added to a family changes its count, which moves every
+range behind it, as it always did.
+
+HELD EQUAL to the families' own counts at compile time, in words, where the families' units are dispatched
+(x_prep/stats_tests.mojo `run_tests_unit`, x_prep/stats_units_laws.mojo, x_prep/stats_units_fits.mojo and
+x_prep/stats_units_sums.mojo): a count that moves stops the build of the units that hold it. No imports, no state."""
+
+#: the tests' (x_prep/stats_tests.mojo), the first of the range
+comptime ST_BASE = 500
+comptime ST_TESTS_N = 30
+#: the measures' (x_prep/stats_measures.mojo SM_BASE, SM_N): 530
+comptime SM_FIRST = ST_BASE + ST_TESTS_N
+comptime SM_WORDS = 38
+#: the k-sample, goodness-of-fit, normality and exact tests' (x_prep/stats_ktests.mojo SK_BASE): 568
+comptime SK_FIRST = SM_FIRST + SM_WORDS
+comptime SK_TESTS_WORDS = 41
+#: the one-sample rows, a word a law code of core/special_tails_eval.mojo (x_prep/stats_ktests.mojo SK_DIST): 609
+comptime SK_ROWS = SK_FIRST + SK_TESTS_WORDS
+#: the law codes (ST_DIST_COUNT), and where three runs of them begin: core/contin_d64.mojo's 36 (ST_MORE), core/contin_laws.mojo's
+#: 56 maps (ST_MORE + CONT_COUNT), and the further laws on whole numbers with the laws whose tails are an integral behind them
+#: (ST_DISC_MORE)
+comptime LAW_CODES = 130
+comptime LAW_CODE_MORE = 13
+comptime LAW_CODE_MAPS = 49
+comptime LAW_CODE_LAST = 105
+#: the maximum-likelihood fits' (x_prep/stats_fit.mojo): 739
+comptime SF_BASE = SK_ROWS + LAW_CODES
+comptime SF_WORDS = 24
+#: FunctionTransformer's special functions' (x_prep/func_special.mojo; x_prep/func_special_words.mojo SE_FIRST_WORD): 763
+comptime SE_BASE = SF_BASE + SF_WORDS
+comptime SE_WORDS = 63
+#: the summary statistics' (x_prep/stats_summary.mojo): 826
+comptime SU_BASE = SE_BASE + SE_WORDS
+comptime SU_WORDS = 42
+#: x_prep/stats_pairs.mojo: 868
+comptime SV_BASE = SU_BASE + SU_WORDS
+comptime SV_WORDS = 26
+#: x_prep/stats_shares.mojo: 894
+comptime SW_BASE = SV_BASE + SV_WORDS
+comptime SW_WORDS = 35
+#: x_prep/stats_ranks.mojo: 929
+comptime SR_BASE = SW_BASE + SW_WORDS
+comptime SR_WORDS = 45
+#: x_prep/stats_goodness.mojo: 974
+comptime SG_BASE = SR_BASE + SR_WORDS
+comptime SG_WORDS = 36
+#: x_prep/stats_multiple.mojo: 1010
+comptime SQ_BASE = SG_BASE + SG_WORDS
+comptime SQ_WORDS = 9
+#: x_prep/stats_bins.mojo: 1019
+comptime SB_BASE = SQ_BASE + SQ_WORDS
+comptime SB_WORDS = 25
+#: x_prep/stats_vectors.mojo (its SH_BASE is x_prep/stats_bins.mojo's SB_BASE + SB_N, the same word): 1044
+comptime SH_FIRST = SB_BASE + SB_WORDS
+comptime SH_WORDS = 49
+#: x_prep/stats_matrices.mojo: 1093
+comptime SZ_BASE = SH_FIRST + SH_WORDS
+comptime SZ_WORDS = 18
+#: x_prep/stats_space.mojo: 1111
+comptime SJ_BASE = SZ_BASE + SZ_WORDS
+comptime SJ_WORDS = 28
+#: x_prep/stats_transforms.mojo: 1139
+comptime SY_BASE = SJ_BASE + SJ_WORDS
+comptime SY_WORDS = 36
+#: x_prep/stats_nulls.mojo: 1175
+comptime SN_BASE = SY_BASE + SY_WORDS
+comptime SN_WORDS = 125
+#: (lane w805) the censored fits' (x_prep/stats_censored.mojo), the LAST words of the table: the start's sample (1300), then the
+#: likelihood's blocks, a word a law code (x_prep/stage_split.mojo STAGE_CENSORED)
+comptime SX_PLACE = SN_BASE + SN_WORDS
+comptime SX_CENSORED = SX_PLACE + 1
+#: the words of the whole range
+comptime ST_N = SX_CENSORED + LAW_CODES - ST_BASE

@@ -1294,7 +1294,17 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
 - **The integral laws' kernels are not counted against the Metal size budget (lane w953, 2026-12-27).** 77 kernels of
   the 11 integral laws are missing from `~/mojolearn-evidence/w953/SIZES-PREDICTED.tsv`; the whole-unit Metal build
   prints `inlined=` for each: any over one million is cut by the same means (AGENTS.md part 6). Owner: the
-  orchestrator reads them at the first whole build of the unit that holds them.
+  orchestrator reads them at the first whole build of the unit that holds them (since lane w956: `launchlawslast`).
+- **A kernel that holds a quantile of a law on whole numbers is over the Metal size budget (found by lane w956,
+  2026-12-27, in the orchestrator's run `~/mojolearn-evidence/w953/runs/r4-prep-whole3`: 14,614,994 inlined, written
+  25,559).** It is the counts' draw (x_prep/stats_vectors.mojo `count_draws_at`: `disc_quantile` of the binomial and of
+  the hypergeometric law, chosen a value by the stage's word). core/discrete_d64.mojo `disc_quantile` asks `_reaches`
+  at five sites and `disc_tail` at one, each side a compile-time instance: eleven copies of a law's tail. The same
+  holds for x_prep/stats_exact.mojo:277 and x_prep/stats_ranks.mojo:869, 875. The cure is lane w953's: on Apple the
+  search is one loop of turns over one site of the tail, the side a run-time word there (the incomplete beta's and
+  gamma's asks of core/tails_d64.mojo; `_hyper_tail` has it already), and the draw's two laws one kernel each, chosen
+  at the launch; the same calls on the same operands in the same order (`~/mojolearn-evidence/w956/needs.txt` item 6).
+  Until then Apple's linker grows on that kernel when unit `launchsums` is built. Owner: a lane of its own; not started.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

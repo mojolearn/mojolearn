@@ -34,7 +34,8 @@ from x_prep.stats_logrank import LR_N, run_lr_unit
 from x_prep.stats_measures import _get_d, _pearson_p, _put_d
 from x_prep.stats_sensitivity import SI_N, run_si_unit
 from x_prep.stats_summary import SU_BLOCK
-from x_prep.stats_transforms import SY_BASE, SY_N, _place_of, _put_raw
+from x_prep.stats_transforms import _place_of, _put_raw
+from core.prep_stage_words import SN_BASE
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dabs, dadd, ddiv, deq, dexp, dfloor, dfrom_int, dge, dgt, disnan, dle,
     dlog, dlt, dmax, dmin, dmul, dneg, dsqrt, dsub, dto_int,
@@ -45,7 +46,6 @@ from core.tails_d64 import d_betainc, d_gammaincinv, d_log_ndtr, d_stdtr
 from x_prep.stats_vectors import sh_uniform
 from x_prep.stats_vectors_many import VM_N, run_vm_unit
 
-comptime SN_BASE = SY_BASE + SY_N
 comptime SN_MERGE = SN_BASE + 0
 comptime SN_SPLIT = SN_BASE + 1
 comptime SN_RANK = SN_BASE + 2
