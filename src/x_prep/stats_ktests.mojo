@@ -63,13 +63,13 @@ from core.d64_words import (
 )
 from core.special_d64 import sd_log1mexp, sd_log1p, sd_log_expit, sd_ndtr, sd_ndtri
 from core.special_dist_d64 import sx_kolmogorov
-from core.contin_laws import law_log_shape, law_logpdf_at
+from core.contin_laws import law_log_shape, law_logpdf_at, law_tail_side
 from core.special_tails_eval import (
     _dist_eval, _dist_lower, _dist_ok, _dist_upper, _std_cdf, _std_logpdf, disc_row, dist_discrete, dist_fourth, dist_loc, law_row,
-    ST_CDF, ST_DISC_LAST, ST_DIST_COUNT, ST_MORE, ST_PPF,
+    ST_CDF, ST_DISC_LAST, ST_DIST_COUNT, ST_MORE, ST_PPF, _std_tail_ask,
 )
 from core.discrete_d64 import DISC_CDF, DISC_LOGPMF, disc_eval, disc_lower, disc_ok, disc_upper
-from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, D_TAIL_LESS, D_TAIL_GREATER
+from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, D_TAIL_LESS, D_TAIL_GREATER, D_BETA_VALUE
 
 #: The op range of these units: right after the statistics measures' (x_prep/stats_measures.mojo SM_BASE + SM_N = 568),
 #: the last kinds of the stage table (its bound: x_prep/stage_split.mojo).
@@ -1070,11 +1070,31 @@ def _spacing_block[DIST: Int](t: Int, f: FP, q: IP):
             while after < n and deq(_get_d(f, at + 2 * after), x):  # small-loop(the values equal to it)
                 after += 1
             var before = D64_ZERO
-            if i > 0:
-                var w = ddiv(dsub(_get_d(f, at + 2 * (i - 1)), loc), scale)
-                if not dlt(w, lower):
-                    before = _below[DIST](w, s1, s2, s3, s4)
-            var here = _below[DIST](z, s1, s2, s3, s4)
+            var here = D64_ZERO
+            comptime if is_apple_gpu():
+                # (lane w953 round 3: the distribution function at the value before and at this one are two turns at ONE site,
+                # the same two calls on the same operands in the same order: the Mojo compiler's Metal path inlines every call,
+                # and a law's whole tail stood twice in this kernel. The site is the laws' inlined arm, `_below_arm`: a loop
+                # over a bare call would be written out again.)
+                var w = z
+                var two = False
+                if i > 0:
+                    w = ddiv(dsub(_get_d(f, at + 2 * (i - 1)), loc), scale)
+                    two = not dlt(w, lower)
+                for leg in range(2):  # small-loop(the value before, then this one)
+                    if leg == 0 and not two:
+                        continue
+                    var tail = _below_arm[DIST](w if leg == 0 else z, s1, s2, s3, s4)
+                    if leg == 0:
+                        before = tail
+                    else:
+                        here = tail
+            else:
+                if i > 0:
+                    var w = ddiv(dsub(_get_d(f, at + 2 * (i - 1)), loc), scale)
+                    if not dlt(w, lower):
+                        before = _below[DIST](w, s1, s2, s3, s4)
+                here = _below[DIST](z, s1, s2, s3, s4)
             var times = dfrom_int(after - i)
             var part = dmul(times, dlog(ddiv(dsub(here, before), times)))
             if deq(dsub(part, part), D64_ZERO):
@@ -1102,6 +1122,19 @@ def _below[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
         return disc_eval[disc_row(DIST), DISC_CDF](z, s1, s2, s3, D64_ZERO)
     else:
         return _std_cdf[DIST](z, s1, s2, s3, s4)
+
+
+@always_inline
+def _below_arm[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
+    """`_below` through the laws' inlined arms (core/special_tails_eval.mojo `_std_tail_ask`, core/contin_laws.mojo
+    `law_tail_side`, each the call `_std_cdf` makes): for an Apple kernel's loop over it, which keeps one site only where its
+    body is the inlined function (AGENTS.md part 6)."""
+    comptime if dist_discrete(DIST) and DIST < ST_DISC_LAST:
+        return disc_eval[disc_row(DIST), DISC_CDF](z, s1, s2, s3, D64_ZERO)
+    elif DIST >= ST_MORE:
+        return law_tail_side[law_row(DIST)](z, s1, s2, s3, s4, False)
+    else:
+        return _std_tail_ask[DIST](z, s1, s2, False, D_BETA_VALUE)
 
 
 def sk_ks_fin_unit(t: Int, f: FP, q: IP):
