@@ -696,10 +696,17 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
             if len(known) > 0:
                 meta_admit_encode(y, record.name, fit)
                 if not meta_same_classes(known[0], fit.labels[0]):
-                    raise Error("ValueError: mojolearn: " + record.name + ": y must hold the classes the frozen "
-                        + "estimator was fitted on")
+                    raise Error(meta_frozen_refusal(record.name, "it calibrates each class of the frozen estimator "
+                                                                 + "against the same class of y"))
     _nested_cw_renew(entry, y, classes, labelled, fit, False)  # nested-meta AUDIT H: one scan without a dict
     return fit^
+
+
+def meta_frozen_refusal(name: String, reason: String) -> String:
+    """The refusal of a y whose classes are not those a frozen classifier below meta-estimator `name` was fitted on, where
+    scikit-learn 1.9.1 raises too (ensemble/meta_frozen_admit.mojo): `reason` says what `name` does with the answers."""
+    return ("ValueError: mojolearn: " + name + ": y must hold the classes the frozen estimator was fitted on, no more and "
+            + "no fewer: " + reason)
 
 
 def meta_same_classes(a: MemberLabels, b: MemberLabels) -> Bool:
