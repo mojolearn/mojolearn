@@ -1,7 +1,7 @@
 diff --git a/core/member_fit_work.mojo b/core/member_fit_work.mojo
 --- a/core/member_fit_work.mojo
 +++ b/core/member_fit_work.mojo
-@@ -320,6 +320,6 @@
+@@ -320,5 +320,5 @@
      var n = max(rows, 1)
      var d = max(cols, 1)
 -    var cells = n * d
