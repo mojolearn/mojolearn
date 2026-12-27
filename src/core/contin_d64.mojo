@@ -598,12 +598,14 @@ def _cauchy_low(t: D64) -> D64:
     if dlt(t, dneg(_E8)):
         return ddiv(D64_ONE, dmul(_PI, dneg(t)))
     # BITS CHANGE (lane w953, 2026-12-27, every column and the host together): the Cauchy CDF 1/2 + atan(t) / pi from the arc
-    # tangent itself, atan(1 / |t|) / pi below 0 and 1 less it from 0 on (no difference from 1/2 is formed, so both tails keep
-    # their digits; `datan_pos` is good to 2e-16). Until now it was `d_stdtr(1, t)`, the whole regularized incomplete beta at
-    # shapes (1/2, 1/2): some hundred thousand operations where a few dozen do, and in an Apple kernel, where the Mojo compiler's
-    # Metal path inlines every call, the whole incomplete beta once for every site of this function (the skew normal's kernel
-    # reaches it by sixteen paths). cauchy, halfcauchy, foldcauchy, skewnorm and the laws that read this tail move in their last
-    # places on every column alike.
+    # tangent itself, atan(1 / |t|) / pi below 0 and 1 less it from 0 on (no difference from 1/2 is formed, so the small tail
+    # keeps its digits). ERROR, by its roundings: 1 / |t| 1.1e-16, passed on whole at the most (|x atan'(x) / atan(x)| <= 1),
+    # `datan_pos` 2e-16, the division by the rounded pi 1.5e-16: below 5e-16 of the tail, at any t; at -1e8 the first line and
+    # this one are 3.4e-17 apart. Until now it was `d_stdtr(1, t)`, the regularized incomplete beta at shapes (1/2, 1/2): a
+    # continued fraction and its prefix of logarithms, whose own rounding was some 1e-15 of the tail, so the two differ by
+    # about 2e-15 at the most. In an Apple kernel, where the Mojo compiler's Metal path inlines every call, that was the whole
+    # incomplete beta once for every site of this function. cauchy, halfcauchy, foldcauchy, skewcauchy, skewnorm (its wedge near
+    # 0) and levy_stable at alpha 1, beta 0 move in their last places on every column alike.
     if dlt(t, D64_ZERO):
         return ddiv(datan_pos(ddiv(D64_ONE, dneg(t))), _PI)
     return dsub(D64_ONE, ddiv(datan_pos(ddiv(D64_ONE, dabs(t))), _PI))

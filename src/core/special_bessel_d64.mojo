@@ -49,7 +49,7 @@ from core.d64_words import (
     dfma, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfrom_int, dto_int,
 )
 from core.dd_words import DD, dd_add, dd_div, dd_mul, dd_mul_d, dd_of, dd_two_sum
-from core.d64_math import D64_PI, drgamma1p, dsinpi, dcospi, dsinh, dcosh
+from core.d64_math import D64_PI, d_horner, drgamma1p, dsinpi, dcospi, dsinh, dcosh
 from core.special_d64 import sd_log1p_core, _sd_is_integer, _sd_is_inf
 from core.special_elem_d64 import sx_cbrt, sx_sincos
 from core.special_gamma_d64 import sx_gamma, sx_rgamma, sx_is_odd
@@ -143,12 +143,7 @@ def _sinhc(e: D64) -> D64:
     """sinh(e) / e, by its series where the two exponentials of sinh would cancel."""
     if dlt(dabs(e), D64_HALF):
         var z = dmul(e, e)
-        var r = dadd(dmul(_SH6, z), _SH5)
-        r = dadd(dmul(r, z), _SH4)
-        r = dadd(dmul(r, z), _SH3)
-        r = dadd(dmul(r, z), _SH2)
-        r = dadd(dmul(r, z), _SH1)
-        return dadd(dmul(r, z), D64_ONE)
+        return d_horner[7, False](z, _SH6, _SH5, _SH4, _SH3, _SH2, _SH1, D64_ONE)
     return ddiv(dsinh(e), e)
 
 

@@ -7,7 +7,7 @@ diff --git a/core/special_ellip_d64.mojo b/core/special_ellip_d64.mojo
 +    return ddiv(dadd(D64_ONE, tail), a)  # SABOTAGE w766-elliptic: R_F of degree -1
 
 @@ -139,3 +139,3 @@
-     t = dadd(dmul(t, s), _C2)
+     var t = d_horner[6, False](s, _C7, _C6, _C5, _C4, _C3, _C2)
 -    return ddiv(dadd(D64_ONE, dmul(dmul(t, s), s)), dsqrt(a))
 +    return ddiv(dadd(D64_ONE, dmul(dmul(t, s), s)), a)  # SABOTAGE w766-elliptic: R_C of degree -1
 
