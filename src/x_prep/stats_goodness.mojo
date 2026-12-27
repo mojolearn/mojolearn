@@ -37,7 +37,7 @@ from core.d64_words import (
 )
 from std.sys.info import is_apple_gpu
 from core.philox import PhiloxState
-from core.special_bessel_d64 import sx_kv
+from core.special_bessel_d64 import sx_kv, sx_kv_inlined
 from core.special_d64 import sd_expm1, sd_log1p, sd_ndtr, sd_ndtri
 from core.special_elem_d64 import sx_sincos
 from core.sym_jacobi64 import dsym_rotation  # lane w886: the one rotation
@@ -143,6 +143,17 @@ def _cvm_correction(x: D64) -> D64:
     the same calls on the same operands, so the same bits on every column, and four evaluations fewer a term). In an Apple
     kernel, where the Mojo compiler's Metal path inlines every call and K_v is some 266,000 instructions a site, the eight are
     turns at ONE site."""
+    comptime if is_apple_gpu():
+        return _cvm_correction_form[True](x)
+    else:
+        return _cvm_correction_form[False](x)
+
+
+@always_inline
+def _cvm_correction_form[ONE_SITE: Bool](x: D64) -> D64:
+    """`_cvm_correction`'s body: with ONE_SITE as an Apple kernel holds it, else as every other column does. The loop's body there is
+    K_v's inlined function: a loop of eight bare calls is short enough to be written out again (AGENTS.md part 6). The two are the
+    same words (checks/native_tests/one_site_forms.mojo)."""
     var root = dsqrt(x)
     var sx = dmul(D64_TWO, root)
     var fourth = dsqrt(root)
@@ -170,12 +181,12 @@ def _cvm_correction(x: D64) -> D64:
         var a5 = D64_ZERO
         var b5 = D64_ZERO
         var c5 = D64_ZERO
-        comptime if is_apple_gpu():
+        comptime if ONE_SITE:
             for turn in range(8):  # small-loop(the term's eight values of K_v, at one site)
                 var z = z1 if turn < 3 else (z3 if turn < 5 else z5)
                 var which = turn if turn < 3 else (turn - 3 if turn < 5 else turn - 5)
                 var v = _QUARTER if which == 0 else (_THREE_QUARTERS if which == 1 else _FIVE_QUARTERS)
-                var value = _kv_scaled(v, z)
+                var value = dmul(dexp(dmul(dneg(D64_TWO), z)), sx_kv_inlined[True](v, z, D64_ONE))  # (`_kv_scaled`)
                 if turn == 0:
                     a1 = value
                 elif turn == 1:

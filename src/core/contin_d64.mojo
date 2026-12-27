@@ -1041,18 +1041,18 @@ def vm_log_side(x: D64, kappa: D64, whole: D64, upper: Bool, line: Bool) -> D64:
     var other = False
     var far = False
     var v = D64_ZERO
-    for _ in range(3):  # small-loop(the tail, the other tail, the far logarithm)
+    var reading = True  # (no count the compiler could write the turns out by: the loop stays one site)
+    while reading:  # small-loop(the tail, then the other tail or the far logarithm: at most two turns)
         v = vm_ask(x, kappa, whole, side, far)
-        if far or other:
-            break
-        if dgt(v, D64_HALF):
-            other = True
-            side = not upper
-            continue
-        var lost = not dgt(v, _E_300) if line else (dlt(v, _E_300) and dge(v, D64_ZERO) and dle(dabs(x), _PI))
-        if not lost:
-            break
-        far = True
+        reading = False
+        if not far and not other:
+            if dgt(v, D64_HALF):
+                other = True
+                side = not upper
+                reading = True
+            elif not dgt(v, _E_300) if line else (dlt(v, _E_300) and dge(v, D64_ZERO) and dle(dabs(x), _PI)):
+                far = True
+                reading = True
     if far:
         return v
     return sd_log1p(dneg(v)) if other else dlog(v)

@@ -48,8 +48,9 @@ reason: the Mojo compiler's Metal path inlines every call, so a kernel holds a r
 There, and only there (the compile-time word ONE_SITE of `_jy_form`, `_jy_large`, `_ik_inlined` and `sx_kv_inlined`), Temme's
 series stands once in `_jy` and once in `_ik` (the tiny argument's K or Y alone is read at the site of the pair), and
 Debye's waves and Debye's decay stand once each in the large region (`_jy_large_turns`: the order itself is the site's first
-turn, the two orders a recurrence starts from its two turns). checks/native_tests/one_site_forms.mojo compares the two forms. The calls and their operands are those of the other columns, which keep the statements as they were: the same
-bits everywhere, nothing added off Apple.
+turn, the two orders a recurrence starts from its two turns). The calls and their operands are those of the other columns,
+which keep the statements as they were: the same bits everywhere, nothing added off Apple.
+checks/native_tests/one_site_forms.mojo runs the two forms on the host and compares their words.
 """
 from std.memory import bitcast
 from std.sys.info import is_apple_gpu

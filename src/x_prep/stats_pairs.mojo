@@ -151,16 +151,21 @@ def sv_quantile_unit(t: Int, f: FP, q: IP):
         var high = D64_ZERO
         comptime if is_apple_gpu():
             # (ONE SITE, lane w953 round 5: the binomial law's two tails are two turns at one site with the side a word; each
-            # is the incomplete beta, some 530,000 instructions a site in an Apple kernel. The calls below on the same operands.)
-            for leg in range(2):  # small-loop(the lower tail at `upto`, then the upper one at `below` - 1)
+            # is the incomplete beta, some 530,000 instructions a site in an Apple kernel. The calls below on the same operands;
+            # a one-sided alternative reads its own tail alone, which the run-time bounds say: audit w953d)
+            var from_leg = 1 if alt == D_TAIL_LESS else 0
+            var past_leg = 1 if alt == D_TAIL_GREATER else 2
+            for leg in range(from_leg, past_leg):  # small-loop(the lower tail at `upto`, then the upper one at `below` - 1)
                 var tail = disc_tail_side[DISC_BINOM](high_at if leg == 1 else low_at, nn, prob, D64_ZERO, leg == 1)
                 if leg == 1:
                     high = tail
                 else:
                     low = tail
         else:
-            low = disc_tail[DISC_BINOM, False](low_at, nn, prob, D64_ZERO)
-            high = disc_tail[DISC_BINOM, True](high_at, nn, prob, D64_ZERO)
+            if alt != D_TAIL_LESS:  # (the tail a one-sided alternative does not read is not formed: audit w953d)
+                low = disc_tail[DISC_BINOM, False](low_at, nn, prob, D64_ZERO)
+            if alt != D_TAIL_GREATER:
+                high = disc_tail[DISC_BINOM, True](high_at, nn, prob, D64_ZERO)
         var second = alt == D_TAIL_LESS or (alt != D_TAIL_GREATER and dgt(low, high))
         stat = dfrom_int(below if second else upto)
         which = D64_TWO if second else D64_ONE
