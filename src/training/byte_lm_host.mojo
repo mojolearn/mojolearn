@@ -314,6 +314,34 @@ def byte_host_token_split_enabled() -> Bool:
     return BYTE_LM_HOST_TOKEN_SPLIT
 
 
+# WHAT A SPLIT STATES (core/host_predict_threads.mojo's unit, one scalar operation): `threads` is a ceiling; a call too
+# small for two threads runs on its caller. The chunks are the same whatever the threads, so the count moves no bit.
+
+
+def _product_work(cells: Int, inner: Int) -> Int:
+    """One token's product: `cells` chains of `inner` terms, HOST_FW_P at a time (x_cnn/host/gemm_host.mojo
+    `gemm_work`'s count: a vector step is one operation)."""
+    return cells * inner // HOST_FW_P + cells
+
+
+def _rest_work(s: Int, nh: Int, hd: Int, qw: Int, dm: Int, inter: Int) -> Int:
+    """One token's attention and the rest of its block: against `s` keys a head, the scores, an exponential (on
+    vectors) and the values' sum; the output product, the gated layer's three and its exponential."""
+    return nh * s * (2 * hd // HOST_FW_P + 8) + _product_work(dm, qw) + _product_work(2 * inter, dm) + _product_work(
+        dm, inter) + 32 * inter + 8 * dm
+
+
+def _row_work(config: ByteConfig) raises -> Int:
+    """One batch row through every block and the head."""
+    var dims = byte_host_dims(config)
+    var qw = dims.q_width()
+    var kw = dims.kv_width()
+    var dm = config.d_model
+    var token = _product_work(qw + 2 * kw, dm) + 16 * (dm + qw + kw) + _rest_work(
+        config.length, config.n_heads, config.head_dim, qw, dm, config.intermediate)
+    return config.length * (config.n_layers * token + _product_work(config.vocab_size, dm))
+
+
 def _chunks(n: Int, workers: Int) -> Int:
     var c = workers
     if c > n:
@@ -398,7 +426,8 @@ def block_par(
     if tasks == 1:
         _pre_task(0)
     else:
-        host_parallelize(_pre_task, tasks)
+        # three products and their rotations a token (products on vectors: `_product_work`)
+        host_parallelize(_pre_task, tasks, l * (_product_work(qw + 2 * kw, dm) + 16 * (dm + qw + kw)))
     for c in range(tasks):
         if failed[c] != 0:
             raise Error("byte LM host: token chunk " + String(c) + " raised in the projections")
@@ -449,7 +478,7 @@ def block_par(
     if pack_rows == 1:
         _pack_task(0)
     else:
-        host_parallelize(_pack_task, pack_rows)
+        host_parallelize(_pack_task, pack_rows, 8 * nh * s * hd)  # a key and a value word, flushed and moved
     var qtp = qrs.unsafe_ptr()
     var op = out.unsafe_ptr()
     for c in range(tasks):
@@ -510,7 +539,7 @@ def block_par(
     if tasks == 1:
         _post_task(0)
     else:
-        host_parallelize(_post_task, tasks)
+        host_parallelize(_post_task, tasks, l * _rest_work(s, nh, hd, qw, dm, inter))
     _ = xs^
     _ = ms^
     _ = qrs^
@@ -590,7 +619,7 @@ def head_rows_par(
     if tasks == 1:
         _head_task(0)
     else:
-        host_parallelize(_head_task, tasks)
+        host_parallelize(_head_task, tasks, l * (_product_work(vocab, dm) + 2 * vocab))
     _ = hs^
     for c in range(tasks):
         if failed[c] != 0:
@@ -740,7 +769,7 @@ def byte_host_fast_tensors(params: List[Float32], config: ByteConfig) raises -> 
     if ntasks == 1:
         _prep_task(0)
     elif ntasks > 1:
-        host_parallelize(_prep_task, ntasks)
+        host_parallelize(_prep_task, ntasks, 2 * len(params))  # a parameter tested, flushed and moved
     var any_bad = False
     for t in range(ntasks):
         if bad[t] != 0:
@@ -827,7 +856,7 @@ def _threaded_rows(params: List[Float32], inputs: List[Int32], batch: Int, lengt
     if tasks == 1:
         _row_task(0)
     else:
-        host_parallelize(_row_task, tasks)
+        host_parallelize(_row_task, tasks, batch * _row_work(config))
     _ = held^
     _ = ropes^
     for c in range(tasks):
@@ -949,7 +978,7 @@ def byte_host_next_threaded(params: List[Float32], inputs: List[Int32], batch: I
     if tasks == 1:
         _row_task(0)
     else:
-        host_parallelize(_row_task, tasks)
+        host_parallelize(_row_task, tasks, batch * _row_work(config))
     _ = held^
     _ = ropes^
     for c in range(tasks):  # small-loop(the chunks, in row order: the first refusal is the lowest flat index)
