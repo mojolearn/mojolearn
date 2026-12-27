@@ -7,7 +7,7 @@ law's table is in it."""
 from core.prep_stage_words import SB_BASE, SE_BASE, SF_BASE, SG_BASE, SH_FIRST, SQ_BASE, SR_BASE, SU_BASE, SV_BASE, SW_BASE
 from x_prep.common import FP, IP, ldi, p
 from x_prep.host.stage_run import (
-    HostStageUnits, W_BISECT, W_D64, W_ELEM, W_FN64,W_LAW, W_QUANTILE, chunks_search_work, host_stage_put, host_stage_run,
+    HostStageUnits, W_BISECT, W_D64, W_ELEM, W_FN64, W_LAW, W_QUANTILE, chunks_search_work, host_stage_put, host_stage_run,
     host_stage_table_at, log2_up,
 )
 from x_prep.sc_prep import sp_rank_chunk_len, sp_rank_chunks

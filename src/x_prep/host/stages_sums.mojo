@@ -11,7 +11,7 @@ from x_prep.host.stage_run import (
     log2_up,
 )
 from x_prep.stats_covariance import CV_FORMS, CVU_GRAM, CVU_PRODUCT, CVU_SOLVE, CVU_SQUARE
-from x_prep.stats_fit_bounds import FB_JUDGE, FB_MEAN, FB_MOVE, FB_PLACE, FB_SUM
+from x_prep.stats_fit_bounds import FB_JUDGE, FB_MEAN, FB_MOVE, FB_PLACE, FB_SUM, FB_TAKE
 from x_prep.stats_graphcorr import (
     GC_CENTRE, GC_CHECK, GC_CHUNK, GC_COLUMN, GC_DISTANCE, GC_FOLD, GC_MARGIN, GC_NAMED, GC_RANK, GC_ROW, GC_SCALE,
 )
@@ -72,7 +72,7 @@ def _vectors_work[OP: Int](q: IP) -> Int:
     elif OP == SH_ELLIPTIC:
         return 2 * W_FN64
     elif OP == SH_ELLIPTIC_DRAW:
-        return 2 * W_D64 * p(q, 1) + W_FN64
+        return 2 * W_D64 * p(q, 2) + W_FN64
     elif OP == SH_ROOTS:
         return 16 * W_FN64  # the next primes by trial division, and one root
     elif OP == SH_CUBE or OP == SH_CUBE_SINGULAR:
@@ -300,13 +300,13 @@ def _bounded_work[KIND: Int](q: IP) -> Int:
     most a handful), one chunk of a population's folds."""
     comptime if KIND == FB_MOVE:
         return W_ELEM
-    elif KIND == FB_PLACE or KIND == FB_MEAN:
-        return W_FN64
-    elif KIND == FB_JUDGE:
+    elif KIND == FB_PLACE or KIND == FB_MEAN or KIND == FB_JUDGE:
+        return W_FN64  # (the last two: one unit)
+    elif KIND == FB_TAKE:
         return 4 * W_D64 * p(q, 4) + 4 * W_FN64
     elif KIND == FB_SUM:
         return 4 * W_D64 * p(q, 1) + W_FN64
-    else:  # FB_TRIAL, FB_ROW, FB_TAKE, FB_FOLD, FB_SPREAD
+    else:  # FB_TRIAL, FB_ROW, FB_FOLD, FB_SPREAD
         return 16 * W_FN64
 
 
@@ -361,9 +361,9 @@ def _nulls_work[OP: Int](q: IP) -> Int:
     elif OP >= SN_NULL and OP < SN_ROW:
         return 5 * W_D64 * p(q, 2) + W_FN64 * (1 + max(p(q, 8), 0))
     elif OP >= SN_ROW and OP < SN_TEST:
-        return 5 * W_D64 * p(q, 1) + 2 * W_FN64
+        return 5 * W_D64 * (p(q, 1) + max(p(q, 3), 0)) + 2 * W_FN64  # (and the second sample's values, where there is one)
     elif OP >= SN_TEST and OP < SN_AD:
-        return 5 * W_D64 * p(q, 1) + W_LAW
+        return 5 * W_D64 * (p(q, 1) + max(p(q, 3), 0)) + W_LAW
     elif OP >= SN_AD and OP < SN_NIG:
         return 2 * W_LAW * p(q, 1)  # the family's fit by some ten passes, then two logarithms of a tail a value
     elif OP == SN_NIG:
