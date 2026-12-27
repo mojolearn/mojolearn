@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """FAST-tier device folds (lane prep-apple, 2026-09-28). FAST ONLY: the
@@ -14,6 +15,7 @@ row-order one). The quality rule is checked by bench/x_prep_quality.py
 """
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
+from max.gpu.host import DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from x_prep.common import FP, IP, p, is_nan
@@ -328,3 +330,34 @@ def ii_gram_fast_kernel(f: FP, q: IP):
         w //= 2
     if tid == 0:
         f[p(q, 6) + t] = sh_s[0]
+
+
+#: the op words of the stages folded here (x_prep/units.mojo's, as x_prep/device.mojo names them)
+comptime _OP_COL_STATS = 1
+comptime _OP_CLASS_STATS = 16
+comptime _OP_II_MEAN = 53
+comptime _OP_II_GRAM = 54
+comptime _OP_PT_FOLD = 106
+
+
+@always_inline
+def fast_fold_stage(ctx: DeviceContext, f: FP, q: IP, hq: IP, op: Int, total: Int) raises -> Bool:
+    """The stage of `op` folded by a threadgroup a column, and True; False for a stage this file does not fold (out of
+    x_prep/device.mojo's stage loop, audit w956a: the same tests in the same order and the same launches). f, q: the arena and
+    the stage's words on the device; hq: those words on the host. Once a stage of a `fast` program."""
+    if op == _OP_COL_STATS:
+        ctx.enqueue_function[col_stats_fast_kernel](f, hq[0], hq[1], hq[2], hq[3], grid_dim=total, block_dim=TGR)
+        return True
+    if op == _OP_PT_FOLD:
+        ctx.enqueue_function[pt_fold_fast_kernel](f, q, grid_dim=total, block_dim=TGR)
+        return True
+    if op == _OP_CLASS_STATS and hq[9] == 0:
+        ctx.enqueue_function[class_stats_fast_kernel](f, q, grid_dim=total, block_dim=TGR)
+        return True
+    if op == _OP_II_MEAN:
+        ctx.enqueue_function[ii_mean_fast_kernel](f, q, grid_dim=total, block_dim=TGR)
+        return True
+    if op == _OP_II_GRAM:
+        ctx.enqueue_function[ii_gram_fast_kernel](f, q, grid_dim=total, block_dim=TGR)
+        return True
+    return False

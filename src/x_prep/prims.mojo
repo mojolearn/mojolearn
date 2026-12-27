@@ -11,6 +11,7 @@ Normalizer, `_handle_zeros_in_scale`), `preprocessing/_encoders.py`
 (`_unique`, `_encode`), numpy `lib/_function_base_impl.py` (`_lerp`, the
 linear percentile) for the quantile unit.
 """
+from std.math import fma
 from std.memory import bitcast
 from std.sys.info import is_gpu
 from checks.numerics import ftz, identical_mul, identical_div, identical_sqrt, identical_exp, identical_log
@@ -58,6 +59,44 @@ def mul(a: Float32, b: Float32) -> Float32:
 @always_inline
 def div(a: Float32, b: Float32) -> Float32:
     return ftz(identical_div(ftz(a), ftz(b)))
+
+
+@always_inline
+def _f32(v: Int) -> Float32:
+    """An integer count or rank-sum term as the float32 nearest to it, ties to even, by construction (lane
+    sc-rank-identity-1; the spelling of checks/numerics_int15.mojo `i64_to_f32_pinned`, DEVIATION 2970, kept
+    here so x_prep loads no GEMM file; out of x_prep/markers.mojo unchanged, audit w956a: the scorecard took this
+    one function from there and with it the marker and count-data units). Below 2^24 one exact Int32 conversion.
+    Above it no 64-bit conversion is
+    asked of any backend: two exact 24-bit Int32 conversions, one exact scaling by 2^24 and ONE float32 add, so
+    the only rounding is that add's (a fused form rounds the same exact product); at and above 2^48 the low
+    sixteen bits become a sticky bit first and the result is scaled back by 2^16, exactly."""
+    if v >= 0 and v < (1 << 24):
+        return Float32(Int32(v))
+    var neg = v < 0
+    var mag = bitcast[DType.uint64](Int64(v))
+    if neg:
+        mag = UInt64(0) - mag
+    var reduced = False
+    if mag >= (UInt64(1) << UInt64(48)):
+        var lost = mag & UInt64(0xFFFF)
+        mag = mag >> UInt64(16)
+        if lost != UInt64(0):
+            mag = mag | UInt64(1)
+        reduced = True
+    var hi = Float32(Int32(mag >> UInt64(24)))
+    var lo = Float32(Int32(mag & UInt64(0xFFFFFF)))
+    # CONTRACTION CENSUS (lane w95-census-d, 2026-12-14; box job cpc1-0018): `hi * 2^24 + lo` written bare was a
+    # site in every unit that inlines this (rg_stats 4/0, rg_pts 4/0, rg_bh_* 2/0, rg_adjust 1/0, the stats_tests
+    # and scorecard units, x_neighbors' spatial units): fused or not was the compiler's choice. hi < 2^24 is an
+    # integer, so hi * 2^24 is exact and both forms round the same exact sum once: the explicit fma is the same
+    # word on every column (bits unchanged) and leaves the choice to no compiler.
+    var r = fma(hi, Float32(16777216.0), lo)
+    if reduced:
+        r = r * Float32(65536.0)
+    if neg:
+        return -r
+    return r
 
 
 @always_inline

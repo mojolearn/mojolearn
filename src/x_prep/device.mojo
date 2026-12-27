@@ -16,17 +16,13 @@ from std.sys import has_accelerator
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
 from x_prep.common import FP, IP, STAGE_INTS
 #: lane w956 (2026-12-27): the generic launch of a stage, the families' stage kernels and the dispatch over the op words, is
-#: x_prep/seam_launch.mojo's (x_prep/launch.mojo holds the kernels). This file imports no family's unit file: in a split
+#: x_prep/seam_launch.mojo's (x_prep/launch.mojo names the files that hold the kernels). This file imports no family's unit file: in a split
 #: library the unit that compiles this runner compiles none of the stage kernels (core/device_launch_ranges.mojo)
 from x_prep.seam_launch import seam_launch_admit, seam_launch_run, seam_launch_scratch, seam_launches
 from core.device_launch_ranges import DEVICE_LAUNCH_BLOCK
 from x_prep.dsort import sort_cols_device, sort_scratch_words
 from x_prep.ddict import dict_inverse_device, dict_inverse_scratch_words, unique_runs_device, unique_runs_scratch_words
 from x_prep.dradix import RADIX_SORT, IDN_XPREP_RADIX, RADIX_MIN_ROWS, radix_sort_cols_device, radix_scratch_words
-from x_prep.fastred import (
-    TGR, col_stats_fast_kernel, pt_fold_fast_kernel, class_stats_fast_kernel, ii_mean_fast_kernel,
-    ii_gram_fast_kernel,
-)
 from x_prep.dmi import mi_cd_device, mi_w_words, mi_scratch_words
 # TOMBSTONE: MOJOLEARN_AFCL_P03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5f02f5b9e3.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P03.patch
@@ -272,8 +268,6 @@ comptime OP_COL_STATS = 1
 comptime OP_MATMUL = 13
 comptime OP_QDA_COV = 40
 comptime OP_CLASS_STATS = 16
-comptime OP_II_MEAN = 53
-comptime OP_II_GRAM = 54
 comptime OP_PT_FOLD = 106
 #: x_prep/blocked.mojo's CategoricalNB histogram stages (x_prep/fastnb.mojo intercepts them)
 comptime OP_CAT_HPART = 133
@@ -339,11 +333,21 @@ def _matmul_is_gram(hq: IP, total: Int) -> Bool:
             and d > 0 and total == d * d)
 
 
-# THE STAGE DISPATCH AND THE STAGE KERNELS (lane w956, 2026-12-27): `prep_kernel`, `p2m_kernel`, `f2_kernel`, `sc_kernel`,
-# `sp_kernel`, `st_kernel`, `sk_dist_kernel`, `glasso_kernel`, `_launch_kind` and `_launch_form` are x_prep/launch.mojo's, and
-# the dispatch over the op words (`_stage_kind_valid`, `_launch_distribution`, `_launch_function`, `_launch_summary`,
+# THE STAGE DISPATCH AND THE STAGE KERNELS (lane w956, 2026-12-27): the kernels and their launchers are x_prep/launch.mojo's four
+# files, and the dispatch over the op words (`_stage_kind_valid`, `_launch_distribution`, `_launch_function`, `_launch_summary`,
 # `_launch_span`, `_launch_split`) is x_prep/seam_launch.mojo's, unchanged. The special routes above the generic launch
 # (sort_cols, the MI stages, the FAST tiles, ...) stay here.
+
+
+@always_inline
+def _fast_fold_stage_arm(ctx: DeviceContext, f: FP, q: IP, hq: IP, op: Int, total: Int) raises -> Bool:
+    """`fast_fold_stage` (x_prep/fastred.mojo) with the same arguments, named only inside the fast branch: the import is
+    function-local so that no identical build reads that module (audit w956a)."""
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from x_prep.fastred import fast_fold_stage
+        return fast_fold_stage(ctx, f, q, hq, op, total)
+    else:
+        return False
 
 
 @always_inline
@@ -791,23 +795,8 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                     fast_sym_gram_into(ctx, pf + Int(hq[0]), 0, Int(hq[8]), Int(hq[7]), pf, False, pf, -1, pc,
                                        pf + Int(hq[6]), pf, False)
                     continue
-            if fast_folds and op == OP_COL_STATS:
-                var hq = host_q + (s * STAGE_INTS + 2)
-                ctx.enqueue_function[col_stats_fast_kernel](
-                    df.unsafe_ptr(), hq[0], hq[1], hq[2], hq[3], grid_dim=total, block_dim=TGR,
-                )
-                continue
-            if fast_folds and op == OP_PT_FOLD:
-                ctx.enqueue_function[pt_fold_fast_kernel](df.unsafe_ptr(), qp, grid_dim=total, block_dim=TGR)
-                continue
-            if fast_folds and op == OP_CLASS_STATS and host_q.unsafe_load(s * STAGE_INTS + 2 + 9) == 0:
-                ctx.enqueue_function[class_stats_fast_kernel](df.unsafe_ptr(), qp, grid_dim=total, block_dim=TGR)
-                continue
-            if fast_folds and op == OP_II_MEAN:
-                ctx.enqueue_function[ii_mean_fast_kernel](df.unsafe_ptr(), qp, grid_dim=total, block_dim=TGR)
-                continue
-            if fast_folds and op == OP_II_GRAM:
-                ctx.enqueue_function[ii_gram_fast_kernel](df.unsafe_ptr(), qp, grid_dim=total, block_dim=TGR)
+            if fast_folds and _fast_fold_stage_arm(ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())),
+                                                   IP(unsafe_from_address=Int(qp)), host_q + (s * STAGE_INTS + 2), op, total):
                 continue
         comptime if NB_CAT_ATOMIC:
             # lane apple-fast-nb: the (row, feature) atomic count table; W < 0 only
@@ -839,8 +828,8 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
         # THE STAGE DISPATCH (lane perf-leftovers-1; before, stats-kit-2's per-run table, and before it THE KIND
         # RANGES ARE PARTITIONED of lane sc-hotpath-fix-1: up to five range tests and the family's unrolled compare
         # chain per stage): 9 compares, then one call; in a split library one load and one call by the kept address
-        # (x_prep/seam_launch.mojo, lane w956). The ranges stay disjoint and ascending (asserted by x_prep/launch.mojo
-        # `check_launch_kinds`), so every op word has one leaf.
+        # (x_prep/seam_launch.mojo, lane w956). The ranges stay disjoint and ascending (asserted by x_prep/stage_split.mojo
+        # `check_stage_kinds`), so every op word has one leaf.
         seam_launch_run(launches, launch_scratch, op, host_q + (s * STAGE_INTS + 2), ctx,
                         FP(unsafe_from_address=Int(df.unsafe_ptr())), IP(unsafe_from_address=Int(qp)), total)
     if prof and stages > 0:
