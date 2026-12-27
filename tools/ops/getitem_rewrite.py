@@ -381,8 +381,8 @@ _LOOSE_NAMES = [(re.compile(rb"(?<=\.)%s(?=[\[(])" % old), new) for old, new in 
     (re.compile(rb"(?<![\w.])UnsafePointer\b"), b"Pointer"), (re.compile(rb"(?<![\w.])alloc(?=\[)"), b"unsafe_alloc"),
     (re.compile(rb"(?<=def )__del__\b"), b"__deinit__")]
 #: `p = p + n` and `p += n` become the same line, so both have its loose text
-_LOOSE_ASSIGN = re.compile(rb"(?<![\w.])([\w.]+) = \1(?:\.unsafe_offset\((?:-Int\()?|[ \t]*[+-][ \t]*)")
-_LOOSE_WORDS = re.compile(rb"unsafe_offset=|\.unsafe_offset(?=\()|(?<=\()-Int(?=\()")
+_LOOSE_ASSIGN = re.compile(rb"(?<![\w.])([\w.]+) = \1(?:\.unsafe_offset\(|[ \t]*[+-][ \t]*)")
+_LOOSE_WORDS = re.compile(rb"unsafe_offset=|\.unsafe_offset(?=\()|(?<![\w.])Int(?=\()")
 
 
 def loose(line):

@@ -361,6 +361,8 @@ def test_every_form_and_a_second_pass(tree, capsys):
     ("p+n", "p.unsafe_offset(n)"),
     ("p + n  # why", "p.unsafe_offset(n)  # why"),
     ("t(to=x) + n", "t(to=x).unsafe_offset(n)"),
+    ("p + -Int(n)", "p.unsafe_offset(-Int(n))"),
+    ("p + Int(n)", "p.unsafe_offset(Int(n))"),
 ])
 def test_where_a_sum_ends(old, new):
     text = b"g(" + old.encode() + b"\n)"
