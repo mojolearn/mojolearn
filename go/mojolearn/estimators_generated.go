@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 533594055045757770
+const schemaHash int64 = 144624288803820290
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -22687,6 +22687,7 @@ type MLPRegressorParams struct {
 	MaxFun             Opt[int]     `ml:"max_fun"`             // Accepted for compatibility (lbfgs only); unused. Default: 15000.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`              // Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	OperandFormat      Opt[string]  `ml:"operand_format"`      // Number format of the operands of the layer products in `fit`, `partial_fit` and `predict`. 'float32' (the default) multiplies float32 numbers. 'fp8' rounds each layer's inputs and weights to 8-bit floating-point codes (E4M3) and each layer's gradient to 8-bit codes (E5M2), with one power-of-two scale per array, and multiplies the rounded values; the sums, the stored weights, the intercepts, the activations, the loss and the optimizer stay float32. The rounding is integer arithmetic, the same on every device: in `identical` mode an 'fp8' fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is float32 arithmetic on 8-bit operands, for studying training with 8-bit operands; it is not hardware FP8 arithmetic. Up to 4096 rows of a `predict` call are rounded together, so a row's prediction can depend on the other rows of the call. The sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. Example: `MLPRegressor(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`. One of 'float32', 'fp8'. Default: 'float32'.
 }
 
 func (e *MLPRegressor) bind(m *Model) {
@@ -22806,6 +22807,7 @@ type MLPClassifierParams struct {
 	MaxFun             Opt[int]     `ml:"max_fun"`             // Accepted for compatibility (lbfgs only); unused. Default: 15000.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`              // Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	OperandFormat      Opt[string]  `ml:"operand_format"`      // Number format of the operands of the layer products in `fit`, `partial_fit`, `predict` and `predict_proba`. 'float32' (the default) multiplies float32 numbers. 'fp8' rounds each layer's inputs and weights to 8-bit floating-point codes (E4M3) and each layer's gradient to 8-bit codes (E5M2), with one power-of-two scale per array, and multiplies the rounded values; the sums, the stored weights, the intercepts, the activations, the softmax, the loss and the optimizer stay float32. The rounding is integer arithmetic, the same on every device: in `identical` mode an 'fp8' fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is float32 arithmetic on 8-bit operands, for studying training with 8-bit operands; it is not hardware FP8 arithmetic. Up to 4096 rows of a `predict` or `predict_proba` call are rounded together, so a row's prediction can depend on the other rows of the call. The sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. Example: `MLPClassifier(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`. One of 'float32', 'fp8'. Default: 'float32'.
 }
 
 func (e *MLPClassifier) bind(m *Model) {

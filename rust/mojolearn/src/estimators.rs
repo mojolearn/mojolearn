@@ -34,7 +34,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 533594055045757770;
+pub const SCHEMA_HASH: i64 = 144624288803820290;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -11445,6 +11445,7 @@ impl MLPRegressorBuilder {
         #[doc = " Accepted for compatibility (lbfgs only); unused. Python default: `15000`."] max_fun(i64) c"max_fun" => |value| Value::Int(value);
         #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Number format of the operands of the layer products in `fit`, `partial_fit` and `predict`. 'float32' (the default) multiplies float32 numbers. 'fp8' rounds each layer's inputs and weights to 8-bit floating-point codes (E4M3) and each layer's gradient to 8-bit codes (E5M2), with one power-of-two scale per array, and multiplies the rounded values; the sums, the stored weights, the intercepts, the activations, the loss and the optimizer stay float32. The rounding is integer arithmetic, the same on every device: in `identical` mode an 'fp8' fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is float32 arithmetic on 8-bit operands, for studying training with 8-bit operands; it is not hardware FP8 arithmetic. Up to 4096 rows of a `predict` call are rounded together, so a row's prediction can depend on the other rows of the call. The sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. Example: `MLPRegressor(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`. Python default: `'float32'`."] operand_format(&str) c"operand_format" => |value| Value::Text(value.to_owned());
     }
 
 }
@@ -11521,6 +11522,7 @@ impl MLPClassifierBuilder {
         #[doc = " Accepted for compatibility (lbfgs only); unused. Python default: `15000`."] max_fun(i64) c"max_fun" => |value| Value::Int(value);
         #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Number format of the operands of the layer products in `fit`, `partial_fit`, `predict` and `predict_proba`. 'float32' (the default) multiplies float32 numbers. 'fp8' rounds each layer's inputs and weights to 8-bit floating-point codes (E4M3) and each layer's gradient to 8-bit codes (E5M2), with one power-of-two scale per array, and multiplies the rounded values; the sums, the stored weights, the intercepts, the activations, the softmax, the loss and the optimizer stay float32. The rounding is integer arithmetic, the same on every device: in `identical` mode an 'fp8' fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is float32 arithmetic on 8-bit operands, for studying training with 8-bit operands; it is not hardware FP8 arithmetic. Up to 4096 rows of a `predict` or `predict_proba` call are rounded together, so a row's prediction can depend on the other rows of the call. The sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. Example: `MLPClassifier(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`. Python default: `'float32'`."] operand_format(&str) c"operand_format" => |value| Value::Text(value.to_owned());
     }
 
 }

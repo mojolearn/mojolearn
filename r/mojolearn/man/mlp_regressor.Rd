@@ -10,7 +10,8 @@ mlp_regressor(loss = "squared_error", hidden_layer_sizes = c(100.0), activation 
     random_state = NULL, tol = 0.0001, verbose = FALSE, warm_start = FALSE,
     momentum = 0.9, nesterovs_momentum = TRUE, early_stopping = FALSE,
     validation_fraction = 0.1, beta_1 = 0.9, beta_2 = 0.999, epsilon = 1e-08,
-    n_iter_no_change = 10, max_fun = 15000, numeric_mode = NULL, device = NULL)
+    n_iter_no_change = 10, max_fun = 15000, numeric_mode = NULL, device = NULL,
+    operand_format = "float32")
 }
 \arguments{
 \item{loss}{The loss minimized: 'squared_error' (the only one implemented; 'poisson' is refused) (default "squared_error").}
@@ -39,6 +40,7 @@ mlp_regressor(loss = "squared_error", hidden_layer_sizes = c(100.0), activation 
 \item{max_fun}{Accepted for compatibility (lbfgs only); unused (default 15000).}
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{operand_format}{Number format of the operands of the layer products in `fit`, `partial_fit` and `predict`. 'float32' (the default) multiplies float32 numbers. 'fp8' rounds each layer's inputs and weights to 8-bit floating-point codes (E4M3) and each layer's gradient to 8-bit codes (E5M2), with one power-of-two scale per array, and multiplies the rounded values; the sums, the stored weights, the intercepts, the activations, the loss and the optimizer stay float32. The rounding is integer arithmetic, the same on every device: in `identical` mode an 'fp8' fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is float32 arithmetic on 8-bit operands, for studying training with 8-bit operands; it is not hardware FP8 arithmetic. Up to 4096 rows of a `predict` call are rounded together, so a row's prediction can depend on the other rows of the call. The sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. Example: `MLPRegressor(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)` (default "float32").}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

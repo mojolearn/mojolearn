@@ -1517,7 +1517,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 601;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 533594055045757770;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 144624288803820290;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -4117,7 +4117,7 @@ pub const MOJOLEARN_EST_MLPREGRESSOR_FAMILY: i64 = MOJOLEARN_FAMILY_MLP;
 /// `#define MOJOLEARN_EST_MLPREGRESSOR_KIND` of the header.
 pub const MOJOLEARN_EST_MLPREGRESSOR_KIND: i64 = 0;
 /// `#define MOJOLEARN_EST_MLPREGRESSOR_PARAMS` of the header.
-pub const MOJOLEARN_EST_MLPREGRESSOR_PARAMS: i64 = 26;
+pub const MOJOLEARN_EST_MLPREGRESSOR_PARAMS: i64 = 27;
 /// `#define MOJOLEARN_EST_MLPREGRESSOR_DEVICES` of the header.
 pub const MOJOLEARN_EST_MLPREGRESSOR_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_MLPREGRESSOR_MODES` of the header.
@@ -4129,7 +4129,7 @@ pub const MOJOLEARN_EST_MLPCLASSIFIER_FAMILY: i64 = MOJOLEARN_FAMILY_MLP;
 /// `#define MOJOLEARN_EST_MLPCLASSIFIER_KIND` of the header.
 pub const MOJOLEARN_EST_MLPCLASSIFIER_KIND: i64 = 1;
 /// `#define MOJOLEARN_EST_MLPCLASSIFIER_PARAMS` of the header.
-pub const MOJOLEARN_EST_MLPCLASSIFIER_PARAMS: i64 = 25;
+pub const MOJOLEARN_EST_MLPCLASSIFIER_PARAMS: i64 = 26;
 /// `#define MOJOLEARN_EST_MLPCLASSIFIER_DEVICES` of the header.
 pub const MOJOLEARN_EST_MLPCLASSIFIER_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_MLPCLASSIFIER_MODES` of the header.

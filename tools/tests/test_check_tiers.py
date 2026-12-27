@@ -445,7 +445,7 @@ def test_a_stack_units_edit_reaches_the_units_whose_code_calls_it_through_a_seam
 
 
 def test_the_real_maps_stack_units_are_called_through_their_split_forms():
-    """The checkout's map: the nineteen stack units, eighteen function-only units and the index unit hold no class (formats holds SingleCellData since lane w630), and the
+    """The checkout's map: the twenty stack units, eighteen function-only units and the index unit hold no class (formats holds SingleCellData since lane w630), and the
     linalg stack's split form calls linalg (audit w60a); the neural entries' split form calls the four neural stack
     units (nnrt cut into nnrt, nnseq, nnkern and nntrain, 2026-12-15), and the byte-LM schedule's calls nntrain; the
     estimator directory's split form calls the index unit (lane w622-untangle-hubs, audit w622a)."""
@@ -456,12 +456,13 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "tailsmore", "tailslast", "laws", "recipe", "evidence", "index",
                                         "filters", "special", "specialmore", "speciallast", "optimize", "optsearch",
                                         "integrate", "kalman", "kalmanwide", "kalmanfit", "stagebase", "stagemap",
-                                        "stagecells", "stagetests", "stagefits", "stagesums", "stagelast", "fpeight"}
+                                        "stagecells", "stagetests", "stagefits", "stagesums", "stagelast", "fpeight", "fpeightnn"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
     assert callees["autograd/seam_nnrt_entries.mojo"] == {"nnrt", "nnseq", "nnkern", "nntrain"}
     assert callees["training/seam_byte_schedule.mojo"] == {"nntrain"}
+    assert callees["sequence/seam_fp8_model.mojo"] == {"fpeightnn"}
     assert callees["autograd/seam_nnrt_scvi.mojo"] == {"nnrt"} and callees["autograd/seam_nnrt_source.mojo"] == {"nnrt"}
     # audit w80a-tools: the calls by a named family (split_unit_of_family(MEMBER_FAMILY_<NAME>)) are edges too
     assert callees["core/seam_door_family.mojo"] == {"cluster", "prepsel", "nnlayer"}

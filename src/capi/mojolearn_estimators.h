@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 601
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 533594055045757770LL
+#define MOJOLEARN_SCHEMA_HASH 144624288803820290LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -6336,7 +6336,7 @@
 #define MOJOLEARN_EST_MLPREGRESSOR "MLPRegressor"
 #define MOJOLEARN_EST_MLPREGRESSOR_FAMILY MOJOLEARN_FAMILY_MLP
 #define MOJOLEARN_EST_MLPREGRESSOR_KIND 0
-#define MOJOLEARN_EST_MLPREGRESSOR_PARAMS 26
+#define MOJOLEARN_EST_MLPREGRESSOR_PARAMS 27
 #define MOJOLEARN_EST_MLPREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_MLPREGRESSOR_MODES 3
 /* MLPRegressor parameters:
@@ -6366,6 +6366,7 @@
  *   n_iter_no_change           number                 fit_xy    default 10
  *   validation_fraction        number                 fit       default 0.1
  *   max_fun                    ignored                fit       default 15000
+ *   operand_format             enum                   fit       default "float32"
  * MLPRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
  *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:F32[n,t]) -> self
@@ -6391,7 +6392,7 @@
 #define MOJOLEARN_EST_MLPCLASSIFIER "MLPClassifier"
 #define MOJOLEARN_EST_MLPCLASSIFIER_FAMILY MOJOLEARN_FAMILY_MLP
 #define MOJOLEARN_EST_MLPCLASSIFIER_KIND 1
-#define MOJOLEARN_EST_MLPCLASSIFIER_PARAMS 25
+#define MOJOLEARN_EST_MLPCLASSIFIER_PARAMS 26
 #define MOJOLEARN_EST_MLPCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_MLPCLASSIFIER_MODES 3
 /* MLPClassifier parameters:
@@ -6420,6 +6421,7 @@
  *   n_iter_no_change           number                 fit_xy    default 10
  *   validation_fraction        number                 fit       default 0.1
  *   max_fun                    ignored                fit       default 15000
+ *   operand_format             enum                   fit       default "float32"
  * MLPClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
  *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:labels[n], classes:labels[k]?) -> self
