@@ -150,6 +150,46 @@
         {"name": "values", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The float32 values, codes' shape with its last extent the elements of a row."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "matmul_fp16",
+      "note": "lane w970 (2026-12-27): operation 7 of mojolearn.fp8.functions.v1 (gemm/fp8_fn_entry.mojo `_matmul_rounded` over gemm/host/fp8_host.mojo and gemm/fp8_device.mojo `operand_product_native`): the pack and the product a layer of MLPRegressor / MLPClassifier runs with operand_format='float16' (sequence/operand_mlp_step.mojo), the same two kernels. Searched before adding the name (rg matmul_, from_f16, to_bf16, lowbit): linalg.from_f16 widens stored float16 values and multiplies nothing; matmul_bf16 and matmul_int8 take other formats; matmul_fp8 takes codes the caller packed, where this function takes float32 numbers and rounds them itself by the tensor's rule, so that no 16-bit array crosses the call.",
+      "doc": "Matrix product op(a) @ op(b) of two 2-D float32 arrays after rounding each to IEEE half precision (binary16), with a float32 product. Each array is rounded whole, with one power-of-two scale for the array: the scale is the largest power of two not above the array's largest magnitude, divided by 2**15, and at least 2**-125; each value divided by the scale is rounded to the nearest half-precision number, ties to even, and a magnitude past the largest finite one (65504) becomes that number. The rounded values times the scale are float32 numbers exactly, and their products are added as float32 sums in the one fixed order of linalg.matmul, so in identical mode the product has the same bits on the CPU and on every GPU; fast mode runs the same computation. An infinity counts as the largest finite float32 for the scale and rounds to the largest half-precision number; a NaN stays a NaN. The arithmetic is float32 on half-precision operands, Mojolearn's own on every device: no hardware half-precision arithmetic is used. This is the product a layer of MLPRegressor or MLPClassifier computes with operand_format='float16'. Raises ValueError for operands that are not 2-D, for contracted extents that differ and for both transposes together. Example: matmul_fp16([[1.0, 2.0], [3.0, 4.0]], [[1.0], [1.0]]) is [[3.0], [7.0]], and matmul_fp16([[2049.0]], [[1.0]]) is [[2048.0]]: 2049 needs twelve significant bits, half precision keeps eleven, and the tie goes to the even neighbour.",
+      "signature": ["a", "b", "*", "transpose_a", "transpose_b", "device"],
+      "entry": {"operation": 7}, "dims": {},
+      "arrays": [
+        {"name": "a", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "cast_from": ["F64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 18}, "dtype_text": "TypeError: mojolearn.linalg.matmul_fp16: {name} has dtype {dtype_name}; an operand is float32 numbers (float64 is converted once), which the function rounds itself", "doc": "The left operand, (m, k), or (k, m) with transpose_a: float32 numbers."},
+        {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "cast_from": ["F64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.linalg.matmul_fp16: {name} has dtype {dtype_name}; an operand is float32 numbers (float64 is converted once), which the function rounds itself", "doc": "The right operand, (k, n), or (n, k) with transpose_b: float32 numbers."}
+      ],
+      "params": [
+        {"name": "transpose_a", "type": "truthy", "default": false, "pack": {"int": 20}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored a is the transpose of the left operand. Nothing is copied: the array is rounded as it is stored and read down its columns."},
+        {"name": "transpose_b", "type": "truthy", "default": false, "pack": {"int": 21}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored b is the transpose of the right operand; both flags together are refused."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "product", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The (m, n) float32 product."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "matmul_fp4",
+      "note": "lane w970 (2026-12-27): operation 8 of mojolearn.fp8.functions.v1, matmul_fp16's body with the 4-bit element E2M1 of the Microscaling Formats specification (gemm/mx_cells.mojo MX_E2M1, the element linalg.to_mxfp4 packs): the pack and the product of operand_format='fp4'. to_mxfp4 returns one scale for every 32 elements of a row; this function rounds with one scale for the whole array, the form a product reads from either side, and returns the product, not codes: a different answer, so a different name.",
+      "doc": "Matrix product op(a) @ op(b) of two 2-D float32 arrays after rounding each to 4-bit floating-point elements (E2M1: a sign, two exponent bits and one fraction bit), with a float32 product. Each array is rounded whole, with one power-of-two scale for the array: the scale is the largest power of two not above the array's largest magnitude, divided by 4; each value divided by the scale is rounded to the nearest of the elements 0, 0.5, 1, 1.5, 2, 3, 4 and 6 with its sign, ties to the element whose code is even, and a magnitude past 6 becomes 6. The rounded values times the scale are float32 numbers exactly, and their products are added as float32 sums in the one fixed order of linalg.matmul, so in identical mode the product has the same bits on the CPU and on every GPU; fast mode runs the same computation. An infinity counts as the largest finite float32 for the scale; the element has no NaN, so a NaN anywhere in an array makes every cell that array enters NaN. The arithmetic is float32 on 4-bit operands, Mojolearn's own on every device. This is the product a layer of MLPRegressor or MLPClassifier computes with operand_format='fp4'. Raises ValueError for operands that are not 2-D, for contracted extents that differ and for both transposes together. Example: matmul_fp4([[1.0, 2.0], [3.0, 4.0]], [[1.0], [1.0]]) is [[3.0], [7.0]] (every value is an element), and matmul_fp4([[5.0, 7.0]], [[1.0], [1.0]]) is [[10.0]]: 5 lies midway between the elements 4 and 6 and goes to 4, and 7 rounds past the largest element and becomes 6.",
+      "signature": ["a", "b", "*", "transpose_a", "transpose_b", "device"],
+      "entry": {"operation": 8}, "dims": {},
+      "arrays": [
+        {"name": "a", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "cast_from": ["F64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 18}, "dtype_text": "TypeError: mojolearn.linalg.matmul_fp4: {name} has dtype {dtype_name}; an operand is float32 numbers (float64 is converted once), which the function rounds itself", "doc": "The left operand, (m, k), or (k, m) with transpose_a: float32 numbers."},
+        {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "cast_from": ["F64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.linalg.matmul_fp4: {name} has dtype {dtype_name}; an operand is float32 numbers (float64 is converted once), which the function rounds itself", "doc": "The right operand, (k, n), or (n, k) with transpose_b: float32 numbers."}
+      ],
+      "params": [
+        {"name": "transpose_a", "type": "truthy", "default": false, "pack": {"int": 20}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored a is the transpose of the left operand. Nothing is copied: the array is rounded as it is stored and read down its columns."},
+        {"name": "transpose_b", "type": "truthy", "default": false, "pack": {"int": 21}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored b is the transpose of the right operand; both flags together are refused."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "product", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The (m, n) float32 product."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     }
   ]
 }
