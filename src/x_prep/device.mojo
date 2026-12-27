@@ -35,19 +35,17 @@ from x_prep.label_fast import LABEL_SCATTER, label_scatter_kernel
 # function's own, through the `_select_*_arm` functions below where it sits inside the stage loop). The switches
 # and the two op codes are read from their own module, which every build reads.
 from x_prep.select_fast_switch import SELECT_FREG, SELECT_FCLS, OP_F_CLASSIF, OP_F_REGRESSION
-from x_prep.fastprep2 import PREP2_FAST, Prep2Switches, prep2_scratch_words, prep2_fast_stage
+# (audit w956a) the same holds for the other fast-only files: x_prep/fastred.mojo, x_prep/fastprep2.mojo, x_prep/fastpt.mojo and
+# x_prep/dmi_fast.mojo are named in the `_*_arm` functions below alone, their switches read from files every build reads
+from x_prep.fastprep2_switch import PREP2_FAST, Prep2Switches
 #: lane ml-prep-nb: te_global / te_enc / ii_gram in the lane-tree order on a threadgroup (IDENTICAL)
 from x_prep.idn_tree import IDN_TREE_ANY, idn_tree_scratch_words, idn_tree_stage
 # TOMBSTONE: MOJOLEARN_CLASSICAL_TE_BLOCKED_FOLD (no A/B recorded for the opt-in arm) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 74754fe939.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_TE_BLOCKED_FOLD.patch
 
-#: lane af-ptimpute (2026-10-03), FAST + Apple + define only (x_prep/fastpt.mojo): the import
-#: instantiates nothing; every launch below sits inside `comptime if PT_* / SI_*`
-from x_prep.fastpt import (
-    PT_COLBATCH, SI_ONEPASS, OP_PT_MAP,
-    pt_colbatch_fold, cs_tile_stats, ptimpute_part_words,
-)
-from x_prep.dmi_fast import mi_cc_device, mi_cd_device_rank
+#: lane af-ptimpute (2026-10-03), FAST + Apple + define only (x_prep/fastpt.mojo): every launch below sits inside
+#: `comptime if PT_* / SI_*`
+from x_prep.fastpt_switch import PT_COLBATCH, SI_ONEPASS, OP_PT_MAP
 from x_prep.arena_io import check_in_ranges, check_out_ranges, upload_ranges, download_ranges, copy_out_ranges_to_store
 from core.staged_download import download_f32_into
 from core.device_pool import pool_take, pool_give
@@ -351,6 +349,79 @@ def _fast_fold_stage_arm(ctx: DeviceContext, f: FP, q: IP, hq: IP, op: Int, tota
 
 
 @always_inline
+def _prep2_scratch_words_arm(host_q: IP, stages: Int, switches: Prep2Switches) -> Int:
+    """`prep2_scratch_words` (x_prep/fastprep2.mojo) with the same arguments (see `_fast_fold_stage_arm`). Called only under
+    PREP2_FAST."""
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from x_prep.fastprep2 import prep2_scratch_words
+        return prep2_scratch_words(host_q, stages, switches)
+    else:
+        return 0
+
+
+@always_inline
+def _prep2_fast_stage_arm(ctx: DeviceContext, mut df: DeviceBuffer[DType.float32], mut dw: DeviceBuffer[DType.uint32],
+                          host_q: IP, s: Int, op: Int, total: Int, qp: IP, switches: Prep2Switches) raises -> Bool:
+    """`prep2_fast_stage` (x_prep/fastprep2.mojo) with the same arguments (see `_fast_fold_stage_arm`). Called only under
+    PREP2_FAST."""
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from x_prep.fastprep2 import prep2_fast_stage
+        return prep2_fast_stage(ctx, df, dw, host_q, s, op, total, qp, switches)
+    else:
+        return False
+
+
+@always_inline
+def _ptimpute_part_words_arm(host_q: IP, stages: Int) -> Int:
+    """`ptimpute_part_words` (x_prep/fastpt.mojo) with the same arguments (see `_fast_fold_stage_arm`). Called only under
+    PT_COLBATCH or SI_ONEPASS."""
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from x_prep.fastpt import ptimpute_part_words
+        return ptimpute_part_words(host_q, stages)
+    else:
+        return 1
+
+
+@always_inline
+def _pt_colbatch_fold_arm(mut ctx: DeviceContext, f: FP, pp: FP, hq: IP, qp: IP) raises:
+    """`pt_colbatch_fold` (x_prep/fastpt.mojo) with the same arguments (see `_fast_fold_stage_arm`). Called only under
+    PT_COLBATCH."""
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from x_prep.fastpt import pt_colbatch_fold
+        pt_colbatch_fold(ctx, f, pp, hq, qp)
+
+
+@always_inline
+def _cs_tile_stats_arm(mut ctx: DeviceContext, f: FP, pp: FP, X: Int, n: Int, d: Int, O: Int) raises:
+    """`cs_tile_stats` (x_prep/fastpt.mojo) with the same arguments (see `_fast_fold_stage_arm`). Called only under
+    SI_ONEPASS."""
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from x_prep.fastpt import cs_tile_stats
+        cs_tile_stats(ctx, f, pp, X, n, d, O)
+
+
+@always_inline
+def _mi_cd_device_rank_arm(ctx: DeviceContext, mut df: DeviceBuffer[DType.float32], mut dw: DeviceBuffer[DType.uint64],
+                           mut du: DeviceBuffer[DType.uint32], mut dq: DeviceBuffer[DType.int32], qoff: Int, total: Int,
+                           n: Int, d: Int, Z: Int, zs1: Int) raises:
+    """`mi_cd_device_rank` (x_prep/dmi_fast.mojo) with the same arguments (see `_fast_fold_stage_arm`). Called only under
+    MI_CLF_RANKMAJOR."""
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from x_prep.dmi_fast import mi_cd_device_rank
+        mi_cd_device_rank(ctx, df, dw, du, dq, qoff, total, n, d, Z, zs1)
+
+
+@always_inline
+def _mi_cc_device_arm(ctx: DeviceContext, mut df: DeviceBuffer[DType.float32], mut dq: DeviceBuffer[DType.int32], qoff: Int,
+                      total: Int, n: Int, d: Int, Z: Int, zs1: Int, Y: Int, ys1: Int) raises:
+    """`mi_cc_device[MI_REG_TIES, False]` (x_prep/dmi_fast.mojo) with the same arguments (see `_fast_fold_stage_arm`). Called
+    only under MI_REG_SORTED."""
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from x_prep.dmi_fast import mi_cc_device
+        mi_cc_device[MI_REG_TIES, False](ctx, df, dq, qoff, total, n, d, Z, zs1, Y, ys1)
+
+
+@always_inline
 def _select_has_op_arm(host_q: IP, stages: Int, op: Int) -> Bool:
     """`program_has_op` (x_prep/select_fast.mojo) with the same arguments, named only inside the fast branch:
     the import is function-local so that no identical build reads that module. Called only under SELECT_FCLS."""
@@ -494,7 +565,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
     # stage by radix select). Every field is False outside FAST + Apple.
     var p2 = Prep2Switches()
     comptime if PREP2_FAST:
-        scratch = max(scratch, prep2_scratch_words(host_q, stages, p2))
+        scratch = max(scratch, _prep2_scratch_words_arm(host_q, stages, p2))
     comptime if IDN_TREE_ANY:
         scratch = max(scratch, idn_tree_scratch_words(host_q, stages))
     # lane fx-env-dead (2026-11-18): were the run-time env reads MOJOLEARN_XPREP_MI_SORTED=0 /
@@ -544,7 +615,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
     # lane af-ptimpute: the row-tiled folds' per-(chunk, column) partials, sized over the program
     var ptw = 1
     comptime if PT_COLBATCH or SI_ONEPASS:
-        ptw = ptimpute_part_words(host_q, stages)
+        ptw = _ptimpute_part_words_arm(host_q, stages)
     var ctx = x_prep_ctx()
     var dpt = ctx.enqueue_create_buffer[DType.float32](ptw)
     var dcg = ctx.enqueue_create_buffer[DType.float32](cov_words)
@@ -603,8 +674,8 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
         comptime if MI_CLF_RANKMAJOR:
             if op == OP_MI_CD:
                 var hq = host_q + (s * STAGE_INTS + 2)
-                mi_cd_device_rank(ctx, df, dmw, dmu, dq, s * STAGE_INTS + 2, total, Int(hq[1]), Int(hq[2]),
-                                  Int(hq[0]), Int(hq[7]))
+                _mi_cd_device_rank_arm(ctx, df, dmw, dmu, dq, s * STAGE_INTS + 2, total, Int(hq[1]), Int(hq[2]),
+                                       Int(hq[0]), Int(hq[7]))
                 continue
         comptime if MI_REG_SORTED:
             if op == OP_MI_CC:
@@ -612,9 +683,8 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                 var hq = host_q + (s * STAGE_INTS + 2)
                 # TOMBSTONE: MOJOLEARN_MI_REG_RANKMAJOR (FAST+Apple opt-in arm, EXP:377 OPEN, no A/B recorded) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 6a50f39dd3.
                 # Restore: git apply experiments/removed/MOJOLEARN_MI_REG_RANKMAJOR.patch
-                mi_cc_device[MI_REG_TIES, False](ctx, df, dq, s * STAGE_INTS + 2, total, Int(hq[1]),
-                                                            Int(hq[2]), Int(hq[0]), Int(hq[6]), Int(hq[3]),
-                                                            Int(hq[7]))
+                _mi_cc_device_arm(ctx, df, dq, s * STAGE_INTS + 2, total, Int(hq[1]), Int(hq[2]), Int(hq[0]), Int(hq[6]),
+                                  Int(hq[3]), Int(hq[7]))
                 continue
         # TOMBSTONE: MOJOLEARN_MI_FAST_FOLDS (DROP speed + quality) deleted 2026-10-09 on lane/owed-deletions-D2;
         # code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_MI_FAST_FOLDS.patch
@@ -685,7 +755,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                                              Int(hq[5]), Int(hq[6]), Int(hq[7]), Int(hq[8]), Int(hq[9])):
                     continue
         comptime if PREP2_FAST:
-            if prep2_fast_stage(ctx, df, dw, host_q, s, op, total, IP(unsafe_from_address=Int(qp)), p2):
+            if _prep2_fast_stage_arm(ctx, df, dw, host_q, s, op, total, IP(unsafe_from_address=Int(qp)), p2):
                 continue
         comptime if IDN_TREE_ANY:
             if idn_tree_stage(ctx, df, dw, host_q, s, op, total, IP(unsafe_from_address=Int(qp))):
@@ -749,9 +819,9 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
             if op == OP_PT_MAP:
                 continue
             if op == OP_PT_FOLD:
-                pt_colbatch_fold(ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())),
-                                 FP(unsafe_from_address=Int(dpt.unsafe_ptr())), host_q + (s * STAGE_INTS + 2),
-                                 IP(unsafe_from_address=Int(dq.unsafe_ptr())) + (s * STAGE_INTS + 2))
+                _pt_colbatch_fold_arm(ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())),
+                                      FP(unsafe_from_address=Int(dpt.unsafe_ptr())), host_q + (s * STAGE_INTS + 2),
+                                      IP(unsafe_from_address=Int(dq.unsafe_ptr())) + (s * STAGE_INTS + 2))
                 continue
         # TOMBSTONE: MOJOLEARN_PT_SPEC (DROP: +10% vs COLBATCH) deleted 2026-10-09 on lane/owed-deletions-D2;
         # code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_PT_SPEC.patch
@@ -762,9 +832,9 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
             # transformer's opening col_stats)
             if op == OP_COL_STATS:
                 var hq = host_q + (s * STAGE_INTS + 2)
-                cs_tile_stats(ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())),
-                              FP(unsafe_from_address=Int(dpt.unsafe_ptr())), Int(hq[0]), Int(hq[1]), Int(hq[2]),
-                              Int(hq[3]))
+                _cs_tile_stats_arm(ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())),
+                                   FP(unsafe_from_address=Int(dpt.unsafe_ptr())), Int(hq[0]), Int(hq[1]), Int(hq[2]),
+                                   Int(hq[3]))
                 continue
         comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
             if cov_grid and op == OP_QDA_COV:
