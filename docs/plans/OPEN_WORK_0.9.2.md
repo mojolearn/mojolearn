@@ -1237,11 +1237,12 @@ body (lane w762).
 
 - (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the
   four `MultiTask*` forms and `lasso_path` / `enet_path` (item 1 of the lane; items 2 and 3, `early_stopping` /
-  `average` of the SGD family and `early_stopping` of the MLPs, are served by lane w698). Owed by w689: (1) a random fit takes
+  `average` of the SGD family and `early_stopping` of the MLPs, are served by lane w698). A random fit takes
   the in-place row form (`cd_update_coef_kernel`, six launches per coordinate on NVIDIA / AMD; the three-launch form
-  on Apple) because the fused / two-step forms read each coordinate from the epoch's start buffer: a fused variant
-  that reads the coordinate's newest word (a draw with replacement can repeat a coordinate inside an epoch) is a
-  measured optimisation for the random path only (an opt-in define and an A/B; the cyclic default is untouched).
+  on Apple). Owed: the A/B of `-D MOJOLEARN_CD_RANDOM_FUSED` (lane w964, written, not compiled, not run; default off):
+  the fused / two-step kernels' RANDOM instantiations, which read the coordinate's newest word, one launch per
+  coordinate on NVIDIA / AMD and two on Apple, the same bits (row in docs/apple-fast/EXPERIMENTS.md, commands in
+  `~/mojolearn-evidence/w964/needs.txt`; native check `cd_routes_device`).
 
 - Machine run owed (tombstone of RadiusNeighbors): `shasum -a 256 experiments/removed/RadiusNeighbors.patch`, then the
   row `RadiusNeighbors.patch <TAB> 110688 <TAB> <sha256> <TAB> 5f409439c745be0fb8c81baa4a979afe8a1af488` (its size and
@@ -1250,10 +1251,10 @@ body (lane w762).
 - Machine run owed when Andrew asks for a measurement: `linalg.expm`'s cross-over between the batched and the wide
   route (gemm/linalg_expm_wide.mojo, threshold order 64 by cost reasoning), orders 32 to 128 on NVIDIA.
 - (2026-12-23, audit w643a of lanes w643 / w643b) Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
-  device takes the row sweeps (no fast Gram sweeps there: a measured change). A Gram matrix given as an array is served
-  since lane w732 (in `fast` it is checked and the fit takes its own route).
-  Owner: the CD family's next lane (docs/plans/refused_params_2026-12-23.tsv rows). Written by lane w742, not compiled,
-  not run: the Gram sweeps at every width, the nested case, and LassoCV / ElasticNetCV given a matrix.
+  device takes the row sweeps, and a given matrix is checked there and not read. Owed: the A/B of
+  `-D MOJOLEARN_CD_FAST_GRAM_SWEEPS` (lane w964, written, not compiled, not run; default off): the covariance form of
+  solver/impl/cd_fast.mojo on one device for the fits the identical route rule gives the Gram sweeps, a given matrix read
+  in place of X'X on one device and on several (row in docs/apple-fast/EXPERIMENTS.md, commands in `~/mojolearn-evidence/w964/needs.txt`).
 - (2026-12-23, lane w742) `stats.kstest` by name takes every continuous distribution the library has, which is six:
   norm, t, chi2, f, beta and gamma (core/special_tails_eval.mojo ST_CONTINUOUS). More names need new distributions, not
   a table row. (Two samples of any rank are served by `ks_2samp` and `kstest` since audit w742a; not compiled, not run.)

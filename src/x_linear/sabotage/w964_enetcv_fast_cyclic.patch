@@ -1,0 +1,12 @@
+diff --git a/x_linear/enetcv_fast.mojo b/x_linear/enetcv_fast.mojo
+--- a/x_linear/enetcv_fast.mojo
++++ b/x_linear/enetcv_fast.mojo
+@@ -389,7 +389,7 @@
+         for jj in range(d):
+             var j = jj
+             comptime if RANDOM:
+-                j = cd_random_coordinate(seed, call, it, jj, d)
++                j = jj  # SABOTAGE w964-enetcv-fast-cyclic: the cyclic order, whatever selection asks
+             var qjj = ld(fw, gg + j * d + j)
+             if qjj == 0:
+                 continue
