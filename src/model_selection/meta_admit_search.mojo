@@ -120,8 +120,9 @@ from core.meta_words import META_FROZEN
 # lane w971: a frozen classifier's classes compared with those of the y a meta-estimator hands it
 from ensemble.meta_admit_vote import meta_frozen_refusal
 from ensemble.meta_frozen_admit import (
-    meta_code_labels, meta_places_among, meta_frozen_admit, meta_labels_encode, meta_frozen_below,
+    meta_code_labels, meta_places_among, meta_frozen_admit, meta_outputs_admit, meta_labels_encode, meta_frozen_below,
 )
+from core.meta_words import META_PIPE_REGRESSOR, META_MULTI_CLASSIFIER
 from ensemble.ensemble_member import meta_plan_search_from, meta_plan_frozen_answers
 from core.meta_words import META_PARAM_KIND_RENEW, meta_carrier_renews
 # lane w965a: which carriers leave the classes to their estimator, and which hand it 0 and 1
@@ -2651,18 +2652,22 @@ def meta_iterimp_renew_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
 
 
 def _over_frozen(handle: Int) -> Bool:
-    """Whether the meta-estimator of C state `handle` may nest a frozen classifier: its plan is marked, or it nests a
-    FrozenEstimator or another meta-estimator. A few compares per nested estimator, once per fit of a search over a
-    meta-estimator. Never raises."""
+    """Whether the meta-estimator of C state `handle` may nest a frozen classifier: its plan is marked, its classes are one's,
+    or it nests a FrozenEstimator or a Pipeline, which may end in one. A few compares per nested estimator, once per fit of
+    a search over a meta-estimator. Never raises."""
     try:
         var at = member_state_find_held(handle)
         if at[].library != MEMBER_STATE_LIBRARY:
             return False
-        if meta_carrier_renews(at[].plan):
+        if meta_carrier_renews(at[].plan) or meta_frozen_below(at[].plan):
             return True
         for u in range(len(at[].record.nested_index)):  # small-loop(its nested estimators)
             var index = at[].record.nested_index[u]
-            if index >= 0 and schema_estimator_ref(index)[].family == MEMBER_FAMILY_ENSEMBLE:
+            if index < 0:
+                continue
+            ref nested = schema_estimator_ref(index)[]
+            if nested.family == MEMBER_FAMILY_ENSEMBLE and (nested.kind == META_FROZEN or nested.kind == META_PIPE_CLASSIFIER
+                                                            or nested.kind == META_PIPE_REGRESSOR):
                 return True
     except:
         pass  # (freed and held by nobody: its candidates are made from the settings kept)
@@ -2970,7 +2975,13 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                     _candidate_cw(nested[len(nested) - 1], cand_keys[c], cand_values[c], fit,
                                   classes if classes > 0 else labels.count)
                 if compared:
-                    _candidate_frozen(nested[len(nested) - 1].plan, fit.labels, e.name)
+                    try:
+                        _candidate_frozen(nested[len(nested) - 1].plan, fit.labels, e.name)
+                    except error:
+                        words = String(error)  # (never a refusal row: y's classes are every fold's)
+                        var refused = nested.pop()
+                        meta_nested_release(refused)
+                        raise error^
                 admitted = meta_nested_serves(nested[len(nested) - 1], scoring.needs, classifier)
                 if not admitted:
                     words = _member_refusal(ne, nested[len(nested) - 1].mask, scoring.needs, classifier)
