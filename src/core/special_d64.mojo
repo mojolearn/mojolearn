@@ -739,6 +739,21 @@ def _zd_tail(w: D64, s: D64, sm1: D64, si: Int) -> D64:
         w1s = ddiv(D64_ONE, _zd_ipow(w, si - 1))
     else:
         w1s = dpow(w, dneg(sm1))
+    return _zd_tail_of(w1s, w, s, sm1)
+
+
+@always_inline
+def _zd_power(z: D64, e: D64, n: Int) -> D64:
+    """z^-e for z > 0: 1 / z^n for a whole-number order n >= 1, else `dpow` (n = 0). `_zd_term` at (s, si) and `_zd_tail`'s
+    w^(1-s) at (s - 1, si - 1 from si = 2 on, else 0): the two as one, for a kernel that holds the power at one site."""
+    if n > 0:
+        return ddiv(D64_ONE, _zd_ipow(z, n))
+    return dpow(z, dneg(e))
+
+
+@always_inline
+def _zd_tail_of(w1s: D64, w: D64, s: D64, sm1: D64) -> D64:
+    """`_zd_tail` from w1s = w^(1-s)."""
     if deq(w1s, D64_ZERO):
         return D64_ZERO
     var inv = ddiv(D64_ONE, w)
@@ -820,26 +835,55 @@ def _zd_hurwitz_pos(s: D64, sm1: D64, q: D64) -> D64:
         si = dto_int(s)
     var acc = D64_ZERO
     var z = q
-    if dle(dmul(D64_TWO, s), _ZETA_W0):
-        while dlt(z, _ZETA_W0):  # small-loop(the shift to 10: at most ten terms of one scalar)
+    comptime if is_apple_gpu():
+        # ONE SITE (lane w953 round 5, 2026-12-27; core/tails_d64.mojo's note at its imports: the Mojo compiler's Metal path
+        # inlines every call). The statements below named the power four times (the two shift rules' terms and their two
+        # tails) and the tail's sum twice: some 590,000 instructions a zeta, and a law of zeta at two places was a kernel
+        # of 1.3 million. Here the two rules are one loop, whose last turn is the tail's w^(1-s): the same terms in the same
+        # order on the same operands (`_zd_power` is `_zd_term`, and `_zd_tail`'s first statement), so the same bits.
+        var small = dle(dmul(D64_TWO, s), _ZETA_W0)
+        var tail = True
+        var bound = _ZETA_W0
+        if not small:
+            var w2 = dmul(D64_TWO, s)
+            var wn = dmul(q, dexp(ddiv(_ZETA_L, s)))
+            bound = w2
+            if dlt(wn, w2):
+                tail = False
+                bound = dmax(wn, dadd(q, D64_ONE))
+        var k = 0
+        for _ in range(_ZETA_KCAP + 16):  # small-loop(the rule's terms, then the tail's power: every path answers inside)
+            var more = dlt(z, bound) and (small or k < _ZETA_KCAP)
+            if not more and not tail:
+                break
+            var power = _zd_power(z, s if more else sm1, si if more else (si - 1 if si >= 2 else 0))
+            if not more:
+                return dadd(acc, _zd_tail_of(power, z, s, sm1))
+            acc = dadd(acc, power)
+            z = dadd(z, D64_ONE)
+            k += 1
+        return acc
+    else:
+        if dle(dmul(D64_TWO, s), _ZETA_W0):
+            while dlt(z, _ZETA_W0):  # small-loop(the shift to 10: at most ten terms of one scalar)
+                acc = dadd(acc, _zd_term(z, s, si))
+                z = dadd(z, D64_ONE)
+            return dadd(acc, _zd_tail(z, s, sm1, si))
+        var w2 = dmul(D64_TWO, s)
+        var wn = dmul(q, dexp(ddiv(_ZETA_L, s)))
+        var tail = True
+        var bound = w2
+        if dlt(wn, w2):
+            tail = False
+            bound = dmax(wn, dadd(q, D64_ONE))
+        var k = 0
+        while dlt(z, bound) and k < _ZETA_KCAP:  # small-loop(at most 2 L + 1 terms of one scalar: module note)
             acc = dadd(acc, _zd_term(z, s, si))
             z = dadd(z, D64_ONE)
+            k += 1
+        if not tail:
+            return acc
         return dadd(acc, _zd_tail(z, s, sm1, si))
-    var w2 = dmul(D64_TWO, s)
-    var wn = dmul(q, dexp(ddiv(_ZETA_L, s)))
-    var tail = True
-    var bound = w2
-    if dlt(wn, w2):
-        tail = False
-        bound = dmax(wn, dadd(q, D64_ONE))
-    var k = 0
-    while dlt(z, bound) and k < _ZETA_KCAP:  # small-loop(at most 2 L + 1 terms of one scalar: module note)
-        acc = dadd(acc, _zd_term(z, s, si))
-        z = dadd(z, D64_ONE)
-        k += 1
-    if not tail:
-        return acc
-    return dadd(acc, _zd_tail(z, s, sm1, si))
 
 
 @always_inline
