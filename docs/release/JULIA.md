@@ -83,7 +83,42 @@ commit. The steps below say what each of those does.
    waits three days there before it can be merged automatically. If the automatic merge stops on a check (the table
    below), a General maintainer reviews the pull request by hand; the explanation for the maintainers is a comment on
    that pull request (below).
-6. **After General has merged it**, the README's `Pkg.add(url = ...)` line becomes `Pkg.add("Mojolearn")`.
+6. **After General has merged it**, the README's `Pkg.add(url = ...)` line becomes `Pkg.add("Mojolearn")`, and the Julia
+   package gets its own tag, `Mojolearn-v<version>`, on the registered commit. The two tags are different things:
+   `v<version>` is the library's, made at the release, and the archives are downloaded from it; `Mojolearn-v<version>`
+   is the package's and exists only once General has the version. TagBot makes it (the name is what it gives a package in
+   a subdirectory). Its workflow is added with the first merged version, not before: until then it has nothing to tag, and
+   it needs write access to the repository. It is `.github/workflows/tagbot.yml`, the action pinned to a full commit
+   (`tools/tests/test_actions_pinned.py`; `git ls-remote https://github.com/JuliaRegistries/TagBot refs/tags/v1` prints it):
+
+   ```yaml
+   name: TagBot
+   on:
+     issue_comment:
+       types: [created]
+     workflow_dispatch:
+   permissions:
+     contents: write
+   jobs:
+     tag:
+       if: github.event_name == 'workflow_dispatch' || github.actor == 'JuliaTagBot'
+       runs-on: ubuntu-latest
+       steps:
+         - uses: JuliaRegistries/TagBot@<commit>
+           with:
+             token: ${{ secrets.GITHUB_TOKEN }}
+             subdir: julia/Mojolearn.jl
+   ```
+
+## The package's tests on GitHub
+
+- `.github/workflows/light-checks.yml`, job `julia`: on every push that changes the package, the C header or the stand-in
+  library, `Pkg.test` over the stand-in library (what the package sends and how it reads answers), on Julia 1.10 and the
+  newest, with the share of the package's lines that ran.
+- `.github/workflows/julia-package.yml`, by hand: the package installed as a user installs it, on macOS and Linux, on three
+  Julia versions, with the default library and with the CPU library, and on a Mac whose Metal cannot be used. After step 3
+  it is started for the records commit: `gh workflow run julia-package.yml --ref main -f rev=<records commit>`. All of
+  its jobs green is a condition for step 5.
 
 ## What General's automatic merge checks, and where Mojolearn stands
 
@@ -101,7 +136,7 @@ was not read again from its source for this release.
 | the package loads (`import Mojolearn` on the registry's Linux x86-64 runner) | met by the install check; on that runner Pkg downloads the Linux core archive from the release, so the assets must be public before the comment |
 | an OSI-approved licence in the package's directory | met: `julia/Mojolearn.jl/LICENSE` (Apache-2.0, the repository's) |
 | no build step | met: no `deps/build.jl`; nothing is compiled at install |
-| tests present | `julia/Mojolearn.jl/test/runtests.jl` (not run by the registry) |
+| tests present | `julia/Mojolearn.jl/test/` (not run by the registry; run on GitHub, above) |
 
 The compat rule applied: every entry of `[deps]` and `[weakdeps]`, `julia` included, has a `[compat]` entry, the
 standard libraries too, as `"1"`. General's automatic merge has required upper-bounded compat for every non-standard
