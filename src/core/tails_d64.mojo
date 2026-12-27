@@ -761,11 +761,14 @@ def d_beta_log_front(a: D64, b: D64, x: D64, y: D64) -> D64:
         var near_x = dlt(dabs(s), D64_HALF)
         var near_y = dlt(dabs(r), D64_HALF)
         var main: D64
-        if near_x and near_y:
-            main = dadd(dmul(a, _d_log1pmx(s)), dmul(b, _d_log1pmx(r)))
+        # (lane w953a: each shape's term is `_d_beta_mode_term`, in an Apple kernel at one site)
+        comptime if is_apple_gpu():
+            main = _d_beta_two_terms(a, b, x, y, s, r, ab, near_x and near_y, near_x, near_y)
         else:
-            main = dadd(dmul(a, sd_log1p_core(s) if near_x else dsub(_d_log_of_part(x, y), dlog(ddiv(a, ab)))),
-                        dmul(b, sd_log1p_core(r) if near_y else dsub(_d_log_of_part(y, x), dlog(ddiv(b, ab)))))
+            if near_x and near_y:
+                main = dadd(_d_beta_mode_term(a, x, y, s, ab, True, near_x), _d_beta_mode_term(b, y, x, r, ab, True, near_y))
+            else:
+                main = dadd(_d_beta_mode_term(a, x, y, s, ab, False, near_x), _d_beta_mode_term(b, y, x, r, ab, False, near_y))
         var half = dmul(D64_HALF, dsub(dlog(ddiv(dmul(a, b), ab)), _LOG_2PI))
         return dadd(dadd(main, half), dsub(_d_stirling_tail(ab), dadd(_d_stirling_tail(a), _d_stirling_tail(b))))
     var powers = _d_beta_powers(a, b, x, y)
@@ -779,6 +782,33 @@ def d_beta_log_front(a: D64, b: D64, x: D64, y: D64) -> D64:
         if big_b:
             return _d_beta_front_one_big(powers, b, a)
     return dadd(dsub(sd_gammaln_diff(dadd(a, b), a), sd_gammaln(b)), powers)
+
+
+@always_inline
+def _d_beta_mode_term(shape: D64, x: D64, y: D64, off: D64, ab: D64, series: Bool, near: Bool) -> D64:
+    """One shape's term of `d_beta_log_front` around the mode, x its own argument and `off` that one's distance from the mode over
+    the mode: shape log1pmx(off) for `series` (both arguments near the mode), else shape log(x / (shape / ab)), as log1p(off) for
+    `near`."""
+    if series:
+        return dmul(shape, _d_log1pmx(off))
+    return dmul(shape, sd_log1p_core(off) if near else dsub(_d_log_of_part(x, y), dlog(ddiv(shape, ab))))
+
+
+@always_inline
+def _d_beta_two_terms(a: D64, b: D64, x: D64, y: D64, s: D64, r: D64, ab: D64, series: Bool, near_x: Bool,
+                      near_y: Bool) -> D64:
+    """The first shape's `_d_beta_mode_term` plus the second's, at one site (an Apple kernel: the note at the imports)."""
+    var one = D64_ZERO
+    var two = D64_ZERO
+    for leg in range(2):  # small-loop(two values)
+        var lead = leg == 0
+        var v = _d_beta_mode_term(a if lead else b, x if lead else y, y if lead else x, s if lead else r, ab, series,
+                                  near_x if lead else near_y)
+        if lead:
+            one = v
+        else:
+            two = v
+    return dadd(one, two)
 
 
 @always_inline
@@ -1136,20 +1166,22 @@ def _d_beta_pick_tail(a: D64, b: D64, x: D64, y: D64, upper: Bool, low: Bool) ->
 def d_betainc(a: D64, b: D64, x: D64, y: D64) -> D64:
     """The regularized incomplete beta I_x(a, b) for a, b > 0 finite, 0 <= x <= 1, with y = 1 - x formed exactly by
     the caller (core/tails64.mojo `betainc`): the route for the shapes, `_d_beta_pick`."""
-    if not dgt(x, D64_ZERO):
-        return D64_ZERO
-    if not dgt(y, D64_ZERO):
-        return D64_ONE
-    return _d_beta_pick(a, b, x, y, False)
+    return d_beta_side(a, b, x, y, False)
 
 
 def d_betaincc(a: D64, b: D64, x: D64, y: D64) -> D64:
     """1 - I_x(a, b) formed directly (each route on its small side, the other side's value itself)."""
+    return d_beta_side(a, b, x, y, True)
+
+
+@always_inline
+def d_beta_side(a: D64, b: D64, x: D64, y: D64, upper: Bool) -> D64:
+    """`d_betaincc` (`upper`) and `d_betainc`, ONE ARM for the two (the note at the imports)."""
     if not dgt(x, D64_ZERO):
-        return D64_ONE
+        return D64_ONE if upper else D64_ZERO
     if not dgt(y, D64_ZERO):
-        return D64_ZERO
-    return _d_beta_pick(a, b, x, y, True)
+        return D64_ZERO if upper else D64_ONE
+    return _d_beta_pick(a, b, x, y, upper)
 
 
 @always_inline
@@ -1205,9 +1237,21 @@ def _d_odds_share(l: D64) -> D64:
 def d_log_beta_lower(a: D64, b: D64, x: D64, y: D64) -> D64:
     """log I_x(a, b), 0 < x, y < 1, y = 1 - x (lane w831): `d_log_gamma_tail`'s rule, the prefix's logarithm plus the continued
     fraction's where the value nears the end of the float64 range."""
-    var v = d_betainc(a, b, x, y)
-    if dgt(v, D64_HALF):
-        return sd_log1p(dneg(d_betaincc(a, b, x, y)))
+    var v = D64_ZERO
+    comptime if is_apple_gpu():
+        # the value, and where it is above 1/2 its complement, at one site (the note at the imports)
+        var other = False
+        for _ in range(2):  # small-loop(two tails of one scalar)
+            v = d_beta_side(a, b, x, y, other)
+            if other or not dgt(v, D64_HALF):
+                break
+            other = True
+        if other:
+            return sd_log1p(dneg(v))
+    else:
+        v = d_betainc(a, b, x, y)
+        if dgt(v, D64_HALF):
+            return sd_log1p(dneg(d_betaincc(a, b, x, y)))
     if not dle(v, _TINY):  # (a NaN too)
         return dlog(v)
     return dadd(dsub(d_beta_log_front(a, b, x, y), dlog(a)), dlog(_d_betacf(a, b, x)))
@@ -1377,6 +1421,28 @@ def d_normal_sf2(z: D64) -> D64:
     return dmul(D64_TWO, sd_ndtr(dneg(dabs(z))))
 
 
+# HALF THE TWO-SIDED TAIL, ONCE A PATH (lane w953a): `d_log_ndtr` and `d_normal_beyond` read (1/2) `d_normal_sf2` of the one |x| in
+# three branches. Everywhere but in an Apple kernel each forms it where it reads it, as before; there `_d_half_tail` forms it
+# ahead of the branches (the note at the imports) and they read that word.
+
+
+@always_inline
+def _d_half_tail(z: D64) -> D64:
+    comptime if is_apple_gpu():
+        return dmul(D64_HALF, d_normal_sf2(z))
+    else:
+        return D64_ZERO  # (nothing reads it)
+
+
+@always_inline
+def _d_half_tail_read(z: D64, once: D64) -> D64:
+    """Phi(-|z|), `once` the word of `_d_half_tail(z)` or of `_d_half_tail(-z)`."""
+    comptime if is_apple_gpu():
+        return once
+    else:
+        return dmul(D64_HALF, d_normal_sf2(z))
+
+
 def d_mills_series(w: D64) -> D64:
     """Q(w) / phi(w) * w for w above 30: 1 - 1/w^2 + 3/w^4 - 15/w^6 + 105/w^8 - .. + 2027025/w^16, Horner in 1/w^2
     (survx/aft.mojo `_mills_series`; survx's copy moved here). (Lane w831: to 1/w^8 alone it left 1.6e-12 of the tail at 30,
@@ -1406,9 +1472,15 @@ def d_normal_beyond(x: D64) -> D64:
     w869: 1.2e-13 of it at 30): c^2 less x^2 / 2, whole, is what the exponent lacks. Past 30 `d_normal_past_30`. The two are 2e-15
     apart at the most at 30, where one step of x moves the tail by 30 2^-48 = 1.1e-13 of itself: it falls from each float64 to
     the next across the change."""
+    return _d_normal_beyond_arm(x, _d_half_tail(x))
+
+
+@always_inline
+def _d_normal_beyond_arm(x: D64, once: D64) -> D64:
+    """`d_normal_beyond` with the word of `_d_half_tail` given."""
     if not dle(x, _THIRTY):
         return d_normal_past_30(x, D64_ONE)
-    var tail = dmul(D64_HALF, d_normal_sf2(x))
+    var tail = _d_half_tail_read(x, once)
     var c = ddiv(x, _ROOT_TWO)
     var h = dmul(D64_HALF, x)
     var cc = dmul(c, c)
@@ -1424,11 +1496,8 @@ def d_mills(w: D64) -> D64:
     logarithm and an exponential for the same quotient)."""
     if dgt(w, _THIRTY):
         return ddiv(w, d_mills_series(w))
-    var q: D64
-    if dge(w, D64_ZERO):
-        q = dmul(D64_HALF, d_normal_sf2(w))
-    else:
-        q = dsub(D64_ONE, dmul(D64_HALF, d_normal_sf2(dneg(w))))
+    var beyond = dmul(D64_HALF, d_normal_sf2(w))  # (Phi(-|w|): the two-sided tail reads |w|)
+    var q = beyond if dge(w, D64_ZERO) else dsub(D64_ONE, beyond)
     return ddiv(dmul(_INV_SQRT_2PI, dexp(dneg(dmul(D64_HALF, dmul(w, w))))), q)
 
 
@@ -1442,15 +1511,16 @@ def d_log_ndtr(x: D64) -> D64:
     if dgt(w, _THIRTY):
         var head = dsub(dneg(dmul(D64_HALF, dmul(w, w))), _LOG_SQRT_2PI)
         return dsub(dadd(head, dlog(d_mills_series(w))), dlog(w))
+    var once = _d_half_tail(w)
     if dge(w, D64_ZERO):
-        return dlog(dmul(D64_HALF, d_normal_sf2(w)))
+        return dlog(_d_half_tail_read(w, once))
     if dgt(x, _FOUR):
-        var tail = d_normal_beyond(x)
+        var tail = _d_normal_beyond_arm(x, once)
         # log(1 - t) for t below 3.2e-5: -t (1 + t / 2 + t^2 / 3 + t^3 / 4), the next term 2e-19 of it. (Lane w870: a value past 4 pays
         # the correction with the logarithm it no longer takes, and one up to 4, where x^2 times the rounding is below 3e-15, a compare)
         var rise = dadd(D64_ONE, dmul(tail, dadd(D64_HALF, dmul(tail, dadd(_THIRD, dmul(tail, _QUARTER))))))
         return dneg(dmul(tail, rise))
-    return sd_log1p_core(dneg(dmul(D64_HALF, d_normal_sf2(x))))  # argument in [-1/2, 0]: no edge test needed
+    return sd_log1p_core(dneg(_d_half_tail_read(x, once)))  # argument in [-1/2, 0]: no edge test needed
 
 
 def d_norm_logpdf(z: D64) -> D64:
