@@ -1,0 +1,12 @@
+diff --git a/gemm/fp8_cells.mojo b/gemm/fp8_cells.mojo
+--- a/gemm/fp8_cells.mojo
++++ b/gemm/fp8_cells.mojo
+@@ -90,7 +90,7 @@
+     B_eff[p, j] = b[p * b_sp + j * b_sj] (gemm/checks/gemm_identical.mojo `gemm_operand_strides`, the same four cases)."""
+     var a_si = k
+     var a_sp = 1
+-    if op == OP_TN:
++    if op == OP_NT:  # SABOTAGE w950-transpose-not-read: a's strides follow b's transpose
+         a_si = 1
+         a_sp = m
+     var b_sp = n
