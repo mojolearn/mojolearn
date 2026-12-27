@@ -20,11 +20,14 @@ from core.contin_laws import (
 )
 from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, disnan, dlog, dlt, dmul,
-    dsub, dto_f32,
+    dneg, dsub, dto_f32,
 )
+from core.special_d64 import sd_log1p
 from core.special_tails_eval import (
     _dist_ok, _std_cdf, _std_log_tail, _std_logpdf, _std_sf, dist_fourth, dist_loc, law_row, ST_MORE,
+    _FAR_LEAST, _std_far_done, _std_tail_ask, ST_NORM,
 )
+from core.tails_d64 import D_BETA_FAR, D_BETA_FRONT, D_BETA_VALUE, d_log_ndtr
 from x_prep.common import FP, IP, ld, p, st
 from x_prep.stats_measures import _get_d, _put_d
 
@@ -89,6 +92,57 @@ def _beside_term[DIST: Int](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2: 
 
 
 @always_inline
+def _std_row_term[DIST: Int](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2: D64, log_scale: D64) -> D64:
+    """A row's term under one of the six standard laws IN AN APPLE KERNEL (lane w953 round 3; DIST below ST_MORE): every read
+    of the law is a turn at ONE site of core/special_tails_eval.mojo `_std_tail_ask`, because the Mojo compiler's Metal
+    path inlines every call and Student's, F's and the beta's incomplete beta is some 700,000 instructions a site (the
+    censored kernels of these three held it fourteen times and were 14 to 15 million). The turns, each the call the other
+    columns make (`_std_logpdf`, `_std_log_tail`, `_std_cdf`, `_std_sf`), on the same operands in the same order:
+      a known value        the log density at z0, less log(scale);
+      below z1 / above z0  the tail asked for; above a half, the other one; below 1e-300, that tail's far logarithm
+                           (`_std_log_tail`'s rule; the normal's is `d_log_ndtr` at once);
+      between              F(z0), and then F(z1) up to one half, S(z0) and S(z1) above it."""
+    var known = deq(low, high)
+    var below = not known and deq(low, D64_NEG_INF)
+    var single = not known and (below or deq(high, D64_INF))
+    var at = z1 if below else z0
+    var upper = single and not below
+    comptime if DIST == ST_NORM:
+        if single:
+            return d_log_ndtr(dneg(at) if upper else at)
+    var other = False
+    var ask = D_BETA_FRONT if known else D_BETA_VALUE
+    var held = D64_ZERO
+    for leg in range(3):  # small-loop(the reads of one row: at most three)
+        var v = _std_tail_ask[DIST](at, s1, s2, upper, ask)
+        if known:
+            return dsub(v, log_scale)
+        comptime if DIST != ST_NORM:
+            if single:
+                if ask == D_BETA_FAR:
+                    return _std_far_done(v, other)
+                if not other and dgt(v, D64_HALF):
+                    other = True
+                    upper = not upper
+                    continue
+                if dlt(v, _FAR_LEAST):
+                    ask = D_BETA_FAR
+                    continue
+                return sd_log1p(dneg(v)) if other else dlog(v)
+        if leg == 0:
+            if dgt(v, D64_HALF):
+                upper = True
+                continue
+            held = v
+        elif upper and leg == 1:
+            held = v
+        else:
+            return dlog(dsub(held, v) if upper else dsub(v, held))
+        at = z1
+    return D64_NEG_INF  # (every path has answered)
+
+
+@always_inline
 def censored_block[DIST: Int](t: Int, f: FP, q: IP):
     """q = [V, n, -, nb, PAR, REC, ..]; t = c nb + b: block b of the n rows of two float64 words at V under the c-th parameter
     row at PAR: five words (the two shapes, loc, scale, the third shape), six for a law with a fourth shape (compile time), as
@@ -129,13 +183,16 @@ def censored_block[DIST: Int](t: Int, f: FP, q: IP):
             var z0 = ddiv(dsub(low, loc), scale)
             var z1 = ddiv(dsub(high, loc), scale)
             var term: D64
-            if deq(low, high):
-                comptime if DIST >= ST_MORE:
-                    term = dsub(law_logpdf_at[law_row(DIST)](z0, s1, s2, s3, shape, s4), log_scale)
-                else:
-                    term = dsub(_std_logpdf[DIST](z0, s1, s2, s3), log_scale)
+            comptime if is_apple_gpu() and DIST < ST_MORE:
+                term = _std_row_term[DIST](low, high, z0, z1, s1, s2, log_scale)  # (the standard laws' one site, lane w953)
             else:
-                term = _beside_term[DIST](low, high, z0, z1, s1, s2, s3, s4)
+                if deq(low, high):
+                    comptime if DIST >= ST_MORE:
+                        term = dsub(law_logpdf_at[law_row(DIST)](z0, s1, s2, s3, shape, s4), log_scale)
+                    else:
+                        term = dsub(_std_logpdf[DIST](z0, s1, s2, s3), log_scale)
+                else:
+                    term = _beside_term[DIST](low, high, z0, z1, s1, s2, s3, s4)
             if disnan(term) or deq(term, D64_NEG_INF):
                 lost += 1
             elif deq(term, D64_INF):
