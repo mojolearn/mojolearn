@@ -1121,9 +1121,19 @@ def _two_sided_side[DIST: Int](x: D64, s1: D64, upper: Bool) -> D64:
     """The lower or `upper` tail of a two-sided law: half of P(|X| > |x|) beyond x, else half of 1 + P(|X| <= |x|). In an Apple
     kernel (core/contin_d64.mojo's module note, ONE SITE; lane w953 round 5) the two read the gamma law's P and Q, or the power, at
     one site with the side a word: `_side_tail`'s and `_side_rest`'s own calls on the same operands."""
+    comptime if is_apple_gpu():
+        return _two_sided_form[DIST, True](x, s1, upper)
+    else:
+        return _two_sided_form[DIST, False](x, s1, upper)
+
+
+@always_inline
+def _two_sided_form[DIST: Int, ONE_SITE: Bool](x: D64, s1: D64, upper: Bool) -> D64:
+    """`_two_sided_side`'s body: with ONE_SITE as an Apple kernel holds it, else as every other column does; the same words
+    (checks/native_tests/one_site_forms.mojo)."""
     var r = dabs(x)
     var beyond = dgt(x, D64_ZERO) == upper or deq(x, D64_ZERO)
-    comptime if is_apple_gpu():
+    comptime if ONE_SITE:
         if beyond and deq(r, D64_ZERO):
             return dmul(D64_HALF, D64_ONE)  # (`_side_tail` at 0)
         var g: D64
