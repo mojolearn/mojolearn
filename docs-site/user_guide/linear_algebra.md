@@ -5,7 +5,7 @@
 
 | Use | Names |
 |---|---|
-| Products | `matmul`, `matmul_bf16`, `matmul_int8`, `matmul_int15` |
+| Products | `matmul`, `matmul_bf16`, `matmul_int8`, `matmul_int15`, `matmul_fp8` (with `to_fp8`, `from_fp8`) |
 | Compact storage of float32 values | `to_bf16`, `from_bf16`, `quantize_int8`, `dequantize_int8`, `to_mxfp8`, `from_mxfp8`, `to_mxfp4`, `from_mxfp4` |
 | Factorizations | `qr`, `eigh`, `eigvalsh`, `eigh_tridiagonal`, `eigvalsh_tridiagonal`, `svd`, `svdvals`, `cholesky`, `cho_factor`, `lu`, `lu_factor`, `polar` |
 | General eigenvalue problems | `eig`, `eigvals`, `schur`, `hessenberg` |
@@ -307,6 +307,33 @@ A row takes about a quarter of its float32 size in 8 bits and an eighth in 4. Th
   as they are.
 
 The bytes are the same on the CPU and on every GPU.
+
+## Multiplying matrices held in 8 bits
+
+```python
+w = np.array([[1.0, 2.0], [3.0, 4.0]], dtype=np.float32)
+x = np.array([[1.0], [1.0]], dtype=np.float32)
+codes, scale = linalg.to_fp8(w)                         # codes (2, 2) uint8, scale one integer
+linalg.matmul_fp8(codes, x, scale_a=scale)              # [[3.], [7.]], float32
+linalg.matmul_fp8(codes, x, scale_a=scale, transpose_a=True)        # w.T @ x, from the same codes
+xc, xs = linalg.to_fp8(x, element='e5m2')
+linalg.matmul_fp8(codes, xc, scale_a=scale, scale_b=xs, element_b='e5m2')   # both operands in 8 bits
+linalg.from_fp8(codes, scale)                           # the float32 values the product reads
+```
+
+`to_fp8` packs an array into the same 8-bit elements as `to_mxfp8`, with one power-of-two scale for the whole array
+in place of one for every 32 elements: a matrix and its transpose then have the same codes and the same scale, so one
+packed matrix is multiplied from either side. `matmul_fp8` takes each operand as uint8 codes with its scale and its
+element format, or as float32 numbers; one operand at least is codes.
+
+* The arithmetic is float32. Each code becomes its exact float32 value as it is read, and the sums are `matmul`'s, in
+  its one fixed order: `matmul_fp8(a, b, ...)` has exactly the bits of `matmul` on the unpacked operands.
+* What the codes save is the memory of the operands, a quarter of float32's: no float32 copy of a packed operand is
+  made, on the CPU or on a GPU.
+* A NaN code, or the scale 255, makes the cells it enters NaN.
+* A scale or an element format given for a float32 operand is refused.
+
+The bits are the same on the CPU and on every GPU.
 
 ## Sign conventions
 

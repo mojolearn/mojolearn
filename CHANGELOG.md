@@ -1493,6 +1493,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   floating-point elements with one power-of-two scale for every 32 of them (the MXFP8 and MXFP4 formats of the Open
   Compute Project's Microscaling Formats specification, version 1.0), and read them back. `to_mxfp8` takes `saturate`: a
   value past the largest element becomes that element, or, with `saturate=False`, a NaN or an infinity.
+- **`linalg.matmul_fp8`, `to_fp8` and `from_fp8`.** `matmul_fp8` multiplies matrices held as 8-bit floating-point codes
+  (`'e4m3'` or `'e5m2'` elements with one power-of-two scale for the whole array, which `to_fp8` packs and `from_fp8`
+  unpacks), or one such matrix and a float32 one. The arithmetic is float32: each code becomes its exact float32 value
+  as it is read, and the product has exactly the bits of `linalg.matmul` on the unpacked operands, the same on the CPU
+  and on every GPU. A packed matrix is multiplied from either side (`transpose_a`, `transpose_b`) from the same codes.
 - **`linalg.lu`, `linalg.null_space` and `linalg.orth`.** `lu` answers SciPy's `(p, l, u)` (`permute_l`, `p_indices`),
   for square and rectangular matrices; `null_space` and `orth` answer orthonormal bases from `linalg.svd`'s factor, with
   SciPy's `rcond`.
