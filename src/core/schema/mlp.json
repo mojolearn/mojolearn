@@ -439,19 +439,19 @@
           "type": "enum",
           "default": "float32",
           "pack": {"word": 21},
-          "spellings": {"float32": 0, "fp8": 1},
-          "enum_text": "operand_format must be one of ['float32', 'fp8']",
+          "spellings": {"float32": 0, "fp8": 1, "bfloat16": 2, "float16": 3, "fp4": 4, "int8": 5, "int15": 6},
+          "enum_text": "operand_format must be one of ['float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15']",
           "kind_texts": [
-            "operand_format must be one of ['float32', 'fp8']",
-            "operand_format must be one of ['float32', 'fp8']",
-            "operand_format must be one of ['float32', 'fp8']",
+            "operand_format must be one of ['float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15']",
+            "operand_format must be one of ['float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15']",
+            "operand_format must be one of ['float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15']",
             "",
-            "operand_format must be one of ['float32', 'fp8']"
+            "operand_format must be one of ['float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15']"
           ],
           "stage": "fit",
           "value": "str",
-          "note": "lane w951 (docs/plans/OPEN_WORK_0.9.2.md section E1c, phase 2): NEW word 21, before the hidden widths (training/mlp_member.mojo THE OPERAND FORMAT'S WORD); 1 calls the FP8 model table (sequence/seam_fp8_model.mojo; sequence/fp8_mlp_step.mojo has the scaling rule), 0 the float32 one. A Mojolearn parameter (scikit-learn has none): keyword-only, last in the signature, optional. The last fit-stage row, so no existing refusal changes its place.",
-          "doc": "Number format of the operands of the layer products in `fit`, `partial_fit` and `predict`. 'float32' (the default) multiplies float32 numbers. 'fp8' rounds each layer's inputs and weights to 8-bit floating-point codes (E4M3) and each layer's gradient to 8-bit codes (E5M2), with one power-of-two scale per array, and multiplies the rounded values; the sums, the stored weights, the intercepts, the activations, the loss and the optimizer stay float32. The rounding is integer arithmetic, the same on every device: in `identical` mode an 'fp8' fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is float32 arithmetic on 8-bit operands, for studying training with 8-bit operands; it is not hardware FP8 arithmetic. Up to 4096 rows of a `predict` call are rounded together, so a row's prediction can depend on the other rows of the call. The sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. Example: `MLPRegressor(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`."
+          "note": "lane w951 (docs/plans/OPEN_WORK_0.9.2.md section E1c, phase 2): NEW word 21, before the hidden widths (training/mlp_member.mojo THE OPERAND FORMAT'S WORD); a word from 1 calls that format's reduced-format model table (sequence/seam_fp8_model.mojo, entry word - 1; sequence/operand_mlp_step.mojo has the formats and the scaling rule), 0 the float32 one. Lane w970 (2026-12-27): the words 2 'bfloat16', 3 'float16', 4 'fp4', 5 'int8', 6 'int15'; 'float64' is no value of this parameter (the fit's loss, optimizer, activations and fitted blocks are float32 launches and words; linalg.matmul_fp64 is the binary64 product). A Mojolearn parameter (scikit-learn has none): keyword-only, last in the signature, optional. The last fit-stage row, so no existing refusal changes its place.",
+          "doc": "Number format of the operands of the layer products in `fit`, `partial_fit` and `predict`. 'float32' (the default) multiplies float32 numbers. Every other value rounds each layer's inputs, weights and gradient to that format and multiplies the rounded values: 'fp8' is 8-bit floating-point codes (E4M3 for inputs and weights, E5M2 for gradients); 'fp4' is 4-bit floating-point codes (E2M1); 'float16' is IEEE half precision; 'bfloat16' is the upper 16 bits of a float32; 'int8' is integers from -127 to 127 and 'int15' integers from -16383 to 16383. Except for 'bfloat16', which has float32's range, each rounded array has one power-of-two scale taken from its largest magnitude; rounding is to nearest, ties to even, and a value past the format's largest becomes that largest value. The products of the floating-point formats are float32 sums; the products of 'int8' and 'int15' are exact integer sums, made float32 once. The stored weights, the intercepts, the activations, the loss and the optimizer stay float32 in every format, so a fit with a reduced format is not the 'float32' fit. The rounding and the sums are Mojolearn's own arithmetic, the same on every device, and no vendor's reduced-precision matrix hardware is used: in `identical` mode a fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is for studying training with reduced-precision operands; it is not hardware reduced-precision arithmetic. Up to 4096 rows of a `predict` call are rounded together, so a row's prediction can depend on the other rows of the call. The float32 sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. 'int8' adds at most 131072 products exactly and 'int15' at most 65536: a layer with more inputs or outputs than that, or a larger batch, raises ValueError. Example: `MLPRegressor(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`."
         }
       ],
       "methods": [
@@ -902,19 +902,19 @@
           "type": "enum",
           "default": "float32",
           "pack": {"word": 21},
-          "spellings": {"float32": 0, "fp8": 1},
-          "enum_text": "operand_format must be one of ['float32', 'fp8']",
+          "spellings": {"float32": 0, "fp8": 1, "bfloat16": 2, "float16": 3, "fp4": 4, "int8": 5, "int15": 6},
+          "enum_text": "operand_format must be one of ['float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15']",
           "kind_texts": [
-            "operand_format must be one of ['float32', 'fp8']",
-            "operand_format must be one of ['float32', 'fp8']",
-            "operand_format must be one of ['float32', 'fp8']",
+            "operand_format must be one of ['float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15']",
+            "operand_format must be one of ['float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15']",
+            "operand_format must be one of ['float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15']",
             "",
-            "operand_format must be one of ['float32', 'fp8']"
+            "operand_format must be one of ['float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15']"
           ],
           "stage": "fit",
           "value": "str",
-          "note": "lane w951: as MLPRegressor's operand_format (NEW word 21; the FP8 model table for 1)",
-          "doc": "Number format of the operands of the layer products in `fit`, `partial_fit`, `predict` and `predict_proba`. 'float32' (the default) multiplies float32 numbers. 'fp8' rounds each layer's inputs and weights to 8-bit floating-point codes (E4M3) and each layer's gradient to 8-bit codes (E5M2), with one power-of-two scale per array, and multiplies the rounded values; the sums, the stored weights, the intercepts, the activations, the softmax, the loss and the optimizer stay float32. The rounding is integer arithmetic, the same on every device: in `identical` mode an 'fp8' fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is float32 arithmetic on 8-bit operands, for studying training with 8-bit operands; it is not hardware FP8 arithmetic. Up to 4096 rows of a `predict` or `predict_proba` call are rounded together, so a row's prediction can depend on the other rows of the call. The sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. Example: `MLPClassifier(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`."
+          "note": "lanes w951, w970: as MLPRegressor's operand_format (NEW word 21; the reduced-format model table of the word from 1)",
+          "doc": "Number format of the operands of the layer products in `fit`, `partial_fit`, `predict` and `predict_proba`. 'float32' (the default) multiplies float32 numbers. Every other value rounds each layer's inputs, weights and gradient to that format and multiplies the rounded values: 'fp8' is 8-bit floating-point codes (E4M3 for inputs and weights, E5M2 for gradients); 'fp4' is 4-bit floating-point codes (E2M1); 'float16' is IEEE half precision; 'bfloat16' is the upper 16 bits of a float32; 'int8' is integers from -127 to 127 and 'int15' integers from -16383 to 16383. Except for 'bfloat16', which has float32's range, each rounded array has one power-of-two scale taken from its largest magnitude; rounding is to nearest, ties to even, and a value past the format's largest becomes that largest value. The products of the floating-point formats are float32 sums; the products of 'int8' and 'int15' are exact integer sums, made float32 once. The stored weights, the intercepts, the activations, the softmax, the loss and the optimizer stay float32 in every format, so a fit with a reduced format is not the 'float32' fit. The rounding and the sums are Mojolearn's own arithmetic, the same on every device, and no vendor's reduced-precision matrix hardware is used: in `identical` mode a fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is for studying training with reduced-precision operands; it is not hardware reduced-precision arithmetic. Up to 4096 rows of a `predict` or `predict_proba` call are rounded together, so a row's prediction can depend on the other rows of the call. The float32 sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. 'int8' adds at most 131072 products exactly and 'int15' at most 65536: a layer with more inputs or outputs than that, or a larger batch, raises ValueError. Example: `MLPClassifier(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`."
         }
       ],
       "methods": [
