@@ -8,7 +8,6 @@ from core.classical_identical_controls.shared_controls import C07_RADIX_ROWS, C0
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
-from max.gpu import block_idx, block_dim, thread_idx
 from std.memory import bitcast
 from std.time import perf_counter_ns
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -16,25 +15,11 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from std.sys import has_accelerator
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
 from x_prep.common import FP, IP, STAGE_INTS
-from x_prep.units import N_OPS, run_unit
-from x_prep.py2mojo import P2M_BASE, P2M_N, is_p2m_op, run_p2m_unit
-#: lane fam2-prep-metrics: ops F2_BASE .. (x_prep/fam2.mojo), IDENTICAL only
-from x_prep.fam2 import F2_BASE, F2_N, is_f2_op, run_f2_unit
-#: lane sc-stats-1: ops SC_BASE .. (x_prep/markers.mojo, rank_genes_groups), every build
-from x_prep.markers import SC_BASE, SC_N, is_sc_op, run_sc_unit
-#: lane sc-prep-1: ops SP_BASE .. (x_prep/sc_prep.mojo, the count-data transformers), every build
-from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
-#: lane stats-kit-1: ops ST_BASE .. (x_prep/stats_tests.mojo, the statistics functions), every build
-from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
-#: lane w952: a continuous law's block, one kernel a formula (x_prep/stats_ktests.mojo `sk_dist_form_unit`)
-from x_prep.stats_ktests import SK_DIST_FORMS, SK_DIST_KS, sk_dist_form_unit
-from x_prep.stage_split import (
-    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES, STAGE_SUMMARY_COUNT, STAGE_WORDS,
-    STAGE_EMPTY, STAGE_EMPTY_COUNT, STAGE_UTILITIES, STAGE_UTILITY_COUNT,
-    check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle,
-)
-from x_prep.func_special import se_served
-from core.special_tails_eval import dist_discrete, ST_DISC_LAST
+#: lane w956 (2026-12-27): the generic launch of a stage, the families' stage kernels and the dispatch over the op words, is
+#: x_prep/seam_launch.mojo's (x_prep/launch.mojo holds the kernels). This file imports no family's unit file: in a split
+#: library the unit that compiles this runner compiles none of the stage kernels (core/device_launch_ranges.mojo)
+from x_prep.seam_launch import seam_launch_admit, seam_launch_run, seam_launch_scratch, seam_launches
+from core.device_launch_ranges import DEVICE_LAUNCH_BLOCK
 from x_prep.dsort import sort_cols_device, sort_scratch_words
 from x_prep.ddict import dict_inverse_device, dict_inverse_scratch_words, unique_runs_device, unique_runs_scratch_words
 from x_prep.dradix import RADIX_SORT, IDN_XPREP_RADIX, RADIX_MIN_ROWS, radix_sort_cols_device, radix_scratch_words
@@ -164,10 +149,6 @@ def _download_ranges_staged(ctx: DeviceContext, mut df: DeviceBuffer[DType.float
             ctx.enqueue_copy(dst_ptr=hf + lo, src_buf=df.create_sub_buffer[DType.float32](lo, hi - lo))
 from core.device_store import DeviceStore
 from x_linear.fast_gram import fast_sym_gram_into, fg_part_words
-# lane w734: the graphical lasso's problems, one team (block) each
-from x_linear.team import LINEAR_TPB
-from covariance.glasso_body import cov_glasso_problem
-from covariance.words import COV_OP_GLASSO
 from x_prep.rr_eigh import rr_eigh_into, rre_words, rr_eigh_clear
 #: lane fam-prep-metrics: IDENTICAL takes the round-robin eigh on every vendor (the host column runs
 #: the same rounds, x_prep/host/rr_eigh_host.mojo; the _OFF rollback was deleted 2026-11-15)
@@ -303,7 +284,7 @@ comptime OP_CAT_HFOLD = 134
 #: order has one answer), at every thread of the GPU.
 comptime OP_SORT_COLS = 0
 
-comptime BLOCK = 128
+comptime BLOCK = DEVICE_LAUNCH_BLOCK
 
 
 # The context and the resident store are x_prep/store_slot.mojo's (lane vdf-xm-kernels, 2026-11-24),
@@ -358,228 +339,11 @@ def _matmul_is_gram(hq: IP, total: Int) -> Bool:
             and d > 0 and total == d * d)
 
 
-def prep_kernel[OP: Int](f: FP, q: IP, total: Int32):
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if t < Int(total):
-        run_unit[OP](t, f, q)
-
-
-def p2m_kernel[OP: Int](f: FP, q: IP, total: Int32):
-    """Lane apple-fast-py2mojo-prep: ops P2M_BASE .. (x_prep/py2mojo.mojo)."""
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if t < Int(total):
-        run_p2m_unit[OP](t, f, q)
-
-
-def f2_kernel[OP: Int](f: FP, q: IP, total: Int32):
-    """Lane fam2-prep-metrics: ops F2_BASE .. (x_prep/fam2.mojo)."""
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if t < Int(total):
-        run_f2_unit[OP](t, f, q)
-
-
-def sc_kernel[OP: Int](f: FP, q: IP, total: Int32):
-    """Lane sc-stats-1: ops SC_BASE .. (x_prep/markers.mojo)."""
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if t < Int(total):
-        run_sc_unit[OP](t, f, q)
-
-
-def sp_kernel[OP: Int](f: FP, q: IP, total: Int32):
-    """Lane sc-prep-1: ops SP_BASE .. (x_prep/sc_prep.mojo)."""
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if t < Int(total):
-        run_sp_unit[OP](t, f, q)
-
-
-def st_kernel[OP: Int](f: FP, q: IP, total: Int32):
-    """Lane stats-kit-1: ops ST_BASE .. (x_prep/stats_tests.mojo)."""
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if t < Int(total):
-        run_st_unit[OP](t, f, q)
-
-
-def sk_dist_kernel[DIST: Int, FORM: Int](f: FP, q: IP, total: Int32):
-    """Lane w952: one formula FORM of the block of one continuous law DIST (x_prep/stats_ktests.mojo `sk_dist_form_unit`), both
-    compile-time: `st_kernel[SK_DIST + DIST]` chose among the six by the stage's word in every thread and held them all."""
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if t < Int(total):
-        sk_dist_form_unit[DIST, FORM](t, f, q)
-
-
-def glasso_kernel(f: FP, q: IP):
-    """Lane w734: op COV_OP_GLASSO, one block per problem: the block is the team that solves it."""
-    cov_glasso_problem(Int(block_idx.x), Int(thread_idx.x), Int(block_dim.x), f, q)
-
-
-# THE STAGE DISPATCH (lanes stats-kit-2 and perf-leftovers-1, 2026-11-29). Before, the generic launch at the end of a stage was a chain: at
-# most five range tests (P2M, F2, SC, SP, ST), then the kind's family `comptime for k: if op == k:` unrolled with no
-# early exit, so EVERY stage launch paid one compare per kind of its family (the base family's N_OPS = 142..178
-# compares, P2M 14, F2 F2_N, SC 13, SP 55, ST 11), and each family a later lane added put one more range test in
-# front of every later family's stages (sc-cyto-1, sc-cyto-2 and stats-kit-1 each did). stats-kit-2 then built a
-# table of STAGE_KINDS launchers and kind flags on every program run (2 allocations, 834 stores per run, before
-# the first stage). lane perf-leftovers-1 (2026-11-29): the launch is a COMPILE-TIME BINARY DISPATCH over the op
-# word (`_launch_split`: 9 compares, then the kind's comptime-generated launcher), with nothing built per run, so a
-# one-stage program pays 9 compares where the chain paid up to 178 and the table 834 stores. lane w731a (2026-12-23):
-# the split halves the KINDS, not the range of op words (x_prep/stage_split.mojo), so the holes between the families
-# take no leaf and the 9 compares hold for 512 kinds. lane w821 (2026-12-24): a SPAN, a run of adjacent words, takes one leaf
-# and halves its own words below it (`_launch_span`: the base family's six empty ids, and the numerical utilities' sixteen
-# kinds, which alone pay its four compares): 464 kinds at most, 48 left. The validity test is the families' range
-# tests (`_stage_kind_valid`: a base kind 2 compares, the last family 12). The special routes above the generic
-# launch (sort_cols, the MI stages, the FAST tiles, ...) are unchanged.
-
-
-@always_inline
-def _stage_kind_valid(k: Int) -> Bool:
-    """Whether k is an op word of some family (k >= 0 is tested by the caller); the ranges ascend."""
-    return k < N_OPS or is_p2m_op(k) or is_f2_op(k) or is_sc_op(k) or is_sp_op(k) or is_st_op(k)
-
-
-def _launch_kind[K: Int](ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
-    """The generic launch of kind K: its family's kernel, one thread per unit (the chain's former body); the graphical
-    lasso (lane w734) one block of threads per unit, decided here at compile time: no other stage tests for it."""
-    comptime if K == COV_OP_GLASSO:
-        ctx.enqueue_function[glasso_kernel](f, q, grid_dim=total, block_dim=LINEAR_TPB)
-        return
-    comptime if K < N_OPS and K != COV_OP_GLASSO:
-        ctx.enqueue_function[prep_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
-                                             block_dim=BLOCK)
-        return
-    comptime if K >= P2M_BASE and K < P2M_BASE + P2M_N:
-        ctx.enqueue_function[p2m_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
-                                            block_dim=BLOCK)
-        return
-    comptime if K >= F2_BASE and K < F2_BASE + F2_N:
-        ctx.enqueue_function[f2_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
-                                           block_dim=BLOCK)
-        return
-    comptime if K >= SC_BASE and K < SC_BASE + SC_N:
-        ctx.enqueue_function[sc_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
-                                           block_dim=BLOCK)
-        return
-    comptime if K >= SP_BASE and K < SP_BASE + SP_N:
-        ctx.enqueue_function[sp_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
-                                           block_dim=BLOCK)
-        return
-    comptime if K >= ST_BASE and K < ST_BASE + ST_N:
-        ctx.enqueue_function[st_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
-                                           block_dim=BLOCK)
-        return
-    raise Error(String("x_prep: unknown op ", K))
-
-
-def _launch_form[DIST: Int](form: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
-    """Lane w952: the kernel of one formula of continuous law DIST's block (`sk_dist_kernel`), the formula the stage's word 6
-    (x_prep/stats_ktests.mojo SK_DIST_KS ..; a word that is no other formula's is the distances', as the unit's chain reads it): at
-    most five compares, once a stage launch, paid by this kind's stages alone; no thread compares the word any more."""
-    comptime for k in range(SK_DIST_FORMS):
-        comptime if k != SK_DIST_KS:
-            if form == k:
-                ctx.enqueue_function[sk_dist_kernel[DIST, k]](
-                    f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                )
-                return
-    ctx.enqueue_function[sk_dist_kernel[DIST, SK_DIST_KS]](
-        f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-    )
-
-
-def _launch_distribution[ROWS: Int](op: Int, hq: IP, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
-    """A kind of many words (x_prep/stage_split.mojo; ROWS: STAGE_ROWS or STAGE_CENSORED): the kernel of op's distribution, one
-    compare a distribution, paid by this kind's stages alone. hq: the stage's words on the host (q is their copy on the device);
-    a continuous law's block reads its formula there, once (`_launch_form`, lane w952)."""
-    comptime for d in range(STAGE_ROW_COUNT):
-        comptime if not dist_discrete(d):
-            if op == ROWS + d:
-                comptime if ROWS == STAGE_ROWS:
-                    _launch_form[d](Int(hq[6]), ctx, f, q, total)
-                else:
-                    ctx.enqueue_function[st_kernel[ROWS + d]](
-                        f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                    )
-                return
-    # (lane w815) the laws on whole numbers, whose likelihood and spacings stats.fit stages (lane w810: SK_DIST + the law, with
-    # no row here it ended in "unknown op"): after every continuous law's compare, so no stage that ran before pays one more
-    comptime if ROWS == STAGE_ROWS:
-        comptime for d in range(STAGE_ROW_COUNT):
-            comptime if dist_discrete(d) and d < ST_DISC_LAST:
-                if op == ROWS + d:
-                    ctx.enqueue_function[st_kernel[ROWS + d]](
-                        f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                    )
-                    return
-    raise Error(String("x_prep: unknown op ", op))
-
-
-def _launch_function(op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
-    """The other kind of many words (x_prep/stage_split.mojo): the kernel of op's elementwise special function, one compare a
-    function, paid by this kind's stages alone."""
-    comptime for c in range(STAGE_FUNCTION_COUNT):
-        comptime if se_served(c):
-            if op == STAGE_FUNCTIONS + c:
-                ctx.enqueue_function[st_kernel[STAGE_FUNCTIONS + c]](
-                    f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                )
-                return
-    raise Error(String("x_prep: unknown op ", op))
-
-
-def _launch_summary[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
-    """The third kind of many words (x_prep/stage_split.mojo): the kernel of op's row of the summary statistics' table,
-    found by halving the rows [LO, HI), paid by this kind's stages alone."""
-    comptime if HI - LO <= 1:
-        ctx.enqueue_function[st_kernel[LO]](
-            f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-        )
-    else:
-        comptime MID = (LO + HI) // 2
-        if op < MID:
-            _launch_summary[LO, MID](op, ctx, f, q, total)
-        else:
-            _launch_summary[MID, HI](op, ctx, f, q, total)
-
-
-@always_inline
-def _launch_span[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
-    """A span (lane w821, x_prep/stage_split.mojo): a run of adjacent words [LO, HI) that takes one leaf of the split. The
-    leaf halves the run, one compare a level, and then makes the call an ordinary leaf makes, the word's own launcher
-    (`_launch_kind`: the same kernel, the same grid). Paid by the span's stages alone, once a stage launch."""
-    comptime if HI - LO <= 1:
-        _launch_kind[LO](ctx, f, q, total)
-    else:
-        comptime MID = (LO + HI) // 2
-        if op < MID:
-            _launch_span[LO, MID](op, ctx, f, q, total)
-        else:
-            _launch_span[MID, HI](op, ctx, f, q, total)
-
-
-@always_inline
-def _launch_split[LO: Int, HI: Int](op: Int, hq: IP, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
-    """Binary dispatch of op, a valid kind, over the kinds with op words in [LO, HI): one compare a level, then kind
-    op's launcher (not inlined). hq: the stage's words on the host, handed on to the one leaf that reads one
-    (`_launch_distribution`); no other leaf loads anything from it."""
-    comptime KINDS = stage_kinds_in[LO, HI]()
-    comptime if KINDS <= 1:
-        comptime K = stage_first_kind[LO, HI]()
-        comptime if K == STAGE_ROWS or K == STAGE_CENSORED:
-            _launch_distribution[K](op, hq, ctx, f, q, total)
-        elif K == STAGE_FUNCTIONS:
-            _launch_function(op, ctx, f, q, total)
-        elif K == STAGE_SUMMARIES:
-            _launch_summary[STAGE_SUMMARIES, STAGE_SUMMARIES + STAGE_SUMMARY_COUNT](op, ctx, f, q, total)
-        elif K == STAGE_UTILITIES:
-            _launch_span[STAGE_UTILITIES, STAGE_UTILITIES + STAGE_UTILITY_COUNT](op, ctx, f, q, total)
-        elif K == STAGE_EMPTY and STAGE_EMPTY_COUNT > 1:
-            _launch_span[STAGE_EMPTY, STAGE_EMPTY + STAGE_EMPTY_COUNT](op, ctx, f, q, total)
-        else:
-            _launch_kind[K](ctx, f, q, total)
-    else:
-        comptime MID = stage_middle[LO, HI]()
-        if op < MID:
-            _launch_split[LO, MID](op, hq, ctx, f, q, total)
-        else:
-            _launch_split[MID, HI](op, hq, ctx, f, q, total)
+# THE STAGE DISPATCH AND THE STAGE KERNELS (lane w956, 2026-12-27): `prep_kernel`, `p2m_kernel`, `f2_kernel`, `sc_kernel`,
+# `sp_kernel`, `st_kernel`, `sk_dist_kernel`, `glasso_kernel`, `_launch_kind` and `_launch_form` are x_prep/launch.mojo's, and
+# the dispatch over the op words (`_stage_kind_valid`, `_launch_distribution`, `_launch_function`, `_launch_summary`,
+# `_launch_span`, `_launch_split`) is x_prep/seam_launch.mojo's, unchanged. The special routes above the generic launch
+# (sort_cols, the MI stages, the FAST tiles, ...) stay here.
 
 
 @always_inline
@@ -666,11 +430,12 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
     host arena's words arrive zeroed), never uploaded, and copied back into
     the host buffer at out_addr, not into the arena. Where a word lives moves
     no bit."""
-    # THE STAGE DISPATCH (above): nothing is built per run; the validity test is the families' range tests
+    # THE STAGE DISPATCH (x_prep/seam_launch.mojo): nothing is built per run; the validity test is the families' range tests
+    # (a split library: one load a stage of the launches' table, looked up here once, lane w956)
+    var launches = seam_launches()
+    var launch_scratch = seam_launch_scratch()
     for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
-        var op = Int(host_q.unsafe_load(s * STAGE_INTS))
-        if op < 0 or not _stage_kind_valid(op):
-            raise Error(String("x_prep: unknown op ", op))
+        seam_launch_admit(launches, Int(host_q.unsafe_load(s * STAGE_INTS)))
     # FAST on Apple (lane prep-apple3): sort_cols by radix (x_prep/dradix.mojo, the same words).
     # Default since request 1790627886703 (M3 Ultra, 16 columns x 1M rows: RobustScaler 0.141 ->
     # 0.070 s, every digest equal); MOJOLEARN_XPREP_SORT_RADIX=0 is the bitonic sort.
@@ -1073,16 +838,11 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.expdel2-22-linear.patch
         # THE STAGE DISPATCH (lane perf-leftovers-1; before, stats-kit-2's per-run table, and before it THE KIND
         # RANGES ARE PARTITIONED of lane sc-hotpath-fix-1: up to five range tests and the family's unrolled compare
-        # chain per stage): 9 compares, then one call. The ranges stay disjoint and ascending (asserted), so every
-        # op word has one leaf.
-        comptime assert N_OPS <= P2M_BASE, "x_prep: the base kinds must end below P2M_BASE"
-        comptime assert P2M_BASE + P2M_N <= F2_BASE, "x_prep: the P2M kinds must end below F2_BASE"
-        comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
-        comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
-        comptime assert SP_BASE + SP_N <= ST_BASE, "x_prep: the SP kinds must end below ST_BASE"
-        check_stage_kinds()
-        _launch_split[0, STAGE_WORDS](op, host_q + (s * STAGE_INTS + 2), ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())),
-                                      IP(unsafe_from_address=Int(qp)), total)
+        # chain per stage): 9 compares, then one call; in a split library one load and one call by the kept address
+        # (x_prep/seam_launch.mojo, lane w956). The ranges stay disjoint and ascending (asserted by x_prep/launch.mojo
+        # `check_launch_kinds`), so every op word has one leaf.
+        seam_launch_run(launches, launch_scratch, op, host_q + (s * STAGE_INTS + 2), ctx,
+                        FP(unsafe_from_address=Int(df.unsafe_ptr())), IP(unsafe_from_address=Int(qp)), total)
     if prof and stages > 0:
         ctx.synchronize()
         var now = perf_counter_ns()
