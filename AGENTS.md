@@ -1597,6 +1597,16 @@ them for you.
   fit and every schema save did). Read through the C API (`py_get`, `py_call`, `py_setitem` in
   `bindings/py_balanced.mojo`) or copy the key into a local first. Evidence and reproducer:
   `~/mojolearn-evidence/verify-20261112/ROOT_CAUSE_tail_call_pack.md`.
+- A Metal kernel's size is what it holds once every call is inlined, at most one million instructions (2026-12-27): the
+  Mojo compiler's Metal path marks every function of a kernel `alwaysinline`, `@no_inline` ones too, so Apple's linker
+  copies a function into every site that calls it (0.9 million linked in 9 s, 4.8 million in 21 s with 1.8 GiB, 14 and
+  29 million grew past 4 GiB and were ended; two such links panicked the laptop on 2026-12-26). A routine reached from
+  two sides of a decision is one arm function called once, with the side a run-time Bool in an Apple kernel
+  (`comptime if is_apple_gpu()`) and a compile-time Bool elsewhere, so the other columns pay nothing; a chain of like
+  steps is a loop there (`core/d64_math.mojo` `d_horner`; the compiler keeps a loop of more than about five short
+  steps, and a short loop over a bare call is written out again, so its body must be the inlined function).
+  `tools/ops/metal_isolate.py` prints `inlined=` for every kernel it keeps; a kernel over the budget is cut before it
+  is linked, never linked by raising the laptop's memory limit.
 - `PyObjectPtr` is an opaque CPython wrapper, not a `Pointer`; it has no
   `unsafe_from_address` initializer. Native owner inspectors use
   `borrowed_native_owner` in `bindings/native_owner_registry.mojo`, which uses
