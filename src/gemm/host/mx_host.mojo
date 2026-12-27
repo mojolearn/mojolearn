@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""BLOCK-SCALED FP8 AND FP4 on the host column (lane w946, 2026-12-26): the linalg table's LIN_OP_TO_MX and
-LIN_OP_FROM_MX, the host twin of gemm/mx_device.mojo. Every block is gemm/mx_cells.mojo's one body.
+"""BLOCK-SCALED FP8 AND FP4 on the host column (lane w946, 2026-12-26): operations 3 .. 6 of the fp8 table
+(gemm/fp8_fn_entry.mojo), the host twin of gemm/mx_device.mojo. Every block is gemm/mx_cells.mojo's one body.
 
 THE SPLIT: a block is a function of its own elements, so the blocks are the units, whatever the row they lie in, split by
 the one minimum-work rule (core/host_predict_threads.mojo). A thread count moves no bit.
@@ -84,7 +84,7 @@ def mx_unpack_host_run[ELEMENT: Int](values_at: Int, codes_at: Int, scales_at: I
 
 
 def mx_pack_native(a: List[Int], p: List[Int]) raises -> Int:
-    """LIN_OP_TO_MX: addresses (codes, scales, x), params (rows, cols, element, saturate); returns the element count."""
+    """To pack: addresses (codes, scales, x), params (rows, cols, element, saturate); returns the element count."""
     mx_request_check("mx pack", a, p, True)
     if p[2] == MX_E4M3:
         mx_pack_host_run[MX_E4M3](a[0], a[1], a[2], p[0], p[1], p[3] != 0)
@@ -96,7 +96,7 @@ def mx_pack_native(a: List[Int], p: List[Int]) raises -> Int:
 
 
 def mx_unpack_native(a: List[Int], p: List[Int]) raises -> Int:
-    """LIN_OP_FROM_MX: addresses (values, codes, scales), params (rows, cols, element); returns the element count."""
+    """To unpack: addresses (values, codes, scales), params (rows, cols, element); returns the element count."""
     mx_request_check("mx unpack", a, p, False)
     if p[2] == MX_E4M3:
         mx_unpack_host_run[MX_E4M3](a[0], a[1], a[2], p[0], p[1])

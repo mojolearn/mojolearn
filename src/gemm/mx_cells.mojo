@@ -106,15 +106,15 @@ def mx_request_check(who: String, addresses: List[Int], params: List[Int], pack:
     """The table entries' request, on both columns: three addresses, params (rows, cols, element) and, to pack, saturate
     (1, or 0 for the overflow method of an 8-bit element)."""
     if len(addresses) != 3 or len(params) != (4 if pack else 3):
-        raise Error("linalg native ABI: " + who + " takes 3 addresses and the params rows, cols, element"
+        raise Error("RuntimeError: mojolearn fp8 entry:" + who + " takes 3 addresses and the params rows, cols, element"
                     + (", saturate" if pack else ""))
     if params[0] <= 0 or params[1] <= 0 or params[0] > MX_MAX_COUNT // params[1]:
         raise Error(who + ": rows and cols must be positive and hold at most 2^30 elements, got " + String(params[0])
                     + " x " + String(params[1]))
     if params[2] < MX_E4M3 or params[2] > MX_E2M1:
-        raise Error("linalg native ABI: " + who + ": unknown element " + String(params[2]))
+        raise Error("RuntimeError: mojolearn fp8 entry:" + who + ": unknown element " + String(params[2]))
     if pack and params[2] == MX_E2M1 and params[3] == 0:
-        raise Error("linalg native ABI: " + who + ": a 4-bit element has no code past its largest and only saturates")
+        raise Error("RuntimeError: mojolearn fp8 entry:" + who + ": a 4-bit element has no code past its largest and only saturates")
 
 
 @always_inline
