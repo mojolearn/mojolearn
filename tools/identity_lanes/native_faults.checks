@@ -2852,3 +2852,16 @@ checks/native_tests/qmc_improve_check.mojo	randstreams/sabotage/w949_batch_leak.
 # a round too small to split judges several exchanges on one thread and throws most away: the same words, more work.
 # qmc_improve_check test_host_walk FAILS on the count of exchanges judged (host column; any machine)
 checks/native_tests/qmc_improve_check.mojo	randstreams/sabotage/w949_serial_batch.patch
+# native faults of lane w950 (2026-12-26): matrix products with FP8 operands. fp8_gemm_check test_products_by_hand FAILS on the
+# element, the scale, the fold, the leaf and the strides, test_product_is_the_float32_product_of_the_decoded_operands on the
+# element and the scale, test_conversions on both scales; fp8_gemm_gpu test_fp8_products_on_the_device on the device's product
+# against this library's float32 product of the decoded operands
+checks/native_tests/fp8_gemm_check.mojo	gemm/sabotage/w950_element_halved.patch
+checks/native_tests/fp8_gemm_check.mojo	gemm/sabotage/w950_scale_twice.patch
+checks/native_tests/fp8_gemm_check.mojo	gemm/sabotage/w950_fold_one_chain.patch
+checks/native_tests/fp8_gemm_check.mojo	gemm/sabotage/w950_leaf_one_longer.patch
+checks/native_tests/fp8_gemm_check.mojo	gemm/sabotage/w950_transpose_not_read.patch
+checks/native_tests/fp8_gemm_check.mojo	gemm/sabotage/w950_pack_scale_next.patch
+checks/native_tests/fp8_gemm_check.mojo	gemm/sabotage/w950_unpack_scale_next.patch
+checks/native_tests/fp8_gemm_gpu.mojo	gemm/sabotage/w950_element_halved.patch	# column: gpu
+checks/native_tests/fp8_gemm_gpu.mojo	gemm/sabotage/w950_fold_one_chain.patch	# column: gpu

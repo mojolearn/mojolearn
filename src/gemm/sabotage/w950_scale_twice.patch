@@ -1,0 +1,12 @@
+diff --git a/gemm/fp8_cells.mojo b/gemm/fp8_cells.mojo
+--- a/gemm/fp8_cells.mojo
++++ b/gemm/fp8_cells.mojo
+@@ -113,7 +113,7 @@
+     comptime if KIND == FP8_F32:
+         return ftz(bitcast[DType.float32](word))
+     else:
+-        return ftz(bitcast[DType.float32](mx_unpack_value[KIND](word, scale)))
++        return ftz(bitcast[DType.float32](mx_unpack_value[KIND](word, scale + scale - 127)))  # SABOTAGE w950-scale-twice: the scale applied twice, both columns
+ 
+ 
+ @always_inline
