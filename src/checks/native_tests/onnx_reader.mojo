@@ -38,8 +38,9 @@ from std.testing import TestSuite
 
 from autograd.import_reader import (
     AK_FLOAT, AK_FLOATS, AK_INT, AK_INTS, AK_STRING, AK_STRINGS, AK_TENSOR, GValue, OnnxPtr, TRec, dtype_name,
-    onnx_buffers, onnx_close, onnx_graph, onnx_read,
+    onnx_buffers, onnx_close, onnx_graph, onnx_read, onnx_read_lent,
 )
+from core.onnx_proto import pb_view
 from autograd.import_refusal import onnx_reader_refusal
 from autograd.import_resolve import onnx_resolve
 from core.refusal_fields import refusal_field_value, refusal_message
@@ -311,6 +312,18 @@ def _case(cid: String, rel: String, resolutions: Int, h: Int) raises:
         require(resolutions == 0, cid + ": refused, yet cases.txt names resolutions")
         return
     _same(_read_digest(h), _text(fixture_path(_FAMILY, expect + ".read")), cid + " read")
+    if len(onnx_graph(h)[].buf_kind) == 2:
+        # the same model given as bytes this check holds, with no path: the same graph (a model with an external data
+        # file has a third buffer: given as bytes it is refused, the verify test identity.w965.import-model-bytes-refused)
+        var body = List[UInt8]()
+        with open(path, "r") as fh:
+            body = fh.read_bytes()
+        var lent = onnx_read_lent(pb_view(Int(body.unsafe_ptr()), len(body)), String(""))
+        try:
+            _same(_read_digest(lent), _text(fixture_path(_FAMILY, expect + ".read")), cid + " read from bytes")
+        finally:
+            onnx_close(lent)
+        _ = len(body)  # lent to the graph until it is closed
     for k in range(resolutions):  # small-loop(the case's shapes arguments)
         var stem = expect + ".r" + String(k)
         _same(_resolve_digest(h, fixture_path(_FAMILY, stem + ".shapes")), _text(fixture_path(_FAMILY, stem)),
