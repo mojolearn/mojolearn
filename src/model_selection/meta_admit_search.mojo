@@ -1960,9 +1960,9 @@ def _meta_candidate_made(ne: SchemaEstimator, index: Int, keys: List[String], va
 def _search_candidate(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue], base: Int,
                       y: MemberMatrix, classes: Int, rows: Int, cols: Int, fit_keys: List[String],
                       fit_values: List[SchemaValue], owner: String, joins: Bool) raises -> MetaNested:
-    """One candidate (`joins`: `_frozen_labels`) of a grid over a SEARCH base (lane w50-core; GridSearchCV(GridSearchCV(...), {refit: [True]}),
-    scikit-learn's clone of the inner search with the candidate's set_params, fitted per fold): the candidate's search
-    made by name when its nested handles are live (`_named_lent`: its record then names live states, which its own
+    """One candidate of a grid over a SEARCH base (lane w50-core; GridSearchCV(GridSearchCV(...), {refit: [True]}),
+    `joins` as `_frozen_labels` says; scikit-learn's clone of the inner search with the candidate's set_params, fitted per
+    fold): the candidate's search made by name when its nested handles are live (`_named_lent`: its record then names live states, which its own
     nested keys read; the usual case, the search owning copies of its base's nested estimators:
     core/member_state_ops.mojo `_meta_nested_copies`), else from its settings (`_settings_made`: construction copies
     for a freed handle), with the base search's grid and listed folds either way (its record, never a named value;
@@ -2465,7 +2465,8 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     words, every candidate's set_params (never tolerated), the scorers, then each candidate's admission (tolerated as
     a refusal row under a numeric error_score).
     `keyed`: the plan is for a search that another meta-estimator fits, each fit given its own seeds (core/
-    seed_fit_words.mojo THE RULE): nothing is drawn here for its fits, which take theirs at each of those fits."""
+    seed_fit_words.mojo THE RULE): nothing is drawn here for its fits, which take theirs at each of those fits.
+    `joins`: that meta-estimator hands y in the codes this answers, whatever classes they are of (`_frozen_labels`)."""
     ref record = entry[].record
     ref e = schema_estimator_ref(record.index)[]
     _unit_jobs_first(e, record.keys, record.values)

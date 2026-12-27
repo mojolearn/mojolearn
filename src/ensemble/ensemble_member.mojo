@@ -8266,6 +8266,9 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
     var supports = List[List[List[Int32]]]()  # per fold, per point: its column ids (scikit-learn's step_support_)
     try:
         var cslot = _SlotPtr(unsafe_from_address=_held(carrier.state))
+        # how many classes y's codes are of: the fit's, or with a frozen classifier that never saw one of y's the classes
+        # of both (`search_kept`, as the search kind's own folds read it: `_fit_search_body`; lane w965)
+        var coded = cslot[].search_kept[0] if k > 0 and len(cslot[].search_kept) == k + 1 else k
         var tr_at = List[Int]()
         var tr_n = List[Int]()
         var te_at = List[Int]()
@@ -8274,7 +8277,7 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
         var fold_counts = List[Int32]()
         if len(cslot[].fold_test) == 0 and cslot[].split.kind != MSEL_SPEC_NONE:
             # THE SPLITTER CV, as the search's fit makes its folds (`_fit_search_body`)
-            _split_folds(cslot, n, call[].y.data if k > 0 else 0, k, _call_groups(call),
+            _split_folds(cslot, n, call[].y.data if k > 0 else 0, coded, _call_groups(call),
                          call[].y.data if not classifier else 0, slot[].fit_given if not classifier else 0,
                          slot[].fit_given_dtype)
             for i in range(len(cslot[].notice_words)):  # small-loop(the splitter's warnings, the RFECV's notices)
@@ -8286,7 +8289,7 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
             var n_splits = cslot[].folds
             fold_counts = List[Int32](length=max(n_splits, 0) + 1, fill=Int32(0))
             fold_rows = List[Int32](length=max(n_splits * n, 1), fill=Int32(0))
-            var used = msel_int_fold_rows(cslot[].glue, call[].y.data if k > 0 else 0, k, n, n_splits,
+            var used = msel_int_fold_rows(cslot[].glue, call[].y.data if k > 0 else 0, coded, n, n_splits,
                                           Int(fold_rows.unsafe_ptr()), fold_counts)
             var base = Int(fold_rows.unsafe_ptr())
             for f in range(used):  # driver-loop: over the folds (their sides' addresses in the fold rows)
