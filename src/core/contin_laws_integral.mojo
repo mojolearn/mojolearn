@@ -1007,6 +1007,23 @@ def range_raw_moment(m: Int, k: D64, df: D64) -> D64:
 # ================================================================ the stable laws
 
 
+@always_inline
+def _stable_angle(slope: D64, size: D64, less: Bool) -> D64:
+    """For `less` atan(slope) - atan(size slope) as one arc tangent, else pi / 2 - atan(size slope)."""
+    var over = dsub(D64_ONE, size) if less else D64_ONE
+    return datan_pos(ddiv(dmul(slope, over), dadd(D64_ONE, dmul(size, dmul(slope, slope)))) if less
+                     else ddiv(over, dmul(size, slope)))
+
+
+@always_inline
+def _stable_angle_read(once: D64, slope: D64, size: D64, less: Bool) -> D64:
+    """`_stable_angle`, in an Apple kernel the word `once` it was formed as ahead of the branches."""
+    comptime if is_apple_gpu():
+        return once
+    else:
+        return _stable_angle(slope, size, less)
+
+
 struct StableShape(Copyable, Movable):
     """What alpha and beta alone put into Nolan's integrals, once per value: the range L, its rest `gap` (pi - L below alpha = 1,
     pi - alpha L above), the third sine's line (`base` + `rate` t, `_stable_log_v`) and the logarithm of
@@ -1038,9 +1055,13 @@ struct StableShape(Copyable, Movable):
         # the smaller of the gap and what it leaves of pi is formed by itself, the other one is pi less it (lane w870: the range was
         # always pi less the gap, which holds 1e-16 of pi and not of a short range: beside alpha = 1 at beta = 1, where it is
         # pi (alpha - 1), and beside beta = -1 below alpha = 1, 1e-7 of the mass above 0 at 1 + beta = 1e-9)
-        if dge(beta, D64_ZERO) == below or deq(beta, D64_ZERO):
+        var beside = dge(beta, D64_ZERO) == below or deq(beta, D64_ZERO)
+        var once = D64_ZERO
+        comptime if is_apple_gpu():  # (the arc tangent of the three branches at one site)
+            once = _stable_angle(slope, size, beside or below)
+        if beside:
             # atan(slope) - atan(size slope), whole where size is 1
-            var angle = datan_pos(ddiv(dmul(slope, dsub(D64_ONE, size)), dadd(D64_ONE, dmul(size, dmul(slope, slope)))))
+            var angle = _stable_angle_read(once, slope, size, True)
             self.gap = ddiv(angle, alpha) if below else angle
             self.length = dsub(_PI, self.gap) if below else ddiv(dsub(_PI, self.gap), alpha)
             self.base = self.gap
@@ -1048,12 +1069,12 @@ struct StableShape(Copyable, Movable):
         else:
             if below:
                 # alpha L = atan(slope) - atan(size slope), for atan(slope) is pi alpha / 2: 0 at beta = -1
-                var rest = datan_pos(ddiv(dmul(slope, dsub(D64_ONE, size)), dadd(D64_ONE, dmul(size, dmul(slope, slope)))))
+                var rest = _stable_angle_read(once, slope, size, True)
                 self.length = ddiv(rest, alpha)
                 self.base = self.length
             else:
                 # alpha L = pi - atan(slope) - atan(size slope), for atan(slope) is pi - pi alpha / 2
-                self.base = dadd(dmul(_HALF_PI, less), datan_pos(ddiv(D64_ONE, dmul(size, slope))))
+                self.base = dadd(dmul(_HALF_PI, less), _stable_angle_read(once, slope, size, False))
                 self.length = ddiv(self.base, alpha)
             self.gap = dsub(_PI, self.base)
             self.rate = dneg(dabs(less))
@@ -1066,9 +1087,14 @@ struct StableShape(Copyable, Movable):
 def stable_tan(alpha: D64) -> D64:
     """|tan(pi alpha / 2)|, from the distance to alpha = 1 (exact) where the tangent is large."""
     var off = dabs(dsub(alpha, D64_ONE))
-    if dlt(off, D64_HALF):
-        return ddiv(D64_ONE, dtanpi(dmul(D64_HALF, off)))
-    return dtanpi(dmul(D64_HALF, alpha if dlt(alpha, D64_ONE) else dsub(D64_TWO, alpha)))
+    comptime if is_apple_gpu():  # (the two tangents at one site)
+        var near = dlt(off, D64_HALF)
+        var t = dtanpi(dmul(D64_HALF, off if near else (alpha if dlt(alpha, D64_ONE) else dsub(D64_TWO, alpha))))
+        return ddiv(D64_ONE, t) if near else t
+    else:
+        if dlt(off, D64_HALF):
+            return ddiv(D64_ONE, dtanpi(dmul(D64_HALF, off)))
+        return dtanpi(dmul(D64_HALF, alpha if dlt(alpha, D64_ONE) else dsub(D64_TWO, alpha)))
 
 
 @always_inline
@@ -1088,28 +1114,77 @@ def _sin_of(x: D64) -> D64:
 @always_inline
 def _stable_log_v(a: D64, b: D64, s: StableShape) -> D64:
     """log V at the point a from the left end and b from the right one, a + b = L."""
-    if deq(s.alpha, D64_ONE):
-        # (2 / pi) (c + beta a) / sin a e^(-(c + beta a) cot(a) / beta), c = pi (1 - beta) / 2, beta > 0
-        var left = dle(a, b)
-        var sine = _sin_of(a if left else b)
-        var cosine = dcospi(ddiv(a, _PI))
-        var width = dadd(dmul(_HALF_PI, dsub(D64_ONE, s.beta)), dmul(s.beta, a))
-        var tail = ddiv(dmul(ddiv(width, s.beta), cosine), sine)
-        return dsub(dsub(dsub(dlog(width), dlog(sine)), _LOG_HALF_PI), tail)
-    var sin_b: D64
-    var sin_a: D64
-    var both: D64
-    if dlt(s.alpha, D64_ONE):
-        sin_b = _sin_of(b) if dle(b, _HALF_PI) else _sin_of(dadd(a, s.gap))
-        sin_a = _sin_of(dmul(s.alpha, a))
-        both = _sin_of(dadd(s.base, dmul(s.rate, a)))  # sin(gap + (1 - alpha) a)
+    comptime if is_apple_gpu():
+        return _stable_log_v_one(a, b, s)
     else:
-        sin_b = _sin_of(b)
-        var turned = dmul(s.alpha, a)
-        sin_a = _sin_of(turned) if dle(turned, _HALF_PI) else _sin_of(dadd(s.gap, dmul(s.alpha, b)))
-        both = _sin_of(dadd(s.base, dmul(s.rate, b)))  # sin(gap + (alpha - 1) b)
-    var lb = dlog(sin_b)
-    return dsub(dadd(dadd(s.head, dmul(s.power, dsub(lb, dlog(sin_a)))), dlog(both)), lb)
+        if deq(s.alpha, D64_ONE):
+            # (2 / pi) (c + beta a) / sin a e^(-(c + beta a) cot(a) / beta), c = pi (1 - beta) / 2, beta > 0
+            var left = dle(a, b)
+            var sine = _sin_of(a if left else b)
+            var cosine = dcospi(ddiv(a, _PI))
+            var width = dadd(dmul(_HALF_PI, dsub(D64_ONE, s.beta)), dmul(s.beta, a))
+            var tail = ddiv(dmul(ddiv(width, s.beta), cosine), sine)
+            return dsub(dsub(dsub(dlog(width), dlog(sine)), _LOG_HALF_PI), tail)
+        var sin_b: D64
+        var sin_a: D64
+        var both: D64
+        if dlt(s.alpha, D64_ONE):
+            sin_b = _sin_of(b) if dle(b, _HALF_PI) else _sin_of(dadd(a, s.gap))
+            sin_a = _sin_of(dmul(s.alpha, a))
+            both = _sin_of(dadd(s.base, dmul(s.rate, a)))  # sin(gap + (1 - alpha) a)
+        else:
+            sin_b = _sin_of(b)
+            var turned = dmul(s.alpha, a)
+            sin_a = _sin_of(turned) if dle(turned, _HALF_PI) else _sin_of(dadd(s.gap, dmul(s.alpha, b)))
+            both = _sin_of(dadd(s.base, dmul(s.rate, b)))  # sin(gap + (alpha - 1) b)
+        var lb = dlog(sin_b)
+        return dsub(dadd(dadd(s.head, dmul(s.power, dsub(lb, dlog(sin_a)))), dlog(both)), lb)
+
+
+@always_inline
+def _stable_log_v_one(a: D64, b: D64, s: StableShape) -> D64:
+    """`_stable_log_v` in an Apple kernel (ONE SITE A PART, above `line_log_integral`): its sines and their logarithms are turns at
+    one site: sin b, sin(alpha a) and the third sine; at alpha = 1 the one sine and then the logarithm of the width."""
+    var unit = deq(s.alpha, D64_ONE)
+    var below = dlt(s.alpha, D64_ONE)
+    var width = D64_ZERO
+    if unit:
+        width = dadd(dmul(_HALF_PI, dsub(D64_ONE, s.beta)), dmul(s.beta, a))
+    var sine = D64_ZERO
+    var l0 = D64_ZERO
+    var l1 = D64_ZERO
+    var l2 = D64_ZERO
+    for leg in range(3):  # small-loop(the sines of one point)
+        var v = width
+        if not unit or leg == 0:
+            var x = b
+            if unit:
+                if dle(a, b):
+                    x = a
+            elif leg == 0:
+                if below and not dle(b, _HALF_PI):
+                    x = dadd(a, s.gap)
+            elif leg == 1:
+                x = dmul(s.alpha, a)
+                if not below and not dle(x, _HALF_PI):
+                    x = dadd(s.gap, dmul(s.alpha, b))
+            else:
+                x = dadd(s.base, dmul(s.rate, a if below else b))
+            v = _sin_of(x)
+        var l = dlog(v)
+        if leg == 0:
+            sine = v
+            l0 = l
+        elif leg == 1:
+            l1 = l
+            if unit:
+                break
+        else:
+            l2 = l
+    if unit:
+        var tail = ddiv(dmul(ddiv(width, s.beta), dcospi(ddiv(a, _PI))), sine)
+        return dsub(dsub(dsub(l1, l0), _LOG_HALF_PI), tail)
+    return dsub(dadd(dadd(s.head, dmul(s.power, dsub(l0, l1))), l2), l0)
 
 
 comptime SI_FALL = 0     # e^-h
@@ -1118,19 +1193,18 @@ comptime SI_DENSITY = 2  # h e^-h
 
 
 @always_inline
-def _stable_value[WHAT: Int](a: D64, b: D64, log_z: D64, s: StableShape) -> D64:
+def _stable_value(what: Int, a: D64, b: D64, log_z: D64, s: StableShape) -> D64:
+    """`what` (SI_FALL ..) of h at one point; a compile-time word but in an Apple kernel."""
     if not dgt(a, D64_ZERO) or not dgt(b, D64_ZERO):
         return D64_ZERO  # (a node rounded onto an end)
     var lh = dadd(log_z, _stable_log_v(a, b, s))
     if dgt(lh, dfrom_int(7)):  # e^-1096
-        return D64_ONE if WHAT == SI_REST else D64_ZERO
+        return D64_ONE if what == SI_REST else D64_ZERO
     var h = dexp(lh)
-    comptime if WHAT == SI_FALL:
-        return dexp(dneg(h))
-    elif WHAT == SI_REST:
+    if what == SI_REST:
         return dneg(sd_expm1(dneg(h)))
-    else:
-        return dmul(h, dexp(dneg(h)))
+    var fall = dexp(dneg(h))
+    return fall if what == SI_FALL else dmul(h, fall)
 
 
 comptime _STABLE_END = 700  # e^-700: a point this far over the log odds is an end of (0, L)
@@ -1163,7 +1237,7 @@ def _stable_reach(cut: D64, level: D64, slope: D64, goal: D64, rightwards: Bool,
     """The log odds on one side of the cut at which log h, monotone, has moved by `goal`, a little further at most, or that side's
     end where it never does. log h is close to a line of the slope `slope` where a transition is narrow: the first step."""
     var most = dmax(D64_ZERO, dsub(dfrom_int(_STABLE_END), cut if rightwards else dneg(cut)))
-    var far = dmin(most, ddiv(goal, slope)) if dgt(slope, D64_ZERO) else most
+    var far = _stable_far_step(most, slope, goal)
     var near = D64_ZERO
     if not _stable_moved(cut, far, level, goal, rightwards, log_z, s):
         for _ in range(60):  # small-loop(the doublings of one scalar)
@@ -1184,9 +1258,61 @@ def _stable_reach(cut: D64, level: D64, slope: D64, goal: D64, rightwards: Bool,
     return dadd(cut, far) if rightwards else dsub(cut, far)
 
 
+@always_inline
+def _stable_far_step(most: D64, slope: D64, goal: D64) -> D64:
+    """The first step of a reach: where a line of the slope has moved by `goal`, no further than `most`."""
+    return dmin(most, ddiv(goal, slope)) if dgt(slope, D64_ZERO) else most
+
+
+@always_inline
+def _stable_reach_one(cut: D64, level: D64, slope: D64, goal: D64, rightwards: Bool, log_z: D64, s: StableShape) -> D64:
+    """`_stable_reach` in an Apple kernel (ONE SITE A PART, above `line_log_integral`): the first step, the doublings and the
+    halvings are turns that read log h at one site."""
+    var most = dmax(D64_ZERO, dsub(dfrom_int(_STABLE_END), cut if rightwards else dneg(cut)))
+    var far = _stable_far_step(most, slope, goal)
+    var near = D64_ZERO
+    var at = far
+    var doubled = 0
+    var halved = 0
+    var halving = False
+    for _ in range(1 + 60 + 14):  # small-loop(the steps of one scalar)
+        var moved = _stable_moved(cut, at, level, goal, rightwards, log_z, s)
+        if halving:
+            if moved:
+                far = at
+            else:
+                near = at
+            halved += 1
+        elif moved or doubled >= 60 or not dlt(far, most):
+            halving = True
+        else:
+            near = far
+            far = dmin(most, dmul(D64_TWO, far))
+            at = far
+            doubled += 1
+        if halving:
+            if halved >= 14 or not dgt(dsub(far, near), _QUARTER):
+                break
+            at = dmul(D64_HALF, dadd(near, far))
+    return dadd(cut, far) if rightwards else dsub(cut, far)
+
+
+@always_inline
+def _stable_slope(right_one: D64, left_one: D64) -> D64:
+    """log h's rate over the log odds from its values a probe to either side (8192 = 1 / (2 probes))."""
+    return dmul(dfrom_int(8192), dabs(dsub(right_one, left_one)))
+
+
 def _stable_side[WHAT: Int](reach: D64, near_end: D64, far_cut: D64, leftwards: Bool, width: D64, log_z: D64,
                             s: StableShape) -> D64:
-    """The integral of WHAT from the cut over the length `reach`, to where the distance to that side's end of (0, L) has fallen to
+    """`_stable_side_arm` of a compile-time WHAT."""
+    return _stable_side_arm(WHAT, reach, near_end, far_cut, leftwards, width, log_z, s)
+
+
+@always_inline
+def _stable_side_arm(what: Int, reach: D64, near_end: D64, far_cut: D64, leftwards: Bool, width: D64, log_z: D64,
+                     s: StableShape) -> D64:
+    """The integral of `what` from the cut over the length `reach`, to where the distance to that side's end of (0, L) has fallen to
     `near_end` (`far_cut`: the cut's distance to the other end). The distance t from the cut is width (e^v - 1), v the variable of
     the tanh-sinh rule: next to the cut the nodes stand by the width over which h changes there, further out by equal ratios.
     (Lane w866: the length was formed here as the difference of the two distances to this side's end, which is 0 where the cut
@@ -1207,7 +1333,7 @@ def _stable_side[WHAT: Int](reach: D64, near_end: D64, far_cut: D64, leftwards: 
         # the two distances, each a sum of positive terms
         var near = dsub(near_end, dmul(whole, sd_expm1(dneg(dmul(span, quantile_node(-j)[0])))))
         var far = dadd(far_cut, dmul(scale, rise))
-        var value = _stable_value[WHAT](near if leftwards else far, far if leftwards else near, log_z, s)
+        var value = _stable_value(what, near if leftwards else far, far if leftwards else near, log_z, s)
         total = dadd(total, dmul(dmul(node[1], dadd(D64_ONE, rise)), value))
         mass = dadd(mass, node[1])
     return ddiv(dmul(dmul(scale, span), total), mass)
@@ -1217,63 +1343,106 @@ def _stable_integral[WHAT: Int](log_z: D64, s: StableShape) -> D64:
     """The integral over (0, L) of WHAT, log h = log_z + log V, cut where h = 1 (at the end where h is nearest 1, when it never is).
     Each side runs to where nothing is left of e^-h (above the cut) or of h (below it); past that the tails' integrands are 0 or 1:
     the length on that side stands for them."""
+    return _stable_integral_arm[WHAT](WHAT, log_z, s)
+
+
+@always_inline
+def _stable_integral_arm[KNOWN: Int](what: Int, log_z: D64, s: StableShape) -> D64:
+    """`_stable_integral`'s statements for `what`, inlined (ONE SITE A PART, above `line_log_integral`; audit w953c). Everywhere but
+    in an Apple kernel `what` is the compile-time word KNOWN; there it is a run-time one (KNOWN is not read), log h is read at one
+    site, its readings turns of one loop: the 64 halvings, then at the cut and beside it (`probe`: a probe to the right and to the
+    left, the cut, and for a steep h two probes to either side), and the two reaches and the two sides are turns of two."""
     if not dgt(s.length, D64_ZERO):
         return D64_ZERO
     var rising = dle(s.alpha, D64_ONE)
     # the cut over the log odds of a / L
     var lo = dneg(dfrom_int(_STABLE_END))
     var hi = dfrom_int(_STABLE_END)
-    for _ in range(64):  # small-loop(the bisection of one scalar)
-        var mid = dmul(D64_HALF, dadd(lo, hi))
-        var above = dgt(_stable_log_h(mid, log_z, s), D64_ZERO)
-        if above == rising:
-            hi = mid
-        else:
-            lo = mid
-    var cut = dmul(D64_HALF, dadd(lo, hi))
+    var cut = D64_ZERO
+    var probe = Array[UInt64, 5](fill=D64_ZERO)
+    var twice = dmul(D64_TWO, _STABLE_PROBE)
+    comptime if is_apple_gpu():
+        for turn in range(64 + 5):  # small-loop(the bisection of one scalar, then the probes)
+            var i = turn - 64
+            var u = dmul(D64_HALF, dadd(lo, hi))
+            if i == 0:
+                cut = u
+            if i >= 0:
+                if i == 3 and not dgt(_stable_slope(probe[0], probe[1]), _STABLE_STEEP):
+                    break
+                var off = twice if i > 2 else _STABLE_PROBE
+                u = cut if i == 2 else (dadd(cut, off) if i == 0 or i == 3 else dsub(cut, off))
+            var v = _stable_log_h(u, log_z, s)
+            if i >= 0:
+                probe[i] = v
+            elif dgt(v, D64_ZERO) == rising:
+                hi = u
+            else:
+                lo = u
+    else:
+        for _ in range(64):  # small-loop(the bisection of one scalar)
+            var mid = dmul(D64_HALF, dadd(lo, hi))
+            var above = dgt(_stable_log_h(mid, log_z, s), D64_ZERO)
+            if above == rising:
+                hi = mid
+            else:
+                lo = mid
+        cut = dmul(D64_HALF, dadd(lo, hi))
+        probe[0] = _stable_log_h(dadd(cut, _STABLE_PROBE), log_z, s)
+        probe[1] = _stable_log_h(dsub(cut, _STABLE_PROBE), log_z, s)
+        probe[2] = _stable_log_h(cut, log_z, s)
     var left = dmul(s.length, sd_expit(cut))
     var right = dmul(s.length, sd_expit(dneg(cut)))
     var above_cut = right if rising else left  # the length on which h is above 1
     var below_cut = left if rising else right
-    # log h's rate over the log odds at the cut (8192 = 1 / (2 probes)), and the distance in which h changes by a factor e
-    var slope = dmul(dfrom_int(8192), dabs(dsub(_stable_log_h(dadd(cut, _STABLE_PROBE), log_z, s),
-                                                _stable_log_h(dsub(cut, _STABLE_PROBE), log_z, s))))
+    # log h's rate over the log odds at the cut, and the distance in which h changes by a factor e
+    var slope = _stable_slope(probe[0], probe[1])
     if dlt(slope, _STABLE_FLAT):
         slope = D64_ZERO  # (the probes' own rounding: the nodes then stand over the whole side)
     var width = ddiv(ddiv(dmul(left, right), s.length), slope)
-    var level = _stable_log_h(cut, log_z, s)
+    var level = probe[2]
     if dgt(slope, _STABLE_STEEP):
         # rounding of the size of `slope` would blur the nodes, and log h is nearly a line across the transition: the length A on which
         # h is below e^l is A0 + A1 l + A2 l^2 / 2. The integral of e^-h is the mean of A at l = log h for an exponential h, whose
         # logarithm has the mean -gamma and the mean square gamma^2 + pi^2 / 6; that of h e^-h the mean of A'. What is left out is
         # some 6 / slope^2 of A1 (lane w841: A2 was left out, 1 / slope of it)
-        var right_one = _stable_log_h(dadd(cut, _STABLE_PROBE), log_z, s)
-        var left_one = _stable_log_h(dsub(cut, _STABLE_PROBE), log_z, s)
-        var twice = dmul(D64_TWO, _STABLE_PROBE)
-        var outer = dsub(_stable_log_h(dadd(cut, twice), log_z, s), _stable_log_h(dsub(cut, twice), log_z, s))
+        var right_one = probe[0]
+        var left_one = probe[1]
+        comptime if not is_apple_gpu():  # (there they are read already)
+            probe[3] = _stable_log_h(dadd(cut, twice), log_z, s)
+            probe[4] = _stable_log_h(dsub(cut, twice), log_z, s)
+        var outer = dsub(probe[3], probe[4])
         # 16384 = 1 / probe: the five-point first difference and the second one
         var first = ddiv(dabs(dsub(dmul(dfrom_int(8), dsub(right_one, left_one)), outer)), dmul(_TWELVE, _STABLE_PROBE))
         var second = dmul(dfrom_int(1 << 28), dsub(dadd(right_one, left_one), dmul(D64_TWO, level)))
         var one = ddiv(ddiv(dmul(left, right), s.length), first)
         var two = dmul(ddiv(one, first), dsub(ddiv(dsub(above_cut, below_cut), s.length), ddiv(second, first)))
-        comptime if WHAT == SI_DENSITY:
+        if what == SI_DENSITY:
             return dsub(one, dmul(_EULER, two))
         else:
             var beyond = dsub(dmul(_EULER, one), dmul(_HALF_LOG_SQUARE, two))
-            return dsub(below_cut, beyond) if WHAT == SI_FALL else dadd(above_cut, beyond)
+            return dsub(below_cut, beyond) if what == SI_FALL else dadd(above_cut, beyond)
     if dgt(level, dfrom_int(7)):  # h is above e^7 everywhere
-        return s.length if WHAT == SI_REST else D64_ZERO
+        return s.length if what == SI_REST else D64_ZERO
     # above the cut to e^-54 = 1e-23 of the largest e^-h. Below it h falls at least as the power p = 1 / |1 - 1 / alpha| or
     # 1 / (1 - alpha) of the distance, or faster: cut where h is e^(-42 p / (p - 1)), the integral has lost e^-42 of itself
     var more = dsub(dlog(dadd(dexp(level), dfrom_int(54))), level)
     var less = dmul(dfrom_int(42), dmax(s.alpha, ddiv(D64_ONE, s.alpha)))
-    var high_end = _stable_reach(cut, level, slope, more, rising, log_z, s)
-    var low_end = _stable_reach(cut, level, slope, less, not rising, log_z, s)
+    var high_end = D64_ZERO
+    var low_end = D64_ZERO
+    comptime if is_apple_gpu():
+        for leg in range(2):  # small-loop(the side above the cut, then the one below it)
+            var end = _stable_reach_one(cut, level, slope, more if leg == 0 else less, rising == (leg == 0), log_z, s)
+            if leg == 0:
+                high_end = end
+            else:
+                low_end = end
+    else:
+        high_end = _stable_reach(cut, level, slope, more, rising, log_z, s)
+        low_end = _stable_reach(cut, level, slope, less, not rising, log_z, s)
     # what lies past the two ends
     var high_rest = dmul(s.length, sd_expit(dneg(high_end) if rising else high_end))
     var low_rest = dmul(s.length, sd_expit(low_end if rising else dneg(low_end)))
-    comptime ABOVE = SI_DENSITY if WHAT == SI_DENSITY else SI_FALL
-    comptime BELOW = SI_DENSITY if WHAT == SI_DENSITY else SI_REST
     # each side's length, from the distances to the end the cut stands nearer to (the others are L less them, to rounding)
     var high_reach = dsub(above_cut, high_rest)
     var low_reach = dsub(below_cut, low_rest)
@@ -1281,15 +1450,30 @@ def _stable_integral[WHAT: Int](log_z: D64, s: StableShape) -> D64:
         high_reach = dsub(dmul(s.length, sd_expit(high_end if rising else dneg(high_end))), below_cut)
     else:
         low_reach = dsub(dmul(s.length, sd_expit(dneg(low_end) if rising else low_end)), above_cut)
-    var high = _stable_side[ABOVE](high_reach, high_rest, below_cut, not rising, width, log_z, s)
-    var low = _stable_side[BELOW](low_reach, low_rest, above_cut, rising, width, log_z, s)
+    var high = D64_ZERO
+    var low = D64_ZERO
+    comptime if is_apple_gpu():
+        for leg in range(2):  # small-loop(the side above the cut, then the one below it)
+            var upon = leg == 0
+            var word = SI_DENSITY if what == SI_DENSITY else (SI_FALL if upon else SI_REST)
+            var part = _stable_side_arm(word, high_reach if upon else low_reach, high_rest if upon else low_rest,
+                                        below_cut if upon else above_cut, rising != upon, width, log_z, s)
+            if upon:
+                high = part
+            else:
+                low = part
+    else:
+        comptime ABOVE = SI_DENSITY if KNOWN == SI_DENSITY else SI_FALL
+        comptime BELOW = SI_DENSITY if KNOWN == SI_DENSITY else SI_REST
+        high = _stable_side[ABOVE](high_reach, high_rest, below_cut, not rising, width, log_z, s)
+        low = _stable_side[BELOW](low_reach, low_rest, above_cut, rising, width, log_z, s)
     # WHERE h IS ON ONE SIDE OF 1 ON ALL OF (0, L) (lane w871) the bisection never moved the end it began from, the cut is the
     # last log odds on the side h is nearest 1 at, and the length past it, e^-700 L, is not a side of the cut: h stays what it is
     # at the cut there. It stood whole for e^-h = 1 (or for 1 - e^-h = 1): 3e-304 added to an integral of 3e-300, 1e-4 of landau's
     # lower tail at 1e-300 (box round r41: its quantile there was 9e-8 off). Two compares an integral; the exponentials only there.
-    comptime if WHAT == SI_DENSITY:
+    if what == SI_DENSITY:
         return dadd(high, low)
-    elif WHAT == SI_FALL:
+    elif what == SI_FALL:
         var standing = below_cut
         # (h above 1 everywhere: the bracket's end on the side of a small h is where it began)
         var all_above = deq(lo, dneg(dfrom_int(_STABLE_END)))
@@ -1357,6 +1541,28 @@ def stable_far_log_tail(x_in: D64, own: D64, alpha: D64, beta_in: D64, zero_form
     if deq(alpha, D64_TWO):
         var z = ddiv(x_in, _SQRT2)
         return d_log_ndtr(dneg(z) if upper else z)
+    comptime if is_apple_gpu():  # (the statements below with the leading power and log(own) at one site each)
+        var unit = deq(alpha, D64_ONE)
+        var y = x_in
+        if not unit and not deq(zero_form, D64_ZERO):
+            y = dsub(y, stable_zeta(alpha, beta_in))
+        var lean = _unit_lean(y, beta_in)
+        var leading = dgt(dabs(y), _UNIT_FAR) if unit else (dgt(dabs(y), D64_ZERO) and upper != dlt(y, D64_ZERO))
+        if leading:
+            var ly = dlog(dabs(y))
+            if not unit:
+                var reach = dmul(alpha, ly)
+                leading = dgt(reach, _STABLE_FAR) and _stable_is_far(reach, alpha)
+            if leading:
+                return _stable_far_log(ly, alpha, lean)
+        return dlog(own)
+    else:
+        return _stable_far_log_tail_sites(x_in, own, alpha, beta_in, zero_form, upper)
+
+
+@always_inline
+def _stable_far_log_tail_sites(x_in: D64, own: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool) -> D64:
+    """`stable_far_log_tail` below alpha = 2, in every column but an Apple kernel."""
     if deq(alpha, D64_ONE):
         # (past `_UNIT_FAR` a tail this small is the leading power, whose logarithm outlives it: a subnormal `own` has lost digits)
         if dgt(dabs(x_in), _UNIT_FAR):
@@ -1386,6 +1592,15 @@ def stable_tail(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool
         return sd_ndtr(dneg(z) if upper else z)
     if deq(alpha, D64_ONE) and deq(beta_in, D64_ZERO):
         return _cauchy_low(dneg(x_in) if upper else x_in)
+    comptime if is_apple_gpu():
+        return _stable_tail_one(x_in, alpha, beta_in, zero_form, upper)
+    else:
+        return _stable_tail_sites(x_in, alpha, beta_in, zero_form, upper)
+
+
+@always_inline
+def _stable_tail_sites(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool) -> D64:
+    """`stable_tail` past its two closed laws, in every column but an Apple kernel."""
     var x = x_in
     if not deq(zero_form, D64_ZERO):
         x = dsub(x, stable_zeta(alpha, beta_in))
@@ -1432,12 +1647,118 @@ def stable_tail(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool
     return dmin(D64_ONE, ddiv(dadd(beyond, part), _PI))
 
 
+@always_inline
+def _stable_tail_one(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool) -> D64:
+    """`stable_tail` past its two closed laws, in an Apple kernel (ONE SITE A PART, above `line_log_integral`): alpha = 1 and the
+    other orders share one shape and one of Nolan's integrals, whose integrand is a run-time word."""
+    var x = x_in
+    if not deq(zero_form, D64_ZERO):
+        x = dsub(x, stable_zeta(alpha, beta_in))
+    var beta = beta_in
+    var over = upper
+    var unit = deq(alpha, D64_ONE)
+    if dlt(beta if unit else x, D64_ZERO):  # -X is the law at -beta
+        x = dneg(x)
+        beta = dneg(beta)
+        over = not over
+    if unit:
+        if dgt(dabs(x), _UNIT_FAR):
+            var far = ddiv(ddiv(dadd(D64_ONE, _unit_lean(x, beta)), _PI), dabs(x))
+            return far if dlt(x, D64_ZERO) != over else dsub(D64_ONE, far)
+    elif _is_levy(alpha, beta):
+        if dlt(beta, D64_ZERO):  # past the end of the support
+            return D64_ZERO if over else D64_ONE
+        if not dgt(x, D64_ZERO):
+            return D64_ONE if over else D64_ZERO
+        return sd_erf(ddiv(D64_ONE, dsqrt(dmul(D64_TWO, x)))) if over else d_normal_sf2(ddiv(D64_ONE, dsqrt(x)))
+    var s = StableShape(alpha, beta)
+    var below = dlt(alpha, D64_ONE)
+    var beyond = D64_ZERO
+    var level: D64
+    if unit:
+        level = dneg(ddiv(dmul(_HALF_PI, x), beta))
+    else:
+        # the mass on the other side of 0 is (pi - L) / pi
+        beyond = s.gap if below else dsub(_PI, s.length)
+        if not dgt(x, D64_ZERO):
+            return ddiv(s.length if over else beyond, _PI)
+        var lx = dlog(x)
+        var spread = dmul(alpha, lx)
+        if dgt(spread, _STABLE_FAR):  # (one compare per value: the far tail is its leading power)
+            if _stable_is_far(spread, alpha):
+                var far = dexp(_stable_far_log(lx, alpha, beta))
+                return far if over else dsub(D64_ONE, far)
+        level = dmul(s.power, lx)
+    var part = _stable_integral_arm[-1](SI_REST if (unit or below) == over else SI_FALL, level, s)
+    if not unit and not over:
+        part = dadd(beyond, part)
+    return dmin(D64_ONE, ddiv(part, _PI))
+
+
+@always_inline
+def _stable_logpdf_one(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64) -> D64:
+    """`stable_logpdf` past its two closed laws, in an Apple kernel, as `_stable_tail_one`."""
+    var x = x_in
+    if not deq(zero_form, D64_ZERO):
+        x = dsub(x, stable_zeta(alpha, beta_in))
+    var beta = beta_in
+    var unit = deq(alpha, D64_ONE)
+    if dlt(beta if unit else x, D64_ZERO):
+        x = dneg(x)
+        beta = dneg(beta)
+    if not unit and _is_levy(alpha, beta):
+        if dlt(beta, D64_ZERO) or not dgt(x, D64_ZERO):
+            return D64_NEG_INF
+        return dsub(dneg(dadd(_LOG_SQRT_2PI, dmul(dmul(_THREE, D64_HALF), dlog(x)))), ddiv(D64_HALF, x))
+    var s = StableShape(alpha, beta)
+    var lean = beta
+    var far: Bool
+    if unit:
+        far = dgt(dabs(x), _UNIT_FAR)  # the far tail's slope, 1 / |x| of its leading power
+        lean = _unit_lean(x, beta)
+    else:
+        if not dgt(s.length, D64_ZERO):
+            return D64_NEG_INF
+        if not dgt(x, D64_ZERO):
+            # Gamma(1 + 1 / alpha) cos(t0) cos(alpha t0)^(1 / alpha) / pi, cos t0 = sin L
+            var back = ddiv(D64_ONE, alpha)
+            var sine = _sin_of(s.base if dlt(alpha, D64_ONE) else s.length)  # (below 1 the base is pi - L or L)
+            var angle = dmul(s.head, dmul(dsub(alpha, D64_ONE), back))
+            return dsub(dadd(dadd(sd_gammaln(dadd(D64_ONE, back)), dlog(sine)), angle), _LOG_PI)
+        far = False
+    var lx = D64_ZERO
+    if far or not unit:
+        lx = dlog(dabs(x))
+    if not unit:
+        var spread = dmul(alpha, lx)
+        if dgt(spread, _STABLE_FAR):  # the far tail's slope: alpha / x of its leading power
+            far = _stable_is_far(spread, alpha)
+    if far:
+        var head = _stable_far_log(lx, alpha, lean)
+        return dsub(head if unit else dadd(head, dlog(alpha)), lx)
+    var level = dneg(ddiv(dmul(_HALF_PI, x), beta)) if unit else dmul(s.power, lx)
+    var whole = dlog(_stable_integral[SI_DENSITY](level, s))
+    var rest = dlog(dmul(D64_TWO, beta) if unit else dabs(s.power))
+    if unit:
+        return dsub(whole, rest)
+    return dsub(dsub(dadd(whole, rest), lx), _LOG_PI)
+
+
 def stable_logpdf(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64) -> D64:
     """The log density of levy_stable, standardized."""
     if deq(alpha, D64_TWO):
         return dsub(d_norm_logpdf(ddiv(x_in, _SQRT2)), dmul(D64_HALF, _LN2))
     if deq(alpha, D64_ONE) and deq(beta_in, D64_ZERO):
         return dneg(dadd(_LOG_PI, _log1p_square(x_in)))
+    comptime if is_apple_gpu():
+        return _stable_logpdf_one(x_in, alpha, beta_in, zero_form)
+    else:
+        return _stable_logpdf_sites(x_in, alpha, beta_in, zero_form)
+
+
+@always_inline
+def _stable_logpdf_sites(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64) -> D64:
+    """`stable_logpdf` past its two closed laws, in every column but an Apple kernel."""
     var x = x_in
     if not deq(zero_form, D64_ZERO):
         x = dsub(x, stable_zeta(alpha, beta_in))
@@ -1631,9 +1952,14 @@ def irwin_low(x: D64, n: D64) -> D64:
     if dle(n, dfrom_int(_SPLINE_MOST)):
         var count = dto_int(n)
         return dmin(D64_ONE, _spline(x, count + 1, min(dto_int(dfloor(x)), count - 1), True))
-    if dle(dmul(D64_TWO, x), n):
-        return _irwin_far(x, n, True)
-    return dsub(D64_ONE, _irwin_far(dsub(n, x), n, True))
+    comptime if is_apple_gpu():  # (the two integrals at one site)
+        var low = dle(dmul(D64_TWO, x), n)
+        var part = _irwin_far(x if low else dsub(n, x), n, True)
+        return part if low else dsub(D64_ONE, part)
+    else:
+        if dle(dmul(D64_TWO, x), n):
+            return _irwin_far(x, n, True)
+        return dsub(D64_ONE, _irwin_far(dsub(n, x), n, True))
 
 
 def irwin_pdf(x: D64, n: D64) -> D64:
