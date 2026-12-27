@@ -21,8 +21,8 @@ toolchain pin and the build steps), and four fields more:
              library's minimum macOS, SDKROOT and the rest what it is linked against), the version of the LIEF that
              rewrites every identical library (tools/ops/host_math.py lief_python: it may be another Python than the
              lock's), and the audits no keyed build step holds (AUDIT_STEPS)
-  map_row    the library's row of tools/ops/capi_units.json (its `note` and `opt_in` left out: no build step
-             reads them; `opt_in` says which verify tests are the unit's, tools/ops/opt_in_units.py)
+  map_row    the library's row of tools/ops/capi_units.json (NOT_BUILT left out, which no build step reads: its
+             `note`, and `opt_in` and `session_tests`, which say which verify tests are the unit's)
   runtime    the checkout's runtime library directory, which the compiler writes into every library
 and `tool`, this module's version word (TOOL): change it whenever what is recorded or compared here changes.
 
@@ -86,6 +86,8 @@ LINK_ENV = ("MACOSX_DEPLOYMENT_TARGET", "SDKROOT", "DEVELOPER_DIR", "TOOLCHAINS"
 #: the audits a build runs on a library that are no file of capi_split.KEY_BUILD: a library is recorded as passed, so an
 #: edited audit must see it again
 AUDIT_STEPS = ("tools/ops/macos_floor.py",)
+#: the words of a unit map row no build step reads (module note, map_row)
+NOT_BUILT = ("note", "opt_in", "session_tests")
 KEYS_TABLE, FILES_TABLE, INPUTS = "unit_keys.tsv", "unit_files.tsv", "unit_inputs.json"
 KEY_COLUMNS = ("library", "key", "file", "size", "sha256", "source")
 #: `judge`'s words for the ordinary case, a library whose inputs changed
@@ -137,9 +139,9 @@ def link_facts(target, mode, repo, environ=None) -> dict:
 
 
 def map_row(m: dict, name: str) -> dict:
-    """Library `name`'s row of the unit map without its `note` and `opt_in` ("front": the map's front entry)."""
+    """Library `name`'s row of the unit map without NOT_BUILT ("front": the map's front entry)."""
     row = m["front"] if name == "front" else next(u for u in m["units"] if u["unit"] == name)
-    return {k: v for k, v in row.items() if k not in ("note", "opt_in")}
+    return {k: v for k, v in row.items() if k not in NOT_BUILT}
 
 
 class Facts:

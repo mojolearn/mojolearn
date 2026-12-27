@@ -125,6 +125,49 @@ def test_a_function_whose_entry_table_its_file_states_once_is_its_units_not_the_
     assert table.schema_functions()["linalg.matmul_fp8"]["entry"]["table"] == "mojolearn.fp8.functions.v1"
 
 
+def _session(name, *calls, **src):
+    return {"name": name, "kind": 0, "estimator": "Session", "src": dict({"estimator": "Session", "calls": [
+        {"method": "function", "values": [{"key": "function", "kind": "str", "text": c},
+                                          {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}]}
+        for c in calls]}, **src)}
+
+
+def test_a_session_test_of_a_marked_units_functions_alone_lies_in_its_table():
+    table = _load("gen_verify_table")
+    # unit fpeight is marked "session_tests" in the map; the units of the other functions are not
+    placed = _placed(table, [
+        _session("fp8 alone", "linalg.to_mxfp8", "linalg.from_mxfp8"),
+        _session("fp8 and another", "linalg.to_mxfp8", "linalg.matmul"),
+        _session("unmarked", "stats.rdist.fit"),
+        _session("none"),
+        _session("a note", note="linalg.to_mxfp8 is not called here"),
+        {"name": "fn", "kind": 1, "function": "linalg.matmul", "src": {"note": "linalg.to_mxfp8"}}])
+    assert placed == {"fp8 alone": "fpeight", "fp8 and another": "nnsession", "unmarked": "nnsession",
+                      "none": "nnsession", "a note": "nnsession", "fn": "decomposition"}
+
+
+def test_session_tests_is_true_on_a_unit_with_function_rows(tmp_path, monkeypatch):
+    table = _load("gen_verify_table")
+    manifest = json.loads((ROOT / "src" / "capi" / "mojolearn_api.json").read_text())
+    for unit, value in (("fpeight", "yes"), ("fpeightnn", True)):
+        doc = json.loads(UNITS.read_text())
+        next(u for u in doc["units"] if u["unit"] == unit)["session_tests"] = value
+        (tmp_path / "units.json").write_text(json.dumps(doc))
+        monkeypatch.setattr(table, "UNITS", tmp_path / "units.json")
+        with pytest.raises(table.TableError, match="unit %s: session_tests is true, on a unit with function rows" % unit):
+            table.verify_units(manifest, [])
+
+
+def test_every_function_of_the_manifest_lies_in_the_unit_that_routes_its_table():
+    # tools/ops/capi_split.py `_function_units` reads the generated function table, this generator the schema files:
+    # one answer, but for the front's own functions, which no unit routes (their tests lie in the fallback's table)
+    table, split = _load("gen_verify_table"), _load("capi_split")
+    units = split._function_units(split.load_map())
+    placed = _placed(table, [{"name": p, "kind": 1, "function": p, "src": {}} for p in units])
+    assert None not in units.values() and len(units) > 1000
+    assert {p: (u, units[p]) for p, u in placed.items() if u != units[p]} == {}
+
+
 def test_the_committed_tables_hold_the_fp8_tests_apart_from_the_float32_ones():
     # the committed data files (python3 tools/ops/gen_verify_table.py writes them)
     names = {lane["lane"] for lane in json.loads(
@@ -135,7 +178,12 @@ def test_the_committed_tables_hold_the_fp8_tests_apart_from_the_float32_ones():
     # they run again when their estimators' unit changes: the class reach names both (capi_split.py _reached_units)
     assert {"MLPRegressor", "MLPClassifier"} <= set(VD.table("fpeightnn")["reach"])
     assert (ROOT / "src/core/verify_references/fpeightnn.json").is_file()
-    assert per["fpeight"], "the FP8 functions' tests are unit fpeight's"
+    # the FP8 functions' tests, a session's calls of them included, are unit fpeight's: no other table names one, and
+    # the session's own unit is in its reach
+    named = {"linalg." + f for f in ("matmul_fp8", "to_fp8", "from_fp8", "to_mxfp8", "from_mxfp8", "to_mxfp4", "from_mxfp4")}
+    assert {"identity.w946.mx-round-trip-chain", "identity.w946.mx-round-trip-transfers"} <= set(per["fpeight"])
+    assert [u for u in per if named & set(VD.table(u)["reach"])] == ["fpeight"]
+    assert "Session" in VD.table("fpeight")["reach"]
 
 
 def test_a_table_of_no_library_unit_is_refused():
