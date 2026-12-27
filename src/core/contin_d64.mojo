@@ -697,6 +697,12 @@ def _mass_over_density(a: D64, b: D64) -> D64:
     size p^2 / 2, whose last place is the whole answer far out (truncnorm(1e6, inf).sf erred by 1e-4 of itself). On one side
     of 0 it is M(lo) - e^(-(hi - lo) (hi + lo) / 2) M(hi), M Mills' ratio, across it log1p(-(Phi(a) + Phi(-b))). Where the
     interval is narrow (`_is_narrow`) both would cancel, and it is `_narrow_over_density` moved from the middle m to p."""
+    return _mass_over_density_inlined(a, b)
+
+
+@always_inline
+def _mass_over_density_inlined(a: D64, b: D64) -> D64:
+    """`_mass_over_density`'s body, for a loop's turns in an Apple kernel (`_truncnorm_log_side`; the module note, ONE SITE)."""
     var h = dmul(D64_HALF, dsub(b, a))
     var m = dadd(a, h)
     if _is_narrow(m, h):
@@ -724,20 +730,50 @@ def _log_normal_mass(a: D64, b: D64) -> D64:
 @always_inline
 def _mass_ratio_log(a: D64, b: D64, whole: D64, p: D64) -> D64:
     """The logarithm of the mass of [a, b] over that of the interval whose `_mass_over_density` is `whole`, p its nearest point."""
+    return _mass_ratio_log_of(_mass_over_density(a, b), a, b, whole, p)
+
+
+@always_inline
+def _mass_ratio_log_of(mass: D64, a: D64, b: D64, whole: D64, p: D64) -> D64:
+    """`_mass_ratio_log` from `mass`, the `_mass_over_density` of [a, b]."""
     var near = _nearest_zero(a, b)
-    return dsub(dsub(_mass_over_density(a, b), whole), dmul(D64_HALF, dmul(dsub(near, p), dadd(near, p))))
+    return dsub(dsub(mass, whole), dmul(D64_HALF, dmul(dsub(near, p), dadd(near, p))))
+
+
+@always_inline
+def truncnorm_log_side(z: D64, a: D64, b: D64, whole: D64, upper: Bool) -> D64:
+    """`_truncnorm_log_tail` IN AN APPLE KERNEL (the module note, ONE SITE; lane w953 round 5), `whole` the `_mass_over_density` of
+    [a, b] given (truncnorm's `cont_log_shape` is that word: a caller that holds it does not form it again): the mass of the
+    tail asked for, and above -0.1 the other tail's, are two turns at one site of `_mass_over_density` (some 180,000
+    instructions a site; the censored fit's kernel held it thirteen times). The calls of `_truncnorm_log_tail` on the same
+    operands in the same order."""
+    var p = _nearest_zero(a, b)
+    var turned = False
+    var r = D64_ZERO
+    for _ in range(2):  # small-loop(the tail asked for, and the other one where that is near 1)
+        var below = upper == turned  # the mass of [a, z] is read, else that of [z, b]
+        var lo = a if below else z
+        var hi = z if below else b
+        r = _mass_ratio_log_of(_mass_over_density_inlined(lo, hi), lo, hi, whole, p)
+        if turned or not dgt(r, dneg(_TENTH)):
+            break
+        turned = True
+    return sd_log1p(dneg(dexp(r))) if turned else r
 
 
 def _truncnorm_log_tail[UPPER: Bool](z: D64, a: D64, b: D64) -> D64:
     """log of the lower or UPPER tail; above -0.1 from the other tail (SciPy's rule: the logarithm of a value near 1)."""
     var whole = _mass_over_density(a, b)
-    var p = _nearest_zero(a, b)
-    comptime if UPPER:
+    comptime if is_apple_gpu():
+        return truncnorm_log_side(z, a, b, whole, UPPER)
+    elif UPPER:
+        var p = _nearest_zero(a, b)
         var r = _mass_ratio_log(z, b, whole, p)
         if dgt(r, dneg(_TENTH)):
             return sd_log1p(dneg(dexp(_mass_ratio_log(a, z, whole, p))))
         return r
     else:
+        var p = _nearest_zero(a, b)
         var r = _mass_ratio_log(a, z, whole, p)
         if dgt(r, dneg(_TENTH)):
             return sd_log1p(dneg(dexp(_mass_ratio_log(z, b, whole, p))))
@@ -967,6 +1003,58 @@ def _vonmises_tail[UPPER: Bool](z: D64, kappa: D64) -> D64:
     else:
         var t = small if dlt(r, D64_ZERO) else dsub(D64_ONE, small)
         return dadd(t, k)
+
+
+@always_inline
+def vm_ask(z: D64, kappa: D64, whole: D64, upper: Bool, far: Bool) -> D64:
+    """von Mises IN AN APPLE KERNEL (the module note, ONE SITE; lane w953 round 5), `whole` = `vm_whole`(kappa) given: the lower
+    or `upper` tail at any z (`_vonmises_tail`'s statements), or for `far` the logarithm of P(X > |z|), |z| <= pi
+    (`vm_far_log`'s). I_0, some 438,000 instructions a site there, is in neither: a caller forms `whole` once for all it
+    reads of the law (it is the word of the log density's constant, `cont_log_shape`; the censored fit's kernel held I_0
+    nine times). The tail and its far logarithm read the integral at one site. The same calls on the same operands."""
+    var turn = dmul(D64_TWO, _PI)
+    var k = dfloor(dadd(ddiv(z, turn), D64_HALF))
+    var r = dsub(z, dmul(turn, k))
+    var x = dabs(z) if far else dmin(dabs(r), _PI)
+    var s0 = _sin_half_square(x)
+    var small = D64_HALF  # the centre, exactly
+    if far or not deq(s0, D64_ZERO):
+        # cos^2(x / 2) from pi - x: 1 - s0 has no digit left within 1e-8 of pi, where the tail is 1e-9 and less
+        var top = _sin_half_square(dadd(dsub(_PI, x), _PI_LOW))
+        var integral = vm_integral[False](kappa, s0, top)
+        if far:
+            return dsub(dsub(dlog(integral), dmul(dmul(D64_TWO, kappa), s0)), dlog(dmul(D64_TWO, whole)))
+        small = dmul(D64_HALF, ddiv(dmul(dexp(dneg(dmul(dmul(D64_TWO, kappa), s0))), integral), whole))
+    if upper:
+        return dsub(dsub(D64_ONE, small) if dlt(r, D64_ZERO) else small, k)
+    return dadd(small if dlt(r, D64_ZERO) else dsub(D64_ONE, small), k)
+
+
+@always_inline
+def vm_log_side(x: D64, kappa: D64, whole: D64, upper: Bool, line: Bool) -> D64:
+    """The logarithm of von Mises' lower or `upper` tail IN AN APPLE KERNEL, `whole` = `vm_whole`(kappa): the tail asked for,
+    above one half the other one, and a tail that has left the float64 range from its own logarithm, are turns at one site of
+    `vm_ask`. `line` False: `cont_log_tail`'s rule for the wrapped law (the far logarithm inside one turn, of a tail not below
+    0); True: `law_log_tail`'s for the law on [-pi, pi] (core/contin_laws.mojo, vonmises_line)."""
+    var side = upper
+    var other = False
+    var far = False
+    var v = D64_ZERO
+    for _ in range(3):  # small-loop(the tail, the other tail, the far logarithm)
+        v = vm_ask(x, kappa, whole, side, far)
+        if far or other:
+            break
+        if dgt(v, D64_HALF):
+            other = True
+            side = not upper
+            continue
+        var lost = not dgt(v, _E_300) if line else (dlt(v, _E_300) and dge(v, D64_ZERO) and dle(dabs(x), _PI))
+        if not lost:
+            break
+        far = True
+    if far:
+        return v
+    return sd_log1p(dneg(v)) if other else dlog(v)
 
 
 # ================================================================ skewnorm
@@ -2196,6 +2284,8 @@ def cont_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
         r = normal_outside_log(x)
     elif is_apple_gpu() and _noncentral(DIST):
         r = _noncentral_log_side[DIST](x, s1, s2, s3, UPPER)
+    elif is_apple_gpu() and DIST == CONT_VONMISES:
+        r = vm_log_side(x, s1, vm_whole(s1), UPPER, False)  # (ONE SITE: the statements of the branch below, I_0 formed once)
     else:
         var own = _own_tail[DIST, UPPER](x, s1, s2, s3)
         if dgt(own, D64_HALF):

@@ -27,6 +27,7 @@ asymptotic series at 60, the odd series at 24, the Fresnel series at 40, the rul
 own test before its cap; at a cap the sum reached would be answered. No state, no allocation, no launch.
 """
 from std.memory import bitcast
+from std.sys.info import is_apple_gpu
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dfma,
     disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dfloor, dfrom_int,
@@ -144,13 +145,27 @@ def sx_erfcx(x: D64) -> D64:
         return D64_NAN
     if x == D64_INF:
         return D64_ZERO
-    if dge(x, D64_ZERO):
-        return _erfcx_pos(dabs(x))
-    var ax = dabs(x)
-    if dgt(ax, _EXP_SQUARE_MAX):
-        return D64_INF
-    var half = _exp_half_square(ax)
-    return dsub(dmul(dmul(D64_TWO, half), half), _erfcx_pos(ax))
+    comptime if is_apple_gpu():
+        # ONE SITE (lane w953 round 5; core/tails_d64.mojo's note at its imports): the Mojo compiler's Metal path inlines every
+        # call, and the two sides of 0 each named `_erfcx_pos`, some 26,000 instructions a site. The statements below, with
+        # that call ahead of the side's branch: the same calls on the same operands.
+        var ax = dabs(x)
+        var below = not dge(x, D64_ZERO)
+        if below and dgt(ax, _EXP_SQUARE_MAX):
+            return D64_INF
+        var beyond = _erfcx_pos(ax)
+        if not below:
+            return beyond
+        var half = _exp_half_square(ax)
+        return dsub(dmul(dmul(D64_TWO, half), half), beyond)
+    else:
+        if dge(x, D64_ZERO):
+            return _erfcx_pos(dabs(x))
+        var ax = dabs(x)
+        if dgt(ax, _EXP_SQUARE_MAX):
+            return D64_INF
+        var half = _exp_half_square(ax)
+        return dsub(dmul(dmul(D64_TWO, half), half), _erfcx_pos(ax))
 
 
 def _square_series(x: D64) -> D64:
