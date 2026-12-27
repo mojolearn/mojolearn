@@ -1,8 +1,8 @@
 diff --git a/core/special_d64.mojo b/core/special_d64.mojo
 --- a/core/special_d64.mojo
 +++ b/core/special_d64.mojo
-@@ -251,3 +251,3 @@
-     # everywhere but in an Apple kernel, where they run in one loop)
--    var r = d_horner[5, True](z, _PP4, _PP3, _PP2, _PP1, _PP0)
-+    var r = d_horner[5, True](z, D64_ZERO, _PP3, _PP2, _PP1, _PP0)  # SABOTAGE special-erf-small-poly: the pp4 term of erf's small-argument numerator dropped
-     var s = d_horner[6, True](z, _QQ5, _QQ4, _QQ3, _QQ2, _QQ1, D64_ONE)
+@@ -287,3 +287,3 @@
+     if which == 0:
+-        r = _erf_row[5](s, row, 0, _PP4, _PP3, _PP2, _PP1, _PP0)
++        r = _erf_row[5](s, row, 0, D64_ZERO, _PP3, _PP2, _PP1, _PP0)  # SABOTAGE special-erf-small-poly: the pp4 term of erf's small-argument numerator dropped, both columns
+         q = _erf_row[6](s, row, _ERF_ROW, _QQ5, _QQ4, _QQ3, _QQ2, _QQ1, D64_ONE)
