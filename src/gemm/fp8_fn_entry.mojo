@@ -354,7 +354,7 @@ def _mx_extents(q: F5IntPtr, rank_slot: Int, name: String, who: String) raises -
         # these words without one, which an adapter raises as its general error)
         var text = f5_shape_text(shape)
         raise Error("ValueError: mojolearn: " + name + " is empty, shape " + text + ": Found array with 0 "
-            + ("feature(s)" if len(shape) == 2 and shape[0] != 0 else "sample(s)") + " (shape=" + text
+            + (String("feature(s)") if len(shape) == 2 and shape[0] != 0 else String("sample(s)")) + " (shape=" + text
             + ") while a minimum of 1 is required.")
     return shape^
 

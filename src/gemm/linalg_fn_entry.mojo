@@ -69,10 +69,7 @@ The same kernels on the same words in the same order: bits unchanged against the
   41  linalg.null_space                     (lane w729, scipy.linalg's) op 16's SVD, the null columns of Vh^T
   42  linalg.orth                           (lane w729, scipy.linalg's) op 16's thin SVD, the leading columns of U
   43  spatial.procrustes                    (lane w780, scipy.spatial's) two standardizations, then op 40's steps
-  44  linalg.to_mxfp8                       (lane w946, no door: OCP Microscaling Formats v1.0) the table's LIN_OP_TO_MX
-  45  linalg.from_mxfp8                     (lane w946) the table's LIN_OP_FROM_MX
-  46  linalg.to_mxfp4                       (lane w946) op 44 with 4-bit elements
-  47  linalg.from_mxfp4                     (lane w946) op 45 with 4-bit elements
+  (linalg.to_mxfp8, from_mxfp8, to_mxfp4 and from_mxfp4 are the fp8 table's: gemm/fp8_fn_entry.mojo)
   (linalg.inv, det, slogdet, cond and lu are the decomposition table's: x_decomp/fn_entry.mojo, on lu_factor's and
   solve's routes; audit w530-t13a moved cond there so its inverse is linalg.inv's; linalg.eig, eigvals, schur and
   hessenberg have their own table, decomposition/eig_general_fn_entry.mojo)
@@ -148,10 +145,6 @@ from x_decomp.matrix_norm_run import (
 from x_decomp.linalg_ops_lowbit_run import LIN_OP_TRSM, LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE
 # lane w705b: matmul of a stack in one table call, its leading axes' form
 from x_decomp.linalg_ops_lowbit_run import LIN_OP_GEMM_STACK
-# lane w946: the block-scaled formats' two table operations and the layout of their arrays
-from x_decomp.linalg_ops_lowbit_run import LIN_OP_TO_MX, LIN_OP_FROM_MX
-from gemm.mx_cells import MX_E2M1, mx_blocks, mx_code_bytes
-from core.member_dtypes import MEMBER_U8
 from gemm.stack_axes import STACK_AXIS_WORDS, stack_axes_collapsed, stack_axes_words, stack_product_at
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
@@ -177,7 +170,7 @@ from pkpd.expm_call import PK_NMAX, PK_EXPM_SINGULAR, PK_EXPM_OK, PK_EXPM_NONFIN
 from gemm.linalg_expm_wide import EXPM_WIDE_MIN_ORDER, lin_expm_wide, lin_expm_wide_on  # lane w649: expm of one large matrix
 
 comptime LINALG_FN_ABI = "mojolearn.linalg.functions.v1"
-comptime LINALG_FN_OPERATION_COUNT = 48
+comptime LINALG_FN_OPERATION_COUNT = 44
 comptime LINALG_FN_ADDRESSES = 24
 #: the entry's own copy of the address words, and one more: the call's LentCall, 0 when no array lies on the device
 comptime LINALG_FN_CALL = LINALG_FN_ADDRESSES
@@ -192,7 +185,7 @@ comptime LINALG_FN_NUM_GIVEN = 70
 comptime LINALG_FN_FLOATS = 8
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -;36 eigvalsh -;37 pinv -;38 norm -;39 polar -;40 orthogonal_procrustes -;41 null_space -;42 orth -;43 procrustes -;44 to_mxfp8 -;45 from_mxfp8 -;46 to_mxfp4 -;47 from_mxfp4 -"
+comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -;36 eigvalsh -;37 pinv -;38 norm -;39 polar -;40 orthogonal_procrustes -;41 null_space -;42 orth -;43 procrustes -"
 
 #: fast-kernels2 (2026-12-07): matmul's float64 route (gemm/gemm_f64_fast.mojo) exists in a fast GPU library off
 #: Apple (no float64 on Metal); in an identical library, the CPU column and Apple the C call casts float64 operands
@@ -254,11 +247,6 @@ comptime LINALG_FN_NULL_SPACE = 41
 comptime LINALG_FN_ORTH = 42
 # lane w780: scipy.spatial.procrustes, on op 40's steps
 comptime LINALG_FN_PROCRUSTES = 43
-# lane w946: block-scaled FP8 and FP4 (gemm/mx_cells.mojo)
-comptime LINALG_FN_TO_MXFP8 = 44
-comptime LINALG_FN_FROM_MXFP8 = 45
-comptime LINALG_FN_TO_MXFP4 = 46
-comptime LINALG_FN_FROM_MXFP4 = 47
 
 # ---- the request's slots (module note)
 comptime LINALG_FN_LIN = 0
@@ -1442,126 +1430,6 @@ def _dequantize_int8(a: _IntP, q: _IntP) raises:
     var dst = _matrix_out_at(a, 0, "values", MEMBER_F32, sq[0], sq[1], there)
     linalg_fn_lowbit(lin)
     _lin_run(lin, LIN_OP_DEQUANTIZE_INT8, there, [dst, a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1]], [sq[0], sq[1]])
-
-
-# BLOCK-SCALED FP8 AND FP4 (lane w946): ops 44 .. 47. The conversion, its layout and its rules are gemm/mx_cells.mojo's;
-# here are the shapes. Both numeric modes serve them: every step is integer arithmetic, so there is one answer.
-
-
-def _mx_extents(a: _IntP, which: Int, name: String, who: String) raises -> List[Int]:
-    """Input `which`'s shape: at least one axis, and an element."""
-    var shape = linalg_fn_shape(a, which)
-    if len(shape) == 0:
-        raise Error("ValueError: mojolearn.linalg." + who + ": " + name + " must have at least one axis (the blocks lie "
-            + "along the last one)")
-    linalg_fn_admit_rank(name, shape, -1)
-    return shape^
-
-
-def _to_mx(a: _IntP, element: Int, saturate: Int, who: String) raises:
-    """Ops 44 `to_mxfp8(x, element, *, saturate, device)` and 46 `to_mxfp4(x, *, device)`: x of any rank from 1 (cast once
-    to float32 by the call); the fields `codes` and `scales` (uint8), x's shape with its last extent the row's code bytes
-    and blocks. `saturate` is 0 for the specification's overflow method (an 8-bit element's only), else 1."""
-    var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
-    var shape = _mx_extents(a, 0, String("x"), who)
-    var last = len(shape) - 1
-    var cols = shape[last]
-    var rows = linalg_fn_count(shape) // cols
-    var code_shape = shape.copy()
-    code_shape[last] = mx_code_bytes(element, cols)
-    var scale_shape = shape.copy()
-    scale_shape[last] = mx_blocks(cols)
-    if a[LINALG_FN_CALL] != 0:
-        var there = _inputs_there(a, 0, 1) << 2
-        var codes_at = _out_at(a, 0, "codes", MEMBER_U8, code_shape, there)
-        var scales_at = _out_at(a, 1, "scales", MEMBER_U8, scale_shape, there)
-        _lin_run(lin, LIN_OP_TO_MX, there, [codes_at, scales_at, a[LINALG_FN_IN0]], [rows, cols, element, saturate])
-        return
-    var codes = List[UInt8](unsafe_uninit_length=max(linalg_fn_count(code_shape), 8))
-    var scales = List[UInt8](unsafe_uninit_length=max(linalg_fn_count(scale_shape), 8))
-    _ = _lin_call(lin, LIN_OP_TO_MX, [Int(codes.unsafe_ptr()), Int(scales.unsafe_ptr()), a[LINALG_FN_IN0]],
-                  [rows, cols, element, saturate])
-    linalg_fn_field(a, String("codes"), MEMBER_U8, code_shape, codes^)
-    linalg_fn_field(a, String("scales"), MEMBER_U8, scale_shape, scales^)
-
-
-def _mx_bytes(a: _IntP, q: _IntP, which: Int, count: Int, name: String, who: String, mut owned: List[UInt8]) raises -> Int:
-    """The address of input `which`'s `count` bytes: the caller's own, or, given as int32 or int64 (a language with no
-    unsigned byte), `owned`, converted once and range-checked, never wrapped."""
-    var dtype = _dtype_at(q, which)
-    if dtype == MEMBER_U8:
-        return a[LINALG_FN_IN0 + which]
-    owned = List[UInt8](unsafe_uninit_length=max(count, 8))
-    try:
-        member_convert(a[LINALG_FN_IN0 + which], dtype, count, Int(owned.unsafe_ptr()), MEMBER_U8, 1, count, False)
-    except e:
-        if not String(e).startswith("OverflowError"):
-            raise e
-        raise Error("OverflowError: mojolearn.linalg." + who + ": " + name + " holds a value outside 0 to 255")
-    return Int(owned.unsafe_ptr())
-
-
-def _from_mx(a: _IntP, q: _IntP, element: Int, who: String) raises:
-    """Ops 45 `from_mxfp8(codes, scales, element, *, count, device)` and 47 `from_mxfp4(codes, scales, *, count, device)`:
-    the field or the caller's dst `values` (float32), the codes' shape with its last extent the row's elements, which
-    `count` (ints 1, given where ints 2 is 1) states: one form for both widths, though only two 4-bit elements a byte
-    leave a choice."""
-    var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
-    var shape = _mx_extents(a, 0, String("codes"), who)
-    var given = _mx_extents(a, 1, String("scales"), who)
-    var last = len(shape) - 1
-    var code_count = linalg_fn_count(shape)
-    var rows = code_count // shape[last]
-    var held = 2 * shape[last] if element == MX_E2M1 else shape[last]
-    var least = held - 1 if element == MX_E2M1 else held
-    if q[2] != 0 and (q[1] < least or q[1] > held):
-        raise Error("ValueError: mojolearn.linalg." + who + ": count is " + String(q[1]) + ", and rows of "
-            + String(shape[last]) + " code bytes hold " + (String(least) + " or " if least != held else String(""))
-            + String(held) + " elements")
-    var cols = q[1] if q[2] != 0 else held
-    shape[last] = cols
-    var wanted = shape.copy()
-    wanted[last] = mx_blocks(cols)
-    var fits = len(given) == len(wanted)
-    if fits:
-        for axis in range(len(wanted)):  # small-loop(the scales' axes: at most 8)
-            fits = fits and given[axis] == wanted[axis]
-    if not fits:
-        raise Error("ValueError: mojolearn.linalg." + who + ": scales has shape " + shape_text(given) + ", want "
-            + shape_text(wanted) + ": one scale for every 32 elements of a row")
-    var scale_count = linalg_fn_count(wanted)
-    var owned_codes = List[UInt8]()
-    var owned_scales = List[UInt8]()
-    var codes = _mx_bytes(a, q, 0, code_count, String("codes"), who, owned_codes)
-    var scales = _mx_bytes(a, q, 1, scale_count, String("scales"), who, owned_scales)
-    var params: List[Int] = [rows, cols, element]
-    if a[LINALG_FN_CALL] != 0:
-        var there = _inputs_there(a, 0, 2) << 1
-        var dst = _out_at(a, 0, "values", MEMBER_F32, shape, there)
-        _lin_run(lin, LIN_OP_FROM_MX, there, [dst, codes, scales], params)
-    elif a[LINALG_FN_OUT0]:
-        # from_mxfp8: the caller's dst of the codes' shape, written in place
-        _ = _lin_call(lin, LIN_OP_FROM_MX, [a[LINALG_FN_OUT0], codes, scales], params)
-    else:
-        var count = rows * cols
-        var values = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
-        _ = _lin_call(lin, LIN_OP_FROM_MX, [Int(values.unsafe_ptr()), codes, scales], params)
-        linalg_fn_field(a, String("values"), MEMBER_F32, shape, values^)
-    _ = len(owned_codes)  # read through their addresses above
-    _ = len(owned_scales)
-
-
-def _mx(operation: Int, a: _IntP, q: _IntP) raises:
-    """Ops 44 .. 47: ints 0 the element of the FP8 pair; ints 1 to_mxfp8's saturate, or the count of an unpacking with ints
-    2 (1 given, 0 None)."""
-    if operation == LINALG_FN_TO_MXFP8:
-        _to_mx(a, q[0], q[1], String("to_mxfp8"))
-    elif operation == LINALG_FN_FROM_MXFP8:
-        _from_mx(a, q, q[0], String("from_mxfp8"))
-    elif operation == LINALG_FN_TO_MXFP4:
-        _to_mx(a, MX_E2M1, 1, String("to_mxfp4"))
-    else:
-        _from_mx(a, q, MX_E2M1, String("from_mxfp4"))
 
 
 def _quantize_int15(a: _IntP, q: _IntP) raises:
@@ -4943,8 +4811,6 @@ def _serve_lent(operation: Int, a: _IntP, q: _IntP, f: _F64P, there: Int, action
         _low_weight(a, q, _FMT_BF16)
     elif operation == LINALG_FN_INT8_WEIGHT:
         _low_weight(a, q, _FMT_INT8)
-    elif operation >= LINALG_FN_TO_MXFP8 and operation <= LINALG_FN_FROM_MXFP4:
-        _mx(operation, a, q)
     else:
         raise Error("RuntimeError: linalg function " + String(operation) + " reads no array on the device")
     call.give(_results(a)[])
@@ -5090,8 +4956,6 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _basis(a, q, f, operation == LINALG_FN_NULL_SPACE)
         elif operation == LINALG_FN_PROCRUSTES:
             _spatial_procrustes(a)
-        elif operation >= LINALG_FN_TO_MXFP8 and operation <= LINALG_FN_FROM_MXFP4:
-            _mx(operation, a, q)
         else:
             # 19 and 20, the retired linalg_fast.matmul_fused / has_fused (no schema row routes them)
             raise Error("RuntimeError: unknown linalg function " + String(operation))
