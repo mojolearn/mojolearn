@@ -756,5 +756,5 @@ def test_the_new_spellings_of_the_pointer_forms_are_read_as_the_old():
            "    var p = _F64P(unsafe_from_address=Int(cells.unsafe_ptr())).bitcast[UInt64]()\n"
            "    g(at, p)\n")
     new = old.replace("UnsafePointer(", "Pointer(").replace(".bitcast[", ".unsafe_bitcast[")
-    assert found(old) == [(PATH, 3, "ptr-outlives-owner", "f.word"), (PATH, 5, "ptr-outlives-owner", "f.cells")]
+    assert sorted(found(old)) == [(PATH, 3, "ptr-outlives-owner", "f.word"), (PATH, 5, "ptr-outlives-owner", "f.cells")]
     assert found(new) == found(old)

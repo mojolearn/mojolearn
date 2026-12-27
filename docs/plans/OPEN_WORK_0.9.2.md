@@ -1265,7 +1265,8 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   still split: the member fits (`core/member_set_run.mojo`, a fit's cost is not known where it is split), the grouped and
   unnamed stages of the preparation programs (`x_prep/host/stages.mojo` `_unit_work` / `_block_work` give 0 for them),
   `survival/cox.mojo`, `combat/combat.mojo` and the others of `w944a/unpriced.txt` (an over-count).
-- (NO LANE) The sites of `w944a/unpriced.txt` that the two lanes' files leave out: 75 of `x_prep/`: 39 in
+- (OWNERS: lane w962 the 36 under `x_prep/host/`; lane w969, after w961, the others) The sites of `w944a/unpriced.txt` that the
+  two lanes' files leave out: 75 of `x_prep/`: 39 in
   `prep_member.mojo` (13), `encode_texts.mojo` (5), `iterimp_run.mojo`, `column_subset.mojo` (4 each), `utils_fn_entry.mojo`,
   `scrublet_run.mojo`, `dummy_host.mojo` (3 each), `select_member.mojo`, `prep_x_record.mojo`, `prep_fn_entry.mojo`,
   `code_counts.mojo` (1 each), and 36 under `x_prep/host/` other than `stages.mojo` (files of lane w962, not in its items:
@@ -1281,11 +1282,10 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   one read needs an import from bytes.
 - (OWNER: lane w965) A search nested in another meta-estimator refuses a `y` with a class its frozen classifier never saw; a search
   on its own serves it.
-- (TOOL WRITTEN by lane w967; the orchestrator runs it when the wave has merged: `docs/plans/GETITEM_REWRITE.md`) 54,595 source sites
-  draw the compiler's "positional `__getitem__` is deprecated" warning (counted in the logs of one Apple build).
-- (NO LANE) The same logs' other deprecated forms, in lines of warning: `__add__` on a pointer 17,236, `UnsafePointer` 3,037,
-  `bitcast` 1,539, `load` 350, `store` 336, `alloc` without a `Layout` 250, `free` 219, `unsafe_ptr` 185, `as_c_string_slice` 184.
-  Each needs its own rewrite, driven by the log as the subscript's is, before a toolchain that removes the forms.
+- (TOOL WRITTEN by lane w967; the orchestrator runs it when the wave has merged: `docs/plans/DEPRECATED_FORMS_REWRITE.md`) 54,595 source
+  sites draw the compiler's "positional `__getitem__` is deprecated" warning, and 9,741 the warnings of the other deprecated
+  pointer forms (`+` on a pointer 7,870, `UnsafePointer` 992, `bitcast` 535 and ten smaller ones; counted in the logs of one
+  Apple build). One pass rewrites them all (audit w967a).
 - DONE (lane w943, merged at 039eab8fe4): 0.9.2's Metal libraries are compiled for macOS 15.0. Read in the Metal builds of
   2026-12-27 (`~/mojolearn-evidence/w953/runs/r9/`): every Metal library of the ten units states 15.0.0. (0.9.1's were for macOS 26,
   as its wheel's tag `macosx_26_0` says.)
@@ -1297,7 +1297,7 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   `make_scorer` (323, 332 and 267 ms in r49, twins of the same work about 2 ms). Contention at the start of the serial
   pass is inferred, not measured.
 - (OWNER: lane w965) The byte language model's loading of the block-scaled FP8 and FP4 profiles: section E1b, the open line.
-- (NO LANE: after lane w961, whose size runs may still use it) `src/x_prep/diag_w953.mojo`, the diagnostic functions of the kernel-size
+- (OWNER: the orchestrator, at lane w961's merge, whose size runs may still use it) `src/x_prep/diag_w953.mojo`, the diagnostic functions of the kernel-size
   wave, is to be deleted: its own first lines say so, nothing imports it and no unit holds it.
 
 - (OWNER: lane w961) **Far logarithms of t, f and beta at very large shapes (found by audit w953b, 2026-12-27; older than that lane).**
