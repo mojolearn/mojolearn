@@ -350,8 +350,7 @@ def _mx_extents(q: F5IntPtr, rank_slot: Int, name: String, who: String) raises -
             + "along the last one)")
     if f5_count(shape) == 0:
         # (the words of core/admitted_f32_plan.mojo `admitted_empty_refuse`, not imported: it brings the shared float32
-        # admission and its casts into this unit. The class word is the docstring's: the linear algebra's entry gave
-        # these words without one, which an adapter raises as its general error)
+        # admission and its casts into this unit)
         var text = f5_shape_text(shape)
         raise Error("ValueError: mojolearn: " + name + " is empty, shape " + text + ": Found array with 0 "
             + (String("feature(s)") if len(shape) == 2 and shape[0] != 0 else String("sample(s)")) + " (shape=" + text

@@ -1,7 +1,7 @@
 diff --git a/gemm/fp8_fn_entry.mojo b/gemm/fp8_fn_entry.mojo
 --- a/gemm/fp8_fn_entry.mojo
 +++ b/gemm/fp8_fn_entry.mojo
-@@ -401,7 +401,7 @@
+@@ -403,7 +403,7 @@
      var held = 2 * shape[last] if element == MX_E2M1 else shape[last]
      var least = held - 1 if element == MX_E2M1 else held
      var count = q[_I_COUNT]
@@ -10,7 +10,7 @@ diff --git a/gemm/fp8_fn_entry.mojo b/gemm/fp8_fn_entry.mojo
          raise Error("ValueError: " + who + ": count is " + String(count) + ", and rows of "
              + String(shape[last]) + " code bytes hold " + (String(least) + " or " if least != held else String(""))
              + String(held) + " elements")
-@@ -413,7 +413,7 @@
+@@ -418,7 +418,7 @@
      if fits:
          for axis in range(len(wanted)):  # small-loop(the scales' axes: at most 8)
              fits = fits and given[axis] == wanted[axis]
