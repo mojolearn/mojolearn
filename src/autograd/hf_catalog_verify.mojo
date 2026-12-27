@@ -30,7 +30,8 @@ read is the artifact (its hash), and the import lowers the read graph (`onnx_imp
 
 Cost (AGENTS.md "Care"): once per call: the catalog parsed, the artifact read once (its hash and its import are of the
 same bytes; a GraphIR's bytes are the ones it holds, no file read), each input hashed once and handed to the program by
-view (no copy for a float32 C-order input), the outputs hashed once. The import and the replay are the session's own (parallel inside); the steps are serial by nature (one model).
+view (no copy for a float32 C-order input), the outputs hashed once. The import and the replay are the session's own
+(parallel inside); the steps are serial by nature (one model).
 """
 from std.time import perf_counter_ns
 from core.native_descriptor_abi import NativeDescriptorError

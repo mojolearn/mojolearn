@@ -9,7 +9,8 @@ member_state_ops.mojo `member_state_output_mint`, the ONE mint, contract A5) and
 
 THE ENTRY: table `mojolearn.nn.import.v1` (core/function_rows_nn2b.mojo), descriptor layout:
   operation 0 import_model(source, *, shapes=None, numeric_mode=None, device=None)
-    addresses  0 the source path's UTF-8, or the model file's bytes (int 4; 0: a GraphIR source), 1 shapes' values (float64, the dict's numeric leaves),
+    addresses  0 the source path's UTF-8, or the model file's bytes (int 4; 0: a GraphIR source),
+               1 shapes' values (float64, the dict's numeric leaves),
                2 shapes' keys joined by 0x1F (each "<input name>.<axis>": Python's {name: dims} flattened, the axis
                the text after the LAST dot), 3 reserved (0)
     ints       0 the path's (the file's) byte count, 1 a GraphIR source's C handle (0: a path or bytes), 2 the keys'
@@ -22,8 +23,8 @@ THE ENTRY: table `mojolearn.nn.import.v1` (core/function_rows_nn2b.mojo), descri
   *result    the RESULT handle (core/fn_entry_kit.mojo fields_mint)
 numeric_mode / device are the function's reader params (None or this library's own; the one mode rule).
 
-Cost: once per call: the file read once (a model given as bytes not at all: read in place), the graph lowered once into the new program's own session (the door's), the
-metadata as JSON once. Serial by nature (one model).
+Cost: once per call: the file read once (a model given as bytes not at all: read in place), the graph lowered once into
+the new program's own session (the door's), the metadata as JSON once. Serial by nature (one model).
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report

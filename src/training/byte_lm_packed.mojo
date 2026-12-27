@@ -40,9 +40,6 @@ struct BytePacked(Movable):
     def given(self) -> Bool:
         return len(self.table) > 0
 
-    def tensors(self) -> Int:
-        return len(self.table) // BYTE_PACKED_WORDS
-
     def add(mut self, form: Int, rows: Int, cols: Int) raises:
         """The next tensor's row of the table; its bytes are written after `reserve`."""
         if form < BYTE_PACKED_F32 or form > MX_E2M1:
