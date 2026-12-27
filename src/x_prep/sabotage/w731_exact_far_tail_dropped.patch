@@ -1,8 +1,8 @@
 diff --git a/x_prep/stats_exact.mojo b/x_prep/stats_exact.mojo
 --- a/x_prep/stats_exact.mojo
 +++ b/x_prep/stats_exact.mojo
-@@ -97,3 +97,3 @@
-                 lo = mid
+@@ -110,3 +110,3 @@
+                     lo = mid
 -    var total = disc_tails_sum[DIST](dsub(k, D64_ONE) if rising else k, rising, two, lo if rising else dsub(hi, D64_ONE),
 +    var total = disc_tails_sum[DIST](dsub(k, D64_ONE) if rising else k, rising, False, lo if rising else dsub(hi, D64_ONE),  # SABOTAGE w731-exact-far-tail-dropped: the near tail alone, both columns
                                       s1, s2, s3)

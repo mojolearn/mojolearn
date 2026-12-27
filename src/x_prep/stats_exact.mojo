@@ -86,15 +86,30 @@ def _exact_pv[DIST: Int](k: D64, mode: D64, slack: D64, rising: Bool, two: Bool,
     var lo = k
     var hi = k
     if two:
-        var top = dmul(disc_pmf[DIST](k, s1, s2, s3), dadd(D64_ONE, slack))
         lo = dsub(disc_lower[DIST](s1, s2, s3), D64_ONE) if rising else dsub(mode, D64_ONE)
         hi = dadd(mode, D64_ONE) if rising else dadd(disc_upper[DIST](s1, s2, s3), D64_ONE)
-        while dgt(dsub(hi, lo), D64_ONE):  # small-loop(the bisection of one scalar)
-            var mid = dadd(lo, dfloor(dmul(D64_HALF, dsub(hi, lo))))
-            if dle(disc_pmf[DIST](mid, s1, s2, s3), top) != rising:
-                hi = mid
-            else:
-                lo = mid
+        comptime if is_apple_gpu():
+            # (audit w953c: k's own mass is the first turn at the bisection's site)
+            var top = D64_ZERO
+            var own = True
+            while own or dgt(dsub(hi, lo), D64_ONE):  # small-loop(k's mass, then the bisection of one scalar)
+                var at = k if own else dadd(lo, dfloor(dmul(D64_HALF, dsub(hi, lo))))
+                var mass = disc_pmf[DIST](at, s1, s2, s3)
+                if own:
+                    top = dmul(mass, dadd(D64_ONE, slack))
+                    own = False
+                elif dle(mass, top) != rising:
+                    hi = at
+                else:
+                    lo = at
+        else:
+            var top = dmul(disc_pmf[DIST](k, s1, s2, s3), dadd(D64_ONE, slack))
+            while dgt(dsub(hi, lo), D64_ONE):  # small-loop(the bisection of one scalar)
+                var mid = dadd(lo, dfloor(dmul(D64_HALF, dsub(hi, lo))))
+                if dle(disc_pmf[DIST](mid, s1, s2, s3), top) != rising:
+                    hi = mid
+                else:
+                    lo = mid
     var total = disc_tails_sum[DIST](dsub(k, D64_ONE) if rising else k, rising, two, lo if rising else dsub(hi, D64_ONE),
                                      s1, s2, s3)
     return dmin(D64_ONE, total) if two else total
