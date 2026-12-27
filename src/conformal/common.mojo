@@ -234,7 +234,7 @@ def fixed_sum(values: F64P, n: Int) -> Float64:
             s += values[i]
         tp[c] = s
 
-    host_parallelize(part, chunks)
+    host_parallelize(part, chunks, n)
     var total = 0.0
     for c in range(chunks):  # small-loop(chunk totals, ascending: n / 2048 words)
         total += totals[c]

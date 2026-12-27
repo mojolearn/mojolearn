@@ -9,5 +9,5 @@ index 7e31826a68..f2707f63b7 100644
 -                pv[c] = normal_p(zc, alt)
 +                pv[c] = normal_p(0.5 * zc, alt)  # SABOTAGE stats-tail-normal (lane stats-kit-2): the float64 normal tail reads half the z
  
-     host_parallelize(task, st_tail_tasks(d))
+     host_parallelize(task, st_tail_tasks(d), 1024 * d)
  

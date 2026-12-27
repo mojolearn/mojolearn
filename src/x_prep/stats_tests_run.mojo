@@ -549,7 +549,7 @@ def st_rank_tails(arena: Int, base: Int, d: Int, alt: Int, stat: _F64P, pv: _F64
             else:
                 pv[c] = normal_p(zc, alt)
 
-    host_parallelize(task, st_tail_tasks(d))
+    host_parallelize(task, st_tail_tasks(d), 1024 * d)
 
 
 def st_t_tails[PERM: Bool = False](arena: Int, base: Int, d: Int, alt: Int, vals: _F64P, pw: Int = -1):
@@ -574,7 +574,7 @@ def st_t_tails[PERM: Bool = False](arena: Int, base: Int, d: Int, alt: Int, vals
             vals[3 * d + c] = Float64(words[base + 3 * d + c])
             vals[4 * d + c] = Float64(words[base + 4 * d + c])
 
-    host_parallelize(task, st_tail_tasks(d))
+    host_parallelize(task, st_tail_tasks(d), 1024 * d)
 
 
 def st_t_ci(dfp: _F64P, sep: _F64P, estp: _F64P, n: Int, alt: Int, level: Float64, outp: _F64P):
@@ -602,7 +602,7 @@ def st_t_ci(dfp: _F64P, sep: _F64P, estp: _F64P, n: Int, alt: Int, level: Float6
             outp[k] = identical_mul64(q_lo, sep[k]) + estp[k]
             outp[n + k] = identical_mul64(q_hi, sep[k]) + estp[k]
 
-    host_parallelize(task, st_tail_tasks(n))
+    host_parallelize(task, st_tail_tasks(n), 16384 * n)
 
 
 # ---------------------------------------------------------------- the tests' programs (lane FW-FN1, wave 6)
@@ -719,7 +719,7 @@ def st_check_sets(src: _F64P, m: Int, sets: Int, si: Int, sc: Int) -> Bool:
                 badp[c] = 1
                 return
 
-    host_parallelize(task, sets)
+    host_parallelize(task, sets, 2 * sets * m)
     for c in range(sets):  # small-loop(the sets' flags)
         if bad[c] != 0:
             return False

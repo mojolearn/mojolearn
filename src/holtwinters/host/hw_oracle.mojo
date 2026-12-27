@@ -66,7 +66,7 @@ from holtwinters.impl.tsa.holtwinters_params import (
 )
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 
 #: THE NEGATIVE CONTROL OF THE CPU IDENTITY GATE (the CPU training lane,
 #: 2026-09-13, brief section 3.4). `-D MOJOLEARN_HOST_SABOTAGE=1` makes
@@ -684,7 +684,7 @@ def _oracle_estimate[dt: DType](
     var sl_p = start_level.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var st_p = start_trend.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var scratch_len = hw_est_scratch_len(frequency)
-    var tasks = host_predict_task_count(batch_size)
+    var tasks = host_predict_task_count_work(batch_size, batch_size * n * 1024)
     if tasks > batch_size:
         tasks = batch_size
     var chunk = host_predict_chunk(batch_size, tasks)
@@ -733,7 +733,7 @@ def _oracle_head[dt: DType](mut fit: HWOracleFit[dt], estimated: Bool) raises:
     var ss_p = _p32[dt](fit.start_season)
     var lv_p = _p32[dt](fit.level)
     var tr_p = _p32[dt](fit.trend)
-    var tasks = host_predict_task_count(bs)
+    var tasks = host_predict_task_count_work(bs, 32 * bs * f)
     if tasks > bs:
         tasks = bs
     var chunk = host_predict_chunk(bs, tasks)

@@ -37,7 +37,7 @@ def host_components(W: F32Ptr, n: Int, comp: F32Ptr) -> Int:
     def init(v: Int) {imm lp}:
         lp.unsafe_store(v, Int32(v))
 
-    xd_parallel(init, n)
+    xd_parallel(init, n, n)
 
     def hook(u: Int) {imm W, imm lp, imm mp, imm n}:
         var m = Int32(0)
@@ -51,7 +51,7 @@ def host_components(W: F32Ptr, n: Int, comp: F32Ptr) -> Int:
 
     for _ in range(n + 1):  # driver-loop: over label rounds (each changing round lowers a label)
         xd_parallel(hook, n, n * n)
-        xd_parallel(jump, n)
+        xd_parallel(jump, n, 8 * n)
         var changed = False
         for u in range(n):  # the rows' change words (one compare each)
             if moved[u] != Int32(0):
@@ -69,7 +69,7 @@ def host_components(W: F32Ptr, n: Int, comp: F32Ptr) -> Int:
     def number(v: Int) {imm lp, imm comp, imm rank}:
         comp.unsafe_store(v, Float32(rank[Int(lp.unsafe_load(v))]))
 
-    xd_parallel(number, n)
+    xd_parallel(number, n, 2 * n)
     _ = len(lab)
     _ = len(moved)
     _ = len(rank)

@@ -10,7 +10,7 @@ Every scratch word lives in a List of this call and is named again after its las
 last named use)."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count, host_predict_chunk
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
@@ -23,7 +23,7 @@ from x_prep.scorecard import (
     ScF, ScI, ScU, SCQ_WORDS, SC_METRIC_SCORE, SC_COV_NONROBUST, sc_wi_stride, sc_wf_stride, sc_bin_fit_unit,
     sc_apply_unit, sc_score_unit, sc_points_scale_unit, sc_points_unit, sc_psi_unit, sc_ks_unit, sc_logit_entries,
     sc_logit_chunks, sc_logit_row_unit, sc_logit_part_unit, sc_logit_fold_unit, sc_logit_solve_unit, SC_LOGIT_ROW,
-    SC_KS_OI, SC_KS_EXACT, sc_ks_exact_live, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
+    SC_KS_OI, SC_KS_EXACT, SC_KS_TILE, sc_ks_exact_live, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
     SCF_IV, sc_of_stride, sc_iv_count_unit, _sc_iv_kept,
 )
 from core.host_sort64 import host_sort_ids64
@@ -67,7 +67,7 @@ def sc_bin_fit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     var u = ScU(unsafe_from_address=Int(u_words.unsafe_ptr()))
     var wi = _i(Int(wi_words.unsafe_ptr()))
     var wf = _f(Int(wf_words.unsafe_ptr()))
-    var tasks = host_predict_task_count(d)
+    var tasks = host_predict_task_count_work(d, d * 64 * (n + mm * mm))
     var chunk = host_predict_chunk(d, tasks)
 
     def features(c: Int) {imm x, imm y, imm kinds, imm special, imm q, imm qf, imm u, imm wi, imm wf, imm outi,
@@ -109,7 +109,7 @@ def sc_bin_apply_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     var out_f = _f(a[8])
     var out_i = _i(a[9])
     var units = rows if metric == SC_METRIC_SCORE else rows * d
-    var tasks = host_predict_task_count(units)
+    var tasks = host_predict_task_count_work(units, 64 * rows * d)
     var chunk = host_predict_chunk(units, tasks)
 
     def elements(c: Int) {imm x, imm kinds, imm special, imm bi, imm bf, imm cv, imm cb, imm points, imm out_f,
@@ -143,7 +143,7 @@ def sc_points_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mu
     var scale = _f(a[5])
     sc_points_scale_unit(d, bmax, method, ibased, reverse, rounding, intercept, Float32(f[1]), Float32(f[2]),
                          Float32(f[3]), Float32(f[4]), Float32(f[5]), coef, bi, bf, scale)
-    var tasks = host_predict_task_count(d)
+    var tasks = host_predict_task_count_work(d, 64 * d * bmax)
     var chunk = host_predict_chunk(d, tasks)
 
     def features(c: Int) {imm bi, imm bf, imm coef, imm points, imm scale, imm chunk, imm d, imm bmax, imm ibased,
@@ -170,7 +170,7 @@ def sc_psi_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUn
     var given = _f(a[2])
     var outi = _i(a[3])
     var outf = _f(a[4])
-    var tasks = host_predict_task_count(d)
+    var tasks = host_predict_task_count_work(d, 64 * d * (ne + na))
     var chunk = host_predict_chunk(d, tasks)
 
     def columns(c: Int) {imm e, imm act, imm given, imm outi, imm outf, imm u, imm chunk, imm d, imm ne, imm na,
@@ -208,7 +208,7 @@ def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUnt
     var ylab = _i(a[1])
     var outi = _i(a[2])
     var outf = _f(a[3])
-    var tasks = host_predict_task_count(d)
+    var tasks = host_predict_task_count_work(d, 64 * d * total)
     var chunk = host_predict_chunk(d, tasks)
 
     def columns(c: Int) {imm s1, imm s2, imm ylab, imm outi, imm outf, imm u, imm chunk, imm d, imm n1,
@@ -248,7 +248,7 @@ def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUnt
             var a_hi = min(diag, rows_t - 1)
             var per = a_hi - a_lo + 1
             var units = d * per
-            var tile_tasks = host_predict_task_count(units)
+            var tile_tasks = host_predict_task_count_work(units, 4 * units * SC_KS_TILE * SC_KS_TILE)
             var tile_chunk = host_predict_chunk(units, tile_tasks)
 
             def tiles(c: Int) {imm outi, imm w, imm tile_chunk, imm units, imm per, imm a_lo, imm diag, imm stride,
@@ -298,7 +298,7 @@ def sc_logit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
     var hmat = _f(Int(h_words.unsafe_ptr()))
     var mmat = _f(Int(m_words.unsafe_ptr()))
     var work = _f(Int(work_words.unsafe_ptr()))
-    var t1 = host_predict_task_count(n)
+    var t1 = host_predict_task_count_work(n, n * (2 * pf + 64))
     var c1 = host_predict_chunk(n, t1)
 
     def rows(c: Int) {imm x, imm y, imm beta, imm wrow, imm c1, imm n, imm pf, imm icpt}:
@@ -308,7 +308,7 @@ def sc_logit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
 
     host_parallelize(rows, t1)
     var units = nent * nch
-    var t2 = host_predict_task_count(units)
+    var t2 = host_predict_task_count_work(units, 4 * n * nent)
     var c2 = host_predict_chunk(units, t2)
 
     def parts(c: Int) {imm x, imm y, imm wrow, imm part, imm ipart, imm c2, imm units, imm pf, imm icpt, imm n,
@@ -318,7 +318,7 @@ def sc_logit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
             sc_logit_part_unit(t, x, y, pf, icpt, n, robust, wrow, part, ipart)
 
     host_parallelize(parts, t2)
-    var t3 = host_predict_task_count(nent)
+    var t3 = host_predict_task_count_work(nent, 4 * nent * nch)
     var c3 = host_predict_chunk(nent, t3)
 
     def folds(c: Int) {imm part, imm ipart, imm hmat, imm mmat, imm sc, imm c3, imm nent, imm pf, imm icpt, imm n,

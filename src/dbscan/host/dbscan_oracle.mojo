@@ -546,8 +546,8 @@ def host_weak_cc(
     for _it in range(max_iterations):
         def _snap(v: Int) {imm lp, imm wp}:
             wp[v] = lp[v]
-        host_parallelize(_snap, n_rows)
-        host_parallelize(_row, n_rows)
+        host_parallelize(_snap, n_rows, n_rows)
+        host_parallelize(_row, n_rows, 8 * (n_rows + Int(row_ptr[n_rows])))
         var changed = False
         for v in range(n_rows):  # driver-loop: over the pass's per-row flags, any set
             if flags[v] != UInt8(0):
@@ -562,7 +562,7 @@ def host_weak_cc(
                 if up < l:
                     l = up
             lp[v] = l
-        host_parallelize(_commit, n_rows)
+        host_parallelize(_commit, n_rows, 4 * n_rows)
         if not changed:
             converged = True
             break

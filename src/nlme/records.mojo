@@ -83,8 +83,8 @@ kernels, never on the host (nlme/records_device.mojo). The bodies are this file'
 `nlme_queue_overflow` and `nlme_depot_dose`, and so are the words of every refusal.
 """
 from std.builtin.sort import sort
-from std.sys.info import num_physical_cores
 from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work
 from nlme.arith import is_finite32, nan32
 from nlme.pk import NLME_DOSE_N, HdWords
 from pkpd.bodies import pk_q, pk_ceil, pk_min
@@ -567,7 +567,7 @@ def nlme_dose_param_check(rec: NlmeRecords, alag: Bool) raises -> Bool:
             if not alag:
                 return
 
-    host_parallelize(subject, n_sub)
+    host_parallelize(subject, n_sub, 8 * rec.n_rec)
     var x = False
     for s in range(n_sub):  # driver-loop: over the subjects' words (admission, once per call)
         if first[s] != -1:
@@ -591,7 +591,7 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
     var raw_i = List[Int32](length=n * RI_STRIDE, fill=Int32(0))
     var rfp = _FP(unsafe_from_address=Int(raw_f.unsafe_ptr()))
     var rip = _IP(unsafe_from_address=Int(raw_i.unsafe_ptr()))
-    var tasks = max(1, min(num_physical_cores(), (n + 2047) // 2048))
+    var tasks = host_predict_task_count_work(n, 64 * n)  # a record's words read, tested and written
     var chunk = (n + tasks - 1) // tasks
     # per chunk: the first refused record and its code; whether it is in order
     var bad = List[Int](length=tasks * 2, fill=-1)
@@ -729,7 +729,7 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
                                         ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
         _ = ws^
 
-    host_parallelize(queues, n_sub)
+    host_parallelize(queues, n_sub, 32 * n)
     for sidx in range(n_sub):  # driver-loop: over the subjects' overflow words, in order (the first one named)
         if overflow[sidx] != -1:
             if overflow[sidx] == -2:
@@ -759,7 +759,7 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
                 scp[sidx * ncov + c] = x
 
     if ncov > 0:
-        host_parallelize(subject, n_sub)
+        host_parallelize(subject, n_sub, 4 * n_sub * ncov)
     for sidx in range(n_sub):  # driver-loop: over the subjects' refusal words, in order
         if bad_cov[sidx] != 0:
             raise Error(nlme_covariate_refusal(order[Int(out.sub_off[sidx])]))

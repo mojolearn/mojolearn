@@ -4,7 +4,7 @@
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr
 from core.host_finite_scan import host_finite_status
-from core.host_predict_threads import host_predict_task_count, host_predict_task_count_work, host_predict_chunk
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_parallel import host_parallelize
 from core.host_helpers_impl import argmax_rows_f32
 from glm.estimators_host_positive import _positive  # lane binding-split-2: the leaf it moved to
@@ -62,7 +62,7 @@ struct QnHostKernels(QnNativeKernels):
             i32_ptr(r.status)[0] = host_finite_status(r.x, r.rows * r.features)
         var xp = f32_ptr(r.x)
         var wp = f32_ptr(r.coefficients)
-        var tasks = host_predict_task_count(r.rows)
+        var tasks = host_predict_task_count_work(r.rows, r.rows * max(r.targets, 1) * (2 * r.features + 32))
         if operation == QN_NATIVE_BINARY:
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=r.dst)
             host_qn_predict_binary_into(xp, wp, dst, r.rows, r.features, r.intercept, tasks)
@@ -113,7 +113,7 @@ struct QnHostKernels(QnNativeKernels):
         if operation == QN_NATIVE_SOFTMAX and r.classes < 3:
             raise Error("qn_softmax: n_classes must be at least 3; the binary link is qn_sigmoid")
         _positive(r.rows, "n_rows")
-        var tasks = host_predict_task_count(r.rows)
+        var tasks = host_predict_task_count_work(r.rows, 64 * r.rows * max(r.classes, 1))
         if operation == QN_NATIVE_SIGMOID:
             host_qn_sigmoid_into(f32_ptr(r.scores), dst, r.rows, tasks)
         elif operation == QN_NATIVE_SOFTMAX:

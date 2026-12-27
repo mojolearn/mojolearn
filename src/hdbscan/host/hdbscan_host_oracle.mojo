@@ -71,7 +71,6 @@ from core.host_predict_threads import (
     HostF32Ptr,
     host_list_ptr,
     host_predict_chunk,
-    host_predict_task_count,
 )
 from core.host_predict_threads import host_predict_task_count_work  # lane w749b: `hdbh_core_given`'s grain
 from hdbscan.checks.hdbscan_sabotage import HDB_SAB_NONE, mr_max3, mr_scale
@@ -370,7 +369,7 @@ def hdbh_soft_pass(
     var pp = rebind[SoftF32](prob.unsafe_ptr())
     var outp = rebind[SoftF32](out.unsafe_ptr())
     var md = Int32(mode)
-    var tasks = host_predict_task_count(n_rows)
+    var tasks = host_predict_task_count_work(n_rows, n_rows * (2 * n * nx + 64 * ns + 64))
     var chunk = host_predict_chunk(n_rows, tasks)
 
     def _rows(c: Int) {imm rp, imm rnp, imm exp_, imm enp, imm offp, imm mdp, imm dmp, imm mrip, imm plp, imm parp, imm iicp, imm lamp, imm deap, imm selp, imm rlp, imm rdp, imm hp, imm op, imm pp, imm outp, imm md, imm chunk, imm n_rows, imm n, imm ns, imm nl, imm row0}:
@@ -585,7 +584,7 @@ def hdbh_mutual_reachability(
     var np = host_list_ptr(norms)
     var cp = host_list_ptr(core)
     var mp = host_list_ptr(mr)
-    var tasks = host_predict_task_count(m)
+    var tasks = host_predict_task_count_work(m, m * m * (n + 8))
     var chunk = host_predict_chunk(m, tasks)
 
     def _rows(c: Int) {imm xp, imm np, imm cp, imm mp, imm chunk, imm m, imm n, imm inv_alpha}:
@@ -672,9 +671,7 @@ def hdbh_boruvka(mr: List[Float32], m: Int) raises -> HdbscanHostMst:
     var candwkp = rebind[MutPointer[Int32, MutUntrackedOrigin]](cand_wk.unsafe_ptr())
     var candlop = rebind[MutPointer[Int32, MutUntrackedOrigin]](cand_lo.unsafe_ptr())
     var candhip = rebind[MutPointer[Int32, MutUntrackedOrigin]](cand_hi.unsafe_ptr())
-    var tasks = host_predict_task_count(m)
-    if m * m < (1 << 14):
-        tasks = 1
+    var tasks = host_predict_task_count_work(m, 8 * m * m)
     var chunk = host_predict_chunk(m, tasks)
 
     def _vertex_min(task: Int) {imm mrp, imm colorp, imm candp, imm candwkp, imm candlop, imm candhip, imm chunk, imm m}:
@@ -834,9 +831,7 @@ def hdbh_sparse_prim(
     var lo = List[Int32](capacity=m)
     var hi = List[Int32](capacity=m)
     var w = List[Float32](capacity=m)
-    var tasks = host_predict_task_count(n_chunks)
-    if m * n < (1 << 14):
-        tasks = 1
+    var tasks = host_predict_task_count_work(n_chunks, 2 * m * (n + 8))
     var cur = 0
     in_tree[0] = UInt8(1)
     for _step in range(m - 1):
@@ -900,7 +895,7 @@ def hdbh_sparse_prim(
             cbp[c] = bad
 
         if tasks > 1:
-            host_parallelize(_chunk, n_chunks)
+            host_parallelize(_chunk, n_chunks, 2 * m * (n + 8))
         else:
             for c in range(n_chunks):
                 _chunk(c)

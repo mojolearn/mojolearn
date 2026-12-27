@@ -13,7 +13,7 @@ from the shell (thin-neural, 2026-10-21): same operations, same order.
 from std.memory import unsafe_memcpy
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 
 from core.hostptr import i32_ptr
 from core.sha256 import sha256_hex
@@ -279,7 +279,7 @@ def bpe_encode_batch_into(
     var countp = counts.unsafe_ptr()
     var stagep = staged.unsafe_ptr()
     var failp = failed.unsafe_ptr()
-    var tasks = host_predict_task_count(n_docs) if n >= 16384 else 1
+    var tasks = host_predict_task_count_work(n_docs, 64 * n)  # a byte: its merges' table reads
     var chunk = host_predict_chunk(n_docs, tasks)
     def _documents(task: Int) {imm owner, imm offs, imm text_address, imm allow, imm countp, imm stagep, imm failp, imm chunk, imm n_docs}:
         var lo = task * chunk
@@ -689,7 +689,7 @@ def bpe_encode_corpus_into(
     var failp = failed.unsafe_ptr()
     var startp = starts.unsafe_ptr()
     var stopp = stops.unsafe_ptr()
-    var tasks = host_predict_task_count(n_docs) if n >= 16384 else 1
+    var tasks = host_predict_task_count_work(n_docs, 64 * n)  # a byte: its merges' table reads
     var chunk = host_predict_chunk(n_docs, tasks) if n_docs > 0 else 1
     def _documents(task: Int) {imm owner, imm startp, imm stopp, imm data_address, imm countp, imm stagep, imm failp, imm chunk, imm n_docs}:
         var lo = task * chunk

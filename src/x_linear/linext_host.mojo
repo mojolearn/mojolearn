@@ -112,7 +112,7 @@ struct LxHost(LxColumn):
                 var s = u // per
                 lx_stats_cell(x, y, sw, hw, f + roles, n, d, tn, center, f, sb, s, u - s * per)
 
-        host_parallelize(task, _tasks(units, LX_HOST_CHUNK))
+        host_parallelize(task, _tasks(units, LX_HOST_CHUNK), 4 * units * n)
 
     def gram(mut self, splits: Int, d: Int, tn: Int, tmajor: Bool, sb: Int, roles: Int) raises:
         var f = self._f()
@@ -130,7 +130,7 @@ struct LxHost(LxColumn):
                 var s = u // per
                 lx_gram_cell(x, y, sw, hw, f + roles, n, d, tn, tmajor, f, sb, s, u - s * per)
 
-        host_parallelize(task, _tasks(units, LX_HOST_CHUNK))
+        host_parallelize(task, _tasks(units, LX_HOST_CHUNK), 4 * units * n)
 
     def omp(mut self, g: Int, q: Int, rows: Int, k: Int, nnz: Int, tol: Float32, norms: Int, steps: Int, w: Int,
             scr: Int, path: Int, na: Int) raises:
@@ -141,7 +141,7 @@ struct LxHost(LxColumn):
             var norm2 = ld(f, norms + r) if tol >= Float32(0) else Float32(0)
             st(f, na + r, omp_row_path[True](f + g, f + q, f + w, f + scr, r, k, nnz, tol, norm2, f + path, steps))
 
-        host_parallelize(task, rows)
+        host_parallelize(task, rows, 2 * rows * nnz * (k + nnz * nnz))
 
     def mt(mut self, problems: Int, desc: Int, roles: Int, sb: Int, ro: Int, po: Int, mo: Int, a_n: Int, f_n: Int,
            d: Int, tn: Int, max_iter: Int, tol: Float32, center: Bool) raises:
@@ -177,7 +177,7 @@ struct LxHost(LxColumn):
             for u in range(k * LX_HOST_CHUNK, min((k + 1) * LX_HOST_CHUNK, units)):  # the task's (row, target)
                 lx_predict_cell(x, f + coef, f + intercept, d, tn, u, y_out)
 
-        host_parallelize(task, _tasks(units, LX_HOST_CHUNK))
+        host_parallelize(task, _tasks(units, LX_HOST_CHUNK), 2 * units * d)
 
     def draw(mut self, units: Int, seed: UInt64, stream0: Int, m: Int, comb: Bool, idx: Int) raises:
         var ip = self._i()
@@ -189,7 +189,7 @@ struct LxHost(LxColumn):
             else:
                 lx_subset_draw(seed, UInt64(stream0 + u), n, m, ip, idx + u * m)
 
-        host_parallelize(task, units)
+        host_parallelize(task, units, 32 * units * m)
 
     def subsets(mut self, units: Int, m: Int, idx: Int, d: Int, tn: Int, intercept: Bool, scr: Int, dst: Int) raises:
         var f = self._f()
@@ -205,7 +205,7 @@ struct LxHost(LxColumn):
                           imm scr, imm dst, imm p, imm per}:
             lx_subset_lstsq(x, y, sw, hw, ip, idx + u * m, m, d, tn, intercept, f, scr + u * per, f, dst + u * p * tn)
 
-        host_parallelize(task, units)
+        host_parallelize(task, units, 4 * units * m * p * p)
 
     def trials(mut self, units: Int, d: Int, tn: Int, intercept: Bool, coef: Int, squared: Bool, thr: Float32,
                res: Int) raises:
@@ -221,7 +221,7 @@ struct LxHost(LxColumn):
                           imm squared, imm thr, imm res, imm p}:
             lx_trial_eval(x, y, sw, hw, n, d, tn, intercept, f, coef + u * p * tn, squared, thr, f, res + 2 * u)
 
-        host_parallelize(task, units)
+        host_parallelize(task, units, units * n * tn * (2 * d + 8))
 
     def mask(mut self, d: Int, tn: Int, intercept: Bool, coef: Int, squared: Bool, thr: Float32, mask: Int) raises:
         var f = self._f()
@@ -235,7 +235,7 @@ struct LxHost(LxColumn):
                 var keep = lx_trial_loss(x, y, n, d, tn, intercept, f, coef, squared, i) <= thr
                 st(f, mask + i, Float32(1) if keep else Float32(0))
 
-        host_parallelize(task, _tasks(n, LX_HOST_CHUNK))
+        host_parallelize(task, _tasks(n, LX_HOST_CHUNK), n * tn * (2 * d + 8))
 
     def blocks(mut self, blocks: Int, rows: Int, d: Int, tn: Int, intercept: Bool, mask: Int, scr: Int,
                stack: Int) raises:
@@ -254,7 +254,7 @@ struct LxHost(LxColumn):
             lx_block_r(x, y, sw, hw, f + mask, n, b * rows, rows, d, tn, intercept, f, scr + b * per, f,
                        stack + b * p * cols)
 
-        host_parallelize(task, blocks)
+        host_parallelize(task, blocks, 4 * n * p * p)
 
     def stack_solve(mut self, blocks: Int, p: Int, tn: Int, stack: Int, scr: Int, dst: Int) raises:
         var f = self._f()
@@ -269,7 +269,7 @@ struct LxHost(LxColumn):
         def task(k: Int) {imm v, imm count, imm center, imm absdev, imm key, imm pp}:
             pp[k] = lx_count_le_cell(v, count, center, absdev, key, k * LX_COUNT_CHUNK, (k + 1) * LX_COUNT_CHUNK)
 
-        host_parallelize(task, tasks)
+        host_parallelize(task, tasks, 4 * count)
         var total = 0
         for k in range(tasks):  # the chunks' integer counts (exact in any order)
             total += parts[k]
@@ -281,7 +281,7 @@ struct LxHost(LxColumn):
         def task(c: Int) {imm f, imm nsub, imm p, imm sol, imm med}:
             st(f, med + c, ts_mean_cell(f + sol, nsub, p, c))
 
-        host_parallelize(task, p)
+        host_parallelize(task, p, 8 * nsub * p)
 
     def ts_step(mut self, nsub: Int, p: Int, sol: Int, med: Int, norms: Int, folds: Int, nxt: Int) raises -> Float32:
         var f = self._f()
@@ -290,12 +290,12 @@ struct LxHost(LxColumn):
             for u in range(k * LX_HOST_CHUNK, min((k + 1) * LX_HOST_CHUNK, nsub)):  # the task's solutions
                 st(f, norms + u, ts_norm_cell(f + sol, f + med, p, u))
 
-        host_parallelize(norm_task, _tasks(nsub, LX_HOST_CHUNK))
+        host_parallelize(norm_task, _tasks(nsub, LX_HOST_CHUNK), 4 * nsub * p)
 
         def fold_task(c: Int) {imm f, imm nsub, imm p, imm sol, imm med, imm norms, imm folds}:
             st(f, folds + c, ts_fold_cell(f + sol, f + med, f + norms, nsub, p, c))
 
-        host_parallelize(fold_task, 2 * p + 2)
+        host_parallelize(fold_task, 2 * p + 2, 8 * (p + 1) * nsub)
         return ts_update(f + med, f + folds, nsub, p, f + nxt)
 
     def copy_words(mut self, src: Int, dst: Int, count: Int) raises:
@@ -308,7 +308,7 @@ struct LxHost(LxColumn):
         def task(t: Int) {imm f, imm sb, imm s, imm d, imm tn, imm w, imm feature_major, imm dst}:
             st(f, dst + t, lx_intercept_cell(f, sb, s, d, tn, f, w, feature_major, t))
 
-        host_parallelize(task, tn)
+        host_parallelize(task, tn, 4 * tn * d)
 
     def transpose(mut self, src: Int, rows: Int, cols: Int, dst: Int) raises:
         var f = self._f()
@@ -318,7 +318,7 @@ struct LxHost(LxColumn):
             for u in range(k * LX_HOST_CHUNK, min((k + 1) * LX_HOST_CHUNK, units)):  # the task's words
                 lx_transpose_cell(f + src, rows, cols, f + dst, u)
 
-        host_parallelize(task, _tasks(units, LX_HOST_CHUNK))
+        host_parallelize(task, _tasks(units, LX_HOST_CHUNK), 4 * units)
 
     def omp_folds(mut self, first: Int, count: Int, sb: Int, d: Int, nnz: Int, steps: Int, w: Int, scr: Int,
                   path: Int, na: Int) raises:
@@ -330,7 +330,7 @@ struct LxHost(LxColumn):
                                              f + scr + r * (d * d + 3 * d), 0, d, nnz, Float32(-1), Float32(0),
                                              f + path + r * steps * d, steps))
 
-        host_parallelize(task, count)
+        host_parallelize(task, count, 2 * count * nnz * (d + nnz * nnz))
 
     def omp_mse(mut self, folds: Int, steps: Int, sb: Int, roles: Int, d: Int, path: Int, na: Int, mse: Int) raises:
         var f = self._f()
@@ -344,7 +344,7 @@ struct LxHost(LxColumn):
             st(f, mse + u, lx_omp_mse_cell(x, y, f + roles, n, d, f, sb, s, f, path + s * steps * d, step,
                                            ld(f, na + s)))
 
-        host_parallelize(task, folds * steps)
+        host_parallelize(task, folds * steps, 2 * folds * steps * n * d)
 
     def grid(mut self, ratios: Int, a_n: Int, eps: Float32, sb: Int, s_all: Int, d: Int, tn: Int, ro: Int,
              ao: Int) raises:
@@ -354,4 +354,4 @@ struct LxHost(LxColumn):
             var r = u // a_n
             st(f, ao + u, lx_mt_grid_cell(f, sb, s_all, d, tn, ro, r, a_n, u - r * a_n, eps))
 
-        host_parallelize(task, ratios * a_n)
+        host_parallelize(task, ratios * a_n, 16 * ratios * a_n * d)

@@ -173,7 +173,7 @@ def _quantile_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw
                 st(fwp, tmp + i, fs(nr, ld(fwp, r + i)))
                 st(fwp, r + i, nr)
 
-        par_rows(rows_map, n)
+        par_rows(rows_map, n, work=2 * n * (d + 16))
         # ONE fold pass, blocked: |A beta|^2, |r|^2, the primal residual's row
         # part and the dual update u, |u|^2's row part, A' dr (into rhs, free
         # now) and next iteration's A'(y - r - u); each block from zero

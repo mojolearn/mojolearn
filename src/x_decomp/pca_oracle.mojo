@@ -168,7 +168,7 @@ from core.host_predict_threads import (
     HostF32Ptr,
     host_list_ptr,
     host_predict_chunk,
-    host_predict_task_count,
+    host_predict_task_count_work,
 )
 from gemm.host.identical_gemm import OP_TN, gemm_oracle
 from x_decomp.pca_rr_switch import PCA_RR_EIGH, PCA_RR_SWEEPS
@@ -279,11 +279,8 @@ def host_gram_splitk(
     var xp = host_list_ptr(x)
     var mup = host_list_ptr(mu)
     var pp = host_list_ptr(partials)
-    # Thread launch dominates tiny fits.  The threshold counts the Gram's
-    # multiply-add cells, not bytes, and does not affect arithmetic order.
-    var tasks = 1
-    if k * mn >= 131072:
-        tasks = host_predict_task_count(GRAM_SPLITK_CHUNKS)
+    # (one multiply-add a cell and row: the grain rule keeps a small Gram on its thread, and moves no fold)
+    var tasks = host_predict_task_count_work(GRAM_SPLITK_CHUNKS, 2 * k * mn)
     var chunks_per_task = host_predict_chunk(GRAM_SPLITK_CHUNKS, tasks)
 
     def _chunks(task: Int) {imm xp, imm mup, imm pp, imm chunks_per_task,
@@ -827,7 +824,7 @@ def host_tsvd_explained(
     var xt = List[Float32](length=n_rows * n_components, fill=Float32(0.0))
     host_gemm_nt_into(
         x, components, host_list_ptr(xt), n_rows, n_components, n_features,
-        host_predict_task_count(n_rows),
+        host_predict_task_count_work(n_rows, 2 * n_rows * n_components * n_features),
     )
     var xl = List[Float32](length=n_rows * n_features, fill=Float32(0.0))
     for i in range(n_rows * n_features):

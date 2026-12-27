@@ -19,15 +19,14 @@ on `core/host_parallel.mojo::host_parallelize` (every task in the caller's
 floating-point environment, DEVIATION 5900). Which thread runs an element
 never moves a bit of it: the result is the ascending serial walk's at
 every thread count. The task count is `core/host_predict_threads.mojo`'s
-policy (MOJOLEARN_CPU_THREADS, else one per physical core), cut down so a
-task gets at least `HOST_LAUNCH_GRAIN` units of work (`_element_weight`),
-so the many tiny launches of a small recurrent step stay on the calling
-thread. A single task runs on the calling thread without touching the
-pool."""
+policy (MOJOLEARN_CPU_THREADS, else one per physical core) under its one
+grain rule (`_element_weight` operations an element), so the many tiny
+launches of a small recurrent step stay on the calling thread. A single
+task runs on the calling thread without touching the pool."""
 from std.memory import unsafe_memcpy, unsafe_memset_zero
 
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import HOST_MIN_TASK_WORK, host_grain_cap, host_predict_chunk, host_predict_workers
 from sequence.dispatch import apply
 from sequence.ets_team import IDN_ETS_TEAM, ets_team_replay, ets_team_replay_applies
 from sequence.exec_trait import Exec
@@ -35,11 +34,13 @@ from sequence.exec_kept import ExecKept
 from sequence.execution_profile import ExecutionProfile
 from sequence.launch_profile import launch_profile_level, launch_profile_record
 from autograd.ops import OP_AGK_GEMM_EPI, OP_AGK_BIN_VJP_PART, OP_AG_REDUCE_PART, OP_AGF_LEVEL, agk_colsum_args
-from autograd.rankn_conv_ops import OP_RNV_DIRECT_FWD, OP_RNV_DIRECT_DW, OP_RNV_DIRECT_FIN, OP_RNV_DIRECT_DX
+from autograd.rankn_bmm_ops import OP_RN_BMM  # the task weight, as the two after OP_RNV_DIRECT_DX
+from autograd.rankn_conv_ops import OP_RNV_DIRECT_FWD, OP_RNV_DIRECT_DW, OP_RNV_DIRECT_FIN, OP_RNV_DIRECT_DX, OP_RNV_IM2COL, OP_RNV_CONV_OUT
 from sequence.garch_sim import OP_GARCH_SIM, OP_GARCH_SIM_MEAN  # audit-new-finance: the task weights
 from autograd.optim import OP_AGO_CLIP_LEAF, OP_AGO_CLIP_TENSOR  # lane w703a: the task weights of the clip's folds
 from std.time import perf_counter_ns
 from sequence.host_gemm import host_gemm_pack, host_gemm_rows
+from sequence.host_ranges import host_bmm_weight, host_range, host_range_served
 from sequence.gemm_split import GEMM_SPLITK, OP_GK_SPLIT, gemm_split_args, gemm_split_on
 # Lane x7b: the block step ops' host arm (its imports reach the step-op
 # layouts of autograd/block_step_ops.mojo; no GPU binding imports this file).
@@ -115,16 +116,19 @@ from sequence.ops import (
     OP_STL_LOESS,
 )
 
-#: The least work (in `_element_weight` units, roughly one fused
-#: multiply-add each) one host task is given. Below it the launch runs on
-#: the calling thread: a pool dispatch costs microseconds, and the lane's
-#: recurrent steps issue many launches of a few thousand elements.
-comptime HOST_LAUNCH_GRAIN = 1 << 15
+#: THE WEIGHTS are scalar operations, the unit of the one grain rule (core/host_predict_threads.mojo
+#: HOST_MIN_TASK_WORK, the measured cost of a pool dispatch; lane w944: this file had a grain of its own, 2^15, from a
+#: dispatch taken for microseconds, and an imported network's few hundred launches of some 40,000 words each paid the
+#: pool). An element whose body is not weighed below is priced as a transcendental function or a small window; a copy
+#: with its index steps as eight; a row whose length is no word of its launch as a hundred transcendental terms.
+comptime _ELEMENT = 32
+comptime _COPY = 8
+comptime _ROW = 4096
 
 #: The weight of one element of an operation whose element is a whole
 #: series fit or solve (STL, Theta, Croston, ETS, GARCH, Prophet, the VAR
 #: solve): a single element already clears the grain.
-comptime _HEAVY = HOST_LAUNCH_GRAIN
+comptime _HEAVY = HOST_MIN_TASK_WORK
 
 
 @always_inline
@@ -154,7 +158,7 @@ def _element_weight[OP: Int](a: Args) -> Int:
     # MLP_LOSSBLOCK: seed elements, row blocks and weight blocks share a
     # launch; a block thread is a chain of up to ~sqrt(extent) terms
     elif OP == OP_MLP_LB_PART:
-        return 64
+        return 256
     elif OP == OP_MLP_LB_EPOCH_PART:
         return max(a.i4, 1)
     elif OP == OP_MLP_VAL_PART:
@@ -180,9 +184,9 @@ def _element_weight[OP: Int](a: Args) -> Int:
         or OP == OP_PROPHET_PREDICT or OP == OP_MOE_ROUTE or OP == OP_PROPHET_FG_PART or OP == OP_PROPHET_LB_YMAX
         or OP == OP_MOE_HIDDEN or OP == OP_MOE_OUT
     ):
-        return 256
+        return _ROW
     elif OP == OP_CELL_FWD or OP == OP_CELL_BWD:
-        return 32
+        return 4 * _ELEMENT
     # lane/apple-fast-tsa2 (reached only under TSA2_VAR / TSA2_STL): the
     # chain length of one point
     elif OP == OP_VAR_RESID or OP == OP_VAR_SIGMA or OP == OP_STL_MA:
@@ -201,27 +205,20 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return 32 * max(a.i2 + (a.i6 if a.i7 == 0 else 0), 1)
     elif OP == OP_GARCH_SIM_MEAN:
         return max(a.i1, 1)
+    # a grouped convolution's product, a batched matrix product: a word is a chain (lane w944; it was priced as an addition)
+    elif OP == OP_RN_BMM:
+        return host_bmm_weight(a)
+    elif OP == OP_RNV_IM2COL or OP == OP_RNV_CONV_OUT or OP == OP_BIAS:
+        return _COPY
     else:
-        return 2
+        return _ELEMENT
 
 
 def host_launch_tasks(n: Int, weight: Int, workers: Int) -> Int:
     """How many contiguous element chunks a launch of `n` elements of the
     given weight splits into, under a ceiling of `workers`: at least 1,
-    never more than `n`, and never so many that a task falls below
-    HOST_LAUNCH_GRAIN."""
-    if n <= 1 or workers <= 1:
-        return 1
-    var work = n * weight
-    var by_work = work // HOST_LAUNCH_GRAIN
-    var t = workers
-    if by_work < t:
-        t = by_work
-    if t > n:
-        t = n
-    if t < 1:
-        t = 1
-    return t
+    never more than `n`, by the one grain rule."""
+    return host_grain_cap(min(n, workers), n * weight)
 
 
 
@@ -265,7 +262,7 @@ struct HostExec(Exec, Movable):
         self.bufs = List[FP]()
         self.buf_sizes = List[Int]()
         self.execution_profile = ExecutionProfile()
-        self.workers = host_predict_task_count(1 << 30)
+        self.workers = host_predict_workers()
         self.panel = FP(unsafe_from_address=Int(alloc[Float32](1)))
         self.panel_cap = 1
         self.profile = launch_profile_level()
@@ -471,16 +468,22 @@ struct HostExec(Exec, Movable):
             return
         var tasks = host_launch_tasks(n, _element_weight[OP](a), self.workers)
         if tasks <= 1:
-            for t in range(n):
-                _host_apply[OP](t, a)
+            comptime if host_range_served[OP]():
+                host_range[OP](0, n, a)
+            else:
+                for t in range(n):
+                    _host_apply[OP](t, a)
             return
         var chunk = host_predict_chunk(n, tasks)
 
         def _chunk(c: Int) {imm a, imm chunk, imm n}:
             var lo = c * chunk
             var hi = min(lo + chunk, n)
-            for t in range(lo, hi):
-                _host_apply[OP](t, a)
+            comptime if host_range_served[OP]():
+                host_range[OP](lo, hi, a)
+            else:
+                for t in range(lo, hi):
+                    _host_apply[OP](t, a)
 
         host_parallelize(_chunk, tasks)
 

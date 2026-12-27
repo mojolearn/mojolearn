@@ -4909,7 +4909,7 @@ def _target_given_folds(call: _Call, n: Int, mut table: List[Int32]) raises -> I
     if F <= 1:
         _train(0)
     else:
-        host_parallelize(_train, F)
+        host_parallelize(_train, F, 4 * F * n)
     for k in range(F):  # driver-loop: over the splits' verdicts
         if bad[k] != 0:
             raise Error("NotImplementedError: mojolearn: TargetEncoder cv folds whose training rows are not every row "

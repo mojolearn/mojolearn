@@ -10,7 +10,7 @@ change). The isolation forest run moved whole to
 from std.math import isnan
 
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
-from core.host_predict_threads import host_predict_task_count
+from core.host_predict_threads import host_predict_task_count_work
 from svm.host.smo_oracle import (
     OracleResult,
     smo_oracle_decision_into,
@@ -179,7 +179,7 @@ def svc_predict_host(
         smo_oracle_decision_into(
             f32_ptr(dual_address), f32_ptr(support_address), n_support,
             xp, n_rows, n_cols, kp, b, op,
-            host_predict_task_count(n_rows),
+            host_predict_task_count_work(n_rows, n_rows * n_support * (2 * n_cols + 32)),
         )
         if predict_class:
             for i in range(n_rows):
@@ -290,7 +290,7 @@ def svr_predict_host(
         smo_oracle_decision_into(
             f32_ptr(dual_address), f32_ptr(support_address), n_support,
             f32_ptr(x_address), n_rows, n_cols, kp, b, op,
-            host_predict_task_count(n_rows),
+            host_predict_task_count_work(n_rows, n_rows * n_support * (2 * n_cols + 32)),
         )
 
 

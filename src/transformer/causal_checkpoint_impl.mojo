@@ -38,4 +38,4 @@ def checkpoint_widen_halves(
             for i in range(first, last):
                 dest.unsafe_store(i, bitcast[DType.float32](UInt32(source.unsafe_load(i)) << 16))
 
-    host_parallelize(task, chunks)
+    host_parallelize(task, chunks, 2 * count)

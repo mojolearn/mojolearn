@@ -16,7 +16,7 @@ from std.builtin.sort import sort
 from std.memory import bitcast
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.host_sort64 import host_sort_ids64
 from core.device_fold import host_sum_f32_fixed
 from checks.numerics import identical_ndtri, _nd_nan, _nd_inf, _nd_div
@@ -56,7 +56,7 @@ def _lowest(flags: List[Int32]) -> Int:
 
 def _flag_nonfinite(v: PF, n: Int, flags: PI):
     """flags[PMX_ERR_NONFINITE] = 1 when v[0:n] holds a NaN or an infinity (every task stores only 1)."""
-    var tasks = host_predict_task_count(n)
+    var tasks = host_predict_task_count_work(n, 2 * n)
     var chunk = host_predict_chunk(n, tasks)
 
     def body(c: Int) {imm v, imm n, imm chunk, imm flags}:
@@ -91,7 +91,7 @@ def pmx_segq_host(vals: PF, segs: PU, n: Int, n_seg: Int, probs: PF, n_p: Int, q
     var ns = max(1, n_seg)
     # the per-task tables cost pt x n_seg words: at most about n (a task per n_seg values), so the split never
     # costs more than the walk it splits (many small segments run as one task, the serial walk's work)
-    var pt = max(1, min(host_predict_task_count(n), n // ns))
+    var pt = max(1, min(host_predict_task_count_work(n, 4 * n), n // ns))
     var pc = host_predict_chunk(n, pt)
     var tcount = List[Int32](length=max(1, pt * ns), fill=Int32(0))
     var tcp = _pi(Int(tcount.unsafe_ptr()))
@@ -107,7 +107,7 @@ def pmx_segq_host(vals: PF, segs: PU, n: Int, n_seg: Int, probs: PF, n_p: Int, q
     var start = List[Int32](length=ns, fill=Int32(0))
     var cntp = _pi(Int(cnt.unsafe_ptr()))
     var stp = _pi(Int(start.unsafe_ptr()))
-    var st_tasks = host_predict_task_count(n_seg)
+    var st_tasks = host_predict_task_count_work(n_seg, 2 * n_seg * pt)
     var st_chunk = host_predict_chunk(n_seg, st_tasks)
 
     def seg_totals(c: Int) {imm tcp, imm cntp, imm n_seg, imm ns, imm pt, imm st_chunk}:
@@ -150,7 +150,7 @@ def pmx_segq_host(vals: PF, segs: PU, n: Int, n_seg: Int, probs: PF, n_p: Int, q
     var sp = _pi(Int(start.unsafe_ptr()))
     var cp = _pi(Int(cnt.unsafe_ptr()))
     var ep = _pi(Int(cens.unsafe_ptr()))
-    var tasks = host_predict_task_count(n_seg)
+    var tasks = host_predict_task_count_work(n_seg, 32 * n + 16 * n_seg * n_p)
     var chunk = host_predict_chunk(n_seg, tasks)
     # lane devices-gaps-a (2026-11-29): a segment of at least PMX_WIDE_SEG values (vpc's single segment of
     # equal-count edges) sorts across the cores before the per-segment tasks: its members' order keys as exact
@@ -223,7 +223,7 @@ def _wide_segment(vals: PF, members: PU, m: Int, cens: PI):
             # the order key is a 32-bit word: exact in a float64, so the float order is the key order
             kp[i] = Float64(Int(pmx_order_key(vals.unsafe_load(Int(members.unsafe_load(i))))))
 
-    host_parallelize(key_task, nch)
+    host_parallelize(key_task, nch, 8 * m)
     var ids = host_sort_ids64(kp, m)
     var sorted = List[UInt32](length=m, fill=UInt32(0))
     var parts = List[Int32](length=nch, fill=Int32(0))
@@ -241,13 +241,13 @@ def _wide_segment(vals: PF, members: PU, m: Int, cens: PI):
                 nc += 1
         ptp.unsafe_store(c, Int32(nc))
 
-    host_parallelize(gather_task, nch)
+    host_parallelize(gather_task, nch, 8 * m)
 
     def copy_task(c: Int) {imm members, imm srp, imm m}:
         for i in range(c * _WIDE_CHUNK, min(m, (c + 1) * _WIDE_CHUNK)):  # driver-loop: over one task's positions
             members.unsafe_store(i, srp.unsafe_load(i))
 
-    host_parallelize(copy_task, nch)
+    host_parallelize(copy_task, nch, 2 * m)
     var total = 0
     for c in range(nch):  # driver-loop: over the passes' tasks (m / _WIDE_CHUNK): an exact integer sum
         total += Int(parts[c])
@@ -266,7 +266,7 @@ def pmx_strata_host(codes: Int, n: Int) raises -> Int:
     var p = _pi(codes)
     # lane audit-devices (2026-11-29): the integer max and min folded per task across the host's cores, then over
     # the tasks (was one serial walk over the n codes); an exact integer fold, so any split gives the same answer
-    var tasks = host_predict_task_count(n)
+    var tasks = host_predict_task_count_work(n, 4 * n)
     var chunk = host_predict_chunk(n, tasks)
     var parts = List[Int32](length=2 * max(1, tasks), fill=Int32(0))
     var pp = _pi(Int(parts.unsafe_ptr()))
@@ -316,7 +316,7 @@ def pmx_vpc_host(a: PmxVpcArgs) raises -> Int:
     if a.correct:
         _flag_nonfinite(pred, n, fp)
         var lower = a.lower
-        var tasks = host_predict_task_count(n)
+        var tasks = host_predict_task_count_work(n, 2 * n)
         var chunk = host_predict_chunk(n, tasks)
 
         def check_pred(c: Int) {imm pred, imm n, imm chunk, imm lower, imm fp}:
@@ -344,7 +344,7 @@ def pmx_vpc_host(a: PmxVpcArgs) raises -> Int:
     var segp = _pu(Int(seg.unsafe_ptr()))
     var strata = _pi(a.strata)
     var has_strata = a.n_strata > 1
-    var tasks = host_predict_task_count(n)
+    var tasks = host_predict_task_count_work(n, 64 * n)
     var chunk = host_predict_chunk(n, tasks)
 
     def bins(c: Int) {imm x, imm edges, imm B, imm strata, imm has_strata, imm n, imm G, imm segp, imm chunk}:
@@ -386,7 +386,7 @@ def pmx_vpc_host(a: PmxVpcArgs) raises -> Int:
     var o_cnt = _pi(Int(oq.cnt.unsafe_ptr()))
     var o_start = _pi(Int(oq.start.unsafe_ptr()))
     var o_cens = _pi(Int(oq.cens.unsafe_ptr()))
-    var gt = host_predict_task_count(G)
+    var gt = host_predict_task_count_work(G, 4 * n + 16 * G)
     var gc = host_predict_chunk(G, gt)
 
     def bin_stats(t: Int) {imm o_ord, imm o_cnt, imm o_start, imm o_cens, imm count, imm mid, imm obs_blq, imm x,
@@ -404,7 +404,7 @@ def pmx_vpc_host(a: PmxVpcArgs) raises -> Int:
     var sseg = List[UInt32](length=max(1, R * n), fill=UInt32(0))
     var ssp = _pu(Int(sseg.unsafe_ptr()))
     var rn = R * n
-    var st = host_predict_task_count(rn)
+    var st = host_predict_task_count_work(rn, 16 * rn)
     var sc = host_predict_chunk(rn, st)
 
     def sim_segments(c: Int) {imm segp, imm ssp, imm n, imm R, imm G, imm rn, imm sc}:
@@ -419,7 +419,7 @@ def pmx_vpc_host(a: PmxVpcArgs) raises -> Int:
     # lane audit-devices (2026-11-29): the (replicate, bin) segments' fractions across the host's cores (was a
     # serial loop over the R x G segments); one word each, the same words
     var rg = R * G
-    var bt = host_predict_task_count(rg)
+    var bt = host_predict_task_count_work(rg, 16 * rg)
     var bc = host_predict_chunk(rg, bt)
     var sbw = _pf(Int(sim_blq.unsafe_ptr()))
     var sqc = _pi(Int(sq.cens.unsafe_ptr()))
@@ -456,7 +456,7 @@ def _vpc_values(src: PF, total: Int, n: Int, pred: PF, pred_bin: PF, segp: PU, G
                 lower: Float32, lloq: Float32, uloq: Float32, dst: PF):
     """pmx/device.mojo `pmx_vpc_value_kernel` on the CPU column: dst[t] = the censored (raw scale), then
     prediction-corrected value of src[t], column t % n; split across the cores."""
-    var tasks = host_predict_task_count(total)
+    var tasks = host_predict_task_count_work(total, 32 * total)
     var chunk = host_predict_chunk(total, tasks)
 
     def body(c: Int) {imm src, imm total, imm dst, imm chunk, imm n, imm pred, imm pred_bin, imm segp, imm G,
@@ -481,7 +481,7 @@ def _frac(cens: Int, cnt: Int) -> Float32:
 
 def _replicate_segments(vals: PF, total: Int, period: Int, dst: PU):
     """pmx/device.mojo `pmx_replicate_segment_kernel` on the CPU column."""
-    var tasks = host_predict_task_count(total)
+    var tasks = host_predict_task_count_work(total, 16 * total)
     var chunk = host_predict_chunk(total, tasks)
 
     def body(c: Int) {imm vals, imm total, imm period, imm dst, imm chunk}:
@@ -498,7 +498,7 @@ def _tests_host(v: PF, n: Int, dst: PF):
     # loops over the values); each writes its own element, and the folds are `host_sum_f32_fixed`'s, unchanged
     var seg = List[UInt32](length=max(1, n), fill=UInt32(0))
     var segw = _pu(Int(seg.unsafe_ptr()))
-    var vt = host_predict_task_count(n)
+    var vt = host_predict_task_count_work(n, 2 * n)
     var vc = host_predict_chunk(n, vt)
 
     def split(c: Int) {imm v, imm segw, imm n, imm vc}:
@@ -522,7 +522,7 @@ def _tests_host(v: PF, n: Int, dst: PF):
     var p4 = _pf(Int(d4.unsafe_ptr()))
     var pterm = _pf(Int(terms.unsafe_ptr()))
     var sop = _pu(Int(sq.order.unsafe_ptr()))
-    var ft = host_predict_task_count(nf)
+    var ft = host_predict_task_count_work(nf, 64 * nf)
     var fc = host_predict_chunk(nf, ft)
 
     def gather(c: Int) {imm v, imm sop, imm p1, imm nf, imm fc}:
@@ -590,7 +590,7 @@ def pmx_npde_host(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, met
     var kp = _pi(Int(keep.unsafe_ptr()))
     var pde = _pf(pde_out)
     var pd = _pf(pd_out)
-    var tasks = host_predict_task_count(n)
+    var tasks = host_predict_task_count_work(n, n * (16 * k + 128))
     var chunk = host_predict_chunk(n, tasks)
 
     def keep_rows(c: Int) {imm y, imm n, imm lloq, imm kp, imm chunk}:

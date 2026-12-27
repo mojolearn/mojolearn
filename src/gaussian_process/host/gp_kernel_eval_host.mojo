@@ -5,7 +5,7 @@
 from std.memory import unsafe_memcpy
 
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
 from gaussian_process.gp_grad_items import gp_free_count
 from gaussian_process.host.gpr_grad_oracle import gpr_host_kernel_matrix_grad
 from gaussian_process.host.gpr_oracle import (
@@ -42,7 +42,7 @@ def gp_kernel_call_host(
     # the hyperparameters from the first axis to the last, whole rows a core
     var cells = m * m
     var src = host_list_ptr(dk)
-    var tasks = host_predict_task_count(m)
+    var tasks = host_predict_task_count_work(m, cells * count)
     var chunk = host_predict_chunk(m, tasks)
 
     def rows(task: Int) {imm src, imm gradient, imm m, imm cells, imm count, imm chunk}:

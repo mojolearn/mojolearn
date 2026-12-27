@@ -133,7 +133,7 @@ from core.host_parallel import host_parallelize
 
 from checks.numerics import ftz, identical_div, identical_log, identical_mul_add, identical_sqrt
 from core.host_predict_threads import (
-    HOST_MIN_TASK_WORK, host_predict_chunk, host_predict_task_count, host_predict_task_count_work,
+    HOST_MIN_TASK_WORK, host_predict_chunk, host_predict_task_count_work,
 )
 #: lane fam2-prep-metrics: the IDENTICAL label epilogues are soft binary64 in a chunked
 #: order (metrics/impl/stats/detail/sf_epilogue_core.mojo), on the device and here alike
@@ -374,9 +374,7 @@ def host_accuracy_score_ptr(
             "ValueError: accuracy_score: n must be positive, got " + String(n)
             + " (0 / 0 is refused by name)"
         )
-    var tasks = host_predict_task_count(n)
-    if n < 32768:
-        tasks = 1
+    var tasks = host_predict_task_count_work(n, 4 * n)
     var chunk = host_predict_chunk(n, tasks)
     var partials = List[Int64](length=tasks, fill=Int64(0))
     var pp = rebind[MutPointer[Int64, MutUntrackedOrigin]](partials.unsafe_ptr())

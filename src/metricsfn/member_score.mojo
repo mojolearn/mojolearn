@@ -70,7 +70,7 @@ def member_score_accuracy(y_codes: Int, pred_codes: Int, n: Int) raises -> Float
                 count += 1
         hits[worker] = count
 
-    host_parallelize(task, tasks)
+    host_parallelize(task, tasks, 2 * n)
     var total = 0
     for worker in range(tasks):  # driver-loop: over the fixed chunks' partial counts
         total += counts[worker]
@@ -103,7 +103,7 @@ def member_score_accuracy_weighted(y_codes: Int, pred_codes: Int, n: Int, classe
             var code = Int(src[r])
             dst[r] = Int32(code) if (code >= 0 and code < k) else Int32(k)
 
-    host_parallelize(task, tasks)
+    host_parallelize(task, tasks, 2 * n)
     var plan = label_accuracy_plan(n, k + 1, True)
     var addresses: List[Int] = [Int(truth.unsafe_ptr()), pred_codes, weights]
     var sizes: List[Int] = [n, n, n]

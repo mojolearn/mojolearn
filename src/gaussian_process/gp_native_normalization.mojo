@@ -78,13 +78,13 @@ def gp_normalize_target_columns(scaler: ScalerDriver, program_driver: PrepProgra
         for i in range(rows):
             yp.unsafe_store(i * targets + t, np.unsafe_load(t * rows + i))
 
-    host_parallelize(_gather, targets)
+    host_parallelize(_gather, targets, rows * targets)
     for t in range(targets):  # driver-loop: over the targets, one scaler request each (the device runs one at a time)
         var answer = gp_normalize_targets(scaler, program_driver,
             GPRNormalizeRequest(Int(cp + t * rows), Int(np + t * rows), rows, direct))
         sp.unsafe_store(t, Float32(answer.stddev))
         sp.unsafe_store(targets + t, Float32(answer.mean))
-    host_parallelize(_scatter, targets)
+    host_parallelize(_scatter, targets, rows * targets)
     _ = columns^
     _ = normalized^
 

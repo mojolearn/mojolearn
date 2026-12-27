@@ -73,7 +73,7 @@ def if_host_forest_export(fitted: IForestHostFitted, words: IFForestWords) raise
     if n_trees == 1:
         task(0)
     else:
-        host_parallelize(task, n_trees)
+        host_parallelize(task, n_trees, 2048 * n_trees)
     _ = prefix^  # keep the offsets alive past the parallel copies above
 
 
@@ -126,7 +126,7 @@ def if_host_forest_import(
     if n_trees == 1:
         task(0)
     else:
-        host_parallelize(task, n_trees)
+        host_parallelize(task, n_trees, 2048 * n_trees)
     _ = counts^
     return IForestHostFitted(forest^, offset_, max_samples_)
 

@@ -70,7 +70,7 @@ def _resid_rows(x: FP, y: FP, n: Int, d: Int, fw: FP, xm: Int, ym: Float32, coef
                 p = fmad(fs(ld(x, i * d + j), ld(fw, xm + j)), ld(coef, coff + j), p)
             st(sc, i, fs(fs(ld(y, i), ym), p))
 
-    par_rows(rows_map, n)
+    par_rows(rows_map, n, work=2 * n * (d + 4))
 
 
 def _sse(x: FP, y: FP, n: Int, d: Int, fw: FP, xm: Int, ym: Float32, coef: FP, coff: Int, sc: FP) -> Float32:

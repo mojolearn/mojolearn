@@ -366,14 +366,14 @@ def marker_pvalues_rows(arena: Int, scores_at: Int, dof_at: Int, rows: List[Int]
             # Scanpy sets a NaN p-value (a NaN score) to 1 before the correction
             pv[t] = pt if pt == pt else 1.0
 
-    host_parallelize(tail, (total + _TAIL_CHUNK - 1) // _TAIL_CHUNK)
+    host_parallelize(tail, (total + _TAIL_CHUNK - 1) // _TAIL_CHUNK, 1024 * total)
     var method = ADJ_BONFERRONI if bonferroni else ADJ_BH
 
     def row(i: Int) {imm d, imm method, imm pv, imm adj, imm rows_at}:
         var j = rows_at[i]
         padjust_set(pv + j * d, 1, d, method, 1.0, adj + j * d, 1, False, False, adj, 0)
 
-    host_parallelize(row, nr)
+    host_parallelize(row, nr, 256 * nr * d)
     _ = len(rows)  # read through rows_at by the tasks above (AGENTS.md part 6)
 
 

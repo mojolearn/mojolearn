@@ -165,7 +165,7 @@ def _m2_gnorm_backward_launch(
         var _l1_a7 = Int32(width)
         def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7}:
             mamba2_gnorm_backward_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7)
-        host_launch(_launch_1, launch_count((_grid(m), 1, 1), (M2_BWD_TPB, 1, 1)), 0)
+        host_launch(_launch_1, launch_count((_grid(m), 1, 1), (M2_BWD_TPB, 1, 1)), 8 * width)  # (lane w944a: this launch and the D-skip one stated 0; one index's scalar operations from its cell's loops)
     else:
         ctx.enqueue_function[mamba2_gnorm_backward_kernel](
             d_gate.unsafe_ptr(),
@@ -497,7 +497,7 @@ def mamba2_backward_d_skip_into(
         var _l3_a9 = Int32(dims.d_inner // dims.nheads)
         def _launch_3(gid_: Int) {imm _l3_a0, imm _l3_a1, imm _l3_a2, imm _l3_a3, imm _l3_a4, imm _l3_a5, imm _l3_a6, imm _l3_a7, imm _l3_a8, imm _l3_a9}:
             mamba2_d_skip_backward_kernel_cell(gid_, _l3_a0, _l3_a1, _l3_a2, _l3_a3, _l3_a4, _l3_a5, _l3_a6, _l3_a7, _l3_a8, _l3_a9)
-        host_launch(_launch_3, launch_count((_grid(cells), 1, 1), (M2_BWD_TPB, 1, 1)), 0)
+        host_launch(_launch_3, launch_count((_grid(cells), 1, 1), (M2_BWD_TPB, 1, 1)), 4 * (dims.d_inner // dims.nheads) + 16)
     else:
         ctx.enqueue_function[mamba2_d_skip_backward_kernel](
             out.d_scan.unsafe_ptr(),

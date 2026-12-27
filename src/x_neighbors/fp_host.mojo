@@ -41,7 +41,7 @@ def op_fp_check(x: Int, info: Int, count: Int) raises:
     def task(b: Int) {imm px, imm pp, imm count}:
         fp_check_item(b, px, pp, count)
 
-    host_parallelize(task, nb)
+    host_parallelize(task, nb, 2 * count)
     fp_check_fold_item(0, pp, pinfo, nb)
     _ = part^
 
@@ -60,7 +60,7 @@ def op_fp_pairs(x: Int, y: Int, res: Int, n: Int, m: Int, width: Int, metric: In
         for t in range(lo, hi):  # the task's cells in ascending order
             fp_pair_item(t, px, py, pr, m, width, word, metric, dist)
 
-    host_parallelize(task, _tasks(count))
+    host_parallelize(task, _tasks(count), 4 * count * width)
 
 
 def op_fp_knn(x: Int, y: Int, dist: Int, idx: Int, n: Int, m: Int, width: Int, metric: Int, k: Int,
@@ -86,7 +86,7 @@ def op_fp_knn(x: Int, y: Int, dist: Int, idx: Int, n: Int, m: Int, width: Int, m
         for t in range(lo, hi):  # the task's (query row, chunk) items in ascending order
             fp_knn_chunk_item(t, px, py, pcd, pci, m, width, word, metric, k, chunks, rows, exclude_self)
 
-    host_parallelize(chunk_task, _tasks(cells))
+    host_parallelize(chunk_task, _tasks(cells), cells * rows * (4 * width + 8))
 
     def merge_task(q: Int) {imm pcd, imm pci, imm pdist, imm pidx, imm n, imm k, imm chunks}:
         var lo = q * FP_HOST_GRAIN
@@ -95,7 +95,7 @@ def op_fp_knn(x: Int, y: Int, dist: Int, idx: Int, n: Int, m: Int, width: Int, m
             fp_knn_merge_item(t, pcd, pci, pdist, pidx, k, chunks)
 
     if chunks > 1:
-        host_parallelize(merge_task, _tasks(n))
+        host_parallelize(merge_task, _tasks(n), 8 * n * k * chunks)
     _ = cd^
     _ = ci^
 
@@ -125,18 +125,18 @@ def op_fp_radius_count(x: Int, y: Int, off: Int, indptr: Int, info: Int, n: Int,
         for t in range(lo, hi):  # the task's (query row, chunk) items in ascending order
             fp_radius_count_item(t, px, py, pcnt, m, width, word, metric, chunks, rows, exclude_self, radius)
 
-    host_parallelize(count_task, _tasks(cells))
+    host_parallelize(count_task, _tasks(cells), cells * rows * (4 * width + 4))
 
     def part_task(b: Int) {imm pcnt, imm ppart, imm cells}:
         fp_scan_part_item(b, pcnt, ppart, cells)
 
-    host_parallelize(part_task, nb)
+    host_parallelize(part_task, nb, 2 * cells)
     fp_scan_top_item(0, ppart, pinfo, nb)
 
     def fill_task(b: Int) {imm pcnt, imm ppart, imm poff, imm cells}:
         fp_scan_fill_item(b, pcnt, ppart, poff, cells)
 
-    host_parallelize(fill_task, nb)
+    host_parallelize(fill_task, nb, 2 * cells)
 
     def indptr_task(q: Int) {imm poff, imm pinfo, imm pip, imm n, imm chunks}:
         var lo = q * FP_HOST_GRAIN
@@ -144,7 +144,7 @@ def op_fp_radius_count(x: Int, y: Int, off: Int, indptr: Int, info: Int, n: Int,
         for t in range(lo, hi):  # the task's row offsets in ascending order
             fp_indptr_item(t, poff, pinfo, pip, n, chunks)
 
-    host_parallelize(indptr_task, _tasks(n + 1))
+    host_parallelize(indptr_task, _tasks(n + 1), 8 * n)
     _ = cnt^
     _ = part^
 
@@ -169,5 +169,5 @@ def op_fp_radius_emit(x: Int, y: Int, off: Int, out_idx: Int, out_dist: Int, n: 
         for t in range(lo, hi):  # the task's (query row, chunk) items in ascending order
             fp_radius_emit_item(t, px, py, poff, pix, pd, m, width, word, metric, chunks, rows, exclude_self, radius)
 
-    host_parallelize(emit_task, _tasks(cells))
+    host_parallelize(emit_task, _tasks(cells), cells * rows * (4 * width + 4))
     _ = nnz

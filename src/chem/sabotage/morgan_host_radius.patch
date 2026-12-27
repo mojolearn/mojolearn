@@ -9,5 +9,5 @@ index 9c3509cee9..9ec5bd0127 100644
 -            morgan_item(m, pg, pw, l, radius, fp_size, count, redundant, pinv, pws, po, bits, counts)
 +            morgan_item(m, pg, pw, l, radius - 1, fp_size, count, redundant, pinv, pws, po, bits, counts)  # SABOTAGE chem-morgan-cpu (lane nf-chem)
  
-     host_parallelize(fp_task, _tasks(n))
+     host_parallelize(fp_task, _tasks(n), 32768 * n)
      _ = work^

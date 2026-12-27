@@ -8,5 +8,5 @@ diff --git a/chem/select.mojo b/chem/select.mojo
 -                maxmin_update_item(i, px, pm, pp, lo_pick, hi_pick, width, word, metric)
 +                maxmin_update_item(i, px, pm, pp, hi_pick - 1, hi_pick, width, word, metric)
  
-         host_parallelize(update_task, _tasks(n, SELECT_GRAIN))
+         host_parallelize(update_task, _tasks(n, SELECT_GRAIN), 8 * n * width)
  

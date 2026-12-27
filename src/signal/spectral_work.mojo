@@ -337,7 +337,7 @@ struct SpectralWork[DEVICE: Bool](Movable):
                 for i in range(t * FFT_HOST_CHUNK, min((t + 1) * FFT_HOST_CHUNK, words)):  # parallel: this task's words
                     copied[i] = src[i]
 
-            host_parallelize(part, fft_chunks(words))
+            host_parallelize(part, fft_chunks(words), 2 * words)
             self.held.append(copied^)
             return len(self.held) - 1
 
@@ -366,7 +366,7 @@ struct SpectralWork[DEVICE: Bool](Movable):
                 for k in range(t * FFT_HOST_CHUNK, min((t + 1) * FFT_HOST_CHUNK, count)):  # parallel: this task's weights
                     chirp_weight[STARTED](k, cp, qp, dp)
 
-            host_parallelize(task, fft_chunks(count))
+            host_parallelize(task, fft_chunks(count), 64 * count)
             _ = len(c)  # read through their pointers above
             _ = len(q)
             self.held_chirps.append(made^)
@@ -408,7 +408,7 @@ struct SpectralWork[DEVICE: Bool](Movable):
                 for e in range(t * FFT_HOST_CHUNK, min((t + 1) * FFT_HOST_CHUNK, total)):  # parallel: this task's elements
                     spectral_cell[OP](e, ap, bp, cp, qp, dp)
 
-            host_parallelize(task, fft_chunks(total))
+            host_parallelize(task, fft_chunks(total), 16 * total)
             _ = len(c)  # read through their pointers above
             _ = len(q)
         return to
@@ -450,4 +450,4 @@ struct SpectralWork[DEVICE: Bool](Movable):
                 for i in range(t * FFT_HOST_CHUNK, min((t + 1) * FFT_HOST_CHUNK, words)):  # parallel: this task's words
                     dst.unsafe_store(i, src.unsafe_load(i))
 
-            host_parallelize(part, fft_chunks(words))
+            host_parallelize(part, fft_chunks(words), 2 * words)

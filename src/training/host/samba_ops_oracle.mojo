@@ -72,7 +72,7 @@ the changed native result, including the cancellation fixture ending at three.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NORM_FIXED_LANES.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
 from core.host_lanes import all_finite
 from std.math import isfinite
-from std.sys.info import num_physical_cores
+from core.host_predict_threads import host_predict_task_count_work
 
 from core.host_parallel import host_parallelize
 
@@ -104,17 +104,13 @@ comptime HOST_BWD_NEG_HALF: Float32 = -0.5
 comptime HOST_BWD_TWO: Float32 = 2.0
 
 
-comptime HOST_RMS_PARALLEL_CELLS = 32768
-"""Keep small normalization calls serial; split meaningful tensors by rows."""
-
 # TOMBSTONE: MOJOLEARN_HOST_RMS_FORCE_SERIAL (opt-in serial row schedule, no A/B recorded) deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at a7c1f95c40.
 # Restore: git apply experiments/removed/MOJOLEARN_HOST_RMS_FORCE_SERIAL.patch
 
 
 def _host_rms_tasks(m: Int, dm: Int) -> Int:
-    if m * dm < HOST_RMS_PARALLEL_CELLS:
-        return 1
-    return max(1, min(m, num_physical_cores()))
+    # a word: its square, its division by the row's root and the backward's products
+    return host_predict_task_count_work(m, 8 * m * dm)
 
 
 def host_samba_refuse_nonfinite(name: String, values: List[Float32]) raises:

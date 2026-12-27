@@ -8,7 +8,7 @@ diff --git a/chem/select.mojo b/chem/select.mojo
 -            butina_count_item(i, px, n, width, word, metric, thresh, pc)
 +            butina_count_item(i, px, n, width, word, metric, thresh * Float32(0.5), pc)
  
-     host_parallelize(count_task, _tasks(n, SELECT_GRAIN))
+     host_parallelize(count_task, _tasks(n, SELECT_GRAIN), 4 * n * n * width)
      for b in range(nb):
 @@ -261,7 +261,7 @@
  
@@ -17,5 +17,5 @@ diff --git a/chem/select.mojo b/chem/select.mojo
 -            butina_fill_item(i, px, n, width, word, metric, thresh, po, pn)
 +            butina_fill_item(i, px, n, width, word, metric, thresh * Float32(0.5), po, pn)
  
-     host_parallelize(fill_task, _tasks(n, SELECT_GRAIN))
+     host_parallelize(fill_task, _tasks(n, SELECT_GRAIN), 4 * n * n * width)
      var sa = List[Int32](length=n, fill=BUTINA_OPEN)

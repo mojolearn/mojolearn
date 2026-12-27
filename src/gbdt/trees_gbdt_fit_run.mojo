@@ -307,7 +307,7 @@ def gbdt_feature_freq_check(xcm: Int, n: Int, d: Int, sources: List[Int]) raises
                 state[f] = _FF_SPARSE
                 return
 
-    host_parallelize(_column, d)
+    host_parallelize(_column, d, 2 * d * n)
     _ = len(is_source)  # read through the scan above
     for f in range(d):  # driver-loop: over the feature columns (the door's first refusal: X finite)
         if status[f] == _FF_NONFINITE:

@@ -17,7 +17,7 @@ from std.memory import unsafe_memcpy  # lane w749b
 from core.hostptr import read_i32  # lane w749b: the given neighbourhoods' CSR words
 from dbscan.host.dbscan_oracle import host_dbscan_fit_given  # lane w749b
 from core.device_fold import host_sum_f32_fixed
-from core.host_predict_threads import host_predict_task_count
+from core.host_predict_threads import host_predict_task_count_work
 from dbscan.labeled_reference_host_predict import (
     host_labeled_reference_predict,
     labeled_reference_threshold,
@@ -62,7 +62,7 @@ def kde_score_samples_host_run(
     # arithmetic is `oracle_score_samples`'s, which the checks keep.
     oracle_score_samples_into(
         tp, qp, weights, has_weights, n_train, n_query, n_features,
-        bandwidth, k, m, op, host_predict_task_count(n_query), kde_metric_power(mname, Float32(2.0)),
+        bandwidth, k, m, op, host_predict_task_count_work(n_query, n_query * n_train * (2 * n_features + 32)), kde_metric_power(mname, Float32(2.0)),
     )
     if want_total:
         var scores = List[Float32](capacity=n_query)

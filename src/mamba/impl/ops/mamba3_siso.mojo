@@ -1962,7 +1962,7 @@ def m3_siso_forward(
         var _l1_a11 = Int32(c_trap)
         def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7, imm _l1_a8, imm _l1_a9, imm _l1_a10, imm _l1_a11}:
             m3_pre_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8, _l1_a9, _l1_a10, _l1_a11)
-        host_launch(_launch_1, launch_count((_grid(b * l * nh), 1, 1), (MAMBA3_TPB, 1, 1)), 0)
+        host_launch(_launch_1, launch_count((_grid(b * l * nh), 1, 1), (MAMBA3_TPB, 1, 1)), 64)  # (lane w944a: these launches stated 0; one index's scalar operations from its cell's loops)
     else:
         ctx.enqueue_function[m3_pre_kernel](
             adt_work.unsafe_ptr(),
@@ -1993,7 +1993,7 @@ def m3_siso_forward(
         var _l2_a7 = Int32(nh)
         def _launch_2(gid_: Int) {imm _l2_a0, imm _l2_a1, imm _l2_a2, imm _l2_a3, imm _l2_a4, imm _l2_a5, imm _l2_a6, imm _l2_a7}:
             m3_scale_kernel_cell(gid_, _l2_a0, _l2_a1, _l2_a2, _l2_a3, _l2_a4, _l2_a5, _l2_a6, _l2_a7)
-        host_launch(_launch_2, launch_count((_grid(b * t_work * nh), 1, 1), (MAMBA3_TPB, 1, 1)), 0)
+        host_launch(_launch_2, launch_count((_grid(b * t_work * nh), 1, 1), (MAMBA3_TPB, 1, 1)), 48)
     else:
         ctx.enqueue_function[m3_scale_kernel](
             gamma_work.unsafe_ptr(),
@@ -2047,7 +2047,7 @@ def m3_siso_forward(
         var _l4_a10 = Int32(c_ang)
         def _launch_4(gid_: Int) {imm _l4_a0, imm _l4_a1, imm _l4_a2, imm _l4_a3, imm _l4_a4, imm _l4_a5, imm _l4_a6, imm _l4_a7, imm _l4_a8, imm _l4_a9, imm _l4_a10}:
             m3_angle_kernel_cell(gid_, _l4_a0, _l4_a1, _l4_a2, _l4_a3, _l4_a4, _l4_a5, _l4_a6, _l4_a7, _l4_a8, _l4_a9, _l4_a10)
-        host_launch(_launch_4, launch_count((_grid(b * nh * r_ang), 1, 1), (MAMBA3_TPB, 1, 1)), 0)
+        host_launch(_launch_4, launch_count((_grid(b * nh * r_ang), 1, 1), (MAMBA3_TPB, 1, 1)), 16 * l)
     else:
         ctx.enqueue_function[m3_angle_kernel](
             theta_out.unsafe_ptr(),
@@ -2112,7 +2112,7 @@ def m3_siso_forward(
         var _l6_a9 = Int32(nh)
         def _launch_6(gid_: Int) {imm _l6_a0, imm _l6_a1, imm _l6_a2, imm _l6_a3, imm _l6_a4, imm _l6_a5, imm _l6_a6, imm _l6_a7, imm _l6_a8, imm _l6_a9}:
             m3_qkdot_kernel_cell(gid_, _l6_a0, _l6_a1, _l6_a2, _l6_a3, _l6_a4, _l6_a5, _l6_a6, _l6_a7, _l6_a8, _l6_a9)
-        host_launch(_launch_6, launch_count((_grid(b * l * nh), 1, 1), (MAMBA3_TPB, 1, 1)), 0)
+        host_launch(_launch_6, launch_count((_grid(b * l * nh), 1, 1), (MAMBA3_TPB, 1, 1)), 4 * M3_D_STATE + 16)
     else:
         ctx.enqueue_function[m3_qkdot_kernel](
             qkdot.unsafe_ptr(),
@@ -2161,7 +2161,7 @@ def m3_siso_forward(
         var _l8_a6 = Int32(qv)
         def _launch_8(gid_: Int) {imm _l8_a0, imm _l8_a1, imm _l8_a2, imm _l8_a3, imm _l8_a4, imm _l8_a5, imm _l8_a6}:
             m3_dacs_kernel_cell(gid_, _l8_a0, _l8_a1, _l8_a2, _l8_a3, _l8_a4, _l8_a5, _l8_a6)
-        host_launch(_launch_8, launch_count((_grid(b * nh * nc), 1, 1), (MAMBA3_TPB, 1, 1)), 0)
+        host_launch(_launch_8, launch_count((_grid(b * nh * nc), 1, 1), (MAMBA3_TPB, 1, 1)), 2 * qv * qv)
     else:
         ctx.enqueue_function[m3_dacs_kernel](
             dacs.unsafe_ptr(),
@@ -2186,7 +2186,7 @@ def m3_siso_forward(
         var _l9_a6 = Int32(qv)
         def _launch_9(gid_: Int) {imm _l9_a0, imm _l9_a1, imm _l9_a2, imm _l9_a3, imm _l9_a4, imm _l9_a5, imm _l9_a6}:
             m3_seg_l_kernel_cell(gid_, _l9_a0, _l9_a1, _l9_a2, _l9_a3, _l9_a4, _l9_a5, _l9_a6)
-        host_launch(_launch_9, launch_count((_grid(b * nc * nh * qv), 1, 1), (MAMBA3_TPB, 1, 1)), 0)
+        host_launch(_launch_9, launch_count((_grid(b * nc * nh * qv), 1, 1), (MAMBA3_TPB, 1, 1)), 2 * qv * qv + 40 * qv)
     else:
         ctx.enqueue_function[m3_seg_l_kernel](
             seg_l.unsafe_ptr(),
@@ -2305,7 +2305,7 @@ def m3_siso_forward(
             var _l14_a8 = Int32(qv)
             def _launch_14(gid_: Int) {imm _l14_a0, imm _l14_a1, imm _l14_a2, imm _l14_a3, imm _l14_a4, imm _l14_a5, imm _l14_a6, imm _l14_a7, imm _l14_a8}:
                 m3_state_increment_kernel_cell(gid_, _l14_a0, _l14_a1, _l14_a2, _l14_a3, _l14_a4, _l14_a5, _l14_a6, _l14_a7, _l14_a8)
-            host_launch(_launch_14, launch_count((_grid(b * nc * nh * p_dim * n_state), 1, 1), (MAMBA3_TPB, 1, 1)), 0)
+            host_launch(_launch_14, launch_count((_grid(b * nc * nh * p_dim * n_state), 1, 1), (MAMBA3_TPB, 1, 1)), 8 * qv)
         else:
             ctx.enqueue_function[m3_state_increment_kernel](
                 pass_states.unsafe_ptr(), kscale_work.unsafe_ptr(),
@@ -2327,7 +2327,7 @@ def m3_siso_forward(
         var _l15_a7 = Int32(qv)
         def _launch_15(gid_: Int) {imm _l15_a0, imm _l15_a1, imm _l15_a2, imm _l15_a3, imm _l15_a4, imm _l15_a5, imm _l15_a6, imm _l15_a7}:
             m3_state_scan_kernel_cell(gid_, _l15_a0, _l15_a1, _l15_a2, _l15_a3, _l15_a4, _l15_a5, _l15_a6, _l15_a7)
-        host_launch(_launch_15, launch_count((_grid(b * nh * p_dim * n_state), 1, 1), (MAMBA3_TPB, 1, 1)), 0)
+        host_launch(_launch_15, launch_count((_grid(b * nh * p_dim * n_state), 1, 1), (MAMBA3_TPB, 1, 1)), 48 * nc)
     else:
         ctx.enqueue_function[m3_state_scan_kernel](
             pass_states.unsafe_ptr(), h_last.unsafe_ptr(), h_state.unsafe_ptr(),
@@ -2367,7 +2367,7 @@ def m3_siso_forward(
             var _l17_a7 = Int32(qv)
             def _launch_17(gid_: Int) {imm _l17_a0, imm _l17_a1, imm _l17_a2, imm _l17_a3, imm _l17_a4, imm _l17_a5, imm _l17_a6, imm _l17_a7}:
                 m3_qk_s_kernel_cell(gid_, _l17_a0, _l17_a1, _l17_a2, _l17_a3, _l17_a4, _l17_a5, _l17_a6, _l17_a7)
-            host_launch(_launch_17, launch_count((_grid(b * nc * nh * qv * qv), 1, 1), (MAMBA3_TPB, 1, 1)), 0)
+            host_launch(_launch_17, launch_count((_grid(b * nc * nh * qv * qv), 1, 1), (MAMBA3_TPB, 1, 1)), 4 * M3_D_STATE + 16)
         else:
             ctx.enqueue_function[m3_qk_s_kernel](
                 qk_s.unsafe_ptr(),
@@ -2420,7 +2420,7 @@ def m3_siso_forward(
             var _l19_a9 = Int32(qv)
             def _launch_19(gid_: Int) {imm _l19_a0, imm _l19_a1, imm _l19_a2, imm _l19_a3, imm _l19_a4, imm _l19_a5, imm _l19_a6, imm _l19_a7, imm _l19_a8, imm _l19_a9}:
                 m3_yintra_kernel_cell(gid_, _l19_a0, _l19_a1, _l19_a2, _l19_a3, _l19_a4, _l19_a5, _l19_a6, _l19_a7, _l19_a8, _l19_a9)
-            host_launch(_launch_19, launch_count((_grid(b * l * nh * p_dim), 1, 1), (MAMBA3_TPB, 1, 1)), 0)
+            host_launch(_launch_19, launch_count((_grid(b * l * nh * p_dim), 1, 1), (MAMBA3_TPB, 1, 1)), 8 * qv)
         else:
             ctx.enqueue_function[m3_yintra_kernel](
                 yintra.unsafe_ptr(),
@@ -2472,7 +2472,7 @@ def m3_siso_forward(
             var _l21_a9 = Int32(qv)
             def _launch_21(gid_: Int) {imm _l21_a0, imm _l21_a1, imm _l21_a2, imm _l21_a3, imm _l21_a4, imm _l21_a5, imm _l21_a6, imm _l21_a7, imm _l21_a8, imm _l21_a9}:
                 m3_ystate_kernel_cell(gid_, _l21_a0, _l21_a1, _l21_a2, _l21_a3, _l21_a4, _l21_a5, _l21_a6, _l21_a7, _l21_a8, _l21_a9)
-            host_launch(_launch_21, launch_count((_grid(b * l * nh * p_dim), 1, 1), (MAMBA3_TPB, 1, 1)), 0)
+            host_launch(_launch_21, launch_count((_grid(b * l * nh * p_dim), 1, 1), (MAMBA3_TPB, 1, 1)), 4 * M3_D_STATE + 16)
         else:
             ctx.enqueue_function[m3_ystate_kernel](
                 ystate.unsafe_ptr(),
@@ -2515,7 +2515,7 @@ def m3_siso_forward(
         var _l22_a21 = Int32(c_z)
         def _launch_22(gid_: Int) {imm _l22_a0, imm _l22_a1, imm _l22_a2, imm _l22_a3, imm _l22_a4, imm _l22_a5, imm _l22_a6, imm _l22_a7, imm _l22_a8, imm _l22_a9, imm _l22_a10, imm _l22_a11, imm _l22_a12, imm _l22_a13, imm _l22_a14, imm _l22_a15, imm _l22_a16, imm _l22_a17, imm _l22_a18, imm _l22_a19, imm _l22_a20, imm _l22_a21}:
             m3_skip_gate_kernel_cell(gid_, _l22_a0, _l22_a1, _l22_a2, _l22_a3, _l22_a4, _l22_a5, _l22_a6, _l22_a7, _l22_a8, _l22_a9, _l22_a10, _l22_a11, _l22_a12, _l22_a13, _l22_a14, _l22_a15, _l22_a16, _l22_a17, _l22_a18, _l22_a19, _l22_a20, _l22_a21)
-        host_launch(_launch_22, launch_count((_grid(b * l * nh * p_dim), 1, 1), (MAMBA3_TPB, 1, 1)), 0)
+        host_launch(_launch_22, launch_count((_grid(b * l * nh * p_dim), 1, 1), (MAMBA3_TPB, 1, 1)), 4 * M3_D_STATE + 48)
     else:
         ctx.enqueue_function[m3_skip_gate_kernel](
             skip_out.unsafe_ptr(),

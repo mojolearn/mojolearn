@@ -99,7 +99,7 @@ struct CspHost(CspColumn):
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
                 f[dst + w] = csp_class_mean_cell(x, codes, f, w, n, c, t, counts)
 
-        host_parallelize(task, _tasks(cells))
+        host_parallelize(task, _tasks(cells), 2 * n * c * t)
 
     def gram(mut self, n: Int, c: Int, t: Int, src: Int, dst: Int) raises:
         var f = self._f()
@@ -113,7 +113,7 @@ struct CspHost(CspColumn):
                 var i = ij // c
                 f[dst + u] = csp_gram_cell(x, e, i, ij - i * c, c, t)
 
-        host_parallelize(task, _tasks(units))
+        host_parallelize(task, _tasks(units), 2 * units * t)
 
     def fourth(mut self, n: Int, c: Int, t: Int, src: Int, dst: Int) raises:
         var f = self._f()
@@ -125,7 +125,7 @@ struct CspHost(CspColumn):
                 var e = u // t
                 f[dst + u] = csp_fourth_cell(x, e, u - e * t, c, t)
 
-        host_parallelize(task, _tasks(units))
+        host_parallelize(task, _tasks(units), 2 * units * c)
 
     def range_gram(mut self, units: Int, folds: Int, c: Int, t: Int, by_class: Bool, kk: Int, counts: Int,
                    src: Int, dst: Int) raises:
@@ -139,7 +139,7 @@ struct CspHost(CspColumn):
             for w in range(k * CSP_HOST_CHUNK, min((k + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
                 f[dst + w] = csp_range_cell(x, f, codes, w, folds, c, t, by_class, counts)
 
-        host_parallelize(task, _tasks(cells))
+        host_parallelize(task, _tasks(cells), 2 * cells * t)
         _ = kk
 
     def rank64(mut self, n: Int, c: Int, t: Int, one_group: Bool) raises -> List[Int]:
@@ -157,7 +157,7 @@ struct CspHost(CspColumn):
                 var i = ij // c
                 gp[u] = csp_gram64_cell(x, e, i, ij - i * c, c, t)
 
-        host_parallelize(gram_task, _tasks(cells))
+        host_parallelize(gram_task, _tasks(cells), 8 * cells * t)
         var groups = 1 if one_group else n
         var a = List[UInt64](length=max(groups * cc, 1), fill=0)
         var ap = DW(unsafe_from_address=Int(a.unsafe_ptr()))
@@ -167,7 +167,7 @@ struct CspHost(CspColumn):
                 for w in range(k * CSP_HOST_CHUNK, min((k + 1) * CSP_HOST_CHUNK, cc)):  # the task's words
                     ap[w] = csp_fold64_cell(gp, w, n, cc)
 
-            host_parallelize(fold_task, _tasks(cc))
+            host_parallelize(fold_task, _tasks(cc), 8 * n * cc)
         else:
             unsafe_memcpy(dest=a.unsafe_ptr(), src=g.unsafe_ptr(), count=cells)
         var used = List[Int32](length=max(groups * c, 1), fill=Int32(0))
@@ -178,7 +178,7 @@ struct CspHost(CspColumn):
         def rank_task(u: Int) {imm ap, imm up, imm rp, imm c, imm cc}:
             rp[u] = csp_rank64_serial(ap + u * cc, up + u * c, c)
 
-        host_parallelize(rank_task, groups)
+        host_parallelize(rank_task, groups, 32 * groups * cc * c)
         _ = len(g)
         _ = len(a)
         _ = len(used)
@@ -200,7 +200,7 @@ struct CspHost(CspColumn):
                 var i = ij // c
                 gp[u] = csp_gram64_cell(x, e, i, ij - i * c, c, t)
 
-        host_parallelize(gram_task, _tasks(cells))
+        host_parallelize(gram_task, _tasks(cells), 8 * cells * t)
         var work = List[UInt64](length=csp_ged64_words(c), fill=0)
         var answer = csp_ged64_serial(gp, self._codes(), DW(unsafe_from_address=Int(work.unsafe_ptr())), self._f(), n,
                                       c, t, epoch_mode, norm_trace, ew, vpp, pat)
@@ -216,7 +216,7 @@ struct CspHost(CspColumn):
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
                 f[dst + w] = csp_basis_cell(f, w, c, d, v, rk)
 
-        host_parallelize(task, _tasks(cells))
+        host_parallelize(task, _tasks(cells), 2 * cells * v)
 
     def project_basis(mut self, n: Int, c: Int, t: Int, d: Int, bas: Int, by_code: Bool, dst: Int) raises:
         var f = self._f()
@@ -228,7 +228,7 @@ struct CspHost(CspColumn):
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
                 f[dst + w] = csp_basis_project_cell(x, codes, f, w, c, t, d, bas, by_code)
 
-        host_parallelize(task, _tasks(cells))
+        host_parallelize(task, _tasks(cells), 2 * cells * c)
 
     def fold(mut self, src: Int, per: Int, count: Int, groups: Int, by_code: Bool, weights: Int, div_at: Int,
              div_mul: Float32, dst: Int) raises:
@@ -241,7 +241,7 @@ struct CspHost(CspColumn):
             for w in range(k * CSP_HOST_CHUNK, min((k + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
                 f[dst + w] = csp_fold_cell(f, codes, w, src, per, count, by_code, weights, div_at, div_mul)
 
-        host_parallelize(task, _tasks(cells))
+        host_parallelize(task, _tasks(cells), 2 * cells * count)
 
     def matmul(mut self, batch: Int, m: Int, n: Int, k: Int, a: Int, a_bs: Int, a_rs: Int, a_cs: Int, b: Int,
                b_bs: Int, b_rs: Int, b_cs: Int, dst: Int, d_bs: Int) raises:
@@ -254,7 +254,7 @@ struct CspHost(CspColumn):
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's output words
                 csp_matmul_cell(f, w, m, n, k, a, a_bs, a_rs, a_cs, b, b_bs, b_rs, b_cs, dst, d_bs)
 
-        host_parallelize(task, _tasks(cells))
+        host_parallelize(task, _tasks(cells), 2 * cells * k)
 
     def combine(mut self, words: Int, a: Int, alpha: Float32, b: Int, beta: Float32, dst: Int) raises:
         var f = self._f()
@@ -263,7 +263,7 @@ struct CspHost(CspColumn):
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, words)):  # the task's words
                 f[dst + w] = csp_combine_cell(f, w, a, alpha, b, beta)
 
-        host_parallelize(task, _tasks(words))
+        host_parallelize(task, _tasks(words), 4 * words)
 
     def copy2d(mut self, batch: Int, rows: Int, cols: Int, src: Int, s_bs: Int, s_rs: Int, s_cs: Int, dst: Int
                ) raises:
@@ -278,7 +278,7 @@ struct CspHost(CspColumn):
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
                 sp[w] = csp_copy_cell(f, w, rows, cols, src, s_bs, s_rs, s_cs)
 
-        host_parallelize(task, _tasks(cells))
+        host_parallelize(task, _tasks(cells), 8 * cells)
         if cells > 0:
             unsafe_memcpy(dest=f + dst, src=sp, count=cells)
 
@@ -290,7 +290,7 @@ struct CspHost(CspColumn):
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
                 f[dst + w] = csp_gather_cell(f, w, cols, src, perm)
 
-        host_parallelize(task, _tasks(cells))
+        host_parallelize(task, _tasks(cells), 8 * cells)
 
     def scale_rows(mut self, count: Int, per: Int, src: Int, div_at: Int, period: Int, div_mul: Float32, dst: Int
                    ) raises:
@@ -301,7 +301,7 @@ struct CspHost(CspColumn):
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
                 f[dst + w] = csp_scale_cell(f, w, per, src, div_at, period, div_mul)
 
-        host_parallelize(task, _tasks(cells))
+        host_parallelize(task, _tasks(cells), 8 * cells)
 
     def cv_train(mut self, units: Int, folds: Int, per: Int, total: Int, held: Int, dst: Int) raises:
         var f = self._f()
@@ -311,7 +311,7 @@ struct CspHost(CspColumn):
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
                 f[dst + w] = csp_cv_train_cell(f, w, folds, per, total, held)
 
-        host_parallelize(task, _tasks(cells))
+        host_parallelize(task, _tasks(cells), 8 * cells)
 
     def trace_norm(mut self, count: Int, d: Int, m: Int) raises:
         var f = self._f()
@@ -319,7 +319,7 @@ struct CspHost(CspColumn):
         def task(u: Int) {imm f, imm d, imm m}:
             csp_trace_norm_matrix(f, m + u * d * d, d)
 
-        host_parallelize(task, count)
+        host_parallelize(task, count, 2 * count * d * d)
 
     def shrink(mut self, count: Int, d: Int, rk: Int, reg: Int, m: Int, lam: Int, beta: Int, nsamp: Int, info: Int
                ) raises:
@@ -329,14 +329,14 @@ struct CspHost(CspColumn):
             csp_shrink_info(f, m + u * d * d, d, Int(f[rk + u]), reg, f[lam + u], f[beta + u], f[nsamp + u],
                             info + 4 * u)
 
-        host_parallelize(lam_task, count)
+        host_parallelize(lam_task, count, 4 * count * d * d)
         var cells = count * d * d
 
         def apply_task(q: Int) {imm f, imm d, imm m, imm rk, imm info, imm cells}:
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
                 csp_shrink_apply_cell(f, w, d, m, rk, info)
 
-        host_parallelize(apply_task, _tasks(cells))
+        host_parallelize(apply_task, _tasks(cells), 8 * cells)
 
     def cv_scores(mut self, units: Int, folds: Int, d: Int, e: Int, dt: Int, grid: Int, rk: Int, lam: Int) raises:
         var f = self._f()
@@ -344,7 +344,7 @@ struct CspHost(CspColumn):
         def task(u: Int) {imm f, imm folds, imm d, imm e, imm dt, imm grid, imm rk, imm lam}:
             f[lam + u] = csp_cv_best(f, e, dt, d, folds, grid, u, rk)
 
-        host_parallelize(task, units)
+        host_parallelize(task, units, 256 * units * folds * d)
 
     def col_dot(mut self, batch: Int, rows: Int, cols: Int, a: Int, a_bs: Int, b: Int, b_bs: Int, dst: Int) raises:
         var f = self._f()
@@ -354,7 +354,7 @@ struct CspHost(CspColumn):
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
                 f[dst + w] = csp_col_dot_cell(f, w, rows, cols, a, a_bs, b, b_bs)
 
-        host_parallelize(task, _tasks(cells))
+        host_parallelize(task, _tasks(cells), 2 * cells * rows)
 
     def col_rscale(mut self, batch: Int, rows: Int, cols: Int, src: Int, sq: Int, dst: Int) raises:
         var f = self._f()
@@ -364,7 +364,7 @@ struct CspHost(CspColumn):
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
                 f[dst + w] = csp_col_rscale_cell(f, w, rows, cols, src, sq)
 
-        host_parallelize(task, _tasks(cells))
+        host_parallelize(task, _tasks(cells), 8 * cells)
 
     def mutual_info(mut self, kk: Int, r: Int, tmp: Int, probs: Int, dst: Int) raises:
         var f = self._f()
@@ -372,7 +372,7 @@ struct CspHost(CspColumn):
         def task(j: Int) {imm f, imm kk, imm r, imm tmp, imm probs, imm dst}:
             f[dst + j] = csp_mutual_info(f, tmp, probs, kk, r, j)
 
-        host_parallelize(task, r)
+        host_parallelize(task, r, 64 * r * kk)
 
     def pham(mut self, kk: Int, n: Int, covs: Int, v: Int, coef: Int) raises:
         """SERIAL BY NATURE (signal/csp.mojo module note): one pair after another on this thread; a pair updates
@@ -428,7 +428,7 @@ struct CspHost(CspColumn):
                 var e = w // k
                 f[dst + w] = csp_power_cell(x, filt, f, e, w - e * k, c, t)
 
-        host_parallelize(task, _tasks(cells))
+        host_parallelize(task, _tasks(cells), 2 * n * k * c * t)
 
     def project(mut self, n: Int, c: Int, t: Int, k: Int, filt: Int, dst: Int) raises:
         var f = self._f()
@@ -442,7 +442,7 @@ struct CspHost(CspColumn):
                 var j = js // t
                 f[dst + w] = csp_project_cell(x, filt, f, e, j, js - j * t, c, t)
 
-        host_parallelize(task, _tasks(cells))
+        host_parallelize(task, _tasks(cells), 2 * cells * c)
 
     def col_stats(mut self, rows: Int, cols: Int, src: Int, mean_at: Int, std_at: Int) raises:
         var f = self._f()
@@ -450,7 +450,7 @@ struct CspHost(CspColumn):
         def task(j: Int) {imm f, imm rows, imm cols, imm src, imm mean_at, imm std_at}:
             csp_col_mean_std(f, src, rows, cols, j, mean_at, std_at)
 
-        host_parallelize(task, cols)
+        host_parallelize(task, cols, 4 * rows * cols)
 
     def features(mut self, rows: Int, cols: Int, src: Int, log: Bool, mean_at: Int, std_at: Int, dst: Int) raises:
         var f = self._f()
@@ -461,7 +461,7 @@ struct CspHost(CspColumn):
                 var j = w % cols
                 f[dst + w] = csp_feature(f[src + w], log, f[mean_at + j], f[std_at + j])
 
-        host_parallelize(task, _tasks(cells))
+        host_parallelize(task, _tasks(cells), 32 * cells)
 
     def finish(mut self, src: Int, count: Int, dst_addr: Int) raises:
         if count > 0:
@@ -478,7 +478,7 @@ struct CspHost(CspColumn):
             for r in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, rows)):  # the task's rows
                 mp[r] = csp_row_mean(x, r, t)
 
-        host_parallelize(mean_task, _tasks(rows))
+        host_parallelize(mean_task, _tasks(rows), rows * t)
         self.centred = List[Float32](length=max(rows * t, 1), fill=Float32(0))
         var cp = self.centred.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var words = rows * t
@@ -493,13 +493,13 @@ struct CspHost(CspColumn):
                 for ch in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, c)):  # the task's channels
                     pp[ch] = csp_pooled_mean(mp, ch, n, c)
 
-            host_parallelize(pool_task, _tasks(c))
+            host_parallelize(pool_task, _tasks(c), n * c)
 
             def pooled_task(q: Int) {imm x, imm pp, imm cp, imm t, imm c, imm words}:
                 for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, words)):  # the task's words
                     cp[w] = sub(x[w], pp[(w // t) % c])
 
-            host_parallelize(pooled_task, _tasks(words))
+            host_parallelize(pooled_task, _tasks(words), 8 * words)
             _ = len(pooled_means)
         else:
 
@@ -507,7 +507,7 @@ struct CspHost(CspColumn):
                 for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, words)):  # the task's words
                     cp[w] = sub(x[w], mp[w // t])
 
-            host_parallelize(copy_task, _tasks(words))
+            host_parallelize(copy_task, _tasks(words), 4 * words)
         self.x = Int(self.centred.unsafe_ptr())
         _ = len(means)
 
@@ -523,7 +523,7 @@ struct CspHost(CspColumn):
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
                 f[m + w] = csp_corr_entry(f, sp, w, d, m)
 
-        host_parallelize(task, _tasks(cells))
+        host_parallelize(task, _tasks(cells), 16 * cells)
         _ = len(stage)
 
 

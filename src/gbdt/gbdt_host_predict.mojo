@@ -856,11 +856,11 @@ def gbdt_host_predict(
         )
 
     if len(bias_rest) != 0:
-        host_parallelize(_columns_task, tasks)
+        host_parallelize(_columns_task, tasks, 32 * n_rows * (n_trees + n_features))
     elif tasks == 1:
         _rows_task(0)
     else:
-        host_parallelize(_rows_task, tasks)
+        host_parallelize(_rows_task, tasks, 32 * n_rows * (n_trees + n_features))
     _raise_first_failure(failed, tasks)
     # the tasks read `plan`, `x_colmajor` and wrote `output` through pointers;
     # a use after the join keeps every owner alive past it

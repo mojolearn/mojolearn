@@ -129,7 +129,7 @@ from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from checks.fixed_point import choose_scale
 from core.abs_sum_blocked_host import host_abs_sum_blocked
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_log, identical_mul_add
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from ensemble.host_layout import has_nan_f32_threaded
 from ensemble.nan_refusal import RF_NAN_REFUSAL
 from core.lemire_draw import U32Stream, custom_next_uniform_int_u32
@@ -1198,9 +1198,7 @@ def host_compute_quantiles(
 
     # DEVIATION 314's binned matrix, the same index `lower_bound` returns.
     var bins = List[Int32](length=n_rows * n_cols, fill=Int32(0))
-    var bin_tasks = host_predict_task_count(n_cols)
-    if n_rows * n_cols < (1 << 19):
-        bin_tasks = 1
+    var bin_tasks = host_predict_task_count_work(n_cols, 16 * n_rows * n_cols)
     var bin_chunk = host_predict_chunk(n_cols, bin_tasks)
     def _bin_columns(task: Int) {imm x, imm out, mut bins, imm n_rows, imm n_cols, imm max_n_bins, imm bin_chunk}:
         var lo = task * bin_chunk
@@ -2222,9 +2220,7 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
         )
     # `ftz_features_kernel` (`:1260-1275`), in place, once.
     var n_cells = n_rows * n_cols
-    var flush_tasks = host_predict_task_count(n_cells)
-    if n_cells < (1 << 19):
-        flush_tasks = 1
+    var flush_tasks = host_predict_task_count_work(n_cells, n_cells)
     var flush_chunk = host_predict_chunk(n_cells, flush_tasks)
     def _flush_cells(task: Int) {mut x, imm n_cells, imm flush_chunk}:
         var lo = task * flush_chunk
@@ -2294,7 +2290,7 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
     var trees = List[_RfHostTree](capacity=p.n_trees)
     for _ in range(p.n_trees):
         trees.append(_RfHostTree(List[Int32](), List[Float32](), List[Int32](), List[Float32](), List[Float32](), List[Int32](), List[Int32](), List[Int64]()))
-    var tree_tasks = host_predict_task_count(p.n_trees)
+    var tree_tasks = host_predict_task_count_work(p.n_trees, 16 * p.n_trees * n_sampled * n_cols)
     # (lane w652; audit w652a) MONO: one constrained tree state a task (`_HostMonoTree`), made here once per fit and
     # handed to each tree by address; MONO False makes none (an empty list, no allocation) and hands every tree 0
     var mono_states = List[_HostMonoTree]()

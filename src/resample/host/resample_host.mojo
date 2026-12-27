@@ -65,7 +65,7 @@ from core.host_parallel import host_parallelize
 
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
 from core.segmented_sort import float_to_sortable
-from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count, host_predict_task_count_work
+from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
 from metrics.checks.pinned_sum import (
     PINNED_SUM_W,
     canonicalize_nan,
@@ -384,12 +384,12 @@ def host_point_estimate(
     return _mean_of_sum(host_tree_sum(keptv, kept), kept)
 
 
-def host_resample_tasks(count: Int, batch: Int) -> Int:
-    """The host column's task count over `count` independent replicates (`host_predict_task_count`), at most SciPy's
+def host_resample_tasks(count: Int, batch: Int, work: Int) -> Int:
+    """The host column's task count over `count` independent replicates (`work` its scalar operations), at most SciPy's
     `batch` when one is given (lane w602a, T2; 0: None): each task holds one replicate's n words at a time, so `batch`
     bounds the replicates held at once. A pure split of independent replicates: the bits do not depend on it. Once
     per call."""
-    var tasks = host_predict_task_count(count)
+    var tasks = host_predict_task_count_work(count, work)
     if batch > 0 and tasks > batch:
         tasks = batch
     return tasks
@@ -464,7 +464,7 @@ def host_jackknife(
     Memory: one row of n - 1 values per task."""
     var out = List[Float32](length=n, fill=Float32(0.0))
     var op = out.unsafe_ptr()
-    var tasks = host_predict_task_count(n)
+    var tasks = host_predict_task_count_work(n, 4 * n * n)
     var chunk = host_predict_chunk(n, tasks)
     var order = stat_needs_sort(stat)
     var sorted_col = List[Float32]()
@@ -607,7 +607,7 @@ def host_bootstrap(
         for i in range(n_prior):  # bootstrap_result's values, first (one copy each, once per call)
             dist[i] = pp[i]
     var dp = dist.unsafe_ptr() + n_prior
-    var tasks = host_resample_tasks(n_resamples, batch)
+    var tasks = host_resample_tasks(n_resamples, batch, 32 * n_resamples * n)
     var chunk = host_predict_chunk(n_resamples, tasks)
     var needs_sort = stat_needs_sort(statistic)
     # A replicate reads only the sample and its global replicate id, and owns
@@ -732,7 +732,7 @@ def host_bootstrap_unpaired(
         for i in range(n_prior):  # bootstrap_result's values, first (one copy each, once per call)
             dist[i] = pp[i]
     var dp = dist.unsafe_ptr() + n_prior
-    var tasks = host_resample_tasks(n_resamples, batch)
+    var tasks = host_resample_tasks(n_resamples, batch, 32 * n_resamples * (n_x + n_y))
     var chunk = host_predict_chunk(n_resamples, tasks)
 
     def _replicates(c: Int) {imm x, imm y, imm dp, imm chunk, imm n_resamples, imm n_x, imm n_y, imm kx, imm ky, imm r_first}:
@@ -821,7 +821,7 @@ def host_permutation_samples(
     var key = resample_key(seed, RESAMPLE_KIND_PERM_SAMPLES)
     var null_dist = List[Float32](length=n_resamples, fill=Float32(0.0))
     var np_ = null_dist.unsafe_ptr()
-    var tasks = host_resample_tasks(n_resamples, batch)
+    var tasks = host_resample_tasks(n_resamples, batch, 32 * n_resamples * n)
     var chunk = host_predict_chunk(n_resamples, tasks)
 
     def _replicates(c: Int) {imm x, imm y, imm two, imm np_, imm chunk, imm n_resamples, imm n, imm key, imm r_first, imm exact}:
@@ -989,7 +989,7 @@ def host_permutation_samples_stat[infinite: Bool = False](
     var key = resample_key(seed, RESAMPLE_KIND_PERM_PAIRINGS if split else RESAMPLE_KIND_PERM_SAMPLES)
     var null_dist = List[Float32](length=n_resamples, fill=Float32(0.0))
     var np_ = null_dist.unsafe_ptr()
-    var tasks = host_resample_tasks(n_resamples, batch)
+    var tasks = host_resample_tasks(n_resamples, batch, 32 * n_resamples * n_pooled)
     var chunk = host_predict_chunk(n_resamples, tasks)
 
     def _replicates(c: Int) {imm pool, imm np_, imm chunk, imm n_resamples, imm n, imm key, imm r_first, imm exact,
@@ -1218,7 +1218,7 @@ def host_permutation_pairings(
     var half = rs_permutation_half(UInt64(n))
     var null_dist = List[Float32](length=n_resamples, fill=Float32(0.0))
     var np_ = null_dist.unsafe_ptr()
-    var tasks = host_resample_tasks(n_resamples, batch)
+    var tasks = host_resample_tasks(n_resamples, batch, 64 * n_resamples * n)
     var chunk = host_predict_chunk(n_resamples, tasks)
 
     def _replicates(c: Int) {imm dx, imm dy, imm np_, imm chunk, imm n_resamples, imm n, imm key, imm half, imm r_first,
@@ -1298,7 +1298,7 @@ def host_permutation_test[infinite: Bool = False](
     var key = resample_key(seed, RESAMPLE_KIND_PERMUTATION)
     var null_dist = List[Float32](length=n_resamples, fill=Float32(0.0))
     var np = null_dist.unsafe_ptr()
-    var tasks = host_resample_tasks(n_resamples, batch)
+    var tasks = host_resample_tasks(n_resamples, batch, 32 * n_resamples * n_pooled)
     var chunk = host_predict_chunk(n_resamples, tasks)
     # As above, the total order and both pinned folds remain wholly inside one
     # replicate.  Only independent output slots are assigned to workers.
@@ -1392,7 +1392,7 @@ def host_mc_partials[
     var n_chunks = chunk_count(n_samples)
     var partials = List[Float32](length=n_chunks, fill=Float32(0.0))
     var pp = partials.unsafe_ptr()
-    var tasks = host_predict_task_count(n_chunks)
+    var tasks = host_predict_task_count_work(n_chunks, 32 * n_samples)
     var chunk = host_predict_chunk(n_chunks, tasks)
 
     def _chunks(w: Int) {imm lower, imm span, imm key, imm i_first, imm n_samples, imm n_chunks, imm pp, imm chunk}:
@@ -1551,7 +1551,7 @@ def host_resample_indices(n: Int, count: Int, replace: Bool, seed: UInt64) raise
         # one serial loop over `count`) and the task count moves no bit
         var out = List[Int32](length=count, fill=Int32(0))
         var dp = out.unsafe_ptr()
-        var rt = host_predict_task_count(count)
+        var rt = host_predict_task_count_work(count, 32 * count)
         var rc = host_predict_chunk(count, rt)
 
         def _rows(c: Int) {imm dp, imm key, imm rc, imm count, imm n}:
@@ -1565,7 +1565,7 @@ def host_resample_indices(n: Int, count: Int, replace: Bool, seed: UInt64) raise
         return out^
     var kl = List[UInt64](length=n, fill=UInt64(0))
     var kp = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(kl.unsafe_ptr()))
-    var tasks = host_predict_task_count(n)
+    var tasks = host_predict_task_count_work(n, 32 * n)
     var chunk = host_predict_chunk(n, tasks)
 
     def _draw(c: Int) {imm kp, imm key, imm chunk, imm n}:

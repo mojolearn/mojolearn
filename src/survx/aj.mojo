@@ -383,7 +383,7 @@ def aj_fit(dur: F64P, codes: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Boo
         def low(c: Int) {imm dw, imm n, imm pw}:
             aj_min_chunk_body(c, dw, n, pw)
 
-        host_parallelize(low, mchunks)
+        host_parallelize(low, mchunks, 32 * n)
         aj_base_body(pw, mchunks, kw, n)
         _ = len(part)
     # the order by (key, index) and its unique-key rows
@@ -426,20 +426,20 @@ def aj_fit(dur: F64P, codes: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Boo
     def removed_part(c: Int) {imm t_count, imm rp, imm tsw}:
         aj_removed_part_body(c, t_count, rp, tsw)
 
-    host_parallelize(removed_part, nc)
+    host_parallelize(removed_part, nc, 32 * t_count)
     if not has_entry:
         aj_base_entrance_body(nc, tsw, enp, bsw)
 
     def entrance_part(c: Int) {imm t_count, imm enp, imm tsw}:
         aj_entrance_part_body(c, t_count, enp, tsw)
 
-    host_parallelize(entrance_part, nc)
+    host_parallelize(entrance_part, nc, 32 * t_count)
     aj_offsets_body(nc, tsw, osw)
 
     def risk(c: Int) {imm t_count, imm rp, imm enp, imm osw, imm atp}:
         aj_risk_body(c, t_count, rp, enp, osw, atp)
 
-    host_parallelize(risk, nc)
+    host_parallelize(risk, nc, 64 * t_count)
     # the all-cause curve on the table rows
     var lt = List[Float64](length=max(t_count, 1), fill=0.0)
     var row_s = List[Float64](length=max(t_count, 1), fill=0.0)
@@ -457,13 +457,13 @@ def aj_fit(dur: F64P, codes: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Boo
     def km_terms(c: Int) {imm t_count, imm obp, imm atp, imm enp, imm ltw, imm lsw, imm fdw}:
         aj_km_terms_body(c, t_count, obp, atp, enp, ltw, lsw, fdw)
 
-    host_parallelize(km_terms, nc)
+    host_parallelize(km_terms, nc, 256 * t_count)
     aj_km_offsets_body(nc, t_count, lsw, fdw, low_, ddw)
 
     def km_scan(c: Int) {imm t_count, imm ddw, imm obp, imm ltw, imm low_, imm rsw}:
         aj_km_scan_body(c, t_count, ddw, obp, ltw, low_, rsw)
 
-    host_parallelize(km_scan, nc)
+    host_parallelize(km_scan, nc, 64 * t_count)
     # the cumulative incidence on the table rows: one term per row, then the fixed-order prefix
     var row_f = List[Float64](length=max(t_count, 1), fill=0.0)
     var rfw = wp(Int(row_f.unsafe_ptr()))

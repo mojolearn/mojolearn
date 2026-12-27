@@ -76,7 +76,7 @@ def _host_level(term: Int, kind: Int, a: PdePtr, b: PdePtr, n: Int, dst: PdePtr,
             w = w // 2
         dst[k] = v[0]
 
-    host_parallelize(task, blocks)
+    host_parallelize(task, blocks, 4 * n)
 
 
 def pde_host_reduce(term: Int, kind: Int, a: PdePtr, b: PdePtr, n: Int, n0: Int, n1: Int, n2: Int, first: Int,
@@ -111,7 +111,7 @@ def _host_copy(src: PdePtr, dst: PdePtr, n: Int):
         for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
             pde_copy_point(src, dst, i)
 
-    host_parallelize(task, pde_chunks(n))
+    host_parallelize(task, pde_chunks(n), 2 * n)
 
 
 def _host_heat_explicit(r: PdeRequest, src0: PdePtr, y_out: PdePtr, mut work: List[Float32]):
@@ -140,7 +140,7 @@ def _host_heat_explicit(r: PdeRequest, src0: PdePtr, y_out: PdePtr, mut work: Li
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                 pde_heat_point(src, dst, i, n0, n1, n2, first, bc, g, c0, c1, c2)
 
-        host_parallelize(task, pde_chunks(n))
+        host_parallelize(task, pde_chunks(n), 32 * n)
         src = dst
     _ = len(work)
 
@@ -185,7 +185,7 @@ def _host_heat_implicit(r: PdeRequest, src0: PdePtr, y_out: PdePtr):
                     for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                         pde_jacobi_point(b, xs, xd, i, n0, n1, n2, first, bc, g, inv_diag, c0, c1, c2)
 
-                host_parallelize(jac, chunks)
+                host_parallelize(jac, chunks, 32 * n)
                 x = xd
                 y = xs
         else:
@@ -196,7 +196,7 @@ def _host_heat_implicit(r: PdeRequest, src0: PdePtr, y_out: PdePtr):
                 for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                     pde_cg_start_point(b, x, i, n0, n1, n2, first, bc, g)
 
-            host_parallelize(start, chunks)
+            host_parallelize(start, chunks, 8 * n)
 
             def resid(c: Int) {imm b, imm x, imm rr_, imm p, imm n, imm n0, imm n1, imm n2, imm first, imm bc,
                                imm diag, imm c0, imm c1, imm c2}:
@@ -204,7 +204,7 @@ def _host_heat_implicit(r: PdeRequest, src0: PdePtr, y_out: PdePtr):
                 for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                     pde_cg_residual_point(b, x, rr_, p, i, n0, n1, n2, first, bc, diag, c0, c1, c2)
 
-            host_parallelize(resid, chunks)
+            host_parallelize(resid, chunks, 32 * n)
             var rho = pde_host_reduce(PDE_TERM_SQ, PDE_RED_SUM, rr_, rr_, n, n0, n1, n2, first, bc, Float32(0))
             for _ in range(r.iters):  # driver-loop: over the fixed conjugate-gradient iterations
 
@@ -214,7 +214,7 @@ def _host_heat_implicit(r: PdeRequest, src0: PdePtr, y_out: PdePtr):
                     for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                         pde_cg_product_point(p, q, i, n0, n1, n2, first, bc, diag, c0, c1, c2)
 
-                host_parallelize(prod, chunks)
+                host_parallelize(prod, chunks, 32 * n)
                 var pq = pde_host_reduce(PDE_TERM_DOT, PDE_RED_SUM, p, q, n, n0, n1, n2, first, bc, Float32(0))
                 var alpha = pde_cg_ratio(rho, pq)
 
@@ -223,7 +223,7 @@ def _host_heat_implicit(r: PdeRequest, src0: PdePtr, y_out: PdePtr):
                     for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                         pde_cg_update_point(x, rr_, p, q, i, alpha)
 
-                host_parallelize(upd, chunks)
+                host_parallelize(upd, chunks, 8 * n)
                 var rho_new = pde_host_reduce(PDE_TERM_SQ, PDE_RED_SUM, rr_, rr_, n, n0, n1, n2, first, bc,
                                               Float32(0))
                 var beta = pde_cg_ratio(rho_new, rho)
@@ -234,7 +234,7 @@ def _host_heat_implicit(r: PdeRequest, src0: PdePtr, y_out: PdePtr):
                     for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                         pde_cg_direction_point(rr_, p, i, beta)
 
-                host_parallelize(dirn, chunks)
+                host_parallelize(dirn, chunks, 4 * n)
         # the new step's right-hand side is this step's solution
         var t = b
         b = x
@@ -301,7 +301,7 @@ def _host_advection(r: PdeRequest) raises:
                 for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                     pde_upwind_point(src, dst, i, n0, n1, n2, first, bc, g, u0, u1, u2)
 
-            host_parallelize(up, pde_chunks(n))
+            host_parallelize(up, pde_chunks(n), 32 * n)
         else:
             def lw(c: Int) {imm src, imm dst, imm n, imm n0, imm n1, imm n2, imm first, imm bc, imm g, imm h0, imm h1,
                             imm h2, imm q0, imm q1, imm q2, imm k01, imm k02, imm k12}:
@@ -310,7 +310,7 @@ def _host_advection(r: PdeRequest) raises:
                     pde_lax_wendroff_point(src, dst, i, n0, n1, n2, first, bc, g, h0, h1, h2, q0, q1, q2, k01, k02,
                                            k12)
 
-            host_parallelize(lw, pde_chunks(n))
+            host_parallelize(lw, pde_chunks(n), 64 * n)
         src = dst
     _ = len(work)
 
@@ -354,7 +354,7 @@ def _host_wave(r: PdeRequest) raises:
         for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
             pde_wave_start_point(prev, vel, cur, i, n0, n1, n2, first, bc, g, dt, hs0, hs1, hs2)
 
-    host_parallelize(start, pde_chunks(n))
+    host_parallelize(start, pde_chunks(n), 32 * n)
     for _ in range(1, r.steps):  # driver-loop: over the time steps after the first
         var pv = prev
         var cu = cur
@@ -366,7 +366,7 @@ def _host_wave(r: PdeRequest) raises:
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                 pde_leapfrog_point(pv, cu, nx, i, n0, n1, n2, first, bc, g, s0, s1, s2)
 
-        host_parallelize(leap, pde_chunks(n))
+        host_parallelize(leap, pde_chunks(n), 32 * n)
         prev = cu
         cur = nx
         nxt = pv
@@ -413,7 +413,7 @@ def _host_shallow_water(r: PdeRequest) raises:
             for j in range(c * PDE_HOST_CHUNK, hi):  # the task's cells
                 pde_sw_point(src, dst, j, ny, nx, bc, grav, half_g, ly, lx)
 
-        host_parallelize(task, pde_chunks(cells))
+        host_parallelize(task, pde_chunks(cells), 64 * cells)
         u = dst
         v = src
     _host_copy(u, _ptr(r.out0), cells)
@@ -470,7 +470,7 @@ def _host_spectral(r: PdeRequest) raises:
         for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
             pde_real_to_complex_point(src, z, i)
 
-    host_parallelize(gather, chunks)
+    host_parallelize(gather, chunks, 4 * n)
     _host_passes(z, w, dims, False)
     var zz = z
 
@@ -480,14 +480,14 @@ def _host_spectral(r: PdeRequest) raises:
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's modes
                 pde_poisson_point(zz, i, n0, n1, n2, first, k0, k1, k2)
 
-        host_parallelize(poisson, chunks)
+        host_parallelize(poisson, chunks, 32 * n)
     else:
         def heat(c: Int) {imm zz, imm n, imm n0, imm n1, imm n2, imm first, imm k0, imm k1, imm k2, imm dtt}:
             var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's modes
                 pde_heat_spectral_point(zz, i, n0, n1, n2, first, k0, k1, k2, dtt)
 
-        host_parallelize(heat, chunks)
+        host_parallelize(heat, chunks, 64 * n)
     _host_passes(z, w, dims, True)
     var y_out = _ptr(r.out0)
     var zr = z
@@ -497,7 +497,7 @@ def _host_spectral(r: PdeRequest) raises:
         for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
             pde_complex_real_point(zr, y_out, i)
 
-    host_parallelize(take, chunks)
+    host_parallelize(take, chunks, 4 * n)
     _ = len(zl)
     _ = len(wl)
 
@@ -526,7 +526,7 @@ def _host_burgers(r: PdeRequest) raises:
         for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
             pde_real_to_complex_point(src, y, i)
 
-    host_parallelize(gather, chunks)
+    host_parallelize(gather, chunks, 4 * n)
     # one axis: one pass, y -> z
     fft_host_pass(y, False, dims, FftPass(0, n, n, False, False, Float32(1), False), False, False, False, z)
     var z0 = z
@@ -536,7 +536,7 @@ def _host_burgers(r: PdeRequest) raises:
         for i in range(c * PDE_HOST_CHUNK, hi):  # the task's modes
             pde_dealias_point(z0, i, n)
 
-    host_parallelize(dealias, chunks)
+    host_parallelize(dealias, chunks, 8 * n)
     var inv_scale = Float32(Float64(1) / Float64(n))
     var inv_scaled = n > 1
     var inv_pass = FftPass(0, n, n, True, False, inv_scale if inv_scaled else Float32(1), inv_scaled)
@@ -549,7 +549,7 @@ def _host_burgers(r: PdeRequest) raises:
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                 pde_square_point(y, w, i)
 
-        host_parallelize(square, chunks)
+        host_parallelize(square, chunks, 8 * n)
         fft_host_pass(w, False, dims, fwd_pass, False, False, False, q)
 
         def update(c: Int) {imm z, imm q, imm n, imm kf, imm half_dt, imm nu_dt}:
@@ -557,7 +557,7 @@ def _host_burgers(r: PdeRequest) raises:
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's modes
                 pde_burgers_point(z, q, i, n, kf, half_dt, nu_dt)
 
-        host_parallelize(update, chunks)
+        host_parallelize(update, chunks, 64 * n)
     fft_host_pass(z, False, dims, inv_pass, False, False, False, y)
     var y_out = _ptr(r.out0)
 
@@ -566,7 +566,7 @@ def _host_burgers(r: PdeRequest) raises:
         for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
             pde_complex_real_point(y, y_out, i)
 
-    host_parallelize(take, chunks)
+    host_parallelize(take, chunks, 4 * n)
     _ = len(zl)
     _ = len(wl)
     _ = len(yl)

@@ -33,7 +33,7 @@ def _host_stages(a: FftPtr, b: FftPtr, tw: FftPtr, batch: Int, n: Int, radices: 
                 var line = g // per_line
                 fft_stage_point(src, dst, tw, line, g - line * per_line, n, r, ns, inverse)
 
-        host_parallelize(task, fft_chunks(total))
+        host_parallelize(task, fft_chunks(total), 16 * total)
         ns *= r
         in_a = not in_a
     return not in_a
@@ -52,7 +52,7 @@ def _filter_make(chirp: FftPtr, tw: FftPtr, n: Int, inverse: Bool, line_len: Int
         for i in range(c * FFT_HOST_CHUNK, hi):  # the task's filter elements
             fft_chirp_line_point(chirp, spp, i, n, line_len)
 
-    host_parallelize(filt, fft_chunks(line_len))
+    host_parallelize(filt, fft_chunks(line_len), 64 * line_len)
     var in_scratch = _host_stages(spp, scp, tw, 1, line_len, radices, False)
     if in_scratch:
         _ = len(spectrum)  # read by the stages above

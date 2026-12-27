@@ -47,7 +47,7 @@ from cluster.space_tree_cells import (
 )
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import (
-    host_list_ptr, host_predict_chunk, host_predict_task_count, host_predict_task_count_work,
+    host_list_ptr, host_predict_chunk, host_predict_task_count_work,
 )
 from kde.host.kde_oracle import oracle_score_samples_into
 from kde.impl.distance.distance_ops import (
@@ -786,7 +786,7 @@ def space_tree_scan_density(data: List[Float32], weights: List[Float32], n: Int,
     Answers TREE_RAN_HOST."""
     var log_total = tree_log_total(weights, n)
     oracle_score_samples_into(host_list_ptr(data), host_list_ptr(q), weights, len(weights) > 0, n, nq, d, h, kernel,
-                              kde_metric, host_list_ptr(dst), host_predict_task_count(nq))
+                              kde_metric, host_list_ptr(dst), host_predict_task_count_work(nq, nq * n * (2 * d + 32)))
     var tasks = max(host_predict_task_count_work(nq, nq), 1)
     var chunk = host_predict_chunk(nq, tasks)
 

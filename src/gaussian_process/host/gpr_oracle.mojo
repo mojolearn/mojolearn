@@ -95,7 +95,7 @@ from core.host_predict_threads import (
     HostF32Ptr,
     host_list_ptr,
     host_predict_chunk,
-    host_predict_task_count,
+    host_predict_task_count_work,
 )
 from cholesky.host.chol_oracle import (
     chol_host_hex32_bits,
@@ -703,7 +703,8 @@ def gpr_host_kernel_matrix(
             # fingerprint leaves past this branch)
             var off = Int(spec.ls_off[t])
             var ln = Int(spec.ls_len[t])
-            var tasks = host_predict_task_count(m)
+            # a cell: a distance over d features, a root and an exponential (gpr_grad_oracle.mojo `_length_grad_rows`)
+            var tasks = host_predict_task_count_work(m, cells * (2 * d + 32))
             var chunk = host_predict_chunk(m, tasks)
             # lane neighbors-cpu (2026-09-28): the scaled distance's operands
             # `ftz(identical_div(ftz(v), ftz(ls[f])))` are a pure function
@@ -762,7 +763,7 @@ def gpr_host_kernel_matrix(
             var variance = spec.params[t]
             var xfp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(x.unsafe_ptr()))
             var yfp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(y.unsafe_ptr()))
-            var fp_tasks = host_predict_task_count(m)
+            var fp_tasks = host_predict_task_count_work(m, cells * 4 * d)  # two sums over d features a cell
             var fp_chunk = host_predict_chunk(m, fp_tasks)
             def _fp_rows(c: Int) {imm xfp, imm yfp, imm slotp, imm fp_chunk, imm m, imm n, imm d, imm minmax, imm variance}:
                 var lo = c * fp_chunk

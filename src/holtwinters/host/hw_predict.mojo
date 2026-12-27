@@ -38,7 +38,7 @@ from checks.numerics import ftz, identical_mul_add
 from core.host_predict_threads import (
     host_list_ptr,
     host_predict_chunk,
-    host_predict_task_count,
+    host_predict_task_count_work,
 )
 
 
@@ -122,9 +122,7 @@ def hw_forecast_from_state_ptr(
     var out = List[Float32](length=h * bs, fill=Float32(0.0))
     var op = host_list_ptr(out)
     var cells = h * bs
-    var tasks = host_predict_task_count(cells)
-    if h * bs < 32768:
-        tasks = 1
+    var tasks = host_predict_task_count_work(cells, 8 * cells)
     var chunk = host_predict_chunk(cells, tasks)
 
     def _cells(task: Int) {imm components, imm components_len, imm bs, imm f, imm lt_shift, imm s_shift, imm cells, imm additive, imm chunk, imm op}:
@@ -208,9 +206,7 @@ def hw_predict_in_sample_ptr(
     var ld = end - start
     var out = List[Float32](length=ld * bs, fill=Float32(0.0))
     var op = host_list_ptr(out)
-    var tasks = host_predict_task_count(ld)
-    if ld * bs < 32768:
-        tasks = 1
+    var tasks = host_predict_task_count_work(ld, 4 * ld * bs)
     var chunk = host_predict_chunk(ld, tasks)
 
     def _steps(task: Int) {imm components, imm components_len, imm bs, imm f, imm start, imm ld, imm additive, imm chunk, imm op}:

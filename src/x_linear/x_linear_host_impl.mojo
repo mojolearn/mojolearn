@@ -12,7 +12,7 @@ from x_linear.enetcv_blocks import fb_host_words
 from x_decomp.ops import FP, IP, c1_code_targets_row
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count, host_predict_task_count_work
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from glm.py2mojo_rows import ROWS_HUBER_OUT, ROWS_LRCV_PROBA, ROWS_SGD_PROBA, rows_one
 from std.memory import bitcast, unsafe_memcpy
 from x_linear.dispatch_host import fit_dispatch
@@ -331,7 +331,7 @@ def x_linear_residue_host(x_addr: Int, wb_addr: Int, y_addr: Int, n: Int, d: Int
     def sums(unit: Int) {imm r, imm n, imm k, imm nb, imm pp}:
         pp.unsafe_store(unit, residue_sum_part(r, n, k, unit % nb, unit // nb))
 
-    host_parallelize(sums, cells * nb)
+    host_parallelize(sums, cells * nb, 2 * cells * n)
     for c in range(cells):  # small-loop(the 2k sums: each its partials' fold)
         dst.unsafe_store(c, fold_parts(pp, c * nb, nb))
     _ = table^
@@ -403,7 +403,7 @@ def x_linear_hits_host(x_addr: Int, wb_addr: Int, truth_addr: Int, n: Int, d: In
     def count(b: Int) {imm s, imm truth, imm n, imm k, imm strict, imm below, imm above, imm cp}:
         cp[b] = hits_part(s, truth, n, k, strict, below, above, b)
 
-    host_parallelize(count, nb)
+    host_parallelize(count, nb, 4 * n * k)
     var total = 0
     for b in range(nb):  # small-loop(the blocks' integer counts)
         total += counts[b]
@@ -430,7 +430,7 @@ def x_linear_coded_xty_host(x_addr: Int, codes_addr: Int, n: Int, d: Int, cols: 
     def part(unit: Int) {imm x, imm codes, imm n, imm d, imm shift, imm nb, imm pp}:
         pp.unsafe_store(unit, coded_xty_part(x, codes, n, d, shift, unit // nb, unit % nb))
 
-    host_parallelize(part, cells * nb)
+    host_parallelize(part, cells * nb, 2 * cells * n)
     for c in range(cells):  # small-loop(the cells: each its partials' fold)
         dst.unsafe_store(c, fold_parts(pp, c * nb, nb))
     _ = parts^
@@ -475,7 +475,7 @@ def x_linear_decision_rows_host(
     var u64p = u64.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var u8 = List[UInt8](length=1, fill=UInt8(0))
     var u8p = u8.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var t = max(1, min(host_predict_task_count(n), n))
+    var t = max(1, min(host_predict_task_count_work(n, n * k * (2 * d + 64)), n))
     var chunk = host_predict_chunk(n, t)
 
     def _rows(c: Int) {imm x, imm wb, imm out, imm sp, imm u64p, imm u8p, imm chunk, imm n, imm d, imm k, imm link, imm rows_mode}:
@@ -518,7 +518,7 @@ def x_linear_decision_huber_out_host(
     var u64 = List[UInt64](length=1, fill=UInt64(0))
     var u64p = u64.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var scal = bitcast[DType.uint64](thr)
-    var t = max(1, min(host_predict_task_count(n), n))
+    var t = max(1, min(host_predict_task_count_work(n, n * (2 * d + 32)), n))
     var chunk = host_predict_chunk(n, t)
 
     def _rows(c: Int) {imm x, imm wb, imm y, imm flags, imm pp, imm u64p, imm scal, imm chunk, imm n, imm d, imm link}:

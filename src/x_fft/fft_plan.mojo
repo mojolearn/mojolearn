@@ -455,7 +455,7 @@ def fft_twiddle_table(n: Int) -> List[Float32]:
             tp.unsafe_store(2 * t, w[0])
             tp.unsafe_store(2 * t + 1, w[1])
 
-    host_parallelize(task, fft_chunks(n))
+    host_parallelize(task, fft_chunks(n), 64 * n)
     return table^
 
 
@@ -473,7 +473,7 @@ def fft_chirp_table(n: Int, inverse: Bool) -> List[Float32]:
             tp.unsafe_store(2 * k, w[0])
             tp.unsafe_store(2 * k + 1, -w[1] if inverse else w[1])
 
-    host_parallelize(task, fft_chunks(n))
+    host_parallelize(task, fft_chunks(n), 64 * n)
     return table^
 
 
@@ -492,7 +492,7 @@ def fft_real_twiddle_table(n: Int) -> List[Float32]:
             tp.unsafe_store(2 * t, w[0])
             tp.unsafe_store(2 * t + 1, w[1])
 
-    host_parallelize(task, fft_chunks(count))
+    host_parallelize(task, fft_chunks(count), 64 * count)
     return table^
 
 
@@ -539,4 +539,4 @@ def fft_complex_copy(src_addr: Int, dst_addr: Int, count: Int) raises:
             dst.unsafe_store(2 * i, src.unsafe_load(i))
             dst.unsafe_store(2 * i + 1, Float32(0))
 
-    host_parallelize(task, fft_chunks(count))
+    host_parallelize(task, fft_chunks(count), 2 * count)

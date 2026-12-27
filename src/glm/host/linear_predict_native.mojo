@@ -3,7 +3,7 @@
 """The host prediction column of the typed linear request, with its existing kernel."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr
-from core.host_predict_threads import host_predict_task_count
+from core.host_predict_threads import host_predict_task_count_work
 from glm.estimators_host_positive import _positive  # lane binding-split-2: the leaf it moved to
 from core.host_finite_scan import host_all_finite_f32
 from core.classical_host_predict import host_ols_predict_into, host_ols_predict_targets_into
@@ -27,11 +27,11 @@ def linear_predict_host(request: LinearPredictRequest) raises -> Int:
         # intercept epilogue.
         host_ols_predict_targets_into(f32_ptr(request.x), f32_ptr(request.coef),
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=request.intercepts), f32_ptr(request.dst),
-            request.rows, request.cols, request.targets, host_predict_task_count(request.rows))
+            request.rows, request.cols, request.targets, host_predict_task_count_work(request.rows, 2 * request.rows * request.cols * request.targets))
         return 0
     var intercept = Float32(request.intercept)
     host_ols_predict_into(f32_ptr(request.x), f32_ptr(request.coef), f32_ptr(request.dst),
-        request.rows, request.cols, intercept, host_predict_task_count(request.rows))
+        request.rows, request.cols, intercept, host_predict_task_count_work(request.rows, 2 * request.rows * request.cols))
     return 0
 
 

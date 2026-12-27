@@ -35,7 +35,7 @@ def rank_tested_rows(codes: Int, n: Int, remap: List[Int32], mut rows: List[Int3
                 c += 1
         cp[t + 1] = c
 
-    host_parallelize(count, tasks)
+    host_parallelize(count, tasks, 2 * n)
     for t in range(tasks):  # small-loop(the chunk offsets: one add per chunk of cells)
         counts[t + 1] += counts[t]
     var total = counts[tasks]
@@ -55,7 +55,7 @@ def rank_tested_rows(codes: Int, n: Int, remap: List[Int32], mut rows: List[Int3
                 sp[at] = g
                 at += 1
 
-    host_parallelize(fill, tasks)
+    host_parallelize(fill, tasks, 2 * n)
     _ = len(counts)
     _ = len(remap)
 
@@ -83,7 +83,7 @@ def rank_csr_dense(indptr: Int, indices: Int, data: Int, d: Int, rows: Int, m: I
             for e in range(Int(ip[s]), Int(ip[s + 1])):  # the row's stored entries, in stored order
                 op[base + Int(ix[e])] += dv[e]
 
-    host_parallelize(unit, tasks)
+    host_parallelize(unit, tasks, 2 * m)
 
 
 def rank_rows_sorted(scores: Int, rows: Int, d: Int, by_abs: Bool, width: Int, names: Int, sorted_scores: Int):
@@ -114,5 +114,5 @@ def rank_rows_sorted(scores: Int, rows: Int, d: Int, by_abs: Bool, width: Int, n
             op[j * width + c] = keys[order[c]]
         _ = len(order)
 
-    host_parallelize(row, rows)
+    host_parallelize(row, rows, 32 * rows * d)
 

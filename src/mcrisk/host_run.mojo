@@ -89,7 +89,7 @@ def mc_tree_host(src: FPtr, rows: Int, cols: Int, scratch: FPtr) -> Int:
                 else:
                     tree_level_unit(scratch, sb, scratch, to, rr, cols, u)
 
-        host_parallelize(level, tasks)
+        host_parallelize(level, tasks, 4 * rr * cols)
         at = to
         from_at = to
         r = tree_rows_next(r)
@@ -117,7 +117,7 @@ def mc_select_host(x: FPtr, rows: Int, cols: Int, k: Int, state: UPtr, less: IPt
             for u in range(t * hc, min((t + 1) * hc, hu)):  # the task's (column, chunk) units
                 select_hist_unit(x, rows, cols, state, hist, shift, u)
 
-        host_parallelize(hist_task, ht)
+        host_parallelize(hist_task, ht, 4 * rows * cols)
         var mu = cols * MC_SELECT_BINS
         var mt = mc_tasks(mu)
         var mcn = (mu + mt - 1) // mt
@@ -126,7 +126,7 @@ def mc_select_host(x: FPtr, rows: Int, cols: Int, k: Int, state: UPtr, less: IPt
             for u in range(t * mcn, min((t + 1) * mcn, mu)):  # the task's (column, bin) units
                 select_merge_unit(hist, rows, total, u)
 
-        host_parallelize(merge_task, mt)
+        host_parallelize(merge_task, mt, 4 * hu * MC_SELECT_BINS)
         for c in range(cols):  # small-loop(columns: one 256-bin pick each)
             select_pick_unit(total, state, less, kk, shift, c)
     _ = hist_list^
@@ -159,7 +159,7 @@ def mcrisk_bs_host(aa: Int, pp: Int) raises:
         for u in range(t * chunk, min((t + 1) * chunk, n)):  # the task's options
             bs_unit(s, k, t_, r, sig, q, cp, dst, what, ss, sk, st, sr, ssig, sq, scp, u)
 
-    host_parallelize(task, tasks)
+    host_parallelize(task, tasks, 512 * n)
     mc_sabotage(dst, 0)
 
 
@@ -191,7 +191,7 @@ def mcrisk_iv_host(aa: Int, pp: Int, ff: Int) raises:
         for u in range(t * chunk, min((t + 1) * chunk, n)):  # the task's options
             iv_unit(price, s, k, t_, r, q, cp, dst, status, tol, maxiter, sp, ss, sk, st, sr, sq, scp, u)
 
-    host_parallelize(task, tasks)
+    host_parallelize(task, tasks, 16384 * n)
     mc_sabotage(dst, 0)
 
 
@@ -208,7 +208,7 @@ def mcrisk_sde_host(aa: Int, pp: Int, ff: Int) raises:
         for p in range(t * chunk, min((t + 1) * chunk, n_paths)):  # the task's paths
             sde_path_unit(dst, prm, seed, p)
 
-    host_parallelize(task, tasks)
+    host_parallelize(task, tasks, 128 * n_paths * prm.n_steps)
     mc_sabotage(dst, 0)
 
 
@@ -236,7 +236,7 @@ def mcrisk_price_host(aa: Int, pp: Int, ff: Int) raises:
         for u in range(t * chunk, min((t + 1) * chunk, units)):  # the task's path units
             price_unit(prm, seed, y, u)
 
-    host_parallelize(task, tasks)
+    host_parallelize(task, tasks, 256 * units * prm.n_steps)
     var sums = _units_y(y, units)
     _ = y_list^
     var dst = mc_fptr(mc_word(aa, 0))
@@ -271,7 +271,7 @@ def mcrisk_american_host(aa: Int, pp: Int, ff: Int) raises:
         for p in range(t * chunk, min((t + 1) * chunk, n_paths)):  # the task's paths
             lsm_path_unit(prm, seed, spath, cash, tau, p)
 
-    host_parallelize(paths, tasks)
+    host_parallelize(paths, tasks, 256 * n_paths * steps)
     for back in range(1, steps):  # driver-loop: over the exercise dates, k = steps - 1 down to 1
         var k = steps - back
 
@@ -279,7 +279,7 @@ def mcrisk_american_host(aa: Int, pp: Int, ff: Int) raises:
             for p in range(t * chunk, min((t + 1) * chunk, n_paths)):  # the task's paths
                 lsm_basis_unit(prm, spath, cash, tau, disc, rows, k, p)
 
-        host_parallelize(basis, tasks)
+        host_parallelize(basis, tasks, 32 * n_paths)
         var at = mc_tree_host(rows, n_paths, LSM_COLS, scr)
         lsm_solve_unit(scr, at, beta)
 
@@ -287,7 +287,7 @@ def mcrisk_american_host(aa: Int, pp: Int, ff: Int) raises:
             for p in range(t * chunk, min((t + 1) * chunk, n_paths)):  # the task's paths
                 lsm_decide_unit(prm, spath, cash, tau, beta, k, p)
 
-        host_parallelize(decide, tasks)
+        host_parallelize(decide, tasks, 32 * n_paths)
     var units = n_paths // 2 if prm.antithetic else n_paths
     var y_list = List[Float32](length=units * 2, fill=Float32(0))
     var y = y_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -298,7 +298,7 @@ def mcrisk_american_host(aa: Int, pp: Int, ff: Int) raises:
         for u in range(t * uc, min((t + 1) * uc, units)):  # the task's units
             lsm_final_unit(prm, cash, tau, disc, y, u)
 
-    host_parallelize(finals, ut)
+    host_parallelize(finals, ut, 64 * units)
     var sums = _units_y(y, units)
     _ = y_list^
     _ = s_list^
@@ -333,7 +333,7 @@ def _var_es_host(x: FPtr, n: Int, m: Int, k: Int, var_out: FPtr, es_out: FPtr):
         for u in range(t * chunk, min((t + 1) * chunk, units)):  # the task's (row, column) words
             select_tail_unit(x, m, state, tail, u)
 
-    host_parallelize(tails, tasks)
+    host_parallelize(tails, tasks, 4 * units)
     var scr_list = List[Float32](length=tree_scratch_words(n, m), fill=Float32(0))
     var scr = scr_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var at = mc_tree_host(tail, n, m, scr)
@@ -393,7 +393,7 @@ def _mcvar_scenarios_host(a: FPtr, m: Int, c0: Float32, dist: Int, df: Float32, 
         for i in range(t * chunk, min((t + 1) * chunk, n)):  # the task's scenarios
             scenario_unit(a, m, c0, dist, df, seed, pnl, i)
 
-    host_parallelize(scenarios, tasks)
+    host_parallelize(scenarios, tasks, 64 * n * m)
     _var_es_host(pnl, n, 1, k, var_out, es_out)
 
 
@@ -411,7 +411,7 @@ def mcrisk_stress_host(aa: Int, pp: Int) raises:
         for u in range(t * chunk, min((t + 1) * chunk, s)):  # the task's scenarios
             stress_unit(pos, shocks, m, dst, u)
 
-    host_parallelize(task, tasks)
+    host_parallelize(task, tasks, 4 * s * m)
     mc_sabotage(dst, 0)
 
 
@@ -438,7 +438,7 @@ def mcrisk_copula_host(aa: Int, pp: Int) raises -> Int:
             for u in range(t, units, tasks):  # the task's (pair, row) units
                 kt_count_unit(x, n, d, cnt, u)
 
-        host_parallelize(counts, tasks)
+        host_parallelize(counts, tasks, 4 * units * n)
         var cu = pairs * KT_WORDS * kt_chunks(n)
         var part_list = List[Int64](length=cu, fill=Int64(0))
         var part = part_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -449,7 +449,7 @@ def mcrisk_copula_host(aa: Int, pp: Int) raises -> Int:
             for u in range(t * cc, min((t + 1) * cc, cu)):  # the task's (pair, word, chunk) units
                 kt_chunk_unit(cnt, n, part, u)
 
-        host_parallelize(chunks, ct)
+        host_parallelize(chunks, ct, 2 * units * KT_WORDS)
         var tu = pairs * KT_WORDS
         var tot_list = List[Int64](length=tu, fill=Int64(0))
         var tot = tot_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -478,7 +478,7 @@ def mcrisk_copula_host(aa: Int, pp: Int) raises -> Int:
             for i in range(t * chunk, min((t + 1) * chunk, n)):  # the task's samples
                 copula_rvs_unit(family, d, prm, seed, dst, i)
 
-        host_parallelize(samples, tasks)
+        host_parallelize(samples, tasks, n * d * (2 * d + 128))
     else:
         var x = mc_fptr(mc_word(aa, 1))
         var work_list = List[Float32](length=n * d, fill=Float32(0))
@@ -488,7 +488,7 @@ def mcrisk_copula_host(aa: Int, pp: Int) raises -> Int:
             for i in range(t * chunk, min((t + 1) * chunk, n)):  # the task's observations
                 copula_density_unit(family, task, d, prm, x, work, dst, i)
 
-        host_parallelize(rows, tasks)
+        host_parallelize(rows, tasks, n * d * (4 * d + 256))
         _ = work_list^
     _ = prm_list^
     mc_sabotage(dst, 0)

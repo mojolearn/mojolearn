@@ -1364,7 +1364,7 @@ def mamba2_block_forward(
         var _l1_a2 = Int32(nh)
         def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2}:
             mamba_a_from_a_log_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2)
-        host_launch(_launch_1, launch_count((_grid(nh), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+        host_launch(_launch_1, launch_count((_grid(nh), 1, 1), (MAMBA2_TPB, 1, 1)), 40)  # (lane w944a: these launches stated 0; one index's scalar operations from its cell's loops)
     else:
         ctx.enqueue_function[mamba_a_from_a_log_kernel](
             stages.a_out.unsafe_ptr(),
@@ -1395,7 +1395,7 @@ def mamba2_block_forward(
             var _l2_a10 = Int32(dip)
             def _launch_2(gid_: Int) {imm _l2_a0, imm _l2_a1, imm _l2_a2, imm _l2_a3, imm _l2_a4, imm _l2_a5, imm _l2_a6, imm _l2_a7, imm _l2_a8, imm _l2_a9, imm _l2_a10}:
                 m2_conv_cell_kernel_cell(gid_, _l2_a0, _l2_a1, _l2_a2, _l2_a3, _l2_a4, _l2_a5, _l2_a6, _l2_a7, _l2_a8, _l2_a9, _l2_a10)
-            host_launch(_launch_2, launch_count((_grid(b * l * cd), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+            host_launch(_launch_2, launch_count((_grid(b * l * cd), 1, 1), (MAMBA2_TPB, 1, 1)), 4 * M2_D_CONV + 48)
         else:
             ctx.enqueue_function[m2_conv_cell_kernel](
                 stages.conv_out.unsafe_ptr(),
@@ -1428,7 +1428,7 @@ def mamba2_block_forward(
             var _l3_a10 = Int32(dip)
             def _launch_3(gid_: Int) {imm _l3_a0, imm _l3_a1, imm _l3_a2, imm _l3_a3, imm _l3_a4, imm _l3_a5, imm _l3_a6, imm _l3_a7, imm _l3_a8, imm _l3_a9, imm _l3_a10}:
                 m2_conv_kernel_cell(gid_, _l3_a0, _l3_a1, _l3_a2, _l3_a3, _l3_a4, _l3_a5, _l3_a6, _l3_a7, _l3_a8, _l3_a9, _l3_a10)
-            host_launch(_launch_3, launch_count((_grid(b * cd), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+            host_launch(_launch_3, launch_count((_grid(b * cd), 1, 1), (MAMBA2_TPB, 1, 1)), l * (4 * M2_D_CONV + 48))
         else:
             ctx.enqueue_function[m2_conv_kernel](
                 stages.conv_out.unsafe_ptr(),
@@ -1603,7 +1603,7 @@ def mamba2_block_forward(
                 var _l8_a11 = Int32(dip)
                 def _launch_8(gid_: Int) {imm _l8_a0, imm _l8_a1, imm _l8_a2, imm _l8_a3, imm _l8_a4, imm _l8_a5, imm _l8_a6, imm _l8_a7, imm _l8_a8, imm _l8_a9, imm _l8_a10, imm _l8_a11}:
                     m2_step_upstream_kernel_cell(gid_, _l8_a0, _l8_a1, _l8_a2, _l8_a3, _l8_a4, _l8_a5, _l8_a6, _l8_a7, _l8_a8, _l8_a9, _l8_a10, _l8_a11)
-                host_launch(_launch_8, launch_count((_grid(b * nh * p_dim), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+                host_launch(_launch_8, launch_count((_grid(b * nh * p_dim), 1, 1), (MAMBA2_TPB, 1, 1)), 8 * M2_D_STATE + 48)
             else:
                 ctx.enqueue_function[m2_step_upstream_kernel](
                     stages.skip_out.unsafe_ptr(),
@@ -1761,7 +1761,7 @@ def mamba2_block_forward(
             var _l10_a8 = Int32(cd)
             def _launch_10(gid_: Int) {imm _l10_a0, imm _l10_a1, imm _l10_a2, imm _l10_a3, imm _l10_a4, imm _l10_a5, imm _l10_a6, imm _l10_a7, imm _l10_a8}:
                 m2_skip_kernel_cell(gid_, _l10_a0, _l10_a1, _l10_a2, _l10_a3, _l10_a4, _l10_a5, _l10_a6, _l10_a7, _l10_a8)
-            host_launch(_launch_10, launch_count((_grid(m * nh * p_dim), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+            host_launch(_launch_10, launch_count((_grid(m * nh * p_dim), 1, 1), (MAMBA2_TPB, 1, 1)), 16)
         else:
             ctx.enqueue_function[m2_skip_kernel](
                 stages.skip_out.unsafe_ptr(),
@@ -1880,7 +1880,7 @@ def mamba2_block_forward(
         var _l13_a3 = Int32(m * dm)
         def _launch_13(gid_: Int) {imm _l13_a0, imm _l13_a1, imm _l13_a2, imm _l13_a3}:
             residual_add_kernel_cell(gid_, _l13_a0, _l13_a1, _l13_a2, _l13_a3)
-        host_launch(_launch_13, launch_count((_grid(m * dm), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+        host_launch(_launch_13, launch_count((_grid(m * dm), 1, 1), (MAMBA2_TPB, 1, 1)), 8)
     else:
         ctx.enqueue_function[residual_add_kernel](
             stages.residual_out.unsafe_ptr(),

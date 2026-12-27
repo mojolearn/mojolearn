@@ -285,7 +285,7 @@ struct HostGroveForest(Movable):
         if tasks == 1:
             _rows_task(0)
         else:
-            host_parallelize(_rows_task, tasks)
+            host_parallelize(_rows_task, tasks, 16 * rows * self.trees)
         _ = len(scratch)
         for c in range(tasks):
             if failed[c] != 0:

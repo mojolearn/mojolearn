@@ -28,6 +28,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.host_parallel import host_parallelize
 from nlme.hd import NlmeArena
 from nlme.spec import NF, NI
+from nlme.layout import NLME_RECORD_WORK, NLME_SEARCH_EVALS, NLME_SUBJECT_WORK
 from nlme.pk import HdWords
 from nlme.passes import (
     TASK_OBJ, TASK_DIAG, TASK_EBV, pas_stage_subject, pas_stage_pass, pas_stage_final, pas_stage_simulate,
@@ -196,7 +197,9 @@ def pas_host_subject[X: Bool](task: Int, sp: NI, fsp: NF, php: NF, rf: NF, ri: N
                           residuals, t, NlmeArena(ap, ap + HdWords[X].E))
         _ = aw^
 
-    host_parallelize(subject, n_sub)
+    # a search's evaluations of every record, or the one of a stage that reads the etas it is given
+    var evals = NLME_SEARCH_EVALS if task == TASK_OBJ or posthoc else 1
+    host_parallelize(subject, n_sub, Int(off[n_sub]) * evals * NLME_RECORD_WORK)
 
 
 def pas_host_evaluate[X: Bool](sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, n_sub: Int, np: Int,
@@ -218,8 +221,8 @@ def pas_host_evaluate[X: Bool](sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI
     def final(t: Int) {imm sp, imm fsp, imm php, imm cov, imm ncov, imm eout, imm carry, imm rp, imm outp}:
         pas_stage_final[X](sp, fsp, php, cov, ncov, eout, carry, rp, outp, t)
 
-    host_parallelize(one_pass, n_sub * np)
-    host_parallelize(final, n_sub)
+    host_parallelize(one_pass, n_sub * np, Int(off[n_sub]) * np * NLME_RECORD_WORK)
+    host_parallelize(final, n_sub, n_sub * NLME_SUBJECT_WORK)
 
 
 def pas_host_simulate[X: Bool](sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, seed: UInt64, eta: NF,
@@ -233,4 +236,4 @@ def pas_host_simulate[X: Bool](sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI
                            NlmeArena(ap, ap + HdWords[X].E))
         _ = aw^
 
-    host_parallelize(unit, n_rep * n_sub)
+    host_parallelize(unit, n_rep * n_sub, n_rep * n_rec * NLME_RECORD_WORK)

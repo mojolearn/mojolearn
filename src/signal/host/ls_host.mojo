@@ -109,7 +109,7 @@ def ls_run_host(req: LsRequest):
             for j in range(c * LS_CHUNK, min((c + 1) * LS_CHUNK, nfreq)):  # the task's frequencies
                 ls_freq_unit(j, fq, x, w, wy, n, unit, floating, norm, scal, dst)
 
-        host_parallelize(ftask, _tasks(nfreq, LS_CHUNK))
+        host_parallelize(ftask, _tasks(nfreq, LS_CHUNK), 128 * nfreq * n)
     elif req.op == LS_OP_MODEL:
         var fw = scal + LS_SCAL_WORDS
         ls_model_fit_unit(req.freq, x, w, wy, n, unit, floating, req.precenter, scal, fw)
@@ -121,7 +121,7 @@ def ls_run_host(req: LsRequest):
             for i in range(c * LS_CHUNK, min((c + 1) * LS_CHUNK, n_fit)):  # the task's fit times
                 ls_model_point(i, freq, tf, unit, fw, dst)
 
-        host_parallelize(mtask, _tasks(n_fit, LS_CHUNK))
+        host_parallelize(mtask, _tasks(n_fit, LS_CHUNK), 256 * n_fit)
     else:
         var fw = scal + LS_SCAL_WORDS
         ls_fap_scal_unit(req.fmax, unit, n, scal, fw)
@@ -136,5 +136,5 @@ def ls_run_host(req: LsRequest):
             for i in range(c * LS_CHUNK, min((c + 1) * LS_CHUNK, n_power)):  # the task's power values
                 dst[i] = ls_fap_point(pw[i], n, method, w_eff, n_eff, gam)
 
-        host_parallelize(ptask, _tasks(n_power, LS_CHUNK))
+        host_parallelize(ptask, _tasks(n_power, LS_CHUNK), 512 * n_power)
     _ = len(ws)  # read by the tasks above

@@ -60,7 +60,7 @@ from std.sys.info import simd_width_of
 from core.host_parallel import host_parallelize
 
 from checks.numerics import ftz, identical_mul_add, identical_mul_add_simd
-from core.host_predict_threads import host_predict_task_count
+from core.host_predict_threads import host_predict_task_count_work
 from gemm.contract import (
     GEMM_ORACLE_HOST_SABOTAGE,
     OP_NN,
@@ -82,8 +82,6 @@ comptime CHAINS = 8
 #: Output rows per tile: a leaf's slab of the right operand is reused across
 #: these rows while it is in cache. A schedule knob.
 comptime ROW_TILE = 16
-#: The fewest multiply-adds worth a second thread.
-comptime MIN_TASK_WORK = 1 << 17
 #: The largest fold depth: P <= CONTRACT_MAX_LEAVES = 1024 leaves.
 comptime MAX_LEVELS = 12
 comptime SUB_LO = UInt32(0x007FFFFF)
@@ -106,31 +104,16 @@ def _suspect(raw: GV) -> GU:
 
 
 def gemm_tasks(rows: Int, work: Int) -> Int:
-    """The policy's task count for `rows` independent units, capped so each
-    task has at least MIN_TASK_WORK multiply-adds."""
-    var t = host_predict_task_count(rows)
-    var cap = work // MIN_TASK_WORK
-    if cap < 1:
-        cap = 1
-    return t if t < cap else cap
-
-
-def parallel_tasks(total: Int, per_task_min: Int) -> Int:
-    """Tasks for an element loop of `total` elements: the policy's count,
-    at least `per_task_min` elements each."""
-    var cap = total // per_task_min
-    if cap < 1:
-        cap = 1
-    var t = host_predict_task_count(total)
-    return t if t < cap else cap
-
+    """The host's task count for `rows` independent units of `work`
+    multiply-adds together (the one grain rule)."""
+    return host_predict_task_count_work(rows, work)
 
 # ------------------------------------------------------------------ operands
 
 
 def _has_subnormal(p: FP, n: Int) -> Bool:
     """True when any of the n words is a nonzero subnormal (parallel scan)."""
-    var tasks = parallel_tasks(n, 1 << 20)
+    var tasks = host_predict_task_count_work(n, n // 2)  # GW words an operation
     var chunk = (n + tasks - 1) // tasks
     var flags = List[Int32](length=tasks, fill=Int32(0))
     var fp = flags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -165,7 +148,7 @@ def _has_subnormal(p: FP, n: Int) -> Bool:
 
 def _flush_copy(src: FP, dst: FP, n: Int):
     """dst = ftz(src), word by word (parallel)."""
-    var tasks = parallel_tasks(n, 1 << 18)
+    var tasks = host_predict_task_count_work(n, 2 * n)
     var chunk = (n + tasks - 1) // tasks
 
     def _cp(c: Int) {imm src, imm dst, imm chunk, imm n}:
@@ -188,7 +171,7 @@ def _flush_copy(src: FP, dst: FP, n: Int):
 def _transpose_flush(src: FP, dst: FP, rows: Int, cols: Int):
     """dst[c * rows + r] = ftz(src[r * cols + c]): a [rows x cols] matrix
     laid out [cols x rows], flushed (parallel over the destination rows)."""
-    var tasks = parallel_tasks(rows * cols, 1 << 18)
+    var tasks = host_predict_task_count_work(rows * cols, 2 * rows * cols)
     if tasks > cols:
         tasks = cols
     var chunk = (cols + tasks - 1) // tasks
@@ -509,7 +492,7 @@ def gemm_host_into(
     if tasks <= 0:
         tasks = gemm_tasks(m, work)
         # Few rows, many leaves: split the leaves instead.
-        if pcount > 1 and m < 4 * host_predict_task_count(pcount):
+        if pcount > 1 and m < 4 * host_predict_task_count_work(pcount, work):
             var lt = gemm_tasks(pcount, work)
             if lt > tasks:
                 tasks = lt

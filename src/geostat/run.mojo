@@ -872,7 +872,7 @@ def predict_general_host(q: PredictRequest) raises:
         _ = len(rhs)
         _ = len(sol)
 
-    host_parallelize(_block, blocks)
+    host_parallelize(_block, blocks, nt * w * (w + 64))
 
 
 def predict_host[unbounded: Bool](q: PredictRequest) raises:
@@ -923,7 +923,7 @@ def predict_host[unbounded: Bool](q: PredictRequest) raises:
         _ = len(cross)
         _ = len(scratch)
 
-    host_parallelize(_block, blocks)
+    host_parallelize(_block, blocks, nt * n * (n + 2 * d + 64))
     _ = len(lfac)
 
 
@@ -975,7 +975,7 @@ def local_general_host(q: LocalRequest) raises:
         _ = len(dist)
         _ = len(idx)
 
-    host_parallelize(_block, blocks)
+    host_parallelize(_block, blocks, nt * (n * (2 * d + 16) + words * 16 + 2 * k * k * k))
 
 
 def local_host[unbounded: Bool](q: LocalRequest) raises:
@@ -1025,7 +1025,7 @@ def local_host[unbounded: Bool](q: LocalRequest) raises:
         _ = len(dist)
         _ = len(idx)
 
-    host_parallelize(_block, blocks)
+    host_parallelize(_block, blocks, nt * (n * (2 * d + 16) + words * 16 + 2 * k * k * k))
 
 
 def bins_host(q: BinsRequest) raises:

@@ -447,7 +447,7 @@ def _set_gather_given(address: Int, u: Int, count: Int, dst: Int, split: Bool):
             return
         _set_gather_given_span(address, u, first, min(per, count - first), dst)
 
-    host_parallelize(_chunk, chunks)
+    host_parallelize(_chunk, chunks, 4 * count)  # a row: its pick and a converted word an output (one at least)
 
 
 def _set_gather(address: Int, u: Int, count: Int, width: Int, dst_x: Int, dst_y: Int, dst_w: Int, split: Bool):
@@ -468,7 +468,7 @@ def _set_gather(address: Int, u: Int, count: Int, width: Int, dst_x: Int, dst_y:
         _set_gather_span(MutPointer[MemberSetRun, MutUntrackedOrigin](unsafe_from_address=address), u, first,
             min(per, count - first), dst_x, dst_y, dst_w)
 
-    host_parallelize(_chunk, chunks)
+    host_parallelize(_chunk, chunks, 2 * count * (width + 2))  # a row: its pick, width words moved, a target, a weight
 
 
 def _set_cover_span(targets: Int, draw: Int, wide: Bool, first: Int, count: Int, classes: Int, seen: Int) -> Bool:
@@ -526,7 +526,7 @@ def _set_cover_unit(address: Int, u: Int, split: Bool) -> Bool:
     if chunks == 1:
         _part(0)
     else:
-        host_parallelize(_part, chunks)
+        host_parallelize(_part, chunks, 4 * count)  # a row: its pick, its code tested and marked
     var covered = True
     for part in range(chunks):  # driver-loop: over the parts of this unit's rows
         if outside[part] != UInt8(0):
@@ -783,7 +783,10 @@ def member_set_fit_free(mut run: MemberSetRun) -> Bool:
         _member_set_lane(address, lane)
 
     if len(run.cover_units) > 0:
-        host_parallelize(_cover, cover_lanes)
+        # a cover unit marks the codes of its rows (`_set_cover_span`: a pick, a test and a mark a row); the set's rows
+        # stand for a unit's own count, which this split does not read. The member fits below state no work: what a
+        # fit costs is not known where it is split, and a fit is a whole item at any thread count
+        host_parallelize(_cover, cover_lanes, 4 * len(run.cover_units) * run.rows)
         for u in range(len(run.plans)):  # driver-loop: over the members (the cover verdicts)
             if run.uncovered[u] != UInt8(0):
                 return False
@@ -983,7 +986,7 @@ def member_eval_columns(source: Int, rows: Int, cols: Int, columns: Int, count: 
             return
         _eval_columns_span(source, cols, columns, count, wide, first, min(per, rows - first), dst_address)
 
-    host_parallelize(_chunk, chunks)
+    host_parallelize(_chunk, chunks, 2 * rows * count)
     _ = len(dst)
     return True
 

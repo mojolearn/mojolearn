@@ -30,7 +30,7 @@ def gbdt_start_planes(starts: List[Float64], dim: Int, n_rows: Int) -> List[Floa
             for r in range(d * n_rows, (d + 1) * n_rows):  # native data loop (one plane's rows)
                 pp[][r] = v
 
-        host_parallelize(fill, min(dim, len(starts)))
+        host_parallelize(fill, min(dim, len(starts)), dim * n_rows)
     return planes^
 
 

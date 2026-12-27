@@ -33,7 +33,7 @@ def _passes[INVERSE: Bool](a: NttPtr, tw: NttPtr, c: NttPtr, log_len: Int) raise
             for u in range(t * NTT_PASS_CHUNK, min(units, (t + 1) * NTT_PASS_CHUNK)):  # the task's units
                 ntt_pass_unit[INVERSE](u, a, tw, c, log_half, stages, log_len)
 
-        host_parallelize(task, _tasks(units, NTT_PASS_CHUNK))
+        host_parallelize(task, _tasks(units, NTT_PASS_CHUNK), 32 * (1 << log_len))
         done += stages
 
 
@@ -68,14 +68,14 @@ def ntt_conv_host(p: SigProgram) raises:
             for j in range(t * NTT_WORD_CHUNK, min(roots, (t + 1) * NTT_WORD_CHUNK)):  # the task's roots
                 ntt_twiddle_unit(j, c, tw)
 
-        host_parallelize(roots_task, _tasks(roots, NTT_WORD_CHUNK))
+        host_parallelize(roots_task, _tasks(roots, NTT_WORD_CHUNK), 32 * roots)
 
         def load_task(t: Int) {imm in1, imm in2, imm a, imm b, imm g, imm flip, imm c, imm length}:
             for j in range(t * NTT_WORD_CHUNK, min(length, (t + 1) * NTT_WORD_CHUNK)):  # the task's words
                 ntt_load_unit(j, in1, a, g, 0, False, c)
                 ntt_load_unit(j, in2, b, g, 1, flip, c)
 
-        host_parallelize(load_task, _tasks(length, NTT_WORD_CHUNK))
+        host_parallelize(load_task, _tasks(length, NTT_WORD_CHUNK), 16 * length)
         _passes[False](a, tw, c, log_len)
         _passes[False](b, tw, c, log_len)
 
@@ -83,7 +83,7 @@ def ntt_conv_host(p: SigProgram) raises:
             for j in range(t * NTT_WORD_CHUNK, min(length, (t + 1) * NTT_WORD_CHUNK)):  # the task's words
                 ntt_product_unit(j, a, b, c)
 
-        host_parallelize(product_task, _tasks(length, NTT_WORD_CHUNK))
+        host_parallelize(product_task, _tasks(length, NTT_WORD_CHUNK), 16 * length)
         _passes[True](a, tw, c, log_len)
         var into = res + i * total
 
@@ -91,7 +91,7 @@ def ntt_conv_host(p: SigProgram) raises:
             for o in range(t * NTT_WORD_CHUNK, min(total, (t + 1) * NTT_WORD_CHUNK)):  # the task's output words
                 ntt_take_unit(o, a, into, g, c)
 
-        host_parallelize(take_task, _tasks(total, NTT_WORD_CHUNK))
+        host_parallelize(take_task, _tasks(total, NTT_WORD_CHUNK), 16 * total)
         _ = len(words)  # read through `c` above
     var table = ntt_crt_table(count)
     var crt = NttWPtr(unsafe_from_address=Int(table.unsafe_ptr()))
@@ -100,7 +100,7 @@ def ntt_conv_host(p: SigProgram) raises:
         for o in range(t * NTT_WORD_CHUNK, min(total, (t + 1) * NTT_WORD_CHUNK)):  # the task's output words
             ntt_rebuild_unit(o, res, total, count, crt, y, kind)
 
-    host_parallelize(rebuild_task, _tasks(total, NTT_WORD_CHUNK))
+    host_parallelize(rebuild_task, _tasks(total, NTT_WORD_CHUNK), 64 * total * count)
     _ = len(table)  # every list below was read or written through its address above
     _ = len(line_a)
     _ = len(line_b)

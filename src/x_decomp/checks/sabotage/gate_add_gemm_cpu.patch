@@ -44,7 +44,7 @@ index 374083377f..fc28124c67 100644
      def _gemm_simd(a: F32Ptr, b: F32Ptr, c: F32Ptr, m: Int, k: Int, n: Int, ta: Bool, tb: Bool):
 @@ -403,6 +408,11 @@ struct HostExec(Exec):
  
-             xd_parallel(elim, (rows + LU_ROWS - 1) // LU_ROWS)
+             xd_parallel(elim, (rows + LU_ROWS - 1) // LU_ROWS, rows * (n - k))
          lu_finish_host(a, n * n)
 +        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE gate-cpu (lane w3-fix-9-s4): the host LU's every normal word one ulp up, the host bindings only
 +            for t in range(n * n):

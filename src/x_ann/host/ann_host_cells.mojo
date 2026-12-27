@@ -36,28 +36,18 @@ from std.sys import llvm_intrinsic
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
-
-#: Scalar operations one task should carry at least, so a small call (a
-#: fixture, a handful of queries) stays on the calling thread.
-comptime ANN_ROWS_GRAIN = 1 << 15
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 
 
 def ann_task_count(n: Int, cost: Int) -> Int:
     """How many contiguous tasks `ann_rows` splits `n` indices of `cost`
-    operations each into (1 means the calling thread alone)."""
+    operations each into (1 means the calling thread alone; the one grain
+    rule)."""
     if n <= 1:
         return 1
-    var c = cost if cost > 1 else 1
-    var want = (n * c) // ANN_ROWS_GRAIN
-    if want > n:
-        want = n
-    if want <= 1:
-        return 1
-    var tasks = host_predict_task_count(want)
+    var tasks = host_predict_task_count_work(n, n * max(cost, 1))
     var chunk = host_predict_chunk(n, tasks)
     return (n + chunk - 1) // chunk
-
 
 def ann_tasks[F: def(Int) -> None](ref body: F, tasks: Int):
     """`body(c)` for every task c in [0, tasks): the one place the ann host

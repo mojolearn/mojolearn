@@ -127,7 +127,7 @@ from core.host_predict_threads import (
     HostI64Ptr,
     host_list_ptr,
     host_predict_chunk,
-    host_predict_task_count,
+    host_predict_task_count_work,
 )
 
 
@@ -214,7 +214,7 @@ def host_gemm_nt(
     var z = List[Float32](length=m * n, fill=Float32(0.0))
     host_gemm_nt_into(
         host_list_ptr(x), host_list_ptr(y), host_list_ptr(z), m, n, k,
-        host_predict_task_count(m),
+        host_predict_task_count_work(m, 2 * m * n * k),
     )
     return z^
 
@@ -230,7 +230,7 @@ def host_ols_predict(
     var out = List[Float32](length=n_rows, fill=Float32(0.0))
     host_ols_predict_into(
         host_list_ptr(x), host_list_ptr(coef), host_list_ptr(out), n_rows,
-        n_features, intercept, host_predict_task_count(n_rows),
+        n_features, intercept, host_predict_task_count_work(n_rows, 2 * n_rows * n_features),
     )
     return out^
 
@@ -293,7 +293,7 @@ def host_qn_decision(
     var z = List[Float32](length=n_rows, fill=Float32(0.0))
     host_qn_decision_into(
         host_list_ptr(x), host_list_ptr(w), host_list_ptr(z), n_rows,
-        n_features, fit_intercept, host_predict_task_count(n_rows),
+        n_features, fit_intercept, host_predict_task_count_work(n_rows, 2 * n_rows * n_features),
     )
     return z^
 
@@ -390,7 +390,7 @@ def host_qn_decision_multi(
     var z = List[Float32](length=n_rows * n_classes, fill=Float32(0.0))
     host_qn_decision_multi_into(
         host_list_ptr(x), host_list_ptr(w), host_list_ptr(z), n_rows,
-        n_features, n_classes, fit_intercept, host_predict_task_count(n_rows),
+        n_features, n_classes, fit_intercept, host_predict_task_count_work(n_rows, 2 * n_rows * n_features * n_classes),
     )
     return z^
 
@@ -512,7 +512,7 @@ def host_pca_transform(
     host_pca_transform_into(
         host_list_ptr(x), host_list_ptr(mu), host_list_ptr(components),
         host_list_ptr(out), n_rows, n_cols, n_components,
-        host_predict_task_count(n_rows),
+        host_predict_task_count_work(n_rows, 2 * n_rows * n_cols * n_components),
     )
     return out^
 

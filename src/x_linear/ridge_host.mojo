@@ -101,7 +101,7 @@ def _ridge_positive_host(fw: FP, d: Int, t_n: Int, fi: Bool, alpha: Float32, pos
             sti(states_p, tt, state)
         _ = len(words)  # read and written through its address above
 
-    par_rows(targets, t_n, 1)
+    par_rows(targets, t_n, 1, work=t_n * (4 * d * d * d + 64))
     var trusted = True
     var cut = False
     for tt in range(t_n):  # small-loop(the targets' states)
@@ -136,7 +136,7 @@ def _ridge_ff_positive_host(sh: FP, sl: FP, d: Int, t_n: Int, fi: Bool, alpha: F
             sti(states_p, tt, state)
         _ = len(words)  # read and written through its address above
 
-    par_rows(targets, t_n, 1)
+    par_rows(targets, t_n, 1, work=16 * t_n * (4 * d * d * d + 64))
     var ok = True
     var cut = False
     for tt in range(t_n):  # small-loop(the targets' states)
@@ -175,8 +175,8 @@ def _ridge_ff_host(x: FP, y: FP, n: Int, d: Int, t_n: Int, fi: Bool, sw: Bool, w
 
     # TOMBSTONE: MOJOLEARN_CLASSICAL_RIDGECV_FF_BLOCKED (unmeasured opt-in arm; non-owner sites) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 5ff76a71a1.
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_RIDGECV_FF_BLOCKED.expdel2-21-linear.patch; record in docs/TOMBSTONES.md.
-    par_rows(means, nm, 1)
-    par_rows(cells, units - nm, 1)
+    par_rows(means, nm, 1, work=16 * nm * n)
+    par_rows(cells, units - nm, 1, work=16 * (units - nm) * n)
     var ok: Bool
     if pos.on:
         ok = _ridge_ff_positive_host(sh, sl, d, t_n, fi, alpha, pos, res)
@@ -335,7 +335,7 @@ def _ridge_fit_host[PER_TARGET: Bool](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: 
                                         lo, hi, t_n, rx)
                     _ = zb^
 
-            par_rows(rows_loo, n)
+            par_rows(rows_loo, n, work=4 * n * (d + t_n) * (d + 4))
             if store:
                 # cv_results_[:, :, a]: one word per (sample, target), split across the workers (paid only with
                 # store_cv_results; the default fit never enters this branch)
@@ -350,7 +350,7 @@ def _ridge_fit_host[PER_TARGET: Bool](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: 
                     for c in range(lo, hi):  # the block's (sample, target) cells
                         ridge_cv_cell(fwp + la, fwp + lb, n, t_n, a_n, a, c, resp, cv_at)
 
-                par_rows(rows_cv, n * t_n)
+                par_rows(rows_cv, n * t_n, work=16 * n * t_n)
             # each target's error in the blocked order (cgr-linear), then their mean (scikit-learn's mean over the
             # samples and the targets; one target: its error)
             var err = Float32(0)

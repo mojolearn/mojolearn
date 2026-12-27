@@ -33,7 +33,7 @@ from causal.causal_words import LogitSpec, LinearSpec
 from causal.nuisance import linear_fit, linear_predict, logit_fit, logit_proba
 from causal.bodies import w64, wf32, x_impute_row, x_blend_word
 from core.classical_host_predict import host_qn_decision_into
-from core.host_predict_threads import host_predict_task_count
+from core.host_predict_threads import host_predict_task_count_work
 
 comptime META_S = 0
 comptime META_T = 1
@@ -135,7 +135,7 @@ def meta_impute(x: F32P, d: Int, y: F64P, t: F64P, n: Int, coefs: F32P, dst: F64
     `k_impute`), from the float32 decisions of mu0 and mu1."""
     var width = d + 1
     var z = List[Float32](length=2 * n, fill=0.0)
-    var tasks = host_predict_task_count(n)
+    var tasks = host_predict_task_count_work(n, 2 * n * d)
     host_qn_decision_into(x, coefs + XL_MU0 * width, ptr32(z), n, d, True, tasks)
     host_qn_decision_into(x, coefs + XL_MU1 * width, ptr32(z) + n, n, d, True, tasks)
     var zw = wf32(Int(z.unsafe_ptr()))

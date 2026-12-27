@@ -5,7 +5,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.shared_slot import SharedSlot
 from core.hostptr import f32_ptr, read_f32
 from core.host_finite_scan import host_finite_status
-from core.host_predict_threads import host_predict_task_count
+from core.host_predict_threads import host_predict_task_count_work
 from core.classical_host_predict import host_tsvd_transform_into, host_inverse_transform_into
 # lane binding-split-2: the bodies left glm/estimators_host_impl.mojo whole.
 from glm.estimators_host_positive import _positive
@@ -78,12 +78,12 @@ struct TSVDHostKernels(TSVDNativeKernels):
             var components = read_f32(r.components, r.count * r.features)
             var mean = List[Float32]()
             host_inverse_transform_into(f32_ptr(r.source), components, mean, dst,
-                r.rows, r.features, r.count, False, host_predict_task_count(r.rows))
+                r.rows, r.features, r.count, False, host_predict_task_count_work(r.rows, 2 * r.rows * r.features * r.count))
             return 0
         var finite = Int(host_finite_status(r.source, r.rows * r.features)) if r.test_finite else 0
         if finite == 0:
             host_tsvd_transform_into(f32_ptr(r.source), f32_ptr(r.components), dst,
-                r.rows, r.features, r.count, host_predict_task_count(r.rows))
+                r.rows, r.features, r.count, host_predict_task_count_work(r.rows, 2 * r.rows * r.features * r.count))
         return finite
 
     @staticmethod

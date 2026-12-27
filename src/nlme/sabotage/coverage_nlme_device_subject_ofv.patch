@@ -18,9 +18,9 @@ diff --git a/nlme/passes_columns.mojo b/nlme/passes_columns.mojo
  from nlme.hd import NlmeArena
  from nlme.spec import NF, NI
 +from nlme.layout import OUT_STRIDE
+ from nlme.layout import NLME_RECORD_WORK, NLME_SEARCH_EVALS, NLME_SUBJECT_WORK
  from nlme.pk import HdWords
  from nlme.passes import (
-     TASK_OBJ, TASK_DIAG, TASK_EBV, pas_stage_subject, pas_stage_pass, pas_stage_final, pas_stage_simulate,
 @@ -91,6 +92,9 @@ def nlme_pas_subject_kernel[X: Bool](task: Int32, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI
          var wp = ws + t * HdWords[X].WORDS
          pas_stage_subject[X](Int(task), sp, fs, phi, rf, ri, off, cov, Int(ncov), eta_in, eta_out, rec, carry, y_out,

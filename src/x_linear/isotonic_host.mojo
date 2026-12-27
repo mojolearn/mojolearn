@@ -36,7 +36,7 @@ def _iso_sort_host(x: FP, y: FP, perm: IP, tmp: IP, nk: Int):
             hi = nk
         if lo < hi:
             iso_merge_passes(x, y, perm, tmp, lo, hi, 1)
-    host_parallelize(_sort_chunk, tasks)
+    host_parallelize(_sort_chunk, tasks, 64 * nk)
     iso_merge_passes(x, y, perm, tmp, 0, nk, chunk)
 
 

@@ -926,7 +926,7 @@ def _gls_host_grid(
         for w in range(lo, hi):
             ltp[w] = border_table_entry(w, border_type)
 
-    host_parallelize_pool_env(_lt_task, lt_tasks)
+    host_parallelize_pool_env(_lt_task, lt_tasks, 32 * (sn + 1))
     var idx = List[UInt32](length=max(sn, 1), fill=UInt32(0))
     if sampled:
         for i in range(sn):
@@ -1022,7 +1022,7 @@ def _gls_host_grid(
         cp[f] = nb
         mp[f] = m
 
-    host_parallelize_pool_env(_col, n_features)
+    host_parallelize_pool_env(_col, n_features, n_features * (32 * sn + 2 * n_rows))
     _ = len(logtab)
     _ = len(idx)
     var borders = List[List[Float32]]()

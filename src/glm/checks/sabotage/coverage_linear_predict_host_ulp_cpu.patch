@@ -8,13 +8,13 @@ index 80c18f45f0..1c1f27259f 100644
  from core.hostptr import f32_ptr
 +from std.memory import bitcast  # SABOTAGE coverage (sab-arms-67)
 +from std.sys.compile import is_defined  # SABOTAGE coverage (sab-arms-67): the side key
- from core.host_predict_threads import host_predict_task_count
+ from core.host_predict_threads import host_predict_task_count_work
  from glm.estimators_host_positive import _positive  # lane binding-split-2: the leaf it moved to
  from core.host_finite_scan import host_all_finite_f32
 @@ -31,6 +33,9 @@ def linear_predict_host(request: LinearPredictRequest) raises -> Int:
      var intercept = Float32(request.intercept)
      host_ols_predict_into(f32_ptr(request.x), f32_ptr(request.coef), f32_ptr(request.dst),
-         request.rows, request.cols, intercept, host_predict_task_count(request.rows))
+         request.rows, request.cols, intercept, host_predict_task_count_work(request.rows, 2 * request.rows * request.cols))
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67): the first prediction one ulp off (low bit flipped), the host bindings only
 +        var sab = f32_ptr(request.dst)
 +        sab[0] = bitcast[DType.float32](bitcast[DType.uint32](sab[0]) ^ UInt32(1))

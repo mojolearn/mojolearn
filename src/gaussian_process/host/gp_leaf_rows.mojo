@@ -7,7 +7,7 @@ checks/kernel_gradient.mojo their gradients) over whole rows per core, one body 
 Every function writes into storage its caller owns and keeps alive; whole output rows belong to one task."""
 from checks.numerics import ftz, identical_mul
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from gaussian_process.gp_grad_items import gp_free_entries, gp_free_first
 from gaussian_process.gp_leaf_cells import (
     GP_K_PAIRWISE, GP_LEAF_COUNT, gp_leaf_cell, gp_leaf_code, gp_leaf_grad_cell, gp_leaf_words, gp_matern_nu_cell,
@@ -21,7 +21,8 @@ comptime _P = MutPointer[Float32, MutAnyOrigin]
 def _leaf_rows[CODE: Int, DIAG: Bool](dst: _P, x: _P, m: Int, y: _P, n: Int, d: Int, table: _P, degree: Float32):
     var words = gp_leaf_words[CODE](table)
     var power = gp_power_of(degree)
-    var tasks = host_predict_task_count(m)
+    # a cell: a fold over d features, then at most two transcendental functions of about 32 operations
+    var tasks = host_predict_task_count_work(m, m * (1 if DIAG else n) * (2 * d + 64))
     var chunk = host_predict_chunk(m, tasks)
 
     def rows(task: Int) {imm dst, imm x, imm m, imm y, imm n, imm d, imm words, imm power, imm chunk}:
@@ -62,7 +63,8 @@ def _leaf_grad_rows[CODE: Int](
     var power = gp_power_of(degree)
     var less = gp_power_of(degree - Float32(1.0))
     var cells = n * n
-    var tasks = host_predict_task_count(n)
+    # a cell: the leaf's fold over d features, then at most three transcendental functions
+    var tasks = host_predict_task_count_work(n, cells * (2 * d + 96))
     var chunk = host_predict_chunk(n, tasks)
 
     def rows(task: Int) {imm g, imm k, imm x, imm n, imm d, imm words, imm power, imm less, imm cells, imm first,
@@ -97,7 +99,8 @@ def gp_host_leaf_grad(
 def gp_host_matern_nu_rows(dst: _P, xs: _P, m: Int, ys: _P, n: Int, d: Int, nu: Float32):
     """`gp_matern_nu_kernel` over rows already divided by the length scale."""
     var words = gp_matern_nu_words(nu)
-    var tasks = host_predict_task_count(m)
+    # a cell: a distance, a Bessel pair (a series or continued fraction of tens of terms), a root and an exponential
+    var tasks = host_predict_task_count_work(m, m * n * (2 * d + 256))
     var chunk = host_predict_chunk(m, tasks)
 
     def rows(task: Int) {imm dst, imm xs, imm m, imm ys, imm n, imm d, imm words, imm chunk}:
@@ -115,7 +118,7 @@ def gp_host_matern_nu_grad(g: _P, xs: _P, n: Int, d: Int, ls_len: Int, nu: Float
     """`gp_matern_nu_grad_kernel`'s length-scale gradients over the scaled rows, `ls_len` matrices from `g` on."""
     var words = gp_matern_nu_words(nu)
     var cells = n * n
-    var tasks = host_predict_task_count(n)
+    var tasks = host_predict_task_count_work(n, cells * (2 * d + 256 + 8 * ls_len))  # the cell above, one share a scale
     var chunk = host_predict_chunk(n, tasks)
 
     def rows(task: Int) {imm g, imm xs, imm n, imm d, imm ls_len, imm words, imm cells, imm chunk}:
@@ -139,7 +142,7 @@ def gp_host_matern_nu_grad(g: _P, xs: _P, n: Int, d: Int, ls_len: Int, nu: Float
 
 def _pow_rows[REAL: Bool](a: _P, rows: Int, width: Int, exponent: Float32):
     var power = gp_power_of(exponent)
-    var tasks = host_predict_task_count(rows)
+    var tasks = host_predict_task_count_work(rows, rows * width * 32)  # a power: about one transcendental function
     var chunk = host_predict_chunk(rows, tasks)
 
     def body(task: Int) {imm a, imm rows, imm width, imm power, imm chunk}:
@@ -163,7 +166,7 @@ def gp_host_pow(a: _P, rows: Int, width: Int, exponent: Float32):
 def _pow_grad_rows[REAL: Bool](g: _P, k: _P, n: Int, count: Int, exponent: Float32):
     var less = gp_power_of(exponent - Float32(1.0))
     var cells = n * n
-    var tasks = host_predict_task_count(n)
+    var tasks = host_predict_task_count_work(n, count * cells * 32)  # one power a cell and hyperparameter
     var chunk = host_predict_chunk(n, tasks)
 
     def body(task: Int) {imm g, imm k, imm n, imm count, imm exponent, imm less, imm cells, imm chunk}:

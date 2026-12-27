@@ -7,5 +7,5 @@ diff --git a/chem/chem_host.mojo b/chem/chem_host.mojo
              descriptor_item(m, pg, pw, l, res)
 +            res[m * DESC_COUNT] = res[m * DESC_COUNT] + 1  # SABOTAGE chem-desc-cpu (lane cov-nf-d)
  
-     host_parallelize(task, _tasks(n))
+     host_parallelize(task, _tasks(n), 16384 * n)
      _ = work^

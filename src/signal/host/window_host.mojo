@@ -34,7 +34,7 @@ def _sum_level[POINTS: Bool](n: Int, src: DW, dst: DW):
     def task(r: Int) {imm n, imm src, imm dst}:
         wsum_unit[POINTS](r, n, src, dst)
 
-    host_parallelize(task, wsum_runs(n))
+    host_parallelize(task, wsum_runs(n), 32 * n)
 
 
 def window_scale_host(rq: WindowPtr, n: Int, win: DW) -> D64:
@@ -60,7 +60,7 @@ def window_words_host(win: DW, n: Int, dst: SigPtr):
         for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, n)):  # the task's points
             dst.unsafe_store(i, window_word(win[i]))
 
-    host_parallelize(task, _chunks(n))
+    host_parallelize(task, _chunks(n), 8 * n)
 
 
 def axes_host(rq: WindowPtr):
@@ -98,7 +98,7 @@ def istft_tables_host(rq: WindowPtr, nperseg: Int, nseg: Int, step: Int, crop: I
         for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, nperseg)):  # the task's points
             fac.unsafe_store(i, window_word(dmul(win[i], scale)))
 
-    host_parallelize(factor_task, _chunks(nperseg))
+    host_parallelize(factor_task, _chunks(nperseg), 32 * nperseg)
     var chunks = _chunks(n_out)
     var failed = List[UInt64](length=max(chunks, 1), fill=0)
     var fp: DW = failed.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -111,7 +111,7 @@ def istft_tables_host(rq: WindowPtr, nperseg: Int, nseg: Int, step: Int, crop: I
                 sum = D64_ONE
             norm.unsafe_store(j, window_word(sum))
 
-    host_parallelize(norm_task, chunks)
+    host_parallelize(norm_task, chunks, 16 * n_out * (nperseg // max(step, 1) + 1))
     var flag = Int64(0)
     for c in range(chunks):  # small-loop(the tasks' flags)
         if failed[c] != 0:

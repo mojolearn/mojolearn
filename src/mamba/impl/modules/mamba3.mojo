@@ -1650,7 +1650,7 @@ def mamba3_block_forward(
         var _l2_a9 = M3_RMS_EPS
         def _launch_2(gid_: Int) {imm _l2_a0, imm _l2_a1, imm _l2_a2, imm _l2_a3, imm _l2_a4, imm _l2_a5, imm _l2_a6, imm _l2_a7, imm _l2_a8, imm _l2_a9}:
             m3_bcnorm_kernel_cell(gid_, _l2_a0, _l2_a1, _l2_a2, _l2_a3, _l2_a4, _l2_a5, _l2_a6, _l2_a7, _l2_a8, _l2_a9)
-        host_launch(_launch_2, launch_count((_grid(m), 1, 1), (MAMBA3_TPB, 1, 1)), 0)
+        host_launch(_launch_2, launch_count((_grid(m), 1, 1), (MAMBA3_TPB, 1, 1)), 8 * M3_D_STATE + 40)  # (lane w944a: these launches stated 0; one index's scalar operations from its cell's loops)
     else:
         ctx.enqueue_function[m3_bcnorm_kernel](
             stages.bcnorm_b.unsafe_ptr(),
@@ -1767,7 +1767,7 @@ def mamba3_block_forward(
                 var _l5_a6 = Int32(dims.col_angle())
                 def _launch_5(gid_: Int) {imm _l5_a0, imm _l5_a1, imm _l5_a2, imm _l5_a3, imm _l5_a4, imm _l5_a5, imm _l5_a6}:
                     m3_step_angle_kernel_cell(gid_, _l5_a0, _l5_a1, _l5_a2, _l5_a3, _l5_a4, _l5_a5, _l5_a6)
-                host_launch(_launch_5, launch_count((_grid(b * nh * r_ang), 1, 1), (MAMBA3_TPB, 1, 1)), 0)
+                host_launch(_launch_5, launch_count((_grid(b * nh * r_ang), 1, 1), (MAMBA3_TPB, 1, 1)), 64)
             else:
                 ctx.enqueue_function[m3_step_angle_kernel](
                     state.theta.unsafe_ptr(),
@@ -1804,7 +1804,7 @@ def mamba3_block_forward(
                 var _l6_a19 = Int32(dims.col_trap())
                 def _launch_6(gid_: Int) {imm _l6_a0, imm _l6_a1, imm _l6_a2, imm _l6_a3, imm _l6_a4, imm _l6_a5, imm _l6_a6, imm _l6_a7, imm _l6_a8, imm _l6_a9, imm _l6_a10, imm _l6_a11, imm _l6_a12, imm _l6_a13, imm _l6_a14, imm _l6_a15, imm _l6_a16, imm _l6_a17, imm _l6_a18, imm _l6_a19}:
                     m3_step_core_kernel_cell(gid_, _l6_a0, _l6_a1, _l6_a2, _l6_a3, _l6_a4, _l6_a5, _l6_a6, _l6_a7, _l6_a8, _l6_a9, _l6_a10, _l6_a11, _l6_a12, _l6_a13, _l6_a14, _l6_a15, _l6_a16, _l6_a17, _l6_a18, _l6_a19)
-                host_launch(_launch_6, launch_count((_grid(b * nh * p_dim), 1, 1), (MAMBA3_TPB, 1, 1)), 0)
+                host_launch(_launch_6, launch_count((_grid(b * nh * p_dim), 1, 1), (MAMBA3_TPB, 1, 1)), 8 * M3_D_STATE + 64)
             else:
                 ctx.enqueue_function[m3_step_core_kernel](
                     stages.skip_out.unsafe_ptr(),
@@ -1994,7 +1994,7 @@ def mamba3_block_forward(
         var _l9_a3 = Int32(m * dm)
         def _launch_9(gid_: Int) {imm _l9_a0, imm _l9_a1, imm _l9_a2, imm _l9_a3}:
             residual_add_kernel_cell(gid_, _l9_a0, _l9_a1, _l9_a2, _l9_a3)
-        host_launch(_launch_9, launch_count((_grid(m * dm), 1, 1), (MAMBA3_TPB, 1, 1)), 0)
+        host_launch(_launch_9, launch_count((_grid(m * dm), 1, 1), (MAMBA3_TPB, 1, 1)), 8)
     else:
         ctx.enqueue_function[residual_add_kernel](
             stages.residual_out.unsafe_ptr(),

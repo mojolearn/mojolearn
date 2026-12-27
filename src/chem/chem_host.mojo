@@ -78,7 +78,7 @@ def host_check[IMPLICIT_H: Bool = False](g_addr: Int, l: GL, who: String) raises
         for m in range(lo, hi):  # the task's molecules in ascending order
             graph_check_item[IMPLICIT_H](m, pg, pw, ps, lw)
 
-    host_parallelize(task, _tasks(count))
+    host_parallelize(task, _tasks(count), 1024 * count)
     var bad = _first_refusal(ps, count, 1)
     if bad >= 0:
         var code = Int(stat[bad])
@@ -101,7 +101,7 @@ def host_prepare(g_addr: Int, w_addr: Int, l: GL):
         for m in range(lo, hi):  # the task's molecules in ascending order
             prepare_item(m, pg, pw, l)
 
-    host_parallelize(task, _tasks(count))
+    host_parallelize(task, _tasks(count), 4096 * count)
 
 
 def host_read_smiles(text_addr: Int, offs_addr: Int, m: Int, who: String) raises -> MolBatch:
@@ -121,7 +121,7 @@ def host_read_smiles(text_addr: Int, offs_addr: Int, m: Int, who: String) raises
         for i in range(lo, hi):  # the task's molecules in ascending order
             _ = smiles_body(i, text, offs, False, pnone, l0, pnone, ps)
 
-    host_parallelize(count_task, _tasks(m))
+    host_parallelize(count_task, _tasks(m), 4096 * m)
     var bad = _first_refusal(ps, m, 4)
     if bad >= 0:
         raise Error("ValueError: " + who + ": SMILES " + String(bad) + " does not read at character "
@@ -158,7 +158,7 @@ def host_read_smiles(text_addr: Int, offs_addr: Int, m: Int, who: String) raises
         for i in range(lo, hi):  # the task's molecules in ascending order
             _ = smiles_body(i, text, offs, True, pg, l, pk, ps)
 
-    host_parallelize(fill_task, _tasks(m))
+    host_parallelize(fill_task, _tasks(m), 4096 * m)
     _ = links^  # read only through pk: kept alive to here (AGENTS part 6), freed before the finishing passes
     bad = _first_refusal(ps, m, 4)
     if bad >= 0:
@@ -180,7 +180,7 @@ def host_read_smiles(text_addr: Int, offs_addr: Int, m: Int, who: String) raises
             kekulize_item(i, pg, pw, l, ps)
             aromaticity_item(i, pg, pw, l)
 
-    host_parallelize(finish_task, _tasks(m))
+    host_parallelize(finish_task, _tasks(m), 16384 * m)
     bad = _first_refusal(ps, m, 4)
     if bad >= 0:
         raise Error("ValueError: " + who + ": SMILES " + String(bad) + " does not read: "
@@ -202,13 +202,13 @@ def _host_scan(cnt: LP, off: LP, count: Int) -> Int:
     def part_task(b: Int) {imm cnt, imm pp, imm count}:
         scan_part_item(b, cnt, pp, count)
 
-    host_parallelize(part_task, nb)
+    host_parallelize(part_task, nb, 2 * count)
     scan_top_item(0, pp, pt, nb)
 
     def fill_task(b: Int) {imm cnt, imm pp, imm off, imm count}:
         scan_fill_item(b, cnt, pp, off, count)
 
-    host_parallelize(fill_task, nb)
+    host_parallelize(fill_task, nb, 2 * count)
     var t = Int(total[0])
     _ = part^
     _ = total^
@@ -233,7 +233,7 @@ def host_morgan(g_addr: Int, l: GL, radius: Int, fp_size: Int, count: Int, redun
         for m in range(lo, hi):  # the task's molecules in ascending order
             morgan_words_item(m, pg, l, radius, pc)
 
-    host_parallelize(words_task, _tasks(n))
+    host_parallelize(words_task, _tasks(n), 4096 * n)
     var total = _host_scan(pc, po, n)
     var ws = List[UInt32](length=max(total, 1), fill=UInt32(0))
     var inv = List[UInt32](length=max(2 * l.a, 1), fill=UInt32(0))
@@ -249,7 +249,7 @@ def host_morgan(g_addr: Int, l: GL, radius: Int, fp_size: Int, count: Int, redun
         for m in range(lo, hi):  # the task's molecules in ascending order
             morgan_item(m, pg, pw, l, radius, fp_size, count, redundant, pinv, pws, po, bits, counts)
 
-    host_parallelize(fp_task, _tasks(n))
+    host_parallelize(fp_task, _tasks(n), 32768 * n)
     _ = work^
     _ = cnt^
     _ = off^
@@ -274,7 +274,7 @@ def host_paths(g_addr: Int, l: GL, min_path: Int, max_path: Int, fp_size: Int, c
         for m in range(lo, hi):  # the task's molecules in ascending order
             path_item(m, pg, pw, l, min_path, max_path, fp_size, count, bits, counts)
 
-    host_parallelize(task, _tasks(n))
+    host_parallelize(task, _tasks(n), 65536 * n)
     _ = work^
 
 
@@ -293,5 +293,5 @@ def host_descriptors(g_addr: Int, l: GL, out_addr: Int):
         for m in range(lo, hi):  # the task's molecules in ascending order
             descriptor_item(m, pg, pw, l, res)
 
-    host_parallelize(task, _tasks(n))
+    host_parallelize(task, _tasks(n), 16384 * n)
     _ = work^

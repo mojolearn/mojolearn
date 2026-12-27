@@ -3,8 +3,8 @@ index a00af0e4c9..5284c50ca8 100644
 --- a/x_cnn/host/ops_host.mojo
 +++ b/x_cnn/host/ops_host.mojo
 @@ -20,6 +20,7 @@ from core.host_parallel import host_parallelize
- from gemm.contract import OP_NN, OP_NT, OP_TN
- from x_cnn.host.gemm_host import gemm_host_into, parallel_tasks
+ from core.host_predict_threads import host_predict_task_count_work
+ from x_cnn.host.gemm_host import gemm_host_into
  from checks.numerics import ftz
 +from checks.numerics import identical_mul_add
  # TOMBSTONE: MOJOLEARN_NN14_BOUNDED_IM2COL (DELETE-ARM, EXP:1943 record read, rule e) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.

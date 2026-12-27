@@ -2351,7 +2351,7 @@ def _mvn_allclose(cov: List[Float32], vec: List[Float32], w: List[Float32], k: I
             if not (abs(ftz(acc - target)) <= ftz(eff + ftz(identical_mul(eff, abs(target))))):
                 bp[i] = 1
 
-    host_parallelize(row, k)
+    host_parallelize(row, k, 2 * k * k * k)
     var ok = True
     for i in range(k):  # driver-loop: over the rows' flags
         if bad[i] != 0:

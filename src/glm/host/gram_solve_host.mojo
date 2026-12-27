@@ -95,8 +95,8 @@ def host_linear_gram_fit(
     def _cross_cell(j: Int) {imm cp, imm xp, imm mp, imm yp, imm ymean32, imm n_rows, imm d}:
         cp.unsafe_store(j, centered_cross_v1_cell(xp, mp, yp, ymean32, n_rows, d, j))
 
-    host_parallelize(_gram_cell, d * d)
-    host_parallelize(_cross_cell, d)
+    host_parallelize(_gram_cell, d * d, 2 * d * d * n_rows)
+    host_parallelize(_cross_cell, d, 2 * d * n_rows)
     var a = List[Float32](length=d * d, fill=Float32(0.0))
     var adiag = List[Float32](length=d, fill=Float32(0.0))
     var b = List[Float32](length=d, fill=Float32(0.0))
@@ -189,7 +189,7 @@ def _host_gff_fit(
         php.unsafe_store(u, v.hi)
         plp.unsafe_store(u, v.lo)
 
-    host_parallelize(_leaf_task, GFF_LEAVES * t)
+    host_parallelize(_leaf_task, GFF_LEAVES * t, 16 * t * n_rows)
     var gh = List[Float32](length=d * d, fill=Float32(0.0))
     var gl = List[Float32](length=d * d, fill=Float32(0.0))
     var ch = List[Float32](length=d, fill=Float32(0.0))

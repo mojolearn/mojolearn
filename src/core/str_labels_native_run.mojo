@@ -183,7 +183,7 @@ def _str_codes_native(rows: StrTable, known: StrTable, classes: StrClasses, addr
                 MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[i] = Float32(found)
             else:
                 MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[i] = Int32(found)
-    host_parallelize(lookup, units)
+    host_parallelize(lookup, units, 256 * n)
     _ = rows  # read by every lookup task above
     _ = known
     _ = classes

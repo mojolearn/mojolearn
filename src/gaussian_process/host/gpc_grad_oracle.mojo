@@ -7,7 +7,7 @@ the host fit's Newton search (gpc_oracle.mojo `_gpc_host_mode`) and its gradient
 fold are the host column's own."""
 from cholesky.host.chol_oracle import CholHostFactor, chol_host_solve, chol_host_trsm_lower
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from gaussian_process.gp_grad_items import gp_free_count
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr
@@ -123,7 +123,7 @@ def gpc_host_gradient(
     var vp = _p(v)
     var ep = _p(residual)
     var mp = _p(middle)
-    var tasks = host_predict_task_count(n)
+    var tasks = host_predict_task_count_work(n, 6 * n * n)
     var chunk = host_predict_chunk(n, tasks)
 
     def _rows(task: Int) {imm n, imm chunk, imm rp, imm vp, imm ep, imm mp}:

@@ -60,7 +60,7 @@ def pkpd_expm_host(aa: Int, pp: Int) raises:
             pk_expm_unit(a, dst, status, ws, piv, n, words, i)
             _sabotage(dst, i * n * n)
 
-    host_parallelize(task, tasks)
+    host_parallelize(task, tasks, 32 * b * n * n * n)
     _ = ws_list^
     _ = piv_list^
 
@@ -89,7 +89,7 @@ def pkpd_expm_affine_host(aa: Int, pp: Int) raises:
             pk_expm_affine_unit(a, x0, u, times, dst, status, ws, piv, n, m, words, i)
             _sabotage(dst, i * n)
 
-    host_parallelize(task, tasks)
+    host_parallelize(task, tasks, 64 * units * n * n * n)
     _ = ws_list^
     _ = piv_list^
 
@@ -123,7 +123,7 @@ def _sim_host[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
             if Int(off[s + 1]) > Int(off[s]) and Int(off[s]) >= 0 and Int(off[s + 1]) <= rows:
                 _sabotage(out, Int(off[s]) * n)
 
-    host_parallelize(task, tasks)
+    host_parallelize(task, tasks, rows * n * n * 512)
     _ = ws_list^
     _ = piv_list^
 

@@ -19,7 +19,8 @@ from std.memory import alloc
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from gemm.contract import OP_NN, OP_NT, OP_TN
-from x_cnn.host.gemm_host import gemm_host_into, parallel_tasks
+from core.host_predict_threads import host_predict_task_count_work
+from x_cnn.host.gemm_host import gemm_host_into
 from checks.numerics import ftz
 # TOMBSTONE: MOJOLEARN_NN14_BOUNDED_IM2COL (DELETE-ARM, EXP:1943 record read, rule e) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_NN14_BOUNDED_IM2COL.expdel2-35-neural.patch
@@ -64,13 +65,13 @@ def hi(mut values: List[Int32]) -> IP:
     return values.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-#: The fewest elements worth a second thread in an element loop.
-comptime RUN_MIN_ELEMS = 16384
+#: The scalar operations of one element of an element loop: a small window or a transcendental function.
+comptime ELEM_WORK = 32
 
 
 def run[f: ElemFn](a: FP, b: FP, c: FP, d: FP, q: IP, p: IP, total: Int):
     """f over elements [0, total), split into contiguous tasks."""
-    var tasks = parallel_tasks(total, RUN_MIN_ELEMS)
+    var tasks = host_predict_task_count_work(total, ELEM_WORK * total)
     if tasks <= 1:
         for i in range(total):
             f(i, a, b, c, d, q, p)
@@ -109,8 +110,7 @@ def scratch(n: Int) -> FP:
 
 
 def _tasks_for(units: Int, per_unit: Int) -> Int:
-    var t = parallel_tasks(units * per_unit, RUN_MIN_ELEMS)
-    return t if t < units else (units if units > 0 else 1)
+    return host_predict_task_count_work(units, ELEM_WORK * units * per_unit)
 
 
 def _im2col_rows(x: FP, cols: FP, p: IP, lo: Int, hi: Int):

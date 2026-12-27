@@ -71,7 +71,7 @@ def host_column_sums(src: NF, rows: Int, stride: Int, cols: Int, lo_col: Int) ->
         def cell(i: Int) {imm cp, imm cstride, imm nn, imm cols, imm np_, imm lo_col}:
             red_pass_cell(cp, cstride, nn, cols, np_, i, lo_col)
 
-        host_parallelize(cell, m * cols)
+        host_parallelize(cell, m * cols, 4 * n * cols)  # a compensated sum's steps a word read
         cur = nxt^
         cp = _fp(cur)
         cstride = cols
@@ -219,7 +219,7 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBacken
         def row(sidx: Int) {imm outp, imm p, imm pp}:
             cross_row(outp, sidx, p, OUT_STRIDE, pp)
 
-        host_parallelize(row, n_sub)
+        host_parallelize(row, n_sub, 2 * n_sub * p * p)
         var sums = host_column_sums(pp, n_sub, p * p, p * p, -1)
         _ = prod^
         return sums^
@@ -240,7 +240,7 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBacken
             nlme_subject_stats(ri, dgp, Int(off[sidx]), Int(off[sidx + 1]), eta + sidx * MQ, q,
                                stp + sidx * ST_STRIDE)
 
-        host_parallelize(subject, self.rec.n_sub)
+        host_parallelize(subject, self.rec.n_sub, 8 * (self.rec.n_rec + q * self.rec.n_sub))
         return host_column_sums(stp, self.rec.n_sub, ST_STRIDE, 3 + 2 * q, -1)
 
     def ebv(mut self, phi: List[Float32], q: Int) raises -> List[Float32]:

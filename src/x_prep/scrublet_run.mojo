@@ -26,7 +26,7 @@ it (the base binding or its CPU column) and the PCA table by the decomposition b
 connects both (python/mojolearn/_prep_scrublet.py)."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count, host_predict_chunk
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from neighbors.neighbors_entry_table import NeighborsEntryKey, nb_search_call
 from x_decomp.decomp_entry_table_pca import pca_fit_owned_call
 from x_prep.scrublet_table import (
@@ -45,7 +45,7 @@ def scrublet_mask_genes(mask: Int, genes_all: Int, dst: Int) -> Int:
     (the same words as a serial walk)."""
     var mp = MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=mask)
     var dp = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=dst)
-    var tasks = host_predict_task_count(genes_all)
+    var tasks = host_predict_task_count_work(genes_all, 2 * genes_all)
     var chunk = host_predict_chunk(genes_all, tasks)
     var counts = List[Int](length=tasks + 1, fill=0)
     var cp = MutPointer[Int, MutAnyOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
@@ -81,7 +81,7 @@ def scrublet_mask_genes(mask: Int, genes_all: Int, dst: Int) -> Int:
 def scrublet_every_gene(dst: Int, genes_all: Int):
     """`gene_mask=None`: the indices 0 .. G - 1 at `dst`, split across the host cores."""
     var dp = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=dst)
-    var tasks = host_predict_task_count(genes_all)
+    var tasks = host_predict_task_count_work(genes_all, genes_all)
     var chunk = host_predict_chunk(genes_all, tasks)
 
     def fill(t: Int) {imm dp, imm chunk, imm genes_all}:
