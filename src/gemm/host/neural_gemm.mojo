@@ -15,7 +15,7 @@ from gemm.host.gemm_host_rows import (
     gemm_host_rows as _incumbent_rows,
     gemm_host_rows_into as _incumbent_rows_into,
     gemm_host_rows_right_zero_padded as _incumbent_rows_padded,
-    GhrPtr,GHR_G,GHR_SERIAL_FMAS,ghr_pack_a,ghr_pack_b,ghr_panel_count,ghr_tile,
+    GhrPtr,GHR_G,ghr_pack_a,ghr_pack_b,ghr_panel_count,ghr_tile,
 )
 from gemm.contract import GEMM_ORACLE_HOST_SABOTAGE,gemm_oracle_sabotage_value_flip
 from gemm.contract import OP_NN,OP_NT,OP_TN
