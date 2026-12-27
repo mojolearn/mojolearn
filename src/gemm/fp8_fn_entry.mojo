@@ -15,6 +15,10 @@ are the shapes, the refusals and where the words lie.
    4  linalg.from_mxfp8      the blocks' unpack (`mx_unpack_native`)
    5  linalg.to_mxfp4        op 3 with 4-bit elements
    6  linalg.from_mxfp4      op 4 with 4-bit elements
+   7  linalg.matmul_fp16     two float32 arrays rounded to IEEE binary16 with one scale an array, then the product
+                             (lane w970: gemm/host/fp8_host.mojo, gemm/fp8_device.mojo `operand_product_native`: the pack
+                             and the product a multi-layer perceptron's layer runs with operand_format='float16')
+   8  linalg.matmul_fp4      op 7 with 4-bit E2M1 elements (operand_format='fp4')
 
 A TABLE AND A LIBRARY UNIT OF ITS OWN (capi/split/unit_fpeight.mojo: unit `fpeight`, a unit name holds letters only), not more operations of the linear algebra's
 entry: that entry (gemm/linalg_fn_entry.mojo) and its operations table are compiled with the float32 product, and an edit
@@ -58,21 +62,23 @@ from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.fp8_cells import FP8_F32, FP8_SCALE_ONE
 from gemm.fp8_device import (
     fp8_gemm_native as fp8_gemm_device, fp8_pack_native as fp8_pack_device, fp8_unpack_native as fp8_unpack_device,
+    operand_product_native as operand_product_device,
 )
 from gemm.host.fp8_host import (
     fp8_gemm_native as fp8_gemm_host, fp8_pack_native as fp8_pack_host, fp8_unpack_native as fp8_unpack_host,
+    operand_product_native as operand_product_host,
 )
 from gemm.host.mx_host import mx_pack_native as mx_pack_host, mx_unpack_native as mx_unpack_host
-from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, MX_MAX_COUNT, mx_blocks, mx_code_bytes
+from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, MX_MAX_COUNT, mx_blocks, mx_code_bytes
 from gemm.mx_device import mx_pack_native as mx_pack_device, mx_unpack_native as mx_unpack_device
 
 comptime FP8_FN_ABI = "mojolearn.fp8.functions.v1"
-comptime FP8_FN_OPERATION_COUNT = 7
+comptime FP8_FN_OPERATION_COUNT = 9
 comptime FP8_FN_ADDRESSES = 3
 comptime FP8_FN_INTS = 29
 comptime FP8_FN_FLOATS = 0
 #: The operation list a tool reads (code, public name, the float words' parameter).
-comptime FP8_FN_OPERATIONS = "0 matmul_fp8 -;1 to_fp8 -;2 from_fp8 -;3 to_mxfp8 -;4 from_mxfp8 -;5 to_mxfp4 -;6 from_mxfp4 -"
+comptime FP8_FN_OPERATIONS = "0 matmul_fp8 -;1 to_fp8 -;2 from_fp8 -;3 to_mxfp8 -;4 from_mxfp8 -;5 to_mxfp4 -;6 from_mxfp4 -;7 matmul_fp16 -;8 matmul_fp4 -"
 
 comptime FP8_FN_MATMUL = 0
 comptime FP8_FN_TO = 1
@@ -81,6 +87,8 @@ comptime FP8_FN_TO_MXFP8 = 3
 comptime FP8_FN_FROM_MXFP8 = 4
 comptime FP8_FN_TO_MXFP4 = 5
 comptime FP8_FN_FROM_MXFP4 = 6
+comptime FP8_FN_MATMUL_FP16 = 7
+comptime FP8_FN_MATMUL_FP4 = 8
 
 #: the address slot of from_mxfp8's `values` (module note)
 comptime _A_VALUES = 2
@@ -171,6 +179,13 @@ def _gemm(addresses: List[Int], params: List[Int], there: Int) raises:
         _ = fp8_gemm_device(addresses, params, there)
 
 
+def _rounded(addresses: List[Int], params: List[Int], there: Int) raises:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _ = operand_product_host(addresses, params)
+    else:
+        _ = operand_product_device(addresses, params, there)
+
+
 def _pack(addresses: List[Int], params: List[Int], there: Int) raises:
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         _ = fp8_pack_host(addresses, params)
@@ -211,6 +226,37 @@ def _matmul(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
             + " (to_fp8's); linalg.matmul multiplies two float32 arrays")
     var scale_a = _scale(who, String("scale_a"), ka != FP8_F32, q[_I_SCALE_A], q[_I_SCALE_A_GIVEN])
     var scale_b = _scale(who, String("scale_b"), kb != FP8_F32, q[_I_SCALE_B], q[_I_SCALE_B_GIVEN])
+    var e = _product_extents(who, q)
+    var m = e[0]
+    var n = e[1]
+    var k = e[2]
+    var shape: List[Int] = [m, n]
+    var cells = m * n
+    var lent = _lent(q)
+    var fields = List[ResultArray]()
+    var a_at = a[0]
+    var b_at = a[1]
+    var params: List[Int] = [m, n, k, e[3], ka, kb, scale_a, scale_b]
+    if lent == 0 or cells == 0:
+        # a host field: every call of the CPU library, a call lent nothing, and a product of no element. The empty sum
+        # (k of 0) is zeros and runs nothing
+        fields.append(f5_field(String("product"), MEMBER_F32, shape, k == 0))
+        if cells > 0 and k > 0:
+            _gemm([f5_addr(fields[0]), a_at, b_at], params, 0)
+    else:
+        # an operand lies on the device: the product is made there and stays (the empty sum: zeros written there)
+        var answer = DeviceAnswer(sequence_ctx(), 4 * cells)
+        if k == 0:
+            lent_fill(answer.address, cells, Float32(0.0))
+        else:
+            _gemm([answer.address, a_at, b_at], params, 1 | (lent << 1))
+        fields.append(answer.field(String("product"), MEMBER_F32, shape))
+    f5_mint(fields^, result)
+
+
+def _product_extents(who: String, q: F5IntPtr) raises -> List[Int]:
+    """`[m, n, k, op]` of a product request's two shapes and transposes (the int slots of the module note): the one
+    reading of ops 0, 7 and 8, with their refusals. Once a call."""
     var sa = f5_rank_shape(q, _I_RANK0, _I_RANK0 + 1)
     var sb = f5_rank_shape(q, _I_RANK1, _I_RANK1 + 1)
     if len(sa) != 2 or len(sb) != 2:
@@ -241,26 +287,36 @@ def _matmul(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if m > 0 and n > 0 and k > 0 and (m > MX_MAX_COUNT // n or m > MX_MAX_COUNT // k or n > MX_MAX_COUNT // k):
         raise Error("ValueError: " + who + ": the product and each operand hold at most 2^30 elements, got a.shape="
             + f5_shape_text(sa) + " and b.shape=" + f5_shape_text(sb))
+    var answer: List[Int] = [m, n, k, op]
+    return answer^
+
+
+def _matmul_rounded(a: F5IntPtr, q: F5IntPtr, kind: Int, who: String, result: Int) raises:
+    """Ops 7 `matmul_fp16(a, b, *, transpose_a, transpose_b, device)` and 8 `matmul_fp4(...)` (lane w970): a and b
+    float32 numbers (cast once by the call), each ROUNDED whole to the format `kind` with its one power-of-two scale
+    (gemm/fp8_cells.mojo), then multiplied with float32 sums: the pack and the product a layer of a multi-layer
+    perceptron with that operand format runs. The field `product`, float32 (m, n)."""
+    if (q[_I_DTYPE0] & ~DEVICE_ARRAY_BIT) != MEMBER_F32 or (q[_I_DTYPE1] & ~DEVICE_ARRAY_BIT) != MEMBER_F32:
+        raise Error("TypeError: " + who + ": a and b must hold float32 numbers (the function rounds them itself)")
+    var e = _product_extents(who, q)
+    var m = e[0]
+    var n = e[1]
+    var k = e[2]
     var shape: List[Int] = [m, n]
     var cells = m * n
     var lent = _lent(q)
     var fields = List[ResultArray]()
-    var a_at = a[0]
-    var b_at = a[1]
-    var params: List[Int] = [m, n, k, op, ka, kb, scale_a, scale_b]
+    var params: List[Int] = [m, n, k, e[3], kind]
     if lent == 0 or cells == 0:
-        # a host field: every call of the CPU library, a call lent nothing, and a product of no element. The empty sum
-        # (k of 0) is zeros and runs nothing
         fields.append(f5_field(String("product"), MEMBER_F32, shape, k == 0))
         if cells > 0 and k > 0:
-            _gemm([f5_addr(fields[0]), a_at, b_at], params, 0)
+            _rounded([f5_addr(fields[0]), a[0], a[1]], params, 0)
     else:
-        # an operand lies on the device: the product is made there and stays (the empty sum: zeros written there)
         var answer = DeviceAnswer(sequence_ctx(), 4 * cells)
         if k == 0:
             lent_fill(answer.address, cells, Float32(0.0))
         else:
-            _gemm([answer.address, a_at, b_at], params, 1 | (lent << 1))
+            _rounded([answer.address, a[0], a[1]], params, 1 | (lent << 1))
         fields.append(answer.field(String("product"), MEMBER_F32, shape))
     f5_mint(fields^, result)
 
@@ -468,6 +524,10 @@ def fp8_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
             _to_mx(a, q, MX_E2M1, 1, String("mojolearn.linalg.to_mxfp4"), result)
         elif operation == FP8_FN_FROM_MXFP4:
             _from_mx(a, q, MX_E2M1, String("mojolearn.linalg.from_mxfp4"), result)
+        elif operation == FP8_FN_MATMUL_FP16:
+            _matmul_rounded(a, q, MX_F16, String("mojolearn.linalg.matmul_fp16"), result)
+        elif operation == FP8_FN_MATMUL_FP4:
+            _matmul_rounded(a, q, MX_E2M1, String("mojolearn.linalg.matmul_fp4"), result)
         else:
             raise Error("RuntimeError: mojolearn fp8 entry: unknown operation " + String(operation))
         return 0
