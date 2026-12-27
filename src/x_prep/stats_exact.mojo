@@ -38,6 +38,7 @@ core/d64_words.mojo binary64 words. What is new here:
 
 No state, no allocation, no launch.
 """
+from std.sys.info import is_apple_gpu
 from x_prep.common import FP, IP, p, ldi
 from x_prep.stats_measures import _get_d, _put_d, st_put64
 from core.d64_words import (
@@ -46,7 +47,7 @@ from core.d64_words import (
 )
 from core.discrete_d64 import (
     DISC_BINOM, DISC_HYPERGEOM, disc_lower, disc_upper, disc_pmf, disc_quantile, disc_tail, d_binom_logpmf,
-    d_hypergeom_logpmf,
+    d_hypergeom_logpmf, disc_tails_sum,
 )
 from core.special_d64 import sd_log1p, sd_ndtri
 from core.special_tails_eval import _uniform_midpoint
@@ -63,30 +64,40 @@ comptime _LN2 = UInt64(0x3FE62E42FEFA39EF)  # 0.6931471805599453
 
 def _two_sided[DIST: Int](k: D64, mode: D64, slack: D64, s1: D64, s2: D64, s3: D64) -> D64:
     """The probability of the values whose mass is at most (1 + slack) times k's (the module note)."""
-    var top = dmul(disc_pmf[DIST](k, s1, s2, s3), dadd(D64_ONE, slack))
-    if dlt(k, mode):
-        # the first i in [mode, upper end] with mass <= top (the masses fall there); one past the end when none has
-        var lo = dsub(mode, D64_ONE)
-        var hi = dadd(disc_upper[DIST](s1, s2, s3), D64_ONE)
+    comptime if is_apple_gpu():
+        return _exact_pv[DIST](k, mode, slack, not dlt(k, mode), True, s1, s2, s3)
+    else:
+        if dlt(k, mode):
+            return _exact_pv[DIST](k, mode, slack, False, True, s1, s2, s3)
+        return _exact_pv[DIST](k, mode, slack, True, True, s1, s2, s3)
+
+
+@always_inline
+def _exact_pv[DIST: Int](k: D64, mode: D64, slack: D64, rising: Bool, two: Bool, s1: D64, s2: D64, s3: D64) -> D64:
+    """An exact test's p-value at k, ONE ARM (lane w953 round 4; core/tails_d64.mojo's note at its imports) for its sides:
+      two, not rising  k below the mode: cdf(k) plus the upper tail from the first i in [mode, upper end] with mass <= top (the
+                       masses fall there; one past the end when none has), at most 1;
+      two, rising      k at or above the mode: sf(k - 1) plus the lower tail up to the last i in [lower end, mode] with mass
+                       <= top (the masses rise there; one below the end when none has), at most 1;
+      not two          one side alone: cdf(k) (not rising: 'less') or sf(k - 1) (rising: 'greater').
+    top is (1 + slack) times k's mass. Everywhere but in an Apple kernel `rising` and `two` are compile-time words and each
+    case is the statements it had; in an Apple kernel one call with the words at run time holds the law's mass and its tail
+    once each (the tails are two turns of core/discrete_d64.mojo `disc_tails_sum`)."""
+    var lo = k
+    var hi = k
+    if two:
+        var top = dmul(disc_pmf[DIST](k, s1, s2, s3), dadd(D64_ONE, slack))
+        lo = dsub(disc_lower[DIST](s1, s2, s3), D64_ONE) if rising else dsub(mode, D64_ONE)
+        hi = dadd(mode, D64_ONE) if rising else dadd(disc_upper[DIST](s1, s2, s3), D64_ONE)
         while dgt(dsub(hi, lo), D64_ONE):  # small-loop(the bisection of one scalar)
             var mid = dadd(lo, dfloor(dmul(D64_HALF, dsub(hi, lo))))
-            if dle(disc_pmf[DIST](mid, s1, s2, s3), top):
+            if dle(disc_pmf[DIST](mid, s1, s2, s3), top) != rising:
                 hi = mid
             else:
                 lo = mid
-        return dmin(D64_ONE, dadd(disc_tail[DIST, False](k, s1, s2, s3),
-                                  disc_tail[DIST, True](dsub(hi, D64_ONE), s1, s2, s3)))
-    # the last i in [lower end, mode] with mass <= top (the masses rise there); one below the end when none has
-    var lo = dsub(disc_lower[DIST](s1, s2, s3), D64_ONE)
-    var hi = dadd(mode, D64_ONE)
-    while dgt(dsub(hi, lo), D64_ONE):  # small-loop(the bisection of one scalar)
-        var mid = dadd(lo, dfloor(dmul(D64_HALF, dsub(hi, lo))))
-        if dle(disc_pmf[DIST](mid, s1, s2, s3), top):
-            lo = mid
-        else:
-            hi = mid
-    return dmin(D64_ONE, dadd(disc_tail[DIST, True](dsub(k, D64_ONE), s1, s2, s3),
-                              disc_tail[DIST, False](lo, s1, s2, s3)))
+    var total = disc_tails_sum[DIST](dsub(k, D64_ONE) if rising else k, rising, two, lo if rising else dsub(hi, D64_ONE),
+                                     s1, s2, s3)
+    return dmin(D64_ONE, total) if two else total
 
 
 # ================================================================ binomtest
@@ -128,13 +139,21 @@ def sx_binomtest_unit(t: Int, f: FP, q: IP):
             _put_d(f, p(q, 6 + o) + 2 * t, D64_NAN)
         return
     var pv: D64
-    if alt == D_TAIL_LESS:
-        pv = disc_tail[DISC_BINOM, False](k, n, pr, D64_ZERO)
-    elif alt == D_TAIL_GREATER:
-        pv = disc_tail[DISC_BINOM, True](dsub(k, D64_ONE), n, pr, D64_ZERO)
-    else:
+    comptime if is_apple_gpu():
+        # (lane w953 round 4: the three alternatives at ONE site of `_exact_pv`, the calls the statements under `else` make:
+        # the Mojo compiler's Metal path inlines every call, and binom's tail, an incomplete beta, stood at six sites here)
+        var two = alt != D_TAIL_LESS and alt != D_TAIL_GREATER
         var mode = dmin(n, dfloor(dmul(dadd(n, D64_ONE), pr)))
-        pv = _two_sided[DISC_BINOM](k, mode, _q(1, 10000000), n, pr, D64_ZERO)
+        var rising = (not dlt(k, mode)) if two else alt == D_TAIL_GREATER
+        pv = _exact_pv[DISC_BINOM](k, mode, _q(1, 10000000), rising, two, n, pr, D64_ZERO)
+    else:
+        if alt == D_TAIL_LESS:
+            pv = disc_tail[DISC_BINOM, False](k, n, pr, D64_ZERO)
+        elif alt == D_TAIL_GREATER:
+            pv = disc_tail[DISC_BINOM, True](dsub(k, D64_ONE), n, pr, D64_ZERO)
+        else:
+            var mode = dmin(n, dfloor(dmul(dadd(n, D64_ONE), pr)))
+            pv = _two_sided[DISC_BINOM](k, mode, _q(1, 10000000), n, pr, D64_ZERO)
     _put_d(f, p(q, 6) + 2 * t, ddiv(k, n))
     _put_d(f, p(q, 7) + 2 * t, pv)
     _put_d(f, p(q, 8) + 2 * t, k)
@@ -213,14 +232,22 @@ def sx_fisher_unit(t: Int, f: FP, q: IP):
         stat = D64_INF
         if dgt(b, D64_ZERO) and dgt(c, D64_ZERO):
             stat = ddiv(dmul(a, d), dmul(b, c))
-        if alt == D_TAIL_LESS:
-            pv = disc_tail[DISC_HYPERGEOM, False](a, total, r1, c1)
-        elif alt == D_TAIL_GREATER:
-            pv = disc_tail[DISC_HYPERGEOM, True](dsub(a, D64_ONE), total, r1, c1)
-        else:
+        comptime if is_apple_gpu():
+            # (lane w953 round 4: the three alternatives at one site of `_exact_pv`, as the binomial test's)
+            var two = alt != D_TAIL_LESS and alt != D_TAIL_GREATER
             var mode = dfloor(ddiv(dmul(dadd(c1, D64_ONE), dadd(r1, D64_ONE)), dadd(total, D64_TWO)))
             mode = dmin(disc_upper[DISC_HYPERGEOM](total, r1, c1), dmax(disc_lower[DISC_HYPERGEOM](total, r1, c1), mode))
-            pv = _two_sided[DISC_HYPERGEOM](a, mode, _q(1, 1000000000000), total, r1, c1)
+            var rising = (not dlt(a, mode)) if two else alt == D_TAIL_GREATER
+            pv = _exact_pv[DISC_HYPERGEOM](a, mode, _q(1, 1000000000000), rising, two, total, r1, c1)
+        else:
+            if alt == D_TAIL_LESS:
+                pv = disc_tail[DISC_HYPERGEOM, False](a, total, r1, c1)
+            elif alt == D_TAIL_GREATER:
+                pv = disc_tail[DISC_HYPERGEOM, True](dsub(a, D64_ONE), total, r1, c1)
+            else:
+                var mode = dfloor(ddiv(dmul(dadd(c1, D64_ONE), dadd(r1, D64_ONE)), dadd(total, D64_TWO)))
+                mode = dmin(disc_upper[DISC_HYPERGEOM](total, r1, c1), dmax(disc_lower[DISC_HYPERGEOM](total, r1, c1), mode))
+                pv = _two_sided[DISC_HYPERGEOM](a, mode, _q(1, 1000000000000), total, r1, c1)
     _put_d(f, p(q, 2), stat)
     _put_d(f, p(q, 3), pv)
 

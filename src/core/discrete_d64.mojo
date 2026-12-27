@@ -54,7 +54,7 @@ from core.special_dist_d64 import gl16_at
 from core.special_elem_d64 import sx_expn
 from core.tails_d64 import (
     _d_gamma_log_front, _q, d_betainc, d_betaincc, d_beta_log_front, d_gammainc, d_gammaincc, d_log_gamma_ratio,
-    d_beta_side, d_gamma_side,
+    d_beta_ask, d_gamma_side, D_BETA_VALUE,
 )
 
 #: the distributions, one row each in every table below
@@ -394,6 +394,7 @@ def disc_pmf[DIST: Int](k: D64, s1: D64, s2: D64, s3: D64) -> D64:
 # ================================================================ the tails
 
 
+@always_inline
 def _hyper_side(k: D64, total: D64, good: D64, drawn: D64, upper: Bool) -> D64:
     """The sum of the hypergeometric masses at and below k (`upper` False) or at and above it, k in the support and the
     sum running away from the mean, each mass the last one times the exact ratio of the two, until a term is below
@@ -420,6 +421,7 @@ def _hyper_side(k: D64, total: D64, good: D64, drawn: D64, upper: Bool) -> D64:
     return acc
 
 
+@always_inline
 def _hyper_tail(k: D64, total: D64, good: D64, drawn: D64, upper: Bool) -> D64:
     """P(X > k) (`upper`) or P(X <= k), lower end <= k < upper end: the side of k away from the mean is summed, the other
     one is its complement."""
@@ -591,7 +593,8 @@ def _disc_tail_side[DIST: Int](k: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -
         var b = dsub(s1, k)
         var q = dsub(D64_ONE, s2)
         comptime if is_apple_gpu():
-            return d_beta_side(a, b, s2, q, not upper)
+            # (`d_beta_side` through the inlined site, `d_beta_ask`: a short loop over a bare call is written out again)
+            return d_beta_ask(a, b, s2, q, not upper, D_BETA_VALUE)
         else:
             if upper:
                 return d_betainc(a, b, s2, q)
@@ -624,7 +627,7 @@ def _disc_tail_side[DIST: Int](k: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -
     elif DIST == DISC_NBINOM:
         var q = dsub(D64_ONE, s2)
         comptime if is_apple_gpu():
-            return d_beta_side(s1, dadd(k, D64_ONE), s2, q, upper)
+            return d_beta_ask(s1, dadd(k, D64_ONE), s2, q, upper, D_BETA_VALUE)
         else:
             if upper:
                 return d_betaincc(s1, dadd(k, D64_ONE), s2, q)
@@ -753,6 +756,26 @@ def disc_tail_side[DIST: Int](k: D64, s1: D64, s2: D64, s3: D64, upper: Bool) ->
         else:
             return D64_ONE
     return _unit(_disc_tail_side[DIST](dfloor(k), s1, s2, s3, upper))
+
+
+@always_inline
+def disc_tails_sum[DIST: Int](near_at: D64, near_upper: Bool, two: Bool, far_at: D64, s1: D64, s2: D64, s3: D64) -> D64:
+    """The tail of side `near_upper` at `near_at`, and for `two` plus the tail of the other side at `far_at` (an exact test's
+    one-sided or two-sided p-value: lane w953 round 4). In an Apple kernel the two tails are two turns at one site of
+    `disc_tail_side`; elsewhere the two calls, the first one first, as they were written."""
+    comptime if is_apple_gpu():
+        var total = D64_ZERO
+        for leg in range(2):  # small-loop(the near tail, then the far one)
+            if leg == 1 and not two:
+                break
+            var v = disc_tail_side[DIST](far_at if leg == 1 else near_at, s1, s2, s3, near_upper != (leg == 1))
+            total = dadd(total, v) if leg == 1 else v
+        return total
+    else:
+        var near = disc_tail_side[DIST](near_at, s1, s2, s3, near_upper)
+        if not two:
+            return near
+        return dadd(near, disc_tail_side[DIST](far_at, s1, s2, s3, not near_upper))
 
 
 # ================================================================ the moments
