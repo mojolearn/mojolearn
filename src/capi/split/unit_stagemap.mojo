@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' HOST STAGES, SECOND RANGE, a STACK UNIT of the split C library (lane w860, 2026-12-25;
 capi/split/unit_stagebase.mojo THE EIGHT UNITS): the op words from HOST_STAGE_CUT_MAP to HOST_STAGE_CUT_CELLS, the rest of the
-base family (x_prep/host/stages_base.mojo), the P2M and the F2 kinds (x_prep/host/stages_prep.mojo). It serves no member family and no function table. Exports `mjunit_stagemap_v1`
-only."""
+base family (x_prep/host/stages_base.mojo), the P2M and the F2 kinds (x_prep/host/stages_prep.mojo). It serves no
+member family and no function table. Exports `mjunit_stagemap_v1` only."""
 from core.host_stage_ranges import HOST_STAGE_CUT_CELLS, HOST_STAGE_CUT_MAP
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_series import SEAM_HOST_STAGES

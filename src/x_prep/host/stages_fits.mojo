@@ -87,7 +87,8 @@ def _pairs_work[OP: Int](total: Int, f: FP, q: IP) -> Int:
         return 2 * W_LAW + (0 if OP == SV_T_STATS else 4 * W_D64 * p(q, 1))
     elif OP == SV_SIDES:
         # a segment's values against the median: the segments (three words each, the program's input) end with the pool
-        return W_ELEM * (1 + ldi(f, p(q, 1) + 3 * total - 1) // max(total, 1))
+        var segments = max(total, 1)  # (a stage of no units reads its first segment's words, never the word before them)
+        return W_ELEM * (1 + ldi(f, p(q, 1) + 3 * segments - 1) // segments)
     elif OP == SV_TABLE:
         return W_D64 * (1 + p(q, 2))
     elif OP == SV_PLACEMENTS:

@@ -619,8 +619,8 @@ OPTIMIZE. The parts are estimated by source lines. An older name's or a global s
 (`optimize/rules_fn_run.mojo`), `lsq_covariance`, the plan and request helpers of `optimize/fn_shared.mojo`.
 
 PREP'S MEMORY. `x_prep/host/program.mojo` instantiated one stage runner for each op word: 1,212 in round r40, each unrolling
-its family's dispatch (`_host_unit`, `x_prep/units.mojo` `run_unit` and the statistics' twin of it) twice, all in one module. The peak followed the count: 25.6 GiB at about 397 stages (round r3), 56.1 at 1,212; the GPU columns are 58.0, so the
-device kernels, a module each, add 2. That the dispatch chain rather than one stage is what fills it is read from that
+its family's dispatch (`_host_unit`, `x_prep/units.mojo` `run_unit` and the statistics' twin of it) twice, all in one module.
+The peak followed the count: 25.6 GiB at about 397 stages (round r3), 56.1 at 1,212; the GPU columns are 58.0, so the device kernels, a module each, add 2. That the dispatch chain rather than one stage is what fills it is read from that
 proportion, not from a profile. A stage is now a C entry reached by its address: a program looks its table up once and a stage is
 one read and one call, where it was nine compares and a call (`capi/split/front/x_prep/host/seam_stages.mojo`). The single
 library keeps the compares. A native check that imports the runner itself is compiled from the single form and still takes
@@ -632,8 +632,8 @@ library more than 16 once a continuous law was six kernels (654 of that kind), b
 module of its own with a copy of everything it reaches, so the memory follows the kernels' count times what each reaches. They
 are cut out by range of op words (`core/device_launch_ranges.mojo`) into the ten units `launchbase`, `launchrows`,
 `launchrowsmore`, `launchlaws`, `launchlawsmore`, `launchlawslast`, `launchfunctions`, `launchfits`, `launchsums` and
-`launchcensored` (`x_prep/launch.mojo`), predicted at 2 to 5 GiB each on Metal and `prep` near 1.5; a stage's generic launch is one read of a
-kept address and two calls (one out of line, one by the address) where it was nine compares and a call
+`launchcensored` (`x_prep/launch.mojo`), predicted at 2 to 5 GiB each on Metal and `prep` near 1.5; a stage's generic
+launch is one read of a kept address and two calls (one out of line, one by the address) where it was nine compares and a call
 (`capi/split/front/x_prep/seam_launch.mojo`). On a CPU column the ten hold nothing. The prediction and what refutes it:
 `~/mojolearn-evidence/w956/MODEL.txt`.
 
