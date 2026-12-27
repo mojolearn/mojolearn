@@ -58,7 +58,7 @@ from core.result_store import ResultArray
 from core.meta_fitted_copy import meta_fitted_copy  # lane untangle2-meta: the same body, moved out of ensemble/
 from core.member_meta_archive import meta_clone  # lane w39-owners: the one clone of every state made by name
 # lane w60a-live-state: a META twin of a meta-estimator that renews its search keeps the nested states its load made
-from core.member_meta_archive import meta_children_orphaned, meta_children_free
+from core.meta_children import meta_children_orphaned, meta_children_free
 from core.member_state_drop import member_state_unmade  # a twin's member state and its own plan store entry
 from core.host_parallel import host_parallelize
 from parallel.parallel_ivf_parts import par_ivf_shards_free  # lane w540-p4: the PAR_TWIN_IVF entries' release

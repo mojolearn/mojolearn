@@ -29,10 +29,11 @@ import this file. It holds no state of its own: the state table it writes is one
 (core/member_state_table.mojo), shared by name and layout, so two copies of these functions act on one table.
 Serial by nature: one state per call; the member's own RUN is parallel inside as its family is.
 """
-from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT
+from core.member_abi import MemberCall, member_call, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT
 from core.member_abi import MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY  # `_seed_tell_top`
 from core.seed_fit_words import SEED_QUERY_TOP  # the seed of every nested fit (core/seed_fit_words.mojo)
-from core.member_host_door import member_host_fit, member_host_partial_fit, MemberNamed
+from core.member_host_door import member_host_fit, member_host_partial_fit
+from core.member_host_make import MemberNamed
 from core.member_host_door import member_host_fit_result, member_host_fit_sparse_result  # lane thin3-core
 from core.member_host_door import member_host_fit_on_twin  # lane w707a
 # lane thin4-core (thin4-g3 NEEDS FROM CORE 2): the raw NEW and the clone, lifted from the C root
@@ -42,17 +43,16 @@ from core.member_host_door import member_host_record
 from core.member_meta_archive import meta_clone
 from core.member_meta_archive import meta_lend_grid  # lane w60-live-state: `_renewing_clone` keeps a search base's grid
 # lane w60a-live-state: the one renew test, and the nested states a load kept held by the state minted from it
-from core.member_meta_archive import meta_renews_callers, meta_children_orphaned, meta_children_adopt
-from core.member_meta_archive import meta_children_free, meta_foreign_named
+from core.member_meta_archive import meta_renews_callers
+from core.member_meta_archive import meta_foreign_named
 from core.member_meta_archive import _saves_whole  # lane w784: the states whose settings are not the whole of them
-from core.member_state_drop import member_state_drop, member_state_let_go, member_state_unmade
+from core.member_state_drop import member_state_let_go, member_state_unmade
 from core.member_abi import MemberMatrix  # lane thin3-core: member_state_fit_result's no-dst call
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_types import (
-    SchemaValue, SchemaNested, SchemaParam, SchemaMethod, SCHEMA_FITTED_KEEP, SCHEMA_VALUE_ESTIMATOR, SCHEMA_OUT_STATE,
-    SCHEMA_HOLDS_SELF,
+    SchemaValue, SchemaNested, SchemaParam, SchemaMethod, SCHEMA_VALUE_ESTIMATOR,
 )
-from core.member_abi import MEMBER_OP_EXPORT, MEMBER_I64, MEMBER_CAN_CLASSIFIER
+from core.member_abi import MEMBER_OP_EXPORT, MEMBER_CAN_CLASSIFIER
 # lane old-python-core r2 F9: a construction's warnings (`member_state_construction_notices`)
 from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_F64
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL
@@ -67,12 +67,9 @@ from core.member_schema_types import SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY
 from core.member_lent import lent_len
 from core.result_store import ResultArray
 from core.member_state_table import (
-    MemberStatePtr, member_state_mint, member_state_at, member_state_defer_free,
-    member_state_find, MEMBER_STATE_LIBRARY, member_state_keep,
+    MemberStatePtr, member_state_mint, member_state_at, member_state_find, MEMBER_STATE_LIBRARY, member_state_keep,
 )
-from core.member_host_door import member_host_nested, member_host_adopt, member_host_record_settings
-# lane w773: the parameters of a kernel made from words (`member_state_mint_words`)
-from core.gp_kernel_states import gp_kernel_params_named, gp_kernel_state_free
+from core.member_host_make import member_host_record_settings
 from core.member_families import MEMBER_FAMILY_GP
 from core.member_schema_types import SCHEMA_ESTIMATOR_SPEC
 # (lane w662: the imports of a schedule's from_config record, `_schedule_from_config`, removed with it)
@@ -83,16 +80,14 @@ from core.member_families import MEMBER_FAMILY_NLME
 # lane split-seams-b: from_nmtran's parse and merge through the NLME family (core/seam_state.mojo)
 from core.seam_state import seam_nmtran_values
 from core.member_abi import MemberPlan
-from core.member_families import MEMBER_FAMILY_LM_TOKENIZER
-from core.seam_meta_state import seam_par_twin_release_handle, seam_meta_publish_late
+from core.seam_meta_state import seam_meta_publish_late
 from core.seam_meta_state import seam_meta_iterimp_publish  # lane w42-compile-fix: THE PER-STEP RENEW's entry
-# lane wire-core2: the late-bound member entries (core/member_late_entry.mojo) are published from here
-from core.member_late_entry import member_late_publish
 from core.member_devices import member_devices_fit, member_devices_fit_result  # lane w520-d2a: every fit form
 from core.member_devices import member_devices_resolve  # audit w735a: a nested estimator's devices
 # lane w49-compile-fix: the late-bound walk entry (core/meta_fitted_copy.mojo module note), published at the mint
+# (handed to core/member_state_mint.mojo's bodies by the four forms of this file that mint)
+from core.entry_table import EntryRef
 from core.meta_fitted_copy import meta_walk_copy_v1
-from core.meta_fitted_copy_late import META_WALK_COPY_LATE_KEY, meta_holds_states
 # lane w550-a7: FrozenEstimator's and (audit w550-a7a) TunedThresholdClassifierCV(cv='prefit')'s adoption of their
 # fitted estimator, THE ADOPTION's one body (core/member_host_params.mojo `member_host_adopt_fitted`, through the member ABI)
 from core.meta_words import META_FROZEN
@@ -113,9 +108,6 @@ from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE  # `member_seed_elsewhere`
 from core.device_route import DEVICE_CPU, DEVICE_GPU
 from core.seam_trees import seam_explain_publish_late
-# (lane w55-schema-tables: `member_state_schema_of` decodes only the estimators of the family and kind it looks for;
-# audit w622a: it reads them through core/member_schema_cache.mojo `schema_kind_ref`, no list compiled here)
-from core.seam_lm_tok import seam_tok_state_mint  # lane split-build round 2 (tokenizer/corpus_entry.mojo)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit, member_host_lend_specs
 from core.member_host_params import member_host_nested_clones
 # lane core-params W5 / W6 / W7 (applied by lane wire5-core): the waiting replacement, the lifted param groups
@@ -127,7 +119,6 @@ from core.member_state_table import member_state_keep_owned
 # lane wire6: a conformal class / explainer holds the caller's nested estimators
 from core.member_state_table import member_state_hold_set
 from core.member_host_params import member_host_caller_handles
-from core.member_host_params import member_host_estimator_value  # lane w776: `_output_values`
 # lane w50-core: a search over a META base owns copies of the base's nested estimators (`_meta_nested_copies`)
 from core.member_state_table import member_state_mark_owned, member_state_owns, member_state_find_held
 from core.meta_kept_copy import meta_kept_copy  # lane w60-live-state: moved to a leaf (was core/member_meta_archive.mojo)
@@ -135,7 +126,7 @@ from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST
 from core.seam_meta import seam_meta_fitted_clone
 from core.member_schema_types import SchemaEstimator
 from core.member_families import MEMBER_FAMILY_CAUSAL
-from core.member_schema_cache import schema_estimator_ref, schema_kind_ref
+from core.member_schema_cache import schema_estimator_ref
 from core.member_present import member_present_take_y_matrix, member_present_y_role
 from core.member_present import member_present_take_text_objects  # lane w14-core item 1
 from core.member_labels_types import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
@@ -150,11 +141,11 @@ from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # audit w550-a4a: the
 from core.meta_words import META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, MetaAdmitFit, meta_admit_renews
 from core.member_label_one import member_labels_one  # lane w708c: a nested RidgeClassifierCV's `scoring`
 from core.meta_words import META_ITERIMP  # lane w42-compile-fix: `member_state_new_named`'s renew publication
-from core.seam_meta import seam_meta_admit_release, seam_meta_admit_renew
+from core.seam_meta import seam_meta_admit_renew
 from core.fit_refusal_words import fit_refusal_family, fit_refusal_reworded  # lane doors-meta D8 (a leaf)
 # a RandomStream given as a seed (core/seed_stream.mojo): `member_seed_begin` / `_end` below
 from core.seed_stream import (
-    SeedTaken, seed_marked, seed_redraw, seed_handles, seed_marks_copy, seed_class_draws, seed_method_draws,
+    SeedTaken, seed_marked, seed_redraw, seed_marks_copy, seed_class_draws, seed_method_draws,
     seed_given_draw,
     SEED_NESTED, SEED_DRAWN, SEED_DRAWS_NONE, SEED_DRAWS_ALL,
 )
@@ -176,82 +167,38 @@ from core.member_families import MEMBER_FAMILY_SPLIT
 from core.column_forward import column_forward_free, column_forward_owned, column_forward_set_seeds
 
 
+# THE MINT, THE FREE AND THE STATE OUTPUTS are core/member_state_mint.mojo's (2026-12-27; AGENTS.md part 5 "Compilation
+# and verification are untangled"): their bodies moved there with the walk's late-bound entry as a parameter, so that
+# a library that only mints a state output or frees a state does not compile this file and the model file's code
+# behind it. `member_state_free`, `member_state_schema_of`, `member_state_kept_handles`, `_seed_want` and `_seed_keep`
+# are imported back unchanged; the four below hand the walk's entry in (inlined: a caller runs what it ran).
+from core.member_state_mint import (
+    member_state_mint_from, member_state_mint_words_from, member_state_output_mint_from, member_state_outputs_from,
+    member_state_free, member_state_schema_of, member_state_kept_handles, _seed_want, _seed_keep,
+)
+
+
+@always_inline
 def member_state_mint_made(var made: MemberNamed) raises -> Int:
     """A state the core made into the state table: its handle. The table's refusal (full) frees the member state (and
     a META's plan store entry) first. Once per state (was capi/mojolearn_core_capi.mojo `_mint`).
-    A composite's mint publishes the walk's late-bound entry (core/meta_fitted_copy.mojo)."""
-    var record = MemberSchemaRecord()
-    swap(record, made.record)
-    # lane w60a-live-state: the nested states a LOAD kept for this state (a meta-estimator that renews its search per
-    # fit: core/member_meta_archive.mojo `_construct`), held by it once minted (freed with it), or freed with it on the
-    # table's refusal. One length compare for any state that is not a meta-estimator; once per mint
-    var children = meta_children_orphaned(record)
-    var handle = 0
-    try:
-        # lane w49-compile-fix (applied by w49-native, wave49-core-causes.md entry 1): a state that owns or names nested
-        # states publishes the walk's late-bound entry first (a member body copies such a state through it:
-        # core/meta_fitted_copy.mojo `meta_fitted_copy_late`); three compares and one len for any other mint
-        if meta_holds_states(made.plan.family) or len(record.nested_index) > 0:
-            member_late_publish(META_WALK_COPY_LATE_KEY, meta_walk_copy_v1)
-        handle = member_state_mint(made.plan.copy(), made.state, record^)
-    except error:
-        member_state_unmade(made.plan, made.state)
-        meta_children_free(children)
-        raise error^
-    meta_children_adopt(handle, children)
-    if member_state_streams_seen():
-        _seed_keep(member_state_find(handle))  # (a stream given as a seed: held; one kind compare per value otherwise)
-    return handle
+    A composite's mint publishes the walk's late-bound entry (core/meta_fitted_copy.mojo), handed in here: the body is
+    core/member_state_mint.mojo `member_state_mint_from`."""
+    return member_state_mint_from(made^, Optional[EntryRef](EntryRef(meta_walk_copy_v1, 0)))
 
 
+@always_inline
 def member_state_mint_words(var made: MemberNamed) raises -> Int:
     """The mint of a state MADE FROM WORDS, with no named values: a handle-valued attribute's (kernel_, a
-    CompoundKernel's kernels) and a "state" output's (clone_with_theta). `member_state_mint_made`; then a Gaussian
-    process kernel gets the parameters its words hold (core/gp_kernel_states.mojo `gp_kernel_params_named`), so its
-    get_params, repr, clone and digest are those of the kernel it is (lane w773: they were the class's defaults, and a
-    Sum or a power, which has no default operand, had no digest). A refusal frees the state. Once per such state; two
-    compares for any other."""
-    var named = made.plan.family == MEMBER_FAMILY_GP and made.record.role == SCHEMA_ESTIMATOR_SPEC
-    var handle = member_state_mint_made(made^)
-    if not named:
-        return handle
-    try:
-        gp_kernel_params_named(handle)
-    except error:
-        gp_kernel_state_free(handle)
-        raise error^
-    return handle
-
-
-def member_state_free(family: Int, state: Int) raises:
-    """THE ONE FREE of a live table handle (mojolearn_member_free; a refusal part-way through a call that made states;
-    the core verify's lane end). Was capi/mojolearn_core_capi.mojo `_free`, unchanged."""
-    var entry = member_state_at(family, state)
-    # ABI 9 (docs/plans/C_LIBRARY_NN_SURFACE.md 3.3): a state another state holds (a decode session's block) is
-    # not freed under its holder: its handle is refused from now on and the last holder's free frees it. A state
-    # nobody holds pays one compare (read without the lock: a hold racing this free is the caller's misuse)
-    if entry[].holders > 0 and member_state_defer_free(state):
-        return
-    # lane core-params W6 (applied by lane wire5-core, row 16): a replacement waiting for the next fit goes with the
-    # state; one compare when none waits
-    if entry[].record.pending != 0:
-        member_host_pending_drop(entry[].record)
-    var made = entry[].state
-    var call = MemberCall(entry[].plan.route, made)
-    _ = member_call(entry[].plan.member, MEMBER_OP_FREE, call)
-    # a META state's plan store entry (with the nested clones it owns) goes after its FREE (lane E0's wiring W-2):
-    # one compare for every other family
-    seam_meta_admit_release(entry[].plan)
-    member_state_drop(state)  # the handle, its plan and its record, and the states it owns, whole (lane w773)
-    # audit-par (lane p1b2's doubt): a parallel driver's cached device copies of this state go now, on their devices
-    # (was: kept until the next parallel call's sweep, holding device memory). One lock and a short scan per free
-    seam_par_twin_release_handle(state)
+    CompoundKernel's kernels) and a "state" output's (clone_with_theta): core/member_state_mint.mojo
+    `member_state_mint_words_from` with the walk's entry. Once per such state."""
+    return member_state_mint_words_from(made^, Optional[EntryRef](EntryRef(meta_walk_copy_v1, 0)))
 
 
 def member_state_nested_of(handle: Int64) -> SchemaNested:
     """What nested estimator handle `handle` is (ABI 9; spec 3.3, 9.1 D2), resolved ONCE per construction or call
     that names it, before the reader checks the value: a live state of THIS library (core/member_state_table.mojo
-    `member_state_find`, no lock; its library word) through core/member_host_door.mojo `member_host_nested` (one shape
+    `member_state_find`, no lock; its library word) through core/member_host_make.mojo `member_host_nested` (one shape
     read: fitted or not). 'drop' / 'passthrough', 0, a freed or made-up handle and a state of another loaded library
     answer `SchemaNested()` (family -1), which the reader refuses in its words ("names state <h>, which is not a live
     estimator state of this library"). Was capi/mojolearn_core_capi.mojo `_nested_of`, unchanged (lane VERIFY-COVER:
@@ -782,30 +729,6 @@ def _owned_named(entry: MemberStatePtr, value: SchemaValue, mut want: List[Int])
 def member_seed_keep(entry: MemberStatePtr):
     """After a search's grid entry (capi `mojolearn_estimator_grid`): a stream among its candidates is held."""
     _seed_keep(entry)
-
-
-def _seed_want(entry: MemberStatePtr, mut want: List[Int]):
-    """The streams the state's seed parameters name (and those of a replacement WAITING on it, which takes its place at
-    the next fit) appended to `want`, and the record's `seeds` word set (core/seed_stream.mojo `seed_handles`). Never
-    raises. Once per mint, set_params and waiting replacement; one load and compare while no stream was ever given (the
-    word stays 0)."""
-    if not member_state_streams_seen():
-        return
-    entry[].record.seeds = seed_handles(entry[].record, want)
-    if entry[].record.pending != 0:
-        try:
-            var waiting = member_state_find(entry[].record.pending)
-            waiting[].record.seeds = seed_handles(waiting[].record, want)
-            entry[].record.seeds |= waiting[].record.seeds  # (the next fit runs with the waiting values)
-        except:
-            pass
-
-
-def _seed_keep(entry: MemberStatePtr):
-    """`_seed_want`, each stream held beside what the state holds (nothing for a state given none)."""
-    var want = List[Int]()
-    _seed_want(entry, want)
-    member_state_hold_more(entry, want)
 
 
 def _seed_marks_deep(src: MemberStatePtr, dst: MemberStatePtr):
@@ -1971,169 +1894,24 @@ def _nmtran_record(handle: Int, e: SchemaEstimator, keys: List[String], values: 
     member_host_record_settings(minted[].record, names, settings)
 
 
-def member_state_schema_of(family: Int, kind: Int) raises -> Int:
-    """The schema estimator of `family` and `kind` that is not a named constructor (C56), -1 none: what a function's
-    "state" output makes when the generator gave no index. A scan of the schema table, once per such state output."""
-    # audit w622a: the scan under ONE section lookup (core/member_schema_cache.mojo `schema_kind_ref`): the old loop read
-    # the generated digits at no lookup and took one `schema_estimator_ref` per matching estimator; lane w622 added a
-    # directory lookup before it. Now one lookup in all, none in the loop
-    var found = -1
-    _ = schema_kind_ref(family, kind, True, found)
-    return found
-
-
+@always_inline
 def member_state_output_mint(family: Int, kind: Int, member_handle: Int, index: Int, plan: MemberPlan,
                              holds: List[Int]) raises -> Int:
-    """THE ONE MINT OF A "STATE" OUTPUT (C55; interface version 13, lane wire-core, docs/plans/WIRE_WAVE1_CONTRACT.md
-    A3.5): a state a member made (`member_handle` of `kind`, answered in `call.out_state` / `_kind` or in a state
-    output's export block) becomes a C state of this library. LM_TOKENIZER's members adopt through their own
-    construction by name (tokenizer/corpus_entry.mojo `tok_state_mint`: the pending slot's token); every other family's
-    state is adopted as it is (core/member_host_door.mojo `member_host_adopt`: the record a construction by name with
-    no values builds, `plan` the calling state's plan or the family's route, its kind set). `index` the schema
-    estimator it is (-1: found by family and kind). Then the new state HOLDS each handle of `holds` (the calling state,
-    a C53 "keep" param's state), let go at its own free. A refusal frees what was made. Once per state output."""
-    var handle: Int
-    if family == MEMBER_FAMILY_LM_TOKENIZER:
-        handle = seam_tok_state_mint(kind, member_handle)
-    else:
-        var at = index if index >= 0 else member_state_schema_of(family, kind)
-        if at < 0:
-            var free = MemberCall(plan.route, member_handle)
-            try:
-                _ = member_call(plan.member, MEMBER_OP_FREE, free)
-            except:
-                pass
-            raise Error("RuntimeError: mojolearn core: a state output of family " + String(family) + " and kind "
-                + String(kind) + " names no estimator of this library's schema")
-        var made = member_host_adopt(at, plan.copy(), member_handle)
-        handle = member_state_mint_words(made^)
-    try:
-        for k in range(len(holds)):  # small-loop(the states one new state holds: one to three)
-            if holds[k] > 0:
-                member_state_keep(handle, holds[k])
-    except error:
-        try:
-            member_state_free(family, handle)
-        except:
-            pass
-        raise error^
-    return handle
+    """THE ONE MINT OF A "STATE" OUTPUT (C55; interface version 13): core/member_state_mint.mojo
+    `member_state_output_mint_from` with the walk's entry. Once per state output."""
+    return member_state_output_mint_from(family, kind, member_handle, index, plan, holds,
+                                         Optional[EntryRef](EntryRef(meta_walk_copy_v1, 0)))
 
 
-def _output_values(handle: Int, holds: List[Int], keys: List[String], values: List[SchemaValue]):
-    """The named values of a state a method answered that HOLDS others (lane w776): a decode session of
-    `block.decode_session(state)` has its block and its state, a CausalLMState of `model.allocate_state(batch_size,
-    max_tokens)` its owner and the two sizes, as the same objects made by their constructors have them. The class's "keep"
-    params take the held states in order (the schema's "holds" names the calling state first, as the constructors do), its
-    other params the method's values of their names. Its get_params answered the class's defaults, and its saved state had
-    nothing to be made from. Nothing for a class with no "keep" param. Once per such state output: one scan of its
-    params. Never raises."""
-    try:
-        var entry = member_state_find(handle)
-        if not entry[].record.named():
-            return
-        ref e = schema_estimator_ref(entry[].record.index)[]
-        var at = 0
-        var made_keys = List[String]()
-        var made_values = List[SchemaValue]()
-        for j in range(len(e.params)):  # small-loop(the class's params)
-            if e.params[j].est_fitted == SCHEMA_FITTED_KEEP and at < len(holds):
-                made_keys.append(e.params[j].name.copy())
-                made_values.append(member_host_estimator_value(holds[at]))
-                at += 1
-        if at == 0:
-            return
-        for j in range(len(e.params)):  # small-loop(the class's params)
-            if e.params[j].est_fitted == SCHEMA_FITTED_KEEP:
-                continue
-            for k in range(len(keys)):  # small-loop(the method's given values)
-                if keys[k] == e.params[j].name:
-                    made_keys.append(keys[k].copy())
-                    made_values.append(values[k].copy())
-        swap(entry[].record.keys, made_keys)
-        swap(entry[].record.values, made_values)
-    except:
-        pass
-
-
+@always_inline
 def member_state_outputs(entry: MemberStatePtr, handle: Int, method: SchemaMethod, call: MemberCall,
                          keys: List[String], values: List[SchemaValue], n_dst: Int, dsts: Int,
                          mut kept: List[ResultArray]) raises -> List[Int]:
-    """THE STATE OUTPUTS of a call of `method` on the state `handle` (whose `entry` it is): each state the member made
-    minted through the ONE mint (`member_state_output_mint`), its holds taken ("self": `handle`; named params: their
-    states), and written as two int64 words (family, handle) into its dst, or kept as a RESULT field of its name (int64
-    [2]). The (kind, member handle) pair comes from the member's `call.out_state` words (an admit method) or from the
-    output's export block [kind, member handle]. Answers the minted handles in output order. Interface version 13
-    (lane wire-core; contract A3.5); the C library and the core verify run this one body. Once per call of a method
-    that makes a state."""
-    ref plan = entry[].plan
-    var minted = List[Int]()
-    var taken_words = False
-    var later = 0  # lane nn1b W1 (integ2): the state outputs after the first take call.out_states' pairs in order
-    for k in range(len(method.out_kinds)):  # small-loop(the outputs of one method)
-        if method.out_kinds[k] != SCHEMA_OUT_STATE:
-            continue
-        var kind = -1
-        var member_handle = 0
-        if call.out_state != 0 and not taken_words:
-            kind = call.out_state_kind
-            member_handle = call.out_state
-            taken_words = True
-        elif taken_words and call.out_states != 0:
-            if later < call.out_state_count:
-                var pairs = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.out_states)
-                kind = Int(pairs[2 * later])
-                member_handle = Int(pairs[2 * later + 1])
-            later += 1
-        elif k < len(method.out_blocks) and method.out_blocks[k] >= 0:
-            var export = MemberCall(plan.route, entry[].state)
-            export.block = method.out_blocks[k]
-            _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
-            if export.block >= 0 and export.dst.given():
-                var pair = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=export.dst.data)
-                kind = Int(pair[0])
-                member_handle = Int(pair[1])
-        if member_handle == 0:
-            continue  # an output its cond did not write (`out_when`) or the member made none this call
-        var holds = List[Int]()
-        var hold_bits = method.out_holds[k] if k < len(method.out_holds) else 0
-        if (hold_bits & SCHEMA_HOLDS_SELF) != 0:
-            holds.append(handle)
-        var named = method.out_hold_params[k].copy() if k < len(method.out_hold_params) else String("")
-        if named.byte_length() > 0:
-            var more = member_state_kept_handles(method.params, keys, values, named)
-            for h in range(len(more)):  # small-loop(the held params: one or two)
-                holds.append(more[h])
-        var index = method.out_state_index[k] if k < len(method.out_state_index) else -1
-        # lane lm3c (2), wired by lane integ2: a state output of ANOTHER family (CausalLM.blocks: NN_BLOCK states)
-        # mints in that family with that family's route of the member's kind. One compare for every other output
-        var out_family = method.out_state_family[k] if k < len(method.out_state_family) else -1
-        var made: Int
-        if out_family >= 0 and out_family != plan.family:
-            var other_plan = member_route(out_family, kind, plan.route.device, MEMBER_ROUTE_MODE_DEFAULT, -1)
-            other_plan.kind = kind
-            made = member_state_output_mint(out_family, kind, member_handle, index, other_plan, holds)
-        else:
-            out_family = plan.family
-            var new_plan = plan.copy()
-            new_plan.kind = kind
-            made = member_state_output_mint(plan.family, kind, member_handle, index, new_plan, holds)
-        if len(holds) > 0:
-            _output_values(made, holds, keys, values)
-        minted.append(made)
-        var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dsts)[k] if k < n_dst and dsts != 0 else 0
-        if dst != 0:
-            var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
-            words[0] = Int64(out_family)
-            words[1] = Int64(made)
-        else:
-            var bytes = List[UInt8](length=16, fill=UInt8(0))
-            var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
-            words[0] = Int64(out_family)
-            words[1] = Int64(made)
-            var name = method.out_names[k].copy() if k < len(method.out_names) else String("state")
-            kept.append(ResultArray(name^, MEMBER_I64, 1, 2, 0, bytes^))
-    return minted^
+    """THE STATE OUTPUTS of a call of `method` on the state `handle` (whose `entry` it is): core/member_state_mint.mojo
+    `member_state_outputs_from` with the walk's entry; the C library and the core verify run that one body. Once per
+    call of a method that makes a state."""
+    return member_state_outputs_from(entry, handle, method, call, keys, values, n_dst, dsts, kept,
+                                     Optional[EntryRef](EntryRef(meta_walk_copy_v1, 0)))
 
 
 def member_state_schedule_loaded(entry: MemberStatePtr) raises:
@@ -2212,33 +1990,6 @@ def _same_setting(have: SchemaValue, now: SchemaValue) -> Bool:
         return True
     return (have.kind == SCHEMA_VALUE_INT or have.kind == SCHEMA_VALUE_FLOAT
             or have.kind == SCHEMA_VALUE_BOOL) and have.number == now.number
-
-
-def member_state_kept_handles(params: List[SchemaParam], keys: List[String], values: List[SchemaValue],
-                               only: String) -> List[Int]:
-    """The state handles of the C53 "keep" params among `keys` / `values` (a decode session made by name holds its
-    block and state), or, with `only` non-empty, of the params named in `only` (a state output's "holds": names joined
-    by ","). Interface version 13 (lane wire-core). One compare per param for an estimator with none; once per
-    construction or state output."""
-    var handles = List[Int]()
-    var by_name = only.byte_length() > 0
-    # lane audit-wire: the joined list is built only for a state output's "holds" (was built, with a string concat per
-    # param, at EVERY construction by name, whose `only` is empty)
-    var listed = ("," + only + ",") if by_name else String("")
-    for j in range(len(params)):  # small-loop(the estimator's or method's parameters)
-        var wanted = (listed.find("," + params[j].name + ",") >= 0 if by_name
-                      else params[j].est_fitted == SCHEMA_FITTED_KEEP)
-        if not wanted:
-            continue
-        for k in range(len(keys)):  # small-loop(the given values)
-            if keys[k] == params[j].name and values[k].kind == SCHEMA_VALUE_ESTIMATOR and len(values[k].handles) > 0:
-                handles.append(Int(values[k].handles[0]))
-            elif keys[k] == params[j].name and values[k].kind == SCHEMA_VALUE_ESTIMATOR_LIST:
-                # lane w600a: a "keep" LIST (an optimizer's `module`, several Sequentials): each state held
-                for i in range(len(values[k].handles)):  # small-loop(the listed states: one to a few)
-                    if values[k].handles[i] > 0:
-                        handles.append(Int(values[k].handles[i]))
-    return handles^
 
 
 def _seed_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, mut run: SeedRun) raises:

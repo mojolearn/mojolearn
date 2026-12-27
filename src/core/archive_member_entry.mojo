@@ -51,7 +51,7 @@ from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_write import NativeArchiveMember
 from core.member_abi import MemberPlan
 from core.device_work_lock import DeviceWorkHold
-from core.member_host_door import MemberNamed, member_host_adopt
+from core.member_host_make import MemberNamed, member_host_adopt
 # lane wire-core (lane LM2 W5): the byte language model's JSON checkpoint as its model file
 from core.member_families import MEMBER_FAMILY_LM_BYTE
 from core.member_route_resolve import member_route

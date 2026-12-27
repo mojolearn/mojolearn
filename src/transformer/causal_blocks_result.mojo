@@ -11,7 +11,7 @@ tuple in one call, through THE ONE FORM of a handle-valued attribute (capi `mojo
 
 Each block is made by THE SAME BODY as `blocks(i)`: the member's query (transformer/causal_member.mojo LM_M_BLOCKS)
 called through the admit call (core/member_host_door.mojo `member_host_admit_call`, the reader's finals: `index` = i)
-and minted by THE ONE MINT of a state output (core/member_state_ops.mojo `member_state_outputs`: the NN_BLOCK family's
+and minted by THE ONE MINT of a state output (core/member_state_mint.mojo `member_state_outputs_plain`: the NN_BLOCK family's
 route, the block HOLDS the model, "holds": "self"). So `result.blocks[i]` is what `blocks(i)` makes, bit for bit. A
 refusal part-way frees the blocks already made.
 
@@ -29,7 +29,7 @@ from core.member_host_door import member_host_admit_call
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT
-from core.member_state_ops import member_state_outputs, member_state_free
+from core.member_state_mint import member_state_outputs_plain, member_state_free
 from core.member_state_entry import MemberStatePtr
 from core.result_store import ResultArray
 
@@ -77,7 +77,7 @@ def causal_blocks_result(entry: MemberStatePtr, handle: Int) raises -> List[Resu
             call.flags = MEMBER_FAMILY_QUERY
             var kept = List[ResultArray]()
             member_host_admit_call(plan, entry[].record, method.op, call, keys, values, kept)
-            var minted = member_state_outputs(entry, handle, method, call, keys, values, 0, 0, kept)
+            var minted = member_state_outputs_plain(entry, handle, method, call, keys, values, 0, 0, kept)
             for k in range(len(minted)):  # small-loop(the one block a call makes)
                 handles.append(minted[k])
             _ = values  # read by the member through call.values: alive past both calls

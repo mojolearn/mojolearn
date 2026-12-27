@@ -1,7 +1,7 @@
-diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
---- a/core/member_host_door.mojo
-+++ b/core/member_host_door.mojo
-@@ -5261,7 +5261,7 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[SchemaValue], var plan: MemberPlan,
+diff --git a/core/member_host_make.mojo b/core/member_host_make.mojo
+--- a/core/member_host_make.mojo
++++ b/core/member_host_make.mojo
+@@ -644,7 +644,7 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[SchemaValue], var plan: MemberPlan,
          record = _made_record(index, e, keys, values, plan, call.state, words, packed)
      if e.family == MEMBER_FAMILY_EXPLAIN and e.name == "ImportedTreeModel":
          _imported_labels(plan, call.state, record)  # one compare for every other construction

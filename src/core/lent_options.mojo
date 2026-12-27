@@ -4,7 +4,7 @@
 ONCE for every family (lane w829, 2026-12-24: moved out of optimize/fn_shared.mojo, which passes its request's places on, when
 scipy.stats.power's kwargs became the second reader). Python-free; no state; once per call."""
 from core.fn_f5_shared import f5_lent, f5_lent_text
-from core.member_schema_text import schema_repr_text
+from core.py_str_repr import py_str_repr
 
 comptime _UNIT_SEPARATOR = 31
 
@@ -38,7 +38,7 @@ struct LentOptions(Movable):
         kinds, so a refusal names the keys and leaves the values out (refusals only)."""
         var text = String("(keys ")
         for k in range(len(self.keys)):  # small-loop(the caller's option keys, refusal only)
-            text += (", " if k > 0 else "") + schema_repr_text(self.keys[k])
+            text += (", " if k > 0 else "") + py_str_repr(self.keys[k])
         return text + ")"
 
 
