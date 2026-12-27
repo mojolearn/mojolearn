@@ -4133,9 +4133,16 @@ def _held_of(obj):
 def _delivered_block(value, key):
     """leftovers3 W-LO13 (one construction call, core-state row 28): a "delivered_by" value of a listed form as (the
     DICT sent at NEW naming what follows: each name its element count; an array {key: its length}, the named array
-    block); any other value (None, a path) as (itself, no block). Layout only: names and sizes, nothing computed."""
+    block); any other value (None, a path) as (itself, no block). A dict's value that is a tuple of two arrays (the codes
+    and scales linalg.to_mxfp8 and linalg.to_mxfp4 answer) goes as two arrays under its name, counted by its first.
+    Layout only: names and sizes, nothing computed."""
     if isinstance(value, dict):
-        return ({k: _count_of(a) for k, a in value.items()}, [(str(k), a) for k, a in value.items()])
+        counts, block = {}, []
+        for k, a in value.items():  # driver-loop: over the named tensors (once at construction)
+            pair = isinstance(a, tuple) and len(a) == 2 and all(hasattr(part, "shape") for part in a)
+            counts[k] = _count_of(a[0] if pair else a)
+            block.extend((str(k), part) for part in (a if pair else (a,)))
+        return counts, block
     if hasattr(value, "__array_interface__") or (hasattr(value, "__len__") and _has_buffer(value)):
         return {key: _count_of(value)}, [(key, value)]
     return value, None

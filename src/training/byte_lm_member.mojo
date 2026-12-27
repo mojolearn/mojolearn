@@ -847,6 +847,8 @@ def _new_inference(call: _CallPtr) raises -> Int:
         threads = 0  # None: one per physical core (the host dispatch's 0)
     elif threads < 1 or threads > 1024:
         raise Error("ValueError: threads must be in [1, 1024]")
+    if Int(w[5]) < MX_E4M3 or Int(w[5]) > MX_E2M1:
+        raise Error("ValueError: element must be 'e4m3', 'e5m2' or 'e2m1'")
     var shape_count = Int(w[3])
     var n = Int(w[4])
     # lane lm2b: n = -1 is parameters=None (the dict of named tensors, packed low-bit ones included, follows by

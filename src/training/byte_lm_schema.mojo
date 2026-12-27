@@ -229,8 +229,8 @@ def byte_lm_trainer_tails_hook(e: SchemaEstimator, at: Int, finals: List[SchemaV
 def byte_lm_inference_tails_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                                  validate: Bool) raises:
     """LanguageModelTrainer.for_inference's tails (module note): word 3 the shape's spec word count, word 4 the parameter count;
-    then, from word 6 (word 5 is `element`'s, packed after this hook), the spec words and the parameters (float32, two a word). A dict of named tensors (and its packed
-    low-bit forms) has no C value yet: refused naming the flat form (lm2-RESULT.md, not served)."""
+    then, from word 6 (word 5 is `element`'s, packed after this hook), the spec words and the parameters (float32, two a
+    word). A dict of named tensors (packed low-bit forms among them) follows by load_parameters."""
     var ok = True
     var spec = _shape_of(e, finals, validate, ok)
     if not ok:

@@ -81,6 +81,19 @@ parameter array. `evaluate(ids)` and `loss_bits(ids)` give the mean loss and its
 split batch rows across threads (`threaded=True`, the default); `threaded=False` runs the single-threaded
 reference path. Both give the same bits as the GPU. On a GPU leave `threaded` and `threads` at their defaults.
 
+`parameters` may also be a dict of named tensors, and a matrix in it may be stored in block-scaled FP8 or FP4. It is
+unpacked where the model runs, so a GPU model keeps no float32 copy on the host:
+
+```python
+from mojolearn import linalg
+
+packed = {name: linalg.to_mxfp8(w) if w.ndim == 2 else w for name, w in weights.items()}
+model = mojolearn.LanguageModelTrainer.for_inference(packed, shape=shape, element="e4m3")
+```
+
+`element` names the format of the packed matrices: `"e4m3"` or `"e5m2"` from `linalg.to_mxfp8`, `"e2m1"` from
+`linalg.to_mxfp4`. Packed matrices load in `identical` mode.
+
 ## Tokenizers and corpora
 
 `BpeTokenizer` encodes and decodes byte-level BPE in the GPT-2 format. Load your own vocabulary:
