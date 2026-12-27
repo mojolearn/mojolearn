@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' STAGE KERNELS, SIXTH RANGE, a STACK UNIT of the split C library (lane w956, 2026-12-27;
-capi/split/unit_launchbase.mojo THE NINE UNITS): the op words from DEVICE_LAUNCH_CUT_LAWS_LAST to DEVICE_LAUNCH_CUT_FITS, the
+capi/split/unit_launchbase.mojo THE TEN UNITS): the op words from DEVICE_LAUNCH_CUT_LAWS_LAST to DEVICE_LAUNCH_CUT_FITS, the
 one-sample rows of the further laws on whole numbers (one kernel each) and of the laws whose tails are an integral (six
-kernels each). It serves no member family and no function table. Exports `mjunit_launchlawslast_v1` only."""
+kernels each), and at DEVICE_LAUNCH_KS_TAIL the KS tests' tail (x_prep/launch_ks_tail.mojo), which reads one of those. It serves no member family and no function table. Exports `mjunit_launchlawslast_v1` only."""
 from core.device_launch_ranges import DEVICE_LAUNCH_CUT_FITS, DEVICE_LAUNCH_CUT_LAWS_LAST
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
@@ -12,6 +12,7 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_not_here, split_unit_fail, split_unit_hello,
 )
 from core.split_unit_names import SPLIT_UNIT_LAUNCHLAWSLAST
+from x_prep.launch_ks_tail import ks_tail_launch_put
 from x_prep.launch_laws import laws_launches_put
 
 
@@ -21,6 +22,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         if seam == SEAM_DEVICE_LAUNCHES:
             laws_launches_put[DEVICE_LAUNCH_CUT_LAWS_LAST, DEVICE_LAUNCH_CUT_FITS](
                 split_int(aa, na, 0), split_int(pp, np, 1))
+            ks_tail_launch_put(split_int(aa, na, 0), split_int(pp, np, 1))
             return
     raise split_not_here("launchlawslast", "seam " + String(seam))
 

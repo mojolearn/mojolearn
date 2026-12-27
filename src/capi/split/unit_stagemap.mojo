@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' HOST STAGES, SECOND RANGE, a STACK UNIT of the split C library (lane w860, 2026-12-25;
-capi/split/unit_stagebase.mojo THE SEVEN UNITS): the op words from HOST_STAGE_CUT_MAP to HOST_STAGE_CUT_CELLS, the rest of the
-base family, the P2M and the F2 kinds. It serves no member family and no function table. Exports `mjunit_stagemap_v1`
+capi/split/unit_stagebase.mojo THE EIGHT UNITS): the op words from HOST_STAGE_CUT_MAP to HOST_STAGE_CUT_CELLS, the rest of the
+base family (x_prep/host/stages_base.mojo), the P2M and the F2 kinds (x_prep/host/stages_prep.mojo). It serves no member family and no function table. Exports `mjunit_stagemap_v1`
 only."""
 from core.host_stage_ranges import HOST_STAGE_CUT_CELLS, HOST_STAGE_CUT_MAP
 from core.native_descriptor_abi import NativeDescriptorError
@@ -11,13 +11,15 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_not_here, split_unit_fail, split_unit_hello,
 )
 from core.split_unit_names import SPLIT_UNIT_STAGEMAP
-from x_prep.host.stages import host_stages_put
+from x_prep.host.stages_base import base_stages_put
+from x_prep.host.stages_prep import prep_stages_put
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
     if seam == SEAM_HOST_STAGES:
-        host_stages_put[HOST_STAGE_CUT_MAP, HOST_STAGE_CUT_CELLS](split_int(aa, na, 0), split_int(pp, np, 1))
+        base_stages_put[HOST_STAGE_CUT_MAP, HOST_STAGE_CUT_CELLS](split_int(aa, na, 0), split_int(pp, np, 1))
+        prep_stages_put(split_int(aa, na, 0), split_int(pp, np, 1))
     else:
         raise split_not_here("stagemap", "seam " + String(seam))
 

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' STAGE KERNELS, SEVENTH RANGE, a STACK UNIT of the split C library (lane w956, 2026-12-27;
-capi/split/unit_launchbase.mojo THE NINE UNITS): the op words from DEVICE_LAUNCH_CUT_FITS to DEVICE_LAUNCH_CUT_SUMS, the fits
+capi/split/unit_launchbase.mojo THE TEN UNITS): the op words from DEVICE_LAUNCH_CUT_FITS to DEVICE_LAUNCH_CUT_SUMS, the fits
 and the first summary statistics (x_prep/launch_fits.mojo), less FunctionTransformer's special functions between them (unit
-launchcensored's). It compiles no law's rows. It serves no member family and no function table. Exports `mjunit_launchfits_v1`
+launchfunctions'). It compiles no law's rows. It serves no member family and no function table. Exports `mjunit_launchfits_v1`
 only."""
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
