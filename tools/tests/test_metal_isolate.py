@@ -454,11 +454,14 @@ def test_the_process_outside_the_slot_reports_what_the_watcher_ended(prep_tree, 
     monkeypatch.setattr(MI.capi_split, "load_map", lambda: m)
     monkeypatch.setattr(MI, "parts_of", lambda *a: {})
     monkeypatch.setattr(MI.subprocess, "run", slot)
+    # (the size of a kept kernel is read with llvm-dis, a process of its own, where the machine has it: not one of the starts)
+    monkeypatch.setattr(MI, "inlined_size", lambda *a: None)
     argv = ["--unit", "prep", "--out-dir", str(out), "--prep-op", "SK_DIST + 46"]
     assert MI.main(argv) == {"ended by the watcher": 1, "passed": 0}.get(case, 1)
     # the compile is started through the slot, by this file, with the tool's own word last
-    assert started[0][:2] == ["bash", str(MI.REPO / "tools" / "compile_slot.sh")]
-    assert started[0][3] == str(Path(MI.__file__).resolve()) and started[0][-1] == "--slot-held" and len(started) == 1
+    assert len(started) == 1 and started[0][0] == "bash" and started[0][-1] == "--slot-held"
+    assert Path(started[0][1]).samefile(MI.REPO / "tools" / "compile_slot.sh")
+    assert Path(started[0][3]).samefile(MI.__file__)  # (the same file however the checkout is reached)
     said = capsys.readouterr().out
     doc = json.loads((out / "result.json").read_text())
     assert doc["grew"] is (case == "ended by the watcher")
