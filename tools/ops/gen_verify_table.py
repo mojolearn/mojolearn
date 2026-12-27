@@ -141,6 +141,7 @@ REFERENCES_DIR = SRC / "core" / "verify_references"  # one file per unit: the re
 # answers a verify ask any more and nothing of the verify's tables is compiled.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import function_schema_file  # noqa: E402  (tools/ops: a function schema file's "shared" words)
+import opt_in_units  # noqa: E402  (tools/ops: the units a test enters only by a parameter's value)
 import verify_data as VD  # noqa: E402  (tools/ops: the one reader and writer of the format)
 import check_verify_test_words as TW  # noqa: E402  (tools/ops, lane w939: what a test's own words show to be wrong)
 INDEX_DATA = VD.MODELS / VD.INDEX_NAME
@@ -4121,14 +4122,42 @@ def unit_word(unit):
     return unit
 
 
+def functions_named(source, paths):
+    """The function paths of PATHS that a lane's parsed SOURCE names, each as one whole text (a session call's
+    "function" value). A path inside a longer text (a note, a JSON text) is not one."""
+    found, stack = set(), [source]
+    while stack:
+        x = stack.pop()
+        if isinstance(x, str):
+            if x in paths:
+                found.add(x)
+        elif isinstance(x, dict):
+            stack.extend(x.values())
+        elif isinstance(x, (list, tuple)):
+            stack.extend(x)
+    return found
+
+
 def verify_units(manifest, lanes):
-    """The tables, in tools/ops/capi_units.json's unit order (the units that hold families or function tables; the
-    stack units hold neither and get none), and each lane's "table" (index into them), "at" (its number in its table)
-    and "family" (an estimator lane's: the MEMBER_FAMILY number of the schema estimator it makes, -1 none). A lane goes
-    to the unit of its estimator's family or of its function's entry table; else to FALLBACK_UNIT."""
+    """The tables, in tools/ops/capi_units.json's unit order (the units that hold families or function tables, and the
+    OPT-IN units; the other stack units hold none of these and get none), and each lane's "table" (index into them),
+    "at" (its number in its table) and "family" (an estimator lane's: the MEMBER_FAMILY number of the schema estimator
+    it makes, -1 none). A lane whose parsed source gives an opt-in unit's parameter its value (tools/ops/
+    opt_in_units.py: operand_format='fp8') goes to that unit, whatever it makes or calls; an estimator lane all of whose
+    named functions (`functions_named`: a session's calls) are of one unit marked "session_tests" in the map goes to
+    that unit, so the marked unit's edit re-records no other session lane (the class the lane makes is in its table's
+    reach: it runs again when that class's unit changes); any other to the unit of its estimator's family or of its
+    function's entry table; else to FALLBACK_UNIT."""
     gen = member_schema()
     doc = json.loads(UNITS.read_text())
-    units = [u for u in doc["units"] if u.get("families") or u.get("function_rows")]
+    try:
+        opt_in = opt_in_units.entries(doc)
+        wrong = opt_in_units.param_problems(doc, manifest.get("estimators") or [])
+    except opt_in_units.OptInError as e:
+        raise TableError("tools/ops/capi_units.json %s" % e)
+    if wrong:
+        raise TableError("tools/ops/capi_units.json %s" % "; ".join(wrong))
+    units = [u for u in doc["units"] if u.get("families") or u.get("function_rows") or u.get("opt_in")]
     names = [unit_word(u["unit"]) for u in units]
     if len(names) > 99:
         raise TableError("%d verify tables: the index holds two digits a lane" % len(names))
@@ -4146,14 +4175,18 @@ def verify_units(manifest, lanes):
                     by_table[table.strip()] = t
     fallback = names.index(FALLBACK_UNIT) if FALLBACK_UNIT in names else 0
     family_name = {e["name"]: e.get("family") for e in manifest.get("estimators", []) if isinstance(e, dict)}
+    # through `schema_functions`, which writes out a file's "shared" words and its template: read raw, a function whose
+    # entry table is stated once for its file names no table, and its lanes would fall to FALLBACK_UNIT
     table_of = {}
-    for path in sorted(FUNCTION_SCHEMA_DIR.glob("*.json")):
-        fdoc = json.loads(path.read_text())
-        module = fdoc.get("module") or ""
-        for f in fdoc.get("functions", []):
-            entry = f.get("entry") or {}
-            if isinstance(entry, dict) and entry.get("table"):
-                table_of[(module + "." if module else "") + str(f.get("name"))] = entry["table"]
+    for name, f in schema_functions().items():
+        entry = f.get("entry")
+        if isinstance(entry, dict) and entry.get("table"):
+            table_of[name] = entry["table"]
+    marked = {t for t, u in enumerate(units) if u.get("session_tests")}
+    for t in marked:
+        if units[t]["session_tests"] is not True or not units[t].get("function_rows"):
+            raise TableError("tools/ops/capi_units.json unit %s: session_tests is true, on a unit with function rows"
+                             % names[t])
     counts = [0] * len(units)
     for lane in lanes:
         family = -1
@@ -4165,8 +4198,18 @@ def verify_units(manifest, lanes):
                 except Exception:  # a family name of no core/member_families.mojo number: no unit by family
                     family = -1
             t = by_family.get(family, fallback)
+            if marked:
+                called = {by_table.get(table_of[path], fallback) for path in functions_named(lane.get("src"), table_of)}
+                if len(called) == 1 and called <= marked:
+                    t = called.pop()
         else:
             t = by_table.get(table_of.get(lane.get("function") or lane["name"], ""), fallback)
+        asked = [unit for unit, _seam, param, value in opt_in if opt_in_units.asks(lane.get("src"), param, value)]
+        if len(asked) > 1:  # one table holds a lane, and an opt-in unit is reached by no other unit's lanes
+            raise TableError("lane %s asks for the code of %s: a test asks for one opt-in unit" % (
+                lane["name"], " and ".join(asked)))
+        if asked:
+            t = names.index(asked[0])
         if family > 999:
             raise TableError("lane %s: family %d does not fit the index's three digits" % (lane["name"], family))
         lane["family"] = family
@@ -4181,9 +4224,9 @@ def verify_units(manifest, lanes):
 def library_units():
     """Every unit of tools/ops/capi_units.json, in its order (lane w60-verify-units, 2026-12-13): the names a verify
     `units` selection may give. The stack units (nnrt, linalg, prep, nbr, nnseq, nnkern, nntrain) hold no family and
-    no function table, so no verify table and no lane: the core answers them with no lane, never "no unit named" (box
-    job cpc1-0003: the C smoke and the Lean adapter pass the job's rebuilt library units, stack units included, and
-    were refused). A name that is no unit of the library is still refused in words."""
+    no function table, so no verify table and no lane (but an opt-in one: `verify_units`): the core answers them with
+    no lane, never "no unit named" (box job cpc1-0003: the C smoke and the Lean adapter pass the job's rebuilt library
+    units, stack units included, and were refused). A name that is no unit of the library is still refused in words."""
     doc = json.loads(UNITS.read_text())
     return [unit_word(u["unit"]) for u in doc["units"]]
 
@@ -4321,15 +4364,11 @@ _FUNCTION_RUNS = {}
 def function_runs():
     """{function path: the schema estimators its entry makes by name} from core/schema/functions/*.json "runs" (lane
     w520-s5a; tools/ops/gen_function_schema.py checks the names), read once per process. A path is the file's module
-    then the function's name, as the manifest's."""
+    then the function's name, as the manifest's. Through `schema_functions`, so "runs" stated once for a file
+    is read too."""
     if not _FUNCTION_RUNS:
         _FUNCTION_RUNS[""] = ()
-        for path in sorted(RUNTIME_FUNCTIONS.parent.glob("*.json")):
-            doc = json.loads(path.read_text())
-            prefix = doc["module"] + "." if doc.get("module") else ""
-            for f in doc.get("functions", []):
-                if isinstance(f, dict) and f.get("runs"):
-                    _FUNCTION_RUNS[prefix + f["name"]] = tuple(f["runs"])
+        _FUNCTION_RUNS.update((path, tuple(f["runs"])) for path, f in schema_functions().items() if f.get("runs"))
     return _FUNCTION_RUNS
 
 

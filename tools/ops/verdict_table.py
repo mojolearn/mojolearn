@@ -61,7 +61,8 @@ unit's row, strict, required passed. A `verify cpu/<unit>` row a main job finds 
 so it is neither planned, run, refused nor written: it stays on the box for the release to overwrite.
 THE SMOKE'S UNIT (audit w99a-verify-release-only): the smallest unit (fewest lanes) among those that HAVE a recorded
 reference (src/core/verify_references/<unit>.json), so the smoke also takes the verify's compare-against-a-reference
-path, not only the owed one; when no unit has a reference, the smallest unit with a lane. 2026-12-14: the smallest
+path, not only the owed one; when no unit has a reference, the smallest unit with a lane; never an opt-in unit
+(tools/ops/opt_in_units.py), whose few tests all ask for one parameter value. 2026-12-14: the smallest
 units (nnscvi 5 lanes, formats 11, lmtok 12, lmbyte and lmcausal 25) have no reference, kernel (48 lanes, 5 references)
 is the smoke. A reference that differs is still RECORD OWED (bits may change between versions), never a failure of the
 smoke: nothing is recorded during development.
@@ -1087,8 +1088,11 @@ def smoke_unit(repo: Path, units) -> tuple[str, int] | None:
     """THE VERIFY SMOKE's unit, by rule (module note THE SMOKE'S UNIT): (the unit with the fewest verify lanes among
     those with at least one lane and at least one recorded reference, else among those with a lane; its lane count),
     the first by name on a tie; None when no unit has a lane. (2026-12-14: kernel, 48 lanes, 5 references; the smaller
-    nnscvi, formats, lmtok, lmbyte and lmcausal have none.)"""
-    counts = {u: n for u, n in lane_counts(repo, units).items() if n > 0}
+    nnscvi, formats, lmtok, lmbyte and lmcausal have none.) An OPT-IN unit (tools/ops/opt_in_units.py) is never the
+    smoke: its table is the few tests that ask for one parameter value (fpeightnn's three), not a unit's whole code."""
+    import opt_in_units
+    opted = {u for u, _seam, _param, _value in opt_in_units.of_repo(repo)}
+    counts = {u: n for u, n in lane_counts(repo, units).items() if n > 0 and u not in opted}
     if not counts:
         return None
     refs = reference_counts(repo, counts)

@@ -444,6 +444,54 @@ def test_a_stack_units_edit_reaches_the_units_whose_code_calls_it_through_a_seam
     assert tiers.changed_scope("front,s", reach) == "all" and tiers.changed_scope("none", reach) == "none"
 
 
+def test_an_opt_in_units_seam_is_no_reach_of_the_library_that_holds_it():
+    """lane w955 (tools/ops/opt_in_units.py): the unit t is entered through x/seam_t.mojo only by a state built with one
+    parameter value, whose tests lie in t's own table: no other unit reaches t through that seam, so t's edit re-runs
+    t's tests alone; everything else of the reach stays."""
+    callees = {"x/seam_s.mojo": {"s"}, "x/seam_t.mojo": {"t"}, "x/seam_ps.mojo": {"t", "prepsel"}}
+    m = json.loads(json.dumps(SEAM_MAP))
+    unit_t = next(u for u in m["units"] if u["unit"] == "t")
+    closures = {"front": {"x/plain.mojo"}, "a": {"x/seam_t.mojo", "x/seam_s.mojo"}, "b": set(), "prepsel": set(),
+                "s": {"x/seam_t.mojo"}, "t": set(), "prep": set()}
+    # b's table names a class of a; t's own table (its opt-in tests make an estimator of a) names one too
+    classes = {"b": ["a"], "t": ["a"]}
+    before = tiers.unit_reach(m, SEAM_UNITS, closures, classes, callees)
+    assert before["a"] == ["s", "t"] and before["b"] == ["a", "s", "t"] and before["s"] == ["t"]
+    unit_t["opt_in"] = {"seam": "x/seam_t.mojo", "param": "fmt", "value": "small"}
+    reach = tiers.unit_reach(m, SEAM_UNITS, closures, classes, callees)
+    assert reach == {"a": ["s"], "b": ["a", "s"], "prepsel": [], "s": [], "t": ["a", "s"], "prep": []}
+    assert tiers.changed_scope("t", reach) == "t"                 # its edit: its own tests
+    assert tiers.changed_scope("a", reach) == "a,b,t"             # its caller's edit: its tests run again too
+    # the front holding the seam makes it no generic reach either
+    front = tiers.unit_reach(m, SEAM_UNITS, dict(closures, front={"x/seam_t.mojo"}), classes, callees)
+    assert front == reach
+    # another seam that calls t is an edge, and so is another unit the opt-in seam's neighbour calls
+    other = tiers.unit_reach(m, SEAM_UNITS, dict(closures, b={"x/seam_ps.mojo"}), {}, callees)
+    assert other["b"] == ["prepsel", "t"]
+    also = tiers.unit_reach(m, SEAM_UNITS, closures, {}, dict(callees, **{"x/seam_t.mojo": {"t", "prep"}}))
+    assert also["a"] == ["prep", "s"]
+    # t's tests enter it through the libraries that hold the seam, named by its table or not: an edit of one reruns them
+    unnamed = tiers.unit_reach(m, SEAM_UNITS, closures, {}, callees)
+    assert unnamed["t"] == ["a", "s"] and unnamed["b"] == [] and tiers.changed_scope("s", unnamed) == "a,s,t"
+    # a library whose files are not known reaches every unit, the opt-in one included
+    blind = tiers.unit_reach(m, SEAM_UNITS, {k: v for k, v in closures.items() if k != "b"}, {}, callees)
+    assert "t" in blind["b"] and "t" in tiers.unit_reach(m, SEAM_UNITS, None, {}, callees)["a"]
+
+
+def test_the_real_fp8_model_unit_is_reached_by_no_other_units_seam():
+    import capi_split
+    m = capi_split.load_map()
+    seam = "sequence/seam_fp8_model.mojo"
+    closures = {u["unit"]: set() for u in m["units"]}
+    closures.update(front=set(), nnmodels={seam, "sequence/seam_nn_sequential.mojo"})
+    reach = tiers.unit_reach(m, sorted(set(closures) - {"front"}), closures, {"fpeightnn": ["nnmodels"]})
+    assert not [u for u, others in reach.items() if "fpeightnn" in others]
+    assert reach["nnmodels"], "the member's other seams stay edges"
+    assert set(reach["fpeightnn"]) == {"nnmodels", *reach["nnmodels"]}
+    # the seam itself is still a call of the split form (the compile shapes and the seam table read it)
+    assert tiers.seam_callees(m)[seam] == {"fpeightnn"}
+
+
 def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     """The checkout's map: the twenty stack units, eighteen function-only units and the index unit hold no class (formats holds SingleCellData since lane w630), and the
     linalg stack's split form calls linalg (audit w60a); the neural entries' split form calls the four neural stack
@@ -615,6 +663,31 @@ def test_one_mapping_gives_each_record_its_units():
     assert index["X5"] == (frozenset({"astro.quaternion_multiply"}), frozenset({"kernel"}))
     assert index["X6"] == (frozenset(), None)            # a function of no unit: kept wherever a unit changed
     assert index["M7"] == (frozenset({"Ridge", "KMeans"}), frozenset({"classical", "cluster"}))  # nested names too
+
+
+def test_a_case_that_gives_an_opt_in_units_parameter_its_value_is_that_units_too():
+    # lane w955: no reach leads from the estimator's unit to the opt-in one, so the record itself says it
+    import conformance_cases as cc
+    small, large = ({"param": "fmt", "kind": "str", "value": v} for v in ("small", "large"))
+    recs = [{"name": "asks", "estimator": "Ridge", "construct": [small]},
+            {"name": "mentions", "estimator": "Ridge", "fixture": "as fmt='small'", "construct": [large]},
+            {"name": "unknown", "estimator": "Nobody", "construct": [small]},
+            {"name": "unresolved", "estimator": "Mystery", "construct": [small]}]
+    text = "\n".join("\t".join(cc.tokens(r, ["M"])) for r in recs) + "\n"
+    opt_in = [("tiny", "x/seam_t.mojo", "fmt", "small")]
+    index = tiers.case_index(text, CLASSES, FUNCTIONS, opt_in)
+    assert [units for _line, _kind, _names, units in index] == [
+        frozenset({"classical", "tiny"}), frozenset({"classical"}), None, None]
+
+    def kept(rebuilt):
+        keep = tiers.c_keep(rebuilt, set())
+        return [r["name"] for r, (line, kind, names, units) in zip(recs, index) if keep(kind, names, units, line)]
+    assert kept("tiny") == ["asks", "unknown", "unresolved"]      # a case of no known unit: kept whatever changed
+    assert kept("classical") == [r["name"] for r in recs]
+    # the checkout's map by default: operand_format='fp8' is fpeightnn's
+    fp8 = "\t".join(cc.tokens({"estimator": "Ridge", "construct": [
+        {"param": "operand_format", "kind": "str", "value": "fp8"}]}, ["M"]))
+    assert tiers.case_index(fp8, CLASSES, FUNCTIONS)[0][3] == frozenset({"classical", "fpeightnn"})
 
 
 def test_the_c_runner_replays_the_rebuilt_units_cases_and_the_changed_records():

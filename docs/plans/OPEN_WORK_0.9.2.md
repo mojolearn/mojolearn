@@ -1001,7 +1001,11 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   (`sequence/fp8_model_host_dispatch.mojo`, `fp8_model_device_dispatch.mojo`) instantiates the loop with it in a
   library unit of its own (`capi/split/unit_fpeightnn.mojo`), and the member (`training/mlp_member.mojo`) calls that
   table through a seam when the state's NEW word 21 says FP8, chosen once a public call. An FP8 edit rebuilds unit
-  fpeightnn (and unit fpeight for a phase 1 file) and no float32 unit. `fast` runs the same computation. Tests: the native
+  fpeightnn (and unit fpeight for a phase 1 file) and no float32 unit, and an edit of fpeightnn re-records its own
+  verify tests only (lane w955: the unit map's `opt_in`, `tools/ops/opt_in_units.py`: the tests that ask for
+  operand_format='fp8' are in fpeightnn's table, and its seam is no reach of nnmodels). An edit of
+  a phase 1 file re-records fpeight's own tests, the sessions that call its functions alone among them (the map's
+  `session_tests`), and no other session test. `fast` runs the same computation. Tests: the native
   check `checks/native_tests/fp8_mlp_check.mojo` (the layer contract and every gradient against
   decode(pack(.)) and the float32 profile's product; a three-epoch fit by hand in both forms; a device executor
   against the host executor), `core/schema/verify_lanes.d/mlp_w951.json` (one answer by hand, two

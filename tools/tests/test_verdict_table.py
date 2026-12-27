@@ -256,6 +256,23 @@ def test_the_smoke_is_the_smallest_unit_with_a_recorded_reference(tmp_path):
     assert VT.smoke_unit(root, units) == ("linear", 3)        # the smaller unit gets a reference: the smoke moves back
 
 
+def test_an_opt_in_unit_is_never_the_smoke(tmp_path):
+    """lane w955 (tools/ops/opt_in_units.py): an opt-in unit's table is the few tests that ask for one parameter value,
+    often the smallest of all; the smoke stays a unit whose tests run its own code."""
+    root = tmp_path / "r"
+    refs = json.dumps({"unit": "x", "lanes": {"estimator:E": "ab" * 32}})
+    edits = {**_tables({"cluster": 7, "linear": 3, "tiny": 1}),
+             **{f"src/core/verify_references/{u}.json": refs for u in ("cluster", "linear", "tiny")}}
+    _tree(root, edits)
+    units = dict(UNITS, tiny="u-tiny")
+    assert VT.smoke_unit(root, units) == ("tiny", 1)
+    m = {"front": {"overlay": {"x/seam_t.mojo": "split/x/seam_t.mojo"}},
+         "units": [{"unit": u} for u in sorted(UNITS)]
+         + [{"unit": "tiny", "opt_in": {"seam": "x/seam_t.mojo", "param": "fmt", "value": "small"}}]}
+    _tree(root, {**edits, "tools/ops/capi_units.json": json.dumps(m)})
+    assert VT.smoke_unit(root, units) == ("linear", 3)
+
+
 def test_a_key_that_cannot_be_computed_is_named_never_dropped(tmp_path):
     root = tmp_path / "r"
     sha = _tree(root)
