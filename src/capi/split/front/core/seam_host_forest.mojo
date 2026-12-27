@@ -7,7 +7,7 @@ family module."""
 from core.member_abi import MemberPlan
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaEstimator, SchemaValue
-from core.member_host_door import MemberNamed
+from core.member_host_make import MemberNamed
 from core.split_unit import split_unit_seam
 from core.split_unit_names import SPLIT_UNIT_TREES
 from core.seam_ids_b import SEAM_HOST_FOREST_NEW

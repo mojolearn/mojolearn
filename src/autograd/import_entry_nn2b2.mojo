@@ -4,7 +4,7 @@
 docs/plans/C_LIBRARY_NN_SURFACE.md 2.1: "function; output a state 62.2 ImportedProgram / 62.3 GraphIR"). Each makes a
 new state of the NN_SESSION family (62): the session member builds it (autograd/session_member.mojo
 `session_member_import`, `session_member_graph_new`), this entry mints it as a C state of this library (core/
-member_state_ops.mojo `member_state_output_mint`, the ONE mint, contract A5) and answers the RESULT field
+member_state_mint.mojo `member_state_output_mint_plain`, the ONE mint, contract A5) and answers the RESULT field
 `program` / `graph` = int64 [family, handle] (contract B6: a function's "state" output). The caller owns the handle.
 
 THE ENTRY: table `mojolearn.nn.import.v1` (core/function_rows_nn2b.mojo), descriptor layout:
@@ -33,7 +33,7 @@ from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR,
 )
 from core.member_families import MEMBER_FAMILY_NN_SESSION
-from core.member_state_ops import member_state_output_mint
+from core.member_state_mint import member_state_output_mint_plain
 from autograd.member_route_rows_nn1 import nn1_route
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
@@ -122,7 +122,7 @@ def _state_field(name: String, kind: Int, member: Int) raises -> Int:
     """Mint `member` (a session-family member state of `kind`) as a C state; the RESULT of one field `name` =
     int64 [family, handle]."""
     var plan = nn1_route(MEMBER_FAMILY_NN_SESSION, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
-    var handle = member_state_output_mint(MEMBER_FAMILY_NN_SESSION, kind, member, -1, plan, List[Int]())
+    var handle = member_state_output_mint_plain(MEMBER_FAMILY_NN_SESSION, kind, member, -1, plan, List[Int]())
     var data = field_bytes(2, MEMBER_I64)
     var p = _I64P(unsafe_from_address=Int(data.unsafe_ptr()))
     p[0] = Int64(MEMBER_FAMILY_NN_SESSION)

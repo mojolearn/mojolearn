@@ -40,7 +40,7 @@ from core.fn_entry_kit import fn_text, FnIntPtr, field_bytes, fields_mint
 from core.fn_words import fn_given
 from core.member_abi import MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from core.member_state_ops import member_state_output_mint
+from core.member_state_mint import member_state_output_mint_plain
 from core.result_array import ResultArray
 from formats.h5ad_read import h5ad_read
 from formats.member_route_rows_scd import scd_route
@@ -138,8 +138,8 @@ def h5ad_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         # (audit lane w630a: the plan before the member, so a refusal of the route can leave no minted container)
         var plan = scd_route(SCD_FAMILY, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
         var member = scd_mint(scd_from_h5ad(h5ad_read(path, keys, not given)))
-        # the ONE mint of a state output (core/member_state_ops.mojo; as autograd/import_entry_nn2b2.mojo's program)
-        var handle = member_state_output_mint(SCD_FAMILY, SCD_KIND_DATA, member, -1, plan, List[Int]())
+        # the ONE mint of a state output (core/member_state_mint.mojo; as autograd/import_entry_nn2b2.mojo's program)
+        var handle = member_state_output_mint_plain(SCD_FAMILY, SCD_KIND_DATA, member, -1, plan, List[Int]())
         var data = field_bytes(2, MEMBER_I64)
         var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
         p[0] = Int64(SCD_FAMILY)

@@ -29,10 +29,11 @@ import this file. It holds no state of its own: the state table it writes is one
 (core/member_state_table.mojo), shared by name and layout, so two copies of these functions act on one table.
 Serial by nature: one state per call; the member's own RUN is parallel inside as its family is.
 """
-from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT
+from core.member_abi import MemberCall, member_call, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT
 from core.member_abi import MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY  # `_seed_tell_top`
 from core.seed_fit_words import SEED_QUERY_TOP  # the seed of every nested fit (core/seed_fit_words.mojo)
-from core.member_host_door import member_host_fit, member_host_partial_fit, MemberNamed
+from core.member_host_door import member_host_fit, member_host_partial_fit
+from core.member_host_make import MemberNamed
 from core.member_host_door import member_host_fit_result, member_host_fit_sparse_result  # lane thin3-core
 from core.member_host_door import member_host_fit_on_twin  # lane w707a
 # lane thin4-core (thin4-g3 NEEDS FROM CORE 2): the raw NEW and the clone, lifted from the C root
@@ -45,14 +46,13 @@ from core.member_meta_archive import meta_lend_grid  # lane w60-live-state: `_re
 from core.member_meta_archive import meta_renews_callers
 from core.member_meta_archive import meta_foreign_named
 from core.member_meta_archive import _saves_whole  # lane w784: the states whose settings are not the whole of them
-from core.member_state_drop import member_state_drop, member_state_let_go, member_state_unmade
+from core.member_state_drop import member_state_let_go, member_state_unmade
 from core.member_abi import MemberMatrix  # lane thin3-core: member_state_fit_result's no-dst call
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_types import (
-    SchemaValue, SchemaNested, SchemaParam, SchemaMethod, SCHEMA_FITTED_KEEP, SCHEMA_VALUE_ESTIMATOR, SCHEMA_OUT_STATE,
-    SCHEMA_HOLDS_SELF,
+    SchemaValue, SchemaNested, SchemaParam, SchemaMethod, SCHEMA_VALUE_ESTIMATOR,
 )
-from core.member_abi import MEMBER_OP_EXPORT, MEMBER_I64, MEMBER_CAN_CLASSIFIER
+from core.member_abi import MEMBER_OP_EXPORT, MEMBER_CAN_CLASSIFIER
 # lane old-python-core r2 F9: a construction's warnings (`member_state_construction_notices`)
 from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_F64
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL
@@ -67,10 +67,9 @@ from core.member_schema_types import SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY
 from core.member_lent import lent_len
 from core.result_store import ResultArray
 from core.member_state_table import (
-    MemberStatePtr, member_state_mint, member_state_at, member_state_defer_free,
-    member_state_find, MEMBER_STATE_LIBRARY, member_state_keep,
+    MemberStatePtr, member_state_mint, member_state_at, member_state_find, MEMBER_STATE_LIBRARY, member_state_keep,
 )
-from core.member_host_door import member_host_nested, member_host_adopt, member_host_record_settings
+from core.member_host_make import member_host_record_settings
 from core.member_families import MEMBER_FAMILY_GP
 from core.member_schema_types import SCHEMA_ESTIMATOR_SPEC
 # (lane w662: the imports of a schedule's from_config record, `_schedule_from_config`, removed with it)
@@ -81,13 +80,13 @@ from core.member_families import MEMBER_FAMILY_NLME
 # lane split-seams-b: from_nmtran's parse and merge through the NLME family (core/seam_state.mojo)
 from core.seam_state import seam_nmtran_values
 from core.member_abi import MemberPlan
-from core.member_families import MEMBER_FAMILY_LM_TOKENIZER
-from core.seam_meta_state import seam_par_twin_release_handle, seam_meta_publish_late
+from core.seam_meta_state import seam_meta_publish_late
 from core.seam_meta_state import seam_meta_iterimp_publish  # lane w42-compile-fix: THE PER-STEP RENEW's entry
 from core.member_devices import member_devices_fit, member_devices_fit_result  # lane w520-d2a: every fit form
 from core.member_devices import member_devices_resolve  # audit w735a: a nested estimator's devices
 # lane w49-compile-fix: the late-bound walk entry (core/meta_fitted_copy.mojo module note), published at the mint
 # (handed to core/member_state_mint.mojo's bodies by the four forms of this file that mint)
+from core.entry_table import EntryRef
 from core.meta_fitted_copy import meta_walk_copy_v1
 # lane w550-a7: FrozenEstimator's and (audit w550-a7a) TunedThresholdClassifierCV(cv='prefit')'s adoption of their
 # fitted estimator, THE ADOPTION's one body (core/member_host_params.mojo `member_host_adopt_fitted`, through the member ABI)
@@ -109,9 +108,6 @@ from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE  # `member_seed_elsewhere`
 from core.device_route import DEVICE_CPU, DEVICE_GPU
 from core.seam_trees import seam_explain_publish_late
-# (lane w55-schema-tables: `member_state_schema_of` decodes only the estimators of the family and kind it looks for;
-# audit w622a: it reads them through core/member_schema_cache.mojo `schema_kind_ref`, no list compiled here)
-from core.seam_lm_tok import seam_tok_state_mint  # lane split-build round 2 (tokenizer/corpus_entry.mojo)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit, member_host_lend_specs
 from core.member_host_params import member_host_nested_clones
 # lane core-params W5 / W6 / W7 (applied by lane wire5-core): the waiting replacement, the lifted param groups
@@ -130,7 +126,7 @@ from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST
 from core.seam_meta import seam_meta_fitted_clone
 from core.member_schema_types import SchemaEstimator
 from core.member_families import MEMBER_FAMILY_CAUSAL
-from core.member_schema_cache import schema_estimator_ref, schema_kind_ref
+from core.member_schema_cache import schema_estimator_ref
 from core.member_present import member_present_take_y_matrix, member_present_y_role
 from core.member_present import member_present_take_text_objects  # lane w14-core item 1
 from core.member_labels_types import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
@@ -145,11 +141,11 @@ from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # audit w550-a4a: the
 from core.meta_words import META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, MetaAdmitFit, meta_admit_renews
 from core.member_label_one import member_labels_one  # lane w708c: a nested RidgeClassifierCV's `scoring`
 from core.meta_words import META_ITERIMP  # lane w42-compile-fix: `member_state_new_named`'s renew publication
-from core.seam_meta import seam_meta_admit_release, seam_meta_admit_renew
+from core.seam_meta import seam_meta_admit_renew
 from core.fit_refusal_words import fit_refusal_family, fit_refusal_reworded  # lane doors-meta D8 (a leaf)
 # a RandomStream given as a seed (core/seed_stream.mojo): `member_seed_begin` / `_end` below
 from core.seed_stream import (
-    SeedTaken, seed_marked, seed_redraw, seed_handles, seed_marks_copy, seed_class_draws, seed_method_draws,
+    SeedTaken, seed_marked, seed_redraw, seed_marks_copy, seed_class_draws, seed_method_draws,
     seed_given_draw,
     SEED_NESTED, SEED_DRAWN, SEED_DRAWS_NONE, SEED_DRAWS_ALL,
 )
@@ -188,7 +184,7 @@ def member_state_mint_made(var made: MemberNamed) raises -> Int:
     a META's plan store entry) first. Once per state (was capi/mojolearn_core_capi.mojo `_mint`).
     A composite's mint publishes the walk's late-bound entry (core/meta_fitted_copy.mojo), handed in here: the body is
     core/member_state_mint.mojo `member_state_mint_from`."""
-    return member_state_mint_from(made^, True, meta_walk_copy_v1)
+    return member_state_mint_from(made^, Optional[EntryRef](EntryRef(meta_walk_copy_v1, 0)))
 
 
 @always_inline
@@ -196,13 +192,13 @@ def member_state_mint_words(var made: MemberNamed) raises -> Int:
     """The mint of a state MADE FROM WORDS, with no named values: a handle-valued attribute's (kernel_, a
     CompoundKernel's kernels) and a "state" output's (clone_with_theta): core/member_state_mint.mojo
     `member_state_mint_words_from` with the walk's entry. Once per such state."""
-    return member_state_mint_words_from(made^, True, meta_walk_copy_v1)
+    return member_state_mint_words_from(made^, Optional[EntryRef](EntryRef(meta_walk_copy_v1, 0)))
 
 
 def member_state_nested_of(handle: Int64) -> SchemaNested:
     """What nested estimator handle `handle` is (ABI 9; spec 3.3, 9.1 D2), resolved ONCE per construction or call
     that names it, before the reader checks the value: a live state of THIS library (core/member_state_table.mojo
-    `member_state_find`, no lock; its library word) through core/member_host_door.mojo `member_host_nested` (one shape
+    `member_state_find`, no lock; its library word) through core/member_host_make.mojo `member_host_nested` (one shape
     read: fitted or not). 'drop' / 'passthrough', 0, a freed or made-up handle and a state of another loaded library
     answer `SchemaNested()` (family -1), which the reader refuses in its words ("names state <h>, which is not a live
     estimator state of this library"). Was capi/mojolearn_core_capi.mojo `_nested_of`, unchanged (lane VERIFY-COVER:
@@ -1903,7 +1899,8 @@ def member_state_output_mint(family: Int, kind: Int, member_handle: Int, index: 
                              holds: List[Int]) raises -> Int:
     """THE ONE MINT OF A "STATE" OUTPUT (C55; interface version 13): core/member_state_mint.mojo
     `member_state_output_mint_from` with the walk's entry. Once per state output."""
-    return member_state_output_mint_from(family, kind, member_handle, index, plan, holds, True, meta_walk_copy_v1)
+    return member_state_output_mint_from(family, kind, member_handle, index, plan, holds,
+                                         Optional[EntryRef](EntryRef(meta_walk_copy_v1, 0)))
 
 
 @always_inline
@@ -1913,8 +1910,8 @@ def member_state_outputs(entry: MemberStatePtr, handle: Int, method: SchemaMetho
     """THE STATE OUTPUTS of a call of `method` on the state `handle` (whose `entry` it is): core/member_state_mint.mojo
     `member_state_outputs_from` with the walk's entry; the C library and the core verify run that one body. Once per
     call of a method that makes a state."""
-    return member_state_outputs_from(entry, handle, method, call, keys, values, n_dst, dsts, kept, True,
-                                     meta_walk_copy_v1)
+    return member_state_outputs_from(entry, handle, method, call, keys, values, n_dst, dsts, kept,
+                                     Optional[EntryRef](EntryRef(meta_walk_copy_v1, 0)))
 
 
 def member_state_schedule_loaded(entry: MemberStatePtr) raises:
