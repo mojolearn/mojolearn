@@ -13,8 +13,10 @@ THE SCALING RULE, stated once.
       a layer's input activations A (batch rows x inputs; the batch itself for the first layer)   E4M3
       a layer's weights W (inputs x outputs), from the float32 master weights                      E4M3
       the gradient G at a layer's pre-activation (batch rows x outputs)                            E5M2
-    A and W are packed once a forward, G once a backward; the same codes and the same scale word are then read by
-    every product that takes the tensor, a transposed read being the same codes with other strides.
+    A is packed once a forward, G once a backward, W once for the parameters' values (at the first forward after an
+    optimizer step; the later chunks of a predict or of a held-out score read the same codes); the same codes and the
+    same scale word are then read by every product that takes the tensor, a transposed read being the same codes with
+    other strides.
   * THE SCALE OF A TENSOR is `gemm/fp8_cells.mojo` `fp8_scale` of its largest finite magnitude (`fp8_largest`): the
     largest power of two not above that magnitude, divided by the element format's largest power of two (2^8 for
     E4M3, 2^15 for E5M2), never below 2^-127; a tensor of zeros has the scale byte 0. An infinity counts as float32's
@@ -64,10 +66,10 @@ or of a phase 1 file rebuilds unit fpeightnn (and, for a phase 1 file, unit fpei
 
 CARE: paid only by a model built with operand_format='fp8'. A training batch of an L-layer net: 2 L packs of the
 forward (A and W a layer), L of the backward (G a layer), 3 L - 1 products, their followers and L column means; no
-wait, no host read, no allocation after the first batch (the code and scale words are the executor's, taken once a
-fit at the largest batch and again only if a held-out chunk is larger). An inference chunk: 2 L packs, L products. The
-weights are packed again every forward: a training step changes them, and for an inference chunk the pack is 1 / rows
-of the chunk's product.
+wait, no host read, no executor buffer after the first batch (the code and scale words are taken once a fit at the
+batch size and again only if a held-out chunk is larger; a launch names them through views, which own nothing). An
+inference chunk: L packs of its activations and L products, and L packs of the weights for the first chunk only. A
+predict takes no gradient buffer.
 
 STATE: the executor buffers below, owned by the executor the fit or the predict runs on and freed with it. Serial by
 nature: the per-layer driver loops; every launch is one thread a cell, a run or an element."""
@@ -174,14 +176,19 @@ def _product[E: Exec, //, KA: Int, KB: Int](
 struct MLPStepFP8(MLPStep, Movable):
     """The FP8 operand form of a multi-layer perceptron's step (module note). One value a fit or a predict; its
     buffers are the executor's."""
-    #: the batch rows the buffers below hold (0: none taken yet)
+    #: the batch rows the activations' buffers and the pack's level words hold (0: none taken yet)
     var rows: Int
+    #: the batch rows the gradients' buffers hold (0: none taken yet, as in every predict)
+    var gradient_rows: Int
+    #: whether `w_codes` are the codes of the parameters as they are now: set by the forward that packs them, cleared by
+    #: a backward (the optimizer's step follows it) and by a new buffer
+    var weights_packed: Bool
     #: layer j: the E4M3 codes of its input activations (rows x sizes[j] bytes), of its weights (sizes[j] x
-    #: sizes[j + 1] bytes), and the E5M2 codes of the gradient at its pre-activation (rows x sizes[j + 1] bytes)
+    #: sizes[j + 1] bytes), and the E5M2 codes of the gradient at its pre-activation (gradient_rows x sizes[j + 1] bytes)
     var a_codes: List[FP]
     var w_codes: List[FP]
     var g_codes: List[FP]
-    #: layer j below the output layer: the float32 gradient at its pre-activation, rows x sizes[j + 1]
+    #: layer j below the output layer: the float32 gradient at its pre-activation, gradient_rows x sizes[j + 1]
     var dz: List[FP]
     #: `_SCALES` words a layer: the scale bytes of its three packed tensors
     var scales: FP
@@ -192,6 +199,8 @@ struct MLPStepFP8(MLPStep, Movable):
 
     def __init__(out self):
         self.rows = 0
+        self.gradient_rows = 0
+        self.weights_packed = False
         self.a_codes = List[FP]()
         self.w_codes = List[FP]()
         self.g_codes = List[FP]()
@@ -202,8 +211,9 @@ struct MLPStepFP8(MLPStep, Movable):
         self.top = dummy_ptr()
 
     def _take[E: Exec](mut self, mut ex: E, net: MLPNet, B: Int) raises:
-        """The buffers for batches of up to B rows: once a fit at its batch size, again only for a larger held-out
-        chunk; once a predict. A tensor past phase 1's bound is refused here, before any launch."""
+        """The forward's buffers for batches of up to B rows: once a fit at its batch size, again only for a larger
+        held-out chunk; once a predict. A tensor past phase 1's bound (a batch's gradients included: the backward's rows
+        are never more than its forward's) is refused here, before any launch."""
         if B <= self.rows:
             return
         var L = net.n_layers()
@@ -223,9 +233,6 @@ struct MLPStepFP8(MLPStep, Movable):
             for j in range(len(self.a_codes)):  # driver-loop: over layers
                 ex.free(self.a_codes[j])
                 ex.free(self.w_codes[j])
-                ex.free(self.g_codes[j])
-            for j in range(len(self.dz)):  # driver-loop: over layers below the output layer
-                ex.free(self.dz[j])
             ex.free(self.scales)
             comptime if E.IS_DEVICE:
                 ex.free(self.first)
@@ -233,16 +240,12 @@ struct MLPStepFP8(MLPStep, Movable):
                 ex.free(self.top)
             self.a_codes.clear()
             self.w_codes.clear()
-            self.g_codes.clear()
-            self.dz.clear()
         for j in range(L):  # driver-loop: over layers
             var fi = net.sizes[j]
             var fo = net.sizes[j + 1]
             self.a_codes.append(ex.alloc(_code_words(B * fi)))
             self.w_codes.append(ex.alloc(_code_words(fi * fo)))
-            self.g_codes.append(ex.alloc(_code_words(B * fo)))
-            if j + 1 < L:
-                self.dz.append(ex.alloc(B * fo))
+        self.weights_packed = False
         self.scales = ex.alloc(_SCALES * L)
         comptime if E.IS_DEVICE:
             self.first = ex.alloc(fp8_first_count(largest))
@@ -250,10 +253,31 @@ struct MLPStepFP8(MLPStep, Movable):
             self.top = ex.alloc(1)
         self.rows = B
 
+    def _take_gradients[E: Exec](mut self, mut ex: E, net: MLPNet, B: Int) raises:
+        """The backward's buffers for batches of up to B rows: once a fit, at its first batch (every later one has as
+        many rows or fewer). `_take` of the same batch refused what is too large."""
+        if B <= self.gradient_rows:
+            return
+        for j in range(len(self.g_codes)):  # driver-loop: over layers
+            ex.free(self.g_codes[j])
+        for j in range(len(self.dz)):  # driver-loop: over layers below the output layer
+            ex.free(self.dz[j])
+        self.g_codes.clear()
+        self.dz.clear()
+        var L = net.n_layers()
+        for j in range(L):  # driver-loop: over layers
+            self.g_codes.append(ex.alloc(_code_words(B * net.sizes[j + 1])))
+            if j + 1 < L:
+                self.dz.append(ex.alloc(B * net.sizes[j + 1]))
+        self.gradient_rows = B
+
     def forward[E: Exec](mut self, mut ex: E, net: MLPNet, P: FP, acts: List[FP], B: Int) raises:
         """acts[0] holds the rows [B, D]; acts[j + 1] <- act(A8_j . W8_j + b_j) (module note, the forward). The
-        weights are packed from the float32 parameters P at every call."""
+        weights are packed from the float32 parameters P when they have changed since they were last packed (MLPStep:
+        P is one block a step value, and only the optimizer's step after a `train_backward` writes it)."""
         self._take(ex, net, B)
+        var pack_weights = not self.weights_packed
+        self.weights_packed = True
         var L = net.n_layers()
         for j in range(L):  # driver-loop: over layers
             var fi = net.sizes[j]
@@ -261,9 +285,10 @@ struct MLPStepFP8(MLPStep, Movable):
             var act = net.out_act if j == L - 1 else net.act
             var scale_at = self.scales + _SCALES * j
             var weights = P + net.w_off(j)
-            _pack[FP8_MLP_FORWARD](
-                ex, self.w_codes[j], scale_at + _SCALE_W, weights, fi * fo, self.first, self.second, self.top
-            )
+            if pack_weights:
+                _pack[FP8_MLP_FORWARD](
+                    ex, self.w_codes[j], scale_at + _SCALE_W, weights, fi * fo, self.first, self.second, self.top
+                )
             _pack[FP8_MLP_FORWARD](
                 ex, self.a_codes[j], scale_at + _SCALE_A, acts[j], B * fi, self.first, self.second, self.top
             )
@@ -314,6 +339,8 @@ struct MLPStepFP8(MLPStep, Movable):
         pre-activation, the output layer first (module note, the two gradient products and THE STRAIGHT-THROUGH FORM).
         It reads the codes and scale words `train_forward` packed for this batch: the activations' and the weights'
         have not changed since (the optimizer's step comes after this)."""
+        self._take_gradients(ex, net, B)
+        self.weights_packed = False  # the optimizer's step follows
         var L = net.n_layers()
         var j = L - 1
         while j >= 0:  # driver-loop: over layers, the output layer first

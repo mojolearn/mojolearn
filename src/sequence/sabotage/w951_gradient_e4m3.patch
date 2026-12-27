@@ -1,7 +1,7 @@
 diff --git a/sequence/fp8_mlp_step.mojo b/sequence/fp8_mlp_step.mojo
 --- a/sequence/fp8_mlp_step.mojo
 +++ b/sequence/fp8_mlp_step.mojo
-@@ -94,7 +94,7 @@
+@@ -96,7 +96,7 @@
 
  #: THE ELEMENT FORMATS (module note): the forward's operands (activations, weights) and the backward's gradient operand.
  comptime FP8_MLP_FORWARD = MX_E4M3

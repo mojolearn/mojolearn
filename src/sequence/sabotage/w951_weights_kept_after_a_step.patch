@@ -1,0 +1,12 @@
+diff --git a/sequence/fp8_mlp_step.mojo b/sequence/fp8_mlp_step.mojo
+--- a/sequence/fp8_mlp_step.mojo
++++ b/sequence/fp8_mlp_step.mojo
+@@ -340,7 +340,7 @@
+         It reads the codes and scale words `train_forward` packed for this batch: the activations' and the weights'
+         have not changed since (the optimizer's step comes after this)."""
+         self._take_gradients(ex, net, B)
+-        self.weights_packed = False  # the optimizer's step follows
++        self.weights_packed = True  # SABOTAGE w951-weights-kept-after-a-step: the next forward reads the codes of the weights before the step, both columns
+         var L = net.n_layers()
+         var j = L - 1
+         while j >= 0:  # driver-loop: over layers, the output layer first

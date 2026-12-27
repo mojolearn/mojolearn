@@ -371,8 +371,8 @@ def mlp_backward_autograd[E: Exec](
 # an epoch or a chunk. Per site: ~/mojolearn-evidence/w951/care_sites.tsv.
 trait MLPStep:
     """The form of a multi-layer perceptron's layer products: the training step's forward and backward and the
-    inference forward. A method reads and writes the buffers `mlp_fit_step` / `mlp_predict_step` hand it and keeps no
-    reference to them past the call."""
+    inference forward, over the buffers `mlp_fit_step` / `mlp_predict_step` hand a call (no reference is kept). P is one
+    block for a step value's life, and only the optimizer's step after a `train_backward` writes it."""
 
     def train_forward[E: Exec](
         mut self, mut tape: Tape, mut ex: E, net: MLPNet, P: FP, Gr: FP, acts: List[FP], B: Int, alpha: Float32,

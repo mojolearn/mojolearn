@@ -1,7 +1,7 @@
 diff --git a/sequence/fp8_mlp_step.mojo b/sequence/fp8_mlp_step.mojo
 --- a/sequence/fp8_mlp_step.mojo
 +++ b/sequence/fp8_mlp_step.mojo
-@@ -285,7 +285,7 @@
+@@ -310,7 +310,7 @@
              a.i9 = EPI_BIAS_ACT
              a.i10 = 0 if act == ACT_SOFTMAX else act
              _product[FP8_MLP_FORWARD, FP8_MLP_FORWARD](
