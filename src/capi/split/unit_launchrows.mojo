@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' STAGE KERNELS, SECOND RANGE, a STACK UNIT of the split C library (lane w956, 2026-12-27;
 capi/split/unit_launchbase.mojo THE NINE UNITS): the op words from DEVICE_LAUNCH_CUT_ROWS to DEVICE_LAUNCH_CUT_ROWS_MORE, the
-one-sample rows (six kernels a continuous law) of norm .. gamma, the seven first laws on whole numbers and
-core/contin_d64.mojo's first eighteen. It serves no member family and no function table. Exports `mjunit_launchrows_v1` only."""
+k-sample, goodness-of-fit, normality and exact tests' and the one-sample rows (six kernels a continuous law) of norm .. gamma,
+the seven first laws on whole numbers and core/contin_d64.mojo's first eighteen. It serves no member family and no function table. Exports `mjunit_launchrows_v1` only."""
 from core.device_launch_ranges import DEVICE_LAUNCH_CUT_ROWS, DEVICE_LAUNCH_CUT_ROWS_MORE
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
@@ -12,14 +12,14 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_not_here, split_unit_fail, split_unit_hello,
 )
 from core.split_unit_names import SPLIT_UNIT_LAUNCHROWS
-from x_prep.launch import device_launches_put
+from x_prep.launch_laws import laws_launches_put
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:  # THE COLUMN GUARD (capi/split/unit_launchbase.mojo)
         if seam == SEAM_DEVICE_LAUNCHES:
-            device_launches_put[DEVICE_LAUNCH_CUT_ROWS, DEVICE_LAUNCH_CUT_ROWS_MORE](
+            laws_launches_put[DEVICE_LAUNCH_CUT_ROWS, DEVICE_LAUNCH_CUT_ROWS_MORE](
                 split_int(aa, na, 0), split_int(pp, np, 1))
             return
     raise split_not_here("launchrows", "seam " + String(seam))

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' STAGE KERNELS, SEVENTH RANGE, a STACK UNIT of the split C library (lane w956, 2026-12-27;
-capi/split/unit_launchbase.mojo THE NINE UNITS): the op words from DEVICE_LAUNCH_CUT_FITS to DEVICE_LAUNCH_CUT_SUMS, the fits,
-FunctionTransformer's special functions and the first part of the summary statistics' rows. It serves no member family and no
-function table. Exports `mjunit_launchfits_v1` only."""
-from core.device_launch_ranges import DEVICE_LAUNCH_CUT_FITS, DEVICE_LAUNCH_CUT_SUMS
+capi/split/unit_launchbase.mojo THE NINE UNITS): the op words from DEVICE_LAUNCH_CUT_FITS to DEVICE_LAUNCH_CUT_SUMS, the fits
+and the first summary statistics (x_prep/launch_fits.mojo), less FunctionTransformer's special functions between them (unit
+launchcensored's). It compiles no law's rows. It serves no member family and no function table. Exports `mjunit_launchfits_v1`
+only."""
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_series import SEAM_DEVICE_LAUNCHES
@@ -12,15 +12,14 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_not_here, split_unit_fail, split_unit_hello,
 )
 from core.split_unit_names import SPLIT_UNIT_LAUNCHFITS
-from x_prep.launch import device_launches_put
+from x_prep.launch_fits import fits_launches_put
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:  # THE COLUMN GUARD (capi/split/unit_launchbase.mojo)
         if seam == SEAM_DEVICE_LAUNCHES:
-            device_launches_put[DEVICE_LAUNCH_CUT_FITS, DEVICE_LAUNCH_CUT_SUMS](
-                split_int(aa, na, 0), split_int(pp, np, 1))
+            fits_launches_put(split_int(aa, na, 0), split_int(pp, np, 1))
             return
     raise split_not_here("launchfits", "seam " + String(seam))
 

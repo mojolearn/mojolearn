@@ -12,14 +12,14 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_not_here, split_unit_fail, split_unit_hello,
 )
 from core.split_unit_names import SPLIT_UNIT_LAUNCHLAWSMORE
-from x_prep.launch import device_launches_put
+from x_prep.launch_laws import laws_launches_put
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:  # THE COLUMN GUARD (capi/split/unit_launchbase.mojo)
         if seam == SEAM_DEVICE_LAUNCHES:
-            device_launches_put[DEVICE_LAUNCH_CUT_LAWS_MORE, DEVICE_LAUNCH_CUT_LAWS_LAST](
+            laws_launches_put[DEVICE_LAUNCH_CUT_LAWS_MORE, DEVICE_LAUNCH_CUT_LAWS_LAST](
                 split_int(aa, na, 0), split_int(pp, np, 1))
             return
     raise split_not_here("launchlawsmore", "seam " + String(seam))

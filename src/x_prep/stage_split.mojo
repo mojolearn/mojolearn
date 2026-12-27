@@ -63,32 +63,18 @@ from x_prep.fam2 import F2_BASE, F2_N
 from x_prep.markers import SC_BASE, SC_N
 from x_prep.sc_prep import SP_BASE, SP_N, SP_UT_BASE
 from x_prep.utils_units import UT_N
-from x_prep.stats_tests import SE_BASE, ST_BASE, ST_N, SX_CENSORED
-from x_prep.stats_ktests import SK_DIST
-from x_prep.func_special import SE_N
-from x_prep.stats_summary import SU_BASE, SU_N
-from x_prep.stats_pairs import SV_N
-from x_prep.stats_shares import SW_N
-from x_prep.stats_ranks import SR_N
-from x_prep.stats_goodness import SG_N
-from x_prep.stats_multiple import SQ_N
-from x_prep.stats_bins import SB_N
-from x_prep.stats_vectors import SH_N
-from x_prep.stats_matrices import SZ_N
-from x_prep.stats_space import SJ_N
-from x_prep.stats_transforms import SY_N
-from x_prep.stats_nulls import SN_N
-from core.special_tails_eval import ST_DIST_COUNT
+#: the statistics' ranges, held equal to the families' own counts where their units are dispatched (audit w956a)
+from core.prep_stage_words import LAW_CODES, SE_BASE, SE_WORDS, SK_ROWS, ST_BASE, ST_N, SU_BASE, SX_CENSORED, SX_PLACE
 
 #: the kinds of many words: the first op word of each, and how many it has
-comptime STAGE_ROWS = SK_DIST
-comptime STAGE_ROW_COUNT = ST_DIST_COUNT
+comptime STAGE_ROWS = SK_ROWS
+comptime STAGE_ROW_COUNT = LAW_CODES
 #: (lane w805) the censored likelihood's, as many words: chosen by a fit's stage word, no compare in the uncensored blocks
 comptime STAGE_CENSORED = SX_CENSORED
 comptime STAGE_FUNCTIONS = SE_BASE
-comptime STAGE_FUNCTION_COUNT = SE_N
+comptime STAGE_FUNCTION_COUNT = SE_WORDS
 comptime STAGE_SUMMARIES = SU_BASE
-comptime STAGE_SUMMARY_COUNT = SU_N + SV_N + SW_N + SR_N + SG_N + SQ_N + SB_N + SH_N + SZ_N + SJ_N + SY_N + SN_N
+comptime STAGE_SUMMARY_COUNT = SX_PLACE - SU_BASE
 #: (lane w821) the SPANS: a run of adjacent words as one kind, whose leaf halves the run and calls the word's own launcher
 #: (`_launch_span`, `_host_span`). The numerical utilities' words, and the base family's empty ids where the image has them
 comptime STAGE_UTILITIES = SP_UT_BASE
@@ -168,7 +154,16 @@ def _function_words_agree() -> Bool:
 
 @always_inline
 def check_stage_kinds():
-    """The assertions of the module note and of x_prep/func_special_words.mojo, made by each runner (no code at run time)."""
+    """The assertions of the module note and of x_prep/func_special_words.mojo, and that the families' ranges stay disjoint and
+    ascending, so every op word has one leaf and one stage (no code at run time). Made by the single library's two dispatches
+    (x_prep/seam_launch.mojo, x_prep/host/seam_stages.mojo) and by the units that compile the host's stages
+    (x_prep/host/stages.mojo `host_stages_put`), which every library builds; never by a runner (x_prep/device.mojo,
+    x_prep/host/program.mojo): the import of this file is an import of every family's (audit w956a)."""
+    comptime assert N_OPS <= P2M_BASE, "x_prep: the base kinds must end below P2M_BASE"
+    comptime assert P2M_BASE + P2M_N <= F2_BASE, "x_prep: the P2M kinds must end below F2_BASE"
+    comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
+    comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
+    comptime assert SP_BASE + SP_N <= ST_BASE, "x_prep: the SP kinds must end below ST_BASE"
     comptime assert SE_FIRST_WORD == STAGE_FUNCTIONS, (
         "x_prep: the special functions' op words moved: set SE_FIRST_WORD of x_prep/func_special_words.mojo to SE_BASE")
     comptime assert _function_words_agree(), (

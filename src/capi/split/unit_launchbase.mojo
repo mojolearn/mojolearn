@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' STAGE KERNELS, FIRST RANGE, a STACK UNIT of the split C library (lane w956, 2026-12-27; core/split_unit.mojo):
-x_prep/launch.mojo `device_launch` of the op words below DEVICE_LAUNCH_CUT_ROWS (core/device_launch_ranges.mojo): the base
-family, the preprocessing, second-family, marker and count-data kinds, and the statistics' tests, measures and k-sample tests.
-The prep unit's device runner calls each by its address, which this unit stores into the runner's table once per process
+x_prep/launch_base.mojo's launches, the op words below DEVICE_LAUNCH_CUT_ROWS (core/device_launch_ranges.mojo): the base
+family, the preprocessing, second-family, marker and count-data kinds, and the statistics' tests and measures. The prep unit's device runner calls each by its address, which this unit stores into the runner's table once per process
 (x_prep/seam_launch.mojo). It serves no member family and no function table. Exports `mjunit_launchbase_v1` only.
 
 THE NINE UNITS launchbase, launchrows, launchrowsmore, launchlaws, launchlawsmore, launchlawslast, launchfits, launchsums and
 launchcensored hold every stage kernel of the generic launch, which unit prep held: on the 16 GiB laptop that builds the Apple
 library its compile passed 16 GiB before the first kernel reached Apple's tools (x_prep/launch.mojo WHAT IT COSTS TO COMPILE).
-This root is the form of all nine. ON A CPU COLUMN each holds nothing and is never asked: a prep program's stages run there
+This root is the form of all nine. Each imports the one file of its families' kernels: launchbase x_prep/launch_base.mojo,
+launchfits x_prep/launch_fits.mojo, launchsums x_prep/launch_sums.mojo, and the six that read a law x_prep/launch_laws.mojo with
+their range as a parameter, so an edit of a law's file rebuilds those six and not these three. ON A CPU COLUMN each holds nothing and is never asked: a prep program's stages run there
 through the units stagebase .. stagelast (x_prep/host/seam_stages.mojo)."""
-from core.device_launch_ranges import DEVICE_LAUNCH_CUT_ROWS
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_series import SEAM_DEVICE_LAUNCHES
@@ -19,7 +19,7 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_not_here, split_unit_fail, split_unit_hello,
 )
 from core.split_unit_names import SPLIT_UNIT_LAUNCHBASE
-from x_prep.launch import device_launches_put
+from x_prep.launch_base import base_launches_put
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
@@ -28,7 +28,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     # GPU build
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if seam == SEAM_DEVICE_LAUNCHES:
-            device_launches_put[0, DEVICE_LAUNCH_CUT_ROWS](split_int(aa, na, 0), split_int(pp, np, 1))
+            base_launches_put(split_int(aa, na, 0), split_int(pp, np, 1))
             return
     raise split_not_here("launchbase", "seam " + String(seam))
 
