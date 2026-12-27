@@ -7,6 +7,10 @@ bits agree by construction. A leaf: it imports the element cells (gemm/mx_cells.
 (gemm/checks/gemm_fold.mojo) and its two seams (checks/numerics.mojo `ftz`, checks/rtf_seam.mojo `rtf_mul_add`), and no
 GPU module.
 
+UNTANGLED. The table mojolearn.fp8.functions.v1 (gemm/fp8_fn_entry.mojo) is a library unit of its own (capi/split/unit_fp8.mojo):
+the float32 product's kernels, tables and entries import nothing of these files, so an edit here rebuilds that unit and
+no unit of the float32 product. This file reads the fold, the leaf rule and the two seams, which that product reads too.
+
 THE DEFINITION, once. An FP8 operand is an array of uint8 element codes in ONE element format, MX_E4M3 or MX_E5M2
 exactly as gemm/mx_cells.mojo defines them, with ONE scale byte for the whole tensor: s = 0 .. 254 stands for 2^(s - 127),
 255 for NaN (the scale type E8M0 of the block-scaled formats, the tensor being its one block). The value of an element is
@@ -41,7 +45,8 @@ WHAT IS SHARED WITH THE float32 PRODUCT, and what is not. Shared, one body: the 
 leaf rule (`contract_partition`, `_leaf_bounds`, `_leaf_at`), the step (`rtf_mul_add`) and the flush (`ftz`). Restated
 here: the four statements of the leaf loop, as the bfloat16 product restates them
 (gemm/checks/gemm_lowbit.mojo `identical_gemm_bf16w_flat_kernel`), because `_flat_cell_body` loads its operands through
-float32 pointers: giving it a second kind of load would be an edit of the float32 kernel's code. The operand strides
+float32 pointers: giving it a second kind of load would be an edit of the float32 kernel's code. An operand's pointer
+has its own storage type (uint8 codes, uint32 words of float32 numbers): none is recast. The operand strides
 (`fp8_strides`) restate `gemm_operand_strides`, which lives in that same GPU module; the check compares the two.
 
 PACKING A TENSOR (`fp8_largest`, `fp8_scale`, `fp8_pack_word`): the block-scaled conversions' rule with the tensor as its
@@ -97,20 +102,24 @@ def fp8_strides(op: Int, m: Int, n: Int, k: Int) -> Tuple[Int, Int, Int, Int]:
 
 
 @always_inline
-def fp8_load[o: MutOrigin, //, KIND: Int](operand: MutPointer[UInt8, o], index: Int, scale: UInt32) -> Float32:
+def fp8_load[o: MutOrigin, T: DType, //, KIND: Int](
+    operand: MutPointer[Scalar[T], o], index: Int, scale: UInt32
+) -> Float32:
     """Element `index` of an operand as the float32 product reads one: decoded (`mx_unpack_value`, exact), then flushed
-    (seams 5a and 5b). `operand` holds one code byte an element, or, KIND FP8_F32, float32 words (`scale` is then not
-    read)."""
+    (seams 5a and 5b). `operand` holds one code byte an element (T uint8), or, KIND FP8_F32, the words of float32 numbers
+    (T uint32; `scale` is then not read). The pointer has the operand's own storage type: no pointer is recast."""
+    comptime assert (T == DType.uint32) == (KIND == FP8_F32), "an FP8 operand is uint8 codes, a float32 one uint32 words"
+    var word = operand.unsafe_load(index).cast[DType.uint32]()
     comptime if KIND == FP8_F32:
-        return ftz(bitcast[DType.float32](operand.bitcast[UInt32]().unsafe_load(index)))
+        return ftz(bitcast[DType.float32](word))
     else:
-        return ftz(bitcast[DType.float32](mx_unpack_value[KIND](UInt32(operand.unsafe_load(index)), scale)))
+        return ftz(bitcast[DType.float32](mx_unpack_value[KIND](word, scale)))
 
 
 @always_inline
-def fp8_cell[oa: MutOrigin, ob: MutOrigin, //, KA: Int, KB: Int](
-    a: MutPointer[UInt8, oa],
-    b: MutPointer[UInt8, ob],
+def fp8_cell[oa: MutOrigin, ob: MutOrigin, TA: DType, TB: DType, //, KA: Int, KB: Int](
+    a: MutPointer[Scalar[TA], oa],
+    b: MutPointer[Scalar[TB], ob],
     a_scale: UInt32,
     b_scale: UInt32,
     a_row: Int,
@@ -173,7 +182,7 @@ def _fp8_kind_check(who: String, name: String, kind: Int, scale: Int) raises:
 
 
 def fp8_gemm_check(who: String, addresses: List[Int], params: List[Int]) raises:
-    """The table entry's request, on both columns: addresses (c, a, b); params (m, n, k, op, the kind of a, the kind of b,
+    """The product's request, on both columns: addresses (c, a, b); params (m, n, k, op, the kind of a, the kind of b,
     the scale byte of a, the scale byte of b). A kind is MX_E4M3, MX_E5M2 or FP8_F32, and one operand at least is FP8."""
     if len(addresses) != 3 or len(params) != 8:
         raise Error("linalg native ABI: " + who + " takes 3 addresses (c, a, b) and the params m, n, k, op, a kind, b kind, "
@@ -199,7 +208,7 @@ def fp8_gemm_check(who: String, addresses: List[Int], params: List[Int]) raises:
 
 def fp8_convert_check(who: String, addresses: List[Int], params: List[Int], pack: Bool) raises:
     """The requests of the two conversions, on both columns. To pack: addresses (codes, scale, x), params (count, element,
-    saturate); the scale is one byte. To unpack: addresses (values, codes), params (count, element, scale)."""
+    saturate); the scale byte is written into one uint32 word. To unpack: addresses (values, codes), params (count, element, scale)."""
     if pack and (len(addresses) != 3 or len(params) != 3):
         raise Error("linalg native ABI: " + who + " takes 3 addresses (codes, scale, x) and the params count, element, "
                     + "saturate")
