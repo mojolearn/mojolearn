@@ -1362,6 +1362,36 @@ def d_beta_lead_log(a: D64, b: D64, log_p: D64) -> D64:
     return ddiv(dsub(dadd(log_p, _d_log_gamma1p(a)), d_log_gamma_ratio(b, a)), a)
 
 
+@always_inline
+def _d_log_beta_level_front(a: D64, b: D64, x: D64, y: D64, mut front: D64) -> D64:
+    """`d_log_beta_lower(a, b, x, y)`, and into `front` `d_beta_log_front(a, b, x, y)`, FOR AN APPLE KERNEL (the note at the
+    imports; lane w953 round 3): the value, its complement above a half, the far logarithm below 1e-300 and then the prefix
+    are turns at the ONE site of `d_beta_ask`: the calls those two functions make, on the same operands in the same order."""
+    var level = D64_ZERO
+    var ask = D_BETA_VALUE
+    var other = False
+    for _ in range(4):  # small-loop(at most three reads of one point)
+        var v = d_beta_ask(a, b, x, y, other, ask)
+        if ask == D_BETA_FRONT:
+            front = v
+            break
+        if ask == D_BETA_VALUE:
+            if not other and dgt(v, D64_HALF):
+                other = True
+                continue
+            if other:
+                level = sd_log1p(dneg(v))
+            elif not dle(v, _TINY):  # (a NaN too)
+                level = dlog(v)
+            else:
+                ask = D_BETA_FAR
+                continue
+        else:
+            level = v
+        ask = D_BETA_FRONT
+    return level
+
+
 def _d_beta_low_odds(a: D64, b: D64, p: D64, q: D64) -> D64:
     """The log odds l = log(x / (1 - x)) with I_x(a, b) = p, p <= q = 1 - p (lane w831): Newton's steps on log I over l, where it
     is concave, so they climb to the root from any start. Both x and 1 - x are read from l to their own digits."""
@@ -1389,9 +1419,17 @@ def _d_beta_low_odds(a: D64, b: D64, p: D64, q: D64) -> D64:
         l = dmin(end, dmax(dneg(end), l))
         var x = _d_odds_share(l)
         var y = _d_odds_share(dneg(l))
-        var level = d_log_beta_lower(a, b, x, y)
+        var level: D64
+        var front = D64_ZERO
+        comptime if is_apple_gpu():
+            # (lane w953 round 3: the logarithm and the prefix are turns at one site, `_d_log_beta_level_front`)
+            level = _d_log_beta_level_front(a, b, x, y, front)
+        else:
+            level = d_log_beta_lower(a, b, x, y)
         var over = dsub(goal, level)
-        var move = ddiv(over, dexp(dsub(d_beta_log_front(a, b, x, y), level)))
+        comptime if not is_apple_gpu():
+            front = d_beta_log_front(a, b, x, y)
+        var move = ddiv(over, dexp(dsub(front, level)))
         l = dadd(l, dmin(most, dmax(dneg(most), move)))
         if not dgt(dabs(over), _E8):  # the next step would be its square
             break
