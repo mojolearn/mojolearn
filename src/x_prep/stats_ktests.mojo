@@ -48,7 +48,7 @@ from x_prep.prims import add, acc_add, sub, div
 #: (audit w956a) shared with x_prep/stats_fit.mojo, x_prep/stats_fit_bounds.mojo and x_prep/stats_shares.mojo, which compile no law
 from x_prep.stats_shared import SK_AD_REC, SK_BLOCK, SK_REC, _sorted_x, sk_gumbel_sums, sk_logistic_sums
 from x_prep.sc_prep import _rank_before, _rank_order
-from x_prep.scorecard import _ks_smirnov, sc_kstwo_sf
+from x_prep.ks_tail import _ks_smirnov, sc_kstwo_sf
 from x_prep.stats_measures import (
     SM_BASE, SM_N, SM_CS_MEAN, SM_CS_VAR, SM_CS_MIN, SM_CS_MAX, SM_CS_ROWS, _get_d, _put_d, _put, _two_word, _mul2_add,
     _carry, _tanh, st_get64, st_put64,
