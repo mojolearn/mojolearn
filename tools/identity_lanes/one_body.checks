@@ -33,3 +33,31 @@ checks/native_tests/one_body_solvers.mojo	cholesky/sabotage/w903a_step_added.pat
 checks/native_tests/one_body_solvers.mojo	cholesky/sabotage/w903a_forward_short.patch
 # w903a-inverse-half: cholesky/chol_cell.mojo chol_inverse64 leaves the upper triangle 0: 0 for -6/64
 checks/native_tests/one_body_solvers.mojo	cholesky/sabotage/w903a_inverse_half.patch
+# Audit w953d (2026-12-27): the routines an Apple kernel holds in a form of its own (one site of the large routine they name).
+# checks/native_tests/one_site_forms.mojo runs both forms on the host and requires equal words; each patch changes one form alone.
+# w953d-order-beside-half: core/special_bessel_d64.mojo reads Temme's series at -1/2 for the last order below 1/2 at a tiny argument
+checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_order_beside_half.patch
+# w953d-zeta-site: core/special_d64.mojo _zd_hurwitz_form answers the tail's power for the tail
+checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_zeta_site.patch
+# w953d-erfcx-site: core/special_erf_d64.mojo _erfcx_form answers erfcx(|x|) below 0
+checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_erfcx_site.patch
+# w953d-truncnorm-site: core/contin_d64.mojo truncnorm_log_side reads the other tail's mass
+checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_truncnorm_site.patch
+# w953d-invgauss-site: core/contin_d64.mojo _invgauss_log_side answers the other tail's logarithm
+checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_invgauss_site.patch
+# w953d-vonmises-site: core/contin_d64.mojo vm_ask leaves the whole turns out of the lower tail
+checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_vonmises_site.patch
+# w953d-nct-norms: core/contin_d64.mojo nct_norms answers the density's word for the tail rule's
+checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_nct_norms.patch
+# w953d-argus-site: core/contin_laws.mojo _argus_side takes the gamma law's other tail
+checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_argus_site.patch
+# w953d-argus-steps: core/contin_laws.mojo _argus_quantile_turns steps towards 0 for a small lower tail
+checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_argus_steps.patch
+# w953d-two-sided-site: core/contin_laws.mojo _two_sided_form leaves out the half beyond the centre
+checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_two_sided_site.patch
+# w953d-law-site-side: core/contin_laws.mojo law_site_ask reads a censored von Mises value's other tail
+checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_law_site_side.patch
+# w953d-cvm-site: x_prep/stats_goodness.mojo _cvm_correction_form reads K_1/4 for K_3/4 and K_5/4
+checks/native_tests/one_site_forms.mojo	x_prep/sabotage/w953d_cvm_site.patch
+# w953d-fisher-site: x_prep/stats_vectors.mojo _ik_two answers the lower order for both
+checks/native_tests/one_site_forms.mojo	x_prep/sabotage/w953d_fisher_site.patch

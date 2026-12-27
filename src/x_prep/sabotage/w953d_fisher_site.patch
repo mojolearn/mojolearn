@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_vectors.mojo b/x_prep/stats_vectors.mojo
+--- a/x_prep/stats_vectors.mojo
++++ b/x_prep/stats_vectors.mojo
+@@ -598,3 +598,3 @@
+             if turn == 1:
+-                high = pair
++                high = low  # SABOTAGE w953d-fisher-site: the lower order for both, the Apple column's form
+                 break

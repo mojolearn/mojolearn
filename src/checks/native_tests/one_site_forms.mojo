@@ -1,0 +1,301 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE TWO FORMS OF ONE ROUTINE ARE THE SAME WORDS (audit w953d, 2026-12-27).
+
+An Apple kernel holds every call inlined (AGENTS.md part 6), so lane w953 wrote some routines a second time for it: the same calls
+on the same operands, turned about one site of the large routine they name. The other columns keep the plain statements. Two
+texts of one operation drift, and only a device run on Apple would show it. Neither form holds anything of the Apple GPU: here
+both run on the host, over arguments that reach each branch, and every word must be equal (two NaN are). One block below also
+holds two values worked by hand, so that the two forms cannot agree on a wrong answer beside the order 1/2.
+
+Its fault arms (tools/identity_lanes/one_body.checks, w953d) each change ONE form, which no comparison of a column with itself sees.
+Every table's rows are independent and run across the host cores (`check_cases`)."""
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import check_cases, require
+from core.contin_d64 import (
+    CONT_NCT, CONT_TRUNCNORM, CONT_VONMISES, _invgauss_log_plain, _invgauss_log_side, _mass_over_density, _truncnorm_log_tail,
+    _vonmises_tail, cont_log_tail, nct_norms, truncnorm_log_side, vm_ask, vm_far_log, vm_log_side, vm_whole,
+)
+from core.contin_laws import (
+    LAW_ARGUS, LAW_DGAMMA, LAW_DWEIBULL, LAW_EXPONNORM, LAW_GENNORM, LAW_VONMISES_LINE, _argus_quantile_turns, _argus_side, _own,
+    _two_sided_form, law_has_word, law_log_shape, law_log_tail, law_logpdf_at, law_quantile, law_shape_of_word, law_word,
+)
+from core.d64_words import (
+    D64, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, deq, dfrom_int, disnan, dlt, dmul, dsub, dv, dw,
+)
+from core.special_bessel_d64 import _ik_inlined, _jy_form
+from core.special_d64 import _zd_hurwitz_form
+from core.special_erf_d64 import _erfcx_form
+from core.special_tails_eval import ST_MORE
+from x_prep.stats_censored import _beside_term, _one_site_term
+from x_prep.stats_goodness import _cvm_correction_form
+from x_prep.stats_vectors import _fisher_kappa, _fisher_order, _fisher_parts
+
+
+def _same(one_site: D64, plain: D64, what: String, a: D64, b: D64) raises:
+    """Equal words, or two NaN; a and b the arguments that name the case."""
+    if one_site != plain and not (disnan(one_site) and disnan(plain)):
+        raise Error(what + " at " + String(dv(a)) + ", " + String(dv(b)) + ": the one-site form " + String(dv(one_site)) + " (word "
+                    + String(one_site) + "), the plain one " + String(dv(plain)) + " (word " + String(plain) + ")")
+
+
+def _near(got: D64, want: Float64, relative: Float64, what: String) raises:
+    require(abs(dv(got) - want) <= relative * abs(want), what + ": " + String(dv(got)) + ", not " + String(want))
+
+
+# ---------------------------------------------------------------- core/special_bessel_d64.mojo
+
+comptime _ORDERS = 10
+
+
+def _bessel_case(unit: Int) raises:
+    # 0.49999999999999994 is the last order below 1/2: it plus 1/2 rounds to 1, a whole step down for a rule that counts steps
+    var orders: List[Float64] = [0.0, 0.3333333333333333, 0.49999999999999994, 0.5, 2.5, 30.0, 3990.0, 4001.0, 5000.0, 7000.0]
+    var points: List[Float64] = [1e-40, 1e-31, 0.3, 1.999, 2.0, 24.0, 3990.0, 4001.0, 4300.0, 1e5]
+    var nu = dw(orders[unit])
+    for i in range(len(points)):  # small-loop(the arguments)
+        var x = dw(points[i])
+        for ask in range(1, 4):  # small-loop(J alone, Y alone, both)
+            var one = _jy_form[True](nu, x, (ask & 1) != 0, (ask & 2) != 0)
+            var plain = _jy_form[False](nu, x, (ask & 1) != 0, (ask & 2) != 0)
+            _same(one[0], plain[0], "J", nu, x)
+            _same(one[1], plain[1], "Y", nu, x)
+        for ask in range(2):  # small-loop(I alone, or K too)
+            var one = _ik_inlined[True, True](nu, x, ask == 1)
+            var plain = _ik_inlined[True, False](nu, x, ask == 1)
+            for j in range(4):  # small-loop(the answer's words)
+                _same(one[j], plain[j], "I and K, word " + String(j), nu, x)
+        var one = _ik_inlined[False, True](nu, x, True)
+        var plain = _ik_inlined[False, False](nu, x, True)
+        for j in range(4):  # small-loop(the answer's words)
+            _same(one[j], plain[j], "K alone, word " + String(j), nu, x)
+
+
+def test_bessel_forms() raises:
+    check_cases("the Bessel functions' two forms", _ORDERS, _bessel_case)
+
+
+def test_bessel_beside_a_half() raises:
+    # at the order 1/2, to the last place at so small an x: Y = -sqrt(2 / (pi x)) = -7.978845608028654e19 and
+    # K = sqrt(pi / (2 x)) = 1.2533141373155003e20 at x = 1e-40 (DLMF 10.16.1, 10.39.2); the order one step below it moves
+    # both by log(2 / x) 5.6e-17 = 5e-15 of themselves
+    var nu = dw(0.49999999999999994)
+    var x = dw(1e-40)
+    _near(_jy_form[True](nu, x, True, True)[1], -7.978845608028654e19, 1e-13, "Y beside the order 1/2, the one-site form")
+    _near(_jy_form[False](nu, x, True, True)[1], -7.978845608028654e19, 1e-13, "Y beside the order 1/2, the plain form")
+    _near(_ik_inlined[False, True](nu, x, True)[2], 1.2533141373155003e20, 1e-13, "K beside the order 1/2, the one-site form")
+    _near(_ik_inlined[False, False](nu, x, True)[2], 1.2533141373155003e20, 1e-13, "K beside the order 1/2, the plain form")
+
+
+# ---------------------------------------------------------------- core/special_d64.mojo, core/special_erf_d64.mojo
+
+
+def _zeta_case(unit: Int) raises:
+    var orders: List[Float64] = [1.0000001, 1.5, 2.0, 2.5, 5.0, 5.5, 30.0, 64.0, 70.25, 700.0]
+    var points: List[Float64] = [0.1, 1.0, 3.25, 9.5, 12.0, 1000.0, 1e17]
+    var s = dw(orders[unit])
+    var less = dsub(s, D64_ONE)
+    for i in range(len(points)):  # small-loop(the arguments)
+        var q = dw(points[i])
+        _same(_zd_hurwitz_form[True](s, less, q), _zd_hurwitz_form[False](s, less, q), "zeta", s, q)
+
+
+def test_zeta_forms() raises:
+    check_cases("the Hurwitz zeta's two forms", 10, _zeta_case)
+
+
+def test_erfcx_forms() raises:
+    var points: List[Float64] = [-1e300, -30.0, -26.7, -26.0, -5.0, -0.0, 0.0, 0.3, 1.25, 2.0, 40.0, 1e300]
+    for i in range(len(points)):  # small-loop(the arguments: a microsecond each)
+        var x = dw(points[i])
+        _same(_erfcx_form[True](x), _erfcx_form[False](x), "erfcx", x, D64_ZERO)
+
+
+# ---------------------------------------------------------------- core/contin_d64.mojo
+
+
+def _truncnorm_case(unit: Int) raises:
+    var lower: List[Float64] = [-1.0, 3.0, dv(D64_NEG_INF), 0.5, 1000.0, -8.0]
+    var upper: List[Float64] = [2.0, dv(D64_INF), -4.0, 0.50001, dv(D64_INF), 9.0]
+    var points: List[Float64] = [-0.9, 0.0, 1.99, 3.0001, 3.5, 40.0, -40.0, -4.5, -4.0001, 0.500001, 0.500009, 1000.0001, 1001.0, 8.0]
+    var a = dw(lower[unit])
+    var b = dw(upper[unit])
+    var whole = _mass_over_density(a, b)
+    for i in range(len(points)):  # small-loop(the arguments inside the interval)
+        var z = dw(points[i])
+        if dlt(a, z) and dlt(z, b):
+            _same(truncnorm_log_side(z, a, b, whole, True), _truncnorm_log_tail[True](z, a, b), "truncnorm's upper tail", z, a)
+            _same(truncnorm_log_side(z, a, b, whole, False), _truncnorm_log_tail[False](z, a, b), "truncnorm's lower tail", z, a)
+
+
+def test_truncnorm_forms() raises:
+    check_cases("truncnorm's two forms", 6, _truncnorm_case)
+
+
+def _invgauss_case(unit: Int) raises:
+    var means: List[Float64] = [0.01, 0.5, 1.0, 30.0, 1e6]
+    var points: List[Float64] = [1e-3, 0.0099, 0.0101, 0.3, 0.5, 1.0, 1.7, 29.0, 40.0, 1e4, 1e6, 1e12]
+    var mu = dw(means[unit])
+    for i in range(len(points)):  # small-loop(the arguments)
+        var x = dw(points[i])
+        _same(_invgauss_log_side(x, mu, True), _invgauss_log_plain[True](x, mu), "invgauss' upper tail", x, mu)
+        _same(_invgauss_log_side(x, mu, False), _invgauss_log_plain[False](x, mu), "invgauss' lower tail", x, mu)
+
+
+def test_invgauss_forms() raises:
+    check_cases("invgauss' two forms", 5, _invgauss_case)
+
+
+def _vonmises_case(unit: Int) raises:
+    var kappas: List[Float64] = [0.0, 0.5, 4.0, 400.0, 5000.0]
+    var points: List[Float64] = [-9.5, -7.0, -3.1415, -2.0, -1e-5, 0.0, 0.3, 1.0, 2.9, 3.14159, 7.0]
+    var kappa = dw(kappas[unit])
+    var whole = vm_whole(kappa)
+    for i in range(len(points)):  # small-loop(the angles)
+        var z = dw(points[i])
+        _same(vm_ask(z, kappa, whole, True, False), _vonmises_tail[True](z, kappa), "von Mises' upper tail", z, kappa)
+        _same(vm_ask(z, kappa, whole, False, False), _vonmises_tail[False](z, kappa), "von Mises' lower tail", z, kappa)
+        _same(dadd(vm_log_side(z, kappa, whole, True, False), D64_ZERO), cont_log_tail[CONT_VONMISES, True](z, kappa, D64_ZERO, D64_ZERO),
+              "the logarithm of von Mises' upper tail", z, kappa)
+        _same(dadd(vm_log_side(z, kappa, whole, False, False), D64_ZERO), cont_log_tail[CONT_VONMISES, False](z, kappa, D64_ZERO, D64_ZERO),
+              "the logarithm of von Mises' lower tail", z, kappa)
+        if dlt(dabs(z), dw(3.1415926)):
+            if not deq(z, D64_ZERO):
+                _same(vm_ask(z, kappa, whole, True, True), vm_far_log(dabs(z), kappa), "von Mises' far logarithm", z, kappa)
+            _same(dadd(vm_log_side(z, kappa, whole, True, True), D64_ZERO), law_log_tail[LAW_VONMISES_LINE, True](z, kappa, D64_ZERO, D64_ZERO),
+                  "the logarithm of vonmises_line's upper tail", z, kappa)
+            _same(dadd(vm_log_side(z, kappa, whole, False, True), D64_ZERO), law_log_tail[LAW_VONMISES_LINE, False](z, kappa, D64_ZERO, D64_ZERO),
+                  "the logarithm of vonmises_line's lower tail", z, kappa)
+
+
+def test_vonmises_forms() raises:
+    check_cases("von Mises' two forms", 5, _vonmises_case)
+
+
+# ---------------------------------------------------------------- core/contin_laws.mojo
+
+
+def _argus_case(unit: Int) raises:
+    var shapes: List[Float64] = [0.05, 1.0, 2.5, 30.0]
+    var points: List[Float64] = [1e-6, 0.1, 0.5, 0.7, 0.8, 0.999]
+    var levels: List[Float64] = [1e-12, 0.01, 0.09, 0.3, 0.5, 0.7, 0.95, 0.999999999]
+    var chi = dw(shapes[unit])
+    for i in range(len(points)):  # small-loop(the arguments)
+        var x = dw(points[i])
+        _same(_argus_side(x, chi, True), _own[LAW_ARGUS, True](x, chi, D64_ZERO, D64_ZERO), "argus' upper tail", x, chi)
+        _same(_argus_side(x, chi, False), _own[LAW_ARGUS, False](x, chi, D64_ZERO, D64_ZERO), "argus' lower tail", x, chi)
+    for i in range(len(levels)):  # small-loop(the levels)
+        var q = dw(levels[i])
+        _same(_argus_quantile_turns(q, chi, D64_ZERO, D64_ZERO, True), law_quantile[LAW_ARGUS, True](q, chi, D64_ZERO, D64_ZERO),
+              "argus' isf", q, chi)
+        _same(_argus_quantile_turns(q, chi, D64_ZERO, D64_ZERO, False), law_quantile[LAW_ARGUS, False](q, chi, D64_ZERO, D64_ZERO),
+              "argus' ppf", q, chi)
+
+
+def test_argus_forms() raises:
+    check_cases("argus' two forms", 4, _argus_case)
+
+
+def _two_sided[DIST: Int](s1: D64) raises:
+    var points: List[Float64] = [-30.0, -1.5, -1e-9, 0.0, 1e-9, 0.4, 2.0, 30.0]
+    for i in range(len(points)):  # small-loop(the arguments)
+        var x = dw(points[i])
+        for side in range(2):  # small-loop(the two tails)
+            _same(_two_sided_form[DIST, True](x, s1, side == 1), _two_sided_form[DIST, False](x, s1, side == 1),
+                  "the two-sided law " + String(DIST), x, s1)
+
+
+def test_two_sided_forms() raises:
+    for i in range(3):  # small-loop(the shapes: microseconds each)
+        var s1 = dw(0.4 + 1.3 * Float64(i))
+        _two_sided[LAW_DGAMMA](s1)
+        _two_sided[LAW_DWEIBULL](s1)
+        _two_sided[LAW_GENNORM](s1)
+
+
+# ---------------------------------------------------------------- x_prep/stats_censored.mojo
+
+
+def _censored[ROW: Int](s1: D64, s2: D64) raises:
+    """The rows of a censored fit under one law: known, below, above and between, each point with each later one."""
+    comptime DIST = ST_MORE + ROW
+    var points: List[Float64] = [-1e62, -40.0, -2.5, -0.7, 0.2, 1.4, 1.9, 3.0, 40.0, 1200.0]
+    var plain_shape = law_log_shape[ROW](s1, s2, D64_ZERO, D64_ZERO)
+    var shape = plain_shape
+    var word = D64_ZERO
+    comptime if law_has_word(ROW):
+        word = law_word[ROW](s1, s2)
+        shape = law_shape_of_word[ROW](word)
+    elif ROW == CONT_NCT:
+        var norms = nct_norms(s1, s2)
+        shape = norms[0]
+        word = norms[1]
+    _same(shape, plain_shape, "the shapes' word of law " + String(ROW), s1, s2)
+    for i in range(len(points)):  # small-loop(the lower ends)
+        var low = dw(points[i])
+        _same(_one_site_term[DIST](low, low, low, low, s1, s2, D64_ZERO, shape, D64_ZERO, word),
+              dsub(law_logpdf_at[ROW](low, s1, s2, D64_ZERO, plain_shape, D64_ZERO), D64_ZERO), "a known value, law " + String(ROW), low, low)
+        for j in range(i, len(points) + 1):  # small-loop(the upper ends: the point itself stands for "below it")
+            var from_ = D64_NEG_INF if j == i else low
+            var to = D64_INF if j == len(points) else dw(points[j])
+            var one = _one_site_term[DIST](from_, to, from_, to, s1, s2, D64_ZERO, shape, D64_ZERO, word)
+            var plain = _beside_term[DIST](from_, to, from_, to, s1, s2, D64_ZERO, D64_ZERO)
+            _same(dadd(one, D64_ZERO), dadd(plain, D64_ZERO), "a censored value, law " + String(ROW), from_, to)
+
+
+def _censored_case(unit: Int) raises:
+    if unit == 0:
+        _censored[CONT_TRUNCNORM](dw(-1.0), dw(2.0))
+    elif unit == 1:
+        _censored[CONT_VONMISES](dw(4.0), D64_ZERO)
+    elif unit == 2:
+        _censored[LAW_VONMISES_LINE](dw(400.0), D64_ZERO)
+    elif unit == 3:
+        _censored[LAW_EXPONNORM](dw(1.5), D64_ZERO)
+    elif unit == 4:
+        _censored[CONT_NCT](dw(5.0), dw(1.3))
+    else:
+        _censored[CONT_NCT](dw(5.0), D64_ZERO)
+
+
+def test_censored_forms() raises:
+    check_cases("the censored rows' two forms", 6, _censored_case)
+
+
+# ---------------------------------------------------------------- x_prep/stats_goodness.mojo, x_prep/stats_vectors.mojo
+
+
+def _cvm_case(unit: Int) raises:
+    var points: List[Float64] = [0.02, 0.05, 0.3, 0.74, 2.0, 7.9]
+    var x = dw(points[unit])
+    _same(_cvm_correction_form[True](x), _cvm_correction_form[False](x), "the Cramer-von Mises correction", x, D64_ZERO)
+
+
+def test_cvm_forms() raises:
+    check_cases("the Cramer-von Mises correction's two forms", 6, _cvm_case)
+
+
+def _fisher_case(unit: Int) raises:
+    var sizes: List[Int] = [2, 3, 10, 200]
+    var kappas: List[Float64] = [1e-12, 0.5, 2.0, 40.0, 3000.0]
+    var n = sizes[unit]
+    var v = _fisher_order(n)
+    for i in range(len(kappas)):  # small-loop(the concentrations)
+        var kappa = dw(kappas[i])
+        var one = _fisher_parts[True](v, kappa)
+        var plain = _fisher_parts[False](v, kappa)
+        _same(one[0], plain[0], "von Mises-Fisher's constant", kappa, dfrom_int(n))
+        _same(one[1], plain[1], "von Mises-Fisher's resultant", kappa, dfrom_int(n))
+        var r = plain[1]
+        _same(_fisher_kappa[True](v, r, dmul(r, r), n), _fisher_kappa[False](v, r, dmul(r, r), n), "von Mises-Fisher's kappa", kappa, dfrom_int(n))
+        if n == 3 and i == 2:  # (in three dimensions the resultant is coth(kappa) - 1 / kappa: 0.5373147207275481 at 2)
+            _near(one[1], 0.5373147207275481, 1e-14, "the resultant at kappa 2 in three dimensions")
+
+
+def test_fisher_forms() raises:
+    check_cases("von Mises-Fisher's two forms", 4, _fisher_case)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
