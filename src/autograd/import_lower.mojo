@@ -33,9 +33,11 @@ keeps byte ranges only. Returns [status, ...]:
   4: [4, message] (a fatal resolve error)
   5: [5, problems [(name, op or None, reason)]]
 
-`onnx_import_file(path, session, names, flat, source)` is the one call for a
-model file: the reader (import_reader.mojo onnx_read) reads it and keeps its
-bytes, `onnx_import` lowers it on those bytes, the graph is released. The
+`onnx_import_bytes(model, path, session, names, flat, source)` is the one call
+for a model file's bytes: the reader (import_reader.mojo onnx_read_lent) checks
+them in place, `onnx_import` lowers the graph on them, the graph is released.
+`onnx_import_file(path, session, names, flat, source)` reads the file and
+calls it. The
 reader's problems come back as status 5 like the lowering's; a file the
 reader refuses outright as
   6: [6, reader status (1-4), message, 1 when the file does not exist].
@@ -56,8 +58,10 @@ from autograd.import_reader import (
     AK_FLOAT, AK_FLOATS, AK_INT, AK_INTS, AK_STRING, AK_STRINGS, AK_TENSOR, AK_TENSORS, AttrVal,
     DT_BF16, DT_BOOL, DT_F16, DT_F32, DT_F64, DT_I32, DT_I64, GNode, GValue, ONNX_OK, OnnxGraph,
     OnnxPtr, S_EMPTY, TRec, _ONNX_GRAPHS, _last_attr, dtype_name, fatal_text, fmt_tuple, is_fatal,
-    is_int_dtype, itemsize, onnx_graph, py_repr, ONNX_PROBLEMS, onnx_buffers, onnx_close, onnx_read,
+    is_int_dtype, itemsize, onnx_graph, py_repr, ONNX_PROBLEMS, ONNX_CANNOT_OPEN, onnx_buffers, onnx_close,
+    onnx_file_bytes, onnx_read_lent,
 )
+from core.onnx_proto import pb_view
 from autograd.import_resolve import (
     MaybeInts, RCtx, _RProblem, _ail, _as, _fatal, _in, _numel, _resolve, _slice, _slice_range,
     bernoulli_constant, range_float_bounds, resize_plan,
@@ -3102,10 +3106,32 @@ def _import_read[E: Exec & Movable & Deinitable, KIND: Int](
 def onnx_import_file[E: Exec & Movable & Deinitable, KIND: Int](
     path: String, sid: Int, names: List[String], flat: List[Int], src: String,
 ) raises -> OnnxImport:
-    """Read the ONNX model at `path` and import it into inference session
-    `sid` in one call (this module's docstring); the graph and its bytes are
-    released before it returns."""
-    var h = onnx_read(path)
+    """Read the ONNX model at `path`, then `onnx_import_bytes` on its bytes;
+    they are released before it returns."""
+    var body = List[UInt8]()
+    var message = String("")
+    var missing = False
+    if not onnx_file_bytes(path, body, message, missing):
+        var refused = OnnxImport()
+        refused.status = IMPORT_READ_FAILED
+        refused.read_status = ONNX_CANNOT_OPEN
+        refused.message = message^
+        refused.missing = missing
+        return refused^
+    var res = onnx_import_bytes[E, KIND](pb_view(Int(body.unsafe_ptr()), len(body)), path, sid, names, flat, src)
+    _ = len(body)  # read through the view above: alive past it (AGENTS.md part 6)
+    return res^
+
+
+def onnx_import_bytes[E: Exec & Movable & Deinitable, KIND: Int](
+    model: Span[UInt8, ImmUntrackedOrigin], path: String, sid: Int, names: List[String], flat: List[Int], src: String,
+) raises -> OnnxImport:
+    """Import the ONNX model whose whole file is `model` into inference
+    session `sid` in one call (this module's docstring): THE ONE BODY of an
+    import from a file (`path` names it, for its external data files) and
+    from bytes the caller holds (`path` ""). The bytes are read in place,
+    borrowed for the call; the graph is released before it returns."""
+    var h = onnx_read_lent(model, path)
     try:
         var res = _import_read[E, KIND](h, sid, names, flat, src)
         onnx_close(h)
