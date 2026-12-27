@@ -193,8 +193,8 @@ def nn2b2_import_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             var names = List[String]()
             var dims = List[Int]()
             _shapes(a[1], a[2], Int(q[2]), Int(q[3]), names, dims)
-            # the caller's bytes, lent until this call returns (a real address for none of them too; else unread)
-            var model = pb_view(a[0], Int(q[0]) if given else 0)
+            # the caller's bytes, lent until this call returns; no bytes (at an address that is real) for another source
+            var model = pb_view(a[0], Int(q[0])) if given else pb_view(aa, 0)
             var member: Int
             comptime if MEMBER_ROUTE_COLUMN_HOST:
                 member = session_member_import[HostExec, OPS_HOST](path, model, given, reader, label, names, dims)

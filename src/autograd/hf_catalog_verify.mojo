@@ -5,7 +5,7 @@
 check of an exported catalog model on its explicit check inputs (bindings/mojolearn/models/_catalog.py :28,
 bindings/model_catalog_native_door.mojo `_catalog_verify` :229-318), written against the ONNX import and the imported
 program as docs/plans/C_LIBRARY_NN_SURFACE.md 2.1 defines them (lane NN2b's `import_model`, lane NN1's
-`ImportedProgram`: the core import autograd/import_lower.mojo `onnx_import_file` into an inference session of this
+`ImportedProgram`: the core import autograd/import_lower.mojo `onnx_import_bytes` into an inference session of this
 library's column, and the program's replay autograd/program_entries.mojo), with no Python object.
 
 THE ENTRY: table `mojolearn.models.catalog.v1` (core/function_rows_lm3.mojo), one operation:
@@ -28,8 +28,8 @@ digest of this version and mode (its first value) compared: match true / false, 
 A GraphIR source (lane NN1's state 62.3 that importers.onnx.read makes; lane nn2b2): int 3 its C handle; the file it
 read is the artifact (its hash), and the import lowers the read graph (`onnx_import` over the reader's buffers).
 
-Cost (AGENTS.md "Care"): once per call: the catalog parsed, the artifact read once for its hash and once by the import,
-each input hashed once and handed to the program by view (no copy for a float32 C-order input), the outputs hashed
+Cost (AGENTS.md "Care"): once per call: the catalog parsed, the artifact read once (its hash and its import are of the
+same bytes; a GraphIR's bytes are the ones it holds, no file read), each input hashed once and handed to the program by view (no copy for a float32 C-order input), the outputs hashed
 once. The import and the replay are the session's own (parallel inside); the steps are serial by nature (one model).
 """
 from std.time import perf_counter_ns
@@ -43,7 +43,8 @@ from core.native_json_value import (
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
-from core.sha256 import Sha256
+from core.sha256 import Sha256, sha256_hex_addr
+from core.onnx_proto import pb_view
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from core.fn_entry_kit import fn_text
 from sequence.exec_trait import Exec
@@ -51,14 +52,13 @@ from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from autograd.rankn import ShapeN
 from autograd.ops_api import ops_session_open, ops_session_close, OPS_HOST, OPS_DEVICE
-from autograd.import_lower import OnnxImport, onnx_import_file, onnx_import
-from autograd.import_reader import onnx_buffers
+from autograd.import_lower import OnnxImport, onnx_import_bytes, onnx_import
+from autograd.import_reader import BUF_MODEL, onnx_buffers, onnx_file_bytes, onnx_graph
 from autograd.import_refusal import import_refusal
 from autograd.session_member import session_member_graph_info
 from autograd.program import same_shape, shape_text
 from autograd.program_io import ProgramInput
 from autograd.program_entries import program_execute_prepare, program_execute_run
-from autograd.model_verify import verify_file_sha256
 from core.package_models import package_model_path  # lane w620c: a packaged catalog model by its name
 from transformer.model_catalog_data import MODEL_CATALOG_JSON, MODEL_CATALOG_SCHEMA
 
@@ -205,7 +205,7 @@ def catalog_verify_run[E: Exec & Movable & Deinitable, KIND: Int](
 ) raises -> List[UInt8]:
     """The steps of the module note; the report as JSON text (the door's dict, its keys in its order). `reader`
     (lane nn2b2): a GraphIR source's reader handle (0: `source` is the artifact's path); a GraphIR's `source` is the
-    file it read, whose hash is the artifact's, and the import lowers the read graph (autograd/import_lower.mojo
+    file it read, the bytes it holds are the artifact's (their hash), and the import lowers the read graph (autograd/import_lower.mojo
     `onnx_import`, the door's GraphIR form)."""
     var doc = JsonDoc()
     var entry = _catalog_entry(name, doc)
@@ -252,9 +252,23 @@ def _catalog_verify_source[E: Exec & Movable & Deinitable, KIND: Int](
         raise Error("TypeError: model metadata requires an exact dictionary")
     if _text_at(doc, check, "input_digest") != input_digest:
         raise Error("ValueError: catalog check input digest differs from the recorded native input")
-    # the artifact's hash
-    var fingerprint = verify_file_sha256(source)
-    var artifact_hash = fingerprint[0]
+    # the artifact's bytes, read once (lane w965: were read here for the hash and again by the import), and their hash;
+    # a GraphIR's are the ones it holds, which its import lowers
+    var body = List[UInt8]()
+    var body_at: Int
+    var body_count: Int
+    if reader != 0:
+        body_at = onnx_graph(reader)[].model_at
+        body_count = onnx_graph(reader)[].buf_size[BUF_MODEL]
+    else:
+        var why = String("")
+        var missing = False
+        if not onnx_file_bytes(source, body, why, missing):
+            raise Error("FileNotFoundError: [Errno 2] No such file or directory: '" + source + "'" if missing
+                        else "OSError: " + source + ": " + why)
+        body_at = Int(body.unsafe_ptr())
+        body_count = len(body)
+    var artifact_hash = sha256_hex_addr(body_at, body_count)
     var declared = json_member(doc, entry, "source")
     if _text_at(doc, entry, "kind") == "onnx":
         var expected_source = _text_at(doc, declared, "converted_sha256")
@@ -275,7 +289,8 @@ def _catalog_verify_source[E: Exec & Movable & Deinitable, KIND: Int](
         if reader != 0:
             imported = onnx_import[E, KIND](reader, sid, names, flat, onnx_buffers(reader), source)
         else:
-            imported = onnx_import_file[E, KIND](source, sid, names, flat, source)
+            imported = onnx_import_bytes[E, KIND](pb_view(body_at, body_count), source, sid, names, flat, source)
+        _ = len(body)  # read through its address by the hash and the import: alive past both
         _import_refusal(imported, source)
         var plan = program_execute_prepare[E, KIND](sid, imported.pid, sid, False, False)
         if len(inputs) != plan.program.n_in:
