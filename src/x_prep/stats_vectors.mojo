@@ -37,7 +37,8 @@ from core.d64_words import (
 from cholesky.trsm_cell import trsm_term_d64  # lane w886
 from core.discrete_d64 import DISC_BINOM, DISC_HYPERGEOM, disc_pmf, disc_quantile
 from core.philox import philox4x32_10
-from core.special_bessel_d64 import _ik
+from std.sys.info import is_apple_gpu
+from core.special_bessel_d64 import _ik, _ik_inlined
 from core.special_d64 import sd_digamma, sd_entr, sd_expm1, sd_gammaln, sd_log1p, sd_log_choose, sd_ndtr, sd_ndtri, sd_xlogy
 from core.tails_d64 import d_betaincinv, d_gammaincinv
 
@@ -577,13 +578,44 @@ def sh_check_unit(t: Int, f: FP, q: IP):
 # I_v is taken with its exponent apart (core/special_bessel_d64.mojo `_ik`), so no order and no kappa leaves float64's range.
 
 
+#
+# ONE SITE IN AN APPLE KERNEL (lane w953 round 5, 2026-12-27; core/special_bessel_d64.mojo's module note): the Mojo compiler's Metal
+# path inlines every call, and I_v is some 416,000 instructions a site. There the two orders of the resultant are two turns at one
+# site (`_ik_two`), and the fit's bracket ends and Newton's steps are turns at one site of the resultant. On every column the
+# constant's I_v is the resultant's lower order, read once (`_fisher_parts`: the same call on the same operands, so the same bits,
+# one evaluation fewer). Nothing is added off Apple.
+
+
 @always_inline
-def _log_ive(v: D64, x: D64) -> D64:
-    """log(I_v(x) exp(-x)), x > 0; below 1e-10 the series' first term, which is all of it."""
+def _ik_two(v: D64, x: D64) -> SIMD[DType.uint64, 4]:
+    """(a, d, a', d') with I_v(x) exp(-x) = a exp(d) and I_(v+1)(x) exp(-x) = a' exp(d'). In an Apple kernel two turns at one site."""
+    comptime if is_apple_gpu():
+        var low = SIMD[DType.uint64, 4](D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO)
+        var high = SIMD[DType.uint64, 4](D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO)
+        for turn in range(2):  # small-loop(the two orders)
+            var pair = _ik_inlined[True](dadd(v, D64_ONE) if turn == 1 else v, x, False)
+            if turn == 1:
+                high = pair
+                break
+            low = pair
+        return SIMD[DType.uint64, 4](low[0], low[1], high[0], high[1])
+    else:
+        var low = _ik[True](v, x, False)
+        var high = _ik[True](dadd(v, D64_ONE), x, False)
+        return SIMD[DType.uint64, 4](low[0], low[1], high[0], high[1])
+
+
+@always_inline
+def _fisher_parts(v: D64, x: D64) -> SIMD[DType.uint64, 2]:
+    """(log(I_v(x) exp(-x)), I_(v+1)(x) / I_v(x)), x > 0: the constant's Bessel function and the resultant, which read I_v once.
+    Below 1e-10 each is its series' first term, which is all of it."""
     if dlt(x, _dk[1e-10]()):
-        return dsub(dsub(dmul(v, dlog(dmul(D64_HALF, x))), sd_gammaln(dadd(v, D64_ONE))), x)
-    var pair = _ik[True](v, x, False)
-    return dadd(dlog(pair[0]), pair[1])
+        return SIMD[DType.uint64, 2](
+            dsub(dsub(dmul(v, dlog(dmul(D64_HALF, x))), sd_gammaln(dadd(v, D64_ONE))), x),
+            ddiv(x, dmul(D64_TWO, dadd(v, D64_ONE))),
+        )
+    var two = _ik_two(v, x)
+    return SIMD[DType.uint64, 2](dadd(dlog(two[0]), two[1]), dmul(ddiv(two[2], two[0]), dexp(dsub(two[3], two[1]))))
 
 
 @always_inline
@@ -591,9 +623,37 @@ def _resultant(v: D64, x: D64) -> D64:
     """I_(v+1)(x) / I_v(x): the length of the mean of the distribution."""
     if dlt(x, _dk[1e-10]()):
         return ddiv(x, dmul(D64_TWO, dadd(v, D64_ONE)))
-    var low = _ik[True](v, x, False)
-    var high = _ik[True](dadd(v, D64_ONE), x, False)
-    return dmul(ddiv(high[0], low[0]), dexp(dsub(high[1], low[1])))
+    var two = _ik_two(v, x)
+    return dmul(ddiv(two[2], two[0]), dexp(dsub(two[3], two[1])))
+
+
+@always_inline
+def _fisher_start(r: D64, s: D64, n: Int, low: D64, high: D64) -> D64:
+    """Newton's first kappa for the resultant r (s its square): r (n - r^2) / (1 - r^2), or the bracket's middle in the logarithm
+    where that leaves it."""
+    var kappa = ddiv(dmul(r, dsub(dfrom_int(n), s)), dsub(D64_ONE, s))
+    if not (dgt(kappa, low) and dlt(kappa, high)):
+        kappa = dsqrt(dmul(low, high))
+    return kappa
+
+
+@always_inline
+def _fisher_step(a: D64, r: D64, n: Int, mut kappa: D64, mut low: D64, mut high: D64) -> Bool:
+    """One of Newton's steps from kappa, whose resultant is a, towards the resultant r; True where the steps end."""
+    var e = dsub(a, r)
+    if deq(e, D64_ZERO):
+        return True
+    if dgt(e, D64_ZERO):
+        high = kappa
+    else:
+        low = kappa
+    var slope = dsub(dsub(D64_ONE, dmul(a, a)), ddiv(dmul(dfrom_int(n - 1), a), kappa))
+    var next = dsub(kappa, ddiv(e, slope))
+    if not (dgt(slope, D64_ZERO) and dgt(next, low) and dlt(next, high)):
+        next = dsqrt(dmul(low, high))
+    var step = dabs(dsub(next, kappa))
+    kappa = next
+    return dle(step, dmul(_dk[4.440892098500626e-16](), kappa))
 
 
 @always_inline
@@ -607,9 +667,10 @@ def sh_fisher_norm_unit(t: Int, f: FP, q: IP):
     var kappa = _get_d(f, p(q, 0))
     var v = _fisher_order(n)
     var r = dsub(dmul(v, dlog(kappa)), dmul(dmul(D64_HALF, dfrom_int(n)), _LOG_2PI))
-    r = dsub(r, _log_ive(v, kappa))
+    var parts = _fisher_parts(v, kappa)
+    r = dsub(r, parts[0])
     _put_d(f, p(q, 2), r)
-    _put_d(f, p(q, 2) + 2, dsub(dmul(kappa, dsub(D64_ONE, _resultant(v, kappa))), r))
+    _put_d(f, p(q, 2) + 2, dsub(dmul(kappa, dsub(D64_ONE, parts[1])), r))
 
 
 def sh_fisher_unit_unit(t: Int, f: FP, q: IP):
@@ -734,29 +795,36 @@ def sh_fisher_fit_unit(t: Int, f: FP, q: IP):
     var v = _fisher_order(n)
     var low = _dk[1e-8]()
     var high = _dk[1e9]()
-    if not (dle(_resultant(v, low), r) and dle(r, _resultant(v, high))):
-        _put_d(f, p(q, 3) + 2 * n, D64_NAN)
-        return
-    var kappa = ddiv(dmul(r, dsub(dfrom_int(n), s)), dsub(D64_ONE, s))
-    if not (dgt(kappa, low) and dlt(kappa, high)):
-        kappa = dsqrt(dmul(low, high))
-    for _ in range(200):  # small-loop(Newton's steps)
-        var a = _resultant(v, kappa)
-        var e = dsub(a, r)
-        if deq(e, D64_ZERO):
-            break
-        if dgt(e, D64_ZERO):
-            high = kappa
-        else:
-            low = kappa
-        var slope = dsub(dsub(D64_ONE, dmul(a, a)), ddiv(dmul(dfrom_int(n - 1), a), kappa))
-        var next = dsub(kappa, ddiv(e, slope))
-        if not (dgt(slope, D64_ZERO) and dgt(next, low) and dlt(next, high)):
-            next = dsqrt(dmul(low, high))
-        var step = dabs(dsub(next, kappa))
-        kappa = next
-        if dle(step, dmul(_dk[4.440892098500626e-16](), kappa)):
-            break
+    var kappa = low
+    comptime if is_apple_gpu():
+        # (ONE SITE, the note above `_ik_two`) the bracket's lower end, its upper end and Newton's steps are turns at one site of
+        # the resultant: the calls of the other columns, on the same operands in the same order
+        var held = True
+        for turn in range(202):  # small-loop(the bracket's two ends, then Newton's steps)
+            var a = _resultant(v, kappa)
+            if turn == 0:
+                if not dle(a, r):
+                    held = False
+                    break
+                kappa = high
+            elif turn == 1:
+                if not dle(r, a):
+                    held = False
+                    break
+                kappa = _fisher_start(r, s, n, low, high)
+            elif _fisher_step(a, r, n, kappa, low, high):
+                break
+        if not held:
+            kappa = D64_NAN
+    else:
+        if not (dle(_resultant(v, low), r) and dle(r, _resultant(v, high))):
+            _put_d(f, p(q, 3) + 2 * n, D64_NAN)
+            return
+        kappa = _fisher_start(r, s, n, low, high)
+        for _ in range(200):  # small-loop(Newton's steps)
+            var a = _resultant(v, kappa)
+            if _fisher_step(a, r, n, kappa, low, high):
+                break
     _put_d(f, p(q, 3) + 2 * n, kappa)
 
 

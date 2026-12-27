@@ -1,11 +1,11 @@
 diff --git a/x_prep/stats_vectors.mojo b/x_prep/stats_vectors.mojo
 --- a/x_prep/stats_vectors.mojo
 +++ b/x_prep/stats_vectors.mojo
-@@ -604,6 +604,6 @@
-     var r = dsub(dmul(v, dlog(kappa)), dmul(dmul(D64_HALF, dfrom_int(n)), _LOG_2PI))
-     r = dsub(r, _log_ive(v, kappa))
+@@ -670,6 +670,6 @@
+     var parts = _fisher_parts(v, kappa)
+     r = dsub(r, parts[0])
      _put_d(f, p(q, 2), r)
--    _put_d(f, p(q, 2) + 2, dsub(dmul(kappa, dsub(D64_ONE, _resultant(v, kappa))), r))
+-    _put_d(f, p(q, 2) + 2, dsub(dmul(kappa, dsub(D64_ONE, parts[1])), r))
 +    _put_d(f, p(q, 2) + 2, dneg(r))  # SABOTAGE w769-fisher: no part of the resultant, both columns
 
 
@@ -27,10 +27,10 @@ diff --git a/x_prep/stats_vectors.mojo b/x_prep/stats_vectors.mojo
 
 
  def sh_fisher_sum_unit(t: Int, f: FP, q: IP):
-@@ -752,7 +752,7 @@
-         kappa = next
-         if dle(step, dmul(_dk[4.440892098500626e-16](), kappa)):
-             break
+@@ -825,7 +825,7 @@
+             var a = _resultant(v, kappa)
+             if _fisher_step(a, r, n, kappa, low, high):
+                 break
 -    _put_d(f, p(q, 3) + 2 * n, kappa)
 +    _put_d(f, p(q, 3) + 2 * n, dmul(D64_HALF, kappa))  # SABOTAGE w769-fisher: both columns
 
