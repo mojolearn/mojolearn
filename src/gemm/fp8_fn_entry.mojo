@@ -58,7 +58,6 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from core.session_context import sequence_ctx
-from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.fp8_cells import FP8_F32, FP8_SCALE_ONE
 from gemm.fp8_device import (
     fp8_gemm_native as fp8_gemm_device, fp8_pack_native as fp8_pack_device, fp8_unpack_native as fp8_unpack_device,
@@ -71,6 +70,7 @@ from gemm.host.fp8_host import (
 from gemm.host.mx_host import mx_pack_native as mx_pack_host, mx_unpack_native as mx_unpack_host
 from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, MX_MAX_COUNT, mx_blocks, mx_code_bytes
 from gemm.mx_device import mx_pack_native as mx_pack_device, mx_unpack_native as mx_unpack_device
+from gemm.product_request import product_request_extents
 
 comptime FP8_FN_ABI = "mojolearn.fp8.functions.v1"
 comptime FP8_FN_OPERATION_COUNT = 9
@@ -112,10 +112,6 @@ comptime _I_COUNT = 24
 comptime _I_COUNT_GIVEN = 25
 
 comptime _MATMUL = "mojolearn.linalg.matmul_fp8"
-
-
-def _bool_text(v: Bool) -> String:
-    return String("True") if v else String("False")
 
 
 def _is_codes(dtype: Int) -> Bool:
@@ -255,40 +251,9 @@ def _matmul(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
 
 
 def _product_extents(who: String, q: F5IntPtr) raises -> List[Int]:
-    """`[m, n, k, op]` of a product request's two shapes and transposes (the int slots of the module note): the one
-    reading of ops 0, 7 and 8, with their refusals. Once a call."""
-    var sa = f5_rank_shape(q, _I_RANK0, _I_RANK0 + 1)
-    var sb = f5_rank_shape(q, _I_RANK1, _I_RANK1 + 1)
-    if len(sa) != 2 or len(sb) != 2:
-        raise Error("ValueError: " + who + ": a and b must each have two axes, got a.shape=" + f5_shape_text(sa)
-            + " and b.shape=" + f5_shape_text(sb))
-    var ta = q[_I_TRANSPOSE_A] != 0
-    var tb = q[_I_TRANSPOSE_B] != 0
-    if ta and tb:
-        raise Error("ValueError: " + who + ": transpose_a and transpose_b together is not one of the three products"
-            + " served (a @ b, a @ b.T, a.T @ b); write (b @ a).T with the flags swapped")
-    var op = OP_NN
-    var m = sa[0]
-    var k = sa[1]
-    var kb_extent = sb[0]
-    var n = sb[1]
-    if ta:
-        op = OP_TN
-        k = sa[0]
-        m = sa[1]
-    elif tb:
-        op = OP_NT
-        n = sb[0]
-        kb_extent = sb[1]
-    if k != kb_extent:
-        raise Error("ValueError: " + who + ": the contracted extents differ, a gives " + String(k) + " and b gives "
-            + String(kb_extent) + " (a.shape=" + f5_shape_text(sa) + ", b.shape=" + f5_shape_text(sb) + ", transpose_a="
-            + _bool_text(ta) + ", transpose_b=" + _bool_text(tb) + ")")
-    if m > 0 and n > 0 and k > 0 and (m > MX_MAX_COUNT // n or m > MX_MAX_COUNT // k or n > MX_MAX_COUNT // k):
-        raise Error("ValueError: " + who + ": the product and each operand hold at most 2^30 elements, got a.shape="
-            + f5_shape_text(sa) + " and b.shape=" + f5_shape_text(sb))
-    var answer: List[Int] = [m, n, k, op]
-    return answer^
+    """`[m, n, k, op]` of a product request (ops 0, 7 and 8) at this table's int slots: gemm/product_request.mojo's one
+    reading, with its refusals. Once a call."""
+    return product_request_extents(who, q, _I_RANK0, _I_RANK1, _I_TRANSPOSE_A, _I_TRANSPOSE_B)
 
 
 def _matmul_rounded(a: F5IntPtr, q: F5IntPtr, kind: Int, who: String, result: Int) raises:

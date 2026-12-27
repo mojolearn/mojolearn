@@ -1,0 +1,36 @@
+{
+  "module": "linalg",
+  "source": "lane w970 (2026-12-27; docs/plans/OPEN_WORK_0.9.2.md section E1c): the matrix product of two float64 arrays in IEEE binary64 arithmetic, the same bits on every device. Operation 0 of mojolearn.fp64.functions.v1 (gemm/fp64_fn_entry.mojo) over gemm/f64_cells.mojo, the host column gemm/host/f64_host.mojo and the device kernel gemm/f64_device.mojo; the float64 words and their software arithmetic for a device without doubles are core/d64_words.mojo and core/soft_f64.mojo.",
+  "note": "A table and a library unit of its own (capi/split/unit_fpsixfour.mojo), so that an edit of the float64 words or of their software arithmetic rebuilds no unit of the float32 product or of the reduced operand formats, and the reverse. Searched before adding the name (rg matmul_, gemm_f64, float64): linalg.matmul casts float64 operands to float32 in an identical library and has a float64 route only in a fast GPU library off Apple (gemm/gemm_f64_fast.mojo: another answer, another order); no identical binary64 product existed. One product function; no second name for a transposed product. Both numeric modes run the one computation: there is no fast-only branch. A program differentiated through it is refused by its name, as through every function without a derivative rule.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.fp64.functions.v1", "host": "gemm/fp64_fn_entry.mojo fp64_fn_entry_v1", "device": "gemm/fp64_fn_entry.mojo fp64_fn_entry_v1", "layout": "descriptor", "addresses": 2, "ints": 22, "floats": 0},
+      "entry_result": true
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "matmul_fp64",
+      "doc": "Matrix product op(a) @ op(b) of two 2-D float64 arrays in double precision, with a float64 product. Each cell is one sum taken in the order of the contracted index, from zero: every multiplication is rounded to double precision, then every addition is rounded, to nearest with ties to even, and a multiplication is never fused with the addition after it. That is IEEE 754 arithmetic in a fixed order, so the product has the same bits on the CPU and on every GPU, in both modes; a GPU without double-precision arithmetic (Apple) computes the same rounded results with integer instructions. Very small (subnormal) values are kept, and a NaN cell is the one quiet NaN. linalg.matmul adds in another order and in single precision; this function is for a product whose every bit is defined in double precision. It is slower on a GPU without doubles. Raises TypeError for operands that are not float64, ValueError for operands that are not 2-D, for contracted extents that differ and for both transposes together. Example: matmul_fp64([[1.0, 2.0], [3.0, 4.0]], [[1.0], [1.0]]) is [[3.0], [7.0]], and matmul_fp64([[1e16, 1.0, 1.0]], [[1.0], [1.0], [1.0]]) is [[1e16]]: each 1.0 added to 1e16 in turn is half a unit in the last place and the tie goes to the even neighbour, where a sum that added the two ones first would give 10000000000000002.0.",
+      "signature": ["a", "b", "*", "transpose_a", "transpose_b", "device"],
+      "entry": {"operation": 0}, "dims": {},
+      "arrays": [
+        {"name": "a", "role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 18}, "dtype_text": "TypeError: mojolearn.linalg.matmul_fp64: {name} has dtype {dtype_name}; an operand is float64 numbers (float32 is converted once, exactly)", "doc": "The left operand, (m, k), or (k, m) with transpose_a: float64 numbers."},
+        {"name": "b", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.linalg.matmul_fp64: {name} has dtype {dtype_name}; an operand is float64 numbers (float32 is converted once, exactly)", "doc": "The right operand, (k, n), or (n, k) with transpose_b: float64 numbers."}
+      ],
+      "params": [
+        {"name": "transpose_a", "type": "truthy", "default": false, "pack": {"int": 20}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored a is the transpose of the left operand. Nothing is copied: the same numbers are read down the columns."},
+        {"name": "transpose_b", "type": "truthy", "default": false, "pack": {"int": 21}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored b is the transpose of the right operand; both flags together are refused."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "product", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The (m, n) float64 product."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}
