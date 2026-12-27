@@ -20,10 +20,9 @@ from std.atomic import Atomic, Ordering
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceContext
 from core.device_launch_ranges import DEVICE_LAUNCH_BLOCK, DEVICE_LAUNCH_WORDS
-from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.special_tails_eval import dist_discrete, ST_DISC_LAST
-from core.split_unit import split_code_of
 from x_prep.common import FP, IP
 from x_prep.units import N_OPS, run_unit
 from x_prep.py2mojo import P2M_BASE, P2M_N, run_p2m_unit
@@ -209,6 +208,15 @@ def device_launch[K: Int](total: Int, ctx: Int, f: Int, q: Int, hq: Int, unused_
         return 1
 
 
+def _code_of(launch: NativeDescriptorCall) -> Int64:
+    """The code address of a launch (x_prep/host/stages.mojo `_code_of`'s form; core/split_unit.mojo, which has the same, is a
+    split build's only and this file is the single library's too)."""
+    var held = launch
+    var code = UnsafePointer(to=held).bitcast[Int]()[]
+    _ = held
+    return Int64(code)
+
+
 def device_launches_put[LO: Int, HI: Int](table: Int, words: Int) raises:
     """The code address of every launch with an op word in [LO, HI) into its place of the `words` Int64 words at `table` (a split
     library's unit, once per process: core/split_device_launches.mojo; release stores). x_prep/host/stages.mojo
@@ -223,4 +231,4 @@ def device_launches_put[LO: Int, HI: Int](table: Int, words: Int) raises:
     var at = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table)
     comptime for op in range(LO, HI if HI < STAGE_WORDS else STAGE_WORDS):
         comptime if device_launch_served(op):
-            Atomic.store[ordering=Ordering.RELEASE](at + op, Int64(split_code_of(device_launch[op])))
+            Atomic.store[ordering=Ordering.RELEASE](at + op, _code_of(device_launch[op]))
