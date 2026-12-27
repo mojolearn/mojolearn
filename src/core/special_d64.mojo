@@ -723,11 +723,12 @@ def _zd_ipow(z: D64, e: Int) -> D64:
 
 
 @always_inline
-def _zd_term(z: D64, s: D64, si: Int) -> D64:
-    """z^-s for z > 0: 1 / z^si for a whole-number order si (1 .. 64), else `dpow` (si = 0)."""
-    if si > 0:
-        return ddiv(D64_ONE, _zd_ipow(z, si))
-    return dpow(z, dneg(s))
+def _zd_power(z: D64, e: D64, n: Int) -> D64:
+    """z^-e for z > 0: 1 / z^n for a whole-number order n (1 .. 64), else `dpow` (n = 0). A term of the sum at (s, si); at
+    (s - 1, si - 1 from si = 2 on, else 0) it is `_zd_tail`'s w^(1-s), for a kernel that holds the power at one site."""
+    if n > 0:
+        return ddiv(D64_ONE, _zd_ipow(z, n))
+    return dpow(z, dneg(e))
 
 
 @always_inline
@@ -740,15 +741,6 @@ def _zd_tail(w: D64, s: D64, sm1: D64, si: Int) -> D64:
     else:
         w1s = dpow(w, dneg(sm1))
     return _zd_tail_of(w1s, w, s, sm1)
-
-
-@always_inline
-def _zd_power(z: D64, e: D64, n: Int) -> D64:
-    """z^-e for z > 0: 1 / z^n for a whole-number order n >= 1, else `dpow` (n = 0). `_zd_term` at (s, si) and `_zd_tail`'s
-    w^(1-s) at (s - 1, si - 1 from si = 2 on, else 0): the two as one, for a kernel that holds the power at one site."""
-    if n > 0:
-        return ddiv(D64_ONE, _zd_ipow(z, n))
-    return dpow(z, dneg(e))
 
 
 @always_inline
@@ -830,17 +822,27 @@ def _zd_tail_of(w1s: D64, w: D64, s: D64, sm1: D64) -> D64:
 def _zd_hurwitz_pos(s: D64, sm1: D64, q: D64) -> D64:
     """zeta(s, q) for q > 0 (finite or +inf) and s > 0, s != 1, sm1 = s - 1 given exactly by the caller: THE ONE
     float64 Euler-Maclaurin body (module note: the shift rule, the tail, the bounds)."""
+    comptime if is_apple_gpu():
+        return _zd_hurwitz_form[True](s, sm1, q)
+    else:
+        return _zd_hurwitz_form[False](s, sm1, q)
+
+
+@always_inline
+def _zd_hurwitz_form[ONE_SITE: Bool](s: D64, sm1: D64, q: D64) -> D64:
+    """`_zd_hurwitz_pos`' body: with ONE_SITE as an Apple kernel holds it, else as every other column does. The two are the same
+    words: checks/native_tests/one_site_forms.mojo runs both on the host and compares them."""
     var si = 0
     if dle(s, _ZETA_PMAX) and _sd_is_integer(s) and deq(sm1, dsub(s, D64_ONE)):
         si = dto_int(s)
     var acc = D64_ZERO
     var z = q
-    comptime if is_apple_gpu():
+    comptime if ONE_SITE:
         # ONE SITE (lane w953 round 5, 2026-12-27; core/tails_d64.mojo's note at its imports: the Mojo compiler's Metal path
         # inlines every call). The statements below named the power four times (the two shift rules' terms and their two
         # tails) and the tail's sum twice: some 590,000 instructions a zeta, and a law of zeta at two places was a kernel
         # of 1.3 million. Here the two rules are one loop, whose last turn is the tail's w^(1-s): the same terms in the same
-        # order on the same operands (`_zd_power` is `_zd_term`, and `_zd_tail`'s first statement), so the same bits.
+        # order on the same operands (`_zd_power` is a term, and `_zd_tail`'s first statement), so the same bits.
         var small = dle(dmul(D64_TWO, s), _ZETA_W0)
         var tail = True
         var bound = _ZETA_W0
@@ -866,7 +868,7 @@ def _zd_hurwitz_pos(s: D64, sm1: D64, q: D64) -> D64:
     else:
         if dle(dmul(D64_TWO, s), _ZETA_W0):
             while dlt(z, _ZETA_W0):  # small-loop(the shift to 10: at most ten terms of one scalar)
-                acc = dadd(acc, _zd_term(z, s, si))
+                acc = dadd(acc, _zd_power(z, s, si))
                 z = dadd(z, D64_ONE)
             return dadd(acc, _zd_tail(z, s, sm1, si))
         var w2 = dmul(D64_TWO, s)
@@ -878,7 +880,7 @@ def _zd_hurwitz_pos(s: D64, sm1: D64, q: D64) -> D64:
             bound = dmax(wn, dadd(q, D64_ONE))
         var k = 0
         while dlt(z, bound) and k < _ZETA_KCAP:  # small-loop(at most 2 L + 1 terms of one scalar: module note)
-            acc = dadd(acc, _zd_term(z, s, si))
+            acc = dadd(acc, _zd_power(z, s, si))
             z = dadd(z, D64_ONE)
             k += 1
         if not tail:

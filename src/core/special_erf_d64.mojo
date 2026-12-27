@@ -141,11 +141,21 @@ def _erfcx_pos(x: D64) -> D64:
 def sx_erfcx(x: D64) -> D64:
     """The scaled complementary error function exp(x^2) erfc(x): 0 at +inf, +inf at -inf and where it overflows (below
     -26.63), NaN for NaN."""
+    comptime if is_apple_gpu():
+        return _erfcx_form[True](x)
+    else:
+        return _erfcx_form[False](x)
+
+
+@always_inline
+def _erfcx_form[ONE_SITE: Bool](x: D64) -> D64:
+    """`sx_erfcx`'s body: with ONE_SITE as an Apple kernel holds it, else as every other column does. The two are the same words:
+    checks/native_tests/one_site_forms.mojo runs both on the host and compares them."""
     if disnan(x):
         return D64_NAN
     if x == D64_INF:
         return D64_ZERO
-    comptime if is_apple_gpu():
+    comptime if ONE_SITE:
         # ONE SITE (lane w953 round 5; core/tails_d64.mojo's note at its imports): the Mojo compiler's Metal path inlines every
         # call, and the two sides of 0 each named `_erfcx_pos`, some 26,000 instructions a site. The statements below, with
         # that call ahead of the side's branch: the same calls on the same operands.
