@@ -131,11 +131,11 @@ def d_horner[N: Int, SD: Bool](x: D64, c0: D64, c1: D64, c2: D64 = D64_ZERO, c3:
         comptime for j in range(1, N):
             c[j] = _horner_pick(j, c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11)
         var r = c0
-        for j in range(1, N):  # small-loop(the chain's steps of one scalar: at most eleven)
+        for i in range(1, N):  # small-loop(the chain's steps of one scalar: at most eleven)
             comptime if SD:
-                r = dadd(c[j], dmul(x, r))
+                r = dadd(c[i], dmul(x, r))
             else:
-                r = dadd(dmul(r, x), c[j])
+                r = dadd(dmul(r, x), c[i])
         return r
     else:
         var r = c0
