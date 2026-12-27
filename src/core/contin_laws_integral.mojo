@@ -2162,8 +2162,20 @@ def _ks_angle(b: D64) -> SIMD[DType.uint64, 2]:
 
 
 def _ks_modes[SLOPE: Bool, LOG: Bool = False](t: D64, n: D64) -> D64:
-    """kstwo's lower tail at x = t / n, or its slope in x, by the zeros of W(2 t) (the note above); LOG: its logarithm, below the
-    float64 range too (lane w866). With c = 1 - b cot b, r^2 = b^2 + c^2 and
+    """kstwo's lower tail at x = t / n, or its slope in x, by the zeros of W(2 t) (`_ks_modes_parts`); LOG: its logarithm, below the
+    float64 range too (lane w866)."""
+    var parts = _ks_modes_parts[SLOPE](t, n)
+    var lift = dsub(_ks_head(n), parts[1])
+    comptime if LOG:
+        return dadd(dlog(parts[0]), lift)
+    else:
+        return dmul(parts[0], dexp(lift))
+
+
+@always_inline
+def _ks_modes_parts[SLOPE: Bool](t: D64, n: D64) -> SIMD[DType.uint64, 2]:
+    """The sum over the zeros of W(2 t) (the note above) in units of e^-first, and `first`: `_ks_modes` is the sum times
+    e^(`_ks_head` - first). With c = 1 - b cot b, r^2 = b^2 + c^2 and
     a = log(sin b / b) the roots a +- i b belong to q = a - c, the k-th zero is where 2 t b + atan(c / b) = k pi, and its residue is
     (r + b) / (b D) for an odd k and -(r - b) / (b D) for an even one, D = 2 t + (b^2 / sin^2 b - 1) / r^2 the left side's slope."""
     var twice = dmul(D64_TWO, t)
@@ -2212,13 +2224,16 @@ def _ks_modes[SLOPE: Bool, LOG: Bool = False](t: D64, n: D64) -> D64:
         total = dadd(total, part)
     comptime if SLOPE:
         total = dmul(total, n)
-    comptime if LOG:
-        return dadd(dlog(total), dsub(_ks_head(n), first))
-    else:
-        return dmul(total, dexp(dsub(_ks_head(n), first)))
+    return SIMD[DType.uint64, 2](total, first)
 
 
 def _ks_matrix[SLOPE: Bool, LOG: Bool = False](t: D64, n: Int) -> D64:
+    """`_ks_matrix_of` with its own `_ks_head`."""
+    return _ks_matrix_of[SLOPE, LOG](t, n, _ks_head(dfrom_int(n)))
+
+
+@always_inline
+def _ks_matrix_of[SLOPE: Bool, LOG: Bool](t: D64, n: Int, head: D64) -> D64:
     """kstwo's lower tail at x = t / n, 1 / 2 < t <= _KS_NARROW, or its slope in x: n! / n^n (H^n)[k - 1][k - 1], k = ceil(t), H the matrix
     1 / (i - j + 1)! less, with d = k - t, d^(i + 1) / (i + 1)! in its first column and the mirror in its last row. A row of H is taken
     to its 24th term: the rest is lost beside it. Every product is taken with H / e, whose powers fall as the law's lower tail does, and
@@ -2306,14 +2321,14 @@ def _ks_matrix[SLOPE: Bool, LOG: Bool = False](t: D64, n: Int) -> D64:
     var count = dfrom_int(n)
     comptime if LOG:
         var rest = dfrom_int(n - products)
-        var level = dadd(_ks_head(count), dadd(gathered, dmul(rest, growth)))
+        var level = dadd(head, dadd(gathered, dmul(rest, growth)))
         comptime if SLOPE:
             var ratio = dadd(lean, dmul(rest, dsub(lean, lean_before)))
             return dadd(level, dlog(dneg(dmul(count, ratio))))  # (the slope in d is -n times the one in x)
         else:
             return level
     else:
-        var whole = dexp(_ks_head(count))
+        var whole = dexp(head)
         comptime if SLOPE:
             return dneg(dmul(whole, dmul(count, g[k - 1])))  # (the slope in d is -n times the one in x)
         else:
@@ -2373,13 +2388,84 @@ def _ks_both(x: D64, n: D64, slope: Bool) -> D64:
     return dmul(both, dsub(rate, c1))
 
 
+@always_inline
+def _ks_first(t: D64, n: D64, head: D64) -> D64:
+    """The logarithm of n! ((2 n x - 1) / n)^n, the lower tail up to t = n x = 1, `head` = `_ks_head`(n)."""
+    return dadd(head, dmul(n, dsub(dlog(dsub(dmul(D64_TWO, t), D64_ONE)), D64_ONE)))
+
+
+@always_inline
+def kstwo_ask(x: D64, n: D64, upper: Bool, log: Bool) -> D64:
+    """`kstwo_tail`, or for `log` `kstwo_far_log`, in an Apple kernel (ONE SITE A PART, above `line_log_integral`; audit w953c): the
+    head, the zeros' sum and Smirnov's sums stand once for both. (Where a sample too long for the sum takes the upper tail's
+    route, n x^2 is at least 4 and n above 10^6: n x is past `_low_reach`, so `smirnov_upper`'s few terms are not reached.)"""
+    var t = dmul(n, x)
+    var first = dle(t, D64_ONE) and not (log and upper)
+    var far = 0
+    if log:
+        far = 1 if upper else 0
+    elif not first:
+        far = _ks_far(n, x)
+    if far != 0:
+        var one: D64
+        if _is_long(n):
+            var e = _smirnov_long(n, x)
+            if log:
+                return _ks_twice(e)
+            one = dexp(e)
+        else:
+            if log:
+                return _ks_twice(_smirnov_far_log[False](dto_int(n), x))
+            one = smirnov_sum[True](dto_int(n), x)
+        var high = dmul(D64_TWO, one)
+        if far == 2:
+            high = dsub(high, _ks_both(x, n, False))
+        high = dmin(D64_ONE, high)
+        return high if upper else dsub(D64_ONE, high)
+    var head = _ks_head(n)
+    var low = D64_ZERO
+    if first:
+        low = _ks_first(t, n, head)
+        if log:
+            return low
+        low = dexp(low)
+    else:
+        var least = _ks_least(t, n)
+        if dgt(t, dfrom_int(_KS_NARROW)) or (not log and upper and dgt(dadd(dmul(_KS_DECAY, t), least), _FORTY)):
+            var parts = _ks_modes_parts[False](t, n)
+            var lift = dsub(head, parts[1])
+            if log:
+                return dadd(dlog(parts[0]), lift)
+            low = dmul(parts[0], dexp(lift))
+        elif log:
+            return _ks_matrix_of[False, True](t, dto_int(n), head)
+        elif not dgt(least, dfrom_int(850)):
+            low = _ks_matrix_of[False, False](t, dto_int(n), head)
+    low = dmax(D64_ZERO, dmin(D64_ONE, low))
+    return dsub(D64_ONE, low) if upper else low
+
+
+@always_inline
+def _ks_twice(e: D64) -> D64:
+    """The logarithm of twice e^e: a far tail that leaves on either side."""
+    return dadd(_LN2, e)
+
+
 def kstwo_tail(x: D64, n: D64, upper: Bool) -> D64:
     """P(D_n < x) or P(D_n >= x) (`upper`), x inside the support (1 / (2 n), 1)."""
+    comptime if is_apple_gpu():
+        return kstwo_ask(x, n, upper, False)
+    else:
+        return _kstwo_tail_sites(x, n, upper)
+
+
+@always_inline
+def _kstwo_tail_sites(x: D64, n: D64, upper: Bool) -> D64:
+    """`kstwo_tail` in every column but an Apple kernel."""
     var t = dmul(n, x)
     var low: D64
     if dle(t, D64_ONE):
-        # n! ((2 n x - 1) / n)^n
-        low = dexp(dadd(_ks_head(n), dmul(n, dsub(dlog(dsub(dmul(D64_TWO, t), D64_ONE)), D64_ONE))))
+        low = dexp(_ks_first(t, n, _ks_head(n)))
     else:
         var far = _ks_far(n, x)
         if far != 0:
@@ -2438,22 +2524,91 @@ def kstwo_far_log(x: D64, n: D64, upper: Bool) -> D64:
     The lower one up to x = 1 / n is n! (2 x - 1 / n)^n, past n x = 16 the zeros' sum (`_ks_modes`); the upper one twice
     Smirnov's sum (the paths that leave both ways are e^(-6 n x^2) of it there). Between n x = 1 and 16 the lower tail is the
     matrix's by its logarithm (`_ks_matrix` LOG)."""
+    comptime if is_apple_gpu():
+        return kstwo_ask(x, n, upper, True)
+    else:
+        return _kstwo_far_log_sites(x, n, upper)
+
+
+@always_inline
+def _kstwo_far_log_sites(x: D64, n: D64, upper: Bool) -> D64:
+    """`kstwo_far_log` in every column but an Apple kernel."""
     var t = dmul(n, x)
     if upper:
         if _is_long(n):
-            return dadd(_LN2, _smirnov_long(n, x))
-        return dadd(_LN2, _smirnov_far_log[False](dto_int(n), x))
+            return _ks_twice(_smirnov_long(n, x))
+        return _ks_twice(_smirnov_far_log[False](dto_int(n), x))
     if dle(t, D64_ONE):
-        return dadd(_ks_head(n), dmul(n, dsub(dlog(dsub(dmul(D64_TWO, t), D64_ONE)), D64_ONE)))
+        return _ks_first(t, n, _ks_head(n))
     if dgt(t, dfrom_int(_KS_NARROW)):
         return _ks_modes[False, True](t, n)
     return _ks_matrix[False, True](t, dto_int(n))
+
+
+@always_inline
+def _kstwo_logpdf_one(x: D64, n: D64) -> D64:
+    """`kstwo_logpdf` in an Apple kernel (ONE SITE A PART, above `line_log_integral`; audit w953c): the density and, where that is
+    below 1e-300, its logarithm's own form, from one evaluation of each part both read. (Where a sample above 10^6 is on the route
+    of the upper tail, n x^2 is at least 4: `ksone_pdf` is its integral there, the other branches are not reached.)"""
+    var t = dmul(n, x)
+    var first = dle(t, D64_ONE)
+    var far = 0 if first else _ks_far(n, x)
+    var pdf = D64_ZERO
+    if far != 0:
+        var one = D64_ZERO
+        var e = D64_NEG_INF
+        if deq(x, D64_ONE):
+            one = D64_ONE if deq(n, D64_ONE) else D64_ZERO
+        elif _is_long(n):
+            e = dadd(line_log_integral[LT_SMIRNOV_SLOPE](D64_ZERO, n, x, D64_ZERO, D64_ZERO, D64_ZERO), _d_stirling_tail(n))
+            one = dexp(e)
+        elif dle(dmul(n, x), _low_reach(n)):
+            one = dmax(D64_ZERO, _smirnov_low(n, x, True))
+        else:
+            one = dmax(D64_ZERO, smirnov_sum[False, True](dto_int(n), x))
+        var r = dmul(D64_TWO, one)
+        if far == 2:
+            r = dsub(r, _ks_both(x, n, True))
+        pdf = dmax(D64_ZERO, r)
+        if not dgt(pdf, _E_300_LOW) and far == 1:
+            return dadd(_LN2, e if _is_long(n) else _smirnov_far_log[True](dto_int(n), x))
+        return dlog(pdf)
+    if first and deq(n, D64_ONE):
+        return dlog(D64_TWO)
+    var u = dsub(dmul(D64_TWO, t), D64_ONE)
+    if first and not dgt(u, D64_ZERO):
+        return dlog(D64_ZERO)
+    var head = _ks_head(n)
+    if first:
+        # 2 n^2 times the lower tail over u
+        var fall = dsub(dmul(dsub(n, D64_ONE), dlog(u)), n)
+        var size = dmul(D64_TWO, dmul(n, n))
+        var e = dadd(head, fall)
+        pdf = dmul(size, dexp(e))
+        return dlog(pdf) if dgt(pdf, _E_300_LOW) else dadd(dlog(size), e)
+    if dgt(t, dfrom_int(_KS_NARROW)):
+        var parts = _ks_modes_parts[True](t, n)
+        var lift = dsub(head, parts[1])
+        pdf = dmax(D64_ZERO, dmul(parts[0], dexp(lift)))
+        return dlog(pdf) if dgt(pdf, _E_300_LOW) else dadd(dlog(parts[0]), lift)
+    if not dgt(_ks_least(t, n), dfrom_int(850)):
+        pdf = dmax(D64_ZERO, _ks_matrix_of[True, False](t, dto_int(n), head))
+    return dlog(pdf) if dgt(pdf, _E_300_LOW) else _ks_matrix_of[True, True](t, dto_int(n), head)
 
 
 def kstwo_logpdf(x: D64, n: D64) -> D64:
     """The log density of kstwo: `kstwo_pdf`'s logarithm, and where that is below 1e-300 the logarithm's own form (lane w866;
     one compare per value): up to x = 1 / n the power 2 n n! (2 x - 1 / n)^(n - 1), where twice Smirnov's sum is the upper tail
     that sum's slope by its logarithms, on the lower side the zeros' sum past n x = 16 and the matrix's logarithm up to it."""
+    comptime if is_apple_gpu():
+        return _kstwo_logpdf_one(x, n)
+    else:
+        return _kstwo_logpdf_sites(x, n)
+
+
+@always_inline
+def _kstwo_logpdf_sites(x: D64, n: D64) -> D64:
+    """`kstwo_logpdf` in every column but an Apple kernel."""
     var pdf = kstwo_pdf(x, n)
     if dgt(pdf, _E_300_LOW):
         return dlog(pdf)

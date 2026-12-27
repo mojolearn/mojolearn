@@ -51,7 +51,7 @@ from core.contin_laws_integral import (
     mix_log_norm, mix_log_shape, mix_log_upper, mix_logpdf, pareto_lognorm_log_density, pareto_lognorm_log_tail,
     pareto_lognorm_logpdf, range_log, stable_logpdf, stable_tail, stable_zeta,
 )
-from core.contin_laws_integral import stable_far_log_tail  # lane w866
+from core.contin_laws_integral import kstwo_ask, stable_far_log_tail  # lane w866
 from core.d64_math import dcospi, dsinpi, dtanpi
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dfloor, dlog,
@@ -1704,6 +1704,31 @@ def law_tail_or_log[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper
             return D64_ZERO if upper else D64_ONE
     var v = _integral_log_side[DIST](x, s1, s2, s3, s4, upper)
     return v if log else dmin(D64_ONE, dexp(v))
+
+
+def law_far_is_tail(dist: Int) -> Bool:
+    """(compile time) The laws of `law_log_is_of_tail` whose far logarithm reads the parts its tail is made of: a caller in an Apple
+    kernel that reads both holds them once (`law_tail_far`)."""
+    return dist == LAW_KSTWO
+
+
+@always_inline
+def law_tail_far[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool, far: Bool) -> D64:
+    """Of a law of `law_far_is_tail`, in an Apple kernel, at one site: `law_tail_side` at any x, or for `far` the logarithm of that tail
+    where `law_tail_is_lost` says that it has left the float64 range (`_far_log_tail`)."""
+    comptime assert DIST == LAW_KSTWO, "a law whose far logarithm is its own"
+    if not far:
+        if not dgt(x, law_lower[DIST](s1, s2, s3)):
+            return D64_ONE if upper else D64_ZERO
+        if not dlt(x, law_upper[DIST](s1, s2, s3)):
+            return D64_ZERO if upper else D64_ONE
+    return kstwo_ask(x, s1, upper, far)
+
+
+@always_inline
+def law_tail_is_lost(v: D64) -> Bool:
+    """`law_log_of_tail`'s rule: the logarithm of the tail v is the far one."""
+    return not dgt(v, _E_300)
 
 
 @always_inline
