@@ -379,8 +379,8 @@ that only updates the last coordinate and applies its closing axpy."""
 # (coef_in) and write the other (coef_out): right only when an epoch visits
 # every coordinate once. A random epoch draws with replacement, so a
 # coordinate can come back, at the very next visit too. The RANDOM
-# instantiations read and write ONE buffer (the caller passes the same address
-# as coef_in and coef_out) and always take the coordinate's newest word:
+# instantiations read and write ONE buffer, through coef_out alone (coef_in
+# is not read), and always take the coordinate's newest word:
 #   - `ci`'s opening axpy reads coef[ci], which an earlier launch stored,
 #     except when `ci` is `prev`: its new word is the one this launch computes
 #     and block 0 stores, so every block takes it from its own fold (-a0, the
@@ -487,7 +487,7 @@ def cd_step_kernel[RANDOM: Bool](
             r = ftz(r)
             var was: Float32
             comptime if RANDOM:
-                was = coef_in.unsafe_load(prev) if bid == 0 else r  # block 0 alone keeps the maxima
+                was = coef_out.unsafe_load(prev) if bid == 0 else r  # block 0 alone keeps the maxima
             else:
                 was = coef_in.unsafe_load(prev)
             var diff = ftz(abs(ftz(was) - r))
@@ -509,7 +509,7 @@ def cd_step_kernel[RANDOM: Bool](
     var a1 = Float32(0.0)
     if ci >= 0:
         comptime if RANDOM:
-            a1 = -a0 if ci == prev else ftz(coef_in.unsafe_load(ci))  # drawn again: the word of this launch
+            a1 = -a0 if ci == prev else ftz(coef_out.unsafe_load(ci))  # drawn again: the word of this launch
         else:
             a1 = ftz(coef_in.unsafe_load(ci))
     var i = bid * nth + tid
@@ -644,7 +644,7 @@ def cd_fused_step_kernel[RANDOM: Bool](
             r = ftz(r)
             var was: Float32
             comptime if RANDOM:
-                was = coef_in.unsafe_load(prev) if bid == 0 else r  # block 0 alone keeps the maxima
+                was = coef_out.unsafe_load(prev) if bid == 0 else r  # block 0 alone keeps the maxima
             else:
                 was = coef_in.unsafe_load(prev)
             var diff = ftz(abs(ftz(was) - r))
@@ -675,7 +675,7 @@ def cd_fused_step_kernel[RANDOM: Bool](
         return
     var a1: Float32
     comptime if RANDOM:
-        a1 = -a0 if ci == prev else ftz(coef_in.unsafe_load(ci))  # drawn again: the word of this launch
+        a1 = -a0 if ci == prev else ftz(coef_out.unsafe_load(ci))  # drawn again: the word of this launch
     else:
         a1 = ftz(coef_in.unsafe_load(ci))
     comptime SP = CD_FUSED_STEPS + 1
@@ -954,6 +954,8 @@ def cd_random_step_sweep(
     fused step alternates between; Apple reads `ws_a` alone). No wait, no allocation: a sweep queued after the device
     decided the stop (`cst[0]`) changes no word but `conv`'s zeros."""
     cd_fill_random_order(order, seed, 0, epoch, n_cols)
+    # one buffer in both coefficient arguments, each its own MutAnyOrigin pointer, the types the cyclic launches of
+    # `cd_fit_traced` hand over (cin, cout there); the kernels' RANDOM form reads and writes through `cout` alone
     var cin = coef.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var cout = coef.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var w_in = ws_a.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -1453,7 +1455,8 @@ def cd_fit_traced(
     aside and the fit goes on as 'auto' (the fourth answer True: the caller warns); else one element is checked
     against the design's own, refused in scikit-learn's words, and the IDENTICAL Gram sweeps read the given matrix in
     place of X^T X, its diagonal in place of the column norms. A `fast` build checks it and takes its own route, as for
-    True. A fit given none (every other `precompute`) tests one Int and runs the words it ran before.
+    True (its covariance form reads the matrix under -D MOJOLEARN_CD_FAST_GRAM_SWEEPS). A fit given none
+    (every other `precompute`) tests one Int and runs the words it ran before.
 
     `shuffle` (lane w689, scikit-learn's selection='random'; cuML's shuffle): visit `pos` of epoch `e` updates the
     coordinate `cd_random_coordinate(seed, 0, e, pos, n_cols)` (solver/impl/cd_selection.mojo: uniform with

@@ -1254,7 +1254,7 @@ body (lane w762).
   device takes the row sweeps, and a given matrix is checked there and not read. Owed: the A/B of
   `-D MOJOLEARN_CD_FAST_GRAM_SWEEPS` (lane w964, written, not compiled, not run; default off): the covariance form of
   solver/impl/cd_fast.mojo on one device for the fits the identical route rule gives the Gram sweeps, a given matrix read
-  in place of X'X (row in docs/apple-fast/EXPERIMENTS.md, commands in `~/mojolearn-evidence/w964/needs.txt`).
+  in place of X'X on one device and on several (row in docs/apple-fast/EXPERIMENTS.md, commands in `~/mojolearn-evidence/w964/needs.txt`).
 - (2026-12-23, lane w742) `stats.kstest` by name takes every continuous distribution the library has, which is six:
   norm, t, chi2, f, beta and gamma (core/special_tails_eval.mojo ST_CONTINUOUS). More names need new distributions, not
   a table row. (Two samples of any rank are served by `ks_2samp` and `kstest` since audit w742a; not compiled, not run.)

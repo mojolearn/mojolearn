@@ -38,7 +38,7 @@ from solver.impl.linalg.axpy import axpy_device_alpha
 #: device takes the covariance form where the identical fit takes its Gram sweeps (`cd_idn_gram_shape`, the one rule:
 #: precompute=True and a given Gram matrix at every width, 'auto' where the Gram costs no more work than the rows'
 #: sweeps, False never) in place of the row sweeps, whose every coordinate reads a column and the residual. A given
-#: matrix is then read in place of X^T X. Off, one device keeps the row sweeps, as before.
+#: matrix is then read in place of X^T X, on several devices too. Off, every fit takes the route it took before.
 comptime CD_FAST_GRAM_SWEEPS = is_defined["MOJOLEARN_CD_FAST_GRAM_SWEEPS"]()
 
 comptime CD_GG_TPB = 256
@@ -607,11 +607,11 @@ def cd_fast_covariance_fit(
     var queued = 0
     var l1_floor = cd_l1_floor(l1_alpha, positive)  # lane w643: once per fit
     var seed_word = cd_seed_word(seed)  # lane w689: once per fit (read by the RANDOM instantiation only)
-    # past a block's columns an epoch costs p coordinates over p // CD_FAST_MG_TPB cells a thread, so the epochs a launch
-    # holds fall as the square of the columns, as the identical Gram sweeps' do (`cd_fit_traced`): one launch never
-    # holds the device for minutes, and fewer frozen epochs run after convergence. It decides no result
+    # one device (reached by a fit under CD_FAST_GRAM_SWEEPS only): past a block's columns an epoch costs p coordinates
+    # over p // CD_FAST_MG_TPB cells a thread, so the epochs a launch holds fall as the square of the columns, as the
+    # identical Gram sweeps' do (`cd_fit_traced`). Several devices keep CD_IDN_GRAM_EPOCHS at every width. No result moves
     var per_launch = CD_IDN_GRAM_EPOCHS
-    if p > CD_FAST_MG_TPB:
+    if plan.single() and p > CD_FAST_MG_TPB:
         per_launch = max(1, CD_IDN_GRAM_EPOCHS * CD_FAST_MG_TPB * CD_FAST_MG_TPB // (p * p))
     # lane w659a: scikit-learn 1.9.1 enet_coordinate_descent_gram checks the start's gap before its first sweep
     # (`if 0 <= gap <= tol: return ..., 0`); a warm fit only: a converged start runs no sweep
@@ -702,7 +702,6 @@ def cd_fast_covariance_route(
         comptime if CD_FAST_GRAM_SWEEPS:
             if rows_only or not cd_idn_gram_shape(n_rows, n_cols, route):
                 return (False, 0, Float64(0.0))
-            use_given = route == CD_PRECOMPUTE_GIVEN
         else:
             return (False, 0, Float64(0.0))
     else:
@@ -720,6 +719,8 @@ def cd_fast_covariance_route(
                 " covariance (Gram) form, which precompute=False forbids; pass precompute='auto' or True, or fit"
                 " on one device"
             )
+    comptime if CD_FAST_GRAM_SWEEPS:
+        use_given = route == CD_PRECOMPUTE_GIVEN  # on any number of devices: the caller's matrix, no product
     if use_given:
         var on_given = cd_fast_covariance_fit(
             plan, ctx, x, n_rows, n_cols, labels, coef, squared, epochs,

@@ -42,7 +42,7 @@ from gemm.checks.gemm_identical import PLAN_SPLITK
 from solver.checks.profile_dot import profile_dot_workspace_floats
 from solver.impl.cd import CdLaunch, cd_fit_traced, cd_random_step_sweep
 from solver.impl.cd_fast import CD_FAST_GRAM_SWEEPS, cd_fast_covariance_fit, cd_fast_covariance_route
-from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO, CD_PRECOMPUTE_FALSE, CD_PRECOMPUTE_TRUE
+from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO, CD_PRECOMPUTE_FALSE, CD_PRECOMPUTE_GIVEN, CD_PRECOMPUTE_TRUE
 from solver.impl.cd_selection import cd_random_coordinate
 from solver.impl.linalg.axpy import AXPY_TPB
 from solver.impl.linalg.norm import col_norm_l2_squared
@@ -168,11 +168,20 @@ def _correlated_x() -> List[Float32]:
     return x^
 
 
-def _correlated_y() -> List[Float32]:
+def _correlated_y(x: List[Float32]) -> List[Float32]:
+    """0.75 x1 - 0.5 x2 + 1.25 x3 and a remainder: every x_j . y is several times l1, so no coefficient stays at 0 (a
+    target free of the columns leaves them all there, and two fits of zeros agree whatever the sweeps do)."""
     var y = List[Float32](capacity=_ROWS)
     for i in range(_ROWS):
-        y.append(Float32((i * 3571 + 101) % 757) / Float32(311.0) - Float32(1.1))
+        var rest = Float32((i * 3571 + 101) % 757) / Float32(311.0) - Float32(1.1)
+        y.append(Float32(0.75) * x[i] - Float32(0.5) * x[_ROWS + i] + Float32(1.25) * x[2 * _ROWS + i] + rest)
     return y^
+
+
+def _require_no_zero(words: List[Float32], what: String) raises:
+    """Every one of the _COLS coefficients moved from 0: the comparison that follows compares updates."""
+    for j in range(_COLS):
+        require(words[j] != Float32(0.0), what + ": coefficient " + String(j) + " is 0, the fixture shows no update of it")
 
 
 def test_random_sweeps_reach_the_worked_answer() raises:
@@ -201,21 +210,23 @@ def test_random_sweeps_are_the_in_place_updates() raises:
                 repeats += 1
     require(repeats > 0, "the fixture's seed draws no coordinate twice in a row: choose another")
     var x = _correlated_x()
-    var y = _correlated_y()
+    var y = _correlated_y(x)
     var alpha = Float32(0.015625)
     var got = _drawn_sweeps(x, y, _ROWS, _COLS, alpha * Float32(_ROWS), _EPOCHS, _SEED)
     var want = _random_fit(x, y, _ROWS, _COLS, alpha, _EPOCHS, _SEED, _in_place())
     require(want[_COLS + _ROWS] == Float32(_EPOCHS), "the in-place fit ran " + String(want[_COLS + _ROWS]) + " sweeps")
+    _require_no_zero(want, "the in-place fit")
     _same_words(got, want, _COLS + _ROWS, "drawn sweeps")
 
 
 def test_random_fit_routes_agree() raises:
     # the fit's own route (under MOJOLEARN_CD_RANDOM_FUSED the fused / two-step one, else the default) and the in-place one
     var x = _correlated_x()
-    var y = _correlated_y()
+    var y = _correlated_y(x)
     var alpha = Float32(0.015625)
     var got = _random_fit(x, y, _ROWS, _COLS, alpha, _EPOCHS, _SEED, CdLaunch.default())
     var want = _random_fit(x, y, _ROWS, _COLS, alpha, _EPOCHS, _SEED, _in_place())
+    _require_no_zero(want, "the in-place fit")
     _same_words(got, want, _COLS + _ROWS + 1, "the random fit")
 
 
@@ -260,29 +271,34 @@ def test_covariance_form_reads_a_given_matrix() raises:
 
 def test_one_device_route() raises:
     # the route rule on one device: precompute=False and a fit that wants the residual never take the covariance form,
-    # precompute=True takes it exactly in a build with the define
+    # precompute=True and a given matrix (diag(8, 8), read in place of X'X) take it exactly in a build with the define
     var ctx = DeviceContext()
     var plan = device_plan_current("MOJOLEARN_SOLVER_DEVICE_COUNT")
     if not plan.single():
         return
-    var words: List[Int] = [CD_PRECOMPUTE_FALSE, CD_PRECOMPUTE_TRUE, CD_PRECOMPUTE_TRUE]
-    for which in range(3):
+    var words: List[Int] = [CD_PRECOMPUTE_FALSE, CD_PRECOMPUTE_TRUE, CD_PRECOMPUTE_TRUE, CD_PRECOMPUTE_GIVEN]
+    var diagonal: List[Float32] = [8.0, 0.0, 0.0, 8.0]
+    for which in range(4):
         var dx = upload[DType.float32](ctx, _orthogonal_x())
         var dy = upload[DType.float32](ctx, _orthogonal_y())
         var norms: List[Float32] = [4.0, 4.0]
         var squared = upload[DType.float32](ctx, norms)
         var coef = ctx.enqueue_create_buffer[DType.float32](2)
         ctx.enqueue_memset(coef, Float32(0.0))
-        var none: Optional[List[Float32]] = None
+        var matrix: Optional[List[Float32]] = None
+        if which == 3:
+            matrix = diagonal.copy()
         var rows_only = which == 2
         var fit = cd_fast_covariance_route(plan, ctx, dx, 4, 2, dy, coef, squared, 10, Float32(2.0), Float32(1e-4),
-                                           Float32(0.0), False, False, False, 0, words[which], words[which], none,
+                                           Float32(0.0), False, False, False, 0, words[which], words[which], matrix,
                                            rows_only)
-        var taken = which == 1 and CD_FAST_GRAM_SWEEPS
+        var taken = (which == 1 or which == 3) and CD_FAST_GRAM_SWEEPS
         require(fit[0] == taken, "one device, request " + String(which) + ": the covariance form's answer is "
                 + String(fit[0]) + ", want " + String(taken))
         var got = download[DType.float32](ctx, coef, 2)
-        var first = Float32(1.5) if taken else Float32(0.0)
+        var first = Float32(0.0)
+        if taken:
+            first = Float32(0.75) if which == 3 else Float32(1.5)
         require(got[0] == first, "one device, request " + String(which) + ": the first coefficient is " + String(got[0])
                 + ", want " + String(first))
         _ = dx^

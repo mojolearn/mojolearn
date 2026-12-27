@@ -5,8 +5,8 @@ diff --git a/solver/impl/cd.mojo b/solver/impl/cd.mojo
      var a1 = Float32(0.0)
      if ci >= 0:
          comptime if RANDOM:
--            a1 = -a0 if ci == prev else ftz(coef_in.unsafe_load(ci))  # drawn again: the word of this launch
-+            a1 = Float32(0.0) if ci == prev else ftz(coef_in.unsafe_load(ci))  # SABOTAGE w964-cd-random-repeat: a coordinate drawn twice in a row is taken for 0
+-            a1 = -a0 if ci == prev else ftz(coef_out.unsafe_load(ci))  # drawn again: the word of this launch
++            a1 = Float32(0.0) if ci == prev else ftz(coef_out.unsafe_load(ci))  # SABOTAGE w964-cd-random-repeat: a coordinate drawn twice in a row is taken for 0
          else:
              a1 = ftz(coef_in.unsafe_load(ci))
      var i = bid * nth + tid
@@ -14,8 +14,8 @@ diff --git a/solver/impl/cd.mojo b/solver/impl/cd.mojo
          return
      var a1: Float32
      comptime if RANDOM:
--        a1 = -a0 if ci == prev else ftz(coef_in.unsafe_load(ci))  # drawn again: the word of this launch
-+        a1 = Float32(0.0) if ci == prev else ftz(coef_in.unsafe_load(ci))  # SABOTAGE w964-cd-random-repeat: a coordinate drawn twice in a row is taken for 0
+-        a1 = -a0 if ci == prev else ftz(coef_out.unsafe_load(ci))  # drawn again: the word of this launch
++        a1 = Float32(0.0) if ci == prev else ftz(coef_out.unsafe_load(ci))  # SABOTAGE w964-cd-random-repeat: a coordinate drawn twice in a row is taken for 0
      else:
          a1 = ftz(coef_in.unsafe_load(ci))
      comptime SP = CD_FUSED_STEPS + 1
