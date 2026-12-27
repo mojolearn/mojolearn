@@ -47,8 +47,19 @@ density at a finite end of the support where it is infinite is +inf for powerlaw
 SciPy's own weibull_min and weibull_max answer.
 
 No state, no allocation, no launch: a body that inlines into the host loop and every kernel.
+
+ONE SITE A LARGE PART IN AN APPLE KERNEL (lane w953a, 2026-12-27; core/tails_d64.mojo's note at its imports has the reason: the
+Mojo compiler's Metal path inlines every call, and a censored ncx2 kernel was 14 million instructions). The functions here
+whose side is a compile-time UPPER are, for the skew normal and the noncentral laws, one body with the side as a Bool:
+called with a compile-time word everywhere else, which folds to the statements that side had, and in an Apple kernel with
+a run-time one (`.._side`), so that a law's tail, its logarithm, the other tail and both halves of a quantile reach the
+one copy. Where two evaluations follow one another (a tail and then the other one, the first and the last term of a
+mixture, a bracket's step and Newton's) they are there two turns of one loop, on the same operands in the same order. The
+walks, the steps and the edges are shared by both forms; only which statement comes to the one site is written for the
+Apple form apart: the same words on every column.
 """
 from std.memory import bitcast
+from std.sys.info import is_apple_gpu
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog,
     dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dfloor, dmax, dmin,
@@ -63,9 +74,10 @@ from core.special_d64 import (
 from core.special_dist_d64 import gl16_at
 from core.special_erf_d64 import sx_erfcx
 from core.tails_d64 import (
-    _d_gamma_log_front, _d_odds_share, _d_stirling_tail, d_beta_lead_log, d_beta_log_front, d_beta_low_log, d_betainc, d_betaincc,
-    d_chdtr, d_chdtrc, d_chi2_logpdf,
-    d_f_logpdf, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gamma_lead_log, d_gamma_low_log, d_gammainc, d_gammaincc,
+    _d_gamma_log_front, _d_odds_share, _d_stirling_tail, d_beta_lead_log, d_beta_log_front, d_beta_low_log, d_beta_side, d_betainc,
+    d_betaincc, d_chdtr, d_chdtrc, d_chi2_logpdf,
+    d_f_logpdf, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gamma_lead_log, d_gamma_log_fronts, d_gamma_low_log, d_gamma_side, d_gammainc,
+    d_gammaincc, d_log_gamma_side,
     d_gammaincinv, d_gammainccinv, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_mills, d_norm_logpdf, d_normal_beyond, d_normal_sf2,
     d_stdtrit, d_t_logpdf,
 )
@@ -896,27 +908,53 @@ def _skew_log[REST: Bool](h: D64, a: D64) -> D64:
     2 Phi(-h) less the wedge of |a| for a < 0 (at least half of it: no cancellation). There 1 - cdf is erf(h / sqrt 2) plus the
     wedge: where that sum is small it is the one with digits, of both logarithms (lane w868: at a = -1e6, h = 1e-7 the cdf is
     1 - 3.6e-7, and its own logarithm had nine digits)."""
-    if deq(a, D64_ZERO):
-        return d_log_ndtr(h if REST else dneg(h))
-    var steep = dmin(dabs(a), _E100)
-    var wedge = _skew_wedge_log(h, steep)
-    if dgt(a, D64_ZERO):
-        return sd_log1p(dneg(dexp(wedge))) if REST else wedge
-    if dlt(h, D64_ONE):  # (past 0.67 the erf alone is above one half)
-        var beyond = dadd(sd_erf(ddiv(h, _SQRT2)), dexp(wedge))
-        if dlt(beyond, D64_HALF):
-            return dlog(beyond) if REST else sd_log1p(dneg(beyond))
-    var both = dadd(_LN2, d_log_ndtr(dneg(h)))
+    return _skew_log_side(h, a, REST)
+
+
+@always_inline
+def _skew_log_side(h: D64, a: D64, rest: Bool) -> D64:
+    """`_skew_log` (the module note, ONE SITE): the normal law at a = 0 and the 2 Phi(-h) of a < 0 read `d_log_ndtr` at one site in
+    an Apple kernel."""
+    var normal = deq(a, D64_ZERO)
+    comptime if not is_apple_gpu():
+        if normal:
+            return d_log_ndtr(h if rest else dneg(h))
+    var wedge = D64_ZERO
+    if not normal:
+        var steep = dmin(dabs(a), _E100)
+        wedge = _skew_wedge_log(h, steep)
+        if dgt(a, D64_ZERO):
+            return sd_log1p(dneg(dexp(wedge))) if rest else wedge
+        if dlt(h, D64_ONE):  # (past 0.67 the erf alone is above one half)
+            var beyond = dadd(sd_erf(ddiv(h, _SQRT2)), dexp(wedge))
+            if dlt(beyond, D64_HALF):
+                return dlog(beyond) if rest else sd_log1p(dneg(beyond))
+    var level = d_log_ndtr(h if normal and rest else dneg(h))
+    if normal:
+        return level
+    var both = dadd(_LN2, level)
     var low = dadd(both, sd_log1p(dneg(dexp(dsub(wedge, both)))))
-    return sd_log1p(dneg(dexp(low))) if REST else low
+    return sd_log1p(dneg(dexp(low))) if rest else low
 
 
 def _skewnorm_log_tail[UPPER: Bool](z: D64, a: D64) -> D64:
     """log of the lower or UPPER tail, from the side of 0 that z is on."""
-    comptime if UPPER:
-        return _skew_log[False](z, dneg(a)) if dge(z, D64_ZERO) else _skew_log[True](dneg(z), a)
+    comptime if is_apple_gpu():
+        return _skewnorm_log_side(z, a, UPPER)
     else:
-        return _skew_log[False](dneg(z), a) if dle(z, D64_ZERO) else _skew_log[True](z, dneg(a))
+        comptime if UPPER:
+            return _skew_log[False](z, dneg(a)) if dge(z, D64_ZERO) else _skew_log[True](dneg(z), a)
+        else:
+            return _skew_log[False](dneg(z), a) if dle(z, D64_ZERO) else _skew_log[True](z, dneg(a))
+
+
+@always_inline
+def _skewnorm_log_side(z: D64, a: D64, upper: Bool) -> D64:
+    """`_skewnorm_log_tail` of an Apple kernel (the module note, ONE SITE): its four statements as one, `far` where z is on the
+    side of 0 the tail is on."""
+    var far = dge(z, D64_ZERO) if upper else dle(z, D64_ZERO)
+    var kept = far == upper  # (z and -a, or -z and a)
+    return _skew_log_side(z if kept else dneg(z), dneg(a) if kept else a, not far)
 
 
 def _skew_centre_step(x: D64, target: D64, a: D64) -> D64:
@@ -954,54 +992,129 @@ def _poisson_log(r: D64, lam: D64) -> D64:
     return dsub(_d_gamma_log_front(dadd(r, D64_ONE), lam), dlog(lam))
 
 
+@always_inline
+def _mixture_start[BETA: Bool](a0: D64, b: D64, y: D64, v: D64, first: D64, lam: D64, mut g0: D64, mut w0: D64):
+    """The step g(a0) and the weight at `first` that a mixture's walk starts from (`_mixture_gamma`, `_mixture_beta`)."""
+    comptime if BETA:
+        g0 = ddiv(dexp(d_beta_log_front(a0, b, y, v)), a0)
+        w0 = dexp(_poisson_log(first, lam))
+    else:
+        # (`_poisson_log`'s prefix beside the step's: one site for the two in an Apple kernel)
+        d_gamma_log_fronts(a0, y, dadd(first, D64_ONE), lam, g0, w0)
+        g0 = ddiv(dexp(g0), a0)
+        w0 = dexp(dsub(w0, dlog(lam)))
+
+
 def _mixture_gamma[UPPER: Bool](lam: D64, h: D64, y: D64) -> D64:
     """sum_j Poisson(j; lam) P(h + j, y) (or Q for UPPER), lam, y > 0: from the term j0 where lam y = j (h + j), the
     largest of the density's sum (and the centre of both weights near the mean), up and down by
     P(a + 1) = P(a) - g(a), g(a) = y^a e^-y / Gamma(a + 1), g(a + 1) = g(a) y / (a + 1); every term is positive."""
-    var ly = dmul(lam, y)
-    var j0 = dfloor(ddiv(dmul(D64_TWO, ly), dadd(h, dsqrt(dadd(dmul(h, h), dmul(_FOUR, ly))))))
+    var j0 = _mixture_gamma_top(lam, h, y)
     var a0 = dadd(h, j0)
     var t0 = d_gammaincc(a0, y) if UPPER else d_gammainc(a0, y)
-    var g0 = ddiv(dexp(_d_gamma_log_front(a0, y)), a0)
-    var w0 = dexp(_poisson_log(j0, lam))
+    var g0 = D64_ZERO
+    var w0 = D64_ZERO
+    _mixture_start[False](a0, D64_ZERO, y, D64_ZERO, j0, lam, g0, w0)
     return _mixture_sum[UPPER, False](t0, g0, w0, j0, a0, D64_ZERO, lam, y, D64_ZERO)
+
+
+@always_inline
+def _mixture_gamma_top(lam: D64, h: D64, y: D64) -> D64:
+    """j0 of `_mixture_gamma`."""
+    var ly = dmul(lam, y)
+    return dfloor(ddiv(dmul(D64_TWO, ly), dadd(h, dsqrt(dadd(dmul(h, h), dmul(_FOUR, ly))))))
 
 
 def _mixture_beta[UPPER: Bool](lam: D64, a: D64, b: D64, u: D64, v: D64, shift: D64) -> D64:
     """sum_j W(j + shift) I_u(a + shift + j, b) (or its complement for UPPER), W(r) = e^-lam lam^r / Gamma(r + 1), u + v = 1:
     `_mixture_gamma`'s walk with g(a) = u^a v^b / (a B(a, b)), g(a + 1) = g(a) u (a + b) / (a + 1), from the r with
     r (a + r) = lam u (a + b + r)."""
-    var p = dsub(a, dmul(lam, u))
-    var q = dmul(dmul(lam, u), dadd(a, b))
-    var root = dsqrt(dadd(dmul(p, p), dmul(_FOUR, q)))
-    var r = ddiv(dmul(D64_TWO, q), dadd(p, root)) if dgt(p, D64_ZERO) else dmul(D64_HALF, dsub(root, p))
-    var j0 = dmax(D64_ZERO, dfloor(dsub(r, shift)))
+    var j0 = _mixture_beta_top(lam, a, b, u, shift)
     var a0 = dadd(dadd(a, shift), j0)
     var t0 = d_betaincc(a0, b, u, v) if UPPER else d_betainc(a0, b, u, v)
-    var g0 = ddiv(dexp(d_beta_log_front(a0, b, u, v)), a0)
-    var w0 = dexp(_poisson_log(dadd(j0, shift), lam))
-    return _mixture_sum[UPPER, True](t0, g0, w0, j0, a0, b, lam, u, v, shift)
+    var g0 = D64_ZERO
+    var w0 = D64_ZERO
+    var first = dadd(j0, shift)
+    _mixture_start[True](a0, b, u, v, first, lam, g0, w0)
+    return _mixture_sum[UPPER, True](t0, g0, w0, first, a0, b, lam, u, v, shift)
 
 
 @always_inline
-def _mixture_sum[UPPER: Bool, BETA: Bool](t0: D64, g0: D64, w0: D64, j0: D64, a0: D64, b: D64, lam: D64, y: D64,
+def _mixture_beta_top(lam: D64, a: D64, b: D64, u: D64, shift: D64) -> D64:
+    """j0 of `_mixture_beta`."""
+    var ly = dmul(lam, u)
+    var p = dsub(a, ly)
+    var q = dmul(ly, dadd(a, b))
+    var root = dsqrt(dadd(dmul(p, p), dmul(_FOUR, q)))
+    var r = ddiv(dmul(D64_TWO, q), dadd(p, root)) if dgt(p, D64_ZERO) else dmul(D64_HALF, dsub(root, p))
+    return dmax(D64_ZERO, dfloor(dsub(r, shift)))
+
+
+@always_inline
+def _mixture_sum[UPPER: Bool, BETA: Bool](t0: D64, g0: D64, w0: D64, first: D64, a0: D64, b: D64, lam: D64, y: D64,
                                           v: D64, shift: D64 = D64_ZERO) -> D64:
-    """The two walks of `_mixture_gamma` and `_mixture_beta` from the term (tail t0, step g0, weight w0) at j0, a0; y the
-    gamma's argument or the beta's u, v the beta's 1 - u. A tail is walked only where it grows, t + g. Where it falls, t - g
+    """`_mixture_walk` from the term (tail t0, step g0, weight w0) at `first`, a0, and for UPPER the tail at its last a times the
+    weights above it."""
+    var rest = D64_ZERO
+    var at = a0
+    var total = _mixture_walk[BETA](t0, g0, w0, first, a0, b, lam, y, shift, UPPER, rest, at)
+    comptime if UPPER:
+        if dgt(rest, D64_ZERO):
+            total = dadd(total, dmul(rest, d_betaincc(at, b, y, v) if BETA else d_gammaincc(at, y)))
+    return total
+
+
+@always_inline
+def _mixture_side[BETA: Bool](lam: D64, a0: D64, b: D64, y: D64, v: D64, first: D64, shift: D64, upper: Bool,
+                              central: Bool) -> D64:
+    """`_mixture_gamma` or `_mixture_beta` of an Apple kernel from their a0 on (the module note, ONE SITE): the tail the walk starts
+    from and the one it ends on are two turns at one site. `central`: the central law's tail alone, a0 its shape (the beta's
+    upper one as `d_fdtrc` has it, the lower one of the shapes exchanged)."""
+    var at = a0
+    var rest = D64_ZERO
+    var total = D64_ZERO
+    for leg in range(2):  # small-loop(the first tail and the last)
+        var tail: D64
+        comptime if BETA:
+            var turned = central and upper
+            tail = d_beta_side(b if turned else at, at if turned else b, v if turned else y, y if turned else v,
+                               upper and not turned)
+        else:
+            tail = d_gamma_side(at, y, upper)
+        if central:
+            return tail
+        if leg == 1:
+            total = dadd(total, dmul(rest, tail))
+            break
+        var g0 = D64_ZERO
+        var w0 = D64_ZERO
+        _mixture_start[BETA](a0, b, y, v, first, lam, g0, w0)
+        total = _mixture_walk[BETA](tail, g0, w0, first, a0, b, lam, y, shift, upper, rest, at)
+        if not dgt(rest, D64_ZERO):
+            break
+    return total
+
+
+@always_inline
+def _mixture_walk[BETA: Bool](t0: D64, g0: D64, w0: D64, first: D64, a0: D64, b: D64, lam: D64, y: D64, shift: D64,
+                              upper: Bool, mut rest: D64, mut at: D64) -> D64:
+    """The two walks of `_mixture_gamma` and `_mixture_beta` from the term (tail t0, step g0, weight w0) at a0, `first` the
+    weight's argument there; y the gamma's argument or the beta's u. A tail is walked only where it grows, t + g. Where it
+    falls, t - g
     would keep t0's last place for ever while the weights rise back to 1 (lane w831: at ncx2(1, 100).cdf(2) that place has
     1e-4 of the sum's weight), so the sum is turned: with P(j) = sum_{k >= j} g_k the lower tails above j0 are sum_k g_k (w_(j0+1) + .. + w_k),
     and with Q(j) = Q(s) + sum_{s <= k < j} g_k the upper ones below j0, down to s, are sum_k g_k (w_(k+1) + .. +
-    w_(j0-1)) and Q(s) times all their weights: every term is positive."""
+    w_(j0-1)) and Q(s) times all their weights: every term is positive. For `upper` those weights are `rest` and s's shape
+    `at`: the caller adds that last product."""
     var total = dmul(w0, t0)
-    var t = D64_ZERO if not UPPER else t0  # (the turned sum: the weights so far)
+    var t = t0 if upper else D64_ZERO  # (the turned sum: the weights so far)
     var g = g0
     var w = w0
     var a = a0
-    var first = dadd(j0, shift) if BETA else j0
     var r = first  # the weight's argument, j + shift
     var prev = total
     for _ in range(_MIX_TERMS):  # small-loop(the terms above j0)
-        comptime if UPPER:
+        if upper:
             t = dmin(D64_ONE, dadd(t, g))
         g = dmul(g, y)
         comptime if BETA:
@@ -1010,14 +1123,14 @@ def _mixture_sum[UPPER: Bool, BETA: Bool](t0: D64, g0: D64, w0: D64, j0: D64, a0
         g = ddiv(g, a)
         r = dadd(r, D64_ONE)
         w = ddiv(dmul(w, lam), r)
-        comptime if not UPPER:
+        if not upper:
             t = dadd(t, w)
-        var term = dmul(w if UPPER else g, t)
+        var term = dmul(w if upper else g, t)
         total = dadd(total, term)
         if dle(term, prev) and dle(term, dmul(_E_17, total)):
             break
         prev = term
-    t = D64_ZERO if UPPER else t0
+    t = D64_ZERO if upper else t0
     g = g0
     w = w0
     a = a0
@@ -1034,11 +1147,11 @@ def _mixture_sum[UPPER: Bool, BETA: Bool](t0: D64, g0: D64, w0: D64, j0: D64, a0
             g = ddiv(g, y)
         w = ddiv(dmul(w, r), lam)
         r = dsub(r, D64_ONE)
-        comptime if not UPPER:
+        if not upper:
             t = dmin(D64_ONE, dadd(t, g))
-        var term = dmul(g if UPPER else w, t)
+        var term = dmul(g if upper else w, t)
         total = dadd(total, term)
-        comptime if UPPER:
+        if upper:
             var begun = dgt(t, D64_ZERO)  # (the first step has no weight above it yet)
             t = dadd(t, w)
             if not begun:
@@ -1046,53 +1159,115 @@ def _mixture_sum[UPPER: Bool, BETA: Bool](t0: D64, g0: D64, w0: D64, j0: D64, a0
         if dle(term, prev) and dle(term, dmul(_E_17, total)):
             break
         prev = term
-    comptime if UPPER:
-        if dgt(t, D64_ZERO):
-            total = dadd(total, dmul(t, d_betaincc(a, b, y, v) if BETA else d_gammaincc(a, y)))
+    if upper:
+        rest = t
+        at = a
     return total
 
 
 def _ncx2_tail[UPPER: Bool](x: D64, df: D64, nc: D64) -> D64:
     """ncx2's tails at x > 0: the central ones at nc = 0, else the mixture on the side of the mean that x is on. The other
     side is its complement, unless that is below a tenth (where the subtraction would drop digits): then its own sum."""
-    if deq(nc, D64_ZERO):
-        return d_chdtrc(df, x) if UPPER else d_chdtr(df, x)
+    comptime if is_apple_gpu():
+        return _ncx2_side(x, df, nc, UPPER)
+    else:
+        if deq(nc, D64_ZERO):
+            return d_chdtrc(df, x) if UPPER else d_chdtr(df, x)
+        var lam = dmul(D64_HALF, nc)
+        if dgt(lam, _MIX_LAM):
+            return D64_NAN  # (THE CAPS)
+        var h = dmul(D64_HALF, df)
+        var y = dmul(D64_HALF, x)
+        var above = dgt(x, dadd(df, nc))
+        if above != UPPER:
+            var other = _mixture_gamma[not UPPER](lam, h, y)
+            if dlt(other, _NINE_TENTHS):
+                return dsub(D64_ONE, other)
+        return dmin(D64_ONE, _mixture_gamma[UPPER](lam, h, y))
+
+
+@always_inline
+def _ncx2_side(x: D64, df: D64, nc: D64, upper: Bool) -> D64:
+    """`_ncx2_tail` of an Apple kernel (the module note, ONE SITE): the central tail, the other side's sum and the own one are
+    turns at one mixture."""
+    var central = deq(nc, D64_ZERO)
     var lam = dmul(D64_HALF, nc)
     if dgt(lam, _MIX_LAM):
         return D64_NAN  # (THE CAPS)
     var h = dmul(D64_HALF, df)
     var y = dmul(D64_HALF, x)
-    var above = dgt(x, dadd(df, nc))
-    if above != UPPER:
-        var other = _mixture_gamma[not UPPER](lam, h, y)
-        if dlt(other, _NINE_TENTHS):
-            return dsub(D64_ONE, other)
-    return dmin(D64_ONE, _mixture_gamma[UPPER](lam, h, y))
+    var j0 = _mixture_gamma_top(lam, h, y)
+    var a0 = h if central else dadd(h, j0)
+    var turned = not central and dgt(x, dadd(df, nc)) != upper
+    var v = D64_ZERO
+    for _ in range(2):  # small-loop(the other side's sum, then the own one)
+        v = _mixture_side[False](lam, a0, D64_ZERO, y, D64_ZERO, j0, D64_ZERO, upper != turned, central)
+        if not turned:
+            break
+        if dlt(v, _NINE_TENTHS):
+            return dsub(D64_ONE, v)
+        turned = False
+    return v if central else dmin(D64_ONE, v)
 
 
 def _ncf_tail[UPPER: Bool](x: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
     """ncf's tails at x > 0."""
-    if deq(nc, D64_ZERO):
-        return d_fdtrc(dfn, dfd, x) if UPPER else d_fdtr(dfn, dfd, x)
+    comptime if is_apple_gpu():
+        return _ncf_side(x, dfn, dfd, nc, UPPER)
+    else:
+        if deq(nc, D64_ZERO):
+            return d_fdtrc(dfn, dfd, x) if UPPER else d_fdtr(dfn, dfd, x)
+        var w = dmul(dfn, x)
+        var den = dadd(w, dfd)
+        if deq(den, D64_INF):
+            return D64_ZERO if UPPER else D64_ONE
+        var u = ddiv(w, den)
+        var v = ddiv(dfd, den)
+        if not dgt(u, D64_ZERO):
+            return D64_ONE if UPPER else D64_ZERO
+        var lam = dmul(D64_HALF, nc)
+        if dgt(lam, _MIX_LAM):
+            return D64_NAN  # (THE CAPS)
+        var a = dmul(D64_HALF, dfn)
+        var b = dmul(D64_HALF, dfd)
+        var above = dgt(w, dadd(dfn, nc))
+        if above != UPPER:
+            var other = _mixture_beta[not UPPER](lam, a, b, u, v, D64_ZERO)
+            if dlt(other, _NINE_TENTHS):
+                return dsub(D64_ONE, other)
+        return dmin(D64_ONE, _mixture_beta[UPPER](lam, a, b, u, v, D64_ZERO))
+
+
+@always_inline
+def _ncf_side(x: D64, dfn: D64, dfd: D64, nc: D64, upper: Bool) -> D64:
+    """`_ncf_tail` of an Apple kernel, as `_ncx2_side`. (nc = 0: `d_fdtr`'s and `d_fdtrc`'s statements for the finite positive
+    degrees of freedom and the x > 0 that reach this function.)"""
+    var central = deq(nc, D64_ZERO)
     var w = dmul(dfn, x)
     var den = dadd(w, dfd)
-    if deq(den, D64_INF):
-        return D64_ZERO if UPPER else D64_ONE
+    if deq(w if central else den, D64_INF):
+        return D64_ZERO if upper else D64_ONE
     var u = ddiv(w, den)
     var v = ddiv(dfd, den)
-    if not dgt(u, D64_ZERO):
-        return D64_ONE if UPPER else D64_ZERO
+    if not central and not dgt(u, D64_ZERO):
+        return D64_ONE if upper else D64_ZERO
     var lam = dmul(D64_HALF, nc)
     if dgt(lam, _MIX_LAM):
         return D64_NAN  # (THE CAPS)
     var a = dmul(D64_HALF, dfn)
     var b = dmul(D64_HALF, dfd)
-    var above = dgt(w, dadd(dfn, nc))
-    if above != UPPER:
-        var other = _mixture_beta[not UPPER](lam, a, b, u, v, D64_ZERO)
-        if dlt(other, _NINE_TENTHS):
-            return dsub(D64_ONE, other)
-    return dmin(D64_ONE, _mixture_beta[UPPER](lam, a, b, u, v, D64_ZERO))
+    var j0 = _mixture_beta_top(lam, a, b, u, D64_ZERO)
+    var a0 = a if central else dadd(a, j0)
+    var turned = not central and dgt(w, dadd(dfn, nc)) != upper
+    var s = D64_ZERO
+    for _ in range(2):  # small-loop(the other side's sum, then the own one)
+        s = _mixture_side[True](lam, a0, b, u, v, j0, D64_ZERO, upper != turned, central)
+        if not turned:
+            break
+        if dlt(s, _NINE_TENTHS):
+            return dsub(D64_ONE, s)
+        turned = False
+    return s if central else dmin(D64_ONE, s)
 
 
 def _mixture_density_log[BETA: Bool](lam: D64, h: D64, b: D64, y: D64, j0: D64) -> D64:
@@ -1156,7 +1331,11 @@ def _ncx2_logpdf(x: D64, df: D64, nc: D64) -> D64:
     var h = dmul(D64_HALF, df)
     var y = dmul(D64_HALF, x)
     var j0 = _mixture_top[False](lam, h, D64_ZERO, y)
-    var head = dadd(_poisson_log(j0, lam), _d_gamma_log_front(dadd(h, j0), y))
+    # (`_poisson_log(j0, lam)` and the density's own prefix: one site for the two in an Apple kernel)
+    var weight = D64_ZERO
+    var front = D64_ZERO
+    d_gamma_log_fronts(dadd(j0, D64_ONE), lam, dadd(h, j0), y, weight, front)
+    var head = dadd(dsub(weight, dlog(lam)), front)
     return dsub(dadd(head, _mixture_density_log[False](lam, h, D64_ZERO, y, j0)), dlog(x))
 
 
@@ -1241,7 +1420,12 @@ def _nct_lower(t: D64, df: D64, nc: D64) -> D64:
     """P(T <= t) for t >= 0, df finite: the complement of `_nct_upper` down to a tenth; below that nc > 0 and
     Phi(-nc) + (M(0) + M(1/2)) / 2, M(s) = sum_j W(j + s) I_y(1/2 + s + j, df / 2), y = t^2 / (df + t^2), lam = nc^2 / 2
     (AS 243), every term positive."""
-    var up = _nct_upper(t, df, nc)
+    return _nct_lower_from(_nct_upper(t, df, nc), t, df, nc)
+
+
+@always_inline
+def _nct_lower_from(up: D64, t: D64, df: D64, nc: D64) -> D64:
+    """`_nct_lower` with `_nct_upper`'s value given."""
     if dlt(up, _NINE_TENTHS) or not dgt(nc, D64_ZERO):
         return dsub(D64_ONE, up)
     var t2 = dmul(t, t)
@@ -1255,18 +1439,49 @@ def _nct_lower(t: D64, df: D64, nc: D64) -> D64:
         return D64_NAN  # (THE CAPS)
     var x = ddiv(df, den)
     var b = dmul(D64_HALF, df)
-    var even = _mixture_beta[False](lam, D64_HALF, b, y, x, D64_ZERO)
-    var odd = _mixture_beta[False](lam, D64_HALF, b, y, x, D64_HALF)
+    var even = D64_ZERO
+    var odd = D64_ZERO
+    comptime if is_apple_gpu():
+        # (the two mixtures are two turns at one site: the module note, ONE SITE)
+        var shift = D64_ZERO
+        for leg in range(2):  # small-loop(the even terms, then the odd)
+            var j0 = _mixture_beta_top(lam, D64_HALF, b, y, shift)
+            var s = _mixture_side[True](lam, dadd(dadd(D64_HALF, shift), j0), b, y, x, dadd(j0, shift), shift, False, False)
+            if leg == 0:
+                even = s
+                shift = D64_HALF
+            else:
+                odd = s
+    else:
+        even = _mixture_beta[False](lam, D64_HALF, b, y, x, D64_ZERO)
+        odd = _mixture_beta[False](lam, D64_HALF, b, y, x, D64_HALF)
     return dadd(base, dmul(D64_HALF, dadd(even, odd)))
 
 
 def _nct_tail[UPPER: Bool](t: D64, df: D64, nc: D64) -> D64:
     """nct's tails: P(T <= t; nc) = P(T >= -t; -nc) brings t to t >= 0; the normal law about nc at an infinite df."""
+    comptime if is_apple_gpu():
+        return _nct_side(t, df, nc, UPPER)
+    else:
+        if deq(df, D64_INF):
+            return sd_ndtr(dsub(nc, t)) if UPPER else sd_ndtr(dsub(t, nc))
+        if dlt(t, D64_ZERO):
+            return _nct_lower(dneg(t), df, dneg(nc)) if UPPER else _nct_upper(dneg(t), df, dneg(nc))
+        return _nct_upper(t, df, nc) if UPPER else _nct_lower(t, df, nc)
+
+
+@always_inline
+def _nct_side(t: D64, df: D64, nc: D64, upper: Bool) -> D64:
+    """`_nct_tail` of an Apple kernel (the module note, ONE SITE): `_nct_upper` at one site, and `_nct_lower` from its value."""
     if deq(df, D64_INF):
-        return sd_ndtr(dsub(nc, t)) if UPPER else sd_ndtr(dsub(t, nc))
-    if dlt(t, D64_ZERO):
-        return _nct_lower(dneg(t), df, dneg(nc)) if UPPER else _nct_upper(dneg(t), df, dneg(nc))
-    return _nct_upper(t, df, nc) if UPPER else _nct_lower(t, df, nc)
+        return sd_ndtr(dsub(nc, t) if upper else dsub(t, nc))
+    var below = dlt(t, D64_ZERO)
+    var at = dneg(t) if below else t
+    var centre = dneg(nc) if below else nc
+    var up = _nct_upper(at, df, centre)
+    if upper != below:
+        return up
+    return _nct_lower_from(up, at, df, centre)
 
 
 # ---------------------------------------------------------------- their logarithms below the float64 range (lane w834)
@@ -1274,9 +1489,32 @@ def _nct_tail[UPPER: Bool](t: D64, df: D64, nc: D64) -> D64:
 
 def _mixture_far_log[UPPER: Bool, BETA: Bool](lam: D64, a: D64, b: D64, y: D64, v: D64, shift: D64) -> D64:
     """The logarithm of `_mixture_gamma`'s sum (a its h) or `_mixture_beta`'s, where the sum itself is below the float64 range. It
-    is `_mixture_sum`'s walk over the same positive terms, kept apart from it because no factor of a term is in range here:
+    is `_mixture_walk`'s walk over the same positive terms, kept apart from it because no factor of a term is in range here:
     in the unit w0 g0 a term is the product of the steps so far (`scale`) times a share (`part`: the tail over g, or the
     turned sum's weights over w), and both stay near 1 where w, g and the tail do not. Called only for such a tail."""
+    comptime if is_apple_gpu():
+        return _mixture_far_side[BETA](lam, a, b, y, v, shift, UPPER, False)
+    else:
+        var j0 = _mixture_far_top[BETA](lam, a, b, y, shift)
+        var a0 = dadd(dadd(a, shift), j0)
+        var first = dadd(j0, shift)
+        var log_g = dsub(d_beta_log_front(a0, b, y, v) if BETA else _d_gamma_log_front(a0, y), dlog(a0))
+        var log_w = _poisson_log(first, lam)
+        var own = dexp(dsub(_central_log_side[BETA](a0, b, y, v, UPPER), log_g))  # the tail at j0 over g0
+        var part = D64_ZERO
+        var at = a0
+        var r = first
+        var total = _mixture_far_walk[BETA](own, a0, b, lam, y, first, shift, UPPER, part, at, r)
+        comptime if UPPER:
+            if dgt(part, D64_ZERO):  # the weights times the tail at the last a
+                var rest = dadd(dsub(_poisson_log(r, lam), log_w), dsub(_central_log_side[BETA](at, b, y, v, True), log_g))
+                total = dadd(total, dmul(part, dexp(rest)))
+        return dadd(dadd(log_w, log_g), dlog(total))
+
+
+@always_inline
+def _mixture_far_top[BETA: Bool](lam: D64, a: D64, b: D64, y: D64, shift: D64) -> D64:
+    """j0 of `_mixture_far_log`."""
     var ly = dmul(lam, y)
     var r0: D64
     comptime if BETA:
@@ -1286,17 +1524,62 @@ def _mixture_far_log[UPPER: Bool, BETA: Bool](lam: D64, a: D64, b: D64, y: D64, 
         r0 = ddiv(dmul(D64_TWO, q), dadd(p, root)) if dgt(p, D64_ZERO) else dmul(D64_HALF, dsub(root, p))
     else:
         r0 = ddiv(dmul(D64_TWO, ly), dadd(a, dsqrt(dadd(dmul(a, a), dmul(_FOUR, ly)))))
-    var j0 = dmax(D64_ZERO, dfloor(dsub(r0, shift)))
-    var a0 = dadd(dadd(a, shift), j0)
+    return dmax(D64_ZERO, dfloor(dsub(r0, shift)))
+
+
+@always_inline
+def _mixture_far_side[BETA: Bool](lam: D64, a: D64, b: D64, y: D64, v: D64, shift: D64, upper: Bool, central: Bool) -> D64:
+    """`_mixture_far_log` of an Apple kernel (the module note, ONE SITE): the logarithm of the tail the walk starts from and of the
+    one it ends on, each beside its weight's, are two turns at one site. `central`: the central law's own logarithm alone."""
+    var j0 = _mixture_far_top[BETA](lam, a, b, y, shift)
+    var a0 = a if central else dadd(dadd(a, shift), j0)
     var first = dadd(j0, shift)
-    var log_g = dsub(d_beta_log_front(a0, b, y, v) if BETA else _d_gamma_log_front(a0, y), dlog(a0))
-    var log_w = _poisson_log(first, lam)
-    var own = dexp(dsub(_central_log_tail[UPPER, BETA](a0, b, y, v), log_g))  # the tail at j0 over g0
-    var total = own
-    var part = own if UPPER else D64_ZERO
-    var scale = D64_ONE
+    var part = D64_ZERO
     var at = a0
     var r = first
+    var log_g = D64_ZERO
+    var log_w = D64_ZERO
+    var total = D64_ZERO
+    for leg in range(2):  # small-loop(the first tail and the last)
+        var level = _central_log_side[BETA](at, b, y, v, upper)
+        if central:
+            return level
+        var weight = _poisson_log(r, lam)
+        if leg == 1:
+            var rest = dadd(dsub(weight, log_w), dsub(level, log_g))
+            total = dadd(total, dmul(part, dexp(rest)))
+            break
+        log_g = dsub(d_beta_log_front(a0, b, y, v) if BETA else _d_gamma_log_front(a0, y), dlog(a0))
+        log_w = weight
+        total = _mixture_far_walk[BETA](dexp(dsub(level, log_g)), a0, b, lam, y, first, shift, upper, part, at, r)
+        if not upper or not dgt(part, D64_ZERO):
+            break
+    return dadd(dadd(log_w, log_g), dlog(total))
+
+
+@always_inline
+def _mixture_far_any[BETA: Bool](nc: D64, a: D64, b: D64, y: D64, v: D64, upper: Bool) -> D64:
+    """The logarithm of the far tail of a noncentral law at nc / 2, or at nc = 0 of the central one."""
+    comptime if is_apple_gpu():
+        return _mixture_far_side[BETA](dmul(D64_HALF, nc), a, b, y, v, D64_ZERO, upper, deq(nc, D64_ZERO))
+    else:
+        if deq(nc, D64_ZERO):
+            return _central_log_side[BETA](a, b, y, v, upper)
+        var lam = dmul(D64_HALF, nc)
+        return (_mixture_far_log[True, BETA](lam, a, b, y, v, D64_ZERO) if upper
+                else _mixture_far_log[False, BETA](lam, a, b, y, v, D64_ZERO))
+
+
+@always_inline
+def _mixture_far_walk[BETA: Bool](own: D64, a0: D64, b: D64, lam: D64, y: D64, first: D64, shift: D64, upper: Bool,
+                                  mut part: D64, mut at: D64, mut r: D64) -> D64:
+    """The two walks of `_mixture_far_log` from the tail over g0, `own`, at a0 and the weight's argument `first`. For `upper` the
+    weights still to be multiplied by the last tail are `part`, that tail's shape `at` and its weight's argument `r`."""
+    var total = own
+    part = own if upper else D64_ZERO
+    var scale = D64_ONE
+    at = a0
+    r = first
     var prev = total
     for _ in range(_MIX_TERMS):  # small-loop(the terms above j0)
         var step_g = dmul(y, dadd(at, b)) if BETA else y
@@ -1305,7 +1588,7 @@ def _mixture_far_log[UPPER: Bool, BETA: Bool](lam: D64, a: D64, b: D64, y: D64, 
         r = dadd(r, D64_ONE)
         var step_w = ddiv(lam, r)
         scale = dmul(scale, dmul(step_g, step_w))
-        comptime if UPPER:
+        if upper:
             part = ddiv(dadd(part, D64_ONE), step_g)
         else:
             part = dadd(ddiv(part, step_w), D64_ONE)
@@ -1314,7 +1597,7 @@ def _mixture_far_log[UPPER: Bool, BETA: Bool](lam: D64, a: D64, b: D64, y: D64, 
         if dle(term, prev) and dle(term, dmul(_E_17, total)):
             break
         prev = term
-    part = D64_ZERO if UPPER else own
+    part = D64_ZERO if upper else own
     scale = D64_ONE
     at = a0
     r = first
@@ -1329,13 +1612,13 @@ def _mixture_far_log[UPPER: Bool, BETA: Bool](lam: D64, a: D64, b: D64, y: D64, 
         var step_w = ddiv(r, lam)
         r = dsub(r, D64_ONE)
         scale = dmul(scale, dmul(step_g, step_w))
-        comptime if UPPER:
+        if upper:
             part = ddiv(part, step_w)
         else:
             part = dadd(ddiv(part, step_g), D64_ONE)
         var term = dmul(scale, part)
         total = dadd(total, term)
-        comptime if UPPER:
+        if upper:
             var begun = dgt(part, D64_ZERO)  # (the first step has no weight above it yet)
             part = dadd(part, D64_ONE)
             if not begun:
@@ -1343,29 +1626,34 @@ def _mixture_far_log[UPPER: Bool, BETA: Bool](lam: D64, a: D64, b: D64, y: D64, 
         if dle(term, prev) and dle(term, dmul(_E_17, total)):
             break
         prev = term
-    comptime if UPPER:
-        if dgt(part, D64_ZERO):  # the weights times the tail at the last a
-            var rest = dadd(dsub(_poisson_log(r, lam), log_w), dsub(_central_log_tail[UPPER, BETA](at, b, y, v), log_g))
-            total = dadd(total, dmul(part, dexp(rest)))
-    return dadd(dadd(log_w, log_g), dlog(total))
+    return total
 
 
 @always_inline
-def _central_log_tail[UPPER: Bool, BETA: Bool](a: D64, b: D64, y: D64, v: D64) -> D64:
-    """log P(a, y) or log I_y(a, b), v = 1 - y, or of the complement for UPPER."""
+def _central_log_side[BETA: Bool](a: D64, b: D64, y: D64, v: D64, upper: Bool) -> D64:
+    """log P(a, y) or log I_y(a, b), v = 1 - y, or of the complement for `upper`."""
     comptime if BETA:
-        return d_log_beta_lower(b, a, v, y) if UPPER else d_log_beta_lower(a, b, y, v)
+        return d_log_beta_lower(b if upper else a, a if upper else b, v if upper else y, y if upper else v)
     else:
-        return d_log_gamma_tail[UPPER](a, y)
+        comptime if is_apple_gpu():
+            return d_log_gamma_side(a, y, upper)
+        else:
+            return d_log_gamma_tail[True](a, y) if upper else d_log_gamma_tail[False](a, y)
 
 
 def f_far_log_tail[UPPER: Bool](x_in: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
     """The logarithm of ncf's (nc = 0: F's) lower or UPPER tail at x > 0 where the tail is below 1e-300. Where x itself is beside an
     end of the float64 range the tail is its leading power there, x^(dfn / 2) or x^(-dfd / 2): 200 octaves are taken out."""
+    return _f_far_log_side(x_in, dfn, dfd, nc, UPPER)
+
+
+@always_inline
+def _f_far_log_side(x_in: D64, dfn: D64, dfd: D64, nc: D64, upper: Bool) -> D64:
+    """`f_far_log_tail` (the module note, ONE SITE)."""
     var x = x_in
     var out_of = D64_ZERO
     var w = dmul(dfn, x)
-    comptime if UPPER:
+    if upper:
         if dgt(w, _E_300_UP):
             x = dmul(x, _OCTAVES_DOWN)
             out_of = dneg(dmul(dmul(D64_HALF, dfd), _LOG_OCTAVES))
@@ -1377,11 +1665,7 @@ def f_far_log_tail[UPPER: Bool](x_in: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
     var den = dadd(w, dfd)
     var u = ddiv(w, den)
     var v = ddiv(dfd, den)
-    var a = dmul(D64_HALF, dfn)
-    var b = dmul(D64_HALF, dfd)
-    if deq(nc, D64_ZERO):
-        return dadd(out_of, _central_log_tail[UPPER, True](a, b, u, v))
-    return dadd(out_of, _mixture_far_log[UPPER, True](dmul(D64_HALF, nc), a, b, u, v, D64_ZERO))
+    return dadd(out_of, _mixture_far_any[True](nc, dmul(D64_HALF, dfn), dmul(D64_HALF, dfd), u, v, upper))
 
 
 def t_far_log_tail(t: D64, df: D64) -> D64:
@@ -1398,12 +1682,13 @@ def t_far_log_tail(t: D64, df: D64) -> D64:
     return dsub(f_far_log_tail[True](dmul(x, x), D64_ONE, df, D64_ZERO), _LN2)
 
 
-def _nct_far_log[UPPER: Bool](t: D64, df: D64, nc: D64) -> D64:
+@always_inline
+def _nct_far_log(t: D64, df: D64, nc: D64, upper: Bool) -> D64:
     """`_nct_tail`'s logarithm where that is below 1e-300."""
     if deq(df, D64_INF):
-        return d_log_ndtr(dsub(nc, t) if UPPER else dsub(t, nc))
-    if dlt(t, D64_ZERO) != UPPER:  # the far side directly: t >= 0 for UPPER, t < 0 else
-        return _nct_upper[True](dabs(t), df, nc if UPPER else dneg(nc))
+        return d_log_ndtr(dsub(nc, t) if upper else dsub(t, nc))
+    if dlt(t, D64_ZERO) != upper:  # the far side directly: t >= 0 for upper, t < 0 else
+        return _nct_upper[True](dabs(t), df, nc if upper else dneg(nc))
     # a lower tail in `_nct_lower`'s sense at |t| of a law about |nc| > 0: Phi(-|nc|) and half the two mixtures
     var base = d_log_ndtr(dneg(dabs(nc)))
     var t2 = dmul(t, t)
@@ -1414,24 +1699,32 @@ def _nct_far_log[UPPER: Bool](t: D64, df: D64, nc: D64) -> D64:
     var lam = dmul(D64_HALF, dmul(nc, nc))
     var x = ddiv(df, den)
     var b = dmul(D64_HALF, df)
-    var even = _mixture_far_log[False, True](lam, D64_HALF, b, y, x, D64_ZERO)
-    var odd = _mixture_far_log[False, True](lam, D64_HALF, b, y, x, D64_HALF)
+    var even = D64_ZERO
+    var odd = D64_ZERO
+    comptime if is_apple_gpu():
+        var shift = D64_ZERO
+        for leg in range(2):  # small-loop(the even terms, then the odd)
+            var s = _mixture_far_side[True](lam, D64_HALF, b, y, x, shift, False, False)
+            if leg == 0:
+                even = s
+                shift = D64_HALF
+            else:
+                odd = s
+    else:
+        even = _mixture_far_log[False, True](lam, D64_HALF, b, y, x, D64_ZERO)
+        odd = _mixture_far_log[False, True](lam, D64_HALF, b, y, x, D64_HALF)
     return sd_logaddexp(base, dsub(sd_logaddexp(even, odd), _LN2))
 
 
 @always_inline
-def _noncentral_far_log[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
+def _noncentral_far_log[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
     """The logarithm of a tail of nct, ncx2 or ncf that `_own_tail` answers below 1e-300."""
     comptime if DIST == CONT_NCT:
-        return _nct_far_log[UPPER](x, s1, s2)
+        return _nct_far_log(x, s1, s2, upper)
     elif DIST == CONT_NCX2:
-        var h = dmul(D64_HALF, s1)
-        var y = dmul(D64_HALF, x)
-        if deq(s2, D64_ZERO):
-            return d_log_gamma_tail[UPPER](h, y)
-        return _mixture_far_log[UPPER, False](dmul(D64_HALF, s2), h, D64_ZERO, y, D64_ZERO, D64_ZERO)
+        return _mixture_far_any[False](s2, dmul(D64_HALF, s1), D64_ZERO, dmul(D64_HALF, x), D64_ZERO, upper)
     else:
-        return f_far_log_tail[UPPER](x, s1, s2, s3)
+        return _f_far_log_side(x, s1, s2, s3, upper)
 
 
 def _nct_logpdf(t: D64, df: D64, nc: D64, norm: D64) -> D64:
@@ -1543,6 +1836,43 @@ def _own_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
         return _ncf_tail[UPPER](x, s1, s2, s3)
 
 
+def _one_site(dist: Int) -> Bool:
+    """(compile time) The laws whose `.._side` forms hold one site a large part (the module note, ONE SITE)."""
+    return dist == CONT_SKEWNORM or _noncentral(dist)
+
+
+def _noncentral(dist: Int) -> Bool:
+    return dist == CONT_NCT or dist == CONT_NCX2 or dist == CONT_NCF
+
+
+@always_inline
+def _own_tail_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
+    """`_own_tail` of a law of `_one_site` in an Apple kernel."""
+    comptime if DIST == CONT_SKEWNORM:
+        return dexp(_skewnorm_log_side(x, s1, upper))
+    elif DIST == CONT_NCT:
+        return _nct_side(x, s1, s2, upper)
+    elif DIST == CONT_NCX2:
+        return _ncx2_side(x, s1, s2, upper)
+    else:
+        comptime assert DIST == CONT_NCF, "a law without a one-site tail"
+        return _ncf_side(x, s1, s2, s3, upper)
+
+
+@always_inline
+def cont_tail_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
+    """`cont_tail` with the side a word: everywhere but in an Apple kernel, and there for the laws without a one-site form, the
+    call of that side (a compile-time side folds to it); else the one site."""
+    comptime if is_apple_gpu() and _one_site(DIST):
+        if not dgt(x, cont_lower[DIST](s1, s2)):
+            return D64_ONE if upper else D64_ZERO
+        if not dlt(x, cont_upper[DIST](s1, s2)):
+            return D64_ZERO if upper else D64_ONE
+        return _own_tail_side[DIST](x, s1, s2, s3, upper)
+    else:
+        return cont_tail[DIST, True](x, s1, s2, s3) if upper else cont_tail[DIST, False](x, s1, s2, s3)
+
+
 def cont_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
     """P(X <= x), or P(X > x) for UPPER, at any x, each formed on its own side."""
     if not dgt(x, cont_lower[DIST](s1, s2)):
@@ -1607,6 +1937,8 @@ def cont_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
         r = _skewnorm_log_tail[UPPER](x, s1)
     elif DIST == CONT_HALFNORM and UPPER:
         r = normal_outside_log(x)
+    elif is_apple_gpu() and _noncentral(DIST):
+        r = _noncentral_log_side[DIST](x, s1, s2, s3, UPPER)
     else:
         var own = _own_tail[DIST, UPPER](x, s1, s2, s3)
         if dgt(own, D64_HALF):
@@ -1615,18 +1947,57 @@ def cont_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
                 # the other tail below 1e-300, where its sum has left the float64 range: from its own logarithm, into the
                 # denormals (lane w866: 0 for -6.9e-310)
                 if dlt(other, _E_300):
-                    other = dexp(_noncentral_far_log[DIST, not UPPER](x, s1, s2, s3))
+                    other = dexp(_noncentral_far_log[DIST](x, s1, s2, s3, not UPPER))
             r = sd_log1p(dneg(other))
         else:
             r = dlog(own)
             comptime if DIST == CONT_NCT or DIST == CONT_NCX2 or DIST == CONT_NCF:
                 if dlt(own, _E_300):
-                    r = _noncentral_far_log[DIST, UPPER](x, s1, s2, s3)
+                    r = _noncentral_far_log[DIST](x, s1, s2, s3, UPPER)
             elif DIST == CONT_VONMISES:
                 # (inside one turn: past it the tail of the unwrapped angle is below 0 and has no logarithm)
                 if dlt(own, _E_300) and dge(own, D64_ZERO) and dle(dabs(x), _PI):
                     r = vm_far_log(dabs(x), s1)
     return dadd(r, D64_ZERO)  # (-0 as +0)
+
+
+@always_inline
+def _noncentral_log_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
+    """`cont_log_tail` inside the support of nct, ncx2 or ncf in an Apple kernel (the module note, ONE SITE): the tail asked for, and
+    where it is above 1/2 the other one, are two turns at one site, and the logarithm below 1e-300 is of the one read last."""
+    var side = upper
+    var other = False
+    var v = D64_ZERO
+    for _ in range(2):  # small-loop(two tails of one value)
+        v = _own_tail_side[DIST](x, s1, s2, s3, side)
+        if other or not dgt(v, D64_HALF):
+            break
+        other = True
+        side = not upper
+    if dlt(v, _E_300):
+        var far = _noncentral_far_log[DIST](x, s1, s2, s3, side)
+        if not other:
+            return far
+        v = dexp(far)
+    return sd_log1p(dneg(v)) if other else dlog(v)
+
+
+@always_inline
+def cont_log_tail_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
+    """`cont_log_tail` with the side a word, as `cont_tail_side`."""
+    comptime if is_apple_gpu() and _one_site(DIST):
+        if not dgt(x, cont_lower[DIST](s1, s2)):
+            return D64_ZERO if upper else D64_NEG_INF
+        if not dlt(x, cont_upper[DIST](s1, s2)):
+            return D64_NEG_INF if upper else D64_ZERO
+        var r: D64
+        comptime if DIST == CONT_SKEWNORM:
+            r = _skewnorm_log_side(x, s1, upper)
+        else:
+            r = _noncentral_log_side[DIST](x, s1, s2, s3, upper)
+        return dadd(r, D64_ZERO)  # (-0 as +0)
+    else:
+        return cont_log_tail[DIST, True](x, s1, s2, s3) if upper else cont_log_tail[DIST, False](x, s1, s2, s3)
 
 
 # ================================================================ the density
@@ -1841,10 +2212,11 @@ def _solved(dist: Int) -> Bool:
 
 
 trait SolvedLaw:
-    """A law whose quantile is solved from its own tail (`quantile_solve`), its parameters given at each call."""
+    """A law whose quantile is solved from its own tail (`quantile_solve`), its parameters given at each call and the side as a
+    word, a compile-time one but in an Apple kernel (the module note, ONE SITE)."""
 
     @staticmethod
-    def tail[UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64: ...
+    def tail(x: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64: ...
 
     @staticmethod
     def log_shape(s1: D64, s2: D64, s3: D64) -> D64: ...
@@ -1853,17 +2225,18 @@ trait SolvedLaw:
     def logpdf_at(x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D64: ...
 
     @staticmethod
-    def low_quantile[UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64: ...
+    def low_quantile(p: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64: ...
 
 
-def _low_quantile[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
-    """`SolvedLaw.low_quantile` of this file's rows (lane w866): x whose lower (or UPPER) tail is p where x is so small that
+@always_inline
+def _low_quantile[DIST: Int](p: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
+    """`SolvedLaw.low_quantile` of this file's rows (lane w866): x whose lower (or `upper`) tail is p where x is so small that
     the lower tail is its first term's leading power, e^-lam y^h / Gamma(h + 1) for ncx2 (y = x / 2, h = df / 2) and
     e^-lam u^a / (a B(a, b)) for ncf (u = dfn x / (dfn x + dfd)), to 1e-17 of log x; NaN elsewhere and for the other laws. A
     small shape piles the law at 0: x goes as p^(1 / h), its logarithm is the tail's over h, and the tail's sum held 3e-15
     (7e-12 of ncf(0.001, 1000, 1)'s median); below 2.2e-308 the solver read `dexp`'s 0 and answered that boundary."""
     comptime if DIST == CONT_NCX2 or DIST == CONT_NCF:
-        var goal = sd_log1p(dneg(p)) if UPPER else dlog(p)  # the lower tail's logarithm
+        var goal = sd_log1p(dneg(p)) if upper else dlog(p)  # the lower tail's logarithm
         comptime if DIST == CONT_NCX2:
             var h = dmul(D64_HALF, s1)
             var lam = dmul(D64_HALF, s2)
@@ -1897,8 +2270,8 @@ struct _ContRow[DIST: Int](SolvedLaw):
 
     @staticmethod
     @always_inline
-    def tail[UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
-        return cont_tail[Self.DIST, UPPER](x, s1, s2, s3)
+    def tail(x: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
+        return cont_tail_side[Self.DIST](x, s1, s2, s3, upper)
 
     @staticmethod
     @always_inline
@@ -1912,12 +2285,18 @@ struct _ContRow[DIST: Int](SolvedLaw):
 
     @staticmethod
     @always_inline
-    def low_quantile[UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
-        return _low_quantile[Self.DIST, UPPER](p, s1, s2, s3)
+    def low_quantile(p: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
+        return _low_quantile[Self.DIST](p, s1, s2, s3, upper)
 
 
 def _solve[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
     """x whose lower (or UPPER) tail is p, 0 < p <= 1/2: `quantile_solve` from the law's centre."""
+    return _solve_side[DIST](p, s1, s2, s3, UPPER)
+
+
+@always_inline
+def _solve_side[DIST: Int](p: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
+    """`_solve` with the side a word."""
     comptime LOG = DIST == CONT_INVGAUSS or DIST == CONT_NCX2 or DIST == CONT_NCF
     var w: D64
     var step = D64_ONE
@@ -1932,84 +2311,152 @@ def _solve[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
         step = dadd(D64_ONE, dabs(s2))
     else:
         w = D64_ZERO
-    return quantile_solve[_ContRow[DIST], LOG, UPPER](p, w, step, s1, s2, s3)
+    return quantile_solve[_ContRow[DIST], LOG](p, w, step, s1, s2, s3, upper)
 
 
-def quantile_solve[Law: SolvedLaw, LOG: Bool, UPPER: Bool](p: D64, centre: D64, first: D64, s1: D64, s2: D64,
-                                                            s3: D64) -> D64:
-    """x whose lower (or UPPER) tail is p, 0 < p <= 1/2, the one iteration of every solved quantile: over w = log x for the
+@always_inline
+def quantile_solve[Law: SolvedLaw, LOG: Bool](p: D64, centre: D64, first: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
+    """x whose lower (or `upper`) tail is p, 0 < p <= 1/2, the one iteration of every solved quantile: over w = log x for the
     laws on x > 0 (LOG), w = x for the others. The bracket grows from `centre` by doubling steps, the first `first`; then
     Newton steps on log(tail), which are bisections where they leave the bracket; the step from where the tail is within 1e-9
     of p is the last (the next one would be its square) and is taken on x itself. (Lane w831: the end was a step below 1e-9 of
     w itself, which is a hundredth of a narrow law's width: rel_breitwigner(1e6)'s quantiles stood a millionth of the peak's
-    width off.)"""
+    width off.) The steps are `_bracket_step`, `_bracket_low` and `_newton_step`: two loops everywhere but in an Apple kernel,
+    where they are turns of one loop over the law's one tail (the module note, ONE SITE): the same tails in the same order."""
     var w = centre
     var step = first
     var lo = D64_NEG_INF
     var hi = D64_INF
-    for _ in range(_DOUBLINGS):  # small-loop(the bracket's doublings)
-        var r = Law.tail[UPPER](dexp(w) if LOG else w, s1, s2, s3)
-        if disnan(r):
-            return D64_NAN
-        if (dgt(r, p) if UPPER else dlt(r, p)):
-            lo = w
-            if not deq(hi, D64_INF):
+    var answer = D64_NAN
+    comptime if is_apple_gpu():
+        var goal = dlog(p)
+        var shape = D64_ZERO
+        var bracketing = True
+        var left = _DOUBLINGS
+        while left > 0:  # small-loop(the bracket's doublings, then the Newton steps of one scalar)
+            left -= 1
+            var x = dexp(w) if LOG else w
+            var r = Law.tail(x, s1, s2, s3, upper)
+            if bracketing:
+                if disnan(r):
+                    return D64_NAN
+                if not _bracket_step(r, p, upper, w, step, lo, hi) and left > 0:
+                    continue
+                if _bracket_low[Law, LOG](p, lo, hi, s1, s2, s3, upper, answer):
+                    return answer
+                shape = Law.log_shape(s1, s2, s3)
+                w = dmul(D64_HALF, dadd(lo, hi))
+                bracketing = False
+                left = _STEPS
+                continue
+            var state = _newton_step[Law, LOG](x, r, p, goal, shape, s1, s2, s3, upper, w, lo, hi, answer)
+            if state == _SOLVE_ANSWER:
+                return answer
+            if state == _SOLVE_END:
                 break
-            w = dadd(w, step)
-        else:
-            hi = w
-            if not deq(lo, D64_NEG_INF):
+    else:
+        for _ in range(_DOUBLINGS):  # small-loop(the bracket's doublings)
+            var r = Law.tail(dexp(w) if LOG else w, s1, s2, s3, upper)
+            if disnan(r):
+                return D64_NAN
+            if _bracket_step(r, p, upper, w, step, lo, hi):
                 break
-            w = dsub(w, step)
-        step = dmul(D64_TWO, step)
+        if _bracket_low[Law, LOG](p, lo, hi, s1, s2, s3, upper, answer):
+            return answer
+        var goal = dlog(p)
+        var shape = Law.log_shape(s1, s2, s3)
+        w = dmul(D64_HALF, dadd(lo, hi))
+        for _ in range(_STEPS):  # small-loop(the Newton steps of one scalar)
+            var x = dexp(w) if LOG else w
+            var r = Law.tail(x, s1, s2, s3, upper)
+            var state = _newton_step[Law, LOG](x, r, p, goal, shape, s1, s2, s3, upper, w, lo, hi, answer)
+            if state == _SOLVE_ANSWER:
+                return answer
+            if state == _SOLVE_END:
+                break
+    return dexp(w) if LOG else w
+
+
+#: what `_newton_step` leaves its caller: another step, the answer, or a bracket with no word left inside it
+comptime _SOLVE_ON = 0
+comptime _SOLVE_ANSWER = 1
+comptime _SOLVE_END = 2
+
+
+@always_inline
+def _bracket_step(r: D64, p: D64, upper: Bool, mut w: D64, mut step: D64, mut lo: D64, mut hi: D64) -> Bool:
+    """One doubling of `quantile_solve`'s bracket from the tail r at w: True where both ends are held, else w moved on."""
+    if (dgt(r, p) if upper else dlt(r, p)):
+        lo = w
+        if not deq(hi, D64_INF):
+            return True
+        w = dadd(w, step)
+    else:
+        hi = w
+        if not deq(lo, D64_NEG_INF):
+            return True
+        w = dsub(w, step)
+    step = dmul(D64_TWO, step)
+    return False
+
+
+@always_inline
+def _bracket_low[Law: SolvedLaw, LOG: Bool](p: D64, lo: D64, hi: D64, s1: D64, s2: D64, s3: D64, upper: Bool,
+                                             mut answer: D64) -> Bool:
+    """Whether the bracket already holds the answer, and then that word."""
     comptime if LOG:
         if dlt(lo, _LOW_FROM):
             # x may be below e^-40: a law piled at 0 has its leading power there (lane w866, `_low_quantile`, which answers
             # NaN where x is not that small: one compare per call)
-            var closed = Law.low_quantile[UPPER](p, s1, s2, s3)
+            var closed = Law.low_quantile(p, s1, s2, s3, upper)
             if not disnan(closed):
-                return closed
+                answer = closed
+                return True
             if deq(dexp(hi), D64_ZERO):
-                return D64_ZERO  # below the float64 range
-    var goal = dlog(p)
-    var shape = Law.log_shape(s1, s2, s3)
-    w = dmul(D64_HALF, dadd(lo, hi))
-    for _ in range(_STEPS):  # small-loop(the Newton steps of one scalar)
-        var x = dexp(w) if LOG else w
-        var r = Law.tail[UPPER](x, s1, s2, s3)
-        if deq(r, p):
-            return x
-        if (dgt(r, p) if UPPER else dlt(r, p)):
-            lo = w
-        else:
-            hi = w
-        var next_ = D64_NAN
-        if dgt(r, D64_ZERO):
-            # the tail over its slope in w, from their logarithms: a density that has left the float64 range where its tail has
-            # not (a tail x^-3 past 1e77) is no slope of 0 (lanes w866 and w868, one repair: the last step divided by it and the
-            # quantile was +-inf, rel_breitwigner's at 1e-300 and invgauss(1e6)'s, and with it every mean over the quantiles)
-            var level = dlog(r)
-            var lp = Law.logpdf_at(x, s1, s2, s3, shape)
-            var gain = dexp(dsub(level, dadd(lp, w) if LOG else lp))
-            var off = dsub(level, goal)
-            if not dgt(dabs(off), _E_9):
-                # the last step, from the tails' own difference (their logarithms hold 1e-16 of 690, which is 1e-13 of the
-                # tail) and for LOG on x itself (w holds x to 1e-16 of |w|): lane w866, a quantile at 1e-300 stood 3e-13 off
-                var last = dmul(ddiv(dsub(r, p), p), gain)
-                comptime if LOG:
-                    last = dmul(x, last)
-                if not _finite(last):
-                    return x
-                return dadd(x, last) if UPPER else dsub(x, last)
-            var move = dmul(off, gain)
-            next_ = dadd(w, move) if UPPER else dsub(w, move)
-        if not (dgt(next_, lo) and dlt(next_, hi)):
-            w = dmul(D64_HALF, dadd(lo, hi))
-            if not (dgt(w, lo) and dlt(w, hi)):
-                break
-            continue
-        w = next_
-    return dexp(w) if LOG else w
+                answer = D64_ZERO  # below the float64 range
+                return True
+    return False
+
+
+@always_inline
+def _newton_step[Law: SolvedLaw, LOG: Bool](x: D64, r: D64, p: D64, goal: D64, shape: D64, s1: D64, s2: D64, s3: D64,
+                                             upper: Bool, mut w: D64, mut lo: D64, mut hi: D64, mut answer: D64) -> Int:
+    """One Newton step of `quantile_solve` from the tail r at x (its w): _SOLVE_ON with w moved, _SOLVE_ANSWER with `answer`, or
+    _SOLVE_END, w then the last word of the bracket."""
+    if deq(r, p):
+        answer = x
+        return _SOLVE_ANSWER
+    if (dgt(r, p) if upper else dlt(r, p)):
+        lo = w
+    else:
+        hi = w
+    var next_ = D64_NAN
+    if dgt(r, D64_ZERO):
+        # the tail over its slope in w, from their logarithms: a density that has left the float64 range where its tail has
+        # not (a tail x^-3 past 1e77) is no slope of 0 (lanes w866 and w868, one repair: the last step divided by it and the
+        # quantile was +-inf, rel_breitwigner's at 1e-300 and invgauss(1e6)'s, and with it every mean over the quantiles)
+        var level = dlog(r)
+        var lp = Law.logpdf_at(x, s1, s2, s3, shape)
+        var gain = dexp(dsub(level, dadd(lp, w) if LOG else lp))
+        var off = dsub(level, goal)
+        if not dgt(dabs(off), _E_9):
+            # the last step, from the tails' own difference (their logarithms hold 1e-16 of 690, which is 1e-13 of the
+            # tail) and for LOG on x itself (w holds x to 1e-16 of |w|): lane w866, a quantile at 1e-300 stood 3e-13 off
+            var last = dmul(ddiv(dsub(r, p), p), gain)
+            comptime if LOG:
+                last = dmul(x, last)
+            if not _finite(last):
+                answer = x
+                return _SOLVE_ANSWER
+            answer = dadd(x, last) if upper else dsub(x, last)
+            return _SOLVE_ANSWER
+        var move = dmul(off, gain)
+        next_ = dadd(w, move) if upper else dsub(w, move)
+    if not (dgt(next_, lo) and dlt(next_, hi)):
+        w = dmul(D64_HALF, dadd(lo, hi))
+        return _SOLVE_ON if dgt(w, lo) and dlt(w, hi) else _SOLVE_END
+    w = next_
+    return _SOLVE_ON
 
 
 def _vonmises_solve(p: D64, kappa: D64) -> D64:
@@ -2124,10 +2571,15 @@ def cont_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64) -> 
         return x if low == UPPER else dneg(x)
     else:
         var x: D64
-        if dle(q, D64_HALF):
-            x = _solve[DIST, UPPER](q, s1, s2, s3)
+        comptime if is_apple_gpu():
+            # (the two halves at one site: the module note, ONE SITE)
+            var asked = dle(q, D64_HALF)
+            x = _solve_side[DIST](q if asked else dsub(D64_ONE, q), s1, s2, s3, asked == UPPER)
         else:
-            x = _solve[DIST, not UPPER](dsub(D64_ONE, q), s1, s2, s3)
+            if dle(q, D64_HALF):
+                x = _solve[DIST, UPPER](q, s1, s2, s3)
+            else:
+                x = _solve[DIST, not UPPER](dsub(D64_ONE, q), s1, s2, s3)
         comptime if DIST == CONT_SKEWNORM:
             # BESIDE 0 the quantile of a law beside the normal one is taken once more from the distribution function less its
             # value at 0 (`_skew_centre_step`, lane w871): two compares a value, the step only there. |a| <= 1 keeps F(0) between

@@ -7,4 +7,4 @@ diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
 -            var slope = dsub(dadd(_logpdf_by[DIST](place[0], s1, s2, s3, shape, s4, team), place[1]), level)
 +            var slope = dsub(_logpdf_by[DIST](place[0], s1, s2, s3, shape, s4, team), level)  # SABOTAGE w868-infinite-step: the density over x for the one over the solver's variable, both columns
              var move = dmul(dsub(level, goal), dexp(dneg(slope)))
-             next_ = dadd(w, move) if UPPER else dsub(w, move)
+             next_ = dadd(w, move) if above else dsub(w, move)

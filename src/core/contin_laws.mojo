@@ -34,12 +34,14 @@ answered (each at its row): an infinite density at an end of the support is +inf
 No state, no allocation, no launch: bodies that inline into the host loop and every kernel.
 """
 from std.memory import bitcast
+from std.sys.info import is_apple_gpu
 from core.atan_d64 import datan_pos
 from core.contin_d64 import (
     CONT_COUNT, CONT_INVGAUSS, CONT_LOGNORM, CONT_NCF, CONT_NCX2, CONT_VONMISES, _asinh, _cauchy_low, _finite, _gev_log,
     _is_narrow, _log1p_square, _log_narrow_mass, _log_normal_mass, _ndtri_log, _positive, _power_end,
     _sin_half_square, _sinh,
-    cont_log_shape, cont_log_tail, cont_logpdf_at, cont_lower, cont_ok, cont_quantile, cont_tail, cont_upper,
+    cont_log_shape, cont_log_tail, cont_log_tail_side, cont_logpdf_at, cont_lower, cont_ok, cont_quantile, cont_tail, cont_tail_side,
+    cont_upper,
     gamma_low_log_tail, gamma_low_quantile, gamma_low_tail, normal_outside_log, quantile_solve, SolvedLaw, vm_far_log,
 )
 from core.contin_laws_integral import (
@@ -1496,15 +1498,22 @@ def _tail_is_a_logarithm(dist: Int) -> Bool:
 def _integral_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
     """The logarithm of a tail inside the support (core/contin_laws_integral.mojo): each lower tail that is a mirror's upper one is
     taken there."""
+    return _integral_log_side[DIST](x, s1, s2, s3, s4, UPPER)
+
+
+@always_inline
+def _integral_log_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper: Bool) -> D64:
+    """`_integral_log_tail` with the side a word (core/contin_d64.mojo's module note, ONE SITE): a compile-time one but in an Apple
+    kernel."""
     comptime if DIST == LAW_NORMINVGAUSS:
         # genhyperbolic at p = -1/2
-        return mix_log_upper(x if UPPER else dneg(x), dneg(D64_HALF), s1, s2 if UPPER else dneg(s2))
+        return mix_log_upper(x if upper else dneg(x), dneg(D64_HALF), s1, s2 if upper else dneg(s2))
     elif DIST == LAW_GENHYPERBOLIC:
-        return mix_log_upper(x if UPPER else dneg(x), s1, s2, s3 if UPPER else dneg(s3))
+        return mix_log_upper(x if upper else dneg(x), s1, s2, s3 if upper else dneg(s3))
     elif DIST == LAW_GENINVGAUSS:
-        return gig_log_upper(x if UPPER else ddiv(D64_ONE, x), s1 if UPPER else dneg(s1), s2)
+        return gig_log_upper(x if upper else ddiv(D64_ONE, x), s1 if upper else dneg(s1), s2)
     elif DIST == LAW_GAUSSHYPER:
-        comptime if UPPER:
+        if upper:
             # (lane w866) beside 0 the mirror's 1 - x has rounded x away: below a / 1024 that costs 1e-13 of the lower tail and
             # from 1e-16 down all of it (a small a piles the law there: the upper tail at 1e-300 was 1 for 0.57); one less the
             # lower tail holds 1e-16 of it. One compare per value
@@ -1516,27 +1525,118 @@ def _integral_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64
         else:
             return dsub(gauss_log_lower(x, s1, s2, s3, s4), gauss_log_lower(D64_ONE, s1, s2, s3, s4))
     elif DIST == LAW_DPARETO_LOGNORM:
-        return pareto_lognorm_log_tail(dlog(x), s1, s2, s3, s4, UPPER)
+        return pareto_lognorm_log_tail(dlog(x), s1, s2, s3, s4, upper)
     else:
         comptime assert DIST == LAW_STUDENTIZED_RANGE, "a law without a tail"
         var alone = LoneWorker()
-        return range_log[LT_STUDENT_SF if UPPER else LT_STUDENT_CDF](x, s1, s2, alone)
+        if upper:
+            return range_log[LT_STUDENT_SF](x, s1, s2, alone)
+        return range_log[LT_STUDENT_CDF](x, s1, s2, alone)
 
 
 def _integral_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
     """A tail inside the support of a row from LAW_INTEGRAL_FIRST on."""
+    return _integral_side[DIST](x, s1, s2, s3, s4, UPPER)
+
+
+@always_inline
+def _integral_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper: Bool) -> D64:
+    """`_integral_tail` with the side a word, as `_integral_log_side`."""
     comptime if _tail_is_a_logarithm(DIST):
-        return dmin(D64_ONE, dexp(_integral_log_tail[DIST, UPPER](x, s1, s2, s3, s4)))
+        return dmin(D64_ONE, dexp(_integral_log_side[DIST](x, s1, s2, s3, s4, upper)))
     elif DIST == LAW_IRWINHALL:
-        return irwin_low(dsub(s1, x) if UPPER else x, s1)
+        return irwin_low(dsub(s1, x) if upper else x, s1)
     elif DIST == LAW_KSONE:
-        return ksone_tail(x, s1, UPPER)
+        return ksone_tail(x, s1, upper)
     elif DIST == LAW_KSTWO:
-        return kstwo_tail(x, s1, UPPER)
+        return kstwo_tail(x, s1, upper)
     elif DIST == LAW_LANDAU:
-        return landau_tail(x, UPPER)
+        return landau_tail(x, upper)
     else:
-        return stable_tail(x, s1, s2, s3, UPPER)
+        return stable_tail(x, s1, s2, s3, upper)
+
+
+def _one_site(dist: Int) -> Bool:
+    """(compile time) The laws whose tail an Apple kernel holds once with the side a run-time word (core/contin_d64.mojo's module
+    note, ONE SITE): the integrals, and rice, whose tail is ncx2's."""
+    return dist >= LAW_INTEGRAL_FIRST or dist == LAW_RICE
+
+
+@always_inline
+def law_tail_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper: Bool) -> D64:
+    """`law_tail` with the side a word: a law without a one-site form, and every law but in an Apple kernel, is the call of that
+    side (a compile-time side folds to it)."""
+    comptime if DIST < CONT_COUNT:
+        return cont_tail_side[DIST](x, s1, s2, s3, upper)
+    elif is_apple_gpu() and _one_site(DIST):
+        if not dgt(x, law_lower[DIST](s1, s2, s3)):
+            return D64_ONE if upper else D64_ZERO
+        if not dlt(x, law_upper[DIST](s1, s2, s3)):
+            return D64_ZERO if upper else D64_ONE
+        return _inside_side[DIST](x, s1, s2, s3, s4, upper)
+    else:
+        return law_tail[DIST, True](x, s1, s2, s3, s4) if upper else law_tail[DIST, False](x, s1, s2, s3, s4)
+
+
+@always_inline
+def _inside_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper: Bool) -> D64:
+    """`law_tail` of a law of `_one_site` inside its support."""
+    comptime if DIST >= LAW_INTEGRAL_FIRST:
+        return _integral_side[DIST](x, s1, s2, s3, s4, upper)
+    else:
+        comptime assert DIST == LAW_RICE, "a law without a one-site tail"
+        if not upper and dlt(x, _E_150):  # (`law_tail`'s first case)
+            return dexp(_rice_low_log(x, s1))
+        return cont_tail_side[CONT_NCX2](dmul(x, x), D64_TWO, dmul(s1, s1), s3, upper)
+
+
+@always_inline
+def _log_inside_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper: Bool) -> D64:
+    """`law_log_tail` of a law of `_one_site` inside its support, in an Apple kernel: the tail asked for, and where it is above 1/2
+    the other one, are two turns at one site."""
+    var side = upper
+    var other = False
+    var v = D64_ZERO
+    comptime if _tail_is_a_logarithm(DIST):
+        for _ in range(2):  # small-loop(two tails of one value)
+            v = _integral_log_side[DIST](x, s1, s2, s3, s4, side)
+            if other or not dgt(v, dneg(_LN2)):
+                break
+            other = True
+            side = not upper
+        return sd_log1p(dneg(dmin(D64_ONE, dexp(v)))) if other else v
+    else:
+        for _ in range(2):  # small-loop(two tails of one value)
+            v = _inside_side[DIST](x, s1, s2, s3, s4, side)
+            if other or not dgt(v, D64_HALF):
+                break
+            other = True
+            side = not upper
+        if other:
+            return sd_log1p(dneg(v))
+        if dgt(v, _E_300):
+            return dlog(v)
+        comptime if DIST == LAW_RICE:
+            if not upper and dlt(x, _E_150):  # (`_far_log_tail`'s row)
+                return _rice_low_log(x, s1)
+            return cont_log_tail_side[CONT_NCX2](dmul(x, x), D64_TWO, dmul(s1, s1), D64_ZERO, upper)
+        else:
+            return _far_log_tail[DIST, True](x, v, s1, s2, s3) if upper else _far_log_tail[DIST, False](x, v, s1, s2, s3)
+
+
+@always_inline
+def law_log_tail_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper: Bool) -> D64:
+    """`law_log_tail` with the side a word, as `law_tail_side`."""
+    comptime if DIST < CONT_COUNT:
+        return cont_log_tail_side[DIST](x, s1, s2, s3, upper)
+    elif is_apple_gpu() and _one_site(DIST):
+        if not dgt(x, law_lower[DIST](s1, s2, s3)):
+            return D64_ZERO if upper else D64_NEG_INF
+        if not dlt(x, law_upper[DIST](s1, s2, s3)):
+            return D64_NEG_INF if upper else D64_ZERO
+        return dadd(_log_inside_side[DIST](x, s1, s2, s3, s4, upper), D64_ZERO)  # (-0 as +0)
+    else:
+        return law_log_tail[DIST, True](x, s1, s2, s3, s4) if upper else law_log_tail[DIST, False](x, s1, s2, s3, s4)
 
 
 def law_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64:
@@ -1592,6 +1692,8 @@ def law_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: 
                 r = dneg(e)
             else:
                 r = sd_log1mexp(e) if dgt(e, _E_300) else _law_hazard_log_of[DIST](x, e, s1, s2)
+        elif is_apple_gpu() and _one_site(DIST):
+            r = _log_inside_side[DIST](x, s1, s2, s3, s4, UPPER)
         elif _is_gamma_map(DIST):
             r = _gamma_log_tail[DIST, UPPER](x, s1, s2)
         elif DIST == LAW_BETAPRIME or DIST == LAW_JF_SKEW_T:
@@ -1866,9 +1968,21 @@ def range_log_tail[UPPER: Bool, Team: LineTeam](x: D64, k: D64, df: D64, mut tea
 
 def range_quantile[UPPER: Bool, Team: LineTeam](q: D64, k: D64, df: D64, mut team: Team) -> D64:
     """`law_quantile` of studentized_range, 0 < q < 1."""
-    if dle(q, D64_HALF):
-        return _integral_quantile[LAW_STUDENTIZED_RANGE, UPPER](q, k, df, D64_ZERO, D64_ZERO, team)
-    return _integral_quantile[LAW_STUDENTIZED_RANGE, not UPPER](dsub(D64_ONE, q), k, df, D64_ZERO, D64_ZERO, team)
+    return _integral_quantile_of[LAW_STUDENTIZED_RANGE, UPPER](q, k, df, D64_ZERO, D64_ZERO, team)
+
+
+@always_inline
+def _integral_quantile_of[DIST: Int, UPPER: Bool, Team: LineTeam](q: D64, s1: D64, s2: D64, s3: D64, s4: D64,
+                                                                  mut team: Team) -> D64:
+    """`_integral_quantile` on the smaller of q and 1 - q: a call a half, at one site in an Apple kernel (core/contin_d64.mojo's
+    module note, ONE SITE)."""
+    comptime if is_apple_gpu():
+        var asked = dle(q, D64_HALF)
+        return _integral_quantile_side[DIST](q if asked else dsub(D64_ONE, q), s1, s2, s3, s4, asked == UPPER, team)
+    else:
+        if dle(q, D64_HALF):
+            return _integral_quantile[DIST, UPPER](q, s1, s2, s3, s4, team)
+        return _integral_quantile[DIST, not UPPER](dsub(D64_ONE, q), s1, s2, s3, s4, team)
 
 
 def _by_log(dist: Int) -> Bool:
@@ -1878,13 +1992,16 @@ def _by_log(dist: Int) -> Bool:
 
 
 @always_inline
-def _tail_by[DIST: Int, UPPER: Bool, Team: LineTeam](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, mut team: Team) -> D64:
+def _tail_by[DIST: Int, Team: LineTeam](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, above: Bool, mut team: Team) -> D64:
+    """The lower tail, or for `above` the upper one, as `_integral_quantile` reads it."""
     comptime if DIST == LAW_STUDENTIZED_RANGE:
-        return range_tail[UPPER](x, s1, s2, team)
+        if above:
+            return range_tail[True](x, s1, s2, team)
+        return range_tail[False](x, s1, s2, team)
     elif _by_log(DIST):
-        return dexp(pareto_lognorm_log_tail(x, s1, s2, s3, s4, UPPER))
+        return dexp(pareto_lognorm_log_tail(x, s1, s2, s3, s4, above))
     else:
-        return law_tail[DIST, UPPER](x, s1, s2, s3, s4)
+        return law_tail_side[DIST](x, s1, s2, s3, s4, above)
 
 
 @always_inline
@@ -2192,8 +2309,8 @@ struct _LawRow[DIST: Int](SolvedLaw):
 
     @staticmethod
     @always_inline
-    def tail[UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
-        return law_tail[Self.DIST, UPPER](x, s1, s2, s3)
+    def tail(x: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
+        return law_tail[Self.DIST, True](x, s1, s2, s3) if upper else law_tail[Self.DIST, False](x, s1, s2, s3)
 
     @staticmethod
     @always_inline
@@ -2207,13 +2324,19 @@ struct _LawRow[DIST: Int](SolvedLaw):
 
     @staticmethod
     @always_inline
-    def low_quantile[UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
+    def low_quantile(p: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64:
         return D64_NAN  # (none of these laws is piled at 0: core/contin_d64.mojo `quantile_solve` goes on)
 
 
 def _law_solve[DIST: Int, UPPER: Bool](p: D64, s1: D64) -> D64:
     """x whose lower (or UPPER) tail is p, 0 < p <= 1/2, of exponnorm (over x) and of foldnorm, kstwobign and rel_breitwigner
     (over log x): core/contin_d64.mojo `quantile_solve` from the law's centre."""
+    return _law_solve_side[DIST](p, s1, UPPER)
+
+
+@always_inline
+def _law_solve_side[DIST: Int](p: D64, s1: D64, upper: Bool) -> D64:
+    """`_law_solve` with the side a word (core/contin_d64.mojo's module note, ONE SITE)."""
     comptime LOG = DIST != LAW_EXPONNORM
     var w = D64_ZERO
     var step = D64_ONE
@@ -2222,7 +2345,7 @@ def _law_solve[DIST: Int, UPPER: Bool](p: D64, s1: D64) -> D64:
         step = dadd(D64_ONE, s1)
     elif DIST == LAW_FOLDNORM or DIST == LAW_REL_BREITWIGNER:
         w = dlog(dmax(D64_ONE, s1))
-    return quantile_solve[_LawRow[DIST], LOG, UPPER](p, w, step, s1, D64_ZERO, D64_ZERO)
+    return quantile_solve[_LawRow[DIST], LOG](p, w, step, s1, D64_ZERO, D64_ZERO, upper)
 
 
 def _cosine_ppf(p: D64) -> D64:
@@ -2367,6 +2490,13 @@ def _integral_quantile[DIST: Int, UPPER: Bool, Team: LineTeam](p: D64, s1: D64, 
     iteration over `integral_place`'s variable (a bracket grown by doubling steps, Newton steps on the tail's logarithm held
     in it, the last one from within 1e-9 of it), with the law's fourth shape. `team` forms studentized_range's integrals; the other laws read
     none of it."""
+    return _integral_quantile_side[DIST](p, s1, s2, s3, s4, UPPER, team)
+
+
+@always_inline
+def _integral_quantile_side[DIST: Int, Team: LineTeam](p: D64, s1: D64, s2: D64, s3: D64, s4: D64, above: Bool,
+                                                       mut team: Team) -> D64:
+    """`_integral_quantile` with the side a word: the upper tail's for `above`."""
     var lower = law_lower[DIST](s1, s2, s3)
     var upper = law_upper[DIST](s1, s2, s3)
     var w = D64_ZERO
@@ -2376,10 +2506,10 @@ def _integral_quantile[DIST: Int, UPPER: Bool, Team: LineTeam](p: D64, s1: D64, 
     var lo = D64_NEG_INF
     var hi = D64_INF
     for _ in range(64 if _by_log(DIST) else 12):  # small-loop(the bracket's doublings: past +-4095 no double is left, but log x goes on)
-        var r = _tail_by[DIST, UPPER](_solve_place[DIST](w, lower, upper)[0], s1, s2, s3, s4, team)
+        var r = _tail_by[DIST](_solve_place[DIST](w, lower, upper)[0], s1, s2, s3, s4, above, team)
         if disnan(r):
             return D64_NAN
-        if (dgt(r, p) if UPPER else dlt(r, p)):
+        if (dgt(r, p) if above else dlt(r, p)):
             lo = w
             if not deq(hi, D64_INF):
                 break
@@ -2399,10 +2529,10 @@ def _integral_quantile[DIST: Int, UPPER: Bool, Team: LineTeam](p: D64, s1: D64, 
     w = dmul(D64_HALF, dadd(lo, hi))
     for _ in range(_STEPS):  # small-loop(the Newton steps of one scalar)
         var place = _solve_place[DIST](w, lower, upper)
-        var r = _tail_by[DIST, UPPER](place[0], s1, s2, s3, s4, team)
+        var r = _tail_by[DIST](place[0], s1, s2, s3, s4, above, team)
         if deq(r, p):
             break
-        if (dgt(r, p) if UPPER else dlt(r, p)):
+        if (dgt(r, p) if above else dlt(r, p)):
             lo = w
         else:
             hi = w
@@ -2411,7 +2541,7 @@ def _integral_quantile[DIST: Int, UPPER: Bool, Team: LineTeam](p: D64, s1: D64, 
             var level = dlog(r)
             var slope = dsub(dadd(_logpdf_by[DIST](place[0], s1, s2, s3, shape, s4, team), place[1]), level)
             var move = dmul(dsub(level, goal), dexp(dneg(slope)))
-            next_ = dadd(w, move) if UPPER else dsub(w, move)
+            next_ = dadd(w, move) if above else dsub(w, move)
             # (the one stop is the tail's: within 1e-9 of the goal, and the step taken from there squares it. A step in w below
             # 1e-9 ends nothing: a law far narrower than 1 moves that little while its tail is still off, lanes w831 and w836.
             # Where the density has left the float64 range before the tail the step is infinite, and the bracket is halved to its
@@ -2466,9 +2596,7 @@ def law_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64, s4: 
         return cont_quantile[DIST, UPPER](q, s1, s2, s3)
     elif DIST >= LAW_INTEGRAL_FIRST:
         var alone = LoneWorker()
-        if dle(q, D64_HALF):
-            return _integral_quantile[DIST, UPPER](q, s1, s2, s3, s4, alone)
-        return _integral_quantile[DIST, not UPPER](dsub(D64_ONE, q), s1, s2, s3, s4, alone)
+        return _integral_quantile_of[DIST, UPPER](q, s1, s2, s3, s4, alone)
     elif SIDE != 0:
         var e = dneg(dlog(q)) if UPPER == (SIDE == 1) else dneg(sd_log1p(dneg(q)))
         return _law_hazard_inverse[DIST](dlog(e), e, s1, s2, s3)
@@ -2594,6 +2722,10 @@ def law_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64, s4: 
     else:
         comptime assert (DIST == LAW_EXPONNORM or DIST == LAW_FOLDNORM or DIST == LAW_KSTWOBIGN
                          or DIST == LAW_REL_BREITWIGNER), "a law without a quantile"
-        if dle(q, D64_HALF):
-            return _law_solve[DIST, UPPER](q, s1)
-        return _law_solve[DIST, not UPPER](dsub(D64_ONE, q), s1)
+        comptime if is_apple_gpu():
+            var asked = dle(q, D64_HALF)
+            return _law_solve_side[DIST](q if asked else dsub(D64_ONE, q), s1, asked == UPPER)
+        else:
+            if dle(q, D64_HALF):
+                return _law_solve[DIST, UPPER](q, s1)
+            return _law_solve[DIST, not UPPER](dsub(D64_ONE, q), s1)
