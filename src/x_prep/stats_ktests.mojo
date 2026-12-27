@@ -1627,8 +1627,8 @@ def sk_dist_form_unit[DIST: Int, FORM: Int](t: Int, f: FP, q: IP):
     word q[6] is FORM (a word that is no other formula's is SK_DIST_KS, as its chain reads it). The device launches the kernel of
     the law AND of the formula, chosen once a stage from that word (x_prep/device.mojo `_launch_form`, lane w952, 2026-12-26):
     AGENTS.md part 6, a kernel does not choose among many float formulas by a run-time code. Before, one kernel a law held all
-    six, each with its own copies of the law's tail and quantile; Apple's Metal linker grew past the laptop's memory on
-    skewnorm's. The bodies are the chain's own: one body each, both columns."""
+    six, each with its own copies of the law's tail and quantile; Apple's Metal linker passed 4 GiB on each of the six such
+    kernels tried alone, and on five censored ones (x_prep/stats_censored.mojo) that hold one formula. The bodies are the chain's own: one body each, both columns."""
     comptime if FORM == SK_DIST_NLL:
         _nll_block[DIST](t, f, q)
     elif FORM == SK_DIST_CVM:

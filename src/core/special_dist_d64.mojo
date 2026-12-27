@@ -388,9 +388,9 @@ def gl16_at(k: Int, mut x: D64, mut w: D64):
     """Node k of 0 .. 7 above the middle of the 16-point Gauss-Legendre rule into x, and its weight into w.
 
     TWO WORDS, NOT A TWO-WORD VECTOR (lane w952, 2026-12-26; AGENTS.md part 6). This was `gl16_node(k) -> Pair`: one of eight
-    constant vectors chosen by the caller's loop variable. The one prep kernel on which Apple's Metal linker grew without bound held
-    it (skewnorm's quantile, core/contin_d64.mojo `_skew_centre_step`); that this form is the cause is not proved by a build. The
-    compares are the ones it made, in their order."""
+    constant vectors chosen by the caller's loop variable. Not a repair of the Metal linker's
+    memory: of the eleven distribution kernels that each took it past 4 GiB alone (2026-12-26), ten did not hold this function. The
+    compares are the ones the vector form made, in their order."""
     if k < 4:
         if k == 0:
             x = _X0
