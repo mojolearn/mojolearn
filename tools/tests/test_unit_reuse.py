@@ -428,6 +428,59 @@ def test_the_macos_link_names_every_library_by_rpath_and_its_consumers_find_it()
         assert words in (ROOT / rel).read_text(), rel
 
 
+# ---- the code key (lane w968; the reader's own cases are tools/tests/test_mojo_code.py)
+
+COMMENTED = '# why it is shared\ndef shared():\n    """Shared by the front and alpha."""\n    pass  # nothing\n'
+
+
+def test_a_comment_or_docstring_edit_moves_no_key_and_a_string_edit_moves_it(tmp_path):
+    base = facts(staged(tmp_path, "a"))
+    assert base.code and moved(base, facts(staged(tmp_path, "b", core__shared=COMMENTED))) == []
+    text = 'def shared():\n    var s = "# data"\n'
+    one = facts(staged(tmp_path, "c", core__shared=text))
+    assert moved(base, one) == ["alpha", "front"]
+    assert moved(one, facts(staged(tmp_path, "d", core__shared=text.replace("# data", "# other")))) == ["alpha", "front"]
+    assert moved(one, facts(staged(tmp_path, "e", core__shared=text + "# a note\n"))) == []
+
+
+def test_a_flag_that_compiles_line_numbers_in_keys_every_file_raw(tmp_path):
+    flags = FLAGS + ["--debug-level", "full"]
+    assert ur.raw_flags(flags) == "--debug-level" and ur.raw_flags(FLAGS) == ""
+    assert ur.raw_flags(["-D", "ASSERT=all"]) == "ASSERT=all" and ur.raw_flags(["-g"]) == "-g"
+    base = facts(staged(tmp_path, "a"), flags=flags)
+    assert not base.code
+    assert moved(base, facts(staged(tmp_path, "b", core__shared=COMMENTED), flags=flags)) == ["alpha", "front"]
+
+
+def test_a_comment_edit_of_a_shared_file_takes_every_library_and_the_rows_carry_the_new_seam(tmp_path):
+    tree1, out1 = first_build(tmp_path)
+    tree2, out2 = staged(tmp_path, "tree2", core__shared=COMMENTED), tmp_path / "out2"
+    r = reuse(tree2, out2, out1)
+    assert r.facts.seams["alpha"] != facts(tree1).seams["alpha"]  # the raw seam moved with the comment
+    assert r.take(ROOTS) == []
+    rows, fronts = us.read_units(out2)
+    assert {x["unit"]: x["seam"] for x in rows} == {n: r.facts.seams[n] for n in ("alpha", "beta")}
+    assert fronts[r.front_file]["seams"] == r.facts.seams
+    # a third build of the same tree takes from the second
+    assert reuse(tree2, tmp_path / "out3", out2).take(ROOTS) == []
+
+
+def test_a_row_that_is_not_the_one_its_build_recorded_is_not_taken(tmp_path):
+    _tree1, out1 = first_build(tmp_path)
+    rows, fronts = us.read_units(out1)
+    for row in rows:
+        if row["unit"] == "alpha":
+            row["seam"] = "0" * 64
+    us.write_units(out1, rows, fronts)
+    r = reuse(staged(tmp_path, "tree2", core__shared=COMMENTED), tmp_path / "out2", out1)
+    assert [n for n, _root in r.take(ROOTS)] == ["alpha"]
+    assert r.why["alpha"] == "its seam with the front is not this tree's"
+
+
+def test_the_code_reader_is_in_no_librarys_key():
+    assert "tools/ops/mojo_code.py" not in capi_split.KEY_BUILD  # its form words are in every digest it gives
+
+
 def test_the_module_is_in_no_librarys_key():
     # it changes no compiled byte; were it keyed, an edit of it would rebuild every library
     assert "tools/ops/unit_reuse.py" not in capi_split.KEY_BUILD
