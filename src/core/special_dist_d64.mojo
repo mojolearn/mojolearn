@@ -384,23 +384,43 @@ def sx_smirnovi(n: D64, p: D64) -> D64:
 
 
 @always_inline
-def gl16_node(k: Int) -> Pair:
-    """Node k of 0 .. 7 above the middle of the 16-point Gauss-Legendre rule, and its weight."""
+def gl16_at(k: Int, mut x: D64, mut w: D64):
+    """Node k of 0 .. 7 above the middle of the 16-point Gauss-Legendre rule into x, and its weight into w.
+
+    TWO WORDS, NOT A TWO-WORD VECTOR (lane w952, 2026-12-26; AGENTS.md part 6). This was `gl16_node(k) -> Pair`: one of eight
+    constant vectors chosen by the caller's loop variable. Not a repair of the Metal linker's
+    memory: of the eleven distribution kernels that each took it past 4 GiB alone (2026-12-26), ten did not hold this function. The
+    compares are the ones the vector form made, in their order."""
     if k < 4:
         if k == 0:
-            return Pair(_X0, _W0)
+            x = _X0
+            w = _W0
+            return
         if k == 1:
-            return Pair(_X1, _W1)
+            x = _X1
+            w = _W1
+            return
         if k == 2:
-            return Pair(_X2, _W2)
-        return Pair(_X3, _W3)
+            x = _X2
+            w = _W2
+            return
+        x = _X3
+        w = _W3
+        return
     if k == 4:
-        return Pair(_X4, _W4)
+        x = _X4
+        w = _W4
+        return
     if k == 5:
-        return Pair(_X5, _W5)
+        x = _X5
+        w = _W5
+        return
     if k == 6:
-        return Pair(_X6, _W6)
-    return Pair(_X7, _W7)
+        x = _X6
+        w = _W6
+        return
+    x = _X7
+    w = _W7
 
 
 def _owen_inside(h: D64, a: D64) -> D64:
@@ -414,14 +434,16 @@ def _owen_inside(h: D64, a: D64) -> D64:
     for i in range(panels):  # small-loop(at most four panels)
         var middle = dmul(half, dfrom_int(2 * i + 1))
         for k in range(8):  # small-loop(the rule's pairs of nodes)
-            var node = gl16_node(k)
-            var off = dmul(half, node[0])
+            var gx = D64_ZERO
+            var gw = D64_ZERO
+            gl16_at(k, gx, gw)
+            var off = dmul(half, gx)
             var one = dadd(middle, off)
             var two = dsub(middle, off)
             var oo = dmul(one, one)
             var tt = dmul(two, two)
             var sum = dadd(ddiv(dexp(dmul(hh, oo)), dadd(D64_ONE, oo)), ddiv(dexp(dmul(hh, tt)), dadd(D64_ONE, tt)))
-            total = dadd(total, dmul(node[1], sum))
+            total = dadd(total, dmul(gw, sum))
     return dmul(dmul(dmul(half, total), dexp(hh)), _INV_TWO_PI)
 
 

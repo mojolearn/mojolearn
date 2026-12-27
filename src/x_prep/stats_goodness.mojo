@@ -414,22 +414,22 @@ def sg_ak_g_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
-def _critical(i: Int, m: D64) -> D64:
-    """The critical value i of the k-sample statistic for m = k - 1 (Scholz and Stephens 1987, table 2)."""
+def _critical[I: Int](m: D64) -> D64:
+    """Critical value I (compile time: lane w952) of the k-sample statistic for m = k - 1 (Scholz and Stephens 1987, table 2)."""
     comptime w0 = SIMD[DType.uint64, 8](dw(0.675), dw(1.281), dw(1.645), dw(1.96), dw(2.326), dw(2.573), dw(3.085), 0)
     comptime w1 = SIMD[DType.uint64, 8](dw(-0.245), dw(0.25), dw(0.678), dw(1.149), dw(1.822), dw(2.364), dw(3.615), 0)
     comptime w2 = SIMD[DType.uint64, 8](dw(-0.105), dw(-0.305), dw(-0.362), dw(-0.391), dw(-0.396), dw(-0.345), dw(-0.154), 0)
     var b0 = w0
     var b1 = w1
     var b2 = w2
-    return dadd(b0[i], dadd(ddiv(b1[i], dsqrt(m)), ddiv(b2[i], m)))
+    return dadd(b0[I], dadd(ddiv(b1[I], dsqrt(m)), ddiv(b2[I], m)))
 
 
 @always_inline
-def _critical_level(i: Int) -> D64:
+def _critical_level[I: Int]() -> D64:
     comptime words = SIMD[DType.uint64, 8](dw(0.25), dw(0.1), dw(0.05), dw(0.025), dw(0.01), dw(0.005), dw(0.001), 0)
     var level = words
-    return level[i]
+    return level[I]
 
 
 @always_inline
@@ -439,31 +439,31 @@ def _level_of(x: D64, m: D64) -> D64:
     var seven = dfrom_int(7)
     var mean = D64_ZERO
     var c0 = D64_ZERO
-    for i in range(7):  # small-loop(the critical values)
-        mean = dadd(mean, _critical(i, m))
-        c0 = dadd(c0, dlog(_critical_level(i)))
+    comptime for i in range(7):  # (the seven critical values, each lane a compile-time one)
+        mean = dadd(mean, _critical[i](m))
+        c0 = dadd(c0, dlog(_critical_level[i]()))
     mean = ddiv(mean, seven)
     c0 = ddiv(c0, seven)
     var s2 = D64_ZERO
     var s3 = D64_ZERO
     var c1 = D64_ZERO
-    for i in range(7):  # small-loop(the critical values)
-        var e = dsub(_critical(i, m), mean)
+    comptime for i in range(7):  # (the seven critical values, each lane a compile-time one)
+        var e = dsub(_critical[i](m), mean)
         s2 = dadd(s2, dmul(e, e))
         s3 = dadd(s3, dmul(e, dmul(e, e)))
-        c1 = dadd(c1, dmul(e, dlog(_critical_level(i))))
+        c1 = dadd(c1, dmul(e, dlog(_critical_level[i]())))
     var turn = ddiv(s3, s2)
     var flat = ddiv(s2, seven)
     var top = D64_ZERO
     var under = D64_ZERO
-    for i in range(7):  # small-loop(the critical values)
-        var e = dsub(_critical(i, m), mean)
+    comptime for i in range(7):  # (the seven critical values, each lane a compile-time one)
+        var e = dsub(_critical[i](m), mean)
         var second = dsub(dmul(dsub(e, turn), e), flat)
         under = dadd(under, dmul(second, second))
-        top = dadd(top, dmul(second, dlog(_critical_level(i))))
-    var e = dsub(x, mean)
-    var line = dadd(c0, dmul(ddiv(c1, s2), e))
-    return dexp(dadd(line, dmul(ddiv(top, under), dsub(dmul(dsub(e, turn), e), flat))))
+        top = dadd(top, dmul(second, dlog(_critical_level[i]())))
+    var away = dsub(x, mean)
+    var line = dadd(c0, dmul(ddiv(c1, s2), away))
+    return dexp(dadd(line, dmul(ddiv(top, under), dsub(dmul(dsub(away, turn), away), flat))))
 
 
 def sg_ak_fin_unit(t: Int, f: FP, q: IP):
@@ -515,11 +515,11 @@ def sg_ak_fin_unit(t: Int, f: FP, q: IP):
         var top = dadd(dmul(dadd(dmul(dadd(dmul(ca, nn), cb), nn), cc), nn), cd)
         var under = dmul(dmul(dfrom_int(total - 1), dfrom_int(total - 2)), dfrom_int(total - 3))
         stat = ddiv(dsub(a2, m), dsqrt(ddiv(top, under)))
-        if dlt(stat, _critical(0, m)):
-            pv = _critical_level(0)
+        if dlt(stat, _critical[0](m)):
+            pv = _critical_level[0]()
             cap = Float32(-1)
-        elif dgt(stat, _critical(6, m)):
-            pv = _critical_level(6)
+        elif dgt(stat, _critical[6](m)):
+            pv = _critical_level[6]()
             cap = Float32(1)
         elif not disnan(stat):
             pv = _level_of(stat, m)

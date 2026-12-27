@@ -79,5 +79,10 @@ Not named by CLAUDE.md, AGENTS.md, current tools or the current briefs, or super
 for Metal with the product's own command, for diagnosis only: it records every command Apple's `metal` runs, keeps each
 kernel's AIR file, names the failing kernel and writes `replay.sh`, its link alone. Exit code 3: no kernel was compiled,
 so the run proves nothing. `--list` prints the unit's parts; `--parts a,b` and `--without a,b` compile some of them;
-`--cells 0-69,72` compiles those kernels of `src/interpolate/run.mojo`; `--sdk-minimum` compiles the kernels for the installed SDK's macOS. One compile, through
-`tools/compile_slot.sh`; no library key holds the tool, and nothing it writes ships.
+`--cells 0-69,72` compiles those kernels of `src/interpolate/run.mojo`; `--sdk-minimum` compiles the kernels for the installed SDK's macOS;
+`--unit prep --prep-op "SK_DIST + ST_MORE + CONT_SKEWNORM"` compiles one stage kernel of unit prep by its op word, and
+`--prep-unit-fn "module:function[values]"` a kernel of one prep unit function alone. One compile, through
+`tools/compile_slot.sh` and its memory watcher (`tools/ops/compile_memory_guard.sh`): when the watcher ends the compile, the
+result line says `grew=1`, the kernel file that was in the linker's hands is kept and named with the functions only it
+holds, and `replay.sh` links it alone, again inside the slot. Never run a kept command outside the slot. No library key
+holds the tool, and nothing it writes ships.

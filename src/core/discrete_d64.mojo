@@ -49,7 +49,7 @@ from core.d64_words import (
 )
 from core.contin_d64 import _ncx2_logpdf, _ncx2_tail  # skellam's law is the noncentral chi-squared one's
 from core.special_d64 import sd_expm1, sd_gammaln, sd_log1mexp, sd_log1p, sd_zeta, sd_zeta_riemann
-from core.special_dist_d64 import gl16_node
+from core.special_dist_d64 import gl16_at
 from core.special_elem_d64 import sx_expn
 from core.tails_d64 import (
     _d_gamma_log_front, _q, d_betainc, d_betaincc, d_beta_log_front, d_gammainc, d_gammaincc, d_log_gamma_ratio,
@@ -544,11 +544,13 @@ def _betanbinom_between(lo: D64, hi: D64, n: D64, a: D64, b: D64) -> D64:
         var middle = dadd(u, half)
         var panel = D64_ZERO
         for j in range(8):  # small-loop(the rule's nodes)
-            var node = gl16_node(j)
-            var off = dmul(half, node[0])
+            var gx = D64_ZERO
+            var gw = D64_ZERO
+            gl16_at(j, gx, gw)
+            var off = dmul(half, gx)
             var pair = dadd(_betanbinom_mass(dexp(dadd(middle, off)), n, a, b),
                             _betanbinom_mass(dexp(dsub(middle, off)), n, a, b))
-            panel = dadd(panel, dmul(node[1], pair))
+            panel = dadd(panel, dmul(gw, pair))
         panel = dmul(half, panel)
         total = dadd(total, panel)
         u = dadd(u, width)

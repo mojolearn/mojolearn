@@ -26,7 +26,7 @@ from core.d64_words import (
 from core.dd_words import DD, dd_add, dd_div, dd_mul_d, dd_of, dd_scale, dd_two_sum
 from core.special_bessel_d64 import _ik, _jy, sx_iv, sx_jv, sx_kv, sx_yv
 from core.special_d64 import sd_expm1, sd_gammaln_pub, sd_log1p_core, _sd_is_inf, _sd_is_integer
-from core.special_dist_d64 import gl16_node
+from core.special_dist_d64 import gl16_at
 from core.special_elem_d64 import sx_cbrt, sx_sincos
 from core.special_gamma_d64 import sx_gammasgn, sx_is_odd, sx_rgamma
 
@@ -429,10 +429,12 @@ def _struve_integral(v: D64, x: D64) -> D64:
     for i in range(panels):  # small-loop(the panels of one scalar: at most 20000)
         var middle = dmul(half, dfrom_int(2 * i + 1))
         for k in range(16):  # small-loop(the rule's nodes)
-            var node = gl16_node(k >> 1)
-            var t = dadd(middle, _signed(dmul(half, node[0]), (k & 1) != 0))
+            var gx = D64_ZERO
+            var gw = D64_ZERO
+            gl16_at(k >> 1, gx, gw)
+            var t = dadd(middle, _signed(dmul(half, gx), (k & 1) != 0))
             var fall = dexp(dmul(power, sd_log1p_core(dneg(dmul(t, t)))))
-            total = dadd(total, dmul(dmul(node[1], fall), sx_sincos(dmul(x, t))[0]))
+            total = dadd(total, dmul(dmul(gw, fall), sx_sincos(dmul(x, t))[0]))
     var level = dsub(dmul(v, dlog(dmul(D64_HALF, x))), sd_gammaln_pub(dadd(v, D64_HALF)))
     return _times_exp(dmul(dmul(dmul(D64_TWO, _INV_SQRT_PI), half), total), level)
 
