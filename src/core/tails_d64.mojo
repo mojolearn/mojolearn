@@ -30,10 +30,13 @@ chi-square and t tail copies of the audit); those copies are deleted and their c
                                  prefix x^a e^-x / Gamma(a) is formed for a >= 10 as a (log1p(t) - t) + log(a / 2 pi) / 2
                                  - delta(a), t = (x - a) / a, delta the Stirling series (Boost's construction), so a
                                  large a loses no digits to log Gamma(a)
-  d_betainc / d_betaincc         I_x(a, b) and its complement: NR 6.4's continued fraction on the side of the mean
-                                 that converges (O(sqrt(max(a, b))) terms, bounded by `_d_betacf_terms`, which follows
+  d_betainc / d_betaincc         I_x(a, b) and its complement: DiDonato and Morris' continued fraction in
+                                 lambda = a y - b x (`_d_beta_fraction`) on the side of the mean that converges
+                                 (O(sqrt(max(a, b))) terms, bounded by `_d_beta_fraction_terms`, which follows
                                  the shapes: NaN, no result, only past max(a, b) = 1e16 near the mean), the other side
-                                 by I_x(a, b) = 1 - I_y(b, a), y = 1 - x given exactly by the caller; the prefix
+                                 by I_x(a, b) = 1 - I_y(b, a), y = 1 - x given by the caller (a law whose own argument
+                                 gives lambda to more digits than x and y do hands it over: `D_LAM_GIVEN`,
+                                 `D_LAM_ADD`); the prefix
                                  x^a y^b / B(a, b) for large a and b in the same log1p form around the mode
                                  (a log1p(s) + b log1p(r), s = (x - x0) / x0, x0 = a / (a + b))
   d_gammaincinv / d_gammainccinv NR 3rd ed. 6.2.1 `invgammp`: the starting value, then Halley steps on P (or on Q for
@@ -117,7 +120,7 @@ comptime _NEG_TWO = UInt64(0xC000000000000000)
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _LN2 = UInt64(0x3FE62E42FEFA39EF)           # 0.6931471805599453
 #: the gamma series and fraction outside Temme's band converge within a few hundred terms for every a (the bound is a
-#: guard; the beta fraction's bound follows its shapes, `_d_betacf_terms`)
+#: guard; the beta fraction's bound follows its shapes, `_d_beta_fraction_terms`)
 comptime _TERMS = 200000
 #: Halley steps of an inverse (NR takes 10 for the beta, 12 for the gamma; a step after convergence moves nothing)
 comptime _HALLEY = 20
@@ -721,15 +724,37 @@ def d_gamma_inv_of(a: D64, y: D64, upper: Bool) -> D64:
 # ================================================================ the incomplete beta function
 
 
-#: the beta fraction's first term bound: it is at least `_d_betacf_terms` for every max(a, b) up to about 3700, so the
-#: bound that follows the shapes (a square root) is formed only by a fraction still running past it
+#: the beta fraction's first term bound: it is at least `_d_beta_fraction_terms` for every max(a, b) up to about 3700, so
+#: the bound that follows the shapes (a square root) is formed only by a fraction still running past it
 comptime _CF_FIRST = 4096
+
+#: WHERE THE INCOMPLETE BETA'S lambda = a y - b x COMES FROM (`_d_beta_pick_any`'s LAM, a compile-time word). lambda is
+#: (a + b) (x0 - x), the distance of x below the mean x0 = a / (a + b) in the shapes' units; the prefix around the mode and
+#: the continued fraction read it, and far from 0 it is a difference of two products next to each other.
+#:   D_LAM_NONE   from x and y themselves with whole products (`_d_beta_lam`): right for a caller whose x and y are the data;
+#:   D_LAM_GIVEN  the caller's own word: the F law, whose a y - b x is dfn dfd (1 - x) / (2 (dfn x + dfd)) with no difference
+#:                but 1 - x (from its rounded w / (w + dfd) and dfd / (w + dfd) it lost sigma / 18 rounding errors, sigma^2 =
+#:                a b / (a + b): 1e-11 of a far logarithm at two degrees of freedom of 2e12);
+#:   D_LAM_ADD    `_d_beta_lam` plus the caller's word: the beta law and scipy.special.betainc, whose x is the datum and whose
+#:                y = 1 - x is rounded below x = 1/2: the word is a ((1 - y) - x), what a y lacks (exact; 0 from 1/2 on).
+comptime D_LAM_NONE = 0
+comptime D_LAM_GIVEN = 1
+comptime D_LAM_ADD = 2
 
 
 @always_inline
-def _d_betacf_terms(a: D64, b: D64) -> Int:
-    """The term bound of `_d_betacf` past `_CF_FIRST`: 200 + 64 ceil(sqrt(max(a, b))). The fraction converges in
-    O(sqrt(max(a, b))) terms (NR 6.4) and stops at convergence; the bound follows the shapes so that no shape, however
+def _d_beta_lam(a: D64, b: D64, x: D64, y: D64) -> D64:
+    """lambda = a y - b x with its two products whole (lane w869's statements of `d_beta_log_front`, which reads them here
+    now: out of x - x0, x0 rounded, a (x - x0) / x0 was off by a's last places, 5e-12 of I at a = 5e4)."""
+    var ay = dmul(a, y)
+    var bx = dmul(b, x)
+    return dadd(dsub(ay, bx), dsub(dfma(a, y, dneg(ay)), dfma(b, x, dneg(bx))))
+
+
+@always_inline
+def _d_beta_fraction_terms(a: D64, b: D64) -> Int:
+    """The term bound of `_d_beta_fraction` past `_CF_FIRST`: 200 + 64 ceil(sqrt(max(a, b))). The fraction converges in
+    O(sqrt(max(a, b))) terms and stops at convergence; the bound follows the shapes so that no shape, however
     large, is cut short (every max(a, b) up to 1e16; past that 0, and the fraction answers NaN)."""
     var root = dsqrt(dmax(a, b))
     if dgt(root, dfrom_int(100000000)):
@@ -737,37 +762,60 @@ def _d_betacf_terms(a: D64, b: D64) -> Int:
     return 200 + 64 * dceil_int(root)
 
 
-def _d_betacf(a: D64, b: D64, x: D64) -> D64:
-    """NR 6.4 `betacf`: the continued fraction of I_x(a, b) (modified Lentz); NaN when it has not converged within
-    the bound (no result, as SciPy answers when its series does not converge)."""
-    var qab = dadd(a, b)
-    var qap = dadd(a, D64_ONE)
-    var qam = dsub(a, D64_ONE)
-    var c = D64_ONE
-    var d = _clamp_tiny(dsub(D64_ONE, ddiv(dmul(qab, x), qap)))
-    d = ddiv(D64_ONE, d)
-    var h = d
+def _d_beta_fraction(a: D64, b: D64, x: D64, y: D64, lam: D64) -> D64:
+    """I_x(a, b) B(a, b) / (x^a y^b) for x below the mean, y = 1 - x, lam = a y - b x: DiDonato and Morris' continued fraction
+    (ACM TOMS 18 (1992) 360-373, Algorithm 708 `bfrac`; the even part of DLMF 8.17.22),
+        1 / (beta_0 + alpha_1 / (beta_1 + alpha_2 / (beta_2 + ..))),
+        alpha_n = (a + n - 1) (a + b + n - 1) n (b - n) x^2 / (a + 2n - 1)^2,
+        beta_n = n + n (b - n) x / (a + 2n - 1) + (a + n) (lam + 1 + n (1 + y)) / (a + 2n + 1),
+    by the forward recurrence of its numerators and denominators, both scaled by the denominator after every step (TOMS
+    708's), stopped where two convergents in a row are within one rounding of each other; NaN when it has not converged
+    within the bound (no result, as SciPy answers when its series does not converge).
+    WHY THIS FRACTION (lane w961; it replaces NR 6.4's `betacf`, the same fraction a term at a time): there every second
+    partial denominator is 1 less a number next to 1 once a shape is large, (lam + 1 + ..) / a formed as 1 - (a + b) x /
+    (a + 1), and an a-th of the rounding of 1 was lost at every level: eps a / lam of the fraction, 1e-4 of it at a = 5e14
+    (stats.t.logsf(40, 1e15): 1e-7 of the logarithm), some thirty rounding errors at a = b = 1000 a standard deviation
+    from the mean. Here that
+    difference is lam + 1 itself, handed over whole, and every other term is a sum of terms of one sign or a small
+    correction of one: the fraction holds a few rounding errors at every shape, on both sides of the tail at 1e-300
+    (the value and its far logarithm read this one function).
+    The quotients (a + n - 1) / (a + 2n - 1) are formed as written, not through 1 / a as TOMS 708 scales them, so a shape
+    below 1e-154 does not square 1 / a out of the float64 range."""
+    var c = dadd(D64_ONE, lam)
+    var yp1 = dadd(y, D64_ONE)
+    var up = a                      # a + n - 1 of the step to come
+    var s = dadd(a, D64_ONE)        # a + 2n - 1 of the step to come
+    var an = D64_ZERO
+    var bn = D64_ONE
+    var anp1 = D64_ONE
+    var bnp1 = dmul(ddiv(a, s), c)  # beta_0
+    var r = ddiv(D64_ONE, bnp1)
     var bound = _CF_FIRST
-    var m = 1
-    while m <= bound:  # small-loop(continued-fraction terms of one scalar)
-        var fm = dfrom_int(m)
-        var m2 = dmul(D64_TWO, fm)
-        var aa = ddiv(dmul(dmul(fm, dsub(b, fm)), x), dmul(dadd(qam, m2), dadd(a, m2)))
-        d = _clamp_tiny(dadd(D64_ONE, dmul(aa, d)))
-        c = _clamp_tiny(dadd(D64_ONE, ddiv(aa, c)))
-        d = ddiv(D64_ONE, d)
-        h = dmul(h, dmul(d, c))
-        aa = ddiv(dneg(dmul(dmul(dadd(a, fm), dadd(qab, fm)), x)), dmul(dadd(a, m2), dadd(qap, m2)))
-        d = _clamp_tiny(dadd(D64_ONE, dmul(aa, d)))
-        c = _clamp_tiny(dadd(D64_ONE, ddiv(aa, c)))
-        d = ddiv(D64_ONE, d)
-        var delta = dmul(d, c)
-        h = dmul(h, delta)
-        if dle(dabs(dsub(delta, D64_ONE)), _ULP1):
-            return h
-        if m == _CF_FIRST:
-            bound = max(_CF_FIRST, _d_betacf_terms(a, b))
-        m += 1
+    var n = 1
+    while n <= bound:  # small-loop(continued-fraction terms of one scalar)
+        var fn = dfrom_int(n)
+        var w = dmul(dmul(fn, dsub(b, fn)), x)
+        var alpha = dmul(dmul(ddiv(up, s), ddiv(dadd(up, b), s)), dmul(w, x))
+        up = dadd(up, D64_ONE)
+        var beta = dadd(dadd(fn, ddiv(w, s)), dmul(ddiv(up, dadd(s, D64_TWO)), dadd(c, dmul(fn, yp1))))
+        s = dadd(s, D64_TWO)
+        var t = dadd(dmul(alpha, an), dmul(beta, anp1))
+        an = anp1
+        anp1 = t
+        t = dadd(dmul(alpha, bn), dmul(beta, bnp1))
+        bn = bnp1
+        bnp1 = t
+        var r0 = r
+        r = ddiv(anp1, bnp1)
+        if dle(dabs(dsub(r, r0)), dmul(_ULP1, r)):
+            return r
+        an = ddiv(an, bnp1)
+        bn = ddiv(bn, bnp1)
+        anp1 = r
+        bnp1 = D64_ONE
+        if n == _CF_FIRST:
+            bound = max(_CF_FIRST, _d_beta_fraction_terms(a, b))
+        n += 1
     return D64_NAN
 
 
@@ -789,20 +837,40 @@ def d_beta_log_front(a: D64, b: D64, x: D64, y: D64) -> D64:
     return d_beta_log_front_arm(a, b, x, y)
 
 
+def d_beta_log_front_lam(a: D64, b: D64, x: D64, y: D64, lam: D64) -> D64:
+    """`d_beta_log_front` with lambda = a y - b x given (`D_LAM_GIVEN`): the incomplete beta's last route, which has formed it
+    for its continued fraction, and the F law's density."""
+    return _d_beta_front_of[D_LAM_GIVEN](a, b, x, y, lam)
+
+
+def d_beta_log_front_add(a: D64, b: D64, x: D64, y: D64, lacks: D64) -> D64:
+    """`d_beta_log_front` with what a y lacks given (`D_LAM_ADD`: the beta law's density, x the datum)."""
+    return _d_beta_front_of[D_LAM_ADD](a, b, x, y, lacks)
+
+
 @always_inline
 def d_beta_log_front_arm(a: D64, b: D64, x: D64, y: D64) -> D64:
     """`d_beta_log_front`'s statements, inlined: for an Apple kernel that reads several prefixes as turns of a short loop
     (core/discrete_d64.mojo), which keeps one site only where its body is the inlined function (AGENTS.md part 6)."""
+    return _d_beta_front_of[D_LAM_NONE](a, b, x, y, D64_ZERO)
+
+
+@always_inline
+def _d_beta_front_of[LAM: Int](a: D64, b: D64, x: D64, y: D64, lam_in: D64) -> D64:
+    """`d_beta_log_front`'s statements, lambda from where LAM says (the note at `D_LAM_NONE`; `lam_in` is not read for
+    D_LAM_NONE). Only two shapes of 10 or more read lambda, and D_LAM_NONE and D_LAM_ADD form it there."""
     var big_a = dge(a, _STIRLING_FROM)
     var big_b = dge(b, _STIRLING_FROM)
     if big_a and big_b:
         var ab = dadd(a, b)
         # (lane w870: the logarithms of x and y and the quotients a / ab, b / ab are formed only where they are read)
-        # lambda = (a + b) (y - y0) = a y - b x, its products whole (lane w869: out of x - x0, x0 rounded, a s was off by a's last
-        # places, 5e-12 of I at a = 5e4); s = -lambda / a and r = lambda / b, so a s + b r is 0 and is not formed
-        var ay = dmul(a, y)
-        var bx = dmul(b, x)
-        var lam = dadd(dsub(ay, bx), dsub(dfma(a, y, dneg(ay)), dfma(b, x, dneg(bx))))
+        # lambda = (a + b) (y - y0) = a y - b x, its products whole (`_d_beta_lam`); s = -lambda / a and r = lambda / b, so
+        # a s + b r is 0 and is not formed
+        var lam = lam_in
+        comptime if LAM == D_LAM_NONE:
+            lam = _d_beta_lam(a, b, x, y)
+        elif LAM == D_LAM_ADD:
+            lam = dadd(_d_beta_lam(a, b, x, y), lam_in)
         var s = dneg(ddiv(lam, a))
         var r = ddiv(lam, b)
         var near_x = dlt(dabs(s), D64_HALF)
