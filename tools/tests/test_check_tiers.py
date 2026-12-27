@@ -504,7 +504,9 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "tailsmore", "tailslast", "laws", "recipe", "evidence", "index",
                                         "filters", "special", "specialmore", "speciallast", "optimize", "optsearch",
                                         "integrate", "kalman", "kalmanwide", "kalmanfit", "stagebase", "stagemap",
-                                        "stagecells", "stagetests", "stagefits", "stagesums", "stagelast", "fpeight", "fpeightnn"}
+                                        "stagecells", "stagetests", "stagefits", "stagesums", "stagelast", "fpeight", "fpeightnn",
+                                        "launchbase", "launchrows", "launchrowsmore", "launchlaws", "launchlawsmore",
+                                        "launchlawslast", "launchfits", "launchsums", "launchcensored"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
@@ -528,10 +530,14 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     assert callees["statespace/seam_host_run.mojo"] == {"kalman", "kalmanwide", "kalmanfit"}
     assert callees["x_prep/host/seam_stages.mojo"] == {"stagebase", "stagemap", "stagecells", "stagetests", "stagefits",
                                                        "stagesums", "stagelast"}
+    # lane w956: the device runner's stage kernels, by range of op words
+    assert callees["x_prep/seam_launch.mojo"] == {"launchbase", "launchrows", "launchrowsmore", "launchlaws",
+                                                  "launchlawsmore", "launchlawslast", "launchfits", "launchsums",
+                                                  "launchcensored"}
     assert callees["pkpd/seam_pkpd.mojo"] == callees["core/seam_state.mojo"] == {"pharma"}
     assert callees["spatial/seam_condensed.mojo"] == {"stats"}
     for stack in ("linalg", "nnrt", "nnseq", "nnkern", "nntrain", "prep", "nbr", "specialmore", "speciallast", "kalman",
-                  "kalmanwide", "kalmanfit", "stagebase", "stagelast"):
+                  "kalmanwide", "kalmanfit", "stagebase", "stagelast", "launchbase", "launchcensored"):
         assert any(stack in units for units in callees.values()), stack
 
 

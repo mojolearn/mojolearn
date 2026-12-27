@@ -627,4 +627,14 @@ one read and one call, where it was nine compares and a call (`capi/split/front/
 library keeps the compares. A native check that imports the runner itself is compiled from the single form and still takes
 about 58 GiB.
 
-ROOM. 61 units of the 64 `SPLIT_UNIT_SLOTS` allows.
+THE STAGE KERNELS (lane w956, 2026-12-27; written, not yet measured). On a GPU column `prep` still compiled every stage kernel
+of the generic launch (`x_prep/device.mojo`): 9.5 GiB against the host's 1.0, and on the 16 GiB laptop that builds the Apple
+library more than 16 once a continuous law was six kernels (654 of that kind), before one kernel was linked. A kernel is a
+module of its own with a copy of everything it reaches, so the memory follows the kernels' count times what each reaches. They
+are cut out by range of op words (`core/device_launch_ranges.mojo`) into the nine units `launchbase`, `launchrows`,
+`launchrowsmore`, `launchlaws`, `launchlawsmore`, `launchlawslast`, `launchfits`, `launchsums` and `launchcensored`
+(`x_prep/launch.mojo`), predicted at 2 to 5 GiB each on Metal and `prep` near 1.5; a stage's generic launch is one read of a
+kept address and one call where it was nine compares and a call (`capi/split/front/x_prep/seam_launch.mojo`). On a CPU column
+the nine hold nothing. The prediction and what refutes it: `~/mojolearn-evidence/w956/MODEL.txt`.
+
+ROOM. 71 units of the 128 `SPLIT_UNIT_SLOTS` allows (64 until lane w956).
