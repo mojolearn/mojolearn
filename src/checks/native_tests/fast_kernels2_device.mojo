@@ -34,7 +34,7 @@ from core.d64_words import D64_ZERO, dadd, dmul, dv, dw
 from gemm.gemm_f64_fast import gemm_f64_host
 from gemm.contract import OP_NN, OP_NT
 from training.ce_weighted_fast import ce_weighted_fast
-from solver.impl.cd import cd_fast_multi_device_fit
+from solver.impl.cd_fast import cd_fast_covariance_fit
 from core.device_plan import device_plan_current
 
 
@@ -163,8 +163,8 @@ def test_cd_covariance_form() raises:
     var squared = upload[DType.float32](ctx, hs)
     ctx.enqueue_memset(coef, Float32(0.0))
     # (lane w520-s1a: the fit takes l2_alpha and returns (epochs run, the duality gap of its last check))
-    var fit = cd_fast_multi_device_fit(plan, ctx, x, 4, 2, y, coef, squared, 10, Float32(2.0), Float32(1e-4),
-                                       Float32(0.0))
+    var fit = cd_fast_covariance_fit(plan, ctx, x, 4, 2, y, coef, squared, 10, Float32(2.0), Float32(1e-4),
+                                     Float32(0.0))
     var n_iter = fit[0]
     var got = List[Float32](length=2, fill=Float32(0.0))
     ctx.enqueue_copy(dst_ptr=got.unsafe_ptr(), src_buf=coef)

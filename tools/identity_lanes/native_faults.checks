@@ -1345,7 +1345,20 @@ checks/native_tests/program_periodic_check.mojo	autograd/sabotage/driver_gaps_ar
 # cross_vendor.Coordinator with DistributedProgram.join. Caught by driver_gaps_check unit 0.
 checks/native_tests/driver_gaps_check.mojo	core/sabotage/driver_gaps_mixed_protocols.patch
 # ---- fast-kernels2 (lane fast-kernels2, 2026-12-07): the options a fast library opened with a new kernel; one arm each
-# faults-fk2-cd-fast-soft: solver/impl/cd.mojo:1175 cd_fast_gram_sweep_kernel's soft threshold drops l1_alpha (device);
+# faults-w964-cd-random-repeat: solver/impl/cd.mojo cd_step_kernel[True] and cd_fused_step_kernel[True] take a coordinate
+# drawn twice in a row for 0 (device); Lasso / ElasticNet selection='random' on the row sweeps in a build with
+# MOJOLEARN_CD_RANDOM_FUSED. Caught by cd_routes_device test_random_sweeps_reach_the_worked_answer and
+# test_random_sweeps_are_the_in_place_updates (they call the sweep itself, in every build)
+checks/native_tests/cd_routes_device.mojo	solver/sabotage/w964_cd_random_repeat.patch
+# faults-w964-cd-fast-given-diagonal: solver/impl/cd_fast.mojo cd_fast_covariance_fit reads a given Gram matrix's first
+# column as its diagonal (device); Lasso / ElasticNet precompute given as an array in a fast library built with
+# MOJOLEARN_CD_FAST_GRAM_SWEEPS. Caught by cd_routes_device test_covariance_form_reads_a_given_matrix
+checks/native_tests/cd_routes_device.mojo	solver/sabotage/w964_cd_fast_given_diagonal.patch
+# faults-w964-enetcv-fast-cyclic: x_linear/enetcv_fast.mojo _cd_block[True] visits the coordinates in the cyclic order
+# (device); LassoCV / ElasticNetCV selection='random' in a fast library. Caught by cd_routes_device
+# test_fast_lassocv_draws_its_coordinates
+checks/native_tests/cd_routes_device.mojo	x_linear/sabotage/w964_enetcv_fast_cyclic.patch
+# faults-fk2-cd-fast-soft: solver/impl/cd_fast.mojo cd_fast_gram_sweep_kernel's soft threshold drops l1_alpha (device);
 # Lasso / ElasticNet fitted with several devices in a fast library (was parallel_classical.fit_coordinate_descent). Caught by fast_kernels2_device
 # test_cd_covariance_form (one GPU: the plan is single, so the root's gemm_nt forms G). C smoke: none (two devices)
 checks/native_tests/fast_kernels2_device.mojo	solver/sabotage/fk2_cd_fast_soft.patch
