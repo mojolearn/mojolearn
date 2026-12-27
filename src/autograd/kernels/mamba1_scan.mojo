@@ -515,7 +515,7 @@ def selective_scan_checkpoint_fn(
             var _l1_a8 = Int32(dim)
             def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7, imm _l1_a8}:
                 selective_scan_checkpoint_kernel_cell[MAX_DSTATE](gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8)
-            host_launch(_launch_1, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 0)
+            host_launch(_launch_1, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 48 * seqlen * MAX_DSTATE)  # (lane w944a: these launches stated 0; one index's scalar operations from its cell's loops, mamba1_scan_body.mojo)
         else:
             comptime kern = selective_scan_checkpoint_kernel[MAX_DSTATE]
             ctx.enqueue_function[kern](
@@ -695,7 +695,7 @@ def selective_scan_bwd_scan_into(
             var _l2_a13 = Int32(dim)
             def _launch_2(gid_: Int) {imm _l2_a0, imm _l2_a1, imm _l2_a2, imm _l2_a3, imm _l2_a4, imm _l2_a5, imm _l2_a6, imm _l2_a7, imm _l2_a8, imm _l2_a9, imm _l2_a10, imm _l2_a11, imm _l2_a12, imm _l2_a13}:
                 selective_scan_bwd_scan_kernel_cell[MAX_DSTATE](gid_, _l2_a0, _l2_a1, _l2_a2, _l2_a3, _l2_a4, _l2_a5, _l2_a6, _l2_a7, _l2_a8, _l2_a9, _l2_a10, _l2_a11, _l2_a12, _l2_a13)
-            host_launch(_launch_2, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 0)
+            host_launch(_launch_2, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 64 * seqlen * MAX_DSTATE)
         else:
             comptime kern = selective_scan_bwd_scan_kernel[MAX_DSTATE]
             ctx.enqueue_function[kern](
@@ -953,7 +953,7 @@ def mamba_bwd_dbc_into(
             var _l3_a8 = Int32(dim)
             def _launch_3(gid_: Int) {imm _l3_a0, imm _l3_a1, imm _l3_a2, imm _l3_a3, imm _l3_a4, imm _l3_a5, imm _l3_a6, imm _l3_a7, imm _l3_a8}:
                 mamba_bwd_dbc_atomic_kernel_cell[MAX_DSTATE](gid_, _l3_a0, _l3_a1, _l3_a2, _l3_a3, _l3_a4, _l3_a5, _l3_a6, _l3_a7, _l3_a8)
-            host_launch(_launch_3, launch_count((_grid(m * dim, block_size), 1, 1), (block_size, 1, 1)), 0)
+            host_launch(_launch_3, launch_count((_grid(m * dim, block_size), 1, 1), (block_size, 1, 1)), 8 * MAX_DSTATE)
         else:
             comptime akern = mamba_bwd_dbc_atomic_kernel[MAX_DSTATE]
             ctx.enqueue_function[akern](
@@ -987,7 +987,7 @@ def mamba_bwd_dbc_into(
         var _l4_a10 = Int32(part[1])
         def _launch_4(gid_: Int) {imm _l4_a0, imm _l4_a1, imm _l4_a2, imm _l4_a3, imm _l4_a4, imm _l4_a5, imm _l4_a6, imm _l4_a7, imm _l4_a8, imm _l4_a9, imm _l4_a10}:
             mamba_bwd_dbc_kernel_cell[MAX_DSTATE](gid_, _l4_a0, _l4_a1, _l4_a2, _l4_a3, _l4_a4, _l4_a5, _l4_a6, _l4_a7, _l4_a8, _l4_a9, _l4_a10)
-        host_launch(_launch_4, launch_count((_grid(m * MAX_DSTATE, block_size), 1, 1), (block_size, 1, 1)), 0)
+        host_launch(_launch_4, launch_count((_grid(m * MAX_DSTATE, block_size), 1, 1), (block_size, 1, 1)), 8 * dim)
     else:
         comptime kern = mamba_bwd_dbc_kernel[MAX_DSTATE]
         ctx.enqueue_function[kern](
@@ -1224,7 +1224,7 @@ def mamba_bwd_da_into(
             var _l5_a9 = Int32(dim)
             def _launch_5(gid_: Int) {imm _l5_a0, imm _l5_a1, imm _l5_a2, imm _l5_a3, imm _l5_a4, imm _l5_a5, imm _l5_a6, imm _l5_a7, imm _l5_a8, imm _l5_a9}:
                 mamba_bwd_da_partial_kernel_cell[MAX_DSTATE](gid_, _l5_a0, _l5_a1, _l5_a2, _l5_a3, _l5_a4, _l5_a5, _l5_a6, _l5_a7, _l5_a8, _l5_a9)
-            host_launch(_launch_5, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 0)
+            host_launch(_launch_5, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 8 * seqlen)
         else:
             comptime akern = mamba_bwd_da_partial_kernel[MAX_DSTATE]
             ctx.enqueue_function[akern](
@@ -1263,7 +1263,7 @@ def mamba_bwd_da_into(
         var _l6_a9 = Int32(dim)
         def _launch_6(gid_: Int) {imm _l6_a0, imm _l6_a1, imm _l6_a2, imm _l6_a3, imm _l6_a4, imm _l6_a5, imm _l6_a6, imm _l6_a7, imm _l6_a8, imm _l6_a9}:
             mamba_bwd_da_partial_kernel_cell[MAX_DSTATE](gid_, _l6_a0, _l6_a1, _l6_a2, _l6_a3, _l6_a4, _l6_a5, _l6_a6, _l6_a7, _l6_a8, _l6_a9)
-        host_launch(_launch_6, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 0)
+        host_launch(_launch_6, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 8 * seqlen)
     else:
         comptime kern = mamba_bwd_da_partial_kernel[MAX_DSTATE]
         ctx.enqueue_function[kern](
@@ -1289,7 +1289,7 @@ def mamba_bwd_da_into(
         var _l7_a3 = Int32(width)
         def _launch_7(gid_: Int) {imm _l7_a0, imm _l7_a1, imm _l7_a2, imm _l7_a3}:
             mamba_bwd_param_fold_kernel_cell(gid_, _l7_a0, _l7_a1, _l7_a2, _l7_a3)
-        host_launch(_launch_7, launch_count((_grid(width, BWD_CELL_TPB), 1, 1), (BWD_CELL_TPB, 1, 1)), 0)
+        host_launch(_launch_7, launch_count((_grid(width, BWD_CELL_TPB), 1, 1), (BWD_CELL_TPB, 1, 1)), 4 * batch)
     else:
         ctx.enqueue_function[mamba_bwd_param_fold_kernel](
             dA.unsafe_ptr(),
@@ -1327,7 +1327,7 @@ def mamba_bwd_param_fold_into(
         var _l8_a3 = Int32(width)
         def _launch_8(gid_: Int) {imm _l8_a0, imm _l8_a1, imm _l8_a2, imm _l8_a3}:
             mamba_bwd_param_fold_kernel_cell(gid_, _l8_a0, _l8_a1, _l8_a2, _l8_a3)
-        host_launch(_launch_8, launch_count((_grid(width, BWD_CELL_TPB), 1, 1), (BWD_CELL_TPB, 1, 1)), 0)
+        host_launch(_launch_8, launch_count((_grid(width, BWD_CELL_TPB), 1, 1), (BWD_CELL_TPB, 1, 1)), 4 * batch)
     else:
         ctx.enqueue_function[mamba_bwd_param_fold_kernel](
             output.unsafe_ptr(),
@@ -1399,7 +1399,7 @@ def mamba_bwd_da_log_into(
         var _l9_a3 = Int32(n)
         def _launch_9(gid_: Int) {imm _l9_a0, imm _l9_a1, imm _l9_a2, imm _l9_a3}:
             mamba_bwd_da_log_kernel_cell(gid_, _l9_a0, _l9_a1, _l9_a2, _l9_a3)
-        host_launch(_launch_9, launch_count((_grid(n, BWD_CELL_TPB), 1, 1), (BWD_CELL_TPB, 1, 1)), 0)
+        host_launch(_launch_9, launch_count((_grid(n, BWD_CELL_TPB), 1, 1), (BWD_CELL_TPB, 1, 1)), 40)
     else:
         ctx.enqueue_function[mamba_bwd_da_log_kernel](
             dA_log.unsafe_ptr(),

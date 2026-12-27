@@ -516,7 +516,7 @@ def selective_scan_fn(
                 var _l1_a11 = Int32(dim)
                 def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7, imm _l1_a8, imm _l1_a9, imm _l1_a10, imm _l1_a11}:
                     selective_scan_fwd_kernel_cell[MAX_DSTATE](gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8, _l1_a9, _l1_a10, _l1_a11)
-                host_launch(_launch_1, launch_count((grid, 1, 1), (block_size, 1, 1)), 0)
+                host_launch(_launch_1, launch_count((grid, 1, 1), (block_size, 1, 1)), 48 * seqlen * MAX_DSTATE)  # (lane w944a: it stated 0; a channel's scan is seqlen steps of MAX_DSTATE states, an exponential each)
             else:
                 comptime kern = selective_scan_fwd_kernel[MAX_DSTATE]
                 ctx.enqueue_function[kern](

@@ -1109,7 +1109,7 @@ def mamba_rms_norm(
             var _l1_a5 = Int32(d_model)
             def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5}:
                 mamba_rms_norm_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5)
-            host_launch(_launch_1, launch_count((_grid(m), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+            host_launch(_launch_1, launch_count((_grid(m), 1, 1), (MAMBA_TPB, 1, 1)), 12 * d_model)  # (lane w944a: these launches stated 0; one index's scalar operations from its cell's loops)
         else:
             ctx.enqueue_function[mamba_rms_norm_kernel](
                 sumsq.unsafe_ptr(),
@@ -1141,7 +1141,7 @@ def _mamba_rms_tree_launches(
         var _l2_a3 = Int32(d_model)
         def _launch_2(gid_: Int) {imm _l2_a0, imm _l2_a1, imm _l2_a2, imm _l2_a3}:
             mamba_rms_lane_kernel_cell(gid_, _l2_a0, _l2_a1, _l2_a2, _l2_a3)
-        host_launch(_launch_2, launch_count((_grid(m * MAMBA_RMS_LANES), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+        host_launch(_launch_2, launch_count((_grid(m * MAMBA_RMS_LANES), 1, 1), (MAMBA_TPB, 1, 1)), 4 * (d_model // MAMBA_RMS_LANES + 1))
     else:
         ctx.enqueue_function[mamba_rms_lane_kernel](
             part,
@@ -1158,7 +1158,7 @@ def _mamba_rms_tree_launches(
         var _l3_a2 = Int32(m)
         def _launch_3(gid_: Int) {imm _l3_a0, imm _l3_a1, imm _l3_a2}:
             mamba_rms_tree_kernel_cell(gid_, _l3_a0, _l3_a1, _l3_a2)
-        host_launch(_launch_3, launch_count((_grid(m), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+        host_launch(_launch_3, launch_count((_grid(m), 1, 1), (MAMBA_TPB, 1, 1)), 4 * MAMBA_RMS_LANES + 16)
     else:
         ctx.enqueue_function[mamba_rms_tree_kernel](
             sumsq.unsafe_ptr(),
@@ -1177,7 +1177,7 @@ def _mamba_rms_tree_launches(
         var _l4_a5 = Int32(d_model)
         def _launch_4(gid_: Int) {imm _l4_a0, imm _l4_a1, imm _l4_a2, imm _l4_a3, imm _l4_a4, imm _l4_a5}:
             mamba_rms_out_kernel_cell(gid_, _l4_a0, _l4_a1, _l4_a2, _l4_a3, _l4_a4, _l4_a5)
-        host_launch(_launch_4, launch_count((_grid(m * d_model), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+        host_launch(_launch_4, launch_count((_grid(m * d_model), 1, 1), (MAMBA_TPB, 1, 1)), 16)
     else:
         ctx.enqueue_function[mamba_rms_out_kernel](
             out_buf.unsafe_ptr(),
@@ -1453,7 +1453,7 @@ def causal_conv1d_fn(
             var _l5_a8 = Int32(d_inner)
             def _launch_5(gid_: Int) {imm _l5_a0, imm _l5_a1, imm _l5_a2, imm _l5_a3, imm _l5_a4, imm _l5_a5, imm _l5_a6, imm _l5_a7, imm _l5_a8}:
                 causal_conv1d_cell_kernel_cell(gid_, _l5_a0, _l5_a1, _l5_a2, _l5_a3, _l5_a4, _l5_a5, _l5_a6, _l5_a7, _l5_a8)
-            host_launch(_launch_5, launch_count((_grid(b * l * d_inner), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+            host_launch(_launch_5, launch_count((_grid(b * l * d_inner), 1, 1), (MAMBA_TPB, 1, 1)), 4 * D_CONV + 48)
         else:
             ctx.enqueue_function[causal_conv1d_cell_kernel](
                 conv_out.unsafe_ptr(),
@@ -1482,7 +1482,7 @@ def causal_conv1d_fn(
             var _l6_a8 = Int32(d_inner)
             def _launch_6(gid_: Int) {imm _l6_a0, imm _l6_a1, imm _l6_a2, imm _l6_a3, imm _l6_a4, imm _l6_a5, imm _l6_a6, imm _l6_a7, imm _l6_a8}:
                 causal_conv1d_fn_kernel_cell(gid_, _l6_a0, _l6_a1, _l6_a2, _l6_a3, _l6_a4, _l6_a5, _l6_a6, _l6_a7, _l6_a8)
-            host_launch(_launch_6, launch_count((_grid(b * d_inner), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+            host_launch(_launch_6, launch_count((_grid(b * d_inner), 1, 1), (MAMBA_TPB, 1, 1)), l * (4 * D_CONV + 48))
         else:
             ctx.enqueue_function[causal_conv1d_fn_kernel](
                 conv_out.unsafe_ptr(),
@@ -1507,7 +1507,7 @@ def causal_conv1d_fn(
         var _l7_a5 = Int32(d_inner)
         def _launch_7(gid_: Int) {imm _l7_a0, imm _l7_a1, imm _l7_a2, imm _l7_a3, imm _l7_a4, imm _l7_a5}:
             causal_conv1d_window_kernel_cell(gid_, _l7_a0, _l7_a1, _l7_a2, _l7_a3, _l7_a4, _l7_a5)
-        host_launch(_launch_7, launch_count((_grid(b * d_inner), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+        host_launch(_launch_7, launch_count((_grid(b * d_inner), 1, 1), (MAMBA_TPB, 1, 1)), 4 * D_CONV)
     else:
         ctx.enqueue_function[causal_conv1d_window_kernel](
             new_win.unsafe_ptr(),
@@ -1719,7 +1719,7 @@ def mamba_selective_scan(
         var _l8_a4 = Int32(di)
         def _launch_8(gid_: Int) {imm _l8_a0, imm _l8_a1, imm _l8_a2, imm _l8_a3, imm _l8_a4}:
             softplus_delta_kernel_cell(gid_, _l8_a0, _l8_a1, _l8_a2, _l8_a3, _l8_a4)
-        host_launch(_launch_8, launch_count((_grid(m * di), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+        host_launch(_launch_8, launch_count((_grid(m * di), 1, 1), (MAMBA_TPB, 1, 1)), 48)
     else:
         ctx.enqueue_function[softplus_delta_kernel](
             stages.softplus_out.unsafe_ptr(),
@@ -2053,7 +2053,7 @@ def mamba_mixer_forward(
         var _l10_a2 = Int32(di * D_STATE)
         def _launch_10(gid_: Int) {imm _l10_a0, imm _l10_a1, imm _l10_a2}:
             mamba_a_from_a_log_kernel_cell(gid_, _l10_a0, _l10_a1, _l10_a2)
-        host_launch(_launch_10, launch_count((_grid(di * D_STATE), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+        host_launch(_launch_10, launch_count((_grid(di * D_STATE), 1, 1), (MAMBA_TPB, 1, 1)), 40)
     else:
         ctx.enqueue_function[mamba_a_from_a_log_kernel](
             stages.a_out.unsafe_ptr(),
@@ -2119,7 +2119,7 @@ def mamba_mixer_forward(
         var _l11_a6 = Int32(xr)
         def _launch_11(gid_: Int) {imm _l11_a0, imm _l11_a1, imm _l11_a2, imm _l11_a3, imm _l11_a4, imm _l11_a5, imm _l11_a6}:
             split_x_proj_kernel_cell(gid_, _l11_a0, _l11_a1, _l11_a2, _l11_a3, _l11_a4, _l11_a5, _l11_a6)
-        host_launch(_launch_11, launch_count((_grid(m), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+        host_launch(_launch_11, launch_count((_grid(m), 1, 1), (MAMBA_TPB, 1, 1)), 4 * (r + 2 * D_STATE))
     else:
         ctx.enqueue_function[split_x_proj_kernel](
             stages.dt_low.unsafe_ptr(),
