@@ -57,7 +57,8 @@ from core.d64_words import (
     dlog, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfloor, dfrom_int, dto_int, dfrom_f32, dto_f32,
     dcanon,
 )
-from core.d64_math import D64_PI, dlgamma, drgamma1p_parts, dsinpi, dcospi, dbessel_i0
+from std.sys.info import is_apple_gpu
+from core.d64_math import D64_PI, d_horner, dlgamma, drgamma1p_parts, dsinpi, dcospi, dbessel_i0
 
 # ---- constants: the words of their float64 literals, converted at compile time (a kernel holds no Float64)
 comptime _ERX = bitcast[DType.uint64](Float64(8.45062911510467529297e-01))
@@ -246,40 +247,21 @@ def _sd_is_inf(x: D64) -> Bool:
 @always_inline
 def _erf_pq_small(z: D64) -> D64:
     """y = pp(z) / qq(z) of fdlibm's |x| < 0.84375 branch."""
-    var r = _PP4
-    r = _sd_horner(r, z, _PP3)
-    r = _sd_horner(r, z, _PP2)
-    r = _sd_horner(r, z, _PP1)
-    r = _sd_horner(r, z, _PP0)
-    var s = _QQ5
-    s = _sd_horner(s, z, _QQ4)
-    s = _sd_horner(s, z, _QQ3)
-    s = _sd_horner(s, z, _QQ2)
-    s = _sd_horner(s, z, _QQ1)
-    s = _sd_horner(s, z, D64_ONE)
+    # (lane w953: each chain is core/d64_math.mojo `d_horner`, the steps `_sd_horner` took one by one: the same statements
+    # everywhere but in an Apple kernel, where they run in one loop)
+    var r = d_horner[5, True](z, _PP4, _PP3, _PP2, _PP1, _PP0)
+    var s = d_horner[6, True](z, _QQ5, _QQ4, _QQ3, _QQ2, _QQ1, D64_ONE)
     return ddiv(r, s)
 
 
 @always_inline
 def _erf_p_mid(s: D64) -> D64:
-    var p = _PA6
-    p = _sd_horner(p, s, _PA5)
-    p = _sd_horner(p, s, _PA4)
-    p = _sd_horner(p, s, _PA3)
-    p = _sd_horner(p, s, _PA2)
-    p = _sd_horner(p, s, _PA1)
-    return _sd_horner(p, s, _PA0)
+    return d_horner[7, True](s, _PA6, _PA5, _PA4, _PA3, _PA2, _PA1, _PA0)
 
 
 @always_inline
 def _erf_q_mid(s: D64) -> D64:
-    var q = _QA6
-    q = _sd_horner(q, s, _QA5)
-    q = _sd_horner(q, s, _QA4)
-    q = _sd_horner(q, s, _QA3)
-    q = _sd_horner(q, s, _QA2)
-    q = _sd_horner(q, s, _QA1)
-    return _sd_horner(q, s, D64_ONE)
+    return d_horner[7, True](s, _QA6, _QA5, _QA4, _QA3, _QA2, _QA1, D64_ONE)
 
 
 @always_inline
@@ -291,39 +273,11 @@ def sd_erf_tail_ratio(ax: D64, ix: Int, split: Int) -> D64:
     var r: D64
     var q: D64
     if ix < split:
-        r = _RA7
-        r = _sd_horner(r, s, _RA6)
-        r = _sd_horner(r, s, _RA5)
-        r = _sd_horner(r, s, _RA4)
-        r = _sd_horner(r, s, _RA3)
-        r = _sd_horner(r, s, _RA2)
-        r = _sd_horner(r, s, _RA1)
-        r = _sd_horner(r, s, _RA0)
-        q = _SA8
-        q = _sd_horner(q, s, _SA7)
-        q = _sd_horner(q, s, _SA6)
-        q = _sd_horner(q, s, _SA5)
-        q = _sd_horner(q, s, _SA4)
-        q = _sd_horner(q, s, _SA3)
-        q = _sd_horner(q, s, _SA2)
-        q = _sd_horner(q, s, _SA1)
-        q = _sd_horner(q, s, D64_ONE)
+        r = d_horner[8, True](s, _RA7, _RA6, _RA5, _RA4, _RA3, _RA2, _RA1, _RA0)
+        q = d_horner[9, True](s, _SA8, _SA7, _SA6, _SA5, _SA4, _SA3, _SA2, _SA1, D64_ONE)
     else:
-        r = _RB6
-        r = _sd_horner(r, s, _RB5)
-        r = _sd_horner(r, s, _RB4)
-        r = _sd_horner(r, s, _RB3)
-        r = _sd_horner(r, s, _RB2)
-        r = _sd_horner(r, s, _RB1)
-        r = _sd_horner(r, s, _RB0)
-        q = _SB7
-        q = _sd_horner(q, s, _SB6)
-        q = _sd_horner(q, s, _SB5)
-        q = _sd_horner(q, s, _SB4)
-        q = _sd_horner(q, s, _SB3)
-        q = _sd_horner(q, s, _SB2)
-        q = _sd_horner(q, s, _SB1)
-        q = _sd_horner(q, s, D64_ONE)
+        r = d_horner[7, True](s, _RB6, _RB5, _RB4, _RB3, _RB2, _RB1, _RB0)
+        q = d_horner[8, True](s, _SB7, _SB6, _SB5, _SB4, _SB3, _SB2, _SB1, D64_ONE)
     return ddiv(r, q)
 
 
@@ -417,14 +371,7 @@ def sd_ndtr(x: D64) -> D64:
 @always_inline
 def _sd_h8(c0: D64, c1: D64, c2: D64, c3: D64, c4: D64, c5: D64, c6: D64, c7: D64, z: D64) -> D64:
     """c0 + z (c1 + z (... + z c7)), innermost first."""
-    var r = c7
-    r = _sd_horner(r, z, c6)
-    r = _sd_horner(r, z, c5)
-    r = _sd_horner(r, z, c4)
-    r = _sd_horner(r, z, c3)
-    r = _sd_horner(r, z, c2)
-    r = _sd_horner(r, z, c1)
-    return _sd_horner(r, z, c0)
+    return d_horner[8, True](z, c7, c6, c5, c4, c3, c2, c1, c0)
 
 
 @always_inline
@@ -490,12 +437,47 @@ def sd_gammaln(x: D64) -> D64:
         return D64_NAN
     if _sd_is_inf(x):
         return D64_INF
-    if dgt(x, D64_ZERO):
-        return dlgamma(x)
-    if _sd_is_integer(x):
-        return D64_INF
+    comptime if is_apple_gpu():
+        # (lane w953: the one site of `_sd_gammaln_arm`, its side a run-time word; the same compares in the same order)
+        var positive = dgt(x, D64_ZERO)
+        if not positive and _sd_is_integer(x):
+            return D64_INF
+        return _sd_gammaln_arm(x, not positive)
+    else:
+        if dgt(x, D64_ZERO):
+            return _sd_gammaln_arm(x, False)
+        if _sd_is_integer(x):
+            return D64_INF
+        return _sd_gammaln_arm(x, True)
+
+
+@always_inline
+def _sd_gammaln_arm(x: D64, reflect: Bool) -> D64:
+    """`sd_gammaln`'s value past its edges, ONE BODY for both sides of 0 (lane w953, 2026-12-27): log Gamma of the positive
+    argument, x itself or for `reflect` 1 - x, and for `reflect` the reflection log(pi) - log|sin(pi x)| less it. Called
+    with `reflect` a compile-time word it is the statement each side had (`dlgamma(x)`; the reflection's three terms): the
+    same operations on the same operands. In an Apple kernel, where the Mojo compiler's Metal path inlines every call, it
+    is called once with a run-time `reflect`, so `dlgamma` stands once a `sd_gammaln` and not twice."""
+    var lg = dlgamma(dsub(D64_ONE, x) if reflect else x)
+    if not reflect:
+        return lg
     var s = dabs(dsinpi(x))
-    return dsub(dsub(_LOG_PI, dlog(s)), dlgamma(dsub(D64_ONE, x)))
+    return dsub(dsub(_LOG_PI, dlog(s)), lg)
+
+
+@always_inline
+def sd_gammaln_diff(hi: D64, lo: D64) -> D64:
+    """log|Gamma(hi)| - log|Gamma(lo)|: two values of `sd_gammaln` and their difference (lane w953: the statement
+    `dsub(sd_gammaln(hi), sd_gammaln(lo))` of core/tails_d64.mojo). In an Apple kernel the two values are taken at one site,
+    in a loop of two (the same two evaluations, the first one first); elsewhere the statement as it was."""
+    comptime if is_apple_gpu():
+        var g = Array[UInt64, 2](fill=hi)
+        g[1] = lo
+        for i in range(2):  # small-loop(two values)
+            g[i] = sd_gammaln(g[i])
+        return dsub(g[0], g[1])
+    else:
+        return dsub(sd_gammaln(hi), sd_gammaln(lo))
 
 
 @always_inline
