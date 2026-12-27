@@ -98,8 +98,9 @@ def scrublet_embed_host(x: Int, indptr: Int, indices: Int, genes: Int, z_out: In
     host_parallelize(chunk_sums, tb)
     # 3. every cell's factor, then the normalised selected genes
     var target = db_target(sums, npn, n)
-    var t3 = host_predict_task_count_work(cells, cells * (8 * g if csr else 8))
+    var t3 = host_predict_task_count_work(cells, 32 * cells)  # (a division and a product a cell)
     var c3 = host_predict_chunk(cells, t3)
+    var value_work = 40 if lt else 8  # a value of the block: a product, and the logarithm and its division when asked
 
     def factors(c: Int) {imm tot, imm target, imm c3, imm cells}:
         var s = _span(c, c3, cells)
@@ -118,17 +119,20 @@ def scrublet_embed_host(x: Int, indptr: Int, indices: Int, genes: Int, z_out: In
                 db_colmap_set(colmap, gp, j)
 
         host_parallelize(slots, tg)
+        # a row: its g values made 0 and normalised, and its stored words (a doublet's: two rows') through the column map
+        var tr = host_predict_task_count_work(cells, cells * (value_work + 2) * g + 8 * (nnz // max(n, 1) + 1) * (n + 2 * m))
+        var cr = host_predict_chunk(cells, tr)
 
         def rows(c: Int) {imm z, imm xp, imm jp, imm ip, imm colmap, imm g, imm pairs, imm tot, imm n, imm lt,
-                          imm c3, imm cells}:
-            var s = _span(c, c3, cells)
+                          imm cr, imm cells}:
+            var s = _span(c, cr, cells)
             for r in range(s[0], s[1]):
                 db_row_csr(z, xp, jp, ip, colmap, g, pairs, tot, n, lt, r)
 
-        host_parallelize(rows, t3)
+        host_parallelize(rows, tr)
     else:
         var items = cells * g
-        var t4 = host_predict_task_count_work(items, 40 * items)
+        var t4 = host_predict_task_count_work(items, value_work * items)
         var c4 = host_predict_chunk(items, t4)
 
         def values(c: Int) {imm z, imm xp, imm genes_all, imm gp, imm g, imm pairs, imm tot, imm n, imm lt, imm c4,

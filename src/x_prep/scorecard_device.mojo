@@ -36,6 +36,8 @@ from x_prep.scorecard import (
     sc_ks_exact_live, SC_KS_ASYMP, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
     sc_iv_rank_unit, sc_iv_count_unit,
 )
+from x_prep.ks_record import sc_ks_tail_asked
+from x_prep.seam_ks_tail import seam_ks_tail_device
 from core.block_barrier import team_barrier
 
 comptime SC_TPB = 128
@@ -704,6 +706,9 @@ def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutU
             Int32(p[3]), doi.unsafe_ptr(), dof.unsafe_ptr(), dw.unsafe_ptr(), Int32(stride),
             grid_dim=d, block_dim=SC_TPB,
         )
+    # the asymptotic two-sided p-value (x_prep/ks_tail.mojo), for a call that can hold one: one thread a column, in stream order
+    if d > 0 and sc_ks_tail_asked(n1, n2, p[3], p[4]):
+        seam_ks_tail_device(ctx, d, dof.unsafe_ptr(), doi.unsafe_ptr())
     if d > 0:
         ctx.enqueue_copy(dst_ptr=_i(a[2]), src_buf=doi)
         ctx.enqueue_copy(dst_ptr=_f(a[3]), src_buf=dof)

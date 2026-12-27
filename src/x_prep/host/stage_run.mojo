@@ -8,8 +8,9 @@ own families' `HostStageUnits`, so a unit's closure is the files it names.
 
 THE WORK (lane perf-small-fixes 2026-11-06; every stage priced by lane w962). `HostStageUnits.work` gives the scalar element
 operations ONE unit of the stage costs, in the unit of core/host_predict_threads.mojo HOST_MIN_TASK_WORK: a load, an arithmetic
-step and a store on one element, about 1 ns on one thread. It is read once a stage, from the lengths among the stage's own words,
-before the split and never in it. It is an estimate of cost, never a shape, and it moves no bit: every stage is a set of
+step and a store on one element, about 1 ns on one thread. It is read once a stage, from the lengths among the stage's own words
+(and, for the few stages whose lengths stand in the arena, from there: words written before the program began), before the split
+and never in it. It is an estimate of cost, never a shape, and it moves no bit: every stage is a set of
 independent units, each writing its own outputs (the device contract), so the task count decides which thread runs a unit and
 nothing else. An estimate is taken high where a unit's length is bounded and not stated (a segment's rows by its sample's, a
 search's turns by its limit): a high one splits a stage a little too early, a low one leaves cores idle on a large one."""
@@ -29,21 +30,22 @@ comptime W_BISECT = 64
 comptime W_D64 = 32
 #: one binary64 division, root, exponential or logarithm: 200 to 400 steps, or one elementwise special function of a value;
 comptime W_FN64 = 256
-#: one tail, density or distribution function of a law at one value: a continued fraction or series of some twenty binary64
-#: operations and a few transcendental functions (lane w944);
-comptime W_LAW = 2048
-#: one quantile of a law: an iteration over its distribution function, up to 64 turns
-comptime W_QUANTILE = 64 * W_LAW
+#: one tail, density or distribution function of a law at one value, between the normal law's (one rational form and an
+#: exponential: about 2,000) and the incomplete beta's (core/tails_d64.mojo `_d_betacf`: some fifteen terms of six divisions and
+#: twenty-seven sums and products, about 2,400 a term, and the front's logarithms: about 36,000);
+comptime W_LAW = 8192
+#: one quantile of a law: a start, then its distribution function some eight to thirty times
+comptime W_QUANTILE = 16 * W_LAW
 
 
 trait HostStageUnits:
-    """The units of one stage."""
+    """The items of one stage: its units, or groups of them. total: the stage's units."""
 
     @staticmethod
     def unit(t: Int, total: Int, f: FP, q: IP): ...
 
     @staticmethod
-    def work(total: Int, q: IP) -> Int: ...
+    def work(total: Int, f: FP, q: IP) -> Int: ...
 
 
 @always_inline
@@ -61,25 +63,38 @@ def sort_work(n: Int) -> Int:
     return 6 * n * log2_up(n)
 
 
+@always_inline
+def block_rows(n: Int, blocks: Int) -> Int:
+    """The rows of one of `blocks` blocks of n rows."""
+    return (n + blocks - 1) // blocks if blocks > 0 else n
+
+
+@always_inline
+def chunks_search_work(chunks: Int, length: Int) -> Int:
+    """A bisection in each of `chunks` sorted chunks of `length` words."""
+    return W_ELEM + 4 * chunks * log2_up(length)
+
+
 @no_inline
 def _units_range[Units: HostStageUnits](lo: Int, hi: Int, total: Int, f: FP, q: IP):
-    """Units [lo, hi) in order: the one copy of a stage's body, entered once by the calling thread or once by each task. (An
+    """Items [lo, hi) in order: the one copy of a stage's body, entered once by the calling thread or once by each task. (An
     instance held two, the calling thread's loop and the tasks', each with the family's whole dispatch to fold away.)"""
     for t in range(lo, hi):
         Units.unit(t, total, f, q)
 
 
 @always_inline
-def host_stage_run[Units: HostStageUnits](total: Int, f: FP, q: IP):
-    """Units [0, total) of one stage: on the calling thread when its work is one task's, else contiguous ranges across the pool."""
-    var tasks = host_predict_task_count_work(total, total * Units.work(total, q))
+def host_stage_run[Units: HostStageUnits](items: Int, total: Int, f: FP, q: IP):
+    """Items [0, items) of one stage of `total` units: on the calling thread when their work is one task's, else contiguous ranges
+    across the pool."""
+    var tasks = host_predict_task_count_work(items, items * Units.work(total, f, q))
     if tasks <= 1:
-        _units_range[Units](0, total, total, f, q)
+        _units_range[Units](0, items, total, f, q)
         return
-    var chunk = host_predict_chunk(total, tasks)
+    var chunk = host_predict_chunk(items, tasks)
 
-    def body(c: Int) {imm f, imm q, imm chunk, imm total}:
-        _units_range[Units](c * chunk, min((c + 1) * chunk, total), total, f, q)
+    def body(c: Int) {imm f, imm q, imm chunk, imm items, imm total}:
+        _units_range[Units](c * chunk, min((c + 1) * chunk, items), total, f, q)
 
     host_parallelize(body, tasks)
 
