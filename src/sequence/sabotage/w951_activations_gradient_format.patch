@@ -1,0 +1,12 @@
+diff --git a/sequence/fp8_mlp_step.mojo b/sequence/fp8_mlp_step.mojo
+--- a/sequence/fp8_mlp_step.mojo
++++ b/sequence/fp8_mlp_step.mojo
+@@ -289,7 +289,7 @@
+                 _pack[FP8_MLP_FORWARD](
+                     ex, self.w_codes[j], scale_at + _SCALE_W, weights, fi * fo, self.first, self.second, self.top
+                 )
+-            _pack[FP8_MLP_FORWARD](
++            _pack[FP8_MLP_GRADIENT](  # SABOTAGE w951-activations-gradient-format: the activations packed as E5M2 and read as E4M3, both columns
+                 ex, self.a_codes[j], scale_at + _SCALE_A, acts[j], B * fi, self.first, self.second, self.top
+             )
+             # the float32 launch's arguments (sequence/mlp_fit.mojo `mlp_forward`: gemm_epi EPI_BIAS_ACT), its product

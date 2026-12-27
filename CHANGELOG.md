@@ -1498,6 +1498,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   unpacks), or one such matrix and a float32 one. The arithmetic is float32: each code becomes its exact float32 value
   as it is read, and in `identical` mode the product has exactly the bits of `linalg.matmul` on the unpacked operands,
   the same on the CPU and on every GPU. A packed matrix is multiplied from either side (`transpose_a`, `transpose_b`) from the same codes.
+- **`MLPRegressor` and `MLPClassifier` take `operand_format='fp8'`.** The matrix products of every layer then multiply
+  8-bit floating-point values: a layer's inputs and weights rounded to `'e4m3'` codes, the gradient reaching it rounded
+  to `'e5m2'` codes, each array with one power-of-two scale (the codes `linalg.to_fp8` gives). The sums, the stored
+  weights, the intercepts, the activations, the loss and the optimizer stay float32, and the rounding is treated as the
+  identity when differentiating. In `identical` mode an `'fp8'` fit gives the same weights, bit for bit, on the CPU and
+  on every GPU. `'float32'`, the default, is the fit every model had before.
 - **`linalg.lu`, `linalg.null_space` and `linalg.orth`.** `lu` answers SciPy's `(p, l, u)` (`permute_l`, `p_indices`),
   for square and rectangular matrices; `null_space` and `orth` answer orthonormal bases from `linalg.svd`'s factor, with
   SciPy's `rcond`.

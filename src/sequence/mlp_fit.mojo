@@ -358,6 +358,67 @@ def mlp_backward_autograd[E: Exec](
     tape.backward_from_preactivation(ex, logits, seed)
 
 
+# ------------------------------------------------------------------ the step's form (lane w951, 2026-12-26)
+# HOW A FIT'S AND A PREDICT'S LAYER PRODUCTS ARE COMPUTED IS A TYPE, chosen once, at compile time, by the entry that
+# instantiates the fit: `MLPStepF32` below (this file's float32 forward and backward, the statements `mlp_fit` and
+# `mlp_predict` ran before the seam: `mlp_forward_autograd`, `mlp_backward_autograd`, `mlp_forward`), or the FP8 operand
+# form of sequence/fp8_mlp_step.mojo, which this file does not import (the FP8 model table instantiates
+# `mlp_fit_step` with it in a library unit of its own, capi/split/unit_fpeightnn.mojo: an edit of an FP8 file rebuilds no
+# unit that holds this file). The epoch loop, the shuffle, the loss block, the optimizer, the stopping rule, early
+# stopping and the checkpoint are the one loop below for both forms.
+# CARE: static dispatch on the type parameter. The float32 instantiation compiles to the three calls it made before
+# (the methods are `@always_inline` forwarders with the old arguments); no branch, lookup or call is added to a batch,
+# an epoch or a chunk. Per site: ~/mojolearn-evidence/w951/care_sites.tsv.
+trait MLPStep:
+    """The form of a multi-layer perceptron's layer products: the training step's forward and backward and the
+    inference forward, over the buffers `mlp_fit_step` / `mlp_predict_step` hand a call (no reference is kept). P is one
+    block for a step value's life, and only the optimizer's step after a `train_backward` writes it."""
+
+    def train_forward[E: Exec](
+        mut self, mut tape: Tape, mut ex: E, net: MLPNet, P: FP, Gr: FP, acts: List[FP], B: Int, alpha: Float32,
+    ) raises -> Tensor:
+        """acts[0] holds the batch [B, D]; fills acts[1 ..] (acts[L] the prediction). The answer is handed back to
+        `train_backward` of the same batch and read by nothing else."""
+        ...
+
+    def train_backward[E: Exec](
+        mut self, mut tape: Tape, mut ex: E, net: MLPNet, logits: Tensor, delta: FP, P: FP, Gr: FP, acts: List[FP],
+        B: Int, alpha: Float32,
+    ) raises:
+        """`delta` [B, O]: the loss's gradient at the output layer's pre-activation (p - y). Writes every parameter's
+        gradient into its slot of Gr: (A^T dZ + alpha W) / B for a layer's weights, the column mean of dZ for its
+        intercepts."""
+        ...
+
+    def forward[E: Exec](mut self, mut ex: E, net: MLPNet, P: FP, acts: List[FP], B: Int) raises:
+        """The inference forward of B rows (a predict chunk, a held-out chunk): acts[0] the rows, acts[L] the
+        prediction."""
+        ...
+
+
+@fieldwise_init
+struct MLPStepF32(MLPStep):
+    """The float32 form: this file's tape forward and backward for a training step and the hand forward for
+    inference, the calls `mlp_fit` and `mlp_predict` made before the seam, unchanged. No state."""
+
+    @always_inline
+    def train_forward[E: Exec](
+        mut self, mut tape: Tape, mut ex: E, net: MLPNet, P: FP, Gr: FP, acts: List[FP], B: Int, alpha: Float32,
+    ) raises -> Tensor:
+        return mlp_forward_autograd(tape, ex, net, P, Gr, acts, B, alpha)
+
+    @always_inline
+    def train_backward[E: Exec](
+        mut self, mut tape: Tape, mut ex: E, net: MLPNet, logits: Tensor, delta: FP, P: FP, Gr: FP, acts: List[FP],
+        B: Int, alpha: Float32,
+    ) raises:
+        mlp_backward_autograd(tape, ex, net, logits, delta, P, Gr, B, alpha)
+
+    @always_inline
+    def forward[E: Exec](mut self, mut ex: E, net: MLPNet, P: FP, acts: List[FP], B: Int) raises:
+        mlp_forward(ex, net, P, acts, B)
+
+
 def _l2_blocked[E: Exec](mut ex: E, net: MLPNet, P: FP, l2: FP, parts: FP) raises:
     """MLP_BLOCKED_FOLDS (sequence/mlp.mojo): l2[i] = ||W_i||^2 in the blocked
     order. Up to four layers: one launch of every block, one of the folds;
@@ -719,9 +780,10 @@ struct MLPHoldout(Copyable, Movable):
         self.read_sums(ex, self.sums)
         self.den = self.words.copy()
 
-    def score[E: Exec](mut self, mut ex: E, net: MLPNet, P: FP) raises -> Float64:
+    def score[E: Exec, S: MLPStep](mut self, mut ex: E, mut step: S, net: MLPNet, P: FP) raises -> Float64:
         """scikit-learn's `score` of the parameters P on the held-out rows, an epoch's end: the forward pass by chunks
-        (the predict's launches), the sums, one read-back of `cols` words. The accuracy hits / n, or R^2 averaged over
+        (the predict's launches, in the fit's own form `step`: MLPStep), the sums, one read-back of `cols` words. The
+        accuracy hits / n, or R^2 averaged over
         the outputs (1 - num / den; den 0: 1 for a perfect fit, else 0), in float64 divisions and sums of the float32
         words. NaN when a prediction of the regressor is not finite (its sum is not)."""
         var L = net.n_layers()
@@ -730,7 +792,7 @@ struct MLPHoldout(Copyable, Movable):
             var B = min(MLP_VAL_CHUNK, self.n - b0)
             self.acts[0] = self.x + b0 * net.sizes[0]
             self.acts[L] = self.pred + b0 * self.outputs
-            mlp_forward(ex, net, P, self.acts, B)
+            step.forward(ex, net, P, self.acts, B)
             b0 += B
         var regression = len(self.den) > 0
         self.sum_into(ex, MLP_VAL_RES if regression else MLP_VAL_HITS, dummy_ptr(), self.sums, 0)
@@ -760,7 +822,29 @@ def mlp_fit[E: Exec, //, EARLY: Bool = False](
     next_moments: Int = 0, previous_order: Int = 0, next_order: Int = 0,
     n_val: Int = 0, val_order: Int = 0, val_scores: Int = 0,
 ) raises -> Int:
-    """Returns n_iter; curve[0:n_iter] is the epoch loss (float32 of the
+    """The float32 fit: `mlp_fit_step` (below, which has the arguments' meaning) in the float32 form `MLPStepF32`.
+    The name and the signature every caller had before the seam (lane w951); once per fit."""
+    var step = MLPStepF32()
+    return mlp_fit_step[EARLY](
+        ex, step, net, X, Y, N_rows, Pio, curve, loss_kind, solver, lr_sched, nesterov, batch, max_iter, shuffle, seed,
+        n_iter_no_change, lr_init, b1, b2, eps, momentum, power_t, alpha, tol, y_codes, loop_words, x_device,
+        progress_address, previous_moments, next_moments, previous_order, next_order, n_val, val_order, val_scores,
+    )
+
+
+def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
+    mut ex: E, mut step: S, net: MLPNet, X: FP, Y: FP, N_rows: Int, Pio: FP, curve: FP,
+    loss_kind: Int, solver: Int, lr_sched: Int, nesterov: Bool, batch: Int, max_iter: Int,
+    shuffle: Bool, seed: UInt64, n_iter_no_change: Int,
+    lr_init: Float32, b1: Float32, b2: Float32, eps: Float32, momentum: Float32,
+    power_t: Float64, alpha: Float32, tol: Float64, y_codes: Int = 0, loop_words: Int = 0,
+    x_device: Bool = False, progress_address: Int = 0, previous_moments: Int = 0,
+    next_moments: Int = 0, previous_order: Int = 0, next_order: Int = 0,
+    n_val: Int = 0, val_order: Int = 0, val_scores: Int = 0,
+) raises -> Int:
+    """THE FIT, in the form `step` (MLPStep: the layer products of each batch's forward and backward and of the
+    held-out score; everything else below is one loop for every form).
+    Returns n_iter; curve[0:n_iter] is the epoch loss (float32 of the
     float64 accumulation; under MLP_EPOCH_DEV the float32 fold of
     `op_mlp_epoch_loss`). `y_codes` (cpu2-l11-neural): 0, `Y` is the
     dense (N, O) target; 1, `Y` holds N int32 class codes and the (N, O)
@@ -987,7 +1071,7 @@ def mlp_fit[E: Exec, //, EARLY: Bool = False](
                 ex.launch[OP_ONE_HOT](bo, B * O)
             # TOMBSTONE: MOJOLEARN_AUTOGRAD_MLP_OFF (DELETED-superseded) deleted 2026-10-19 by 6784245b2; code recoverable at 6784245b2^.
             # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_MLP_OFF.patch
-            tape_logits = mlp_forward_autograd(tape, ex, net, P, Gr, acts, B, alpha)
+            tape_logits = step.train_forward(tape, ex, net, P, Gr, acts, B, alpha)
             comptime if MLP_LOSSBLOCK:
                 # lane ag-pass3-lossblock: seed, row-loss and L2 sums and the
                 # batch loss in 2 launches (was 5; sequence/mlp.mojo's
@@ -1050,7 +1134,7 @@ def mlp_fit[E: Exec, //, EARLY: Bool = False](
                 ex.launch[OP_MLP_BLOSS](bl, 1)
             # TOMBSTONE: MOJOLEARN_AUTOGRAD_MLP_OFF (DELETED-superseded) deleted 2026-10-19 by 6784245b2; code recoverable at 6784245b2^.
             # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_MLP_OFF.patch
-            mlp_backward_autograd(tape, ex, net, tape_logits, dlogits, P, Gr, B, alpha)
+            step.train_backward(tape, ex, net, tape_logits, dlogits, P, Gr, acts, B, alpha)
             # TOMBSTONE: MOJOLEARN_AUTOGRAD_OPTIM (promoted: the executor optimizer is the trainers' one update; the hand arm deleted) deleted 2026-11-08 by 75825f479c; code recoverable at c3b7dc42e6^.
             # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_OPTIM.patch
             # Restored 2026-11-09 (lane r2-restore-unmeasured-defaults): the hand OP_OPT launch is the default.
@@ -1100,7 +1184,7 @@ def mlp_fit[E: Exec, //, EARLY: Bool = False](
         t_samples += N
         comptime if EARLY:
             # early stopping (lane w698): the held-out score, scikit-learn's `_update_no_improvement_count`
-            var score = held[0].score(ex, net, P)
+            var score = held[0].score(ex, step, net, P)
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=val_scores)[it] = score
             if score < best_score + tol:
                 no_imp += 1
@@ -1162,7 +1246,18 @@ def mlp_fit[E: Exec, //, EARLY: Bool = False](
 
 def mlp_predict[E: Exec](mut ex: E, net: MLPNet, X: FP, N: Int, Pin: FP, dst: FP, chunk: Int,
                          proba2: Bool = False, resident: Bool = False, x_device: Bool = False) raises:
-    """The hand predict (RESTORED 2026-11-17, see the note above
+    """The float32 predict: `mlp_predict_step` (below) in the float32 form `MLPStepF32`. The name and the signature
+    every caller had before the seam (lane w951); once per predict."""
+    var step = MLPStepF32()
+    mlp_predict_step(ex, step, net, X, N, Pin, dst, chunk, proba2, resident, x_device)
+
+
+def mlp_predict_step[E: Exec, S: MLPStep](
+    mut ex: E, mut step: S, net: MLPNet, X: FP, N: Int, Pin: FP, dst: FP, chunk: Int,
+    proba2: Bool = False, resident: Bool = False, x_device: Bool = False,
+) raises:
+    """THE PREDICT, in the form `step` (MLPStep: each chunk's forward; for the float32 form, as before:)
+    The hand predict (RESTORED 2026-11-17, see the note above
     AUTOGRAD_PREDICT): each chunk of `chunk` rows runs mlp_forward, one
     OP_GEMM_EPI launch a layer (+ OP_SOFTMAX for a softmax output), reading
     its rows of the uploaded input and writing its rows of the output in
@@ -1205,7 +1300,7 @@ def mlp_predict[E: Exec](mut ex: E, net: MLPNet, X: FP, N: Int, Pin: FP, dst: FP
         var B = bs if b0 + bs <= N else N - b0
         acts[0] = dX + b0 * D
         acts[L] = dout + b0 * O
-        mlp_forward(ex, net, P, acts, B)
+        step.forward(ex, net, P, acts, B)
         b0 += B
     if proba2 and O == 1:
         var two = ex.alloc(N * 2)

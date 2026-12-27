@@ -1,0 +1,12 @@
+diff --git a/sequence/fp8_mlp_step.mojo b/sequence/fp8_mlp_step.mojo
+--- a/sequence/fp8_mlp_step.mojo
++++ b/sequence/fp8_mlp_step.mojo
+@@ -96,7 +96,7 @@
+
+ #: THE ELEMENT FORMATS (module note): the forward's operands (activations, weights) and the backward's gradient operand.
+ comptime FP8_MLP_FORWARD = MX_E4M3
+-comptime FP8_MLP_GRADIENT = MX_E5M2
++comptime FP8_MLP_GRADIENT = MX_E4M3  # SABOTAGE w951-gradient-e4m3: the gradient packed and read as E4M3, both columns
+
+ #: the words of a layer in `MLPStepFP8.scales`: its activations', its weights' and its gradient's scale byte
+ comptime _SCALES = 3

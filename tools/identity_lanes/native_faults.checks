@@ -2865,3 +2865,12 @@ checks/native_tests/fp8_gemm_check.mojo	gemm/sabotage/w950_pack_scale_next.patch
 checks/native_tests/fp8_gemm_check.mojo	gemm/sabotage/w950_unpack_scale_next.patch
 checks/native_tests/fp8_gemm_gpu.mojo	gemm/sabotage/w950_element_halved.patch	# column: gpu
 checks/native_tests/fp8_gemm_gpu.mojo	gemm/sabotage/w950_fold_one_chain.patch	# column: gpu
+# native faults of lane w951 (2026-12-26): FP8 operands in the multi-layer perceptron's layer products. fp8_mlp_check
+# test_layer_contract FAILS on the gradient's format, the activations' format, the weights' scale and the intercept's
+# gradient (its chain is made of the public conversions and the float32 product), test_weights_codes on the weights' codes
+# kept past an optimizer step (host column; any machine)
+checks/native_tests/fp8_mlp_check.mojo	sequence/sabotage/w951_gradient_e4m3.patch
+checks/native_tests/fp8_mlp_check.mojo	sequence/sabotage/w951_activations_gradient_format.patch
+checks/native_tests/fp8_mlp_check.mojo	sequence/sabotage/w951_weights_at_activations_scale.patch
+checks/native_tests/fp8_mlp_check.mojo	sequence/sabotage/w951_intercept_gradient_summed.patch
+checks/native_tests/fp8_mlp_check.mojo	sequence/sabotage/w951_weights_kept_after_a_step.patch

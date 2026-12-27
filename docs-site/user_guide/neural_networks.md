@@ -45,6 +45,44 @@ model.partial_fit(X_first, y_first, classes=[0, 1, 2])
 model.partial_fit(X_next, y_next)
 ```
 
+### Train an MLP with 8-bit operands
+
+`MLPClassifier` and `MLPRegressor` take `operand_format='fp8'`. The matrix products of every layer then multiply
+8-bit floating-point values in place of float32 ones:
+
+- Going forward, a layer's inputs and its weights are each rounded to `'e4m3'` codes.
+- Going backward, the gradient that reaches a layer is rounded to `'e5m2'` codes, which hold a wider range. It is
+  multiplied by the same rounded inputs (for the weights' gradient) and the same rounded weights (for the gradient
+  passed to the layer below). The rounding itself is treated as the identity when differentiating.
+- Each array is rounded as a whole with one power-of-two scale, taken from its largest magnitude, to the nearest code
+  (ties to even); these are the codes [`linalg.to_fp8`](linear_algebra.md) gives.
+
+Everything else stays float32: the sums of each product, the stored weights the optimizer updates, the intercepts and
+their gradients, the activations, the softmax, the loss, and Adam's or SGD's state. `predict`, `predict_proba` and
+`score` of such a model use the same rounded products.
+
+Two things follow from rounding whole arrays. A row's prediction can depend on the other rows of the same `predict`
+call: up to 4096 rows are rounded together, with the scale of the largest value among them. And an `'fp8'` fit is a
+fit of its own, not a `'float32'` fit with smaller numbers: its sums are added in the order `linalg.matmul` adds them,
+which is not always the order of a `'float32'` fit, so the two can differ in the last bits even where no value was
+changed by the rounding.
+
+The rounding is integer arithmetic and the sums run in one fixed order, so in `identical` mode an `'fp8'` fit follows
+the same path on every device: the weights after every step, and so the fitted model, have the same bits on Apple,
+NVIDIA and AMD GPUs and on the CPU. This is float32 arithmetic on 8-bit operands, meant for studying how a model trains
+when its operands are held in 8 bits; it is not the hardware's FP8 arithmetic.
+
+```python
+from mojolearn import MLPRegressor
+
+model = MLPRegressor(hidden_layer_sizes=(64, 64), operand_format='fp8', random_state=0)
+model.fit(X, y)
+model.predict(X_new)
+```
+
+`operand_format='float32'`, the default, is the float32 fit. `partial_fit`, `early_stopping`, both solvers and every
+activation work with either value.
+
 ## Weights come from you
 
 The decoder blocks have no initializer. You pass a dict of float32 arrays keyed by the reference
