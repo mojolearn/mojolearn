@@ -1286,6 +1286,16 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   pass is inferred, not measured.
 - The byte language model's loading of the block-scaled FP8 and FP4 profiles: section E1b, the open line.
 
+- **Far logarithms of t, f and beta at very large shapes (found by audit w953b, 2026-12-27; older than that lane).**
+  `logcdf` / `logsf` below 1e-300 at shapes past about 1e11 lose digits (`stats.t.logsf(40, 1e15)`: relative error
+  about 1e-7). It needs a new numerical form for the far logarithm at large shapes (core/tails_d64.mojo
+  `d_log_beta_far`, `d_student_ask`), with a hand-worked verify test and a fault arm. Owner: a lane after the
+  kernel-size wave (w953, w956) lands; not started.
+- **The integral laws' kernels are not counted against the Metal size budget (lane w953, 2026-12-27).** 77 kernels of
+  the 11 integral laws are missing from `~/mojolearn-evidence/w953/SIZES-PREDICTED.tsv`; the whole-unit Metal build
+  prints `inlined=` for each: any over one million is cut by the same means (AGENTS.md part 6). Owner: the
+  orchestrator reads them at the first whole build of the unit that holds them.
+
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
 Measured at lane/w506 (reach-25, `tools/ops/core_reach.py`). Done by lane w622 (the orchestrator measures it with
