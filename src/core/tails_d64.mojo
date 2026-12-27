@@ -1769,13 +1769,25 @@ def d_gdtrc(a: D64, b: D64, x: D64) -> D64:
 def d_gamma_logpdf(a: D64, x: D64) -> D64:
     """log of the gamma density x^(a-1) e^-x / Gamma(a) (a > 0): the prefix less log x; at x = 0, +inf (a < 1),
     0 (a = 1) or -inf (a > 1); -inf below 0 and at +inf."""
+    var end = D64_ZERO
+    if d_gamma_logpdf_end(a, x, end):
+        return end
+    return dsub(_d_gamma_log_front(a, x), dlog(x))
+
+
+@always_inline
+def d_gamma_logpdf_end(a: D64, x: D64, mut value: D64) -> Bool:
+    """Whether x is an end of the gamma density's support or outside it, and then `d_gamma_logpdf`'s word there."""
     if dlt(x, D64_ZERO) or deq(x, D64_INF):
-        return D64_NEG_INF
+        value = D64_NEG_INF
+        return True
     if deq(x, D64_ZERO):
         if dlt(a, D64_ONE):
-            return D64_INF
-        return D64_ZERO if deq(a, D64_ONE) else D64_NEG_INF
-    return dsub(_d_gamma_log_front(a, x), dlog(x))
+            value = D64_INF
+        else:
+            value = D64_ZERO if deq(a, D64_ONE) else D64_NEG_INF
+        return True
+    return False
 
 
 def d_chi2_logpdf(k: D64, x: D64) -> D64:

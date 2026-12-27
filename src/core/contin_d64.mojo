@@ -77,7 +77,7 @@ from core.tails_d64 import (
     _d_gamma_log_front, _d_odds_share, _d_stirling_tail, d_beta_lead_log, d_beta_log_front, d_beta_low_log, d_beta_side, d_betainc,
     d_betaincc, d_chdtr, d_chdtrc, d_chi2_logpdf,
     d_f_logpdf, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gamma_lead_log, d_gamma_log_fronts, d_gamma_low_log, d_gamma_side, d_gammainc,
-    d_gammaincc, d_log_gamma_side,
+    d_gamma_logpdf_end, d_gammaincc, d_log_gamma_side,
     d_gammaincinv, d_gammainccinv, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_mills, d_norm_logpdf, d_normal_beyond, d_normal_sf2,
     d_stdtrit, d_t_logpdf,
 )
@@ -1321,20 +1321,33 @@ def _mixture_top[BETA: Bool](lam: D64, h: D64, b: D64, y: D64) -> D64:
 
 def _ncx2_logpdf(x: D64, df: D64, nc: D64) -> D64:
     """log density of ncx2 at x >= 0 finite."""
-    if deq(nc, D64_ZERO):
-        return d_chi2_logpdf(df, x)
+    var central = deq(nc, D64_ZERO)
+    comptime if not is_apple_gpu():
+        if central:
+            return d_chi2_logpdf(df, x)
     var lam = dmul(D64_HALF, nc)
-    if deq(x, D64_ZERO):
+    if not central and deq(x, D64_ZERO):
         if deq(df, D64_TWO):
             return dsub(dneg(lam), _LN2)
         return D64_INF if dlt(df, D64_TWO) else D64_NEG_INF
     var h = dmul(D64_HALF, df)
     var y = dmul(D64_HALF, x)
+    comptime if is_apple_gpu():
+        if central:  # (`d_chi2_logpdf` at an end; inside, its prefix is the second one below: the module note, ONE SITE)
+            var end = D64_ZERO
+            if d_gamma_logpdf_end(h, y, end):
+                return dsub(end, _LN2)
     var j0 = _mixture_top[False](lam, h, D64_ZERO, y)
+    var shape = dadd(h, j0)
+    comptime if is_apple_gpu():
+        shape = h if central else shape
     # (`_poisson_log(j0, lam)` and the density's own prefix: one site for the two in an Apple kernel)
     var weight = D64_ZERO
     var front = D64_ZERO
-    d_gamma_log_fronts(dadd(j0, D64_ONE), lam, dadd(h, j0), y, weight, front)
+    d_gamma_log_fronts(dadd(j0, D64_ONE), lam, shape, y, weight, front)
+    comptime if is_apple_gpu():
+        if central:
+            return dsub(dsub(front, dlog(y)), _LN2)
     var head = dadd(dsub(weight, dlog(lam)), front)
     return dsub(dadd(head, _mixture_density_log[False](lam, h, D64_ZERO, y, j0)), dlog(x))
 
@@ -1544,12 +1557,20 @@ def _mixture_far_side[BETA: Bool](lam: D64, a: D64, b: D64, y: D64, v: D64, shif
         var level = _central_log_side[BETA](at, b, y, v, upper)
         if central:
             return level
-        var weight = _poisson_log(r, lam)
+        # (the weight, and beside it the first term's step: for the gamma its prefix is one site with the weight's)
+        var weight: D64
+        var front = D64_ZERO
+        comptime if BETA:
+            weight = _poisson_log(r, lam)
+        else:
+            var poisson = D64_ZERO
+            d_gamma_log_fronts(dadd(r, D64_ONE), lam, a0, y, poisson, front)
+            weight = dsub(poisson, dlog(lam))
         if leg == 1:
             var rest = dadd(dsub(weight, log_w), dsub(level, log_g))
             total = dadd(total, dmul(part, dexp(rest)))
             break
-        log_g = dsub(d_beta_log_front(a0, b, y, v) if BETA else _d_gamma_log_front(a0, y), dlog(a0))
+        log_g = dsub(d_beta_log_front(a0, b, y, v) if BETA else front, dlog(a0))
         log_w = weight
         total = _mixture_far_walk[BETA](dexp(dsub(level, log_g)), a0, b, lam, y, first, shift, upper, part, at, r)
         if not upper or not dgt(part, D64_ZERO):
@@ -1974,12 +1995,20 @@ def _noncentral_log_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bo
             break
         other = True
         side = not upper
+    return _log_of_tail[DIST](v, other, x, s1, s2, s3, side)
+
+
+@always_inline
+def _log_of_tail[DIST: Int](v: D64, other: Bool, x: D64, s1: D64, s2: D64, s3: D64, side: Bool) -> D64:
+    """The logarithm asked for from the tail v of `side` that was read last: that tail's own, or for `other` log1p of less it, a
+    tail below 1e-300 from its own logarithm (`cont_log_tail`'s last branch)."""
+    var rest = v
     if dlt(v, _E_300):
         var far = _noncentral_far_log[DIST](x, s1, s2, s3, side)
         if not other:
             return far
-        v = dexp(far)
-    return sd_log1p(dneg(v)) if other else dlog(v)
+        rest = dexp(far)
+    return sd_log1p(dneg(rest)) if other else dlog(rest)
 
 
 @always_inline

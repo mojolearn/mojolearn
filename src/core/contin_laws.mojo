@@ -37,7 +37,8 @@ from std.memory import bitcast
 from std.sys.info import is_apple_gpu
 from core.atan_d64 import datan_pos
 from core.contin_d64 import (
-    CONT_COUNT, CONT_INVGAUSS, CONT_LOGNORM, CONT_NCF, CONT_NCX2, CONT_VONMISES, _asinh, _cauchy_low, _finite, _gev_log,
+    CONT_COUNT, CONT_INVGAUSS, CONT_LOGNORM, CONT_NCF, CONT_NCX2, CONT_VONMISES, _asinh, _cauchy_low, _finite, _gev_log, _log_of_tail,
+    _noncentral,
     _is_narrow, _log1p_square, _log_narrow_mass, _log_normal_mass, _ndtri_log, _positive, _power_end,
     _sin_half_square, _sinh,
     cont_log_shape, cont_log_tail, cont_log_tail_side, cont_logpdf_at, cont_lower, cont_ok, cont_quantile, cont_tail, cont_tail_side,
@@ -1612,16 +1613,36 @@ def _log_inside_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, uppe
                 break
             other = True
             side = not upper
+        return law_log_of_tail[DIST](v, other, x, s1, s2, s3, side)
+
+
+def law_log_is_of_tail(dist: Int) -> Bool:
+    """(compile time) The laws of a one-site form whose logarithm is read from the tail's value (`law_log_of_tail`): a caller in
+    an Apple kernel that reads both holds the tail once (x_prep/stats_censored.mojo)."""
+    return _noncentral(dist) or (_one_site(dist) and not _tail_is_a_logarithm(dist))
+
+
+@always_inline
+def law_log_of_tail[DIST: Int](v: D64, other: Bool, x: D64, s1: D64, s2: D64, s3: D64, side: Bool) -> D64:
+    """The logarithm asked for, of a law of `law_log_is_of_tail` inside its support, from the tail v of `side` that was read last:
+    that tail's own, or for `other` log1p of less it."""
+    comptime if DIST < CONT_COUNT:
+        return _log_of_tail[DIST](v, other, x, s1, s2, s3, side)
+    else:
         if other:
             return sd_log1p(dneg(v))
         if dgt(v, _E_300):
             return dlog(v)
         comptime if DIST == LAW_RICE:
-            if not upper and dlt(x, _E_150):  # (`_far_log_tail`'s row)
+            if not side and dlt(x, _E_150):  # (`_far_log_tail`'s row)
                 return _rice_low_log(x, s1)
-            return cont_log_tail_side[CONT_NCX2](dmul(x, x), D64_TWO, dmul(s1, s1), D64_ZERO, upper)
+            # (ncx2's logarithm at x^2 from the tail it is of, which is v: `cont_log_tail` would form it again)
+            var square = dmul(x, x)
+            if deq(square, D64_INF):
+                return D64_NEG_INF
+            return _log_of_tail[CONT_NCX2](v, False, square, D64_TWO, dmul(s1, s1), D64_ZERO, side)
         else:
-            return _far_log_tail[DIST, True](x, v, s1, s2, s3) if upper else _far_log_tail[DIST, False](x, v, s1, s2, s3)
+            return _far_log_tail[DIST, True](x, v, s1, s2, s3) if side else _far_log_tail[DIST, False](x, v, s1, s2, s3)
 
 
 @always_inline
