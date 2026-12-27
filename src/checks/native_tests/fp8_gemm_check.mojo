@@ -7,7 +7,8 @@
                           the CPU library's own (gemm/host/linalg_native.mojo `gemm_native`), for the three operations, the
                           pairs of operand kinds, scales at both ends and shapes on both sides of the profile's leaf of
                           128 steps (core/gemm_contract_leaf.mojo:19 CONTRACT_K_LEAF_MIN): k of 1, 2, 127, 128, 129, 257
-                          and 385 (one leaf; a short last leaf; three and four leaves of the fold)
+                          and 385 (one leaf; a short last leaf; three and four leaves of the fold), and 131201 (more
+                          than 1024 leaves of 128: leaves of 129, the leaf rule's other arm)
   products by hand        2 x 2, 2 x 3 and 1 x 385 x 1 products worked out from the codes with none of the library's code:
                           the largest element, a subnormal element, both zeros, a NaN element, a NaN scale, and three
                           partial sums that only the fold's tree adds exactly
@@ -117,6 +118,11 @@ def test_product_is_the_float32_product_of_the_decoded_operands() raises:
                 var s = 2 * (turn % (len(scales) // 2))
                 _contract(m, n, ks[ki], op, kinds[2 * pair], kinds[2 * pair + 1], scales[s], scales[s + 1], state)
                 turn += 1
+    # k = 131201: more than CONTRACT_MAX_LEAVES (1024) leaves of 128, so the leaf rule's other arm: a leaf of
+    # ceil(k / 1024) = 129 steps, 1018 leaves, a ten-level tree with carries (core/gemm_contract_leaf.mojo
+    # contract_leaf_size). About half a million steps.
+    _contract(1, 2, 131201, OP_NN, MX_E4M3, MX_E5M2, 127, 120, state)
+    _contract(2, 1, 131201, OP_TN, FP8_F32, MX_E4M3, 127, 131, state)
 
 
 def _product(m: Int, n: Int, k: Int, op: Int, a: List[UInt8], ka: Int, sa: Int, b: List[UInt8], kb: Int,
