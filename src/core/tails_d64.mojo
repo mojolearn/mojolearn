@@ -943,17 +943,22 @@ def _d_beta_fraction(a: D64, b: D64, x: D64, y: D64, lam: D64) -> D64:
     difference is lam + 1 itself, handed over whole, and every other term is a sum of terms of one sign or a small
     correction of one: the fraction holds a few rounding errors at every shape, on both sides of the tail at 1e-300
     (the value and its far logarithm read this one function).
+    EVERY STEP STARTS SCALED (audit w961a): the denominator before a step is 1 and the numerator the convergent itself, the first
+    step's too. Scaled only behind the step, beta_1 beta_0 = lambda^2 left the float64 range at shapes past 1e154, and the
+    far logarithm there was -inf for a finite number; and a product by that 1 was formed a term.
+    c = 1 + lam is above 2 (a + 1) / (a + b + 2) on this side of the mean and may round to 0 where b is past 1e16: one
+    rounding of the 1 stands for it then, and beta_1 on carry the fraction.
     The quotients (a + n - 1) / (a + 2n - 1) are formed as written, not through 1 / a as TOMS 708 scales them, so a shape
     below 1e-154 does not square 1 / a out of the float64 range."""
     var c = dadd(D64_ONE, lam)
     var yp1 = dadd(y, D64_ONE)
     var up = a                      # a + n - 1 of the step to come
     var s = dadd(a, D64_ONE)        # a + 2n - 1 of the step to come
-    var an = D64_ZERO
-    var bn = D64_ONE
-    var anp1 = D64_ONE
-    var bnp1 = dmul(ddiv(a, s), c)  # beta_0
-    var r = ddiv(D64_ONE, bnp1)
+    if deq(c, D64_ZERO):
+        c = _ULP1
+    var an = D64_ZERO               # the numerator and the denominator of the convergent before r, over r's denominator
+    var bn = ddiv(D64_ONE, dmul(ddiv(a, s), c))  # 1 / beta_0
+    var r = bn                      # the convergent, its denominator 1
     var bound = _CF_FIRST
     var n = 1
     while n <= bound:  # small-loop(continued-fraction terms of one scalar)
@@ -963,20 +968,14 @@ def _d_beta_fraction(a: D64, b: D64, x: D64, y: D64, lam: D64) -> D64:
         up = dadd(up, D64_ONE)
         var beta = dadd(dadd(fn, ddiv(w, s)), dmul(ddiv(up, dadd(s, D64_TWO)), dadd(c, dmul(fn, yp1))))
         s = dadd(s, D64_TWO)
-        var t = dadd(dmul(alpha, an), dmul(beta, anp1))
-        an = anp1
-        anp1 = t
-        t = dadd(dmul(alpha, bn), dmul(beta, bnp1))
-        bn = bnp1
-        bnp1 = t
+        var top = dadd(dmul(alpha, an), dmul(beta, r))
+        var low = dadd(dmul(alpha, bn), beta)
         var r0 = r
-        r = ddiv(anp1, bnp1)
+        r = ddiv(top, low)
         if dle(dabs(dsub(r, r0)), dmul(_ULP1, r)):
             return r
-        an = ddiv(an, bnp1)
-        bn = ddiv(bn, bnp1)
-        anp1 = r
-        bnp1 = D64_ONE
+        an = ddiv(r0, low)
+        bn = ddiv(D64_ONE, low)
         if n == _CF_FIRST:
             bound = max(_CF_FIRST, _d_beta_fraction_terms(a, b))
         n += 1
