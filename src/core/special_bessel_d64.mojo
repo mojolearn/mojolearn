@@ -42,8 +42,17 @@ its cap inside its region: J'/J and I'/I at 20000 steps (some x steps past the o
 there; Steed's fraction at 10000, Temme's K fraction at 5000 (a hundred steps at x = 2, fewer above), the series at 100,
 where the value reached is taken; the recurrences run a number of orders known before they start.
 No state, no allocation, no launch.
+
+ONE SITE A LARGE PART IN AN APPLE KERNEL (lane w953 round 5, 2026-12-27; core/tails_d64.mojo's note at its imports has the
+reason: the Mojo compiler's Metal path inlines every call, so a kernel holds a routine once for every site that names it).
+There, and only there (`comptime if is_apple_gpu()`), Temme's series stands once in `_jy` and once in `_ik` (the tiny
+argument's K or Y alone is read at the site of the pair), and Debye's waves and Debye's decay stand once each in the
+large region (`_jy_large_turns`: the order itself is the site's first turn, the two orders a recurrence starts from its two
+turns). The calls and their operands are those of the other columns, which keep the statements as they were: the same
+bits everywhere, nothing added off Apple.
 """
 from std.memory import bitcast
+from std.sys.info import is_apple_gpu
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog,
     dfma, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfrom_int, dto_int,
@@ -472,6 +481,12 @@ def _shifted_wave(nu: D64, x: D64) -> SIMD[DType.uint64, 2]:
 
 def _debye_waves(nu: D64, x: D64) -> SIMD[DType.uint64, 2]:
     """(J_nu, Y_nu)(x), x > nu, where the expansions hold (DLMF 10.19.6)."""
+    return _debye_waves_inlined(nu, x)
+
+
+@always_inline
+def _debye_waves_inlined(nu: D64, x: D64) -> SIMD[DType.uint64, 2]:
+    """`_debye_waves`' body, for a loop's turns in an Apple kernel (`_waves_two`; the module note, ONE SITE)."""
     var s = _separation(nu, x)
     var q = ddiv(D64_ONE, s)
     var w = dmul(nu, q)
@@ -527,6 +542,12 @@ def _decay_exponent(nu: D64, x: D64) -> DD:
 
 def _debye_decay(nu: D64, x: D64) -> SIMD[DType.uint64, 4]:
     """(a, b, e, 0) with J_nu(x) = a exp(-e), Y_nu(x) = b exp(e), nu > x, where the expansions hold (DLMF 10.19.3)."""
+    return _debye_decay_inlined(nu, x)
+
+
+@always_inline
+def _debye_decay_inlined(nu: D64, x: D64) -> SIMD[DType.uint64, 4]:
+    """`_debye_decay`'s body, for a loop's turns in an Apple kernel (`_decays_two`; the module note, ONE SITE)."""
     var s = _separation(nu, x)
     var q = ddiv(D64_ONE, s)
     var w = dmul(nu, q)
@@ -560,8 +581,113 @@ def _orders_up(first: D64, second: D64, start: D64, turn_up: D64, steps: Int) ->
     return high
 
 
+@always_inline
+def _j_from_above(here_a: D64, here_e: D64, beyond_a: D64, beyond_e: D64, top: D64, steps: Int, wide: D64, turn_up: D64,
+                  x: D64) -> D64:
+    """J at the order top - steps from Debye's decaying parts at top and top + 1 (J = a exp(-e) each), by the recurrence
+    downward, the stable direction above the turning point."""
+    # The recurrence with the rounded 2 / x is the one of x (1 + r), 2 r what 2 / x lacks: it is started from that argument's
+    # values, exp(S r) times x's (r alone moves the answer by its own condition, S r by S / x of the start's exponent)
+    var moved = dadd(D64_ONE, dmul(dmul(wide, D64_HALF), dfma(dneg(turn_up), x, D64_TWO)))
+    var value = dmul(here_a, moved)
+    var above = dmul(_times_exp(beyond_a, dsub(here_e, beyond_e)), moved)
+    var power = dneg(here_e)
+    for i in range(steps):  # small-loop(the orders between the start and nu, as above)
+        var next = dsub(dmul(dmul(dsub(top, dfrom_int(i)), turn_up), value), above)
+        above = value
+        value = next
+        if dgt(value, _LARGE):
+            above = dmul(above, _SHRINK)
+            value = dmul(value, _SHRINK)
+            power = dadd(power, _300)
+    return _times_exp(value, power)
+
+
+@always_inline
+def _jy_large_turns(nu: D64, x: D64, want_j: Bool, want_y: Bool) -> SIMD[DType.uint64, 2]:
+    """`_jy_large` IN AN APPLE KERNEL (the module note, ONE SITE): its statements in its order, with Debye's waves at one site
+    and Debye's decay at one site. Where the expansions hold at nu itself the site's first turn is the answer; beside the
+    turning point its two turns are the two orders the recurrence starts from. The other columns keep `_jy_large`'s own
+    statements; a change to either form is made to both."""
+    var holds = _debye_holds(nu, _separation(nu, x))
+    var direct = holds and dgt(x, nu)
+    if not holds and dgt(nu, _TURNING_ORDER_MAX):
+        return SIMD[DType.uint64, 2](D64_NAN, D64_NAN)
+    var near = D64_ZERO
+    var turn_up = D64_ZERO
+    var above_x = False
+    var up = False
+    var start = nu
+    var rise = 0
+    if not holds:
+        near = sx_cbrt(dmul(_1700, dmul(x, x)))
+        turn_up = ddiv(D64_TWO, x)
+        above_x = dgt(nu, x)
+        up = want_y or not above_x
+        if up:
+            var low = dmul(dsqrt(dsub(x, near)), dsqrt(dadd(x, near)))
+            rise = dto_int(dsub(nu, low)) + 2
+            start = dsub(nu, dfrom_int(rise))
+    var j_value = D64_ZERO
+    var y_value = D64_ZERO
+    if direct or up:
+        var first = SIMD[DType.uint64, 2](D64_ZERO, D64_ZERO)
+        var second = SIMD[DType.uint64, 2](D64_ZERO, D64_ZERO)
+        for turn in range(2):  # small-loop(the order itself, or the two orders the recurrence starts from)
+            var waves = _debye_waves_inlined(dadd(start, D64_ONE) if turn == 1 else start, x)
+            if turn == 1:
+                second = waves
+                break
+            first = waves
+            if direct:
+                break
+        if direct:
+            return first
+        if want_y:
+            y_value = _orders_up(first[1], second[1], start, turn_up, rise)
+        if want_j and not above_x:
+            j_value = _orders_up(first[0], second[0], start, turn_up, rise)
+    if not holds and (not above_x or not want_j):
+        return SIMD[DType.uint64, 2](j_value, y_value)
+    var top = nu
+    var steps = 0
+    var wide = D64_ZERO
+    if not holds:
+        wide = dmul(_ABOVE, near)
+        var high = dsqrt(dadd(dmul(x, x), dmul(wide, wide)))
+        steps = max(0, dto_int(dsub(high, nu))) + 1
+        top = dadd(nu, dfrom_int(steps))
+    var here = SIMD[DType.uint64, 4](D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO)
+    var beyond = SIMD[DType.uint64, 4](D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO)
+    for turn in range(2):  # small-loop(the order itself, or the two orders the recurrence starts from)
+        var ends = _debye_decay_inlined(dadd(top, D64_ONE) if turn == 1 else top, x)
+        if turn == 1:
+            beyond = ends
+            break
+        here = ends
+        if holds:
+            break
+    if holds:
+        return SIMD[DType.uint64, 2](
+            _times_exp(here[0], dneg(here[2])) if want_j else D64_ZERO,
+            _times_exp(here[1], here[2]) if want_y else D64_ZERO,
+        )
+    return SIMD[DType.uint64, 2](
+        _j_from_above(here[0], here[2], beyond[0], beyond[2], top, steps, wide, turn_up, x), y_value,
+    )
+
+
 def _jy_large(nu: D64, x: D64, want_j: Bool, want_y: Bool) -> SIMD[DType.uint64, 2]:
     """(J_nu, Y_nu)(x) for max(nu, x) >= 4000 (module note, region 2); 0 for the one not wanted."""
+    comptime if is_apple_gpu():
+        return _jy_large_turns(nu, x, want_j, want_y)
+    else:
+        return _jy_large_plain(nu, x, want_j, want_y)
+
+
+@always_inline
+def _jy_large_plain(nu: D64, x: D64, want_j: Bool, want_y: Bool) -> SIMD[DType.uint64, 2]:
+    """`_jy_large` everywhere but in an Apple kernel (`_jy_large_turns` is its form there)."""
     if _debye_holds(nu, _separation(nu, x)):
         if dgt(x, nu):
             return _debye_waves(nu, x)
@@ -598,21 +724,9 @@ def _jy_large(nu: D64, x: D64, want_j: Bool, want_y: Bool) -> SIMD[DType.uint64,
     var top = dadd(nu, dfrom_int(steps))
     var here = _debye_decay(top, x)
     var beyond = _debye_decay(dadd(top, D64_ONE), x)
-    # The recurrence with the rounded 2 / x is the one of x (1 + r), 2 r what 2 / x lacks: it is started from that argument's
-    # values, exp(S r) times x's (r alone moves the answer by its own condition, S r by S / x of the start's exponent)
-    var moved = dadd(D64_ONE, dmul(dmul(wide, D64_HALF), dfma(dneg(turn_up), x, D64_TWO)))
-    var value = dmul(here[0], moved)
-    var above = dmul(_times_exp(beyond[0], dsub(here[2], beyond[2])), moved)
-    var power = dneg(here[2])
-    for i in range(steps):  # small-loop(the orders between the start and nu, as above)
-        var next = dsub(dmul(dmul(dsub(top, dfrom_int(i)), turn_up), value), above)
-        above = value
-        value = next
-        if dgt(value, _LARGE):
-            above = dmul(above, _SHRINK)
-            value = dmul(value, _SHRINK)
-            power = dadd(power, _300)
-    return SIMD[DType.uint64, 2](_times_exp(value, power), y_value)
+    return SIMD[DType.uint64, 2](
+        _j_from_above(here[0], here[2], beyond[0], beyond[2], top, steps, wide, turn_up, x), y_value,
+    )
 
 
 def _ik_large(nu: D64, x: D64, s: D64) -> SIMD[DType.uint64, 4]:
@@ -675,23 +789,39 @@ def _jy(nu: D64, x: D64, want_j: Bool, want_y: Bool) -> SIMD[DType.uint64, 2]:
     if dge(dmax(nu, x), _JY_LARGE):
         return _jy_large(nu, x, want_j, want_y)
     var near = dlt(x, D64_TWO)
+    # (`lone`, `tiny_j` and `series` are written and read in an Apple kernel only, where Temme's series stands at ONE site, the
+    # module note: elsewhere nothing reads them and the compiler drops them)
+    var lone = False
+    var tiny_j = D64_ZERO
+    var series = SIMD[DType.uint64, 2](D64_ZERO, D64_ZERO)
     if dlt(x, _SMALL_X):
-        var tiny_j = _power_term(nu, x) if want_j else D64_ZERO
+        tiny_j = _power_term(nu, x) if want_j else D64_ZERO
         if not want_y:
             return SIMD[DType.uint64, 2](tiny_j, D64_ZERO)
         if dge(nu, D64_HALF):
             var y = dmul(ddiv(sx_gamma(nu), D64_PI), dpow(ddiv(D64_TWO, x), nu))
             return SIMD[DType.uint64, 2](tiny_j, dneg(y))
-        return SIMD[DType.uint64, 2](tiny_j, _temme[True](nu, x)[0])
+        comptime if is_apple_gpu():
+            lone = True  # (nu < 1/2 here: no step is taken below, mu is nu itself, and the site below reads the series at (nu, x))
+        else:
+            return SIMD[DType.uint64, 2](tiny_j, _temme[True](nu, x)[0])
     var steps: Int
     if near:
         steps = dto_int(dadd(nu, D64_HALF))
     else:
         steps = max(0, dto_int(dadd(dsub(nu, x), _1_5)))
     var mu = dsub(nu, dfrom_int(steps))
-    if near and not want_j:  # Temme's series is Y by itself
-        var alone = _temme[True](mu, x)
-        return SIMD[DType.uint64, 2](D64_ZERO, _y_up(alone[0], alone[1], mu, x, steps))
+    comptime if is_apple_gpu():
+        if near:
+            series = _temme[True](mu, x)
+        if lone:
+            return SIMD[DType.uint64, 2](tiny_j, series[0])
+        if near and not want_j:  # Temme's series is Y by itself
+            return SIMD[DType.uint64, 2](D64_ZERO, _y_up(series[0], series[1], mu, x, steps))
+    else:
+        if near and not want_j:  # Temme's series is Y by itself
+            var alone = _temme[True](mu, x)
+            return SIMD[DType.uint64, 2](D64_ZERO, _y_up(alone[0], alone[1], mu, x, steps))
     var fraction = _log_derivative[True](nu, x)
     if disnan(fraction[0]):
         return SIMD[DType.uint64, 2](D64_NAN, D64_NAN)
@@ -704,9 +834,13 @@ def _jy(nu: D64, x: D64, want_j: Bool, want_y: Bool) -> SIMD[DType.uint64, 2]:
     var y_high: D64
     var j_low: D64
     if near:
-        var y = _temme[True](mu, x)
-        y_low = y[0]
-        y_high = y[1]
+        comptime if is_apple_gpu():
+            y_low = series[0]
+            y_high = series[1]
+        else:
+            var y = _temme[True](mu, x)
+            y_low = y[0]
+            y_high = y[1]
         # J from the Wronskian J Y' - J' Y = w, Y' = (mu / x) Y - Y_{mu+1}
         var slope = dsub(dmul(ddiv(mu, x), y_low), y_high)
         j_low = ddiv(w, dsub(slope, dmul(f, y_low)))
@@ -728,6 +862,16 @@ def _ik[WITH_I: Bool](nu: D64, x: D64, want_k: Bool) -> SIMD[DType.uint64, 4]:
     """(a, d, b, e) with I_nu(x) exp(-x) = a exp(d) and K_nu(x) exp(x) = b exp(e), for a finite nu >= 0 and a finite x > 0
     (module note). K needs nothing of I: without WITH_I the fraction of I'/I and its descent are not in the kernel, and
     a is 0; without `want_k` K is not carried up to nu, and b is 0."""
+    return _ik_inlined[WITH_I](nu, x, want_k)
+
+
+@always_inline
+def _ik_inlined[WITH_I: Bool](nu: D64, x: D64, want_k: Bool) -> SIMD[DType.uint64, 4]:
+    """`_ik`'s body, for a loop's turns in an Apple kernel (the module note, ONE SITE; x_prep/stats_vectors.mojo `_resultant`)."""
+    # (`lone` and `tiny_i` are written and read in an Apple kernel only, where Temme's series stands at one site: elsewhere
+    # nothing reads them and the compiler drops them)
+    var lone = False
+    var tiny_i = D64_ZERO
     if _is_far(nu, x):
         var sums = _hankel[False](nu, x)
         var root = dsqrt(ddiv(D64_PI, dmul(D64_TWO, x)))
@@ -745,13 +889,24 @@ def _ik[WITH_I: Bool](nu: D64, x: D64, want_k: Bool) -> SIMD[DType.uint64, 4]:
             if dge(nu, D64_HALF):
                 k = dmul(dmul(D64_HALF, sx_gamma(nu)), dpow(ddiv(D64_TWO, x), nu))
             else:
-                k = _temme[False](nu, x)[0]
-        return SIMD[DType.uint64, 4](i, D64_ZERO, k, D64_ZERO)
+                comptime if is_apple_gpu():
+                    lone = True  # (nu < 1/2: no step is taken below, mu is nu itself, and the site below reads the series)
+                else:
+                    k = _temme[False](nu, x)[0]
+        comptime if is_apple_gpu():
+            if not lone:
+                return SIMD[DType.uint64, 4](i, D64_ZERO, k, D64_ZERO)
+            tiny_i = i
+        else:
+            return SIMD[DType.uint64, 4](i, D64_ZERO, k, D64_ZERO)
     var steps = dto_int(dadd(nu, D64_HALF))
     var mu = dsub(nu, dfrom_int(steps))
     var pair: SIMD[DType.uint64, 2]
     if dlt(x, D64_TWO):
         var plain = _temme[False](mu, x)
+        comptime if is_apple_gpu():
+            if lone:
+                return SIMD[DType.uint64, 4](tiny_i, D64_ZERO, plain[0], D64_ZERO)
         var grow = dexp(x)
         pair = SIMD[DType.uint64, 2](dmul(plain[0], grow), dmul(plain[1], grow))
     else:
