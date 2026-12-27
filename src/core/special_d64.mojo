@@ -830,30 +830,46 @@ def _zd_hurwitz_pos(s: D64, sm1: D64, q: D64) -> D64:
 
 @always_inline
 def _zd_hurwitz_form[ONE_SITE: Bool](s: D64, sm1: D64, q: D64) -> D64:
-    """`_zd_hurwitz_pos`' body: with ONE_SITE as an Apple kernel holds it, else as every other column does. The two are the same
-    words: checks/native_tests/one_site_forms.mojo runs both on the host and compares them."""
+    """`_zd_hurwitz_pos`' body, `_zd_shifted`, called as an Apple kernel calls it (ONE_SITE: once, the shift rule a run-time word)
+    or as every other column does (once a rule with the word written out, so each call folds to its rule's statements). The
+    two are the same words: checks/native_tests/one_site_forms.mojo runs both on the host and compares them."""
     var si = 0
     if dle(s, _ZETA_PMAX) and _sd_is_integer(s) and deq(sm1, dsub(s, D64_ONE)):
         si = dto_int(s)
+    var small = dle(dmul(D64_TWO, s), _ZETA_W0)
+    comptime if ONE_SITE:
+        return _zd_shifted[True](s, sm1, q, si, small)
+    else:
+        if small:
+            return _zd_shifted[False](s, sm1, q, si, True)
+        return _zd_shifted[False](s, sm1, q, si, False)
+
+
+@always_inline
+def _zd_shifted[ONE_SITE: Bool](s: D64, sm1: D64, q: D64, si: Int, small: Bool) -> D64:
+    """The Euler-Maclaurin sum from q under its shift rule (module note; `small`: 2 s <= 10, the shift to 10; else to 2 s, or to
+    the point where the terms are below the last place and no tail is added). ONE TEXT OF THE RULE (lane w961; lane w953 had
+    written it a second time for the Apple kernel). `small` is a compile-time word everywhere but in an Apple kernel.
+    TWO TEXTS OF THE LOOP REMAIN, three statements each, and this is why: a term is `_zd_power` at (s, si) and the tail's
+    w^(1-s) is `_zd_power` at (s - 1, si - 1). In an Apple kernel, where the Mojo compiler's Metal path inlines every call
+    (core/tails_d64.mojo's note at its imports), the two are ONE site, the tail's power the loop's last turn with the
+    operands chosen a turn (the statements named the power four times and the tail's sum twice: some 590,000 instructions
+    a zeta, and a law of zeta at two places was a kernel of 1.3 million); on the other columns that choice would be a
+    select a term which they do not have, so there the power stands at two sites, as it did. The same terms in the same
+    order on the same operands: the same bits."""
     var acc = D64_ZERO
     var z = q
+    var tail = True
+    var bound = _ZETA_W0
+    if not small:
+        var w2 = dmul(D64_TWO, s)
+        var wn = dmul(q, dexp(ddiv(_ZETA_L, s)))
+        bound = w2
+        if dlt(wn, w2):
+            tail = False
+            bound = dmax(wn, dadd(q, D64_ONE))
+    var k = 0
     comptime if ONE_SITE:
-        # ONE SITE (lane w953 round 5, 2026-12-27; core/tails_d64.mojo's note at its imports: the Mojo compiler's Metal path
-        # inlines every call). The statements below named the power four times (the two shift rules' terms and their two
-        # tails) and the tail's sum twice: some 590,000 instructions a zeta, and a law of zeta at two places was a kernel
-        # of 1.3 million. Here the two rules are one loop, whose last turn is the tail's w^(1-s): the same terms in the same
-        # order on the same operands (`_zd_power` is a term, and `_zd_tail`'s first statement), so the same bits.
-        var small = dle(dmul(D64_TWO, s), _ZETA_W0)
-        var tail = True
-        var bound = _ZETA_W0
-        if not small:
-            var w2 = dmul(D64_TWO, s)
-            var wn = dmul(q, dexp(ddiv(_ZETA_L, s)))
-            bound = w2
-            if dlt(wn, w2):
-                tail = False
-                bound = dmax(wn, dadd(q, D64_ONE))
-        var k = 0
         for _ in range(_ZETA_KCAP + 16):  # small-loop(the rule's terms, then the tail's power: every path answers inside)
             var more = dlt(z, bound) and (small or k < _ZETA_KCAP)
             if not more and not tail:
@@ -866,20 +882,8 @@ def _zd_hurwitz_form[ONE_SITE: Bool](s: D64, sm1: D64, q: D64) -> D64:
             k += 1
         return acc
     else:
-        if dle(dmul(D64_TWO, s), _ZETA_W0):
-            while dlt(z, _ZETA_W0):  # small-loop(the shift to 10: at most ten terms of one scalar)
-                acc = dadd(acc, _zd_power(z, s, si))
-                z = dadd(z, D64_ONE)
-            return dadd(acc, _zd_tail(z, s, sm1, si))
-        var w2 = dmul(D64_TWO, s)
-        var wn = dmul(q, dexp(ddiv(_ZETA_L, s)))
-        var tail = True
-        var bound = w2
-        if dlt(wn, w2):
-            tail = False
-            bound = dmax(wn, dadd(q, D64_ONE))
-        var k = 0
-        while dlt(z, bound) and k < _ZETA_KCAP:  # small-loop(at most 2 L + 1 terms of one scalar: module note)
+        # (the shift to 10: at most ten terms; the other rule: at most 2 L + 1, counted, module note)
+        while dlt(z, bound) and (small or k < _ZETA_KCAP):  # small-loop(the rule's terms of one scalar)
             acc = dadd(acc, _zd_power(z, s, si))
             z = dadd(z, D64_ONE)
             k += 1
