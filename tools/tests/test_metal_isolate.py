@@ -497,3 +497,38 @@ def test_the_tools_own_word_typed_by_hand_is_refused(tmp_path, monkeypatch, caps
     monkeypatch.setattr(MI, "run", lambda args: pytest.fail("compiled outside the slot"))
     assert MI.main(["--unit", "prep", "--out-dir", str(tmp_path / "out"), "--slot-held"]) == 2
     assert "REFUSING: --slot-held is this tool's own word" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- lane w953: a diagnostic-only file, a candidate as a patch
+
+
+def test_a_diagnostic_file_no_unit_imports_is_copied_into_the_stage(tmp_path):
+    src, stage = tmp_path / "src", tmp_path / "stage"
+    (src / "fam").mkdir(parents=True)
+    (stage / "fam").mkdir(parents=True)
+    (src / "fam" / "diag.mojo").write_text("def one[A: Int, B: Int](t: Int, f: FP, q: IP):\n    pass\n")
+    (src / "fam" / "held.mojo").write_text("the checkout's\n")
+    (stage / "fam" / "held.mojo").write_text("as staged\n")
+    named = ["fam.diag:one[1, 2]", "fam.diag:one[3, 4]", "fam.held:f", "fam.lost:g"]
+    assert MI.stage_named(src, stage, named) == ["fam/diag.mojo"]  # once; the staged file and the missing one are left
+    assert (stage / "fam" / "diag.mojo").read_text() == (src / "fam" / "diag.mojo").read_text()
+    assert (stage / "fam" / "held.mojo").read_text() == "as staged\n"
+    assert not (stage / "fam" / "lost.mojo").exists()
+
+
+def test_a_candidate_is_patched_into_the_stage_only_and_one_that_does_not_apply_is_refused(tmp_path):
+    stage = tmp_path / "stage"
+    (stage / "core").mkdir(parents=True)
+    (stage / "core" / "w.mojo").write_text("def a():\n    pass\n\n\ndef b():\n    pass\n")
+    head = "--- a/core/w.mojo\n+++ b/core/w.mojo\n@@ -5,2 +5,3 @@\n+@no_inline\n"
+    good, bad = tmp_path / "good.patch", tmp_path / "bad.patch"
+    good.write_text(head + " def b():\n     pass\n")  # (the form of the lane's candidates: one line added above a def)
+    bad.write_text(head + " def c():\n     pass\n")
+    MI.patch_stage(stage, [str(good)])
+    assert (stage / "core" / "w.mojo").read_text() == "def a():\n    pass\n\n\n@no_inline\ndef b():\n    pass\n"
+    with pytest.raises(ValueError, match="does not apply to the stage"):
+        MI.patch_stage(stage, [str(bad)])
+    with pytest.raises(ValueError, match="no file"):
+        MI.patch_stage(stage, [str(tmp_path / "none.patch")])
+    args = MI.argparse.Namespace(unit="prep", cells="", prep_op=[], prep_unit_fn=["a.b:c"], stage_patch=[str(good)])
+    assert MI.describe(args, None) == "prep unit function a.b:c with the stage patch good.patch"

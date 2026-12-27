@@ -51,6 +51,12 @@ module:function[values]: a kernel written into the stage that calls that one uni
 of an expression are imported from the first of NAME_MODULES that defines them (--names-from adds a module). Both stand alone,
 as --cells does, and take --unit prep.
 
+A DIAGNOSTIC-ONLY SOURCE FILE AND A CANDIDATE AS A PATCH (lane w953). The stage holds what the units import and nothing else, so
+a module named by --prep-unit-fn or --call that no unit imports (a file of bisect functions, which nothing ships) is copied into
+this run's stage beside them (`stage_named`); what it imports must be staged already. --stage-patch FILE applies a unified patch
+(-p1, paths as under src/) to this run's STAGE after staging and to nothing else (`patch_stage`): a candidate repair is compiled
+on the product's own kernel while the checkout keeps the product code unchanged. A patch that does not apply is refused.
+
 A COMPILE THE MEMORY WATCHER ENDED (tools/ops/compile_memory_guard.sh, started by tools/compile_slot.sh: Apple's linker can
 grow without bound on one kernel and took the laptop down twice on 2026-12-26). The watcher ends every process of the
 compile, this tool's run among them, so the process that started the run (it stands outside the slot) writes the result:
@@ -274,6 +280,34 @@ def root_text(src, calls, cells=(), ops=(), unit_fns=(), modules=NAME_MODULES):
     lines += ["", "", "@export", 'def mjdiag_unit(words: Int) abi("C") -> Int:', "    try:",
               "        var w = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=words)"]
     return "\n".join(lines + body + ["        return 0", "    except:", "        return 1", ""])
+
+
+def stage_named(src, tree, named):
+    """Copy into the stage TREE the file of each module of NAMED ("module:function[values]") that staging did not bring: a
+    diagnostic-only file no unit imports (module note). Returns the relative paths copied. A module with no file under SRC is
+    passed over (the root's own check names it); a file the stage already holds is left as staged."""
+    copied = []
+    for item in named:
+        rel = capi_split.dotted_file(item.partition(":")[0])
+        source, staged = Path(src) / rel, Path(tree) / rel
+        if source.is_file() and not staged.is_file() and rel not in copied:
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, staged)
+            copied.append(rel)
+    return copied
+
+
+def patch_stage(tree, patches):
+    """Apply each of PATCHES (unified, -p1, paths as under src/) to the stage TREE, in order; ValueError in words for a file that
+    is not there and for a patch that does not apply whole. The stage is this run's own copy: the checkout is never patched."""
+    for patch in patches:
+        path = Path(patch).resolve()
+        if not path.is_file():
+            raise ValueError("--stage-patch: no file %s" % path)
+        done = subprocess.run(["patch", "-p1", "-s", "-N", "-d", str(tree), "-i", str(path)], capture_output=True, text=True)
+        if done.returncode:
+            said = ((done.stdout or "") + (done.stderr or "")).strip()
+            raise ValueError("--stage-patch %s does not apply to the stage: %s" % (path, said[:600]))
 
 
 def refusal(out_dir, environ, platform, repo=None):
@@ -516,6 +550,9 @@ def run(args, src=None):
     (out_dir / MARKER).write_text(MARKER_TEXT)
     subprocess.run(["bash", str(REPO / "tools" / "ops" / "write_build_sources.sh"), "metal_isolate"], check=True)
     root = dict(capi_split.stage(m, tree))[args.unit]
+    extra = stage_named(src or SRC, tree, unit_fns + list(calls or []))
+    patches = list(getattr(args, "stage_patch", []))
+    patch_stage(tree, patches)
     if not own_root:
         root = DIAG_ROOT
         (tree / root).write_text(text)
@@ -546,7 +583,7 @@ def run(args, src=None):
         (out_dir / "replay.sh").write_text(replay)
         failing = kernel_names(Path(kept) / re.search(r"/(kernel-[^\"/]*\.air)\"", linked[-1])[1])
     result = dict(unit=args.unit, mode=args.mode, calls=calls, cells=cells, prep_ops=ops, prep_unit_fns=unit_fns,
-                  sdk_minimum=args.sdk_minimum, rc=rc, grew=False,
+                  staged_beside=extra, stage_patches=patches, sdk_minimum=args.sdk_minimum, rc=rc, grew=False,
                   seconds=seconds, peak_gib=peak, kernels_linked=len(linked), metal_libraries=payloads, macos=macos,
                   kept_files=len(list(kept.iterdir())), failing_kernel=failing,
                   crash_reports=sorted(str(p) for p in crash_files(CRASH_DB) - before),
@@ -577,11 +614,12 @@ def run(args, src=None):
 def describe(args, calls):
     """What a run compiles, in words: for the first line and for the result of a run that was ended."""
     ops, unit_fns = list(getattr(args, "prep_op", [])), list(getattr(args, "prep_unit_fn", []))
+    patched = ["with the stage patch %s" % Path(p).name for p in getattr(args, "stage_patch", [])]
     if calls is None and not (args.cells or ops or unit_fns):
-        return "the unit's own root"
+        return " ".join(["the unit's own root"] + patched)
     return " ".join((["%d functions:" % len(calls)] + calls if calls else [])
                     + (["cells %s" % args.cells] if args.cells else [])
-                    + ["prep op %s" % op.strip() for op in ops] + ["prep unit function %s" % fn for fn in unit_fns])
+                    + ["prep op %s" % op.strip() for op in ops] + ["prep unit function %s" % fn for fn in unit_fns] + patched)
 
 
 def _names(text):
@@ -605,6 +643,8 @@ def main(argv=None):
                     help="a kernel of one prep unit function (t, f, q) and nothing else; may repeat")
     ap.add_argument("--names-from", action="append", default=[], metavar="module",
                     help="a module the names of those expressions are looked up in, before NAME_MODULES")
+    ap.add_argument("--stage-patch", action="append", default=[], metavar="FILE",
+                    help="a unified patch (-p1, paths as under src/) applied to this run's stage only; may repeat")
     ap.add_argument("--sdk-minimum", action="store_true", help="kernels for the SDK's newest macOS (diagnosis only)")
     ap.add_argument("--slot-held", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
