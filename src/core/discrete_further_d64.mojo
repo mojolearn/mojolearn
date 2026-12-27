@@ -18,6 +18,7 @@ A QUANTILE is the smallest k with cdf(k) >= q, read from the smaller tail, a cdf
 No allocation, no launch, no state.
 """
 from std.memory import bitcast
+from std.sys.info import is_apple_gpu
 from core.d64_math import dcospi, dsinpi
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog, dneg,
@@ -235,6 +236,12 @@ def _wallenius_side(k: D64, total: D64, good: D64, drawn: D64, w: D64, up: Bool)
 
 def _wallenius_moment(order: Int, centre: D64, total: D64, good: D64, drawn: D64, w: D64) -> D64:
     """The mean of (X - centre)^order: the masses outwards from the law's middle."""
+    return _wallenius_moment_arm(order, centre, total, good, drawn, w)
+
+
+@always_inline
+def _wallenius_moment_arm(order: Int, centre: D64, total: D64, good: D64, drawn: D64, w: D64) -> D64:
+    """`_wallenius_moment`'s statements, inlined, for an Apple kernel's loop over the moments (`nch_stat`; AGENTS.md part 6)."""
     var middle = dfloor(wallenius_mean_start(total, good, drawn, w))
     var acc = D64_ZERO
     for side in range(2):  # small-loop(up from the middle, then down)
@@ -380,9 +387,22 @@ def nch_eval[WALLENIUS: Bool, METHOD: Int](x: D64, total: D64, good: D64, drawn:
 
 def nch_stat[WALLENIUS: Bool](which: Int, total: D64, good: D64, drawn: D64, w: D64) -> D64:
     """The mean (1), variance (2), skewness (3) or excess kurtosis (4), parameters in their domain."""
-    var mean: D64
-    var square: D64
-    comptime if WALLENIUS:
+    var mean = D64_ZERO
+    var square = D64_ZERO
+    var high = D64_ZERO
+    comptime if WALLENIUS and is_apple_gpu():
+        # (audit w953c: the mean, the variance and the higher moment are turns at one site: its mass is some 240,000 instructions)
+        for turn in range(3):  # small-loop(at most three moments)
+            var v = _wallenius_moment_arm(1 if turn == 0 else (2 if turn == 1 else which), mean, total, good, drawn, w)
+            if turn == 0:
+                mean = v
+            elif turn == 1:
+                square = v
+            else:
+                high = v
+            if which == turn + 1 and turn < 2:  # (the mean or the variance itself)
+                return v
+    elif WALLENIUS:
         mean = _wallenius_moment(1, D64_ZERO, total, good, drawn, w)
         if which == 1:
             return mean
@@ -395,7 +415,8 @@ def nch_stat[WALLENIUS: Bool](which: Int, total: D64, good: D64, drawn: D64, w: 
             return mean
     if which == 2:
         return square
-    var high = (_wallenius_moment(which, mean, total, good, drawn, w) if WALLENIUS else
+    comptime if not (WALLENIUS and is_apple_gpu()):
+        high = (_wallenius_moment(which, mean, total, good, drawn, w) if WALLENIUS else
                 fisher_central(total, good, drawn, w, which))
     if which == 3:
         return ddiv(high, dmul(square, dsqrt(square)))
