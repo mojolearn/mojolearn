@@ -2,11 +2,13 @@
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""FP8 OPERANDS IN THE MULTI-LAYER PERCEPTRON'S LAYER PRODUCTS (lane w951, 2026-12-26; sequence/fp8_mlp_step.mojo has
-THE SCALING RULE and THE CONTRACT; docs/plans/OPEN_WORK_0.9.2.md section E1c, phase 2).
+"""FP8 OPERANDS IN THE MULTI-LAYER PERCEPTRON'S LAYER PRODUCTS (lane w951, 2026-12-26; sequence/operand_mlp_step.mojo
+has THE SCALING RULE and THE CONTRACT; docs/plans/OPEN_WORK_0.9.2.md section E1c, phase 2). The step is
+`MLPStepOperands[OPERAND_FORMAT_FP8]` (lane w970: one step body for every operand format; the other formats' checks
+are checks/native_tests/operand_formats_check.mojo).
 
   the layer contract      forward_fp8(x) == forward_f32(decode(pack(W)), decode(pack(x))) bit for bit, layer by layer:
-                          `MLPStepFP8.forward` on this column's host executor against a chain built here from the host
+                          the step's `forward` on this column's host executor against a chain built here from the host
                           conversions (gemm/host/fp8_host.mojo `fp8_pack_native`, `fp8_unpack_native`), the float32
                           profile's product of the decoded operands (gemm/host/linalg_native.mojo `gemm_native`) and
                           the family's own float32 followers. Four networks: an inner extent of 130 (past the
@@ -45,11 +47,11 @@ from gemm.mx_cells import MX_E4M3, MX_E5M2
 from sequence.act_values import ACT_IDENTITY, ACT_SOFTMAX
 from sequence.exec import Exec, HostExec
 from sequence.exec_device import DeviceExec
-from sequence.fp8_mlp_step import MLPStepFP8
 from sequence.fp8_model_run import fp8_model_refusal, fp8_model_served
 from sequence.mlp import EPI_ACT_BWD, EPI_BIAS_ACT, EPI_L2GRAD
 from sequence.mlp_fit import MLPNet, MLPStep, MLPStepF32
 from sequence.neural_model_ops import MLP_FIT, MLP_PREDICT, RNN_FIT
+from sequence.operand_mlp_step import MLPStepOperands, OPERAND_FORMAT_FP8
 from sequence.ops import FP, Args, OP_COLSUM_DIV, OP_GEMM_EPI_TAIL, OP_SOFTMAX, dummy_ptr
 from sequence.ops_impl import mlp_fit_impl_step, mlp_predict_impl_step
 
@@ -122,7 +124,7 @@ def _step_forward[E: Exec](mut ex: E, net: MLPNet, x: List[Float32], p: List[Flo
         total += B * net.sizes[j + 1]
     var dp = ex.alloc(net.n_params())
     ex.upload(dp, _ptr(p), net.n_params())
-    var step = MLPStepFP8()
+    var step = MLPStepOperands[OPERAND_FORMAT_FP8]()
     step.forward(ex, net, dp, acts, B)
     ex.sync()
     var got = List[Float32](length=total, fill=Float32(0.0))
@@ -153,7 +155,7 @@ def _step_gradients[E: Exec](
     var gr = ex.alloc(count)
     var dd = ex.alloc(B * net.sizes[L])
     ex.upload(dd, _ptr(delta), B * net.sizes[L])
-    var step = MLPStepFP8()
+    var step = MLPStepOperands[OPERAND_FORMAT_FP8]()
     var tape = Tape()
     var logits = step.train_forward(tape, ex, net, dp, gr, acts, B, alpha)
     step.train_backward(tape, ex, net, logits, dd, dp, gr, acts, B, alpha)
@@ -345,7 +347,7 @@ def _weights_codes[E: Exec](mut ex: E, column: String) raises:
     var dd = ex.alloc(B)
     ex.upload(dp, _ptr(p), count)
     ex.upload(dd, _ptr(delta), B)
-    var step = MLPStepFP8()
+    var step = MLPStepOperands[OPERAND_FORMAT_FP8]()
     var tape = Tape()
     # (rows of the forward, the first row it reads, whether the parameters moved before it)
     var rows: List[Int] = [2, 2, B, B]
@@ -441,13 +443,13 @@ def _fit_by_hand[E: Exec](mut ex: E) raises:
       step 2  prediction 2758.75; g = 1378.75; dW = 1378.75 + 1379.25 = 2758: w = -1378.75, b = 0.75
       step 3  prediction -1378; g = -2758; dW = -2758 - 1378.75 = -4136.75: w = 2758, b = 2758.75
       predict(1) = 5516.75."""
-    var fp8 = MLPStepFP8()
+    var fp8 = MLPStepOperands[OPERAND_FORMAT_FP8]()
     var fitted = _fit_one_row(ex, fp8)
     require(fitted.n_iter == 3, "the FP8 fit ran " + String(fitted.n_iter) + " epochs, asked 3")
     require(fitted.params[0] == Float32(2560.0) and fitted.params[1] == Float32(2660.0),
             "the FP8 fit ends at the weight " + String(fitted.params[0]) + " and the intercept "
             + String(fitted.params[1]) + ", by hand 2560 and 2660")
-    var again = MLPStepFP8()
+    var again = MLPStepOperands[OPERAND_FORMAT_FP8]()
     var predicted = _predict_one_row(ex, again, fitted.params)
     require(predicted == Float32(5220.0), "the FP8 predict is " + String(predicted) + ", by hand 5220")
     var f32 = MLPStepF32()
@@ -485,7 +487,7 @@ def _fit_classes[E: Exec](mut ex: E) raises -> _Fitted:
     var fp: List[Float64] = [1e-2, 0.9, 0.999, 1e-8, 0.9, 0.5, 1e-4, 0.0]
     var addrs: List[Int] = [Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(params.unsafe_ptr()),
                             Int(curve.unsafe_ptr())]
-    var step = MLPStepFP8()
+    var step = MLPStepOperands[OPERAND_FORMAT_FP8]()
     var n_iter = mlp_fit_impl_step(ex, step, addrs, ip, fp)
     _ = len(x)  # read and written through their addresses above
     _ = len(y)
@@ -512,7 +514,7 @@ def _fit_early[E: Exec](mut ex: E) raises -> _Fitted:
     var addrs: List[Int] = [Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(params.unsafe_ptr()),
                             Int(curve.unsafe_ptr()), 0, 0, 0, 0, 0, 0, Int(order.unsafe_ptr()),
                             Int(scores.unsafe_ptr())]
-    var step = MLPStepFP8()
+    var step = MLPStepOperands[OPERAND_FORMAT_FP8]()
     var n_iter = mlp_fit_impl_step(ex, step, addrs, ip, fp)
     for i in range(3):  # small-loop(the epochs' scores, kept with the curve for the comparison)
         curve.append(Float32(scores[i]))
@@ -596,7 +598,7 @@ def test_refusals() raises:
     var net = MLPNet(sizes^, 3, ACT_IDENTITY)
     var acts: List[FP] = [dummy_ptr(), dummy_ptr()]
     var host = HostExec()
-    var step = MLPStepFP8()
+    var step = MLPStepOperands[OPERAND_FORMAT_FP8]()
     var refused = False
     try:
         step.forward(host, net, dummy_ptr(), acts, 1)
@@ -606,8 +608,8 @@ def test_refusals() raises:
     require(refused, "a layer of 2^31 weights is refused in words that name the bound and the float32 form")
     require(fp8_model_served(MLP_FIT) and fp8_model_served(MLP_PREDICT), "the FP8 table serves MLP_FIT and MLP_PREDICT")
     require(not fp8_model_served(RNN_FIT), "the FP8 table serves no recurrent fit")
-    var words = String(fp8_model_refusal(RNN_FIT))
-    require("has no FP8 operand form" in words and "not run in float32" in words,
+    var words = String(fp8_model_refusal(RNN_FIT, OPERAND_FORMAT_FP8))
+    require("has no 'fp8' operand form" in words and "not run in float32" in words,
             "a model operation with no FP8 form is refused in words: " + words)
 
 
