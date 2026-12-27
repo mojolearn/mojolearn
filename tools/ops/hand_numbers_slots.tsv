@@ -92,6 +92,7 @@ core/resident_scope.mojo	_ResidentThreads	MojolearnResidentThreadsV3	3	60ee1d4bc
 core/resident_upload_count.mojo	_ResidentUploadCounts	MojolearnResidentUploadCountsV2	1	933264b17645f614	f2ed0dbf1e
 core/result_store.mojo	ResultStore	MojolearnFunctionResultsV8	8	15537a0373cefa67	42e3aae1bc
 core/session_context.mojo	_SeqContext	MojolearnXSequenceContextFastV4,MojolearnXSequenceContextIdenticalV4	4	ce4f108fd33e270a	HEAD
+core/split_device_launches.mojo	SplitDeviceLaunches	MojolearnSplitDeviceLaunchesV1	1	a2ccda07434b4fe3	HEAD
 core/split_host_stages.mojo	SplitHostStages	MojolearnSplitHostStagesV1	1	93f119e08134f533	HEAD
 core/split_law_entries.mojo	SplitLawEntries	MojolearnSplitLawEntriesV1	1	005de1523225b63d	HEAD
 core/split_unit.mojo	SplitUnits	MojolearnSplitUnitsV5	5	26b7845d9439d217	HEAD

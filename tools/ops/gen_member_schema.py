@@ -7678,8 +7678,13 @@ def family_owner_bytes(estimators, units=None):
     this byte, read by every image from the one directory, so no unit compiles the family map for it."""
     if units is None:
         units = json.loads(UNITS_JSON.read_text())["units"]
-    if len(units) > 70:
-        raise SchemaError("tools/ops/capi_units.json has %d units: the owners' byte holds 70" % len(units))
+    # only a unit that holds a member family is written as a byte ("0" + its index, a printable character up to
+    # index 70); units after the last such one (function-only, stack and launch units) may be as many as the map's
+    # slots allow (lane w956's nine launch units took the map to 71, 2026-12-27)
+    holders = [i for i, u in enumerate(units) if u.get("families")]
+    if holders and max(holders) > 70:
+        raise SchemaError("tools/ops/capi_units.json: unit %s holds a member family at index %d: the owners' byte "
+                          "holds 70; put the units that hold families first" % (units[max(holders)]["unit"], max(holders)))
     unit_of = {}
     for i, u in enumerate(units):
         for family in u.get("families") or []:
