@@ -1,0 +1,9 @@
+diff --git a/core/member_fit_work.mojo b/core/member_fit_work.mojo
+--- a/core/member_fit_work.mojo
++++ b/core/member_fit_work.mojo
+@@ -53,4 +53,4 @@
+         return missing
+     var word = params[at]
+-    if not (word >= 1.0):
++    if word >= 0.0:  # SABOTAGE w963a-fit-settings (lane w963): a fit's own settings are not read, so a long fit of a small network is priced as a usual one
+         return missing

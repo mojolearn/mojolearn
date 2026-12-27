@@ -1,0 +1,10 @@
+diff --git a/survival/cox.mojo b/survival/cox.mojo
+--- a/survival/cox.mojo
++++ b/survival/cox.mojo
+@@ -1208,5 +1208,5 @@
+             def groups(unit: Int) {imm n_groups, imm g_chunk, imm grp, imm gcp, imm ap, imm eap, imm bqp, imm qp,
+                                    imm width, imm m, imm p, imm ties}:
+-                for g in range(unit * g_chunk, min((unit + 1) * g_chunk, n_groups)):  # this task's groups
++                for g in range(unit * g_chunk + (1 if unit > 0 else 0), min((unit + 1) * g_chunk, n_groups)):  # SABOTAGE w963a-cox-groups-cut (lane w963): every task but the first skips its first tie group, so the step follows the task count
+                     cox_group_body[False](g, grp, gcp, ap, eap, bqp, qp, width, m, p, ties)
+

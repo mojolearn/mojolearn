@@ -90,5 +90,5 @@ def row_averages_host(values: Int, weights: Int, n: Int, cols: Int, take: Int, o
     def fold(cell: Int) {imm parts_at, imm runs, imm cells, imm dst}:
         average_whole(AverageD64P(unsafe_from_address=parts_at), runs, cells, AverageD64P(unsafe_from_address=dst), cell)
 
-    host_parallelize(fold, cells)
+    host_parallelize(fold, cells, 4 * cells * (runs + 4))  # a cell: two sums over the runs and a division
     _ = len(parts)  # read through its address above

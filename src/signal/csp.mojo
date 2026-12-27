@@ -1931,7 +1931,7 @@ def csp_inverse_host(x: Int, n: Int, k: Int, c: Int, patterns: List[Float32], ds
             for j in range(k):  # the components
                 dp[(e * c + a) * k + j] = mul(xp[e * k + j], pp[j * c + a])
 
-    host_parallelize(task, n)
+    host_parallelize(task, n, 4 * n * c * k)
     _ = len(patterns)
 
 

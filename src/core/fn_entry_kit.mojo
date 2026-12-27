@@ -390,7 +390,7 @@ def _widened(mut res: FnResult, which: Int) raises:
                 for i in range(t * chunk, min(t * chunk + chunk, count)):  # native data loop (one chunk's words)
                     d[i] = Float64(s[i])
 
-            host_parallelize(_widen, tasks)
+            host_parallelize(_widen, tasks, 2 * count)
             res.fields[k].data = wide^
             res.fields[k].dtype = FN_C128 if pairs else FN_F64
             res.dtypes[which] = FN_C128 if pairs else FN_F64

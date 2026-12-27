@@ -9,15 +9,18 @@
 # duplicates; `sparse_coo_to_csr_summed` (below) merges them as `tocsr()` does,
 # and `sparse_dense_row_counts` / `sparse_dense_fill` take the nonzeros of a
 # natively densified BSR / DIA / DOK / LIL container.
-from std.sys.info import num_physical_cores
 from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
-# Entries per host task: the sort is memory bound, so a task below a few
-# thousand entries costs more to schedule than it saves (size reasoning, not
-# a dataset dimension; a larger input fans out to every physical core).
-comptime _MIN_ENTRIES_PER_TASK = 8192
+# Scalar operations of one entry in a pass (core/host_predict_threads.mojo's
+# unit): the counting sort's two passes load a row and a column, test them and
+# raise or read a histogram word at a scattered address; a plain pass over
+# entries or rows is a load, a test, a store and the index steps. The task
+# counts move no word: the sort is stable whatever its chunks are.
+comptime _SORT_ENTRY_WORK = 16
+comptime _WORD_WORK = 8
 # The per-task row histograms hold tasks * (rows + 1) int32 words; the task
 # count is capped so they stay within this many bytes (memory reasoning: a
 # very tall matrix uses fewer tasks rather than gigabytes of counters).
@@ -68,10 +71,7 @@ def sparse_coo_to_csr_of[POS: Bool](n_rows: Int, n_cols: Int, nnz: Int, rows_add
         for r in range(n_rows + 1):  # driver-loop: zero offsets of an empty matrix
             ip.unsafe_store(r, Int32(0))
         return 0
-    var tasks = (nnz + _MIN_ENTRIES_PER_TASK - 1) // _MIN_ENTRIES_PER_TASK
-    var cores = num_physical_cores()
-    if tasks > cores:
-        tasks = cores
+    var tasks = host_predict_task_count_work(nnz, _SORT_ENTRY_WORK * nnz)
     var cap = _COUNTER_BYTES // ((n_rows + 1) * 4)
     if tasks > cap:
         tasks = cap
@@ -109,11 +109,7 @@ def sparse_coo_to_csr_of[POS: Bool](n_rows: Int, n_cols: Int, nnz: Int, rows_add
         if failed[t] != 0:
             return 1
     # Row totals, row blocks across the cores.
-    var row_tasks = (n_rows + _MIN_ENTRIES_PER_TASK - 1) // _MIN_ENTRIES_PER_TASK
-    if row_tasks > cores:
-        row_tasks = cores
-    if row_tasks < 1:
-        row_tasks = 1
+    var row_tasks = host_predict_task_count_work(n_rows, n_rows * (4 * tasks + 4))  # a row: its word of every task
     var row_chunk = (n_rows + row_tasks - 1) // row_tasks
 
     def _total_task(b: Int) {imm cp, imm ip, imm row_chunk, imm n_rows, imm tasks}:
@@ -228,16 +224,9 @@ def _expand_major(n_major: Int, nnz: Int, ptr: _I32P, out_major: _I32P):
 
 def _row_blocks(n_rows: Int, work: Int) -> Tuple[Int, Int]:
     """(blocks, rows per block) for a pass over rows that touches `work`
-    words in all, across the cores (one block per `_MIN_ENTRIES_PER_TASK`
-    words, at most one per core, never more blocks than rows)."""
-    var cores = num_physical_cores()
-    var blocks = (work + _MIN_ENTRIES_PER_TASK - 1) // _MIN_ENTRIES_PER_TASK
-    if blocks > n_rows:
-        blocks = n_rows
-    if blocks > cores:
-        blocks = cores
-    if blocks < 1:
-        blocks = 1
+    words in all, across the cores (the one grain rule, `_WORD_WORK` a
+    word; never more blocks than rows)."""
+    var blocks = host_predict_task_count_work(n_rows, _WORD_WORK * work)
     return (blocks, (n_rows + blocks - 1) // blocks)
 
 

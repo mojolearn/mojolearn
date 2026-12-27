@@ -397,7 +397,7 @@ def _pre_run(p: Pipeline, var pieces: Pieces) raises -> Pieces:
             var mine = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + t
             mine[] = String(error)
 
-    host_parallelize(_part, tasks)
+    host_parallelize(_part, tasks, 64 * total)  # a byte: its class, its cut and its share of the model's look-ups
     for t in range(tasks):  # small-loop(the workers)
         if errors[t].byte_length() > 0:
             raise Error(errors[t])
@@ -485,7 +485,7 @@ def pipeline_ids(m: TokenModel, pieces: Pieces) raises -> List[Int]:
             var mine = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + t
             mine[] = String(error)
 
-    host_parallelize(_part, tasks)
+    host_parallelize(_part, tasks, 64 * total)  # a byte: its class, its cut and its share of the model's look-ups
     for t in range(tasks):  # small-loop(the workers)
         if errors[t].byte_length() > 0:
             raise Error(errors[t])

@@ -55,7 +55,7 @@ def mexp_gather_i32(
             if v < 0 and first < 0:
                 first = i
         _MEXP_IP(unsafe_from_address=firsts_at)[unit] = first
-    host_parallelize(run, units)
+    host_parallelize(run, units, 8 * n)
     var first = -1
     for u in range(units):  # driver-loop: over the gather runs, the first run with a miss
         if firsts[u] >= 0:

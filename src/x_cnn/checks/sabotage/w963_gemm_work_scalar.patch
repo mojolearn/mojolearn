@@ -1,0 +1,9 @@
+diff --git a/x_cnn/host/gemm_host.mojo b/x_cnn/host/gemm_host.mojo
+--- a/x_cnn/host/gemm_host.mojo
++++ b/x_cnn/host/gemm_host.mojo
+@@ -124,4 +124,4 @@
+     one thread, less than half or more than twice the 1 ms the rule assumes."""
+-    return m * k * (n // GW + 2 * (n % GW))
++    return m * k * n  # SABOTAGE w963-gemm-work-scalar (lane w963): a multiply-add counted as an operation, a vector's width too many
+
+ # ------------------------------------------------------------------ operands

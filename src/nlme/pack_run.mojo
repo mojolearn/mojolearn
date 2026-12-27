@@ -73,7 +73,7 @@ def nlme_scatter_replicates(dst_address: Int, src_address: Int, n_rep: Int, orde
         for p in range(c * chunk, min(n, c * chunk + chunk)):  # driver-loop: over one chunk's records (parallel units)
             dst[r * n + op[p]] = src[r * n + p]
 
-    host_parallelize(task, n_rep * chunks)
+    host_parallelize(task, n_rep * chunks, 4 * n * n_rep)  # (a replicate a task at least, however small)
 
 
 @always_inline

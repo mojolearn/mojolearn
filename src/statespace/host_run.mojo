@@ -118,6 +118,15 @@ def ss_host_run[W: Int, PART: Int](r: KalmanRequest) raises:
     var keep = 0 if op == SS_OP_LOGLIK else 1
     var keep_pred = 1 if smooth else 0
     var tasks = min(max(nf, 1), SS_HOST_TASKS)
+    # what the filters are, in scalar operations (core/host_predict_threads.mojo's unit): a time step's products of n x n
+    # and m x n matrices and the m x m solve; a sigma-point filter's step does as much a point (2 n + 1 of them); a
+    # structural fit filters its series twice an iteration
+    var step = 8 * n * n * n + 8 * m * n * n + 8 * m * m * (n + m) + 32
+    var work = nf * max(nt, 1) * step
+    if uc:
+        work *= 2 * max(uc_maxiter, 1)
+    elif kind != SS_KIND_LINEAR and not forecast:
+        work *= 2 * n + 1
     var per_task = (nf + tasks - 1) // tasks
     var wsw = ss_ws_words(W)
 
@@ -174,7 +183,7 @@ def ss_host_run[W: Int, PART: Int](r: KalmanRequest) raises:
                 kf_ll_one(b, nt, ltp, llp)
         _ = len(ws)  # read through wp by every filter above
 
-    host_parallelize(task, tasks)
+    host_parallelize(task, tasks, work)
     _ = len(pm)  # read through pmp, pcp, smp, scp and ltp by every task above
     _ = len(pc)
     _ = len(sm)

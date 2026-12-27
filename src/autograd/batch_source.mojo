@@ -556,7 +556,7 @@ struct BatchSource(Movable):
                     ids.append(optr[lo + keys[i] % w])
                 for i in range(hi - lo):  # driver-loop: over one window's records
                     optr[lo + i] = ids[i]
-            host_parallelize(sort_window, windows)
+            host_parallelize(sort_window, windows, 64 * n)  # a record: its share of the window's sort, two copies
         # cut into batches: whole windows give `bucket` batches each, the last window ceil(rest / batch)
         var starts = List[Int]()
         var at = 0
@@ -651,7 +651,8 @@ struct BatchSource(Movable):
                 var tg = _pread(tfd[sh], Int(xt + r * W), tw, toff[sh] + rowin[rec] * tw)
                 if tg != tw and sp[r] == 0:
                     sp[r] = tg if tg < 0 else -5
-        host_parallelize(read_row, rows)
+        # a row: one or two reads of a file (a system call and the copy out of its cache), its padding and its mask
+        host_parallelize(read_row, rows, rows * (8192 + 2 * length * (F + 1)))
         for r in range(rows):  # driver-loop: over the batch's rows (their read status)
             if status[r] != 0:
                 raise Error("OSError: BatchSource: reading record " + String(self.order[lo + r])
@@ -812,6 +813,11 @@ def batch_source_seal(path: String) raises -> Int:
     var probe = BatchSourceSpec()
     probe.path = path
     var admitted = batch_source_open(probe^)
+    # the bytes of the three kinds of file (what the hash below reads), but for their headers
+    var steps = 0
+    for i in range(admitted.n):  # driver-loop: over records (their lengths, once a seal)
+        steps += admitted.rec_len[i]
+    var sealed_bytes = 4 * steps * admitted.width + admitted.n * (8 + 4 * admitted.twidth)
     admitted.close()
     var index = _read_index(path)
     var shards = len(index.stems)
@@ -848,7 +854,7 @@ def batch_source_seal(path: String) raises -> Int:
                 var digits = digest_text.as_bytes()
                 for i in range(64):  # small-loop(64: the digest's hex digits)
                     hp[64 * u + i] = digits[i]
-        host_parallelize(hash_file, files)
+        host_parallelize(hash_file, files, 8 * sealed_bytes)  # SHA-256: about eight scalar operations a byte
     except error:
         for u in range(files):  # driver-loop: over opened shard files
             _close(fds[u])
@@ -1257,7 +1263,7 @@ def _class_pass(src: BatchSource, classes: Int, count: Bool, valid_steps: Bool, 
                     hp[k * K + Int(v)] += 1
         mp[k] = most + 1
         _ = words^  # read through its address above
-    host_parallelize(scan_shard, shards)
+    host_parallelize(scan_shard, shards, 8192 * shards + 16 * src.n * W)  # a shard: its read; a target: its tests
     var found = 0
     for k in range(shards):  # driver-loop: over shards (their verdicts)
         if bad[k] == 2:

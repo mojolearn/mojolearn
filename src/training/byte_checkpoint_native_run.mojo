@@ -238,7 +238,8 @@ def byte_checkpoint_write(var path: String, metadata_address: Int, metadata_byte
         for w in range(8):  # small-loop(the eight digest words)
             digest_ptr.unsafe_store(8 * unit + w, words[w])
 
-    host_parallelize(_digest, 4)
+    # (SHA-256: about eight scalar operations a byte)
+    host_parallelize(_digest, 4, 8 * (spans[1] + spans[3] + spans[5] + spans[7]))
 
     var header = List[UInt8]()
     _checkpoint_append(header, "{\"arrays\":[")
@@ -567,7 +568,7 @@ def byte_checkpoint_read_arrays(path: String, archive: ByteCheckpointArchive, ad
     def _read(unit: Int) {imm plan_ptr, imm status_ptr, imm expected_ptr}:
         status_ptr.unsafe_store(unit, _checkpoint_read_unit(plan_ptr, expected_ptr, unit))
 
-    host_parallelize(_read, 4)
+    host_parallelize(_read, 4, 8 * (offset - archive.data_offset))  # the arrays' bytes, read and hashed
     _ = external_call["close", c_int](c_int(fd))
     _ = len(plan)
     _ = len(expected)

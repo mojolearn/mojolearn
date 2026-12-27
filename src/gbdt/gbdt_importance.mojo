@@ -743,7 +743,7 @@ def gbdt_imp_max_exponent_host(w_addr: Int, n_rows: Int, workers: Int = 0) -> In
                 m = e
         bp[k] = m
 
-    host_parallelize(_task, tasks)
+    host_parallelize(_task, tasks, 8 * n_rows)
     var m = 1
     for k in range(tasks):  # small-loop(one word per task)
         if best[k] > m:
@@ -806,7 +806,7 @@ def gbdt_imp_leaf_weights_host(
                 var at = own + Int(leaf_lo[t]) // dim + leaf
                 ap[at] = ap[at] + q
 
-    host_parallelize(_rows, tasks)
+    host_parallelize(_rows, tasks, 64 * n_rows * n_trees)  # ensemble/forest_host_predict.mojo's walk of a tree
     for k in range(tasks):  # small-loop(one refusal word per task)
         if failed[k] >= 0:
             raise Error("gbdt importances: non-symmetric tree " + String(failed[k]) + " walks a row out of its tree")
@@ -821,7 +821,7 @@ def gbdt_imp_leaf_weights_host(
             pp[2 * s] = UInt32(total & UInt64(0xFFFFFFFF))
             pp[2 * s + 1] = UInt32(total >> UInt64(32))
 
-    host_parallelize(_join, joins)
+    host_parallelize(_join, joins, 2 * slots * (tasks + 4))
     _ = len(acc)  # the row tasks and the join read it through `ap`
     _ = len(bins)
 

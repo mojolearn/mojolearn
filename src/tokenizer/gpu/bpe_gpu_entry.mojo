@@ -191,7 +191,7 @@ def _host_encode_batch(tok: BpeTokenizer, text_address: Int, offs: List[Int64], 
     if tasks == 1:
         _documents(0)
     else:
-        host_parallelize(_documents, tasks)
+        host_parallelize(_documents, tasks, 64 * n)  # a byte: its table reads and its share of the merges
     var ids_out = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ids_address)
     var counts_out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=counts_address)
     var total = 0

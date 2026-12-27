@@ -1161,7 +1161,8 @@ struct HostCoxSteps(CoxSteps, Movable):
         var es = _wf(self.d.e)
         var ws = _wf(self.d.w)
         var bw = _wf(beta)
-        var units = tasks_for(n, n * width)
+        # a row: its exponential and two operations a word (its product and store); the E-order copy takes the same cut
+        var units = tasks_for(n, n * (2 * width + 40))
         var chunk = host_predict_chunk(n, units)
 
         def terms(unit: Int) {imm n, imm p, imm m, imm width, imm ap, imm etap, imm xs, imm es, imm ws, imm bw,
@@ -1187,7 +1188,9 @@ struct HostCoxSteps(CoxSteps, Movable):
         var grp = _wi(self.d.groups)
         var gcp = _wi(self.d.gcount)
         var bqp = _wi(self.d.bq)
-        var g_units = tasks_for(n_groups, n * m)
+        # one term a group (Breslow) or an event (Efron, at most the rows): a logarithm, and a Hessian word's two divisions
+        var g_terms = n if ties == COX_EFRON else n_groups
+        var g_units = tasks_for(n_groups, g_terms * (24 * m + 40))
         var g_chunk = host_predict_chunk(n_groups, g_units)
         if self.split and ties == COX_EFRON:
             # lane ref-gaps-1: the fit holds a large tie group (chosen once per fit, tested once per step)
@@ -1229,7 +1232,7 @@ struct HostCoxSteps(CoxSteps, Movable):
         var bqp = _wi(self.d.bq)
         var qp = _wf(self.per_group)
         var has_entry = self.d.has_entry
-        var units = tasks_for(n, n * m)
+        var units = tasks_for(n, n * (24 * m + 40))  # a term a row, `evaluate`'s cost of one
         var chunk = host_predict_chunk(n, units)
 
         def term_rows(unit: Int) {imm n, imm chunk, imm gop, imm grp, imm gcp, imm ap, imm eap, imm bqp, imm tp,
@@ -1243,7 +1246,7 @@ struct HostCoxSteps(CoxSteps, Movable):
         host_parallelize(term_rows, units)
         seg_scan_words_in[False](tp, n, m, 0, m, _wb(self.d.gstart), self.scratch)
         var n_groups = self.d.n_groups()
-        var g_units = tasks_for(n_groups, n * m)
+        var g_units = tasks_for(n_groups, n * (24 * m + 40))  # the groups below the split run their terms here
         var g_chunk = host_predict_chunk(n_groups, g_units)
 
         def groups(unit: Int) {imm n_groups, imm g_chunk, imm grp, imm gcp, imm ap, imm eap, imm bqp, imm qp, imm tp,
@@ -1514,7 +1517,7 @@ def cox_risk(d: CoxData, beta: List[Float64]) -> CoxRisk:
     var xs = _wf(d.x)
     var es = _wf(d.e)
     var ws = _wf(d.w)
-    var units = tasks_for(n, n * width)
+    var units = tasks_for(n, n * (4 * width + 40))  # a row: its exponential, eta's terms and its risk words
     var chunk = host_predict_chunk(n, units)
 
     def terms(unit: Int) {imm n, imm p, imm ap, imm etap, imm xs, imm es, imm ws, imm bw, imm chunk}:
@@ -1657,7 +1660,7 @@ def cox_score_residuals(d: CoxData, risk: CoxRisk) -> List[Float64]:
         var bpp = _wf(lb)
         var fap = _wb(fa)
         var fbp = _wb(fb)
-        var l_units = tasks_for(n, n * width)
+        var l_units = tasks_for(n, n * (12 * width + 40))  # a row: an exponential; a covariate: a division, products
         var l_chunk = host_predict_chunk(n, l_units)
 
         def lfill(unit: Int) {imm n, imm p, imm l_chunk, imm lp, imm lst, imm lxs, imm lws, imm leta, imm ap,
@@ -1713,7 +1716,7 @@ def cox_score_residuals(d: CoxData, risk: CoxRisk) -> List[Float64]:
     var es = _wf(d.e)
     var ws = _wf(d.w)
     var etap = _wf(risk.eta)
-    var units = tasks_for(n, n * p)
+    var units = tasks_for(n, n * (12 * p + 40))  # a row: an exponential; a covariate: a division, products
     var chunk = host_predict_chunk(n, units)
     var sp = _wi(d.stratum)
     var sbp = _wi(d.sb)
