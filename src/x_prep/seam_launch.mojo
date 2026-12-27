@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DEVICE RUNNER'S STAGE DISPATCH (out of x_prep/device.mojo unchanged, lane w956, 2026-12-27; the device twin of
-x_prep/host/seam_stages.mojo): which stage kernel (x_prep/launch.mojo names the four files that hold them) an op word's generic
+x_prep/host/seam_stages.mojo): which stage kernel (x_prep/launch.mojo names the files that hold them) an op word's generic
 launch enqueues.
 
 THE STAGE DISPATCH (lanes stats-kit-2 and perf-leftovers-1, 2026-11-29). Before, the generic launch at the end of a stage was a
@@ -30,7 +30,9 @@ from x_prep.common import FP, IP
 from x_prep.fam2 import is_f2_op
 from x_prep.func_special import se_served
 from x_prep.launch import _launch_kind
+from x_prep.launch_censored import censored_kernel
 from x_prep.launch_fits import fits_kernel
+from x_prep.launch_functions import functions_kernel
 from x_prep.launch_laws import _launch_form, laws_kernel
 from x_prep.launch_sums import sums_kernel
 from x_prep.markers import is_sc_op
@@ -90,7 +92,7 @@ def _launch_distribution[ROWS: Int](op: Int, hq: IP, ctx: DeviceContext, f: FP, 
                 comptime if ROWS == STAGE_ROWS:
                     _launch_form[d](Int(hq[6]), ctx, f, q, total)
                 else:
-                    ctx.enqueue_function[laws_kernel[ROWS + d]](
+                    ctx.enqueue_function[censored_kernel[ROWS + d]](
                         f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
                     )
                 return
@@ -113,7 +115,7 @@ def _launch_function(op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) rais
     comptime for c in range(STAGE_FUNCTION_COUNT):
         comptime if se_served(c):
             if op == STAGE_FUNCTIONS + c:
-                ctx.enqueue_function[laws_kernel[STAGE_FUNCTIONS + c]](
+                ctx.enqueue_function[functions_kernel[STAGE_FUNCTIONS + c]](
                     f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
                 )
                 return

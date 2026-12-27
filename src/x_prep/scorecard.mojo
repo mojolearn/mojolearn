@@ -53,11 +53,12 @@ from x_prep.prims import quantile_lerp_frac  # audit w530-t20a: the one interpol
 from x_prep.stats import F32_MAX
 from core.tails_d64 import d_gammaincc_f32  # lanes w530-t1 / w530-t2: the one incomplete gamma (x_prep/stats.mojo gammaincc deleted)
 from x_prep.prims import _f32  # audit w956a: out of x_prep/markers.mojo, whose units this file does not run
-from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, dfrom_f32, dfrom_int, dto_int, dfloor, dge, dle, dlt, dgt, dadd, dsub, dmul, ddiv,
+from core.d64_words import dfrom_f32, dge, dle
+# (lane w962) the KS tests' words alone: their tails, which read a law, are the stage of x_prep/ks_tail.mojo, so an edit of a law
+# does not rebuild what compiles this file. The names are imported back for this module's importers
+from x_prep.ks_record import (
+    SC_KS_TWO_SIDED, SC_KS_LESS, SC_KS_GREATER, SC_KS_AUTO, SC_KS_EXACT, SC_KS_ASYMP, SC_KS_AUTO_MAX_N, SC_KS_OI, SC_KS_OF, sc_ks_k,
 )
-from core.soft_f64 import sf64_to_f32
-from core.contin_laws_integral import kstwo_tail, smirnov_upper
 
 comptime ScF = MutPointer[Float32, MutAnyOrigin]
 comptime ScI = MutPointer[Int32, MutAnyOrigin]
@@ -128,7 +129,6 @@ comptime SCF_HEAD = 4
 
 comptime SC_LN2 = Float32(0.6931472)
 comptime SC_PI = Float32(3.1415927)
-comptime SC_KS_AUTO_MAX_N = 10000
 comptime SC_LOGIT_CHUNK = 1024
 
 
@@ -1407,16 +1407,7 @@ def sc_psi_finish(j: Int, ne: Int, na: Int, nb: Int, eps: Float32, outi: ScI, ou
 # ---------------------------------------------------------------- the two-sample KS test (one unit per column)
 
 
-comptime SC_KS_TWO_SIDED = 0
-comptime SC_KS_LESS = 1
-comptime SC_KS_GREATER = 2
-comptime SC_KS_AUTO = 0
-comptime SC_KS_EXACT = 1
-comptime SC_KS_ASYMP = 2
-#: per column: [sign, method word, n1, n2, k high, k low] (k = the statistic's exact numerator max |i n2 - j n1|,
-#: below 2^62, in two 31-bit words: the exact p-value stages' input; lane gbdt-gaps-1)
-comptime SC_KS_OI = 6
-comptime SC_KS_OF = 4
+#: (the test's words and its record, SC_KS_*: x_prep/ks_record.mojo, imported above and so by this module's importers)
 #: the exact p-value's lattice tile (lane gbdt-gaps-1): the (n1 + 1) x (n2 + 1) recurrence is cut into tiles of
 #: SC_KS_TILE x SC_KS_TILE points; the tiles of one anti-diagonal are independent units
 comptime SC_KS_TILE = 64
@@ -1451,12 +1442,6 @@ def _ks_outside(i: Int, jj: Int, n1: Int, n2: Int, k: Int, alternative: Int) -> 
 def sc_ks_exact_tiles(n: Int) -> Int:
     """Tiles along one side of n interior points (rows 1..n1 or columns 1..n2)."""
     return (n + SC_KS_TILE - 1) // SC_KS_TILE
-
-
-@always_inline
-def sc_ks_k(oi: ScI) -> Int:
-    """The statistic's exact numerator k from its two 31-bit words (oi[4] high, oi[5] low)."""
-    return (Int(oi[4]) << 31) | Int(oi[5])
 
 
 @always_inline
@@ -1535,69 +1520,12 @@ def sc_ks_exact_end_unit(j: Int, outi: ScI, outf: ScF, w: ScF, stride: Int):
     outf[j * SC_KS_OF + 1] = p
 
 
-# ---------------------------------------------------------------- scipy's kstwo.sf (the asymptotic two-sided p-value)
-# SciPy 1.18.1 `ks_2samp(method='asymp')` two-sided is `kstwo.sf(D, round(n1 n2 / (n1 + n2)))`, the EXACT distribution
-# of the one-sample two-sided statistic at that n (scipy/stats/_ksstats.py `_kolmogn`, Simard & L'Ecuyer 2011), not
-# the Kolmogorov limit this unit used (oracle-1, 2026-12-05: p 0.0272 against scipy's 0.0238 at n 86). The body is the law
-# stats.kstwo's own (core/contin_laws_integral.mojo `kstwo_tail`, exact at every n), so ks_1samp's 'exact' and 'auto' run the
-# law they name (lane w841: a second body here answered by Pelz and Good's expansion for n above 140).
-
-
-@always_inline
-def _kd(i: Int) -> D64:
-    return dfrom_int(i)
-
-
-def _ks_smirnov(n: Int, x: D64) -> D64:
-    """scipy.special.smirnov(n, x) = Pr(D+_n >= x), 1 at and below 0 and 0 from 1 on: stats.ksone's upper tail
-    (core/contin_laws_integral.mojo `smirnov_upper`; above 10^6 values its expansion, SciPy's own bound), with the sum's early
-    stop."""
-    if dge(x, D64_ONE):
-        return D64_ZERO
-    if dle(x, D64_ZERO):
-        return D64_ONE
-    # THE EARLY STOP, BOUNDED (audit-o1, 2026-12-05): on every (n, x) the two-sided tail calls this for (x >= 0.5;
-    # n <= 140 with n x^2 > 4; n > 140 with 2.2 <= n x^2 < 370) the terms are unimodal in j (checked in
-    # exact logarithms on 339,723 such points, n 2..100000, x on a 0.001 grid: no rise after a fall;
-    # logs/audit-o1/smirnov_unimodal.txt). Past the mode each later term is below the current one, so the terms left sum
-    # to less than it times their number: stopping when that is below 1e-17 of the sum bounds the dropped tail by 1e-17
-    # relative for every n. (A one-sided test at a smaller n x^2 has no term that small: nothing stops early there.)
-    return smirnov_upper[True](_kd(n), x)
-
-
-def sc_kstwo_sf(n: Int, x: D64) -> D64:
-    """scipy.stats.kstwo.sf(x, n) at any x: 1 up to 1 / (2 n), 0 from 1 on, `kstwo_tail` between."""
-    if dge(x, D64_ONE):
-        return D64_ZERO
-    var size = _kd(n)
-    if dle(dmul(size, x), D64_HALF):
-        return D64_ONE
-    return kstwo_tail(x, size, True)
-
-
-def _ks_two_sided_asymp(n1: Int, n2: Int, kstat: Int) -> Float32:
-    """ks_2samp(method='asymp') two-sided: kstwo.sf(D, round(en)), en = m n / (m + n) with m >= n (scipy sorts
-    them), round half to even (np.round); D = kstat / (n1 n2) in the double."""
-    var big = _kd(max(n1, n2))
-    var small = _kd(min(n1, n2))
-    var en = ddiv(dmul(big, small), dadd(big, small))
-    var fl = dfloor(en)
-    var frac = dsub(en, fl)
-    var nn = dto_int(fl)
-    if dgt(frac, D64_HALF) or (not dlt(frac, D64_HALF) and nn % 2 == 1):
-        nn += 1
-    if nn < 1:
-        return nan[DType.float32]()  # kstwo at n 0 (one row in each sample: en 0.5 rounds to 0) is NaN in scipy
-    var d = ddiv(_kd(kstat), dmul(_kd(n1), _kd(n2)))
-    return sf64_to_f32(sc_kstwo_sf(nn, d))
-
-
 def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: Int, alternative: Int, method: Int,
                labelled: Bool, omit: Bool, lines: Bool, u: ScU, outi: ScI, outf: ScF):
     """Test j: scipy's ks_2samp statistic (the empirical CDFs compared after every distinct pooled value, as exact
     integers i n2 - j n1), its location and sign, and the p-value (the exact one by the tiled stages after this
-    unit, sc_ks_exact_init_unit, sc_ks_exact_tile_unit and sc_ks_exact_end_unit; or the asymptotic forms here: the limiting
-    one-sample distribution at round(n1 n2 / (n1 + n2)) two-sided (`sc_kstwo_sf`), Hodges' one-sided form as scipy). `labelled`:
+    unit, sc_ks_exact_init_unit, sc_ks_exact_tile_unit and sc_ks_exact_end_unit; the asymptotic two-sided one by the stage of
+    x_prep/ks_tail.mojo after it, `ks_tail_unit`; Hodges' one-sided form here, as scipy). `labelled`:
     the scorecard KS of one score column against binary codes, sample 1 the events, sample 2 the non-events. `lines`:
     test j reads row j of the samples (d x n1 and d x n2, axis=1), else column j (n1 x d and n2 x d). `omit` (lane
     w731a): a NaN is left out of its sample, the counts are the values that are left, and a sample left empty answers
@@ -1692,22 +1620,19 @@ def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: I
     if mode == SC_KS_AUTO:
         mode = SC_KS_EXACT if max(n1, n2) <= SC_KS_AUTO_MAX_N else SC_KS_ASYMP
     var p = Float32(0)
-    if mode == SC_KS_EXACT:
-        # the exact p-value is owed to the tiled stages (sc_ks_exact_*_unit), which read k from oi[4:6] and write
-        # of_[1]; lane gbdt-gaps-1
+    if mode == SC_KS_EXACT or alternative == SC_KS_TWO_SIDED:
+        # the exact p-value is owed to the tiled stages (sc_ks_exact_*_unit), the asymptotic two-sided one to the stage of
+        # x_prep/ks_tail.mojo: each reads k from oi[4:6] and writes of_[1]; lane gbdt-gaps-1, lane w962
         pass
     else:
         var big = _f32(max(n1, n2))
         var small = _f32(min(n1, n2))
         var en = div(mul(big, small), add(big, small))
         var z = mul(sqrtf(en), stat)
-        if alternative == SC_KS_TWO_SIDED:
-            p = _ks_two_sided_asymp(n1, n2, kstat)
-        else:
-            var corr = div(mul(mul(Float32(2), z), add(big, mul(Float32(2), small))),
-                           mul(sqrtf(mul(mul(big, small), add(big, small))), Float32(3)))
-            p = expf(sub(sub(Float32(0), mul(Float32(2), mul(z, z))), corr))
-            p = min(max(p, Float32(0)), Float32(1))
+        var corr = div(mul(mul(Float32(2), z), add(big, mul(Float32(2), small))),
+                       mul(sqrtf(mul(mul(big, small), add(big, small))), Float32(3)))
+        p = expf(sub(sub(Float32(0), mul(Float32(2), mul(z, z))), corr))
+        p = min(max(p, Float32(0)), Float32(1))
     of_[0] = stat
     of_[1] = p
     of_[2] = loc
