@@ -175,7 +175,7 @@ def fp8_pack_word[ELEMENT: Int](word: UInt32, scale: UInt32, limit: UInt32) -> U
 
 def _fp8_kind_check(who: String, name: String, kind: Int, scale: Int) raises:
     if kind != MX_E4M3 and kind != MX_E5M2 and kind != FP8_F32:
-        raise Error("linalg native ABI: " + who + ": unknown kind " + String(kind) + " of " + name)
+        raise Error("RuntimeError: mojolearn fp8 entry: " + who + ": unknown kind " + String(kind) + " of " + name)
     if scale < 0 or scale > 255:
         raise Error("ValueError: " + who + ": the scale of " + name + " is a byte, 0 to 255 (127 stands for 1, 255 for "
                     + "NaN), got " + String(scale))
@@ -185,7 +185,7 @@ def fp8_gemm_check(who: String, addresses: List[Int], params: List[Int]) raises:
     """The product's request, on both columns: addresses (c, a, b); params (m, n, k, op, the kind of a, the kind of b,
     the scale byte of a, the scale byte of b). A kind is MX_E4M3, MX_E5M2 or FP8_F32, and one operand at least is FP8."""
     if len(addresses) != 3 or len(params) != 8:
-        raise Error("linalg native ABI: " + who + " takes 3 addresses (c, a, b) and the params m, n, k, op, a kind, b kind, "
+        raise Error("RuntimeError: mojolearn fp8 entry: " + who + " takes 3 addresses (c, a, b) and the params m, n, k, op, a kind, b kind, "
                     + "a scale, b scale")
     var m = params[0]
     var n = params[1]
@@ -201,7 +201,7 @@ def fp8_gemm_check(who: String, addresses: List[Int], params: List[Int]) raises:
     _fp8_kind_check(who, String("a"), params[4], params[6])
     _fp8_kind_check(who, String("b"), params[5], params[7])
     if params[4] == FP8_F32 and params[5] == FP8_F32:
-        raise Error("linalg native ABI: " + who + ": two float32 operands are the float32 product's")
+        raise Error("RuntimeError: mojolearn fp8 entry: " + who + ": two float32 operands are the float32 product's")
     if addresses[0] == 0 or addresses[1] == 0 or addresses[2] == 0:
         raise Error("mojolearn: null buffer address")
 
@@ -210,14 +210,14 @@ def fp8_convert_check(who: String, addresses: List[Int], params: List[Int], pack
     """The requests of the two conversions, on both columns. To pack: addresses (codes, scale, x), params (count, element,
     saturate); the scale byte is written into one uint32 word. To unpack: addresses (values, codes), params (count, element, scale)."""
     if pack and (len(addresses) != 3 or len(params) != 3):
-        raise Error("linalg native ABI: " + who + " takes 3 addresses (codes, scale, x) and the params count, element, "
+        raise Error("RuntimeError: mojolearn fp8 entry: " + who + " takes 3 addresses (codes, scale, x) and the params count, element, "
                     + "saturate")
     if not pack and (len(addresses) != 2 or len(params) != 3):
-        raise Error("linalg native ABI: " + who + " takes 2 addresses (values, codes) and the params count, element, scale")
+        raise Error("RuntimeError: mojolearn fp8 entry: " + who + " takes 2 addresses (values, codes) and the params count, element, scale")
     if params[0] <= 0 or params[0] > MX_MAX_COUNT:
         raise Error(who + ": a tensor holds 1 to 2^30 elements, got " + String(params[0]))
     if params[1] != MX_E4M3 and params[1] != MX_E5M2:
-        raise Error("linalg native ABI: " + who + ": unknown element " + String(params[1]))
+        raise Error("RuntimeError: mojolearn fp8 entry: " + who + ": unknown element " + String(params[1]))
     if not pack and (params[2] < 0 or params[2] > 255):
         raise Error("ValueError: " + who + ": the scale is a byte, 0 to 255 (127 stands for 1, 255 for NaN), got "
                     + String(params[2]))
