@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: Apache-2.0
+"""tools/ops/opt_in_units.py (lane w955, 2026-12-26): the unit map's "opt_in" entry, and which parsed tests ask for an
+opt-in unit's code. No build, no core; pure functions and reads of the committed map, manifest and test files.
+
+    python3 -m pytest -q tools/tests/test_opt_in_units.py
+"""
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+
+import opt_in_units as O  # noqa: E402
+
+ENTRY = {"seam": "x/seam_o.mojo", "param": "fmt", "value": "small"}
+
+
+def _map(*entries, overlay=("x/seam_o.mojo", "x/seam_p.mojo")):
+    units = [{"unit": "a", "families": [1]}]
+    units += [{"unit": "o%s" % "abc"[k], "families": [], "opt_in": e} for k, e in enumerate(entries)]
+    return {"front": {"overlay": {s: "split/front/" + s for s in overlay}}, "units": units}
+
+
+def test_the_entries_of_a_map_and_the_edges_they_cut():
+    assert O.entries(_map()) == [] and O.edges(_map()) == set()
+    m = _map(ENTRY, dict(ENTRY, seam="x/seam_p.mojo", value="tiny"))
+    assert O.entries(m) == [("oa", "x/seam_o.mojo", "fmt", "small"), ("ob", "x/seam_p.mojo", "fmt", "tiny")]
+    assert O.edges(m) == {("x/seam_o.mojo", "oa"), ("x/seam_p.mojo", "ob")}
+    assert O.entries({"units": [{"unit": "a"}]}) == []   # a map with no front and no entry
+
+
+@pytest.mark.parametrize("entry", [
+    {"seam": "x/seam_o.mojo", "param": "fmt"}, dict(ENTRY, value=""), dict(ENTRY, value=1), dict(ENTRY, more="x"),
+    ["x/seam_o.mojo", "fmt", "small"], {}])
+def test_a_malformed_entry_is_refused_by_the_units_name(entry):
+    with pytest.raises(O.OptInError, match="unit oa: opt_in is"):
+        O.entries(_map(entry))
+
+
+def test_an_unknown_seam_and_two_units_on_one_value_are_refused():
+    with pytest.raises(O.OptInError, match="x/gone.mojo, which is no key of front.overlay"):
+        O.entries(_map(dict(ENTRY, seam="x/gone.mojo")))
+    with pytest.raises(O.OptInError, match="units oa and ob: both opt_in on fmt='small'"):
+        O.entries(_map(ENTRY, dict(ENTRY, seam="x/seam_p.mojo")))
+
+
+def test_of_repo_reads_the_checkouts_map_and_a_tree_without_one_has_none(tmp_path):
+    assert O.of_repo(tmp_path) == []
+    (tmp_path / "tools" / "ops").mkdir(parents=True)
+    (tmp_path / "tools" / "ops" / "capi_units.json").write_text(json.dumps(_map(ENTRY)))
+    assert O.of_repo(tmp_path) == [("oa", "x/seam_o.mojo", "fmt", "small")]
+
+
+@pytest.mark.parametrize("source", [
+    {"construct": [{"param": "fmt", "kind": "str", "value": "small"}]},                    # a checked construct value
+    {"construct": {"fmt": "small"}},                                                       # a schema file's form
+    {"makes": [{"estimator": "M", "construct": [{"param": "fmt", "kind": "str", "value": "small", "cols": 0}]}]},
+    {"calls": [{"method": "set_params", "values": [{"key": "fmt", "kind": "str", "text": "small"}]}]},
+    {"calls": [{"make": "M", "keywords": {"fmt": "small"}}]},
+    {"grid": [{"dict": 0, "key": "m__fmt", "values": [{"param": "m__fmt", "kind": "str", "value": "large"},
+                                                      {"param": "m__fmt", "kind": "str", "value": "small"}]}]},
+    {"construct": [{"param": "params", "kind": "dict", "value": {"pipe__m__fmt": "small"}}]},
+    {"values": [{"key": "params", "kind": "tree", "value": [["fmt", "small"], ["n", 3]]}]},
+    {"cases": [{"estimator_cases": [{"construct": [{"param": "estimator", "value": {"make": "M", "construct": [
+        {"param": "fmt", "value": "small"}]}}]}]}]},
+])
+def test_a_test_that_gives_the_parameter_its_value_asks(source):
+    assert O.asks(source, "fmt", "small")
+
+
+@pytest.mark.parametrize("source", [
+    None, {}, [], "fmt small",
+    {"note": "as fmt='small', here with fmt='large'", "construct": [{"param": "fmt", "value": "large"}]},
+    {"construct": [{"param": "size", "kind": "str", "value": "small"}]},                    # another parameter's value
+    {"construct": [{"param": "size", "value": "small"}, {"param": "fmt", "value": "large"}]},
+    {"construct": {"size": "small", "fmt": "large"}},
+    {"construct": [{"param": "fmt", "value": "smaller"}, {"param": "xfmt", "value": "small"}]},   # whole words only
+    {"params": ["fmt"], "expect_refusal": "fmt must be one of ['large', 'small']"},
+    {"calls": [{"method": "fit", "refusal": [{"match": "contains", "text": "fmt must be 'large' or 'small'"}]}],
+     "construct": [{"param": "fmt", "value": "medium"}]},                                  # refused at admission
+    {"arrays": [{"key": "X", "data": [1, 2.5, None, True]}]},
+])
+def test_a_test_that_only_mentions_the_words_does_not_ask(source):
+    assert not O.asks(source, "fmt", "small")
+
+
+def test_the_default_is_never_the_opted_value():
+    m = _map(ENTRY)
+    assert O.default_problems(m, [{"name": "M", "params": [{"name": "fmt", "default": "large"}]}]) == []
+    assert O.default_problems(m, [{"name": "M", "params": [{"name": "fmt", "default": "small"}]}]) == [
+        "unit oa: M's default of fmt is the opted value 'small'"]
+    assert O.default_problems(m, [{"name": "M", "params": [{"name": "n"}]}, {"name": "S"}]) == [
+        "unit oa: no estimator takes its opt_in parameter fmt"]
+    assert O.default_problems(_map(), []) == []
+
+
+def test_the_real_entry_and_the_real_tests_of_operand_format():
+    m = json.loads((ROOT / "tools/ops/capi_units.json").read_text())
+    assert ("fpeightnn", "sequence/seam_fp8_model.mojo", "operand_format", "fp8") in O.entries(m)
+    manifest = json.loads((ROOT / "src/capi/mojolearn_api.json").read_text())
+    assert O.default_problems(m, manifest["estimators"]) == []
+    lanes = json.loads((ROOT / "src/core/schema/verify_lanes.d/mlp_w951.json").read_text())["lanes"]
+    assert lanes and all(O.asks(lane, "operand_format", "fp8") for lane in lanes)
+    cases = json.loads((ROOT / "src/capi/tests/member_cases_w951.json").read_text())["cases"]
+    asking = {c["name"] for c in cases if O.asks(c, "operand_format", "fp8")}
+    # the float32 default case and the refusals of other words name the parameter and mention 'fp8': they do not ask
+    assert asking == {"mlp_fp8_rounding_by_hand", "mlp_fp8_classifier_zero_inputs"}

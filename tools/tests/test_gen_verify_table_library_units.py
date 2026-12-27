@@ -47,10 +47,95 @@ def test_every_verify_table_is_a_library_unit_and_stack_units_have_none():
     ix = VD.index()
     tables, library = ix["tables"], ix["library"]
     assert set(tables) <= set(library)
-    stack = [u["unit"] for u in doc["units"] if not u.get("families") and not u.get("function_rows")]
+    stack = [u["unit"] for u in doc["units"]
+             if not u.get("families") and not u.get("function_rows") and not u.get("opt_in")]
     assert stack, "the map holds no stack unit"
     for u in stack:
         assert u in library and u not in tables, u
+
+
+# ---- lane w955 (2026-12-26): THE OPT-IN UNITS (tools/ops/opt_in_units.py) and the functions of a file's shared entry
+
+def _placed(table, lanes, manifest=None):
+    """{lane name: its unit} by `verify_units` over the checkout's map."""
+    manifest = manifest or json.loads((ROOT / "src" / "capi" / "mojolearn_api.json").read_text())
+    names = table.verify_units(manifest, lanes)
+    return {lane["name"]: names[lane["table"]] for lane in lanes}
+
+
+def _mlp(name, construct, **more):
+    return dict({"name": name, "kind": 0, "estimator": "MLPRegressor",
+                 "src": {"estimator": "MLPRegressor", "construct": construct}}, **more)
+
+
+def test_a_test_that_asks_for_an_opt_in_unit_lies_in_its_table_and_a_mention_does_not_move_one():
+    table = _load("gen_verify_table")
+    fp8 = [{"param": "operand_format", "kind": "str", "value": "fp8"}]
+    lanes = [
+        _mlp("plain", []),
+        _mlp("asks", fp8),
+        _mlp("float32", [{"param": "operand_format", "kind": "str", "value": "float32"}]),
+        _mlp("mentions", [{"param": "alpha", "kind": "float", "value": 0.0}]),
+        # a search over the value, and a function's lane that makes such a model: the opt-in unit's too
+        {"name": "search", "kind": 0, "estimator": "GridSearchCV", "src": {"grid": [
+            {"dict": 0, "key": "operand_format", "values": [{"param": "operand_format", "kind": "str", "value": "fp8"}]}]}},
+        {"name": "fn", "kind": 1, "function": "linalg.to_fp8", "src": {"verify": {"makes": [
+            {"estimator": "MLPRegressor", "construct": fp8}]}}},
+        {"name": "no source", "kind": 0, "estimator": "MLPRegressor"}]
+    lanes[3]["src"]["note"] = "the network of the operand_format='fp8' test, in float32"
+    placed = _placed(table, lanes)
+    assert {n for n, u in placed.items() if u == "fpeightnn"} == {"asks", "search", "fn"}
+    assert {placed[n] for n in ("plain", "float32", "mentions", "no source")} == {"nnmodels"}
+    # a lane's number in its table counts that table's lanes only; its family stays its estimator's
+    assert [lane["at"] for lane in lanes] == [0, 0, 1, 2, 1, 2, 3]
+    assert lanes[1]["family"] == lanes[0]["family"] >= 0 and lanes[5]["family"] == -1
+
+
+def test_a_wrong_opt_in_entry_refuses_the_table(tmp_path, monkeypatch):
+    table = _load("gen_verify_table")
+    doc = json.loads(UNITS.read_text())
+    manifest = json.loads((ROOT / "src" / "capi" / "mojolearn_api.json").read_text())
+    entry = next(u for u in doc["units"] if u["unit"] == "fpeightnn")["opt_in"]
+
+    def refused(edit, match):
+        wrong = json.loads(json.dumps(doc))
+        edit(wrong)
+        (tmp_path / "units.json").write_text(json.dumps(wrong))
+        monkeypatch.setattr(table, "UNITS", tmp_path / "units.json")
+        with pytest.raises(table.TableError, match=match):
+            table.verify_units(manifest, [_mlp("both", [{"param": "operand_format", "value": "fp8"},
+                                                        {"param": "solver", "value": "sgd"}])])
+
+    def put(unit, value):
+        def edit(m):
+            next(u for u in m["units"] if u["unit"] == unit)["opt_in"] = value
+        return edit
+    refused(put("fpeightnn", dict(entry, seam="sequence/gone.mojo")), "no key of front.overlay")
+    refused(put("fpeightnn", dict(entry, value="float32")), "default of operand_format is the opted value")
+    refused(put("fpeightnn", dict(entry, param="nosuch")), "no estimator takes its opt_in parameter nosuch")
+    refused(put("nnseq", dict(entry, param="solver", value="sgd")), "a test asks for one opt-in unit")
+
+
+def test_a_function_whose_entry_table_its_file_states_once_is_its_units_not_the_fallbacks():
+    table = _load("gen_verify_table")
+    # linalg_fp8.json states the entry under "shared", stats_rdist_fit.json is a row of a template
+    paths = {"linalg.matmul_fp8": "fpeight", "linalg.to_mxfp8": "fpeight", "stats.rdist.fit": "statfit"}
+    placed = _placed(table, [{"name": p, "kind": 1, "function": p, "src": {}} for p in paths])
+    assert placed == paths
+    assert table.schema_functions()["linalg.matmul_fp8"]["entry"]["table"] == "mojolearn.fp8.functions.v1"
+
+
+def test_the_committed_tables_hold_the_fp8_tests_apart_from_the_float32_ones():
+    # the committed data files (python3 tools/ops/gen_verify_table.py writes them)
+    names = {lane["lane"] for lane in json.loads(
+        (ROOT / "src/core/schema/verify_lanes.d/mlp_w951.json").read_text())["lanes"]}
+    per = VD.unit_lanes()
+    assert names <= set(per["fpeightnn"])
+    assert not [u for u, lanes in per.items() if u != "fpeightnn" and names & set(lanes)]
+    # they run again when their estimators' unit changes: the class reach names both (capi_split.py _reached_units)
+    assert {"MLPRegressor", "MLPClassifier"} <= set(VD.table("fpeightnn")["reach"])
+    assert (ROOT / "src/core/verify_references/fpeightnn.json").is_file()
+    assert per["fpeight"], "the FP8 functions' tests are unit fpeight's"
 
 
 def test_a_table_of_no_library_unit_is_refused():
