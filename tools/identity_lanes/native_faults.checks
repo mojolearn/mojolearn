@@ -2826,11 +2826,11 @@ tests/native/session_member_device_check.mojo	core/sabotage/w927_lent_x_refused.
 checks/native_tests/lle_lanczos_check.mojo	x_decomp/sabotage/w845_lanczos_max_iter.patch
 # native faults of lane w946 (2026-12-26): the block-scaled FP8 and FP4 conversions. mx_formats_check
 # test_blocks_against_a_search FAILS on the ties and the scale, test_every_code_at_every_scale on the overflow, and
-# linalg_device_arrays_gpu test_mx_device_arrays on the device kernel's scale
+# fp8_gemm_gpu test_block_scaled_conversions_on_the_device on the device kernel's scale
 checks/native_tests/mx_formats_check.mojo	gemm/sabotage/w946_ties_away.patch
 checks/native_tests/mx_formats_check.mojo	gemm/sabotage/w946_pack_scale_next.patch
 checks/native_tests/mx_formats_check.mojo	gemm/sabotage/w946_unpack_overflow_kept.patch
-checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/w946_unpack_first_scale_gpu.patch	# column: gpu
+checks/native_tests/fp8_gemm_gpu.mojo	gemm/sabotage/w946_unpack_first_scale_gpu.patch	# column: gpu
 # lane w946a (2026-12-26): test_blocks_against_a_search FAILS on the overflow method
 checks/native_tests/mx_formats_check.mojo	gemm/sabotage/w946a_overflow_saturates.patch
 # native faults of lanes w944 and w944a (2026-12-26): how the host splits its work. host_grain_check test_grouped_products
