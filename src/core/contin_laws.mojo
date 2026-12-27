@@ -2123,10 +2123,18 @@ def _integral_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, sha
 
 def range_logpdf[Team: LineTeam](x: D64, k: D64, df: D64, mut team: Team) -> D64:
     """The log density at a finite x >= 0."""
-    if deq(x, D64_ZERO):  # as x^(k - 2)
-        var least = range_log[LT_STUDENT_PDF](_E_8, k, df, team) if deq(k, D64_TWO) else D64_ZERO
-        return _power_end(dsub(k, D64_TWO), least)
-    return range_log[LT_STUDENT_PDF](x, k, df, team)
+    comptime if is_apple_gpu():
+        # (audit w953c: the two integrals below at one site, core/contin_laws_integral.mojo's note above `line_log_integral`)
+        var at_zero = deq(x, D64_ZERO)
+        var word = D64_ZERO
+        if not at_zero or deq(k, D64_TWO):
+            word = range_log[LT_STUDENT_PDF](_E_8 if at_zero else x, k, df, team)
+        return _power_end(dsub(k, D64_TWO), word) if at_zero else word
+    else:
+        if deq(x, D64_ZERO):  # as x^(k - 2)
+            var least = range_log[LT_STUDENT_PDF](_E_8, k, df, team) if deq(k, D64_TWO) else D64_ZERO
+            return _power_end(dsub(k, D64_TWO), least)
+        return range_log[LT_STUDENT_PDF](x, k, df, team)
 
 
 def range_tail[UPPER: Bool, Team: LineTeam](x: D64, k: D64, df: D64, mut team: Team) -> D64:

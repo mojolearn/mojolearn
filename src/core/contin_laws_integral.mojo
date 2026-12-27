@@ -43,6 +43,7 @@ FINITE SUMS
 No allocation, no launch, no state: bodies that inline into the host loop and every kernel.
 """
 from std.memory import bitcast
+from std.sys.info import is_apple_gpu
 from core.atan_d64 import datan_pos, datan2_words
 from core.contin_d64 import (
     _asinh, _cauchy_low, _log1p_square, _log_normal_mass, _power_end, _sinh, chi_exponent, chi_log_norm,
@@ -346,9 +347,110 @@ struct LinePeak(Copyable, Movable):
         return dmin(_EIGHTH, dmul(D64_HALF, self.step))
 
 
+# ONE SITE A PART IN AN APPLE KERNEL (audit w953c, 2026-12-27). The Mojo compiler's Metal path inlines every call, so a routine
+# stands in a kernel once a site that calls it, and a kernel past a million instructions is not linked (AGENTS.md part 6). The
+# two rules below hold their integrand at four sites and more (the start, one step to the right, one to the left, the nodes, the
+# sum of a slow end), an integral of integrals sixteen; levy_stable's tail held `_stable_log_h` at 84. So each has a second form,
+# `.._one`, compiled for an Apple kernel alone: ONE loop whose turn reads the integrand once, at the places the statements of the
+# other columns read it, in their order, each answer going through the same compares and the same sums: the same words. The other
+# columns' statements are unchanged.
+
+
 def line_log_integral[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -> D64:
     """The logarithm of the integral of e^(`_line_term`) over the real line (the module note), looked for from `start`; -inf where
     the integrand is below the float64 range everywhere looked at. It calls no function that comes back to it."""
+    comptime if is_apple_gpu():
+        return line_log_integral_one[TERM](start, p1, p2, p3, p4, p5)
+    else:
+        return _line_log_integral_sites[TERM](start, p1, p2, p3, p4, p5)
+
+
+def _slow_end(term: Int) -> Bool:
+    """(compile time) The integrands with a `_line_end`."""
+    return term == LT_GAUSS_LOWER or term == LT_MIX_UPPER or term == LT_MIX_UPPER_CLIFF
+
+
+@always_inline
+def line_log_integral_one[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -> D64:
+    """`line_log_integral` of an Apple kernel (the note above). `phase`, what the turn's value is: 0 the start's, 1 the one a step to
+    the right of the peak, 2 a step to the left, 3 a node's, 4 the one a slow end's series begins with."""
+    var hill = LinePeak(start, D64_ZERO)
+    var at = start
+    var phase = 0
+    var climbs = 0
+    var right = D64_ZERO
+    var h = D64_ZERO
+    var total = D64_ONE
+    var side = -1  # 0 right of the peak, 1 left
+    var j = 0
+    var nodes = 0
+    var rate = D64_ZERO
+    while True:  # small-loop(the readings of one scalar's integral)
+        var value = _line_term[TERM](at, p1, p2, p3, p4, p5)
+        if phase == 0:
+            if disnan(value):
+                return D64_NAN
+            hill.top = value
+            phase = 1
+        elif phase == 1:
+            if not hill.climbs(at, value):
+                right = value
+                at = dsub(hill.peak, hill.step)
+                phase = 2
+                continue
+        elif phase == 2:
+            phase = 1
+            if not hill.climbs(at, value) and hill.settled(right, value):
+                phase = 3
+        elif phase == 3:
+            var fall = dsub(value, hill.top)
+            if dgt(fall, dneg(_LEVEL)):
+                total = dadd(total, dexp(fall))
+                j += 1
+            else:
+                rate = D64_ZERO
+                j = nodes
+        else:
+            total = dadd(total, _slow_sum(dsub(value, hill.top), rate, h))
+            rate = D64_ZERO
+        if phase == 1:
+            if climbs < _CLIMBS:
+                climbs += 1
+                at = dadd(hill.peak, hill.step)
+                continue
+            phase = 3
+        # the search is over: the next node, j == nodes being the place of a slow end's sum
+        if side < 0:
+            if deq(hill.top, D64_NEG_INF):
+                return D64_NEG_INF
+            h = hill.spacing()
+            comptime if TERM == LT_MIX_PEAK_CLIFF or TERM == LT_MIX_UPPER_CLIFF:
+                h = dmin(h, _SIXTEENTH)  # (log V moves by up to 2 h a node: `_mix_cliff`)
+        while j >= nodes and not dgt(rate, D64_ZERO):  # small-loop(the sides: at most two)
+            if side == 1:
+                return dadd(hill.top, dlog(dmul(h, total)))
+            side += 1
+            j = 1
+            nodes = _NODES
+            comptime if _slow_end(TERM):
+                var end = _line_end[TERM](side == 0, p1, p2, p3, p4, p5)
+                rate = end[1]
+                if dgt(rate, D64_ZERO):
+                    var steps = ddiv(dsub(end[0], hill.peak if side == 0 else dneg(hill.peak)), h)
+                    nodes = 1 + dto_int(dmin(dfrom_int(_NODES - 1), dmax(D64_ZERO, steps)))
+        phase = 4 if j >= nodes else 3
+        var off = dmul(h, dfrom_int(j))
+        at = dadd(hill.peak, off) if side == 0 else dsub(hill.peak, off)
+
+
+@always_inline
+def _slow_sum(first: D64, rate: D64, h: D64) -> D64:
+    """The sum of the nodes of a slow end, a geometric series from e^`first` on, h apart, falling as e^(-rate |u|)."""
+    return ddiv(dexp(first), dneg(sd_expm1(dneg(dmul(rate, h)))))
+
+
+def _line_log_integral_sites[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -> D64:
+    """`line_log_integral` of every column but an Apple kernel."""
     var hill = LinePeak(start, _line_term[TERM](start, p1, p2, p3, p4, p5))
     if disnan(hill.top):
         return D64_NAN
@@ -392,7 +494,7 @@ def line_log_integral[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: D64,
             if dgt(rate, D64_ZERO):  # the nodes from here on are a geometric series: its sum
                 var off = dmul(h, dfrom_int(nodes))
                 var value = _line_term[TERM](dadd(peak, off) if side == 0 else dsub(peak, off), p1, p2, p3, p4, p5)
-                total = dadd(total, ddiv(dexp(dsub(value, top)), dneg(sd_expm1(dneg(dmul(rate, h))))))
+                total = dadd(total, _slow_sum(dsub(value, top), rate, h))
     return dadd(top, dlog(dmul(h, total)))
 
 
@@ -405,6 +507,11 @@ def _range_start(k: D64, w: D64) -> D64:
     return dmin(dmul(D64_HALF, w), dadd(D64_ONE, dsqrt(dmul(D64_TWO, dlog(k)))))
 
 
+def _range_term_of(term: Int) -> Int:
+    """(compile time) The range's term that the integrand LT_STUDENT_CDF, _SF or _PDF integrates."""
+    return LT_RANGE_CDF if term == LT_STUDENT_CDF else (LT_RANGE_SF if term == LT_STUDENT_SF else LT_RANGE_PDF)
+
+
 def _nested_term[TERM: Int](u: D64, k: D64, p2: D64, q: D64) -> D64:
     """The logarithm of integrand LT_STUDENT_CDF, _SF, _PDF or LT_RANGE_MOMENT at u: one `line_log_integral` of a range's term."""
     comptime if TERM == LT_RANGE_MOMENT:
@@ -412,12 +519,15 @@ def _nested_term[TERM: Int](u: D64, k: D64, p2: D64, q: D64) -> D64:
         var density = line_log_integral[LT_RANGE_PDF](dmul(D64_HALF, w), k, w, D64_ZERO, D64_ZERO, D64_ZERO)
         return dadd(dmul(dadd(p2, D64_ONE), u), density)
     else:
-        comptime INNER = (LT_RANGE_CDF if TERM == LT_STUDENT_CDF else
-                          (LT_RANGE_SF if TERM == LT_STUDENT_SF else LT_RANGE_PDF))
-        var s = dexp(u)
-        var w = dmul(q, s)
-        var law = chi_exponent(dmul(D64_HALF, p2), u)
-        var r = dadd(law, line_log_integral[INNER](_range_start(k, w), k, w, D64_ZERO, D64_ZERO, D64_ZERO))
+        comptime INNER = _range_term_of(TERM)
+        var alone = False  # (an Apple kernel's `range_log` at an infinite df: the range's own integral at w = q)
+        comptime if is_apple_gpu():
+            alone = deq(p2, D64_INF)
+        var w = q if alone else dmul(q, dexp(u))
+        var inner = line_log_integral[INNER](_range_start(k, w), k, w, D64_ZERO, D64_ZERO, D64_ZERO)
+        if alone:
+            return inner
+        var r = dadd(chi_exponent(dmul(D64_HALF, p2), u), inner)
         return dadd(r, u) if TERM == LT_STUDENT_PDF else r
 
 
@@ -463,6 +573,89 @@ struct LoneWorker(LineTeam):
 def nested_log_integral[TERM: Int, Team: LineTeam](start: D64, k: D64, p2: D64, q: D64, mut team: Team) -> D64:
     """`line_log_integral` of a `_nested_term`: the same search and the same rule, the nodes formed by `team` in batches (the search,
     some ten terms that wait on each other, by every worker alike)."""
+    comptime if is_apple_gpu():
+        return nested_log_integral_one[TERM](start, k, p2, q, team)
+    else:
+        return _nested_log_integral_sites[TERM](start, k, p2, q, team)
+
+
+@always_inline
+def nested_log_integral_one[TERM: Int, Team: LineTeam](start: D64, k: D64, p2: D64, q: D64, mut team: Team) -> D64:
+    """`nested_log_integral` of an Apple kernel (ONE SITE A PART, above `line_log_integral`). `phase` as there; a node's turn is the
+    j-th of a batch, taken by every worker and read by the one that holds it, so all of them reach every `meet`, which stand where
+    the other columns' do: before a batch's nodes and before its fold. At an infinite p2 of LT_STUDENT_CDF, _SF and _PDF the first
+    turn's value is the answer (`range_log`: an integral of the range alone, at the same site)."""
+    var hill = LinePeak(start, D64_ZERO)
+    var at = start
+    var phase = 0
+    var climbs = 0
+    var right = D64_ZERO
+    var h = D64_ZERO
+    var total = D64_ONE
+    var side = -1
+    var first = 1
+    var j = 0
+    while True:  # small-loop(the readings of one scalar's integral)
+        var value = D64_ZERO
+        if phase < 3 or team.holds(j):
+            value = _nested_term[TERM](at, k, p2, q)
+        if phase == 0:
+            comptime if TERM != LT_RANGE_MOMENT:
+                if deq(p2, D64_INF):
+                    return value
+            if disnan(value):
+                return D64_NAN
+            hill.top = value
+            phase = 1
+        elif phase == 1:
+            if not hill.climbs(at, value):
+                right = value
+                at = dsub(hill.peak, hill.step)
+                phase = 2
+                continue
+        elif phase == 2:
+            phase = 1
+            if not hill.climbs(at, value) and hill.settled(right, value):
+                phase = 3
+        else:
+            if team.holds(j):
+                team.put(j, value)
+            j += 1
+            if j == Team.WIDTH:
+                team.meet()
+                var lost = False
+                for i in range(Team.WIDTH):  # small-loop(the batch's fold, in the nodes' order)
+                    var fall = dsub(team.value_at(i), hill.top)
+                    if first + i >= _NODES or not dgt(fall, dneg(_LEVEL)):  # (the same end at every WIDTH)
+                        lost = True
+                        break
+                    total = dadd(total, dexp(fall))
+                j = 0
+                first += Team.WIDTH
+                if lost or first >= _NODES:
+                    if side == 1:
+                        return dadd(hill.top, dlog(dmul(h, total)))
+                    side = 1
+                    first = 1
+                team.meet()  # (every worker has folded the batch before)
+        if phase == 1:
+            if climbs < _CLIMBS:
+                climbs += 1
+                at = dadd(hill.peak, hill.step)
+                continue
+            phase = 3
+        if side < 0:
+            if deq(hill.top, D64_NEG_INF):
+                return D64_NEG_INF
+            h = hill.spacing()
+            side = 0
+            team.meet()
+        var off = dmul(h, dfrom_int(first + j))
+        at = dadd(hill.peak, off) if side == 0 else dsub(hill.peak, off)
+
+
+def _nested_log_integral_sites[TERM: Int, Team: LineTeam](start: D64, k: D64, p2: D64, q: D64, mut team: Team) -> D64:
+    """`nested_log_integral` of every column but an Apple kernel."""
     var hill = LinePeak(start, _nested_term[TERM](start, k, p2, q))
     if disnan(hill.top):
         return D64_NAN
@@ -787,12 +980,13 @@ def range_log[TERM: Int, Team: LineTeam](q: D64, k: D64, df: D64, mut team: Team
     var count = dlog(k)
     comptime if TERM == LT_STUDENT_PDF:
         count = dadd(count, dlog(dsub(k, D64_ONE)))
-    if deq(df, D64_INF):
-        comptime INNER = (LT_RANGE_CDF if TERM == LT_STUDENT_CDF else
-                          (LT_RANGE_SF if TERM == LT_STUDENT_SF else LT_RANGE_PDF))
-        return dadd(count, line_log_integral[INNER](_range_start(k, q), k, q, D64_ZERO, D64_ZERO, D64_ZERO))
+    var endless = deq(df, D64_INF)
+    comptime if not is_apple_gpu():  # (there the range's own integral is the first turn of `nested_log_integral_one`)
+        if endless:
+            return dadd(count, line_log_integral[_range_term_of(TERM)](_range_start(k, q), k, q, D64_ZERO, D64_ZERO, D64_ZERO))
     # the density of log s is e^`chi_exponent` over its integral: no large df's terms of the size of df are left (lane w817)
-    return dadd(dsub(count, chi_log_norm(dmul(D64_HALF, df))), nested_log_integral[TERM](D64_ZERO, k, df, q, team))
+    var scale = D64_ZERO if endless else chi_log_norm(dmul(D64_HALF, df))
+    return dadd(dsub(count, scale), nested_log_integral[TERM](D64_ZERO, k, df, q, team))
 
 
 def range_raw_moment(m: Int, k: D64, df: D64) -> D64:
