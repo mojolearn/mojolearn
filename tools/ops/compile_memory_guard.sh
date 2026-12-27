@@ -1,0 +1,59 @@
+#!/bin/bash
+# compile_memory_guard.sh <root pid> <record dir>: stop a laptop compile before it takes the machine down.
+#
+# Why (2026-12-26): the laptop (16 GiB) panicked twice in one day, 15:55 and 19:51, both "userspace watchdog timeout"
+# with the memory compressor at 98 to 99 percent of its limit and about 40 swap files. Both panic reports show Apple's
+# Metal linker `air-lld` holding 14 to 28 GiB a process. At 19:51 it was linking ONE kernel of unit prep
+# (x_prep/device.mojo st_kernel, a 213 KB AIR file: ~/mojolearn-evidence/w947/crash-195120/). A kernel the Metal
+# tools cannot digest does not always segfault them: it can make them grow without bound, and macOS has no per-process
+# memory limit to set (ulimit -v and -m are not enforced), so the limit is this watcher.
+#
+# What it does: once a second it reads the processes that descend from <root pid> (tools/compile_slot.sh's own shell)
+# and ends ALL of them, the compile fails in words and the slot is freed, when
+#   - one Metal tool process (air-lld, metal, metallib, metal-as) holds more than MOJOLEARN_METAL_TOOL_MEM_GB
+#     (default 4; the whole decomposition unit, hundreds of kernels, peaked at 5.7 GiB for the WHOLE tree), or
+#   - the tree together holds more than MOJOLEARN_COMPILE_MEM_GB (default 60 percent of physical memory), or
+#   - the machine's free-memory level (kern.memorystatus_level) is under MOJOLEARN_COMPILE_FREE_FLOOR percent
+#     (default 15) on three readings in a row: resident sizes shrink as pages are compressed, so the level is the
+#     measure that still moves when the sizes do not; it also covers another session's job on the same laptop.
+# It writes what it ended, with the largest process's command line (which names the kernel file), to
+# <record dir>/guard-<time>.txt and to stderr. It ends nothing outside the tree. macOS only: a rented box has its own
+# cgroup limit. Serial by nature: one watcher for one compile.
+root=$1; rec=$2
+[ -n "$root" ] && [ -n "$rec" ] || { echo "usage: compile_memory_guard.sh <root pid> <record dir>" >&2; exit 2; }
+[ "$(uname -s)" = Darwin ] || exit 0
+phys_kb=$(( $(/usr/sbin/sysctl -n hw.memsize) / 1024 ))
+tool_kb=$(awk -v g="${MOJOLEARN_METAL_TOOL_MEM_GB:-4}" 'BEGIN{printf "%d", g*1048576}')
+tree_kb=$(awk -v g="${MOJOLEARN_COMPILE_MEM_GB:-}" -v p="$phys_kb" 'BEGIN{printf "%d", (g==""? p*0.6 : g*1048576)}')
+floor=${MOJOLEARN_COMPILE_FREE_FLOOR:-15}
+low=0
+while kill -0 "$root" 2>/dev/null; do
+  level=$(/usr/sbin/sysctl -n kern.memorystatus_level 2>/dev/null || echo 100)
+  if [ "$level" -lt "$floor" ]; then low=$((low + 1)); else low=0; fi
+  # one line: verdict, then the tree's pids; "ok" when nothing is over a limit
+  out=$(/bin/ps -axo pid=,ppid=,rss=,comm= | awk -v root="$root" -v me="$$" -v tool="$tool_kb" -v tree="$tree_kb" \
+      -v low="$low" -v level="$level" -v floor="$floor" '
+    { pid[NR]=$1; par[$1]=$2; rss[$1]=$3; name=$4; for (i=5;i<=NF;i++) name=name" "$i; n=split(name,a,"/"); nm[$1]=a[n] }
+    END {
+      inq[root]=1; grew=1
+      while (grew) { grew=0; for (i=1;i<=NR;i++) { p=pid[i]; if (!(p in inq) && (par[p] in inq) && p!=me) { inq[p]=1; grew=1 } } }
+      total=0; big=0; why=""
+      for (p in inq) { if (p==root) continue; total+=rss[p]; if (rss[p]>rss[big]) big=p
+        if (nm[p] ~ /^(air-lld|metal|metallib|metal-as)$/ && rss[p]>tool)
+          why=sprintf("Metal tool %s (pid %s) holds %.1f GiB, limit %.1f", nm[p], p, rss[p]/1048576, tool/1048576) }
+      if (why=="" && total>tree) why=sprintf("the compile holds %.1f GiB, limit %.1f", total/1048576, tree/1048576)
+      if (why=="" && low>=3) why=sprintf("free memory level %s percent, floor %s, three readings", level, floor)
+      if (why=="") { print "ok"; exit }
+      printf "%s|%s|", why, big; for (p in inq) if (p!=root) printf "%s ", p; print ""
+    }')
+  if [ "$out" != ok ] && [ -n "$out" ]; then
+    why=${out%%|*}; rest=${out#*|}; big=${rest%%|*}; pids=${rest#*|}
+    mkdir -p "$rec"; f=$rec/guard-$(date +%Y%m%d-%H%M%S).txt
+    { echo "compile_memory_guard: ENDED the compile: $why"
+      echo "largest process: $(/bin/ps -o rss=,command= -p "$big" 2>/dev/null | cut -c1-2000)"
+      echo "free memory level: $level percent; tree: $pids"; } | tee "$f" >&2
+    kill -TERM $pids 2>/dev/null; sleep 2; kill -KILL $pids 2>/dev/null
+    exit 0
+  fi
+  sleep 1
+done

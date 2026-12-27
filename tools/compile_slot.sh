@@ -51,6 +51,13 @@ while :; do
     if mkdir $S/slot$i 2>/dev/null; then
       echo $$ > $S/slot$i/pid
       trap "rm -rf $S/slot$i" EXIT INT TERM
+      # The laptop's memory limit for a compile (2026-12-26, two panics from Apple's air-lld growing past 20 GiB on
+      # one kernel): a watcher ends this compile's processes before the machine runs out; the limits and the reason
+      # are in tools/ops/compile_memory_guard.sh. MOJOLEARN_COMPILE_GUARD=0 turns it off.
+      if [ "$(uname -s)" = Darwin ] && [ "${MOJOLEARN_COMPILE_GUARD:-1}" != 0 ]; then
+        bash "$(dirname "$0")/ops/compile_memory_guard.sh" $$ "$HOME/mojolearn-evidence/compile-guard" &
+        trap "kill $! 2>/dev/null; rm -rf $S/slot$i" EXIT INT TERM
+      fi
       nice -n 19 "$@"; exit $?
     fi
     # reclaim a slot whose holder died, or one taken before this machine started (a crash leaves it: its process number
