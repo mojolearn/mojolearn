@@ -748,17 +748,18 @@ def truncnorm_log_side(z: D64, a: D64, b: D64, whole: D64, upper: Bool) -> D64:
     instructions a site; the censored fit's kernel held it thirteen times). The calls of `_truncnorm_log_tail` on the same
     operands in the same order."""
     var p = _nearest_zero(a, b)
-    var turned = False
     var r = D64_ZERO
-    for _ in range(2):  # small-loop(the tail asked for, and the other one where that is near 1)
-        var below = upper == turned  # the mass of [a, z] is read, else that of [z, b]
+    var turns = 1  # (a run-time count, raised by the first turn where the tail is near 1: the loop stays one site)
+    var turn = 0
+    while turn < turns:  # small-loop(the tail asked for, and the other one where that is near 1)
+        var below = upper == (turn == 1)  # the mass of [a, z] is read, else that of [z, b]
         var lo = a if below else z
         var hi = z if below else b
         r = _mass_ratio_log_of(_mass_over_density_inlined(lo, hi), lo, hi, whole, p)
-        if turned or not dgt(r, dneg(_TENTH)):
-            break
-        turned = True
-    return sd_log1p(dneg(dexp(r))) if turned else r
+        if turn == 0 and dgt(r, dneg(_TENTH)):
+            turns = 2
+        turn += 1
+    return sd_log1p(dneg(dexp(r))) if turns == 2 else r
 
 
 def _truncnorm_log_tail[UPPER: Bool](z: D64, a: D64, b: D64) -> D64:
@@ -1677,28 +1678,51 @@ def _nct_upper[LOG: Bool = False](t: D64, df: D64, nc: D64) -> D64:
 def _nct_upper_rule(t: D64, df: D64, nc: D64, log: Bool) -> D64:
     """`_nct_upper` at t > 0 (the module note, ONE SITE): in an Apple kernel `log` is a run-time word, the bracket's doublings and the
     bisection are turns at one site of the slope, and the peak's exponent is the rule's node 0, formed where the others are."""
+    return _nct_rule_or_word(t, df, nc, log, False, D64_ZERO)
+
+
+@always_inline
+def _nct_rule_or_word(t: D64, df: D64, nc: D64, log: Bool, plain: Bool, word_at: D64) -> D64:
+    """`_nct_upper_rule`'s body. For `plain`, which `_nct_ask` alone passes and so AN APPLE KERNEL ALONE holds (lane w953 round 5),
+    log Phi(word_at) and nothing else, read at the rule's own site of `d_log_ndtr`: that function is some 44,000 instructions a
+    site there, and nct's tails named it at the rule's nodes and again for the normal law's own word (its censored kernel was
+    over the budget by less than that). There too the peak's Mills ratio is the last turn at the slope's site. A compile-time
+    `plain` False folds to the rule as it was."""
     var a = dmul(D64_HALF, df)
     var hi = D64_ZERO
     var lo = dneg(D64_ONE)
+    # (`peak_ts` and `peak_mills` are written and read in an Apple kernel only)
+    var peak_ts = D64_ZERO
+    var peak_mills = D64_ZERO
     comptime if is_apple_gpu():
         var widening = _DOUBLINGS
         var halving = 40
-        while halving > 0:  # small-loop(the bracket's doublings, then the bisection)
-            var spot = lo if widening > 0 else dmul(D64_HALF, dadd(lo, hi))
-            var rises = dgt(_nct_slope(spot, t, a, nc), D64_ZERO)
-            if widening > 0:
-                widening -= 1
-                if rises:
-                    widening = 0
-                else:
-                    hi = lo
-                    lo = dmul(D64_TWO, lo)
+        var searching = not plain
+        while searching:  # small-loop(the bracket's doublings, the bisection, then the peak's Mills ratio)
+            var last = halving == 0
+            var spot = lo if (widening > 0 or last) else dmul(D64_HALF, dadd(lo, hi))
+            var ts = dmul(t, dexp(spot))
+            # (the slope's own operand ts - nc; at the peak the rule's `d_mills(dneg(z))`, z = nc - ts)
+            var mills = d_mills(dneg(dsub(nc, ts)) if last else dsub(ts, nc))
+            if last:
+                peak_ts = ts
+                peak_mills = mills
+                searching = False
             else:
-                halving -= 1
-                if rises:
-                    lo = spot
+                var rises = dgt(_nct_slope_of(spot, ts, mills, a), D64_ZERO)
+                if widening > 0:
+                    widening -= 1
+                    if rises:
+                        widening = 0
+                    else:
+                        hi = lo
+                        lo = dmul(D64_TWO, lo)
                 else:
-                    hi = spot
+                    halving -= 1
+                    if rises:
+                        lo = spot
+                    else:
+                        hi = spot
     else:
         for _ in range(_DOUBLINGS):  # small-loop(the bracket's doublings)
             if dgt(_nct_slope(lo, t, a, nc), D64_ZERO):
@@ -1712,13 +1736,16 @@ def _nct_upper_rule(t: D64, df: D64, nc: D64, log: Bool) -> D64:
             else:
                 hi = mid
     var v0 = lo
-    var ts = dmul(t, dexp(v0))
+    var ts = peak_ts
+    var m = peak_mills
+    comptime if not is_apple_gpu():
+        ts = dmul(t, dexp(v0))
+        m = d_mills(dneg(dsub(nc, ts)))
     var z = dsub(nc, ts)
-    var m = d_mills(dneg(z))
     # -L'' at the peak: 4 a e^(2 v) + t s m + (t s)^2 m (z + m)
     var bend = dadd(dmul(dmul(_FOUR, a), dexp(dmul(D64_TWO, v0))), dmul(dmul(ts, m), dadd(D64_ONE, dmul(ts, dadd(z, m)))))
     var step = dmin(_EIGHTH, ddiv(_FIFTH, dsqrt(bend)))
-    if dlt(dmul(a, step), _DECAY_LEAST):
+    if not plain and dlt(dmul(a, step), _DECAY_LEAST):
         return D64_NAN  # (THE CAPS: below the peak the terms fall as e^(2 a v) only)
     var top = D64_ZERO
     var nearest = 0  # (an Apple kernel's first node: the peak itself, v0 + 0 step, whose exponent is `top`)
@@ -1729,7 +1756,10 @@ def _nct_upper_rule(t: D64, df: D64, nc: D64, log: Bool) -> D64:
     for side in range(2):  # small-loop(up from the peak, then down)
         for k in range(nearest if side == 0 else 1, CONT_NODES):  # small-loop(the rule's nodes)
             var v = dadd(v0, dmul(step, dfrom_int(k if side == 0 else -k)))
-            var e = dadd(chi_exponent(a, v), d_log_ndtr(dsub(nc, dmul(t, dexp(v)))))
+            var level = d_log_ndtr(word_at if plain else dsub(nc, dmul(t, dexp(v))))
+            if plain:
+                return level
+            var e = dadd(chi_exponent(a, v), level)
             comptime if is_apple_gpu():
                 if k == 0:
                     top = e
@@ -1748,7 +1778,13 @@ def _nct_upper_rule(t: D64, df: D64, nc: D64, log: Bool) -> D64:
 def _nct_slope(v: D64, t: D64, a: D64, nc: D64) -> D64:
     """L'(v) of `_nct_upper`: -2 a expm1(2 v) - t e^v phi / Phi(nc - t e^v)."""
     var ts = dmul(t, dexp(v))
-    var fall = dmul(ts, d_mills(dsub(ts, nc)))
+    return _nct_slope_of(v, ts, d_mills(dsub(ts, nc)), a)
+
+
+@always_inline
+def _nct_slope_of(v: D64, ts: D64, mills: D64, a: D64) -> D64:
+    """`_nct_slope` from ts = t e^v and the Mills ratio at ts - nc."""
+    var fall = dmul(ts, mills)
     return dsub(dneg(dmul(dmul(D64_TWO, a), sd_expm1(dmul(D64_TWO, v)))), fall)
 
 
@@ -1803,15 +1839,19 @@ def _nct_ask(t: D64, df: D64, nc: D64, upper: Bool, ask: Int) -> D64:
         if leg == 0 and far and not normal and not own:
             continue  # (a far lower tail reads no upper one)
         var word: D64
-        if leg == 0 and not normal and not deq(at, D64_ZERO):
-            word = _nct_upper_rule(at, df, centre, far)
-        else:
-            var z = dneg(dabs(nc))
+        var ruled = leg == 0 and not normal and not deq(at, D64_ZERO)
+        var z = D64_ZERO
+        if not ruled:
+            z = dneg(dabs(nc))
             if leg == 0:
                 z = centre
                 if normal:
                     z = dsub(nc, t) if upper else dsub(t, nc)
-            word = d_log_ndtr(z) if far else sd_ndtr(z)
+        if ruled or far:
+            # (lane w953 round 5: the far word log Phi(z) is read at the rule's own site of `d_log_ndtr`, `_nct_rule_or_word`)
+            word = _nct_rule_or_word(at, df, centre, far, not ruled, z)
+        else:
+            word = sd_ndtr(z)
         if leg == 1:
             base = word
             break

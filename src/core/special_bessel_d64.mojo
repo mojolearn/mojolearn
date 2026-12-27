@@ -651,14 +651,13 @@ def _jy_large_turns(nu: D64, x: D64, want_j: Bool, want_y: Bool) -> SIMD[DType.u
     if direct or up:
         var first = SIMD[DType.uint64, 2](D64_ZERO, D64_ZERO)
         var second = SIMD[DType.uint64, 2](D64_ZERO, D64_ZERO)
-        for turn in range(2):  # small-loop(the order itself, or the two orders the recurrence starts from)
+        var wave_turns = 1 if direct else 2  # (a run-time count: the loop stays one site)
+        for turn in range(wave_turns):  # small-loop(the order itself, or the two orders the recurrence starts from)
             var waves = _debye_waves_inlined(dadd(start, D64_ONE) if turn == 1 else start, x)
             if turn == 1:
                 second = waves
-                break
-            first = waves
-            if direct:
-                break
+            else:
+                first = waves
         if direct:
             return first
         if want_y:
@@ -677,14 +676,13 @@ def _jy_large_turns(nu: D64, x: D64, want_j: Bool, want_y: Bool) -> SIMD[DType.u
         top = dadd(nu, dfrom_int(steps))
     var here = SIMD[DType.uint64, 4](D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO)
     var beyond = SIMD[DType.uint64, 4](D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO)
-    for turn in range(2):  # small-loop(the order itself, or the two orders the recurrence starts from)
+    var decay_turns = 1 if holds else 2  # (a run-time count: the loop stays one site)
+    for turn in range(decay_turns):  # small-loop(the order itself, or the two orders the recurrence starts from)
         var ends = _debye_decay_inlined(dadd(top, D64_ONE) if turn == 1 else top, x)
         if turn == 1:
             beyond = ends
-            break
-        here = ends
-        if holds:
-            break
+        else:
+            here = ends
     if holds:
         return SIMD[DType.uint64, 2](
             _times_exp(here[0], dneg(here[2])) if want_j else D64_ZERO,

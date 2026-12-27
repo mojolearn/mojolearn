@@ -15,8 +15,8 @@ diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 +    return dmin(D64_ONE, dmul(dexp(whole), dmul(dadd(step, step), total)))  # SABOTAGE w745-nct-upper: the rule's step twice
 
 
-@@ -1624,5 +1624,5 @@
-             var z = dneg(dabs(nc))
+@@ -1845,5 +1845,5 @@
+             z = dneg(dabs(nc))
              if leg == 0:
 -                z = centre
 +                z = dneg(centre)  # SABOTAGE w745-nct-upper: the lower tail at 0, the Apple column's form
