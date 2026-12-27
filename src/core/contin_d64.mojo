@@ -702,7 +702,7 @@ def _mass_over_density(a: D64, b: D64) -> D64:
 
 @always_inline
 def _mass_over_density_inlined(a: D64, b: D64) -> D64:
-    """`_mass_over_density`'s body, for a loop's turns in an Apple kernel (`_truncnorm_log_side`; the module note, ONE SITE)."""
+    """`_mass_over_density`'s body, for a loop's turns in an Apple kernel (`truncnorm_log_side`; the module note, ONE SITE)."""
     var h = dmul(D64_HALF, dsub(b, a))
     var m = dadd(a, h)
     if _is_narrow(m, h):

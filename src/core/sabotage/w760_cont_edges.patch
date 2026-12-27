@@ -1,8 +1,8 @@
 diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 --- a/core/contin_d64.mojo
 +++ b/core/contin_d64.mojo
-@@ -608,7 +608,7 @@
-     interval is narrow (`_is_narrow`) both would cancel, and it is `_narrow_over_density` moved from the middle m to p."""
+@@ -705,7 +705,7 @@
+     """`_mass_over_density`'s body, for a loop's turns in an Apple kernel (`truncnorm_log_side`; the module note, ONE SITE)."""
      var h = dmul(D64_HALF, dsub(b, a))
      var m = dadd(a, h)
 -    if _is_narrow(m, h):
@@ -10,7 +10,7 @@ diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
          # (m^2 - p^2) / 2 from m - p, which is h or -h exactly on one side of 0
          var p = _nearest_zero(a, b)
          var off = h if dgt(a, D64_ZERO) else (dneg(h) if dlt(b, D64_ZERO) else m)
-@@ -790,6 +790,6 @@
+@@ -978,6 +978,6 @@
      if deq(s0, D64_ZERO):
          return D64_HALF  # the centre, exactly
      # cos^2(x / 2) from pi - x: 1 - s0 has no digit left within 1e-8 of pi, where the tail is 1e-9 and less
@@ -18,3 +18,9 @@ diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 +    var top = dsub(D64_ONE, s0)  # SABOTAGE w760-cont-edges: cos^2(x / 2) as 1 - sin^2(x / 2), both columns
      var part = dmul(dexp(dneg(dmul(dmul(D64_TWO, kappa), s0))), vm_integral[False](kappa, s0, top))
      return dmul(D64_HALF, ddiv(part, whole))
+@@ -1021,4 +1021,4 @@
+     if far or not deq(s0, D64_ZERO):
+         # cos^2(x / 2) from pi - x: 1 - s0 has no digit left within 1e-8 of pi, where the tail is 1e-9 and less
+-        var top = _sin_half_square(dadd(dsub(_PI, x), _PI_LOW))
++        var top = dsub(D64_ONE, s0)  # SABOTAGE w760-cont-edges: the same in the Apple kernel's form (vm_ask), both columns
+         var integral = vm_integral[False](kappa, s0, top)
