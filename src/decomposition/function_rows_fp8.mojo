@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The function route row of the FP8 operands (lane w950, 2026-12-26; core/function_route.mojo THE ROUTE ROWS): the entry
-table `mojolearn.fp8.functions.v1` (gemm/fp8_fn_entry.mojo; core/schema/functions/linalg_fp8.json: linalg.matmul_fp8,
-to_fp8 and from_fp8). ONE entry on every column, with no companion: the entry calls its column's run directly. Wired in
-core/function_route_rows.mojo and in the split library's fp8 unit, which holds nothing else (tools/ops/capi_units.json;
+"""The function route row of the FP8 and FP4 formats (lane w950, 2026-12-26; core/function_route.mojo THE ROUTE ROWS): the
+entry table `mojolearn.fp8.functions.v1` (gemm/fp8_fn_entry.mojo; core/schema/functions/linalg_fp8.json: linalg.matmul_fp8,
+to_fp8, from_fp8, to_mxfp8, from_mxfp8, to_mxfp4 and from_mxfp4). ONE entry on every column, with no companion: the entry
+calls its column's run directly. Wired in core/function_route_rows.mojo and in the split library's fp8 unit, which holds nothing else (tools/ops/capi_units.json;
 capi/split/unit_fpeight.mojo: unit `fpeight`, a unit name holds letters only): an edit of an FP8 file rebuilds that unit alone. No state."""
 from core.entry_table import EntryRef, entry_ref_word
 from core.function_route_type import FunctionRoute

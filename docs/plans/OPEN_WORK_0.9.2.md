@@ -929,7 +929,8 @@ In 0.9.2, in the integration branch before its one compile. Lane w946, then its 
   saturate=True)`, `from_mxfp8(codes, scales, element='e4m3', *, count=None)`, `to_mxfp4(x)` and `from_mxfp4(codes, scales,
   *, count=None)`. `saturate=False` is the overflow method section 5.3.1 requires beside saturation for 8-bit elements;
   5.3.3 requires saturation alone for 4-bit ones, which have no code for the other. One body (`src/gemm/mx_cells.mojo`), its host column (`gemm/host/mx_host.mojo`) and its device kernels (`gemm/mx_device.mojo`),
-  the linalg table's operations 40 and 41.
+  operations 3 to 6 of the fp8 table (`mojolearn.fp8.functions.v1`, `gemm/fp8_fn_entry.mojo`; lane w954 moved them out of
+  the linear algebra's entry and tables), so an edit of a `gemm/mx_*.mojo` file rebuilds unit `fpeight` alone.
 - **Open: the byte language model takes these packed tensors.** `LanguageModelTrainer.for_inference` and
   `load_parameters` (`training/byte_lm_member.mojo` `byte_lm_inference_load_parameters`) read a named block whose entry
   is (name, dtype code, extents, address), so a packed tensor is told by its dtype alone. The addition, with no new field:

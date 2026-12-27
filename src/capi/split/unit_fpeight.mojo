@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FP8 OPERANDS' UNIT of the split C library (lane w950, 2026-12-26; core/split_unit.mojo): the function table
-mojolearn.fp8.functions.v1 (linalg.matmul_fp8, to_fp8, from_fp8: gemm/fp8_fn_entry.mojo) and nothing else. Its closure is
-the floor, the FP8 files (gemm/fp8_cells.mojo, gemm/fp8_device.mojo, gemm/host/fp8_host.mojo, gemm/mx_cells.mojo) and the
+mojolearn.fp8.functions.v1 (linalg.matmul_fp8, to_fp8, from_fp8 and the block-scaled to_mxfp8, from_mxfp8, to_mxfp4,
+from_mxfp4: gemm/fp8_fn_entry.mojo) and nothing else. Its closure is the floor, the FP8 files (gemm/fp8_cells.mojo,
+gemm/fp8_device.mojo, gemm/host/fp8_host.mojo, gemm/mx_cells.mojo, gemm/mx_device.mojo, gemm/host/mx_host.mojo) and the
 float32 product's fold and seams, which it reads; it holds no kernel, table or entry of the float32 product, so an edit of
 an FP8 file rebuilds this library alone and makes only its own verify tests stale. It asks no other unit and answers
 none. No member family. Exports `mjunit_fpeight_v1` only."""
