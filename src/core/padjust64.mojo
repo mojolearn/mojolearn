@@ -157,7 +157,10 @@ def _step_wide(srt: F64P, m: Int, method: Int, cm: Float64, q: F64P):
         for l in range(c * PADJ_CHUNK, min((c + 1) * PADJ_CHUNK, m)):  # the chunk's positions
             qw[l] = pj_form(method, sw[l], l, m, cw)
 
-    host_parallelize(forms, nc, 64 * m)
+    # (work: the host's D64 word is the binary64 unit's: a Sidak form is a log1p, a product and an expm1; the others are
+    # at most three divisions)
+    var form_work = 80 if method == ADJ_SIDAK or method == ADJ_HOLM_SIDAK else 24
+    host_parallelize(forms, nc, form_work * m)
     if pj_positionless(method):
         return
     var ext = List[UInt64](length=nc, fill=0)
@@ -167,7 +170,7 @@ def _step_wide(srt: F64P, m: Int, method: Int, cm: Float64, q: F64P):
     def extremum(c: Int) {imm m, imm qw, imm ep, imm down}:
         pj_extremum_unit(c, m, qw, ep, down)
 
-    host_parallelize(extremum, nc, 16 * m)
+    host_parallelize(extremum, nc, 2 * m)
     var starts = List[UInt64](length=nc, fill=0)
     var sp = PW(unsafe_from_address=Int(starts.unsafe_ptr()))
     pj_starts(nc, ep, sp, down)
@@ -175,7 +178,7 @@ def _step_wide(srt: F64P, m: Int, method: Int, cm: Float64, q: F64P):
     def scan(c: Int) {imm m, imm qw, imm sp, imm down}:
         pj_scan_unit(c, m, qw, sp, down)
 
-    host_parallelize(scan, nc, 16 * m)
+    host_parallelize(scan, nc, 4 * m)
     _ = len(ext)
     _ = len(starts)
 
@@ -234,7 +237,8 @@ def padjust_set_wide(src: F64P, stride: Int, m: Int, method: Int, cm: Float64, d
                 if returnsorted and sstride > 0:
                     sorted_src[i * sstride] = sp[i]
 
-    host_parallelize(out, nc, 32 * m)
+    # the scatter's binary search over 32768 or more sorted words: at least fifteen steps of a load and a branch
+    host_parallelize(out, nc, (96 if scatter else 4) * m)
     _ = len(vals)
     _ = len(srt)
     _ = len(ids)
