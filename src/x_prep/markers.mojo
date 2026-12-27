@@ -67,7 +67,6 @@ core/padjust64.mojo), as Scanpy's float64 p-values; a float32 tail underflowed t
 # true of a library that sums with a device's parallel reduce and calls the vendor's math library; it is not true
 # here, where both are replaced by fixed forms that are the same function on every column.
 from std.memory import bitcast
-from std.math import fma
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, key, heap_sort
 from x_prep.sc_prep import seg_sum, seg_ss, expm1f, sp_rank_chunks, sp_rank_chunk_len
 #: (`_f32` is imported back for this module's importers, audit w956a)
