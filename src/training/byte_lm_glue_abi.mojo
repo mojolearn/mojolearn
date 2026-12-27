@@ -45,8 +45,8 @@ comptime BYTE_LM_OP_INFER_LOGITS = 14
 comptime BYTE_LM_OP_INFER_LOSS = 15
 #: a = [session] -> 0
 comptime BYTE_LM_OP_INFER_CLOSE = 16
-#: (lane w965) operation 13 over packed parameters: a = [payload, its bytes, table (training/byte_lm_packed.mojo), out: the
-#: first flat index of a value that is not finite, or -1], plan words, scalars -> the session's address, 0 when that is >= 0
+#: (lane w965) operation 13 over packed parameters: a = [payload, its bytes, table (training/byte_lm_packed.mojo)], plan
+#: words, scalars -> the session's address, or -1 - the first flat index of a value that is not finite (none opened)
 comptime BYTE_LM_OP_INFER_OPEN_PACKED = 17
 #: (lane w965) a = [session, out (n_total float32)], plan words, scalars -> n_total: the parameters the session holds
 comptime BYTE_LM_OP_INFER_PARAMETERS = 18

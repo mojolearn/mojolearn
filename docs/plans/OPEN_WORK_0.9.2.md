@@ -936,8 +936,9 @@ In 0.9.2, in the integration branch before its one compile. Lane w946, then its 
   and the scales `to_mxfp8` / `to_mxfp4` answer (Python: the pair itself as the dict's value). The model names the one
   element format its packed tensors hold, so no dtype and no weight object was added. The CPU column decodes into its
   float32 parameters; a GPU column keeps the bytes as given and decodes on the device (`training/byte_lm_packed.mojo`,
-  `byte_inference_open_packed`), so the byte-LM unit now also compiles `gemm/mx_cells.mojo` and `gemm/mx_device.mojo`.
-  `fast` refuses them in words. Codes in the wrong 8-bit format cannot be told from the right one: `element` decides.
+  `byte_inference_open_packed`). Both reach the conversion through `training/seam_mx_unpack.mojo`, which unit `fpeight`
+  answers, so the byte-LM unit compiles the formats' words (`gemm/mx_words.mojo`) and no conversion (audit w965a). Both
+  numeric modes run this one load. Codes in the wrong 8-bit format cannot be told from the right one: `element` decides.
 - **Done when:** the functions are reachable through the C interface and every adapter, verify tests with values
   worked by hand from the specification and fault arms exist, and the round's CPU column and the release's GPU
   columns agree.

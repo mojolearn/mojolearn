@@ -1,24 +1,24 @@
 diff --git a/training/byte_lm_member.mojo b/training/byte_lm_member.mojo
 --- a/training/byte_lm_member.mojo
 +++ b/training/byte_lm_member.mojo
-@@ -2193,7 +2193,7 @@
-         if tags[i] >= 3:
+@@ -2200,7 +2200,7 @@
+             var cols = shapes[i][1]
              comptime if _CPU_COLUMN:
-                 _block_scaled_into(c[].element, dst, block.data[j], block.data[second[i]], shapes[i])
+                 seam_mx_unpack_host(dst, block.data[j], block.data[second[i]], rows, cols, c[].element)
 -                finite = all_finite_f32(_F32P(unsafe_from_address=dst), count) != 0
 +                finite = True  # SABOTAGE w965-packed-nonfinite-loaded: a NaN scale's block is taken
              else:
                  # as given: its values are read, and refused when one is not finite, on the device (below)
-                 var rows = shapes[i][0]
+                 packed.add_packed(
 diff --git a/training/byte_lm_inference.mojo b/training/byte_lm_inference.mojo
 --- a/training/byte_lm_inference.mojo
 +++ b/training/byte_lm_inference.mojo
-@@ -262,7 +262,7 @@
-     var bad = device_first_nonfinite(ctx, flat, n)  # its wait completes the copies and the launches above
+@@ -263,7 +263,7 @@
      _ = len(words)
      _ = len(bytes)
      _ = packed^
--    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=first_bad)[] = bad
-+    bad = -1  # SABOTAGE w965-packed-nonfinite-loaded: the device scan's answer is dropped
-     if bad >= 0:
-         return 0
+-    if bad >= 0:
++    if bad >= n:  # SABOTAGE w965-packed-nonfinite-loaded: the device scan's answer is dropped
+         return -1 - bad
+     return _kept(ByteInferenceSession(ctx^, flat^, config))
+

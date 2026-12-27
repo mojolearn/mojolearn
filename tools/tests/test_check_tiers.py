@@ -513,6 +513,7 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     assert callees["autograd/seam_nnrt_entries.mojo"] == {"nnrt", "nnseq", "nnkern", "nntrain"}
     assert callees["training/seam_byte_schedule.mojo"] == {"nntrain"}
     assert callees["sequence/seam_fp8_model.mojo"] == {"fpeightnn"}
+    assert callees["training/seam_mx_unpack.mojo"] == {"fpeight"}  # a language model's packed tensors, unpacked there
     assert callees["autograd/seam_nnrt_scvi.mojo"] == {"nnrt"} and callees["autograd/seam_nnrt_source.mojo"] == {"nnrt"}
     # audit w80a-tools: the calls by a named family (split_unit_of_family(MEMBER_FAMILY_<NAME>)) are edges too
     assert callees["core/seam_door_family.mojo"] == {"cluster", "prepsel", "nnlayer"}

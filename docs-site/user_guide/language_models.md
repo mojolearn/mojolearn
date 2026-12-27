@@ -92,7 +92,8 @@ model = mojolearn.LanguageModelTrainer.for_inference(packed, shape=shape, elemen
 ```
 
 `element` names the format of the packed matrices: `"e4m3"` or `"e5m2"` from `linalg.to_mxfp8`, `"e2m1"` from
-`linalg.to_mxfp4`. Packed matrices load in `identical` mode.
+`linalg.to_mxfp4`. Give the format you packed with: the codes do not say it, and `"e4m3"` codes loaded as `"e5m2"` have
+the same shapes, so they load as other numbers without an error.
 
 ## Tokenizers and corpora
 

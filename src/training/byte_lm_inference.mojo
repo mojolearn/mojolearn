@@ -33,8 +33,8 @@ only when they are asked for (operation 18).
 LIFETIME: `byte_inference_open` (operation 13) and its packed form return the address of a heap session; the member's
 state owns it (training/byte_lm_member.mojo LmInferenceCell.device, a ByteCoreInference) and frees it with
 `byte_inference_close` (operation 16) when the state is freed, its parameters are replaced or it is closed (the next
-call opens a new one). One caller uses a state at a time (capi/mojolearn_core.h THREADS), as with the cell's other kept buffers; every
-operation runs under the device-work lock (member_call's, or the close's own: a free takes no other lock).
+call opens a new one). One caller uses a state at a time (capi/mojolearn_core.h THREADS), as with the cell's other kept
+buffers; every operation runs under the device-work lock (member_call's, or the close's own: a free takes no other lock).
 
 SECOND BINARY: compiled into every GPU column's library (its trainer dispatch, training/byte_lm_native_dispatch.mojo).
 Each session is its caller's heap object, so two libraries never share one; the one process-wide word is the upload
@@ -70,10 +70,11 @@ from gemm.neural_dispatch import identical_gemm_into
 from gemm.experiments.neural_switches import ROLE_HEAD
 from gemm.contract import OP_NT
 from transformer.impl.llama.modeling_llama import LlamaDeviceWeights, LlamaRopeTable
-# lane w965: parameters given as block-scaled FP8 or FP4, decoded on the device by the format's one kernel
+# lane w965: parameters given as block-scaled FP8 or FP4, decoded on the device by the format's one kernel, reached through
+# its seam (a split library's unit fpeight holds it: this module compiles none of it)
 from core.device_scan import device_first_nonfinite
-from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, mx_blocks, mx_code_bytes
-from gemm.mx_device import _unpack_launch
+from gemm.mx_words import mx_blocks, mx_code_bytes
+from training.seam_mx_unpack import seam_mx_unpack_device
 from training.byte_lm_packed import BYTE_PACKED_F32, BYTE_PACKED_WORDS
 
 
@@ -213,17 +214,17 @@ def _kept(var session: ByteInferenceSession) -> Int:
     return Int(owner)
 
 
-def byte_inference_open_packed(payload: Int, payload_bytes: Int, table_address: Int, first_bad: Int,
-                               config: ByteConfig) raises -> Int:
+def byte_inference_open_packed(payload: Int, payload_bytes: Int, table_address: Int, config: ByteConfig) raises -> Int:
     """Operation 17 (lane w965): `byte_inference_open` for parameters given packed (training/byte_lm_packed.mojo: the
     `payload_bytes` at `payload` and the table at `table_address`, borrowed for the call). The packed bytes go up in one
     copy; each block-scaled tensor is decoded on the device into its place among the float32 parameters by the one
-    unpacking kernel (gemm/mx_device.mojo), a tensor given as numbers is moved there; the packed bytes are then freed: the
-    device keeps the float32 parameters alone. `first_bad` takes the first flat index of a value that is not finite
-    (nothing is opened: 0), or -1. One launch or device copy a tensor, one wait."""
+    unpacking kernel (training/seam_mx_unpack.mojo: gemm/mx_device.mojo), a tensor given as numbers is moved there; the
+    packed bytes are then freed: the device keeps the float32 parameters alone. Returns the session's address, or, when a
+    value is not finite, -1 - its flat index (the first one's), with nothing opened. One launch or device copy a tensor, one
+    wait."""
     config.validate()
-    if payload == 0 or payload_bytes < 1 or table_address == 0 or first_bad == 0:
-        raise Error("byte LM inference: a packed open takes its payload, its table and its answer's word")
+    if payload == 0 or payload_bytes < 1 or table_address == 0:
+        raise Error("byte LM inference: a packed open takes its payload and its table")
     var table = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=table_address)
     var offsets = config.offsets()
     var n = config.n_total()
@@ -234,38 +235,36 @@ def byte_inference_open_packed(payload: Int, payload_bytes: Int, table_address: 
     # the launches' views, held until the wait below
     var words = List[DeviceBuffer[DType.uint32]]()
     var bytes = List[DeviceBuffer[DType.uint8]]()
-    for t in range(config.n_tensors()):  # driver-loop: over the model's tensors (one launch or copy each)
-        var form = table[BYTE_PACKED_WORDS * t]
-        var rows = table[BYTE_PACKED_WORDS * t + 1]
-        var cols = table[BYTE_PACKED_WORDS * t + 2]
-        var at = table[BYTE_PACKED_WORDS * t + 3]
-        var count = rows * cols
-        if rows < 1 or cols < 1 or count != offsets[t + 1] - offsets[t]:
-            raise Error("byte LM inference: packed tensor " + String(t) + " has not its registry extents")
-        if form == BYTE_PACKED_F32:
-            var into = flat.create_sub_buffer[DType.float32](offsets[t], count)
-            var given = packed.create_sub_buffer[DType.float32](at // 4, count)
-            ctx.enqueue_copy(dst_buf=into, src_buf=given)
-            continue
-        var values = flat.create_sub_buffer[DType.uint32](offsets[t], count)
-        var codes = packed.create_sub_buffer[DType.uint8](at, rows * mx_code_bytes(form, cols))
-        var scales = packed.create_sub_buffer[DType.uint8](table[BYTE_PACKED_WORDS * t + 4], rows * mx_blocks(cols))
-        if form == MX_E4M3:
-            _unpack_launch[MX_E4M3](ctx, values, codes, scales, count, cols)
-        elif form == MX_E5M2:
-            _unpack_launch[MX_E5M2](ctx, values, codes, scales, count, cols)
-        else:
-            _unpack_launch[MX_E2M1](ctx, values, codes, scales, count, cols)
-        words.append(values^)
-        bytes.append(codes^)
-        bytes.append(scales^)
+    try:
+        for t in range(config.n_tensors()):  # driver-loop: over the model's tensors (one launch or copy each)
+            var form = table[BYTE_PACKED_WORDS * t]
+            var rows = table[BYTE_PACKED_WORDS * t + 1]
+            var cols = table[BYTE_PACKED_WORDS * t + 2]
+            var at = table[BYTE_PACKED_WORDS * t + 3]
+            var count = rows * cols
+            if rows < 1 or cols < 1 or count != offsets[t + 1] - offsets[t]:
+                raise Error("byte LM inference: packed tensor " + String(t) + " has not its registry extents")
+            if form == BYTE_PACKED_F32:
+                var into = flat.create_sub_buffer[DType.float32](offsets[t], count)
+                var given = packed.create_sub_buffer[DType.float32](at // 4, count)
+                ctx.enqueue_copy(dst_buf=into, src_buf=given)
+                continue
+            var values = flat.create_sub_buffer[DType.uint32](offsets[t], count)
+            var codes = packed.create_sub_buffer[DType.uint8](at, rows * mx_code_bytes(form, cols))
+            var scales = packed.create_sub_buffer[DType.uint8](table[BYTE_PACKED_WORDS * t + 4], rows * mx_blocks(cols))
+            seam_mx_unpack_device(ctx, values, codes, scales, rows, cols, form)
+            words.append(values^)
+            bytes.append(codes^)
+            bytes.append(scales^)
+    except error:
+        ctx.synchronize()  # the upload still reads `payload`, which the caller frees on a refusal
+        raise error^
     var bad = device_first_nonfinite(ctx, flat, n)  # its wait completes the copies and the launches above
     _ = len(words)
     _ = len(bytes)
     _ = packed^
-    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=first_bad)[] = bad
     if bad >= 0:
-        return 0
+        return -1 - bad
     return _kept(ByteInferenceSession(ctx^, flat^, config))
 
 

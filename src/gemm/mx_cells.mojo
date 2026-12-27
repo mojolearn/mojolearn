@@ -3,8 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """BLOCK-SCALED FP8 AND FP4: the one body of the conversion (lane w946, 2026-12-26). The host column
 (gemm/host/mx_host.mojo) and the device kernels (gemm/mx_device.mojo) inline these functions, and every step is integer
-arithmetic on the words of a float32, so their bits agree by construction. A leaf: it imports the bit count and nothing
-else.
+arithmetic on the words of a float32, so their bits agree by construction. A leaf: it imports the bit count and the
+formats' words (gemm/mx_words.mojo) and nothing else.
 
   element     code (sign, exponent, fraction bits)   exponent bias   largest finite   holds
   MX_E4M3     1, 4, 3                                7               448  (0x7E)      a NaN (0x7F), no infinity
@@ -39,15 +39,8 @@ NaN scale makes every element NaN, an element's NaN or infinity stays one, and t
 # last block, and the order of 4-bit elements in a byte (5.1: the layout is not prescribed). binary32's fields: IEEE Std
 # 754-2019, 3.4. Nothing else was read for this.
 from std.bit import count_leading_zeros
-
-comptime MX_E4M3 = 0
-comptime MX_E5M2 = 1
-comptime MX_E2M1 = 2
-
-#: elements a block (Table 1)
-comptime MX_BLOCK = 32
-#: a request's largest element count, the host entries' bound (a kernel counts in Int32)
-comptime MX_MAX_COUNT = 1073741824
+# the formats, the block and a row's bytes: a leaf of their own (audit w965a), read from here as before
+from gemm.mx_words import MX_BLOCK, MX_E2M1, MX_E4M3, MX_E5M2, MX_MAX_COUNT, mx_blocks, mx_code_bytes
 
 comptime _MAGNITUDE = UInt32(0x7FFFFFFF)
 comptime _INFINITY = UInt32(0x7F800000)
@@ -90,16 +83,13 @@ def mx_sign_shift(element: Int) -> Int:
     return 3 if element == MX_E2M1 else 7
 
 
-@always_inline
-def mx_blocks(cols: Int) -> Int:
-    """The blocks, and the scale bytes, of a row of `cols` elements."""
-    return (cols + MX_BLOCK - 1) // MX_BLOCK
-
-
-@always_inline
-def mx_code_bytes(element: Int, cols: Int) -> Int:
-    """The code bytes of a row of `cols` elements."""
-    return (cols + 1) // 2 if element == MX_E2M1 else cols
+def mx_extent_check(who: String, rows: Int, cols: Int, element: Int) raises:
+    """A tensor's extents (a kernel counts in Int32) and its element format, once a tensor."""
+    if rows <= 0 or cols <= 0 or rows > MX_MAX_COUNT // cols:
+        raise Error(who + ": rows and cols must be positive and hold at most 2^30 elements, got " + String(rows)
+                    + " x " + String(cols))
+    if element < MX_E4M3 or element > MX_E2M1:
+        raise Error("RuntimeError: mojolearn fp8 entry: " + who + ": unknown element " + String(element))
 
 
 def mx_request_check(who: String, addresses: List[Int], params: List[Int], pack: Bool) raises:
@@ -108,11 +98,7 @@ def mx_request_check(who: String, addresses: List[Int], params: List[Int], pack:
     if len(addresses) != 3 or len(params) != (4 if pack else 3):
         raise Error("RuntimeError: mojolearn fp8 entry: " + who + " takes 3 addresses and the params rows, cols, element"
                     + (", saturate" if pack else ""))
-    if params[0] <= 0 or params[1] <= 0 or params[0] > MX_MAX_COUNT // params[1]:
-        raise Error(who + ": rows and cols must be positive and hold at most 2^30 elements, got " + String(params[0])
-                    + " x " + String(params[1]))
-    if params[2] < MX_E4M3 or params[2] > MX_E2M1:
-        raise Error("RuntimeError: mojolearn fp8 entry: " + who + ": unknown element " + String(params[2]))
+    mx_extent_check(who, params[0], params[1], params[2])
     if pack and params[2] == MX_E2M1 and params[3] == 0:
         raise Error("RuntimeError: mojolearn fp8 entry: " + who + ": a 4-bit element has no code past its largest and only saturates")
 

@@ -621,15 +621,16 @@ def byte_core_inference_ensure(entries: ByteCoreEntries, mut c: ByteCoreInferenc
 def byte_core_inference_open_packed(entries: ByteCoreEntries, mut c: ByteCoreInference, shape: List[Int]) raises -> Int:
     """The device session of the parameters `c.packed` holds (operation 17: decoded on the device); -1, or the first flat
     index of a value that is not finite, and then no session is open. Once per load and per reopening after a close."""
-    var bad = List[Int](length=1, fill=-1)
     _inference_plan(c, shape, 1, 1)
     c.addr.clear()
     c.addr.append(Int(c.packed.payload.unsafe_ptr()))
     c.addr.append(len(c.packed.payload))
     c.addr.append(Int(c.packed.table.unsafe_ptr()))
-    c.addr.append(Int(bad.unsafe_ptr()))
-    c.session = byte_lm_trainer_call(entries.trainer, BYTE_LM_OP_INFER_OPEN_PACKED, c.addr, c.plan, c.scalars)
-    return bad[0]
+    var answer = byte_lm_trainer_call(entries.trainer, BYTE_LM_OP_INFER_OPEN_PACKED, c.addr, c.plan, c.scalars)
+    if answer < 0:
+        return -1 - answer
+    c.session = answer
+    return -1
 
 
 def byte_core_inference_parameters(entries: ByteCoreEntries, mut c: ByteCoreInference, shape: List[Int],

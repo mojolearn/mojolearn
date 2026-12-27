@@ -110,9 +110,9 @@ def byte_lm_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
             raise Error("byte LM native ABI: the inference loss takes [session, ids, loss]")
         return byte_inference_loss(a[0], a[1], a[2], shape)
     if op == BYTE_LM_OP_INFER_OPEN_PACKED:
-        if len(a) != 4:
-            raise Error("byte LM native ABI: a packed open takes [payload, bytes, table, out]")
-        return byte_inference_open_packed(a[0], a[1], a[2], a[3], shape)
+        if len(a) != 3:
+            raise Error("byte LM native ABI: a packed open takes [payload, bytes, table]")
+        return byte_inference_open_packed(a[0], a[1], a[2], shape)
     if op == BYTE_LM_OP_INFER_PARAMETERS:
         if len(a) != 2:
             raise Error("byte LM native ABI: the parameters' read takes [session, out]")

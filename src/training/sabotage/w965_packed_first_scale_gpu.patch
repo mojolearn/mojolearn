@@ -1,13 +1,13 @@
-diff --git a/training/byte_lm_member.mojo b/training/byte_lm_member.mojo
---- a/training/byte_lm_member.mojo
-+++ b/training/byte_lm_member.mojo
-@@ -2200,6 +2200,7 @@
-                 unsafe_memcpy(dest=_U8P(unsafe_from_address=dst), src=_U8P(unsafe_from_address=block.data[j]),
-                               count=rows * mx_code_bytes(c[].element, shapes[i][1]))
--                unsafe_memcpy(dest=_U8P(unsafe_from_address=packed.at(i, True)),
--                              src=_U8P(unsafe_from_address=block.data[second[i]]), count=rows * mx_blocks(shapes[i][1]))
-+                for r in range(rows * mx_blocks(shapes[i][1])):  # SABOTAGE w965-packed-first-scale-gpu: the first scale for every block
-+                    _U8P(unsafe_from_address=packed.at(i, True))[r] = _U8P(
-+                        unsafe_from_address=block.data[second[i]])[0]
-         elif tags[i] == 1:
-             from_bf16_host_run(_F32P(unsafe_from_address=dst), block.data[j], count)
+diff --git a/training/byte_lm_packed.mojo b/training/byte_lm_packed.mojo
+--- a/training/byte_lm_packed.mojo
++++ b/training/byte_lm_packed.mojo
+@@ -73,7 +73,8 @@
+         self.payload.extend(codes)
+         self.payload.resize(_aligned(len(self.payload)), UInt8(0))
+         self.table.append(len(self.payload))
+-        self.payload.extend(scales)
++        for _ in range(len(scales)):  # SABOTAGE w965-packed-first-scale-gpu: the first scale for every block
++            self.payload.append(scales[0])
+
+     def add_numbers(mut self, rows: Int, cols: Int) -> Int:
+         """A tensor given as numbers: the address its rows x cols float32 values are written at, by the caller, before the

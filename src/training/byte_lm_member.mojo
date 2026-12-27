@@ -201,12 +201,12 @@ from core.sha256_file import sha256_file
 # lane w58-finish (2026-12-13): the leaf of the two unpacks (was x_decomp/linalg_host_impl.mojo, which made this module's
 # unit compile the Cholesky, QR, SVD, GEMM and int15 host entries for two functions; the same functions, direct calls)
 from x_decomp.lowbit_host_run import from_bf16_host_run, dequantize_int8_host_run
-# lane w965: block-scaled FP8 and FP4 tensors (leaves: the format's sizes and its host unpacking, the packed parameters)
-from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, mx_blocks, mx_code_bytes
-from gemm.host.mx_host import mx_unpack_host_run
-from training.byte_lm_packed import BytePacked, BYTE_PACKED_F32, byte_packed_element_name
+# lane w965: block-scaled FP8 and FP4 tensors (leaves: the format's sizes and the packed parameters; the unpacking itself is
+# reached through its seam: a split library's unit fpeight holds it, so an edit of it rebuilds no language model unit)
+from gemm.mx_words import MX_E2M1, MX_E4M3, mx_blocks, mx_code_bytes
+from training.seam_mx_unpack import seam_mx_unpack_host
+from training.byte_lm_packed import BytePacked, BYTE_PACKED_F32, byte_packed_bytes, byte_packed_element_name
 from training.byte_lm_trainer_core import byte_core_inference_open_packed, byte_core_inference_parameters
-from checks.numerics import NUMERIC_IDENTICAL
 from training.byte_lm_config import ByteConfig, byte_nonfinite_logit_text
 from core.nan_canon import NAN_CANON_BITS, NAN_CANON_ON  # audit w452a: the loss's one NaN word
 from core.host_finite_scan import host_all_finite_f32  # audit w452a: the CPU column's non-finite logit refusal
@@ -2087,10 +2087,12 @@ def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
     decomposition/linalg_host_impl.mojo, the same bodies `family_lin_from_bf16` / `family_lin_dequantize_int8` run on
     the host) or cast once, its shape and finiteness admitted under its name. Sets `weight_format`.
     BLOCK-SCALED FP8 AND FP4 (lane w965; linalg.to_mxfp8, linalg.to_mxfp4): a tensor of rows x cols as two uint8 arrays under
-    its name, the element codes (rows x gemm/mx_cells.mojo `mx_code_bytes`), then the block scales (rows x `mx_blocks`),
+    its name, the element codes (rows x gemm/mx_words.mojo `mx_code_bytes`), then the block scales (rows x `mx_blocks`),
     every one in the element format the model was made with (NEW word 5). The CPU column decodes them into the float32
-    parameters its inference reads (gemm/host/mx_host.mojo). A GPU column takes one copy of every tensor as given (`packed`),
-    decodes it on the device when its session opens, which is here, and holds no float32 parameters on the host."""
+    parameters its inference reads (training/seam_mx_unpack.mojo: gemm/host/mx_host.mojo). A GPU column takes one copy of
+    every tensor as given (`packed`: the caller's arrays are lent for this call alone), decodes it on the device when its
+    session opens, which is here, and holds no float32 parameters on the host. Both numeric modes run this one load: the
+    decoding is integer arithmetic on the words, and nothing here reads the mode."""
     var cell = _cell(state)
     var c = _InferencePtr(unsafe_from_address=cell[].address)
     if not c[].awaiting:
@@ -2169,12 +2171,12 @@ def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
     var keeps_packed = False  # a GPU column's block-scaled model: every tensor as given, decoded on the device
     comptime if not _CPU_COLUMN:
         keeps_packed = format >= 3
-    var packed = BytePacked()
+    var room = 0
     if keeps_packed:
-        for i in range(len(names)):  # driver-loop: over the registry (the packed parameters' layout)
+        for i in range(len(names)):  # driver-loop: over the registry (the packed parameters' bytes)
             var rows = shapes[i][0] if len(shapes[i]) == 2 else 1
-            packed.add(c[].element if tags[i] >= 3 else BYTE_PACKED_F32, rows, shapes[i][len(shapes[i]) - 1])
-        packed.reserve()
+            room += byte_packed_bytes(c[].element if tags[i] >= 3 else BYTE_PACKED_F32, rows, shapes[i][len(shapes[i]) - 1])
+    var packed = BytePacked(room)
     var parameters = List[Float32](unsafe_uninit_length=0 if keeps_packed else total)
     var base = Int(parameters.unsafe_ptr())
     var offset = 0
@@ -2186,21 +2188,25 @@ def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
             raise Error("ValueError: " + names[i] + " has an unexpected shape")
         var count = _count(shapes[i])
         offsets.append(offset)
-        var dst = packed.at(i) if keeps_packed else base + offset * 4
+        var dst = base + offset * 4
         var finite = True
         if count > 0 and (block.data[j] == 0 or (second[i] >= 0 and block.data[second[i]] == 0)):
             raise Error("TypeError: parameters must be a float array")
+        if keeps_packed and tags[i] < 3:
+            var rows = shapes[i][0] if len(shapes[i]) == 2 else 1
+            dst = packed.add_numbers(rows, shapes[i][len(shapes[i]) - 1])  # (written below, before the next tensor)
         if tags[i] >= 3:
+            var rows = shapes[i][0]
+            var cols = shapes[i][1]
             comptime if _CPU_COLUMN:
-                _block_scaled_into(c[].element, dst, block.data[j], block.data[second[i]], shapes[i])
+                seam_mx_unpack_host(dst, block.data[j], block.data[second[i]], rows, cols, c[].element)
                 finite = all_finite_f32(_F32P(unsafe_from_address=dst), count) != 0
             else:
                 # as given: its values are read, and refused when one is not finite, on the device (below)
-                var rows = shapes[i][0]
-                unsafe_memcpy(dest=_U8P(unsafe_from_address=dst), src=_U8P(unsafe_from_address=block.data[j]),
-                              count=rows * mx_code_bytes(c[].element, shapes[i][1]))
-                unsafe_memcpy(dest=_U8P(unsafe_from_address=packed.at(i, True)),
-                              src=_U8P(unsafe_from_address=block.data[second[i]]), count=rows * mx_blocks(shapes[i][1]))
+                packed.add_packed(
+                    c[].element, rows, cols,
+                    Span(unsafe_ptr=_U8P(unsafe_from_address=block.data[j]), length=rows * mx_code_bytes(c[].element, cols)),
+                    Span(unsafe_ptr=_U8P(unsafe_from_address=block.data[second[i]]), length=rows * mx_blocks(cols)))
         elif tags[i] == 1:
             from_bf16_host_run(_F32P(unsafe_from_address=dst), block.data[j], count)
             finite = all_finite_f32(_F32P(unsafe_from_address=dst), count) != 0
@@ -2248,10 +2254,6 @@ def _format_name(code: Int) -> String:
 def _block_scaled_check(name: String, shape: List[Int], block: LmNamedBlock, codes: Int, scales: Int,
                         element: Int) raises:
     """The two arrays of a block-scaled tensor against its registry shape, in words (lane w965). Once a tensor."""
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("NotImplementedError: mojolearn: " + name + " is a block-scaled FP8 or FP4 tensor, which a model of "
-                    + "numeric_mode 'fast' does not load; unpack it (linalg.from_mxfp8, linalg.from_mxfp4) or use "
-                    + "numeric_mode 'identical'")
     var whole = ((block.dtypes[scales] & MEMBER_DTYPE_MASK) == MEMBER_U8 and len(block.dims[codes]) == 2
                  and len(block.dims[scales]) == 2 and ((block.dtypes[codes] | block.dtypes[scales]) & _COLUMN_MAJOR) == 0)
     if not whole:
@@ -2268,16 +2270,6 @@ def _block_scaled_check(name: String, shape: List[Int], block: LmNamedBlock, cod
                     + ", " + String(scale_dims[1]) + "), got (" + String(block.dims[codes][0]) + ", "
                     + String(block.dims[codes][1]) + ") and (" + String(block.dims[scales][0]) + ", "
                     + String(block.dims[scales][1]) + ")")
-
-
-def _block_scaled_into(element: Int, dst: Int, codes: Int, scales: Int, shape: List[Int]) raises:
-    """A block-scaled matrix as float32 at `dst` (gemm/host/mx_host.mojo, split over the host's cores). Once a tensor."""
-    if element == MX_E4M3:
-        mx_unpack_host_run[MX_E4M3](dst, codes, scales, shape[0], shape[1])
-    elif element == MX_E5M2:
-        mx_unpack_host_run[MX_E5M2](dst, codes, scales, shape[0], shape[1])
-    else:
-        mx_unpack_host_run[MX_E2M1](dst, codes, scales, shape[0], shape[1])
 
 
 def _inference_parameters(c: _InferencePtr, mut held: List[Float32]) raises -> Int:
