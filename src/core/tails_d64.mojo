@@ -1999,10 +1999,17 @@ def d_fdtr(dfn: D64, dfd: D64, x: D64) -> D64:
     var den = dadd(w, dfd)
     var a = dmul(D64_HALF, dfn)
     var b = dmul(D64_HALF, dfd)
-    if deq(dfd, D64_INF):
-        return d_gammainc(a, dmul(D64_HALF, w))
-    if deq(dfn, D64_INF):
-        return d_gammaincc(b, ddiv(dmul(D64_HALF, dfd), x))
+    comptime if is_apple_gpu():
+        # (ONE SITE, lane w953 round 5; the note at the imports: the two rows of an infinite degree of freedom below read the
+        # gamma law's P and Q at one site, the side a word; they stood as two sites of some 144,000 and 184,000 instructions)
+        var first = deq(dfd, D64_INF)
+        if first or deq(dfn, D64_INF):
+            return d_gamma_side(a if first else b, dmul(D64_HALF, w) if first else ddiv(dmul(D64_HALF, dfd), x), not first)
+    else:
+        if deq(dfd, D64_INF):
+            return d_gammainc(a, dmul(D64_HALF, w))
+        if deq(dfn, D64_INF):
+            return d_gammaincc(b, ddiv(dmul(D64_HALF, dfd), x))
     return d_betainc(a, b, ddiv(w, den), ddiv(dfd, den))
 
 
@@ -2016,10 +2023,16 @@ def d_fdtrc(dfn: D64, dfd: D64, x: D64) -> D64:
     var den = dadd(w, dfd)
     var a = dmul(D64_HALF, dfn)
     var b = dmul(D64_HALF, dfd)
-    if deq(dfd, D64_INF):
-        return d_gammaincc(a, dmul(D64_HALF, w))
-    if deq(dfn, D64_INF):
-        return d_gammainc(b, ddiv(dmul(D64_HALF, dfd), x))
+    comptime if is_apple_gpu():
+        # (ONE SITE, as `d_fdtr`'s two rows)
+        var first = deq(dfd, D64_INF)
+        if first or deq(dfn, D64_INF):
+            return d_gamma_side(a if first else b, dmul(D64_HALF, w) if first else ddiv(dmul(D64_HALF, dfd), x), first)
+    else:
+        if deq(dfd, D64_INF):
+            return d_gammaincc(a, dmul(D64_HALF, w))
+        if deq(dfn, D64_INF):
+            return d_gammainc(b, ddiv(dmul(D64_HALF, dfd), x))
     return d_betainc(b, a, ddiv(dfd, den), ddiv(w, den))
 
 
