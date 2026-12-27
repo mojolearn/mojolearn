@@ -153,7 +153,6 @@ from core.member_present import member_present_text_form  # lane w14-core item 1
 from core.member_present import member_present_asked_dtype  # an encoder's `dtype`
 from core.member_present import member_present_step_rank  # a recurrent predict of one row a step: (n, T[, width])
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
-from core.member_schema_types import method_x_field_axes, PRESENT_WORD_FIELD_SHIFT  # lane fix-round2b: field form
 from core.result_store import ResultArray, result_zero_width
 from core.result_array import RESULT_ANSWER_CSR, RESULT_FORM_FIELD  # a CSR answer's "@form" word
 from core.prep_kinds import PREP_KIND_ONEHOT  # a leaf of kind numbers: `member_host_csr_asked`
@@ -164,19 +163,18 @@ from core.member_abi import MEMBER_OP_PREDICT_PROBA
 from core.member_schema_run import schema_attribute_read, schema_attribute_copy
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_PREDICT,
+    MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT,
     MEMBER_OP_SCORE, MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_CLASSIFIER, MEMBER_FIT_OPTIONS,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_NOTICES,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
     MEMBER_HOME_HOST, MEMBER_FAMILY_QUERY, MEMBER_OP_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_DTYPE_UNSAID,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_LABELS_ANY, MEMBER_Y_AS_GIVEN, MEMBER_X_AS_GIVEN, MEMBER_LABEL_TRANSFORMER,
     MEMBER_PAIRED, member_dtype_bytes, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
-    MEMBER_VALUES_GIVEN, MEMBER_NEW_LOADED,
+    MEMBER_VALUES_GIVEN,
 )
 from std.memory import bitcast
 from std.math import nan
 from std.memory import unsafe_memcpy  # lane doors-data P9: copy=False's write-back
-from core.admitted_input import admitted_cast_f32, admitted_f64_overflow_refuse
+from core.admitted_input import admitted_cast_f32
 from core.admitted_refusals import meta_nonfinite_member  # lane w4-core-owed: a META fit's nested finite proof
 from core.member_admit_words import member_value_error_finite
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_Y_UNTESTED, MEMBER_HOME_HANDOFF
@@ -202,15 +200,13 @@ from core.member_families import (
     MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_FORECAST,
     MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_XDECOMP,
     MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES,
-    MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_MLP, member_family_name,
+    MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_MLP,
     MEMBER_FAMILY_GP,  # w49-native: a fingerprint fit's width in bits is the GP's only
 )
-# lane untangle-front (2026-12-09): the door's four family calls (the outlier label, TargetEncoder's splits and cv
-# capture, Sequential.layers) through core/seam_door_family.mojo: inlined direct calls in the single library, the
-# family's unit in a split build; each once per fit, construction or property read
-from core.seam_door_family import (
-    seam_outlier_label_block, seam_prep_target_splits, seam_prep_target_cv_capture, seam_sequential_layers_result,
-)
+# lane untangle-front (2026-12-09): the door's family calls (the outlier label, TargetEncoder's splits,
+# Sequential.layers) through core/seam_door_family.mojo: inlined direct calls in the single library, the family's unit
+# in a split build; each once per fit or property read
+from core.seam_door_family import seam_outlier_label_block, seam_prep_target_splits, seam_sequential_layers_result
 from core.seam_front_words import PrepSplitsHeld, SEQUENTIAL_LAYERS_QUERY
 #: core/neighbors_member.mojo NB_KIND_RADIUS_CLASSIFIER (that member is not on the door's import path)
 comptime _NB_RADIUS_CLASSIFIER = 4
@@ -226,13 +222,12 @@ from core.member_host_sparse import (
 from core.member_partial_classes import (
     member_partial_takes_classes, member_partial_classes_named, member_partial_classes_split,
     member_partial_classes_refused, member_partial_classes_codes, member_partial_labels, member_labels_given_order,
-    member_labels_given_value, member_labels_in_order, member_partial_classes_outputs,
+    member_labels_given_value, member_partial_classes_outputs,
 )
 from core.split_grid_words import split_grid_words  # lane untangle-front: moved unchanged out of model_selection/
 from core.member_names import member_feature_names
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept, MEMBER_FORGET_NEVER, MEMBER_FORGET_AT_START
 from core.member_schema_state import MEMBER_FORGET_AFTER_PARAMS, MEMBER_FORGET_AFTER_X_SHAPE
-from core.member_forget_point import member_forget_point  # lane w755a: the class names, out of the record's module
 
 # lane split-seams-a: a composed score's metric through core/seam_metrics.mojo (inlined direct calls in the single
 # library; the metricsfn unit in a split build): once per score call
@@ -240,16 +235,14 @@ from core.seam_metrics import (
     seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2, seam_score_r2_weighted,
 )
 from core.reg_check_weights import reg_check_weights  # lane untangle-front: moved unchanged out of metrics/
-from core.member_route_resolve import member_route_refusal, member_route_serves
 from core.member_labels import (
     MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_decode_rows, member_labels_codes,
-    member_labels_encode_unlabeled, MEMBER_LABELS_TEXT, member_labels_text_restore, MEMBER_LABELS_CLASSES,
+    member_labels_encode_unlabeled, MEMBER_LABELS_TEXT, MEMBER_LABELS_CLASSES,
     MEMBER_LABELS_ANY_NUMBER, MEMBER_LABELS_ANY_FINITE, member_labels_decode_columns, member_labels_codes_columns,
     member_labels_encode_columns, member_labels_subset_misses, member_labels_check_outputs_targets,
 )
 from core.member_schema import (
-    schema_check_on, schema_check_at, schema_words_staged_on, schema_names_check, schema_method_estimator,
-    schema_words_on, SchemaAt, SchemaPacked, schema_cond_holds, schema_check_param,
+    schema_check_at, SchemaAt, SchemaPacked, schema_check_param,
     SchemaGiven, schema_given, schema_check_given, schema_check_missing, schema_words_read,
 )
 from core.member_schema import schema_check_missing_none  # lane w6-core: a fit given no keywords
@@ -257,25 +250,22 @@ from core.member_schema import schema_outputs_absent  # a method output's "when"
 from core.member_schema import _truthy  # the reader's truth of a value (sparse_output, dense_output)
 from core.sparse_result import dense_csr_result  # a transform's rows as a CSR answer
 from core.member_abi import member_answers_sparse
-from core.member_lent import lent_len, lent_f64_ptr, lent_view  # lane LENT (decision (q))
 from core.member_schema_types import (
-    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS,
-    SchemaValue, SchemaEstimator, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
-    SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_CALL, SCHEMA_INPUT_Y_LABELS, SCHEMA_VALUE_TEXT,
-    SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_ACCURACY,
+    SchemaValue, SchemaEstimator, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
+    SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_CALL, SCHEMA_VALUE_TEXT,
+    SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_ACCURACY,
     SCHEMA_SCORE_R2, SCHEMA_SCORE_MEMBER_OR_ACCURACY,
-    SchemaNested, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_SCALAR, SCHEMA_ESTIMATOR,
-    SCHEMA_OUTPUT_SELF, SCHEMA_PARAM_GRID,
-    SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR,
-    SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_SPEC, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
-    SCHEMA_DTYPE_TEXT, SchemaAttribute, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_SPLITTER,
-    SCHEMA_INPUT_Y_RAW, SchemaMethod, SCHEMA_STAGE_UNFITTED_CALL, SCHEMA_SIZE_SQUARE, SCHEMA_SPARSE_OUTPUT_CSR,
+    SCHEMA_INPUT_NO_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_SCALAR,
+    SCHEMA_OUTPUT_SELF, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR,
+    SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
+    SCHEMA_DTYPE_TEXT, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT,
+    SchemaMethod, SCHEMA_SIZE_SQUARE, SCHEMA_SPARSE_OUTPUT_CSR,
     SCHEMA_SHAPE_FORM_VECTOR, SCHEMA_SIZE_UNKNOWN, SCHEMA_SHAPE_FORM_X3, SCHEMA_SHAPE_FORM_MATRIX, SCHEMA_SHAPE_FORM_BY_Y,
     SCHEMA_INPUT_X,  # lane doors-meta P5: a plain method's optional X (`_x_optional`)
 )
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words, class_weight_text_key
 from core.outlier_label_decode import outlier_label_given, outlier_decode_labels, outlier_score_codes  # doors-meta D4
-from core.member_schema_text import schema_float_repr, schema_param_index
+from core.member_schema_text import schema_float_repr
 # lane w55-schema-tables (2026-12-13): the count, and each estimator's family and kind WITHOUT decoding it, from the
 # index (a scan of the table that decoded every estimator would, in a split library, ask every unit for its rows)
 # (lane w622-untangle-hubs: from the directory, core/member_schema_directory_source.mojo: no list compiled here)
@@ -291,8 +281,8 @@ from core.device_route import DEVICE_INSTALL
 from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr, schema_kind_ref
 from core.member_abi import MEMBER_OP_PREDICT_STD
 from core.member_schema_text import schema_repr_text, schema_class_named
-from core.member_route_resolve import member_route, member_route_words
-from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
+from core.member_route_resolve import member_route
+from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST
 # lane lack-b2 W6 (lane wire-core2): a leaf of the door (it imports no door, resolver or member module)
 # lane split-seams-a: through core/seam_sequence.mojo (inlined direct calls; the nnmodels unit in a split build)
 from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_state_dict
@@ -328,15 +318,10 @@ comptime _LAYOUT_STRIDED = 2048
 # them (the names below are also what its importers still take from here); that module never imports this one, so a
 # library that only makes states (the tokenizer's, the trees', the statistics') no longer compiles the fit and the calls.
 from core.member_host_make import (
-    MemberNamed, member_host_mask, member_host_nested_fit, member_host_nested, member_host_grid,
-    member_host_new_words, member_host_labels_restore, member_host_labels_table, member_host_named_refusal,
-    member_host_new_named, member_host_names, member_host_set_params_refusal, member_host_new_admitted,
-    member_host_record_settings, member_host_adopt,
+    MemberNamed, member_host_mask, member_host_nested, member_host_grid, member_host_labels_restore,
+    member_host_named_refusal, member_host_new_named, member_host_set_params_refusal, member_host_adopt,
 )
-from core.member_host_make import (
-    _fit_takes_labels, _has_stage, _no_fit, _warm_start_given, _precomputed, _aux_copy, _aux_view, _exported_words,
-    _new_made,
-)
+from core.member_host_make import _fit_takes_labels, _has_stage, _aux_copy, _aux_view, _exported_words, _new_made
 
 
 def member_host_record(plan: MemberPlan, state: Int) raises -> MemberSchemaRecord:

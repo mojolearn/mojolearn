@@ -248,9 +248,9 @@ from core.seed_stream import seed_marked, seed_is_stream, seed_handles, seed_par
 from core.member_host_params import member_host_lend_specs
 # (2026-12-27) `_has_handle`, `_free_handles`, `_named_handles`, `meta_children_orphaned`, `meta_children_free` and
 # `meta_children_adopt` are core/meta_children.mojo's (moved unchanged: the state table's mint reads them, and compiled
-# this whole file for them); imported back here, and still importable from this module.
+# this whole file for them); the five read here are imported back.
 from core.meta_children import (
-    _has_handle, _free_handles, _named_handles, meta_children_orphaned, meta_children_free, meta_children_adopt,
+    _has_handle, _free_handles, _named_handles, meta_children_orphaned, meta_children_adopt,
 )
 from core.meta_words import (
     meta_rfe_renews, meta_carrier_renews, meta_iterimp_renews, meta_search_renews, meta_admit_search_serves,
