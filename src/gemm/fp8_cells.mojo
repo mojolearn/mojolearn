@@ -22,7 +22,7 @@ hardware FP8 instruction is used.
 WHY ONE SCALE A TENSOR, and not one a block of 32 along the last axis or one a row. A product reads an operand along its
 rows or down its columns (the three operations of the float32 profile: OP_NN, OP_NT, OP_TN). With one scale a tensor a
 transposed operand is the same codes and the same scale, read with other strides: nothing is copied, nothing is packed
-again, and the scale is a word of the launch, never an array a step loads. A scale a block or a row is an array, and read
+again, and the scale is one word a thread reads once, never an array. A scale a block or a row is an array, and read
 down a column it changes at every step: one more load a step, for the layers that need the transposed product (a layer's
 input gradient and weight gradient, ~/mojolearn-evidence/w950/PHASE2_INTERFACE.md).
 

@@ -975,8 +975,8 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   scale_b, element_a, element_b, transpose_a, transpose_b)`, `to_fp8(x, element='e4m3', *, saturate=True)` and
   `from_fp8(codes, scale=127, element='e4m3')`. An FP8 operand is uint8 codes in E4M3 or E5M2 (section E1b's cells,
   `src/gemm/mx_cells.mojo`) with ONE scale byte for the whole tensor: a transposed operand is then the same codes and the
-  same scale read with other strides, and the scale is a word of the launch. One body (`src/gemm/fp8_cells.mojo`: the
-  float32 profile's leaves, steps, flushes and fold, the two loads decoded), its host column
+  same scale read with other strides, and the scale is one word a thread reads once. One body
+  (`src/gemm/fp8_cells.mojo`: the float32 profile's leaves, steps, flushes and fold, the two loads decoded), its host column
   (`gemm/host/fp8_host.mojo`) and its device kernel (`gemm/fp8_device.mojo`, one thread a cell). The contract, and the
   native checks' main test on both columns: the product equals `linalg.matmul` of the unpacked operands bit for bit.
   A table and a library unit of its own (`mojolearn.fp8.functions.v1`, `gemm/fp8_fn_entry.mojo`,
