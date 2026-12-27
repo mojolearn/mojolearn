@@ -32,7 +32,7 @@ from core.dd_words import DD, dd_add, dd_div, dd_mul, dd_mul_d, dd_neg, dd_of, d
 from core.special_bessel_d64 import sx_jv
 from core.special_bessel_z64 import z_k_fraction
 from core.special_d64 import _sd_is_inf, _sd_is_integer
-from core.special_dist_d64 import gl16_node
+from core.special_dist_d64 import gl16_at
 from core.special_elem_d64 import sx_expn, sx_sincos
 from core.special_gamma_d64 import sx_is_odd, sx_rgamma
 from core.special_poly_d64 import px_grown
@@ -576,8 +576,10 @@ def sx_besselpoly(a_in: D64, power: D64, v_in: D64) -> D64:
     for i in range(panels):  # small-loop(the panels of one scalar: at most 2000)
         var middle = dadd(_30, dmul(half, dfrom_int(2 * i + 1)))
         for k in range(16):  # small-loop(the rule's nodes)
-            var node = gl16_node(k >> 1)
-            var t = dadd(middle, _signed(dmul(half, node[0]), (k & 1) != 0))
-            total = dadd(total, dmul(node[1], dmul(dpow(ddiv(t, end), power), sx_jv(v, t))))
+            var gx = D64_ZERO
+            var gw = D64_ZERO
+            gl16_at(k >> 1, gx, gw)
+            var t = dadd(middle, _signed(dmul(half, gx), (k & 1) != 0))
+            total = dadd(total, dmul(gw, dmul(dpow(ddiv(t, end), power), sx_jv(v, t))))
     var inner = dmul(_power_moment(_15, power, v), dpow(ddiv(_15, a), dadd(power, D64_ONE)))
     return _signed(dadd(inner, ddiv(dmul(half, total), end)), negative)

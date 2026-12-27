@@ -415,8 +415,7 @@ def sg_ak_g_unit(t: Int, f: FP, q: IP):
 
 @always_inline
 def _critical[I: Int](m: D64) -> D64:
-    """The critical value I of the k-sample statistic for m = k - 1 (Scholz and Stephens 1987, table 2). I is a compile-time
-    number: a kernel reads no lane of a 64-bit vector by a run-time index (lane w952, AGENTS.md part 6)."""
+    """Critical value I (compile time: lane w952) of the k-sample statistic for m = k - 1 (Scholz and Stephens 1987, table 2)."""
     comptime w0 = SIMD[DType.uint64, 8](dw(0.675), dw(1.281), dw(1.645), dw(1.96), dw(2.326), dw(2.573), dw(3.085), 0)
     comptime w1 = SIMD[DType.uint64, 8](dw(-0.245), dw(0.25), dw(0.678), dw(1.149), dw(1.822), dw(2.364), dw(3.615), 0)
     comptime w2 = SIMD[DType.uint64, 8](dw(-0.105), dw(-0.305), dw(-0.362), dw(-0.391), dw(-0.396), dw(-0.345), dw(-0.154), 0)

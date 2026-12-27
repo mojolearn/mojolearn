@@ -777,8 +777,7 @@ def sy_expectile_sum_unit(t: Int, f: FP, q: IP):
     var weights = p(q, 1)
     if weights >= 0:
         weights += 2 * line * p(q, 2)
-    # (an array, not a vector: the word is chosen by the value's side, at run time; lane w952, AGENTS.md part 6)
-    var s = Array[UInt64, 4](fill=D64_ZERO)
+    var s = Array[UInt64, 4](fill=D64_ZERO)  # (an array: the word is chosen by the value's side, at run time; lane w952)
     if st_get64(f, state + 2) == 0:
         for i in range(b * SU_BLOCK, min(p(q, 2), (b + 1) * SU_BLOCK)):  # one block's values
             var x = _get_d(f, values + 2 * i)

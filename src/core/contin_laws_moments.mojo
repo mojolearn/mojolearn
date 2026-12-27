@@ -43,7 +43,7 @@ from core.contin_laws_integral import (
     LinePeak, QUANTILE_HIGH, QUANTILE_LOW, _mix_root, pareto_lognorm_log_density, quantile_node, range_raw_moment, stable_logpdf,
     stable_zeta,
 )
-from core.special_dist_d64 import gl16_node
+from core.special_dist_d64 import gl16_at
 from core.contin_moments import (
     CONT_MEAN, CONT_SKEW, CONT_VAR, _excess, _ipow, _over_three_halves, cont_entropy, cont_raw_moment, cont_stat,
     d_entropy_g, log_moments_part, stat_of_logs,
@@ -296,9 +296,11 @@ def _cells[DIST: Int, WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, s1: D64) 
                 weight = ddiv(node[1], dfrom_int(32))  # (the weights' sum is 32 / pi)
                 weight = dmul(weight, _PI)
             else:
-                var node = gl16_node(j // 2)
-                share = dmul(D64_HALF, dadd(D64_ONE, node[0] if (j & 1) == 0 else dneg(node[0])))
-                weight = dmul(D64_HALF, node[1])
+                var gx = D64_ZERO
+                var gw = D64_ZERO
+                gl16_at(j // 2, gx, gw)
+                share = dmul(D64_HALF, dadd(D64_ONE, gx if (j & 1) == 0 else dneg(gx)))
+                weight = dmul(D64_HALF, gw)
             var x = dmin(upper, dadd(from_, dmul(wide, share)))
             var lp = law_logpdf_at[DIST](x, s1, D64_ZERO, D64_ZERO, D64_ZERO)
             var w = dmul(dmul(weight, wide), dexp(lp))
@@ -551,11 +553,13 @@ def _pareto_lognorm_entropy(u: D64, s: D64, a: D64, b: D64) -> D64:
     for i in range(count):  # small-loop(the pieces: at most 27)
         var middle = dadd(left, dmul(half, dfrom_int(2 * i + 1)))
         for k in range(16):  # small-loop(the rule's nodes)
-            var node = gl16_node(k // 2)
-            var off = dmul(half, node[0])
+            var gx = D64_ZERO
+            var gw = D64_ZERO
+            gl16_at(k // 2, gx, gw)
+            var off = dmul(half, gx)
             var z = dadd(middle, off) if (k & 1) == 0 else dsub(middle, off)
             var level = pareto_lognorm_log_density(dmul(s, z), D64_ZERO, s, a, b)
-            var weight = dmul(node[1], dexp(level))
+            var weight = dmul(gw, dexp(level))
             mass = dadd(mass, weight)
             total = dsub(total, dmul(weight, level))
     var unit = dmul(half, s)
