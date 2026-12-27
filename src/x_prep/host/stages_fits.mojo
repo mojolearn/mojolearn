@@ -18,7 +18,7 @@ from x_prep.stats_bins import (
 from x_prep.stats_fit import SF_CAUCHY, SF_EDGE, SF_FOLD, SF_GUMBEL, SF_INVERSE, SF_LINEAR, SF_LOGISTIC, SF_MAP, SFM_COUNT
 from x_prep.stats_goodness import (
     SG_AK_FIN, SG_AK_G, SG_AK_HARM, SG_AK_SUM, SG_CVM2_FIN, SG_CVM2_SUM, SG_CVM_FIN, SG_ES_CROSS, SG_ES_FIN, SG_ES_FOLD,
-    SG_ES_MEAN, SG_FIT, SG_FIT_FIN, SG_MEDIAN, SG_PATH_TAIL,
+    SG_ES_MEAN, SG_FIT, SG_FIT_FIN, SG_LINE_ROW, SG_LINE_STAT, SG_LINE_STEP, SG_MEDIAN, SG_PATH_TAIL,
 )
 from x_prep.stats_multiple import SQ_AGAINST, SQ_NODE, SQ_NODES, SQ_PAIRS, SQ_STEP, SQ_TAIL
 from x_prep.stats_pairs import (
@@ -235,7 +235,13 @@ def _goodness_work[OP: Int](q: IP) -> Int:
         return 4 * W_LAW * p(q, 1)  # a fit of the line's n values, then a tail or a quantile each
     elif OP == SG_FIT_FIN:
         return W_D64 * p(q, 1)  # (one unit)
-    else:  # one path's count, one scale, one draw
+    elif OP == SG_LINE_STEP:
+        return 8 * W_FN64 + 8 * W_D64 * p(q, 1)  # two points' records and a simplex' words
+    elif OP == SG_LINE_ROW:
+        return 16 * W_ELEM
+    elif OP >= SG_LINE_STAT:
+        return W_FN64 * p(q, 1)
+    else:  # one path's count, one scale, one draw, one probability, one word of a state
         return W_FN64
 
 

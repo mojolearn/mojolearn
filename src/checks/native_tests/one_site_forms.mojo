@@ -383,6 +383,9 @@ def _censored[ROW: Int](s1: D64, s2: D64) raises:
             var one = _one_site_term[DIST](from_, to, from_, to, s1, s2, D64_ZERO, shape, D64_ZERO, word)
             var plain = _beside_term[DIST](from_, to, from_, to, s1, s2, D64_ZERO, D64_ZERO)
             _same(dadd(one, D64_ZERO), dadd(plain, D64_ZERO), "a censored value, law " + String(ROW), from_, to)
+            if j == i or j == len(points):  # one open end: the form that holds nothing else (`tail_logs_block`'s)
+                one = _one_site_term[DIST, True](from_, to, from_, to, s1, s2, D64_ZERO, D64_ZERO, D64_ZERO, word)
+                _same(dadd(one, D64_ZERO), dadd(plain, D64_ZERO), "a tail's logarithm alone, law " + String(ROW), from_, to)
 
 
 def _censored_case(unit: Int) raises:

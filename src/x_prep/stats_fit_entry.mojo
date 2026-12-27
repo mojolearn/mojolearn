@@ -2340,7 +2340,7 @@ def law_fit_row(d: Int, data: Int, n: Int, asked: Int, row: Int) raises:
     x_prep/seam_law_fit.mojo): `<d>.fit`'s own maximum-likelihood estimate over the n float32 values at `data`, so no second table
     of the laws' estimates. `row`: six float64 words in a parameter row's order (the two shapes, loc, scale, the third shape,
     the fourth): on entry what is held, on return the whole row. `asked`: one int, on entry a bit a held word of the row, on
-    return a bit a word that was fitted (loguniform's scale is held at 1, as its fit holds it). Once per call."""
+    return a bit a word that was fitted (loguniform's scale and von Mises' are held at 1, as their fits hold them). Once per call."""
     var word = fn_ints(asked)
     var known = word[0]
     var at = FnF64Ptr(unsafe_from_address=row)
@@ -2361,9 +2361,10 @@ def law_fit_row(d: Int, data: Int, n: Int, asked: Int, row: Int) raises:
     var held = _Held(fn_ints(Int(ints.unsafe_ptr())), FnF64Ptr(unsafe_from_address=Int(floats.unsafe_ptr())))
     _ = len(ints)  # (read through their addresses)
     _ = len(floats)
-    if d - ST_MORE == LAW_LOGUNIFORM and not held.given[_SCALE]:
-        held.given[_SCALE] = True  # (`_fit`'s rule)
+    if (d - ST_MORE == LAW_LOGUNIFORM or d - ST_MORE == CONT_VONMISES) and not held.given[_SCALE]:
+        held.given[_SCALE] = True  # (`_fit`'s rule, and `_likeliest`'s for angles in radians)
         held.values[_SCALE] = D64_ONE
+        at[_row_word(_SCALE)] = 1.0
     var where = String("goodness_of_fit")
     _held_checked(d, shapes, held, where, "known_shapes ", "known_")
     var fitted = 0
@@ -2371,6 +2372,8 @@ def law_fit_row(d: Int, data: Int, n: Int, asked: Int, row: Int) raises:
         if not held.given[places[i]]:
             fitted |= 1 << _row_word(places[i])
     word[0] = fitted
+    if fitted == 0:
+        return
     var address: List[Int] = [data]
     var answer = _likeliest(d, fn_ints(Int(address.unsafe_ptr())), n, held, _dist_name(d), where)
     _ = len(address)
