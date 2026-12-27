@@ -8,15 +8,15 @@ looked up once a program. The first program that names a word of a range asks th
 once per range per process. Imports no x_prep module."""
 from std.atomic import Atomic, Ordering
 from core.host_stage_ranges import (
-    HOST_STAGE_CUT_CELLS, HOST_STAGE_CUT_FITS, HOST_STAGE_CUT_LAST, HOST_STAGE_CUT_MAP, HOST_STAGE_CUT_SUMS,
-    HOST_STAGE_CUT_TESTS, HOST_STAGE_WORDS, HostStageCall,
+    HOST_STAGE_CUT_CELLS, HOST_STAGE_CUT_FITS, HOST_STAGE_CUT_FUNCTIONS, HOST_STAGE_CUT_FUNCTIONS_END, HOST_STAGE_CUT_LAST,
+    HOST_STAGE_CUT_MAP, HOST_STAGE_CUT_ROWS, HOST_STAGE_CUT_SUMS, HOST_STAGE_KS_TAIL, HOST_STAGE_WORDS, HostStageCall,
 )
 from core.seam_ids_series import SEAM_HOST_STAGES
 from core.split_host_stages import host_stage_table
 from core.split_unit import split_unit_seam
 from core.split_unit_names import (
-    SPLIT_UNIT_STAGEBASE, SPLIT_UNIT_STAGECELLS, SPLIT_UNIT_STAGEFITS, SPLIT_UNIT_STAGELAST, SPLIT_UNIT_STAGEMAP,
-    SPLIT_UNIT_STAGESUMS, SPLIT_UNIT_STAGETESTS,
+    SPLIT_UNIT_STAGEBASE, SPLIT_UNIT_STAGECELLS, SPLIT_UNIT_STAGEFITS, SPLIT_UNIT_STAGEFUNCTIONS, SPLIT_UNIT_STAGELAST,
+    SPLIT_UNIT_STAGEMAP, SPLIT_UNIT_STAGESUMS, SPLIT_UNIT_STAGETESTS,
 )
 
 comptime _WORDS = MutPointer[Int64, MutUntrackedOrigin]
@@ -43,10 +43,13 @@ def _ask(table: _WORDS, op: Int) raises:
             _ = split_unit_seam(SPLIT_UNIT_STAGEBASE, SEAM_HOST_STAGES, addresses, ints^)
         elif op < HOST_STAGE_CUT_CELLS:
             _ = split_unit_seam(SPLIT_UNIT_STAGEMAP, SEAM_HOST_STAGES, addresses, ints^)
-        elif op < HOST_STAGE_CUT_TESTS:
+        elif op < HOST_STAGE_CUT_ROWS:
             _ = split_unit_seam(SPLIT_UNIT_STAGECELLS, SEAM_HOST_STAGES, addresses, ints^)
-        elif op < HOST_STAGE_CUT_FITS:
+        elif op < HOST_STAGE_CUT_FITS or op == HOST_STAGE_KS_TAIL:
             _ = split_unit_seam(SPLIT_UNIT_STAGETESTS, SEAM_HOST_STAGES, addresses, ints^)
+        elif op >= HOST_STAGE_CUT_FUNCTIONS and op < HOST_STAGE_CUT_FUNCTIONS_END:
+            # (the special functions' words stand inside the next range)
+            _ = split_unit_seam(SPLIT_UNIT_STAGEFUNCTIONS, SEAM_HOST_STAGES, addresses, ints^)
         elif op < HOST_STAGE_CUT_SUMS:
             _ = split_unit_seam(SPLIT_UNIT_STAGEFITS, SEAM_HOST_STAGES, addresses, ints^)
         elif op < HOST_STAGE_CUT_LAST:

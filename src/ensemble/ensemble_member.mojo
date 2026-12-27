@@ -326,6 +326,7 @@ from core.member_set_run import (
     MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD, MemberGilHooks, member_set_fit_hooked,
     member_set_run_workers,  # lane w550-a2a: RFECV's folds take the member set's worker rule
 )
+from core.member_fit_work import member_fit_work, member_answer_work, member_work_times  # what a split over fits states
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
@@ -3966,7 +3967,7 @@ def _held_and_codes(codes: Int, k: Int, n: Int, draws: List[Int], counts: List[I
         var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=targets_at)[i]
         member_unit_recode_rows(codes, dst, maps_at + 4 * u * k, k, 0, n)
 
-    host_parallelize(_recode, len(lacking))
+    host_parallelize(_recode, len(lacking), 4 * len(lacking) * n)
     _ = len(maps)  # read through the tasks above
     _ = len(targets)
     _ = len(lacking)
@@ -6079,7 +6080,7 @@ def _ada_round_outputs(slot: _SlotPtr, rows: VoteRows, classifier: Bool, dsts: L
             except:
                 flags[u] = UInt8(1)
 
-        host_parallelize(task, m)
+        host_parallelize(task, m, m * member_answer_work(slot[].base_plans[0].family, slot[].base_plans[0].params, n, d))
         for u in range(m):  # driver-loop: over the kept rounds (the first refusal, raised in its words)
             if failed[u] != UInt8(0):
                 var again = member_call_staged(slot[].plans[u], slot[].states[u])
@@ -7691,7 +7692,8 @@ def _multi_outputs(slot: _SlotPtr, rows: VoteRows, dtype: Int, dst: Int) raises:
             MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[j] = String(error)
 
     if _all(slot[].masks, MEMBER_GIL_FREE):
-        host_parallelize(_one, outputs)
+        var work = outputs * member_answer_work(slot[].plans[0].family, slot[].plans[0].params, n, d) if outputs > 0 else 0
+        host_parallelize(_one, outputs, work)
     else:
         for j in range(outputs):  # driver-loop: over the outputs (THE GIL RULE: kinds that are not GIL-free)
             _one(j)
@@ -7780,7 +7782,8 @@ def _proba_multi(slot: _SlotPtr, call: _CallPtr) raises:
             MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[j] = String(error)
 
     if _all(slot[].masks, MEMBER_GIL_FREE):
-        host_parallelize(_one, outputs)
+        var work = outputs * member_answer_work(slot[].plans[0].family, slot[].plans[0].params, n, d) if outputs > 0 else 0
+        host_parallelize(_one, outputs, work)
     else:
         for j in range(outputs):  # driver-loop: over the outputs (THE GIL RULE: kinds that are not GIL-free)
             _one(j)
@@ -8319,10 +8322,17 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
         def _fold(t: Int) {imm job_at}:
             _rfecv_fold_task(job_at, t)
 
+        # a fold's work: a fit at every point of its path (the eliminations `step` columns at a time, then the last), on
+        # the columns between the first and the last on average
+        var step = rfe_step_count(d, slot[].words[META_RFE_STEP_FRACTION] != 0.0, slot[].words[META_RFE_STEP_VALUE],
+                                  Int(slot[].words[META_RFE_STEP_COUNT]))
+        var fold_work = member_work_times(
+            (d - nsel + step - 1) // step + 1,
+            member_fit_work(slot[].base_plans[0].family, slot[].base_plans[0].params, n, (d + nsel + 1) // 2))
         while job.first < folds:  # driver-loop: over the waves of folds (each `workers` folds at once)
             var width = min(workers, folds - job.first)
             if width > 1:
-                host_parallelize(_fold, width)
+                host_parallelize(_fold, width, width * fold_work)
             else:
                 _fold(0)
             job.first += width
@@ -9680,7 +9690,7 @@ def _fit_ecoc(slot: _SlotPtr, call: _CallPtr) raises:
             dst[r] = Int32(1) if b[Int(y[r]) * m + col] == 1.0 else Int32(0)
 
     if units > 0:
-        host_parallelize(_codes, units)
+        host_parallelize(_codes, units, 4 * units * n)
     var run = _set_of(slot, call[].x.data, n, call[].x.cols, MEMBER_I32)
     for u in range(units):  # driver-loop: over the units (admission into the set, once each)
         _add(slot, run, u, 2, target_at[u], 0, 0, 0)

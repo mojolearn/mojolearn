@@ -313,7 +313,7 @@ def cross_window(c: CrossCall, mut held: List[Float32]) raises -> Int:
     def task(s: Int) {imm hp, imm xp, imm t, imm stride, imm first}:
         unsafe_memcpy(dest=hp + s * t, src=xp + s * stride + first, count=t)
 
-    host_parallelize(task, signals)
+    host_parallelize(task, signals, signals * (t + 16))  # a word moved a sample
     return Int(held.unsafe_ptr())
 
 

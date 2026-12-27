@@ -45,6 +45,8 @@ from x_decomp.ops import FP, IP, ld, st, ldi, sti, fa, fs, fm, fd, fabs, fmax, f
 from x_linear.team import team_barrier
 from x_linear.cd import alpha_grid_value
 from x_linear.cd import ecv_corr_term  # lane w550-a3: the positive fit's grid (scikit-learn's `_alpha_grid`)
+from x_linear.cd import ECV_IP_RANDOM, ECV_IP_SEED  # selection='random' and its seed
+from solver.impl.cd_selection import cd_random_coordinate
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES, WITNESS_ABORT
 
 # TOMBSTONE: MOJOLEARN_AFCL_L03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at d8fe5831ff.
@@ -355,13 +357,19 @@ def _gap_block(fw: FP, q: Int, qw: Int, w: Int, d: Int, ynorm2: Float32, l1: Flo
 
 
 @always_inline
-def _cd_block(fw: FP, gg: Int, q: Int, qw: Int, w: Int, d: Int, ynorm2: Float32, l1: Float32, l2: Float32,
-              max_iter: Int, tol: Float32, positive: Bool) -> Int:
+def _cd_block[RANDOM: Bool](fw: FP, gg: Int, q: Int, qw: Int, w: Int, d: Int, ynorm2: Float32, l1: Float32,
+              l2: Float32, max_iter: Int, tol: Float32, positive: Bool, seed: Int, call: Int) -> Int:
     """x_linear/cd.mojo `enet_gram_cd` on one block: Qw = G w a thread per
     row, each coordinate's Qw update a thread per column, the gap's sums as
     block folds. The coordinate order, every Qw element's fmad chain and so
     w are the team routine's; only the gap's fold order differs. Every
-    thread returns the sweeps run."""
+    thread returns the sweeps run.
+
+    RANDOM (scikit-learn's selection='random'; the launch chooses the instantiation once per fit): visit `jj` of sweep
+    `it` updates the coordinate the team routine draws there (solver/impl/cd_selection.mojo, with `seed` and `call`,
+    the alpha's index along the path and 0 for the refit); every thread computes the same one. Thread 0 computes every
+    update, so a coordinate drawn twice in a row is read after its own store. The cyclic instantiation reads neither
+    word."""
     var tid = Int(thread_idx.x)
     var sd = stack_allocation[2, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     for j in range(tid, d, EF_TPB):
@@ -378,7 +386,10 @@ def _cd_block(fw: FP, gg: Int, q: Int, qw: Int, w: Int, d: Int, ynorm2: Float32,
     for it in range(max_iter):
         w_max = Float32(0)
         dw_max = Float32(0)
-        for j in range(d):
+        for jj in range(d):
+            var j = jj
+            comptime if RANDOM:
+                j = cd_random_coordinate(seed, call, it, jj, d)
             var qjj = ld(fw, gg + j * d + j)
             if qjj == 0:
                 continue
@@ -458,10 +469,11 @@ def ef_alphas_kernel(ws: FP, fp: FP, res: FP, d_in: Int32, n: Int32, f_n: Int32,
     witness_end(wf, woff, nonce)
 
 
-def ef_path_kernel(ws: FP, fp: FP, res: FP, path: FP, d_in: Int32, l_n: Int32, a_n: Int32, max_iter: Int32,
-                   positive: Int32, wf: IP, woff: Int32, nonce: Int32):
+def ef_path_kernel[RANDOM: Bool](ws: FP, fp: FP, res: FP, path: FP, d_in: Int32, l_n: Int32, a_n: Int32,
+                   max_iter: Int32, positive: Int32, seed: Int32, wf: IP, woff: Int32, nonce: Int32):
     """Block (f, l): fold f's warm-started path for l1_ratio l, the block's
-    threads sharing each coordinate descent; each alpha's (w, b) into `path`."""
+    threads sharing each coordinate descent; each alpha's (w, b) into `path`.
+    RANDOM / `seed`: `_cd_block`'s."""
     var d = Int(d_in)
     var ln = Int(l_n)
     var an = Int(a_n)
@@ -483,7 +495,7 @@ def ef_path_kernel(ws: FP, fp: FP, res: FP, path: FP, d_in: Int32, l_n: Int32, a
         var alpha = ld(res, d + 4 + l * an + k)
         var l1 = fm(fm(alpha, l1r), rows)
         var l2 = fm(fm(alpha, fs(Float32(1), l1r)), rows)
-        _ = _cd_block(fw, gg, q, qw, w, d, yn, l1, l2, Int(max_iter), tol, positive != 0)
+        _ = _cd_block[RANDOM](fw, gg, q, qw, w, d, yn, l1, l2, Int(max_iter), tol, positive != 0, Int(seed), k)
         var o = (b_id * an + k) * (d + 1)
         for j in range(tid, d, EF_TPB):
             st(path, o + j, ld(fw, w + j))
@@ -550,8 +562,8 @@ def ef_mse_red_kernel(part_m: FP, f_n: Int32, p_n: Int32, meta: IP, res: FP, mse
     witness_end(wf, woff, nonce)
 
 
-def ef_final_kernel(ws: FP, fp: FP, res: FP, d_in: Int32, f_n: Int32, l_n: Int32, a_n: Int32,
-                    max_iter: Int32, positive: Int32, fi: Int32, wf: IP, woff: Int32, nonce: Int32):
+def ef_final_kernel[RANDOM: Bool](ws: FP, fp: FP, res: FP, d_in: Int32, f_n: Int32, l_n: Int32, a_n: Int32,
+                    max_iter: Int32, positive: Int32, seed: Int32, fi: Int32, wf: IP, woff: Int32, nonce: Int32):
     """One block: the choice (the smallest mean over folds, first on a tie; a
     thread per (l, alpha), then a block fold on (mean, index)) and the refit
     on all rows from zero, the block sharing the coordinate descent
@@ -608,8 +620,8 @@ def ef_final_kernel(ws: FP, fp: FP, res: FP, d_in: Int32, f_n: Int32, l_n: Int32
     var nn = ld(fw, wsc - 1)
     var l1_refit = fm(fm(alpha, l1r), nn)
     var l2_refit = fm(fm(alpha, fs(Float32(1), l1r)), nn)
-    var iters = _cd_block(fw, gg, q, qw, w, d, ld(fw, wsc - 2), l1_refit, l2_refit, Int(max_iter), ld(fp, 1),
-                          positive != 0)
+    var iters = _cd_block[RANDOM](fw, gg, q, qw, w, d, ld(fw, wsc - 2), l1_refit, l2_refit, Int(max_iter), ld(fp, 1),
+                                  positive != 0, Int(seed), 0)
     # dual_gap_ (lane w520-s1a): the refit's gap at its final w (a block fold every thread joins), the word after
     # mse_path_, as the host's enetcv_fit writes it
     var gap = _gap_block(fw, q, qw, w, d, ld(fw, wsc - 2), l1_refit, l2_refit, positive != 0)
@@ -642,6 +654,9 @@ def enetcv_fast(
     var l_n = Int(ip[4])
     var explicit = Int(ip[5])
     var positive = Int(ip[6])
+    # selection='random' and random_state, read once per fit (x_linear/cd.mojo ECV_IP_*)
+    var random = len(ip) > ECV_IP_SEED and ip[ECV_IP_RANDOM] != Int32(0)
+    var seed = ip[ECV_IP_SEED] if random else Int32(0)
     if f_n < 2 or n < f_n or d < 1:
         return False
     var m = d + 1
@@ -736,9 +751,16 @@ def enetcv_fast(
             dws.unsafe_ptr(), dfp.unsafe_ptr(), dres.unsafe_ptr(), Int32(d), Int32(n), Int32(f_n), Int32(l_n),
             Int32(a_n), Int32(explicit), Int32(positive), wf, Int32(wo), nonce, grid_dim=l_n, block_dim=EF_TPB)
         wo += l_n
-        ctx.enqueue_function[ef_path_kernel](
-            dws.unsafe_ptr(), dfp.unsafe_ptr(), dres.unsafe_ptr(), dpath.unsafe_ptr(), Int32(d), Int32(l_n),
-            Int32(a_n), Int32(max_iter), Int32(positive), wf, Int32(wo), nonce, grid_dim=f_n * l_n, block_dim=EF_TPB)
+        if random:
+            ctx.enqueue_function[ef_path_kernel[True]](
+                dws.unsafe_ptr(), dfp.unsafe_ptr(), dres.unsafe_ptr(), dpath.unsafe_ptr(), Int32(d), Int32(l_n),
+                Int32(a_n), Int32(max_iter), Int32(positive), seed, wf, Int32(wo), nonce, grid_dim=f_n * l_n,
+                block_dim=EF_TPB)
+        else:
+            ctx.enqueue_function[ef_path_kernel[False]](
+                dws.unsafe_ptr(), dfp.unsafe_ptr(), dres.unsafe_ptr(), dpath.unsafe_ptr(), Int32(d), Int32(l_n),
+                Int32(a_n), Int32(max_iter), Int32(positive), seed, wf, Int32(wo), nonce, grid_dim=f_n * l_n,
+                block_dim=EF_TPB)
         wo += f_n * l_n
         ctx.enqueue_function[ef_mse_kernel](
             dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(d), Int32(f_n), Int32(p_n), dmeta.unsafe_ptr(),
@@ -748,10 +770,16 @@ def enetcv_fast(
             dpm.unsafe_ptr(), Int32(f_n), Int32(p_n), dmeta.unsafe_ptr(), dres.unsafe_ptr(), Int32(mse_off),
             wf, Int32(wo), nonce, grid_dim=b_mred, block_dim=EF_TPB)
         wo += b_mred
-        ctx.enqueue_function[ef_final_kernel](
-            dws.unsafe_ptr(), dfp.unsafe_ptr(), dres.unsafe_ptr(), Int32(d), Int32(f_n), Int32(l_n),
-            Int32(a_n), Int32(max_iter), Int32(positive), Int32(fi), wf, Int32(wo), nonce, grid_dim=1,
-            block_dim=EF_TPB)
+        if random:
+            ctx.enqueue_function[ef_final_kernel[True]](
+                dws.unsafe_ptr(), dfp.unsafe_ptr(), dres.unsafe_ptr(), Int32(d), Int32(f_n), Int32(l_n),
+                Int32(a_n), Int32(max_iter), Int32(positive), seed, Int32(fi), wf, Int32(wo), nonce, grid_dim=1,
+                block_dim=EF_TPB)
+        else:
+            ctx.enqueue_function[ef_final_kernel[False]](
+                dws.unsafe_ptr(), dfp.unsafe_ptr(), dres.unsafe_ptr(), Int32(d), Int32(f_n), Int32(l_n),
+                Int32(a_n), Int32(max_iter), Int32(positive), seed, Int32(fi), wf, Int32(wo), nonce, grid_dim=1,
+                block_dim=EF_TPB)
         wo += 1
         if n_out > 0:
             ctx.enqueue_copy(dst_ptr=res, src_buf=dres)

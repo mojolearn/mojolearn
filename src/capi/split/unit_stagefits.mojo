@@ -1,23 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' HOST STAGES, FIFTH RANGE, a STACK UNIT of the split C library (lane w860, 2026-12-25;
-capi/split/unit_stagebase.mojo THE SEVEN UNITS): the op words from HOST_STAGE_CUT_FITS to HOST_STAGE_CUT_SUMS, the fits,
-FunctionTransformer's special functions and the first part of the summary statistics' rows. It serves no member family and no
-function table. Exports `mjunit_stagefits_v1` only."""
-from core.host_stage_ranges import HOST_STAGE_CUT_FITS, HOST_STAGE_CUT_SUMS
+capi/split/unit_stagebase.mojo THE EIGHT UNITS): the op words from HOST_STAGE_CUT_FITS to HOST_STAGE_CUT_SUMS
+(core/host_stage_ranges.mojo), the fits and the summary statistics up to the binned ones (x_prep/host/stages_fits.mojo), less
+FunctionTransformer's special functions between them (unit stagefunctions'). It serves no member family and no function table.
+Exports `mjunit_stagefits_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_series import SEAM_HOST_STAGES
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_not_here, split_unit_fail, split_unit_hello,
 )
 from core.split_unit_names import SPLIT_UNIT_STAGEFITS
-from x_prep.host.stages import host_stages_put
+from x_prep.host.stages_fits import fits_stages_put
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
     if seam == SEAM_HOST_STAGES:
-        host_stages_put[HOST_STAGE_CUT_FITS, HOST_STAGE_CUT_SUMS](split_int(aa, na, 0), split_int(pp, np, 1))
+        fits_stages_put(split_int(aa, na, 0), split_int(pp, np, 1))
     else:
         raise split_not_here("stagefits", "seam " + String(seam))
 

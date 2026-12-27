@@ -393,6 +393,8 @@ def combat_labels(table: Int, n: Int, layout: CombatLayout) -> Tuple[List[Float6
 
 
 def _par(count: Int, work: Int) -> Tuple[Int, Int]:
+    """(tasks, units a task) of a split of `count` independent units that is `work` scalar operations in all. A split
+    that reuses another's cut hands its own work to `host_parallelize`, which bounds its threads by it."""
     var units = tasks_for(count, work)
     return (units, host_predict_chunk(count, units))
 
@@ -410,7 +412,7 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, 
     var cross = List[UInt64](length=max(q * d, 1), fill=0)
     var gp = cw(gram)
     var cp = cw(cross)
-    var g_par = _par(q * q, q * q * n)
+    var g_par = _par(q * q, 2 * q * q * n)
     var g_units = g_par[0]
     var g_chunk = g_par[1]
 
@@ -419,7 +421,7 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, 
             gram_body(cell, dp_, n, q, q, gp)
 
     host_parallelize(grams, g_units)
-    var c_par = _par(q * d, q * d * n)
+    var c_par = _par(q * d, 2 * q * d * n)
     var c_units = c_par[0]
     var c_chunk = c_par[1]
 
@@ -434,7 +436,7 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, 
     work.overlap_col = overlap[1]
     var lp = cw(lower)
     var bp_ = cw(work.b_hat)
-    var f_par = _par(d, d * q * q)
+    var f_par = _par(d, 2 * d * n * q)  # the heaviest split over the features: the pooled variance, n rows of q terms
     var f_units = f_par[0]
     var f_chunk = f_par[1]
 
@@ -442,7 +444,7 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, 
         for f in range(unit * f_chunk, min((unit + 1) * f_chunk, d)):  # this task's features
             solve_body(f, lp, cp, q, d, bp_)
 
-    host_parallelize(solves, f_units)
+    host_parallelize(solves, f_units, 2 * d * q * q)
     # the grand mean and the pooled variance
     var counts = combat_batch_counts(des)
     var cnp = cw(counts)
@@ -453,7 +455,7 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, 
         for f in range(unit * f_chunk, min((unit + 1) * f_chunk, d)):  # this task's features
             grand_body(f, bp_, d, b, cnp, n, has_ref, ref_i, grp)
 
-    host_parallelize(grands, f_units)
+    host_parallelize(grands, f_units, 10 * d * b)
     var vrows = combat_varpool_rows(des, has_ref, ref_i)
     var vcount = (Int(des.bounds[ref_i + 1]) - Int(des.bounds[ref_i])) if has_ref else n
     var vrp = ci(vrows)
@@ -472,7 +474,7 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, 
     var bcross = List[UInt64](length=max(b * d, 1), fill=0)
     var bgp = cw(bgram)
     var bcp = cw(bcross)
-    var bg_par = _par(b * b, b * b * n)
+    var bg_par = _par(b * b, 2 * b * b * n)
     var bg_units = bg_par[0]
     var bg_chunk = bg_par[1]
 
@@ -481,7 +483,7 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, 
             gram_body(cell, dp_, n, q, b, bgp)
 
     host_parallelize(bgrams, bg_units)
-    var bc_par = _par(b * d, b * d * n)
+    var bc_par = _par(b * d, 2 * b * d * n)
     var bc_units = bc_par[0]
     var bc_chunk = bc_par[1]
 
@@ -498,7 +500,7 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, 
         for f in range(unit * f_chunk, min((unit + 1) * f_chunk, d)):  # this task's features
             solve_body(f, blp, bcp, b, d, ghp)
 
-    host_parallelize(bsolves, f_units)
+    host_parallelize(bsolves, f_units, 2 * d * b * b)
     var dhp = cw(work.delta_hat)
     var op = ci(des.order)
     var bnp = ci(des.bounds)
@@ -510,12 +512,13 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, 
             else:
                 delta_body(cell, sp, op, bnp, d, dhp)
 
-    host_parallelize(deltas, bc_units)
+    # (a cell reads its own batch's rows, so a feature's b cells read the n rows once)
+    host_parallelize(deltas, bc_units, b * d if mean_only else d * (6 * n + 20 * b))
     var gbp = cw(work.gamma_bar)
     var t2p = cw(work.t2)
     var ap = cw(work.a_prior)
     var bpp = cw(work.b_prior)
-    var j_par = _par(b, b * d)
+    var j_par = _par(b, 24 * b * d)  # the convergence test: two ratios a feature; the priors: two means and variances
     var j_units = j_par[0]
     var j_chunk = j_par[1]
 
@@ -535,14 +538,14 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, 
                 gsp[cell] = ghp[cell]
                 dsp[cell] = dhp[cell]
 
-        host_parallelize(copies, bc_units)
+        host_parallelize(copies, bc_units, 4 * b * d)
     elif spec.parametric and mean_only:
 
         def means(unit: Int) {imm bc_chunk, imm b, imm d, imm ghp, imm gbp, imm t2p, imm gsp, imm dsp}:
             for cell in range(unit * bc_chunk, min((unit + 1) * bc_chunk, b * d)):  # this task's cells
                 eb_mean_only_body(cell, d, ghp, gbp, t2p, gsp, dsp)
 
-        host_parallelize(means, bc_units)
+        host_parallelize(means, bc_units, 16 * b * d)
     elif spec.parametric:
         var g_old = work.gamma_hat.copy()
         var d_old = work.delta_hat.copy()
@@ -553,6 +556,7 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, 
         var acp = ci(active)
         var itp = ci(iters)
         var rounds = 0
+        var step_work = d * (4 * n + 40 * b)  # one step: each batch's rows read once, two divisions a cell
         while True:  # driver-loop: over it_sol's iterations (every batch at once; a converged batch rests)
             var any_active = False
             for j in range(b):  # small-loop(batches: their flags)
@@ -566,7 +570,7 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, 
                 for cell in range(unit * bc_chunk, min((unit + 1) * bc_chunk, b * d)):  # this task's cells
                     eb_step_body(cell, sp, op, bnp, d, ghp, gbp, t2p, ap, bpp, dop, gsp, dsp, acp)
 
-            host_parallelize(steps, bc_units)
+            host_parallelize(steps, bc_units, step_work)
 
             def changes(unit: Int) {imm j_chunk, imm b, imm d, imm gop, imm gsp, imm dop, imm dsp, imm acp, imm itp}:
                 for j in range(unit * j_chunk, min((unit + 1) * j_chunk, b)):  # this task's batches
@@ -581,13 +585,19 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, 
         _ = len(iters)
     else:
         var two_pi = dw(2.0 * pi)
+        # its own cut: a cell reads its batch's rows once for every other feature, twice over (the largest likelihood,
+        # then the weights), with a logarithm or an exponential each: d times the work of the splits above, which
+        # held 2000 features of 50 rows to one thread
+        var np_par = _par(b * d, 2 * d * d * (4 * n + 64 * b))
+        var np_units = np_par[0]
+        var np_chunk = np_par[1]
 
-        def nonparams(unit: Int) {imm bc_chunk, imm b, imm d, imm sp, imm op, imm bnp, imm ghp, imm dhp, imm two_pi,
+        def nonparams(unit: Int) {imm np_chunk, imm b, imm d, imm sp, imm op, imm bnp, imm ghp, imm dhp, imm two_pi,
                                   imm gsp, imm dsp}:
-            for cell in range(unit * bc_chunk, min((unit + 1) * bc_chunk, b * d)):  # this task's cells
+            for cell in range(unit * np_chunk, min((unit + 1) * np_chunk, b * d)):  # this task's cells
                 nonparam_body(cell, sp, op, bnp, d, ghp, dhp, two_pi, gsp, dsp)
 
-        host_parallelize(nonparams, bc_units)
+        host_parallelize(nonparams, np_units)
     if spec.has_ref:
         # every form, eb=False included (neuroCombat's find_non_eb_adjustments sets them too): the reference column
         # is all ones, so a non-reference row's adjustment adds gamma*_ref, which must be 0
@@ -620,7 +630,7 @@ def _host_standardize_at(des: CombatDesign, mut work: CombatWork, bp_: DP, grp: 
     var yp = cw(des.y)
     var mdp = cw(work.mod_mean)
     var sp = cw(work.s)
-    var nd_par = _par(n * d, n * d * q)
+    var nd_par = _par(n * d, n * d * (2 * (q - b) + 32))  # the covariates' terms; a root and a division
     var nd_units = nd_par[0]
     var nd_chunk = nd_par[1]
 
@@ -648,7 +658,7 @@ def _host_adjust_at(des: CombatDesign, work: CombatWork, gsp: DP, dsp: DP, vpp: 
     var cp = ci(des.code)
     var yp = cw(des.y)
     var op = FP(unsafe_from_address=dst)
-    var nd_par = _par(n * d, n * d * b)
+    var nd_par = _par(n * d, n * d * (2 * b + 48))  # the batches' terms; two roots, a division, two integer ones
     var nd_units = nd_par[0]
     var nd_chunk = nd_par[1]
 

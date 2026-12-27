@@ -926,7 +926,8 @@ def _gls_host_grid(
         for w in range(lo, hi):
             ltp[w] = border_table_entry(w, border_type)
 
-    host_parallelize_pool_env(_lt_task, lt_tasks, 32 * (sn + 1))
+    # an entry: a logarithm in integer arithmetic (core/soft_f64.mojo), some forty operations of some twenty-five each
+    host_parallelize_pool_env(_lt_task, lt_tasks, 1024 * (sn + 1))
     var idx = List[UInt32](length=max(sn, 1), fill=UInt32(0))
     if sampled:
         for i in range(sn):

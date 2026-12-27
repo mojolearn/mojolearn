@@ -1,7 +1,7 @@
-diff --git a/solver/impl/cd.mojo b/solver/impl/cd.mojo
---- a/solver/impl/cd.mojo
-+++ b/solver/impl/cd.mojo
-@@ -1180,7 +1180,7 @@
+diff --git a/solver/impl/cd_fast.mojo b/solver/impl/cd_fast.mojo
+--- a/solver/impl/cd_fast.mojo
++++ b/solver/impl/cd_fast.mojo
+@@ -488,7 +488,7 @@
                  var c = q.unsafe_load(j) + g.unsafe_load(j * p + j) * old
                  var r: Float32
                  if c > l1_alpha:

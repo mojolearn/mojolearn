@@ -34,6 +34,10 @@ and of the band. The passes from row to row (the at-risk counts and the running 
 prefix recurrences over the unique times, run as blocked scans in fixed chunks of times (survival/common.mojo THE
 BLOCKED SCANS, lane devices-gaps-a): one rounding order on every machine, a table of one chunk folded as the single
 ascending pass did.
+THE WORK each split states (core/host_predict_threads.mojo's unit, one scalar operation) is counted from its unit's
+body: a word here is a binary64 value of the host's own unit (survival/w64.mojo), so an addition is one operation, a
+division eight, a logarithm or an exponential 32. The count sets how many threads walk the units and never a word: a
+chunk is fixed and a row reads its own inputs.
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
@@ -140,7 +144,7 @@ def km_event_table(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry
         def low(c: Int) {imm dw_, imm n, imm lp}:
             km_min_unit(c, dw_, n, lp)
 
-        host_parallelize(low, nmin, 32 * n)
+        host_parallelize(low, nmin, 2 * n)
         base = km_base(nmin, lp)
         _ = len(lows)
     var keys = List[Float64](length=m, fill=0.0)
@@ -175,7 +179,7 @@ def km_event_table(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry
     var evw = _w(Int(ev))
     var base_seg = List[Int64](length=1, fill=-1)
     var bp = _i64(Int(base_seg.unsafe_ptr()))
-    var s_units = tasks_for(s_count, m)
+    var s_units = tasks_for(s_count, 8 * m)  # a key: its index, its weight and flag, two sums
     var s_chunk = host_predict_chunk(s_count, s_units)
 
     def rows(unit: Int) {imm s_chunk, imm s_count, imm n, imm ip, imm sp, imm kw, imm tp, imm rp, imm op, imm cp,
@@ -194,20 +198,20 @@ def km_event_table(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry
     def removed_part(c: Int) {imm s_count, imm rp, imm tsp}:
         km_sum_unit(c, s_count, rp, tsp + 2 * c + 1)
 
-    host_parallelize(removed_part, nc, 32 * s_count)
+    host_parallelize(removed_part, nc, 2 * s_count)
     if not has_entry:
         km_base_entrance(nc, tsp, bp, ep)
 
     def entrance_part(c: Int) {imm s_count, imm ep, imm tsp}:
         km_sum_unit(c, s_count, ep, tsp + 2 * c)
 
-    host_parallelize(entrance_part, nc, 32 * s_count)
+    host_parallelize(entrance_part, nc, 2 * s_count)
     km_risk_offsets(nc, tsp, osp)
 
     def risk_scan(c: Int) {imm s_count, imm rp, imm ep, imm osp, imm arp}:
         km_risk_scan_unit(c, s_count, rp, ep, osp, arp)
 
-    host_parallelize(risk_scan, nc, 32 * s_count)
+    host_parallelize(risk_scan, nc, 8 * s_count)
     _ = len(tots)
     _ = len(offs)
     _ = len(keys)
@@ -252,7 +256,7 @@ def km_fit_z(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Bool
     def terms(c: Int) {imm s_count, imm obp, imm atp, imm enp, imm ltp, imm gtp, imm tsp, imm fdp}:
         km_terms_unit(c, s_count, obp, atp, enp, ltp, gtp, tsp, fdp)
 
-    host_parallelize(terms, nc, 256 * s_count)
+    host_parallelize(terms, nc, 96 * s_count)  # two logarithms, a division and the sums
     km_scan_offsets(nc, s_count, tsp, fdp, osp, _i64(Int(dead.unsafe_ptr())))
     var dead_at = Int(dead[0])
     var rsp = _w(Int(row_s.unsafe_ptr()))
@@ -261,7 +265,7 @@ def km_fit_z(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Bool
     def scan(c: Int) {imm s_count, imm dead_at, imm obp, imm ltp, imm gtp, imm osp, imm rsp, imm rvp}:
         km_curve_scan_unit(c, s_count, dead_at, obp, ltp, gtp, osp, rsp, rvp)
 
-    host_parallelize(scan, nc, 64 * s_count)
+    host_parallelize(scan, nc, 40 * s_count)  # an exponential and two sums
     var m = s_count if n_timeline == 0 else n_timeline
     fit.timeline = List[Float64](length=m, fill=0.0)
     fit.survival = List[Float64](length=m, fill=1.0)
@@ -279,7 +283,9 @@ def km_fit_z(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Bool
     var ocd = _w(Int(fit.cdf.unsafe_ptr()))
     var ocb = _w(Int(fit.cdf_band.unsafe_ptr()))
     var given = n_timeline > 0
-    var units = tasks_for(m, m * 8)
+    # an output time: the two band ends, each two logarithms and two exponentials (log-log), or one exponential, or none;
+    # a root and a division each; a binary search on a given timeline
+    var units = tasks_for(m, m * (320 if ci == KM_CI_LOGLOG else (128 if ci == KM_CI_LOG else 64)))
     var chunk = host_predict_chunk(m, units)
 
     def read(unit: Int) {imm chunk, imm m, imm given, imm tlw, imm ttp, imm rsp, imm rvp, imm s_count, imm z, imm ci,
@@ -324,7 +330,7 @@ def km_at(kind: Int, times: F64P, curve: F64P, count: Int, interpolate: Bool, xs
       KM_AT_RISK_COUNTS: three words per point from the event table (`table`, KM_TABLE_COLUMNS words per row):
         the subjects at risk just after x (entered at or before x and not yet removed), the censored and the
         observed weight at or before x (lifelines `add_at_risk_counts`' columns)."""
-    var units = tasks_for(n_x, n_x * 16)
+    var units = tasks_for(n_x, n_x * 64)  # a point: a binary search over the curve's times and the read
     var chunk = host_predict_chunk(n_x, units)
     var pre_n = table_count if kind == KM_AT_RISK_COUNTS else 0
     var pre = List[UInt64](length=max(3 * pre_n, 1), fill=0)
@@ -344,9 +350,9 @@ def km_at(kind: Int, times: F64P, curve: F64P, count: Int, interpolate: Bool, xs
         km_at_scan_unit(c, tw, pre_n, pop, pp)
 
     if pre_n > 0:
-        host_parallelize(at_part, pc, 32 * pre_n)
+        host_parallelize(at_part, pc, 6 * pre_n)
         km_at_offsets(pc, ptp, pop)
-        host_parallelize(at_scan, pc, 32 * pre_n)
+        host_parallelize(at_scan, pc, 12 * pre_n)
     _ = len(ptots)
     _ = len(poffs)
     var tiw = _w(Int(times))
@@ -407,7 +413,7 @@ def km_entry_exhausted(table: KmTable) -> Int:
     def part(c: Int) {imm half, imm arp, imm rp, imm lp, imm ap}:
         km_exhaust_part_unit(c, half, arp, rp, lp, ap)
 
-    host_parallelize(part, nc, 32 * half)
+    host_parallelize(part, nc, 4 * half)
     var gone = km_exhaust_pick(nc, lp, ap)
     _ = len(low)
     _ = len(at)

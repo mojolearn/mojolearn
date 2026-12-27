@@ -70,7 +70,7 @@ def profile_dot_parallel(
     # the per-fit reductions of the weighted fit (solver/impl/cd_weighted.mojo:
     # sum of weights, weighted means, the intercept dot), never from a sweep:
     # its multi-device sweeps are the covariance form of cd_fit_traced
-    # (cd_fast_multi_device_fit). Those per-fit dots run on the root device.
+    # (solver/impl/cd_fast.mojo cd_fast_covariance_fit). Those per-fit dots run on the root device.
     # IDENTICAL is unchanged.
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         return False

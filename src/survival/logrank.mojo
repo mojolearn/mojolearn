@@ -33,6 +33,7 @@ Z; every entry of V is a unit. The at-risk scans, Z, V and the Peto and Fleming-
 the unique times as blocked scans in fixed chunks (survival/common.mojo THE BLOCKED SCANS, lane devices-gaps-a: one
 rounding order on every machine; at most one chunk of times folds as the one ascending pass did), and the k - 1
 dimensional solve is a small dense elimination (k groups, at most k^3 / 3 steps, no data dimension).
+THE WORK each split states is counted as survival/km.mojo's is (a word is the host's own binary64 value).
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
@@ -81,7 +82,7 @@ def logrank_zv_host(dur: F64P, ev: F64P, wt: F64P, codes: I32P, n: Int, k: Int, 
     var events = List[Float64](length=n, fill=0.0)
     var tp = wp(Int(times.unsafe_ptr()))
     var ep = wp(Int(events.unsafe_ptr()))
-    var units = tasks_for(n, n)
+    var units = tasks_for(n, 8 * n)
     var chunk = host_predict_chunk(n, units)
 
     def prep(unit: Int) {imm chunk, imm n, imm durw, imm evw, imm tp, imm ep, imm has_t0, imm t0w}:
@@ -113,7 +114,9 @@ def logrank_zv_host(dur: F64P, ev: F64P, wt: F64P, codes: I32P, n: Int, k: Int, 
     var r = List[Float64](length=s_count * k, fill=0.0)
     var dp = wp(Int(d.unsafe_ptr()))
     var rp = wp(Int(r.unsafe_ptr()))
-    var s_units = tasks_for(s_count, n)
+    # the heaviest of the splits over the unique times: the counts, eight operations a subject; the totals and the factors
+    # add theirs a time
+    var s_units = tasks_for(s_count, 8 * n + s_count * (2 * k + 32))
     var s_chunk = host_predict_chunk(s_count, s_units)
 
     def count(unit: Int) {imm s_chunk, imm s_count, imm k, imm idp, imm stp, imm ep, imm wtw, imm cw, imm dp, imm rp}:
@@ -135,17 +138,17 @@ def logrank_zv_host(dur: F64P, ev: F64P, wt: F64P, codes: I32P, n: Int, k: Int, 
     def risk_part(unit: Int) {imm nc, imm k, imm s_count, imm rp, imm rtp}:
         lr_risk_part_body(unit, nc, k, s_count, rp, rtp)
 
-    host_parallelize(risk_part, k * nc, 32 * k * s_count)
+    host_parallelize(risk_part, k * nc, 2 * k * s_count)
 
     def risk_offsets(g: Int) {imm nc, imm rtp, imm rop, imm gtp}:
         lr_risk_offsets_body(g, nc, rtp, rop, gtp)
 
-    host_parallelize(risk_offsets, k, 32 * k * nc)
+    host_parallelize(risk_offsets, k, 4 * k * nc)
 
     def risk(unit: Int) {imm nc, imm k, imm s_count, imm rp, imm ap, imm rop, imm gtp}:
         lr_risk_body(unit, nc, k, s_count, rp, ap, rop, gtp)
 
-    host_parallelize(risk, k * nc, 32 * k * s_count)
+    host_parallelize(risk, k * nc, 6 * k * s_count)
     # per time: N, D, the weight and the variance factor
     var big_n = List[Float64](length=s_count, fill=0.0)
     var big_d = List[Float64](length=s_count, fill=0.0)
@@ -189,13 +192,13 @@ def logrank_zv_host(dur: F64P, ev: F64P, wt: F64P, codes: I32P, n: Int, k: Int, 
         def peto_part(c: Int) {imm s_count, imm np_, imm dd, imm ptp}:
             lr_peto_part_body(c, s_count, np_, dd, ptp)
 
-        host_parallelize(peto_part, nc, 256 * s_count)
+        host_parallelize(peto_part, nc, 16 * s_count)
         lr_peto_offsets_body(nc, ptp, pop)
 
         def peto_scan(c: Int) {imm s_count, imm np_, imm dd, imm wq, imm pop}:
             lr_peto_scan_body(c, s_count, np_, dd, wq, pop)
 
-        host_parallelize(peto_scan, nc, 256 * s_count)
+        host_parallelize(peto_scan, nc, 16 * s_count)
     elif weighting == LR_FLEMING_HARRINGTON:
         # lifelines 0.30.3 statistics.py:821-823: S is the pooled Kaplan-Meier curve WITHOUT the case weights, read
         # just before each time (lane api-gaps-tab)
@@ -209,21 +212,21 @@ def logrank_zv_host(dur: F64P, ev: F64P, wt: F64P, codes: I32P, n: Int, k: Int, 
         def fh_count(c: Int) {imm s_count, imm cnp, imm ctp}:
             lr_fh_count_part_body(c, s_count, cnp, ctp)
 
-        host_parallelize(fh_count, nc, 16 * s_count)
+        host_parallelize(fh_count, nc, 2 * s_count)
         lr_fh_removed_body(nc, ctp, lop)
         var n_all = wint(n)
 
         def fh_logs(c: Int) {imm s_count, imm n_all, imm cnp, imm cep, imm lop, imm lsp, imm ltp, imm cdp}:
             lr_fh_log_terms_body(c, s_count, n_all, cnp, cep, lop, lsp, ltp, cdp)
 
-        host_parallelize(fh_logs, nc, 256 * s_count)
+        host_parallelize(fh_logs, nc, 80 * s_count)  # two logarithms and the sums
         lr_fh_offsets_body(nc, s_count, ltp, lop, cdp, deadp)
         var dead_at = Int(dead[0])
 
         def fh_scan(c: Int) {imm s_count, imm dead_at, imm cep, imm lsp, imm lop, imm wq, imm pw, imm qw}:
             lr_fh_scan_body(c, s_count, dead_at, cep, lsp, lop, wq, pw, qw)
 
-        host_parallelize(fh_scan, nc, 512 * s_count)
+        host_parallelize(fh_scan, nc, 192 * s_count)  # an exponential and two powers
 
     def factors(unit: Int) {imm s_chunk, imm s_count, imm np_, imm dd, imm wq, imm fq}:
         for s in range(unit * s_chunk, min((unit + 1) * s_chunk, s_count)):  # this task's unique times
@@ -243,23 +246,23 @@ def logrank_zv_host(dur: F64P, ev: F64P, wt: F64P, codes: I32P, n: Int, k: Int, 
     def zsum(unit: Int) {imm nc, imm k, imm s_count, imm dp, imm ap, imm np_, imm dd, imm wq, imm zpp}:
         lr_z_part_body(unit, nc, k, s_count, dp, ap, np_, dd, wq, zpp)
 
-    host_parallelize(zsum, k * nc, 64 * k * s_count)
+    host_parallelize(zsum, k * nc, 16 * k * s_count)
 
     def ztotal(g: Int) {imm nc, imm zpp, imm zo}:
         lr_z_total_body(g, nc, zpp, zo)
 
-    host_parallelize(ztotal, k, 32 * k * nc)
+    host_parallelize(ztotal, k, 2 * k * nc)
     if ne > 0:
 
         def vsum(unit: Int) {imm nc, imm km1, imm k, imm s_count, imm ap, imm np_, imm fq, imm vpp}:
             lr_v_part_body(unit, nc, km1, k, s_count, ap, np_, fq, vpp)
 
-        host_parallelize(vsum, ne * nc, 64 * ne * s_count)
+        host_parallelize(vsum, ne * nc, 8 * ne * s_count)
 
         def vtotal(e: Int) {imm nc, imm vpp, imm vo}:
             lr_v_total_body(e, nc, vpp, vo)
 
-        host_parallelize(vtotal, ne, 32 * ne * nc)
+        host_parallelize(vtotal, ne, 2 * ne * nc)
     # every List read or written through a pointer lives to here
     _ = len(times)
     _ = len(events)

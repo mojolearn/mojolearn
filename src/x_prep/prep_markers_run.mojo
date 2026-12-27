@@ -366,14 +366,16 @@ def marker_pvalues_rows(arena: Int, scores_at: Int, dof_at: Int, rows: List[Int]
             # Scanpy sets a NaN p-value (a NaN score) to 1 before the correction
             pv[t] = pt if pt == pt else 1.0
 
-    host_parallelize(tail, (total + _TAIL_CHUNK - 1) // _TAIL_CHUNK, 1024 * total)
+    # (the cells counted at x_prep/stats_tests_run.mojo THE TAILS' WORK: the normal tail, or Student's)
+    host_parallelize(tail, (total + _TAIL_CHUNK - 1) // _TAIL_CHUNK, (2048 if wilcoxon else 32768) * total)
     var method = ADJ_BONFERRONI if bonferroni else ADJ_BH
 
     def row(i: Int) {imm d, imm method, imm pv, imm adj, imm rows_at}:
         var j = rows_at[i]
         padjust_set(pv + j * d, 1, d, method, 1.0, adj + j * d, 1, False, False, adj, 0)
 
-    host_parallelize(row, nr, 256 * nr * d)
+    # a gene of a row: its share of the row's sort and of a bisection, one binary64 product, one division and a comparison
+    host_parallelize(row, nr, 512 * nr * d)
     _ = len(rows)  # read through rows_at by the tasks above (AGENTS.md part 6)
 
 

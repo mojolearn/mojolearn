@@ -383,7 +383,7 @@ def aj_fit(dur: F64P, codes: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Boo
         def low(c: Int) {imm dw, imm n, imm pw}:
             aj_min_chunk_body(c, dw, n, pw)
 
-        host_parallelize(low, mchunks, 32 * n)
+        host_parallelize(low, mchunks, 2 * n)
         aj_base_body(pw, mchunks, kw, n)
         _ = len(part)
     # the order by (key, index) and its unique-key rows
@@ -407,7 +407,8 @@ def aj_fit(dur: F64P, codes: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Boo
     var bsw = ip(Int(base_seg.unsafe_ptr()))
     var idw = ip(Int(ids.unsafe_ptr()))
     var stw = ip(Int(starts.unsafe_ptr()))
-    var s_units = tasks_for(t_count, mk)
+    # (the work of every split here is counted as survival/km.mojo's is: a word is the host's own binary64 value)
+    var s_units = tasks_for(t_count, 12 * mk)  # a key: its index, its weight and code, three sums
     var s_chunk = host_predict_chunk(t_count, s_units)
 
     def rows(unit: Int) {imm s_chunk, imm t_count, imm idw, imm stw, imm kw, imm n, imm has_entry, imm ww, imm cw,
@@ -426,20 +427,20 @@ def aj_fit(dur: F64P, codes: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Boo
     def removed_part(c: Int) {imm t_count, imm rp, imm tsw}:
         aj_removed_part_body(c, t_count, rp, tsw)
 
-    host_parallelize(removed_part, nc, 32 * t_count)
+    host_parallelize(removed_part, nc, 2 * t_count)
     if not has_entry:
         aj_base_entrance_body(nc, tsw, enp, bsw)
 
     def entrance_part(c: Int) {imm t_count, imm enp, imm tsw}:
         aj_entrance_part_body(c, t_count, enp, tsw)
 
-    host_parallelize(entrance_part, nc, 32 * t_count)
+    host_parallelize(entrance_part, nc, 2 * t_count)
     aj_offsets_body(nc, tsw, osw)
 
     def risk(c: Int) {imm t_count, imm rp, imm enp, imm osw, imm atp}:
         aj_risk_body(c, t_count, rp, enp, osw, atp)
 
-    host_parallelize(risk, nc, 64 * t_count)
+    host_parallelize(risk, nc, 8 * t_count)
     # the all-cause curve on the table rows
     var lt = List[Float64](length=max(t_count, 1), fill=0.0)
     var row_s = List[Float64](length=max(t_count, 1), fill=0.0)
@@ -457,17 +458,17 @@ def aj_fit(dur: F64P, codes: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Boo
     def km_terms(c: Int) {imm t_count, imm obp, imm atp, imm enp, imm ltw, imm lsw, imm fdw}:
         aj_km_terms_body(c, t_count, obp, atp, enp, ltw, lsw, fdw)
 
-    host_parallelize(km_terms, nc, 256 * t_count)
+    host_parallelize(km_terms, nc, 80 * t_count)  # two logarithms and the sums
     aj_km_offsets_body(nc, t_count, lsw, fdw, low_, ddw)
 
     def km_scan(c: Int) {imm t_count, imm ddw, imm obp, imm ltw, imm low_, imm rsw}:
         aj_km_scan_body(c, t_count, ddw, obp, ltw, low_, rsw)
 
-    host_parallelize(km_scan, nc, 64 * t_count)
+    host_parallelize(km_scan, nc, 40 * t_count)  # an exponential and a sum
     # the cumulative incidence on the table rows: one term per row, then the fixed-order prefix
     var row_f = List[Float64](length=max(t_count, 1), fill=0.0)
     var rfw = wp(Int(row_f.unsafe_ptr()))
-    var r_units = tasks_for(t_count, t_count * 4)
+    var r_units = tasks_for(t_count, t_count * 32)  # the increments' division, the variance terms' three and products
     var r_chunk = host_predict_chunk(t_count, r_units)
 
     def incs(unit: Int) {imm r_chunk, imm t_count, imm atp, imm enp, imm okp, imm rsw, imm rfw}:
@@ -500,7 +501,7 @@ def aj_fit(dur: F64P, codes: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Boo
     var ovw = wp(Int(fit.variance.unsafe_ptr()))
     var olw = wp(Int(fit.lower.unsafe_ptr()))
     var ouw = wp(Int(fit.upper.unsafe_ptr()))
-    var o_units = tasks_for(m, m * 8)
+    var o_units = tasks_for(m, m * 224)  # the band: a logarithm, four exponentials, a root, a division; the variance
     var o_chunk = host_predict_chunk(m, o_units)
 
     def read(unit: Int) {imm o_chunk, imm m, imm given, imm tlw, imm tp, imm t_count, imm rfw, imm wkw, imm z,

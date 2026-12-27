@@ -75,6 +75,6 @@ def spectral_csr_rows(indptr: Int, n: Int, nnz: Int, rows: Int) raises:
             return
         for e in range(lo, hi):  # the one row's entries
             rp[e] = Int32(r)
-    host_parallelize(fill, n)
+    host_parallelize(fill, n, 8 * n + 2 * nnz)
     if Int(bad[0]) != 0:
         raise Error("ValueError: mojolearn DiffusionMap: the CSR indptr decreases")

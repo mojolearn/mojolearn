@@ -393,7 +393,7 @@ def tfr_wavelets(sfreq: Float64, freqs: List[Float64], n_cycles: List[Float64], 
             wp[at + 2 * k + 1] = sf64_to_f32(ddiv(im[k], scale))
 
     if total > 0:
-        host_parallelize(wavelet, n_taps * nf)
+        host_parallelize(wavelet, n_taps * nf, 48 * total)  # two words a tap: a sine and a cosine, two divisions
     _ = len(held)  # the tapers are read through their addresses above
     _ = len(tap_addr)
     _ = len(lengths)

@@ -88,7 +88,7 @@ def _first_nonzero(at: IPtr, units: Int, stride: Int) -> Int:
                 fp[task] = i
                 return
 
-    host_parallelize(scan, tasks)
+    host_parallelize(scan, tasks, 2 * units)
     for t in range(tasks):  # driver-loop: over the scan's tasks (one per chunk of units), lowest first
         if firsts[t] >= 0:
             return firsts[t]
