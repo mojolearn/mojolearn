@@ -25,7 +25,8 @@ No build step reads the entry.
 HOW A TEST IS MATCHED (`asks`). On its parsed source, never on its text: a parameter NAME together with its VALUE. The
 name is the parameter's, alone or as the last part of a nested name (`mlp__operand_format`); the value is one whole
 text equal to the opted one, anywhere in what that name is given (a construct value, a make's, a set_params or grid
-candidate, a call's keyword, an entry of a dict or a pair). A note, a refusal's words or another parameter that merely
+candidate, a call's keyword, an entry of a dict or a pair, or any of these in a JSON text such as a session's
+`arguments`). A note, a refusal's words or another parameter that merely
 holds the words does not match. A wrong yes costs an extra run (the test still reaches its own classes); a wrong no
 would skip one, so a test whose source cannot show the value (a state read from stored bytes, a function that builds
 such a state itself) must not be written without naming the parameter in its construction.
@@ -99,9 +100,23 @@ def _holds(x, value: str) -> bool:
     return False
 
 
+def _inside(x, param: str):
+    """What `asks` looks into of the parsed value X: itself when it is a dict or a list, the document of a text that is
+    JSON and holds PARAM (a session's `arguments`), else None."""
+    if isinstance(x, (dict, list, tuple)):
+        return x
+    if isinstance(x, str) and x[:1] in ("{", "[") and param in x:
+        try:
+            return json.loads(x)
+        except ValueError:
+            return None
+    return None
+
+
 def asks(source, param: str, value: str) -> bool:
     """Whether the parsed test or case SOURCE gives parameter PARAM the text VALUE anywhere (module note HOW A TEST IS
-    MATCHED): in the form {"param" | "key": name, <its value>}, {name: value} or [name, value]."""
+    MATCHED): in the form {"param" | "key": name, <its value>}, {name: value} or [name, value], a value that is a
+    JSON text read as its document."""
     stack = [source]
     while stack:
         x = stack.pop()
@@ -111,11 +126,14 @@ def asks(source, param: str, value: str) -> bool:
                 return True
             if any(_names(k, param) and _holds(v, value) for k, v in x.items()):
                 return True
-            stack.extend(v for v in x.values() if isinstance(v, (dict, list, tuple)))
+            inner = x.values()
         elif isinstance(x, (list, tuple)):
             if any(_names(v, param) for v in x) and any(_holds(v, value) for v in x):
                 return True
-            stack.extend(v for v in x if isinstance(v, (dict, list, tuple)))
+            inner = x
+        else:
+            continue
+        stack.extend(d for d in (_inside(v, param) for v in inner) if d is not None)
     return False
 
 

@@ -64,6 +64,7 @@ def test_of_repo_reads_the_checkouts_map_and_a_tree_without_one_has_none(tmp_pat
                                                       {"param": "m__fmt", "kind": "str", "value": "small"}]}]},
     {"construct": [{"param": "params", "kind": "dict", "value": {"pipe__m__fmt": "small"}}]},
     {"values": [{"key": "params", "kind": "tree", "value": [["fmt", "small"], ["n", 3]]}]},
+    {"values": [{"key": "arguments", "kind": "str", "text": "{\"n\": 1, \"params\": {\"fmt\": \"small\"}}"}]},  # a JSON text
     {"cases": [{"estimator_cases": [{"construct": [{"param": "estimator", "value": {"make": "M", "construct": [
         {"param": "fmt", "value": "small"}]}}]}]}]},
 ])
@@ -82,6 +83,8 @@ def test_a_test_that_gives_the_parameter_its_value_asks(source):
     {"calls": [{"method": "fit", "refusal": [{"match": "contains", "text": "fmt must be 'large' or 'small'"}]}],
      "construct": [{"param": "fmt", "value": "medium"}]},                                  # refused at admission
     {"arrays": [{"key": "X", "data": [1, 2.5, None, True]}]},
+    {"values": [{"key": "arguments", "kind": "str", "text": "{\"fmt\": \"large\", \"size\": \"small\"}"}]},
+    {"values": [{"key": "text", "kind": "str", "text": "[fmt] small, no JSON"}]},
 ])
 def test_a_test_that_only_mentions_the_words_does_not_ask(source):
     assert not O.asks(source, "fmt", "small")
