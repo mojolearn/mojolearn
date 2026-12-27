@@ -1333,7 +1333,7 @@ can bundle changes together and require more compiles than necessary". The orche
   with 12 cancelled and no wheel; the laptop built 87 units in 1 h 40 and each NLME unit in 1 to 2.5 minutes). A
   hosted macOS build may run beside it; the first wheel to exist is used. Before a round, the orchestrator compiles
   the Apple units of every family the wave changed (`tools/ops/capi_build.sh --target metal
-  --mode <mode> --split --split-args "--units <unit,...>"` in the fixed tree, cache
+  --mode <mode> --split --split-args "--slot --units <unit,...>"` in the fixed tree, cache
   `~/mojolearn-evidence/bincache-mac`): a Metal-only failure then shows in minutes, not at the release. From the
   laptop's wheel it runs the verify smoke on the Apple GPU and the CPU
   (`SMOKE_SIDE=gpu tools/ops/wheel_verify_smoke.sh`, four workers). NLME units compile on the laptop one at a time
@@ -1547,8 +1547,9 @@ them for you.
   Do not add packed-wheel import or smoke gates to that merge. Report native correctness tests,
   installed runtime tests, measurements and release identity separately; compilation proves none of them.
 - Compile repairs from the native migration (2026-11-10): `Copyable` alone does not allow an implicit
-  copy; use `.copy()` for borrowed descriptors. Conditional floating expressions infer `Float64`;
-  use `Float32(1.0 if condition else 0.0)` in Float32 fixtures. Copy a string slice into a temporary
+  copy; use `.copy()` for borrowed descriptors. Conditional floating expressions infer `Float64`, which a Metal
+  kernel cannot hold; write `Float32(1.0) if condition else Float32(0.0)`, never
+  `Float32(1.0 if condition else 0.0)`. Copy a string slice into a temporary
   before assigning it back to the source. `unsafe_memcpy` requires the `dest=`, `src=` and `count=` keywords.
 - A Mojo module containing `main()` cannot be imported as a package. Put reusable native test
   bodies in a suite module with `run_checks()` and keep the standalone `main()` wrapper separate.
