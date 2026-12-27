@@ -117,6 +117,13 @@ from ensemble.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote
 from ensemble.meta_admit_vote import meta_same_classes, meta_classes_as  # lane w937a: a search over a FrozenEstimator
 from ensemble.ensemble_member import meta_plan_given_labels
 from core.meta_words import META_FROZEN
+# lane w965a: which carriers leave the classes to their estimator, and which hand it 0 and 1
+from core.meta_words import (
+    META_OVO, META_ECOC, META_SELF_TRAINING, META_FIXED_THRESHOLD, META_PIPE_CLASSIFIER, META_PARAM_RENEW_ALONE,
+)
+from core.member_labels import member_labels_encode_unlabeled
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from ensemble.meta_admit_boost import meta_admit_boost_serves, meta_admit_boost
 from model_selection.meta_admit_select import meta_admit_select_serves, meta_admit_select
 # lane w696a: the construction plan and its named-value readers, a leaf both this file and meta_admit_select import
@@ -1086,6 +1093,79 @@ def _frozen_known(entry: MemberStatePtr, mut deep: Bool) raises -> List[MemberLa
     return known^
 
 
+def _frozen_refusal(name: String, binary: Bool) -> String:
+    """The refusal of a search over a frozen classifier inside a meta-estimator that gives a class the classifier never saw
+    no meaning. `binary`: that meta-estimator fits on y written as 0 and 1. In scikit-learn 1.9.1 CalibratedClassifierCV
+    (a calibrator and a probability a class of y), StackingClassifier (a column a class of y: cross_val_predict),
+    VotingClassifier, BaggingClassifier (votes and probabilities added class by class) and TunedThresholdClassifierCV (the
+    two classes of y scored at each threshold) read their estimator so; OneVsRestClassifier, OneVsOneClassifier and
+    OutputCodeClassifier hand it 0 and 1. SelfTrainingClassifier keeps y's labels and the estimator's in one transduction_."""
+    var text = "ValueError: mojolearn: " + name + ": y must hold the classes the frozen estimator was fitted on, "
+    if binary:
+        return text + ("which must be 0 and 1 here: this meta-estimator fits its estimators on y written as 0 and 1, so "
+                       + "an answer in other classes has no meaning to it")
+    return text + ("no more and no fewer: the meta-estimator around the search reads its answers as the classes of y, one "
+                   + "for one, so it gives a class the frozen estimator never saw no meaning (the search fitted on its own "
+                   + "takes such a y)")
+
+
+def _handed_check(source: Int, handed: List[MemberLabels], name: String, binary: Bool) raises:
+    """A carrier hands the search `source` class codes in place of labels: `handed`, the classes they stand for (empty when
+    the caller gave codes: nothing is asked). A frozen classifier below the search was fitted on labels, so they must be the
+    same (lane w965a: with as many other classes, class k of y was scored and answered as class k of the classifier). One
+    locked read of the search, and of the classes where there is a frozen classifier, once per carrier fit."""
+    if len(handed) != 1:
+        return
+    var search = member_state_find_held(source)
+    var known = List[MemberLabels]()
+    var deep = False
+    with ProcessLockScope(search[].process_lock, search[].record.mask, search[].state_lock):
+        try:
+            known = _frozen_known(search, deep)
+        except:
+            known = List[MemberLabels]()  # (no nested plan here: the other library made the base)
+    if len(known) == 1 and not meta_same_classes(known[0], handed[0]):
+        raise Error(_frozen_refusal(name, binary))
+
+
+def meta_search_output_plan(source: Int, j: Int, mut own: MetaAdmitFit, rows: Int, cols: Int, fit_keys: List[String],
+                            fit_values: List[SchemaValue], owner: String) raises -> MemberPlan:
+    """Output `j` of a MultiOutputClassifier over the search `source` (scikit-learn fits a clone of the search on each
+    column of y): the search admitted as its own fit on that column is, its labels read once, from the output's classes
+    (`own`, encoded by the caller: one row a class, which is all the admission reads of y). Where a frozen classifier below
+    the search was fitted on other classes, `own`'s classes, count and codes of the output become the search's
+    (`_frozen_labels`), as they do for the search alone. Once per output per fit: one search admission; one pass over the
+    rows, over the host's cores, only where the codes change."""
+    ref classes = own.labels[j]
+    var count = classes.count()
+    var table = MemberMatrix(Int(classes.text.unsafe_ptr()) if classes.is_text() else classes.address(), count, 1,
+                             classes.dtype)
+    var inner = MetaAdmitFit()
+    var minted = meta_search_fresh_plan(source, table, MEMBER_CLASSES_LABELS, rows, cols, fit_keys, fit_values, inner,
+                                        owner, False, True)
+    if len(inner.labels) != 1 or meta_same_classes(inner.labels[0], own.labels[j]):
+        return minted^
+    var n = own.rows
+    var outputs = own.outputs
+    var codes = List[Int32]()
+    swap(codes, own.codes)  # (moved out for the tasks and back after them: no copy)
+    var place = inner.codes.copy()  # one word a class
+    var tasks = max(host_predict_task_count_work(n, 3 * n), 1)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _part(t: Int) {mut codes, imm place, imm n, imm outputs, imm j, imm chunk}:
+        for i in range(t * chunk, min((t + 1) * chunk, n)):
+            var at = i * outputs + j
+            codes[at] = place[Int(codes[at])]
+
+    host_parallelize(_part, tasks)
+    swap(codes, own.codes)
+    if j < len(own.counts):
+        own.counts[j] = inner.labels[0].count()
+    own.labels[j] = inner.labels[0].copy()
+    return minted^
+
+
 def _frozen_labels(entry: MemberStatePtr, name: String, joins: Bool, mut fit: MetaAdmitFit,
                    mut labels: _Labels) raises -> List[Int]:
     """A search over a FrozenEstimator classifier, over a Pipeline whose last step is one (lanes w937a, w941), or over
@@ -1096,12 +1176,13 @@ def _frozen_labels(entry: MemberStatePtr, name: String, joins: Bool, mut fit: Me
     the place of each of the classifier's among them] for the RUN (`MselSearchPlan.kept`). Over another search it is given
     whatever y holds: the RUN then hands that search y in these codes and codes no fold again, so the search below, which
     makes the same codes of the same y, scores what it scores alone. Empty in every other case.
-    `joins`: whoever runs this fit takes codes of more classes than the fit's own (the search's own fit, a search around it,
-    a selector of RFE's kind, which fits the search on all of y). Any other meta-estimator reads the codes by the class
-    count it is given, so a class the classifier never saw is refused there in words (scikit-learn 1.9.1's
-    CalibratedClassifierCV and StackingClassifier index their columns by the classes of y).
-    Class codes given, or several outputs: nothing. Once per fit of a classifier search over a meta-estimator."""
-    if len(fit.labels) != 1:
+    `joins`: whoever runs this fit leaves the classes to the search and takes codes of more classes than the fit's own (the
+    search's own fit, a search around it, a selector of RFE's kind, a Pipeline whose last step alone reads y, a
+    FixedThresholdClassifier, one output of a MultiOutputClassifier). Any other meta-estimator reads the search's answers as
+    the classes of its own y, one for one: other classes than y's are refused there (`_frozen_refusal`).
+    Class codes given: nothing (`_handed_check` asks whoever made them). Once per fit of a classifier search over a
+    meta-estimator."""
+    if len(fit.labels) == 0 or (joins and len(fit.labels) != 1):
         return List[Int]()
     var known = List[MemberLabels]()
     var deep = False
@@ -1111,13 +1192,18 @@ def _frozen_labels(entry: MemberStatePtr, name: String, joins: Bool, mut fit: Me
         return List[Int]()  # (no nested plan here: the other library made the base)
     if len(known) != 1:
         return List[Int]()
+    if not joins:
+        for j in range(len(fit.labels)):  # small-loop(the outputs of y: one but for a chain)
+            if not meta_same_classes(known[0], fit.labels[j]):
+                raise Error(_frozen_refusal(name, False))
+        return List[Int]()
     var held = List[Int]()
     var count = known[0].count()
     if not meta_same_classes(known[0], fit.labels[0]):
         var seen = fit.labels[0].count()
         var scored = List[MemberLabels]()
         scored.append(known[0].copy())
-        if not meta_classes_as(known[0], fit, scored[0], held) or (len(held) > 0 and not joins):
+        if not meta_classes_as(known[0], fit, scored[0], held):
             raise Error("ValueError: mojolearn: " + name + ": y must hold classes the frozen estimator was fitted on")
         labels = _Labels()
         _label_set(labels, scored[0], True)
@@ -2228,15 +2314,51 @@ def meta_search_fresh_plan(handle: Int, y: MemberMatrix, classes: Int, rows: Int
 # model_selection/meta_admit_select.mojo reach)
 
 
+@always_inline
+def _hands_binary(kind: Int) -> Bool:
+    """A carrier whose units are each fitted on y written as 0 and 1. Three compares."""
+    return kind == META_OVR or kind == META_OVO or kind == META_ECOC
+
+
+@always_inline
+def _leaves_classes(kind: Int, marks: Int) -> Bool:
+    """A carrier whose classes are whatever its one estimator answers (scikit-learn: `classes_` is that estimator's, and y
+    goes to it as given), so a search below it is fitted as on its own: a FixedThresholdClassifier, and a classifier
+    Pipeline whose last step alone reads y (`marks`: its NEW word 3). A few compares."""
+    return kind == META_FIXED_THRESHOLD or (kind == META_PIPE_CLASSIFIER and (marks & META_PARAM_RENEW_ALONE) != 0)
+
+
+def _handed_classes(kind: Int, coded: Bool, own: List[MemberLabels], above: List[MemberLabels]) -> List[MemberLabels]:
+    """The classes that the codes a carrier of kind `kind` hands down stand for: 0 and 1, the labels it encoded (`own`), or
+    those of the codes it was itself handed (`above`); empty when it hands labels, or the caller gave codes."""
+    var out = List[MemberLabels]()
+    if _hands_binary(kind):
+        var words: List[UInt64] = [UInt64(0), UInt64(1)]
+        out.append(MemberLabels(MEMBER_I64, words^))
+    elif len(above) > 0:
+        out.append(above[0].copy())
+    elif coded and len(own) == 1:
+        out.append(own[0].copy())
+    return out^
+
+
 def meta_carrier_nested_y(kind: Int, y: MemberMatrix, classes: Int, name: String,
                           mut fit: MetaAdmitFit) raises -> Tuple[Bool, Int]:
-    """What a carrier of kind `kind` hands its nested estimator as y, as scikit-learn's carriers do: a OneVsRest unit
-    its 0 / 1 indicator (2 codes); a Voting, Stacking or Bagging classifier the label encoder's codes (k codes: the
-    fit's labels ENCODED ONCE into `fit` when it was given labels, which the C owner's fit then takes); every other
-    carrier (a regressor, CalibratedClassifierCV, MultiOutput, a selector, a causal learner) y as given. Answers
+    """What a carrier of kind `kind` hands its nested estimator as y, as scikit-learn's carriers do: a OneVsRest, a
+    OneVsOne and an OutputCode unit its 0 / 1 target (2 codes); a Voting, Stacking or Bagging classifier the label
+    encoder's codes (k codes: the fit's labels ENCODED ONCE into `fit` when it was given labels, which the C owner's fit
+    then takes), a SelfTrainingClassifier those of the labelled rows (the label -1 is no class: its code is -1); every
+    other carrier (a regressor, CalibratedClassifierCV, MultiOutput, a selector, a causal learner) y as given. Answers
     (codes, their count): True with the code count, or False to hand y and `classes` as given."""
-    if kind == META_OVR:
+    if _hands_binary(kind):
         return (True, 2)
+    if kind == META_SELF_TRAINING and classes == MEMBER_CLASSES_LABELS and y.given():
+        # (lane w965a: y as given made -1 a class of the search, and so of the fit: no row was left unlabelled)
+        var labelled = member_labels_encode_unlabeled(y, name, fit.codes)
+        fit.labels.append(labelled^)
+        fit.rows = len(fit.codes)
+        fit.outputs = 1
+        return (True, fit.labels[0].count())
     if kind == META_VOTE_CLASSIFIER or kind == META_STACK_CLASSIFIER or kind == META_BAG_CLASSIFIER:
         if classes > 0:
             return (True, classes)
@@ -2260,7 +2382,8 @@ def _carrier_keys(kind: Int, given: Bool) -> Bool:
 
 def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
                          fit_keys: List[String], fit_values: List[SchemaValue], owner: String,
-                         keyed: Bool = False) raises:
+                         handed: List[MemberLabels], mut fit: MetaAdmitFit, keyed: Bool = False,
+                         joins: Bool = False) raises:
     """THE NESTED SEARCH RENEW, CARRIERS DEEP (lane w24-audit; lane w22-meta refused a carrier of a search nested in
     another carrier): in `copy` (the carrier's entry deep-copied by `meta_carrier_copy_renewed`), every nested carrier's
     entry (`meta_plan_nested_carriers`: the copy's own) has each of ITS nested searches admitted again for this fit
@@ -2272,21 +2395,30 @@ def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, cl
     `member_state_hold_callers`), each of which holds its own search. On a raise the caller releases `copy` with every
     renewed entry it owns. `keyed`: the top carrier gives its nested fits seeds of their own (`_carrier_keys`), so a
     carrier below it is given a source, and after the walk each carrier's spec of the one below is written again, the
-    deepest first (`meta_plan_seed_below`: the streams of a search renewed at any depth reach the top). Once per
-    carrier fit: one plan read per nested carrier, one search admission per nested search; nothing per row."""
-    # the work list: per entry five words (entry handle, its kind, codes handed to it 1 / 0, their count, given seeds)
+    deepest first (`meta_plan_seed_below`: the streams of a search renewed at any depth reach the top). `handed`: the
+    classes the top carrier's codes stand for (`_handed_classes`). `joins`: the top carrier leaves the classes to its
+    estimator (`_leaves_classes`); a search below nothing but such carriers is admitted as on its own, and `fit` takes the
+    labels it encoded. Once per carrier fit: one plan read per nested carrier, one search admission per nested search;
+    nothing per row."""
+    # the work list: per entry seven words (entry handle, its kind, codes handed to it 1 / 0, their count, given seeds, the
+    # marks of its NEW word 3, every carrier above it leaves the classes to its estimator 1 / 0), and the classes its codes
+    # stand for
     var level = List[Int]()
+    var level_classes = List[List[MemberLabels]]()
     var links = List[Int]()  # pairs (carrier entry, the index of a nested carrier in it), from the top down
     var top = meta_plan_nested_carriers(copy)
-    for i in range(len(top) // 3):  # small-loop(the top carrier's nested carriers)
-        level.append(top[3 * i])
-        level.append(top[3 * i + 1])
+    for i in range(len(top) // 4):  # small-loop(the top carrier's nested carriers)
+        level.append(top[4 * i])
+        level.append(top[4 * i + 1])
         level.append(1 if coded else 0)
         level.append(count)
         level.append(1 if keyed else 0)
+        level.append(top[4 * i + 3])
+        level.append(1 if joins else 0)
+        level_classes.append(handed.copy())
         if keyed:
             links.append(copy)
-            links.append(top[3 * i + 2])
+            links.append(top[4 * i + 2])
     var depth = 0
     while len(level) > 0:  # driver-loop: over the levels of the carrier chain (bounded)
         depth += 1
@@ -2294,15 +2426,18 @@ def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, cl
             raise Error("ValueError: mojolearn core C API: " + owner + " nests carriers of a search more than "
                         + String(_CARRIER_DEPTH) + " deep")
         var below = List[Int]()
-        for i in range(len(level) // 5):  # small-loop(the nested carriers of one level)
-            var handle = level[5 * i]
-            var kind = level[5 * i + 1]
-            var given = level[5 * i + 2] != 0
-            var keys_on = _carrier_keys(kind, level[5 * i + 4] != 0)
+        var below_classes = List[List[MemberLabels]]()
+        for i in range(len(level) // 7):  # small-loop(the nested carriers of one level)
+            var handle = level[7 * i]
+            var kind = level[7 * i + 1]
+            var given = level[7 * i + 2] != 0
+            var keys_on = _carrier_keys(kind, level[7 * i + 4] != 0)
+            var alone = level[7 * i + 6] != 0 and _leaves_classes(kind, level[7 * i + 5])
             var y_in = MemberMatrix() if given else y
-            var classes_in = level[5 * i + 3] if given else classes
+            var classes_in = level[7 * i + 3] if given else classes
             var encoded = MetaAdmitFit()  # an encoding `meta_carrier_nested_y` makes for this level only
             var hands = meta_carrier_nested_y(kind, y_in, classes_in, owner, encoded)
+            var stand = _handed_classes(kind, hands[0], encoded.labels, level_classes[i])
             var pairs = meta_plan_search_sources(handle)
             for p in range(len(pairs) // 2):  # small-loop(this carrier's nested searches)
                 var source = pairs[2 * p + 1]
@@ -2310,12 +2445,15 @@ def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, cl
                     continue  # a search the other library made keeps its clone (as at the top level)
                 var inner = MetaAdmitFit()
                 var minted = MemberPlan()
+                _handed_check(source, stand, owner, _hands_binary(kind))
                 if hands[0]:
                     minted = meta_search_fresh_plan(source, MemberMatrix(), hands[1], rows, cols, fit_keys,
                                                     fit_values, inner, owner, keys_on)
                 else:
                     minted = meta_search_fresh_plan(source, y_in, classes_in, rows, cols, fit_keys, fit_values,
-                                                    inner, owner, keys_on)
+                                                    inner, owner, keys_on, alone)
+                    if alone and len(fit.labels) == 0 and len(inner.labels) > 0:
+                        fit = inner^  # the labels the search encoded are the top carrier's fit's
                 try:
                     meta_plan_nested_renew(handle, pairs[2 * p], minted, member_kind_capabilities(minted))
                 except error:
@@ -2324,23 +2462,27 @@ def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, cl
                 if keys_on:
                     meta_plan_seed_below(handle, pairs[2 * p])
             var kids = meta_plan_nested_carriers(handle)
-            for j in range(len(kids) // 3):  # small-loop(this carrier's nested carriers)
-                below.append(kids[3 * j])
-                below.append(kids[3 * j + 1])
+            for j in range(len(kids) // 4):  # small-loop(this carrier's nested carriers)
+                below.append(kids[4 * j])
+                below.append(kids[4 * j + 1])
                 below.append(1 if (hands[0] or given) else 0)
-                below.append(hands[1] if hands[0] else level[5 * i + 3])
+                below.append(hands[1] if hands[0] else level[7 * i + 3])
                 below.append(1 if keys_on else 0)
+                below.append(kids[4 * j + 3])
+                below.append(1 if alone else 0)
+                below_classes.append(stand.copy())
                 if keys_on:
                     links.append(handle)
-                    links.append(kids[3 * j + 2])
+                    links.append(kids[4 * j + 2])
         level = below^
+        level_classes = below_classes^
     for i in range(len(links) // 2 - 1, -1, -1):  # small-loop(the carriers below the top, the deepest first)
         meta_plan_seed_below(links[2 * i], links[2 * i + 1])
 
 
 def meta_carrier_copy_renewed(handle: Int, kind: Int, multi: Bool, y: MemberMatrix, classes: Int, rows: Int,
                               cols: Int, fit_keys: List[String], fit_values: List[SchemaValue], owner: String,
-                              mut fit: MetaAdmitFit, given: Bool = False) raises -> Int:
+                              mut fit: MetaAdmitFit, given: Bool = False, marks: Int = 0) raises -> Int:
     """THE NESTED SEARCH RENEW OF A CARRIER, its copy (moved unchanged out of ensemble/meta_admit_named.mojo
     `meta_carrier_renew` by lane w35-core, one body for it and the IterativeImputer's per-step renew): a deep copy of
     the carrier's plan entry `handle` (`meta_plan_clone`), each nested search plan in it replaced by the search
@@ -2349,10 +2491,12 @@ def meta_carrier_copy_renewed(handle: Int, kind: Int, multi: Bool, y: MemberMatr
     `multi`: a MultiOutputClassifier, whose base search its caller admits once per output (the top level is left).
     `fit` takes the labels the search encoded when the carrier hands y as given. `given`: the carrier's fit is given a
     source of seeds (the caller's own fit), so a kind that seeds its nested fits gives each its own (`_carrier_keys`).
-    The caller owns the copy; on a raise it is released with every renewed entry. Once per carrier fit (or per renewed
-    imputation step)."""
+    `marks`: the carrier's NEW word 3 (a Pipeline's: `_leaves_classes`). The caller owns the copy; on a raise
+    it is released with every renewed entry. Once per carrier fit (or per renewed imputation step)."""
     var keys_on = _carrier_keys(kind, given)
     var given_codes = meta_carrier_nested_y(kind, y, classes, owner, fit)
+    var alone = _leaves_classes(kind, marks)
+    var stand = _handed_classes(kind, given_codes[0], fit.labels, List[MemberLabels]())
     var copy = meta_plan_clone(handle, True)  # (its own copy: the estimators given fitted below it stay, lane w931a)
     try:
         var pairs = List[Int]() if multi else meta_plan_search_sources(copy)
@@ -2363,12 +2507,13 @@ def meta_carrier_copy_renewed(handle: Int, kind: Int, multi: Bool, y: MemberMatr
                 continue
             var inner = MetaAdmitFit()
             var minted = MemberPlan()
+            _handed_check(source, stand, owner, _hands_binary(kind))
             if given_codes[0]:
                 minted = meta_search_fresh_plan(source, MemberMatrix(), given_codes[1], rows, cols, fit_keys,
                                                 fit_values, inner, owner, keys_on)
             else:
                 minted = meta_search_fresh_plan(source, y, classes, rows, cols, fit_keys, fit_values, inner, owner,
-                                                keys_on)
+                                                keys_on, alone)
                 if len(fit.labels) == 0 and len(inner.labels) > 0:
                     fit = inner^  # the labels the search encoded are the carrier fit's (y as given)
             try:
@@ -2379,7 +2524,7 @@ def meta_carrier_copy_renewed(handle: Int, kind: Int, multi: Bool, y: MemberMatr
             if keys_on:
                 meta_plan_seed_below(copy, u)
         _renew_carriers_deep(copy, given_codes[0], given_codes[1], y, classes, rows, cols, fit_keys, fit_values,
-                             owner, keys_on)
+                             owner, stand, fit, keys_on, alone)
     except error:
         meta_plan_release(copy)  # the copied entry and every clone it owns (the renewed searches' entries included)
         raise error^

@@ -452,6 +452,8 @@ from ensemble.meta_pipeline_run import (
     meta_log_proba_own,  # lane w695b: the final estimator's own predict_log_proba (`_forward_best`, `_call_rfe`)
 )
 from core.meta_words import meta_carrier_renews  # lane w24-audit: `meta_plan_nested_carriers`
+from core.meta_words import META_PARAM_KIND_RENEW, META_PARAM_RENEW_ALONE  # lane w965a: `_unit_keeps_classes`
+from model_selection.msel_search_run import msel_keeps_classes  # lane w965a: `_unit_keeps_classes`
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
 # handles' states and copies each fitted state into its unit by the one walk
 from core.member_state_entry import member_state_find
@@ -1514,8 +1516,8 @@ def meta_plan_wrapped(handle: Int, mut foreign: Int) raises -> MemberPlan:
 
 def meta_plan_nested_carriers(handle: Int) raises -> List[Int]:
     """THE NESTED SEARCH RENEW, CARRIERS DEEP (lane w24-audit; ensemble/meta_admit_named.mojo `meta_carrier_renew`):
-    triples (the plan store entry its params[1] names, its kind word, its index in the entry) of entry `handle`'s
-    nested plans that are themselves carriers of a nested search (NEW word 5 META_PARAM_RENEW_NESTED, never a search or
+    four words each (the plan store entry its params[1] names, its kind word, its index in the entry, its NEW word 3: a
+    Pipeline's marks) of entry `handle`'s nested plans that are themselves carriers of a nested search (NEW word 5 META_PARAM_RENEW_NESTED, never a search or
     an RFE; another library's nested META is not walked). In a copy made by `meta_plan_clone` each named entry is the
     copy's own, so renewing its nested searches touches nothing of the source's. One locked read per nested carrier per
     carrier fit."""
@@ -1531,6 +1533,7 @@ def meta_plan_nested_carriers(handle: Int) raises -> List[Int]:
             pairs.append(Int(entry[].plans[u].params[1]))
             pairs.append(Int(entry[].plans[u].params[0]))
             pairs.append(u)
+            pairs.append(Int(entry[].plans[u].params[META_PARAM_KIND_RENEW]))  # (a carrier has every word)
     finally:
         shared_slot_unlock(lock)
     return pairs^
@@ -2487,6 +2490,26 @@ def _plan_final(handle: Int) raises -> MemberPlan:
         return slot[].plans[len(slot[].plans) - 1].copy()
     finally:
         shared_slot_unlock(lock)
+
+
+def _unit_keeps_classes(plan: MemberPlan) raises -> Bool:
+    """Whether a unit fitted on `plan` answers a frozen classifier's classes whatever classes its y holds (lane w965a): a
+    search over one (`msel_keeps_classes`), at any depth, or a Pipeline that ends in such a search and whose other steps read
+    no y. Such a unit's y need not hold every class of the fit (the member set's cover pass refused it). Once per fit of a
+    MultiOutputClassifier or a FixedThresholdClassifier: one compare for a leaf, one locked read a search."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE:
+        return False
+    var at = plan.copy()
+    for _ in range(16):  # small-loop(the searches one inside another)
+        if at.family != MEMBER_FAMILY_ENSEMBLE or len(at.params) != META_PARAM_COUNT:
+            return False
+        var kind = Int(at.params[0])
+        if kind != META_SEARCH_CLASSIFIER and (
+                kind != META_PIPE_CLASSIFIER or (Int(at.params[META_PARAM_KIND_RENEW]) & META_PARAM_RENEW_ALONE) == 0):
+            return msel_keeps_classes(at)
+        var inner = _plan_final(Int(at.params[1]))
+        at = inner^
+    return False
 
 
 # ------------------------------------------------------------ the state store
@@ -7276,7 +7299,8 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
     # addressed as y) and each output's unit draws the index.
     var run = _set_of_call(slot, call, MEMBER_I32 if classifier else MEMBER_F32)
     # THE UNIT CLASSES: the caller read every unit's classes (the door's set's `skip_lacking`).
-    run.skip_lacking = given_held
+    # Lane w965a: nor is one asked of a search over a frozen classifier, whose classes need not be the output's
+    run.skip_lacking = given_held or (classifier and _unit_keeps_classes(slot[].base_plans[0]))
     for j in range(outputs):  # driver-loop: over the outputs (admission into the set, once each)
         _add(slot, run, j, counts[j], columns[j], weights, _draw(call), _draw_count(call))
         if len(given_table) > 0:
@@ -9341,11 +9365,13 @@ def _all_columns(d: Int) -> List[Int32]:
 
 
 def _fit_one(slot: _SlotPtr, call: _CallPtr, u: Int, classes: Int, target: Int, draw: Int, count: Int,
-             notices: Bool) raises -> Int:
+             notices: Bool, keeps: Bool = False) raises -> Int:
     """Unit `u` fitted alone (a member set of one: its seed, class weights and option words as every unit's) on the
     caller's X at its row draw (`draw` 0: every row) with `target`; its state handed to the caller, owning its rows
-    when drawn (THE LIFETIME RULE); its fit notices kept when `notices`."""
+    when drawn (THE LIFETIME RULE); its fit notices kept when `notices`. `keeps`: it answers a frozen classifier's
+    classes, so `target` need not hold every one (`_unit_keeps_classes`)."""
     var run = _set_of(slot, call[].x.data, call[].x.rows, call[].x.cols, MEMBER_I32)
+    run.skip_lacking = keeps
     _add(slot, run, u, classes, target, 0, draw, count)
     _fit_set(run, call, 1)
     var state = run.states[0]
@@ -10261,7 +10287,8 @@ def _fit_fixed(slot: _SlotPtr, call: _CallPtr) raises:
     fit-time admission, -2 when it names no class, raised at predict as scikit-learn raises it there)."""
     var k = call[].classes
     _expand(slot, 1)
-    slot[].states = List[Int](length=1, fill=_fit_one(slot, call, 0, k, call[].y.data, 0, 0, True))
+    slot[].states = List[Int](length=1, fill=_fit_one(slot, call, 0, k, call[].y.data, 0, 0, True,
+                                                      _unit_keeps_classes(slot[].plans[0])))
     var neg = 0
     var pos = 1
     if slot[].words[FIX_POS_GIVEN] != 0.0:

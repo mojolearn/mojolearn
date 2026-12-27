@@ -54,6 +54,7 @@ from ensemble.meta_admit import meta_admit_encode
 from ensemble.ensemble_member import meta_state_label_values
 # lane w931a: a FrozenEstimator as the last step
 from core.meta_words import META_FROZEN, META_PARAM_RENEW_FROZEN, META_PARAM_RENEW_FROZEN_Y, meta_admit_handle
+from core.meta_words import META_PARAM_RENEW_ALONE  # lane w965a: a meta-estimator as the one step that reads y
 from ensemble.ensemble_member import meta_plan_given_labels
 from ensemble.meta_admit_vote import meta_same_classes
 
@@ -162,6 +163,12 @@ def meta_admit_pipeline(e: SchemaEstimator, keys: List[String], values: List[Sch
             for u in range(len(made)):  # small-loop(the fitted steps)
                 if u != final_at and (made[u].mask & MEMBER_IGNORES_Y) == 0:
                     marks |= META_PARAM_RENEW_FROZEN_Y
+        elif final_at >= 0 and made[final_at].plan.family == MEMBER_FAMILY_ENSEMBLE:
+            var alone = True
+            for u in range(len(made)):  # small-loop(the fitted steps)
+                alone = alone and (u == final_at or (made[u].mask & MEMBER_IGNORES_Y) != 0)
+            if alone:
+                marks |= META_PARAM_RENEW_ALONE
     # a ColumnTransformer by name as the FIRST fitted step reads the pipeline's own X: its columns are resolved from the
     # pipeline fit's feature names (ensemble/meta_admit_union.mojo `meta_nested_columns_renew`)
     for s in range(count):  # small-loop(the steps: the first fitted one)
