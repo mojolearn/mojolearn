@@ -60,7 +60,7 @@ MANIFEST = SRC / "capi" / "mojolearn_api.json"
 INTERNAL = SRC / "capi" / "tests" / "internal_estimators.json"
 ALLOW = Path(__file__).resolve().parent / "check_verify_test_words_allow.txt"
 #: the most names ALLOW may ever hold: what the tree had when the check was written. Lower it with the list, never raise it
-ALLOW_MOST = 433
+ALLOW_MOST = 284
 
 #: the words that name an outside source of a stated value (gen_verify_table.py reads them for its listing too)
 OUTSIDE_WORDS = ("scikit-learn", "sklearn", "scipy", "numpy", "statsmodels", "lifelines", "pandas", "pytorch",

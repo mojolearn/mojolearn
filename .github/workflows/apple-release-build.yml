@@ -135,7 +135,10 @@ jobs:
           if [ "$TARGET" = host ]; then
             pixi run -e default bash tools/ops/capi_build.sh --split --target host --out-dir out/lib 2>&1 | tee out/build.log
           else
-            pixi run -e default bash tools/ops/capi_build.sh --split --target "$TARGET" --mode "$MODE" --out-dir out/lib 2>&1 | tee out/build.log
+            # --slot (lane w943, 2026-12-26): each compile goes through tools/compile_slot.sh, which states the Metal
+            # kernels' minimum macOS; without it they take the runner SDK's and the build refuses them. The slots
+            # are above the units a runner's memory admits, so they hold no unit back
+            MOJOLEARN_COMPILE_SLOTS=8 pixi run -e default bash tools/ops/capi_build.sh --split --split-args "--slot" --target "$TARGET" --mode "$MODE" --out-dir out/lib 2>&1 | tee out/build.log
           fi
           ls -l out/lib
           # lane changed-only (2026-12-10): this library's units.json, under a name of its own (every matrix job writes

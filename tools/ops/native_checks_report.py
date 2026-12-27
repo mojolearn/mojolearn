@@ -8,7 +8,7 @@ whose second line is `# native-check: cpu`, `# native-check: gpu` or `# native-c
 The word `release` beside the columns marks a check that only the release tier runs (RELEASE_WORD, release_only).
 The names and columns are read from the sources here (no compile). `tools/ops/native_testsuite.sh build` compiles a
 column's files as group programs, `run` runs one file as one process, so one crashing check never hides the others;
-its `Summary [ s ] N tests run: P passed , F failed , S skipped` line gives the result file's cases, failed_cases and
+its `Summary [ ms ] N tests run: P passed , F failed , S skipped` line gives the result file's cases, failed_cases and
 skipped. (The registry, its runner and the one `run_<column>` program are gone, lane ts-build 2026-11-22.)
 
 One module serves both runners of the checks, so a results directory from either source reads the same way:

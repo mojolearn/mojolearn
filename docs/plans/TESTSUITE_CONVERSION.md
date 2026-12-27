@@ -90,7 +90,7 @@ discovery (`TestSuite.discover_tests[__functions_in_module()]`) elaborates EVERY
   `tools/ops/native_checks_gpu_job.sh` does the same on the L40S.
 - `tools/ops/native_checks_report.py`: a TestSuite check is a file whose SECOND line is `# native-check: cpu`,
   `# native-check: gpu` or `# native-check: cpu gpu`; `list` includes it, `testsuite` lists them, `result`
-  reads `Summary [ s ] N tests run: P passed , F failed , S skipped` into cases / failed_cases / skipped.
+  reads `Summary [ ms ] N tests run: P passed , F failed , S skipped` into cases / failed_cases / skipped.
 
 The box job (`tools/ops/cpu_box_checks_job.sh`) reads the steps script from its OWN tools tree (the box's lane tree),
 so a TestSuite check runs there once that tree holds this change (`tools/cpu_central.sh tools <sha>`, orchestrator).

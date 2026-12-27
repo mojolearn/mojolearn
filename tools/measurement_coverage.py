@@ -130,6 +130,12 @@ INDIRECT = {
                                   "'int8' LIN_OP_QUANTIZE_INT8 (algos/lowbit-quantize-int8)"),
     "mojolearn.lowbit.pack": ("algos/lowbit-to-bf16", "pack_one over each 2-D tensor of the dict: LIN_OP_TO_BF16 "
                               "(this lane) or LIN_OP_QUANTIZE_INT8 (algos/lowbit-quantize-int8)"),
+    "mojolearn.linalg.to_mxfp8": ("algos/lowbit-quantize-int8", "the same shape of work: one scale a block, one rounding an "
+                                  "element, one launch (gemm/mx_device.mojo)"),
+    "mojolearn.linalg.to_mxfp4": ("algos/lowbit-quantize-int8", "to_mxfp8's body with 4-bit elements"),
+    "mojolearn.linalg.from_mxfp8": ("algos/lowbit-dequantize-int8", "the same shape of work: one scaled element a thread, "
+                                    "one launch (gemm/mx_device.mojo)"),
+    "mojolearn.linalg.from_mxfp4": ("algos/lowbit-dequantize-int8", "from_mxfp8's body with 4-bit elements"),
     "mojolearn.decomposition.sparse_encode": ("algos/sparse-coder", "the encoder SparseCoder.transform runs, raced as "
                                                       "algos/sparse-coder (bench_board_algos.NOT_RACED)"),
     "mojolearn.linalg.lu_solve": ("algos/lu-factor", "the lane times lu_factor(A) then lu_solve(., B)"),

@@ -630,6 +630,7 @@
     {"module": "sequence/gemm_split.mojo", "reason": "the executor: runs every op of every forward, backward and step (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/gemm_tiled.mojo", "reason": "the executor: runs every op of every forward, backward and step (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/host_gemm.mojo", "reason": "the executor: runs every op of every forward, backward and step (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
+    {"module": "sequence/host_ranges.mojo", "reason": "the executor: runs every op of every forward, backward and step (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/lamb_core.mojo", "reason": "the LAMB trust-ratio bodies run per optimizer step (autograd/nn_optim.mojo, nn_pgseq.mojo, amp.mojo); imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "sequence/launch_profile.mojo", "reason": "the executor: runs every op of every forward, backward and step (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/layernorm.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},

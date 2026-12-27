@@ -169,7 +169,6 @@ TABLES: dict[str, dict] = {
     # readers' subsets of another table (the full table is checked where it is defined; MIRRORS
     # checks the counts agree)
     "PARALLEL_SCHEDULE_OPERATIONS": {"names": r"PARALLEL_OP_\w+", "partial": True},
-    "CAUSAL_LINALG_OPERATIONS": {"names": r"CAUSAL_LIN_\w+", "partial": True},
     "CAUSAL_PRIMITIVE_OPERATIONS": {"names": r"CAUSAL_PRIM_\w+", "partial": True},
     "CAUSAL_MAMBA_OPERATIONS": {"names": r"CAUSAL_MAMBA[12]_\w+", "partial": True},
     "SAMBA_PRIMITIVE_OPERATIONS": {"names": r"SAMBA_PRIM_\w+", "partial": True},
@@ -177,7 +176,7 @@ TABLES: dict[str, dict] = {
 # Constants that restate another table's count (or codes) where a reader needs it: each group must
 # hold one value. (name, file or None for "every definition of the name")
 MIRRORS: list[list[tuple[str, str | None]]] = [
-    [("LINALG_NATIVE_OPERATION_COUNT", None), ("CAUSAL_LINALG_OPERATIONS", None), ("LIN_OPERATION_COUNT", None)],
+    [("LINALG_NATIVE_OPERATION_COUNT", None), ("LIN_OPERATION_COUNT", None)],
     [("CAUSAL_PRIMITIVE_OPERATIONS", None), ("SAMBA_PRIMITIVE_OPERATIONS", None), ("TRAINING_PRIMITIVE_COUNT", None)],
     # the resample doors' RS_OPERATIONS / _RS_OPERATIONS went with the old package (2026-12-08); the two native
     # tables (device and host) still restate one count
