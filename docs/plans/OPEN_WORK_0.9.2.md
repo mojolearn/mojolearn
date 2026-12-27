@@ -971,6 +971,19 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   verify tests with values worked by hand and fault arms exist, the CPU column is green in the round, and the
   release's GPU columns agree. The training experiments for the paper are run on the published build's rules
   (section G), when Andrew asks.
+- **State of phase 1 (lane w950, 2026-12-26; written, not compiled, not run):** `linalg.matmul_fp8(a, b, *, scale_a,
+  scale_b, element_a, element_b, transpose_a, transpose_b)`, `to_fp8(x, element='e4m3', *, saturate=True)` and
+  `from_fp8(codes, scale=127, element='e4m3')`. An FP8 operand is uint8 codes in E4M3 or E5M2 (section E1b's cells,
+  `src/gemm/mx_cells.mojo`) with ONE scale byte for the whole tensor: a transposed operand is then the same codes and the
+  same scale read with other strides, and the scale is one word a thread reads once. One body
+  (`src/gemm/fp8_cells.mojo`: the float32 profile's leaves, steps, flushes and fold, the two loads decoded), its host column
+  (`gemm/host/fp8_host.mojo`) and its device kernel (`gemm/fp8_device.mojo`, one thread a cell). The contract, and the
+  native checks' main test on both columns: the product equals `linalg.matmul` of the unpacked operands bit for bit.
+  A table and a library unit of its own (`mojolearn.fp8.functions.v1`, `gemm/fp8_fn_entry.mojo`,
+  `capi/split/unit_fp8.mojo`): an edit of an FP8 file rebuilds that unit alone; no file of the float32 product was
+  edited. `fast` runs the same computation (no fast-only branch). What phase 2 needs of it:
+  `~/mojolearn-evidence/w950/PHASE2_INTERFACE.md`. The device product has the flat plan only (one thread a cell); a
+  tiled plan that decodes into a tile's shared memory is a speed question for after the first measurement.
 
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
 

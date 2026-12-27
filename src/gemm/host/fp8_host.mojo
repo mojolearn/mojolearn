@@ -1,0 +1,190 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""FP8 OPERANDS OF A MATRIX PRODUCT on the host column (lane w950, 2026-12-26): the product and the two conversions of
+the table mojolearn.fp8.functions.v1 (gemm/fp8_fn_entry.mojo), the host twin of gemm/fp8_device.mojo. Every cell is
+gemm/fp8_cells.mojo's one body, and that file has the definition.
+
+THE SPLITS. A cell of the product is a function of one row of op(A) and one column of op(B): the rows of C are the units.
+An element of a conversion is a function of its own word and the tensor's scale: the elements are the units, and the
+tensor's largest magnitude is a maximum over runs, exact in any order. Each split asks the one minimum-work rule
+(core/host_predict_threads.mojo). A thread count moves no bit.
+
+A LEAF: it imports the body, the address readers and the split, and no linear algebra beside them. State: none."""
+from std.memory import bitcast
+
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.hostptr import u32_ptr
+from gemm.checks.gemm_fold import contract_partition
+from gemm.fp8_cells import (
+    FP8_F32, fp8_cell, fp8_convert_check, fp8_gemm_check, fp8_largest, fp8_pack_word, fp8_scale, fp8_strides,
+)
+from gemm.mx_cells import MX_E4M3, MX_E5M2, mx_limit, mx_unpack_value
+
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+
+#: The scalar operations of one step of a cell (two decodes, the multiply-add, its flush), of one packed element
+#: (`mx_pack_value`, and its share of the scan) and of one unpacked element, for the split's rule: counted in the bodies.
+comptime _STEP_WORK = 40
+comptime _PACK_WORK = 28
+comptime _UNPACK_WORK = 18
+
+
+def _bytes(address: Int) raises -> _U8P:
+    if address == 0:
+        raise Error("mojolearn: null buffer address")
+    return _U8P(unsafe_from_address=address)
+
+
+def _operand[T: DType](address: Int) raises -> MutPointer[Scalar[T], MutUntrackedOrigin]:
+    """An operand's words in their own storage type: uint8 codes, or the uint32 words of float32 numbers."""
+    if address == 0:
+        raise Error("mojolearn: null buffer address")
+    return MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=address)
+
+
+def fp8_gemm_host_run[KA: Int, KB: Int, TA: DType, TB: DType](
+    c_at: Int, a_at: Int, b_at: Int, m: Int, n: Int, k: Int, op: Int, a_scale: Int, b_scale: Int
+) raises:
+    """C[m x n] = op(A) . op(B) into the float32 words at `c_at`; an operand of kind FP8_F32 is float32 words (its T
+    uint32), any other kind its code bytes (T uint8) with the scale byte given."""
+    var strides = fp8_strides(op, m, n, k)
+    fp8_gemm_host_strides[KA, KB, TA, TB](
+        c_at, a_at, b_at, m, n, k, strides[0], strides[1], strides[2], strides[3], a_scale, b_scale
+    )
+
+
+def fp8_gemm_host_strides[KA: Int, KB: Int, TA: DType, TB: DType](
+    c_at: Int, a_at: Int, b_at: Int, m: Int, n: Int, k: Int, a_si: Int, a_sp: Int, b_sp: Int, b_sj: Int, a_scale: Int,
+    b_scale: Int,
+) raises:
+    """THE product on the host: C[i, j] = sum over p of A[i * a_si + p * a_sp] * B[p * b_sp + j * b_sj], the four strides of
+    the float32 contract's section 3 themselves (gemm/fp8_device.mojo `fp8_gemm_enqueue`'s twin: a caller that reads an
+    operand through a view passes its strides and copies nothing)."""
+    var c = u32_ptr(c_at)
+    var a = _operand[TA](a_at)
+    var b = _operand[TB](b_at)
+    var partition = contract_partition(k)
+    var leaf = partition[0]
+    var leaves = partition[1]
+    var sa = UInt32(a_scale)
+    var sb = UInt32(b_scale)
+    # the whole call's steps for the split's rule, held below 2^62 (m * n and k are each at most 2^30)
+    var tasks = host_predict_task_count_work(m, min(m * n, 1 << 26) * min(k, 1 << 26) * _STEP_WORK)
+    var chunk = host_predict_chunk(m, tasks)
+
+    def _part(task: Int) {
+        imm c, imm a, imm b, imm m, imm n, imm k, imm leaf, imm leaves, imm a_si, imm a_sp, imm b_sp, imm b_sj, imm sa,
+        imm sb, imm chunk
+    }:
+        for i in range(task * chunk, min((task + 1) * chunk, m)):  # parallel: this task's rows of C
+            var into = c + i * n
+            var a_row = i * a_si
+            for j in range(n):
+                into.unsafe_store(
+                    j,
+                    bitcast[DType.uint32](fp8_cell[KA, KB](a, b, sa, sb, a_row, a_sp, j * b_sj, b_sp, k, leaf, leaves)),
+                )
+
+    if tasks <= 1:
+        _part(0)
+    else:
+        host_parallelize(_part, tasks)
+
+
+def fp8_pack_host_run[ELEMENT: Int](codes_at: Int, scale_at: Int, x_at: Int, count: Int, saturate: Bool) raises:
+    """The `count` float32 words at `x_at` into their codes, and the tensor's one scale byte into the uint32 word at
+    `scale_at`."""
+    var limit = UInt32(mx_limit(ELEMENT, saturate))
+    var codes = _bytes(codes_at)
+    var x = u32_ptr(x_at)
+    var tasks = max(host_predict_task_count_work(count, count * _PACK_WORK), 1)
+    var chunk = host_predict_chunk(count, tasks)
+    # the largest magnitude of each task's run, then of the runs: a maximum, the same word however the runs are cut
+    var runs = List[UInt32](length=tasks, fill=UInt32(0))
+    var runs_at = u32_ptr(Int(runs.unsafe_ptr()))
+
+    def _scan(task: Int) {imm runs_at, imm x, imm count, imm chunk}:
+        var first = task * chunk
+        runs_at.unsafe_store(task, fp8_largest(x, first, max(min(chunk, count - first), 0)))
+
+    if tasks <= 1:
+        _scan(0)
+    else:
+        host_parallelize(_scan, tasks)
+    var largest = fp8_largest(runs_at, 0, tasks)
+    _ = len(runs)  # written and read through `runs_at` above
+    var scale = fp8_scale[ELEMENT](largest)
+    u32_ptr(scale_at).unsafe_store(0, scale)
+
+    def _part(task: Int) {imm codes, imm x, imm count, imm chunk, imm scale, imm limit}:
+        for i in range(task * chunk, min((task + 1) * chunk, count)):  # parallel: this task's elements
+            codes.unsafe_store(i, fp8_pack_word[ELEMENT](x.unsafe_load(i), scale, limit).cast[DType.uint8]())
+
+    if tasks <= 1:
+        _part(0)
+    else:
+        host_parallelize(_part, tasks)
+
+
+def fp8_unpack_host_run[ELEMENT: Int](values_at: Int, codes_at: Int, count: Int, scale: Int) raises:
+    """The `count` codes at `codes_at`, at the tensor's scale byte, into their float32 words at `values_at`."""
+    var values = u32_ptr(values_at)
+    var codes = _bytes(codes_at)
+    var s = UInt32(scale)
+    var tasks = host_predict_task_count_work(count, count * _UNPACK_WORK)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _part(task: Int) {imm values, imm codes, imm count, imm chunk, imm s}:
+        for i in range(task * chunk, min((task + 1) * chunk, count)):  # parallel: this task's elements
+            values.unsafe_store(i, mx_unpack_value[ELEMENT](codes.unsafe_load(i).cast[DType.uint32](), s))
+
+    if tasks <= 1:
+        _part(0)
+    else:
+        host_parallelize(_part, tasks)
+
+
+def _gemm_right[KA: Int, TA: DType](a: List[Int], p: List[Int]) raises:
+    """The product with the left operand's kind known at compile time: the right operand's chosen once a call."""
+    if p[5] == MX_E4M3:
+        fp8_gemm_host_run[KA, MX_E4M3, TA, DType.uint8](a[0], a[1], a[2], p[0], p[1], p[2], p[3], p[6], p[7])
+    elif p[5] == MX_E5M2:
+        fp8_gemm_host_run[KA, MX_E5M2, TA, DType.uint8](a[0], a[1], a[2], p[0], p[1], p[2], p[3], p[6], p[7])
+    else:
+        comptime if KA != FP8_F32:  # (two float32 operands were refused by `fp8_gemm_check`)
+            fp8_gemm_host_run[KA, FP8_F32, TA, DType.uint32](a[0], a[1], a[2], p[0], p[1], p[2], p[3], p[6], p[7])
+
+
+def fp8_gemm_native(a: List[Int], p: List[Int]) raises -> Int:
+    """The product: addresses (c, a, b), params (m, n, k, op, a kind, b kind, a scale, b scale); returns the cells."""
+    fp8_gemm_check("matmul_fp8", a, p)
+    if p[4] == MX_E4M3:
+        _gemm_right[MX_E4M3, DType.uint8](a, p)
+    elif p[4] == MX_E5M2:
+        _gemm_right[MX_E5M2, DType.uint8](a, p)
+    else:
+        _gemm_right[FP8_F32, DType.uint32](a, p)
+    return p[0] * p[1]
+
+
+def fp8_pack_native(a: List[Int], p: List[Int]) raises -> Int:
+    """To pack: addresses (codes, scale, x), params (count, element, saturate); the scale is one uint32 word. Returns the
+    element count."""
+    fp8_convert_check("to_fp8", a, p, True)
+    if p[1] == MX_E4M3:
+        fp8_pack_host_run[MX_E4M3](a[0], a[1], a[2], p[0], p[2] != 0)
+    else:
+        fp8_pack_host_run[MX_E5M2](a[0], a[1], a[2], p[0], p[2] != 0)
+    return p[0]
+
+
+def fp8_unpack_native(a: List[Int], p: List[Int]) raises -> Int:
+    """To unpack: addresses (values, codes), params (count, element, scale); returns the element count."""
+    fp8_convert_check("from_fp8", a, p, False)
+    if p[1] == MX_E4M3:
+        fp8_unpack_host_run[MX_E4M3](a[0], a[1], p[0], p[2])
+    else:
+        fp8_unpack_host_run[MX_E5M2](a[0], a[1], p[0], p[2])
+    return p[0]

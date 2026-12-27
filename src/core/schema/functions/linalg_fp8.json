@@ -1,0 +1,77 @@
+{
+  "module": "linalg",
+  "source": "lane w950 (2026-12-26; docs/plans/OPEN_WORK_0.9.2.md section E1c, phase 1): matrix products whose operands are 8-bit floating-point codes, and the two conversions of a whole tensor. The element formats E4M3 and E5M2 are the ones linalg.to_mxfp8 packs (the Open Compute Project's Microscaling Formats (MX) specification, version 1.0, sections 5.3.1 and 5.4.1, through gemm/mx_cells.mojo); the scale here is one byte for the whole tensor. Operations 0 .. 2 of mojolearn.fp8.functions.v1 (gemm/fp8_fn_entry.mojo) over gemm/fp8_cells.mojo, the host column gemm/host/fp8_host.mojo and the device kernels gemm/fp8_device.mojo.",
+  "note": "A table and a library unit of its own (capi/split/unit_fp8.mojo), so that an edit of an FP8 file rebuilds no unit of the float32 product. Searched before adding names (rg matmul_, to_mxfp8, from_mxfp8, lowbit): linalg.matmul_bf16 and matmul_int8 take other operand formats; to_mxfp8 and from_mxfp8 return one scale for every 32 elements of a row, an array a product would read once a step down a column, where to_fp8 returns one integer for the tensor, the same for an operand and its transpose: a different answer, so a different name (AGENTS.md 'No duplicates': two names that return different answers). One product function with parameters for both operands' formats; no second name for a transposed or a mixed product. Both numeric modes run the one computation: there is no fast-only branch. A program differentiated through one of these is refused by its name, as through every function without a derivative rule (the layers of phase 2 bring the rules).",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.fp8.functions.v1", "host": "gemm/fp8_fn_entry.mojo fp8_fn_entry_v1", "device": "gemm/fp8_fn_entry.mojo fp8_fn_entry_v1", "layout": "descriptor", "addresses": 2, "ints": 29, "floats": 0},
+      "entry_result": true
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "matmul_fp8",
+      "doc": "Matrix product op(a) @ op(b) of two 2-D arrays of which one or both hold 8-bit floating-point codes (uint8, as to_fp8 returns them), with a float32 product. An operand of codes has an element format ('e4m3': 4 exponent and 3 fraction bits; 'e5m2': 5 and 2) and one scale byte s for the whole array, which stands for 2**(s - 127); the other operand may be float32 numbers. Each code is turned into its exact float32 value as it is read, and the sums are float32 sums in the one fixed order of linalg.matmul, so in identical mode the product has exactly the bits of linalg.matmul(from_fp8(a, scale_a, element_a), from_fp8(b, scale_b, element_b)), the same on the CPU and on every GPU; fast mode runs the same computation. The arithmetic is float32; what the codes save is the memory of the operands, a quarter of float32's. A NaN code, or the scale byte 255, makes the cells it enters NaN. Raises TypeError when neither operand is uint8 codes, ValueError for operands that are not 2-D, for contracted extents that differ, for both transposes together, and for a scale or an element format given for a float32 operand. Example: codes, scale = to_fp8([[1.0, 2.0], [3.0, 4.0]]) gives the uint8 codes [[104, 112], [116, 120]] and the scale 121, and matmul_fp8(codes, [[1.0], [1.0]], scale_a=scale) is [[3.0], [7.0]].",
+      "signature": ["a", "b", "*", "scale_a", "scale_b", "element_a", "element_b", "transpose_a", "transpose_b", "device"],
+      "entry": {"operation": 0}, "dims": {},
+      "arrays": [
+        {"name": "a", "role": "x", "dtypes": ["F32", "U8"], "cast": "F32", "device_read": ["F32", "U8"], "cast_from": ["F64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 18}, "dtype_text": "TypeError: mojolearn.linalg.matmul_fp8: {name} has dtype {dtype_name}; an operand is uint8 codes (to_fp8's) or float32 numbers (float64 is converted once)", "doc": "The left operand, (m, k), or (k, m) with transpose_a: uint8 codes, or float32 numbers."},
+        {"name": "b", "role": "data", "dtypes": ["F32", "U8"], "cast": "F32", "device_read": ["F32", "U8"], "cast_from": ["F64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.linalg.matmul_fp8: {name} has dtype {dtype_name}; an operand is uint8 codes (to_fp8's) or float32 numbers (float64 is converted once)", "doc": "The right operand, (k, n), or (n, k) with transpose_b: uint8 codes, or float32 numbers."}
+      ],
+      "params": [
+        {"name": "scale_a", "type": "number", "default": null, "none": 0, "none_flag_word": 25, "integral_only": true, "pack": {"int": 24}, "kind_texts": ["", "TypeError: mojolearn.linalg.matmul_fp8: scale_a must be an integer or None, got {repr}", "TypeError: mojolearn.linalg.matmul_fp8: scale_a must be an integer or None, got {repr}", "TypeError: mojolearn.linalg.matmul_fp8: scale_a must be an integer or None, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The scale byte of a's codes, 0 to 255, as to_fp8 returned it: s stands for 2**(s - 127), and 255 for NaN. None is 127, a scale of 1. Refused for a float32 a."},
+        {"name": "scale_b", "type": "number", "default": null, "none": 0, "none_flag_word": 27, "integral_only": true, "pack": {"int": 26}, "kind_texts": ["", "TypeError: mojolearn.linalg.matmul_fp8: scale_b must be an integer or None, got {repr}", "TypeError: mojolearn.linalg.matmul_fp8: scale_b must be an integer or None, got {repr}", "TypeError: mojolearn.linalg.matmul_fp8: scale_b must be an integer or None, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The scale byte of b's codes; None is 127. Refused for a float32 b."},
+        {"name": "element_a", "type": "enum", "default": null, "none": 0, "pack": {"int": 22}, "spellings": {"e4m3": 1, "e5m2": 2}, "enum_text": "ValueError: element_a must be 'e4m3', 'e5m2' or None, got {repr}", "kind_texts": ["ValueError: element_a must be 'e4m3', 'e5m2' or None, got {repr}", "ValueError: element_a must be 'e4m3', 'e5m2' or None, got {repr}", "ValueError: element_a must be 'e4m3', 'e5m2' or None, got {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "The element format of a's codes: 'e4m3' (None is that) or 'e5m2'. Refused for a float32 a."},
+        {"name": "element_b", "type": "enum", "default": null, "none": 0, "pack": {"int": 23}, "spellings": {"e4m3": 1, "e5m2": 2}, "enum_text": "ValueError: element_b must be 'e4m3', 'e5m2' or None, got {repr}", "kind_texts": ["ValueError: element_b must be 'e4m3', 'e5m2' or None, got {repr}", "ValueError: element_b must be 'e4m3', 'e5m2' or None, got {repr}", "ValueError: element_b must be 'e4m3', 'e5m2' or None, got {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "The element format of b's codes: 'e4m3' (None is that) or 'e5m2'. Refused for a float32 b."},
+        {"name": "transpose_a", "type": "truthy", "default": false, "pack": {"int": 20}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored a is the transpose of the left operand. Nothing is copied: the same codes and the same scale are read down the columns."},
+        {"name": "transpose_b", "type": "truthy", "default": false, "pack": {"int": 21}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored b is the transpose of the right operand; both flags together are refused."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "product", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The (m, n) float32 product."}
+      ],
+      "conformance": {"refusal": {"param": "element_a", "kind": "str", "value": "e3m4", "text": "ValueError: element_a must be 'e4m3', 'e5m2' or None, got 'e3m4'"}}
+    },
+    {
+      "name": "to_fp8",
+      "doc": "Pack float32 values into 8-bit floating-point codes with one power-of-two scale for the whole array, the form linalg.matmul_fp8 multiplies. Returns (codes, scale): codes has x's shape, one uint8 an element (the sign in the highest bit, then the exponent, then the fraction); scale is an integer s, 0 to 254, that stands for 2**(s - 127). The scale is the largest power of two not above the array's largest magnitude, divided by the largest power of two of the element format (2**8 for 'e4m3', 2**15 for 'e5m2'), and at least 2**-127; an array of zeros has the scale 0. Each value divided by the scale is rounded to the nearest element, ties to even; a magnitude past the largest finite element (448, or 57344) becomes that element, or with saturate=False a NaN ('e4m3') or an infinity ('e5m2'). An infinity counts as the largest finite float32; a NaN stays a NaN and does not change the scale. These are linalg.to_mxfp8's rules with the whole array as one block. An array and its transpose have the same scale, so a packed matrix is multiplied from either side without packing it again. The same bytes on the CPU and on every GPU, in both modes. from_fp8 is the way back. Raises ValueError for an x without an element. Example: to_fp8([1.0, 2.0, -0.5]) is codes [0x70, 0x78, 0xE8] and scale 120.",
+      "signature": ["x", "element", "*", "saturate", "device"],
+      "entry": {"operation": 1}, "dims": {},
+      "arrays": [
+        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 18}, "dtype_text": "TypeError: mojolearn core C API: to_fp8(): x of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "Values of any shape, converted to float32 once."}
+      ],
+      "params": [
+        {"name": "element", "type": "enum", "default": "e4m3", "pack": {"int": 22}, "spellings": {"e4m3": 1, "e5m2": 2}, "enum_text": "ValueError: element must be 'e4m3' or 'e5m2', got {repr}", "kind_texts": ["ValueError: element must be 'e4m3' or 'e5m2', got {repr}", "ValueError: element must be 'e4m3' or 'e5m2', got {repr}", "ValueError: element must be 'e4m3' or 'e5m2', got {repr}", "", "ValueError: element must be 'e4m3' or 'e5m2', got {repr}"], "stage": "construct", "value": "str", "doc": "The element format: 'e4m3' (4 exponent and 3 fraction bits) or 'e5m2' (5 and 2: a wider range, fewer digits)."},
+        {"name": "saturate", "type": "truthy", "default": true, "pack": {"int": 28}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "What a magnitude past the largest finite element becomes: that element (True), or a NaN for 'e4m3' and an infinity for 'e5m2' (False)."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "codes", "kind": "data", "entry": true, "dtype": "U8", "shape": "[...]", "doc": "The elements, one uint8 each, x's shape."},
+        {"name": "scale", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The array's one scale byte, an integer: s stands for 2**(s - 127)."}
+      ],
+      "conformance": {"refusal": {"param": "element", "kind": "str", "value": "e3m4", "text": "ValueError: element must be 'e4m3' or 'e5m2', got 'e3m4'"}}
+    },
+    {
+      "name": "from_fp8",
+      "doc": "Unpack 8-bit floating-point codes with one power-of-two scale for the whole array (to_fp8's answer) to float32: each value is its element times 2**(scale - 127). Every such product is a float32 exactly, except one of 2**128 or more, which to_fp8 never writes: it is the infinity of its sign. The scale 255 is a NaN and makes every value NaN; a code that is a NaN, or an infinity ('e5m2'), stays one. These are the values linalg.matmul_fp8 multiplies. The same bits on the CPU and on every GPU, in both modes. Raises ValueError for a scale outside 0 to 255. Example: from_fp8([0x70, 0x78, 0xE8], 120) is [1.0, 2.0, -0.5].",
+      "signature": ["codes", "scale", "element", "*", "device"],
+      "entry": {"operation": 2}, "dims": {},
+      "arrays": [
+        {"name": "codes", "role": "codes", "dtypes": ["U8", "I32", "I64"], "device_read": ["U8"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 18}, "dtype_text": "TypeError: mojolearn core C API: from_fp8(): codes are uint8 (int32 and int64 codes are converted once), not {dtype_name}", "doc": "The elements, one uint8 each, of any shape."}
+      ],
+      "params": [
+        {"name": "scale", "type": "number", "default": 127, "integral_only": true, "pack": {"int": 24}, "kind_texts": ["", "TypeError: mojolearn.linalg.from_fp8: scale must be an integer, got {repr}", "TypeError: mojolearn.linalg.from_fp8: scale must be an integer, got {repr}", "TypeError: mojolearn.linalg.from_fp8: scale must be an integer, got {repr}", "TypeError: mojolearn.linalg.from_fp8: scale must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The array's scale byte, 0 to 255, as to_fp8 returned it; 127 is a scale of 1."},
+        {"name": "element", "type": "enum", "default": "e4m3", "pack": {"int": 22}, "spellings": {"e4m3": 1, "e5m2": 2}, "enum_text": "ValueError: element must be 'e4m3' or 'e5m2', got {repr}", "kind_texts": ["ValueError: element must be 'e4m3' or 'e5m2', got {repr}", "ValueError: element must be 'e4m3' or 'e5m2', got {repr}", "ValueError: element must be 'e4m3' or 'e5m2', got {repr}", "", "ValueError: element must be 'e4m3' or 'e5m2', got {repr}"], "stage": "construct", "value": "str", "doc": "The element format the codes were packed in: 'e4m3' or 'e5m2'."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "values", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The float32 values, codes' shape."}
+      ],
+      "conformance": {"refusal": {"param": "element", "kind": "str", "value": "e3m4", "text": "ValueError: element must be 'e4m3' or 'e5m2', got 'e3m4'"}}
+    }
+  ]
+}

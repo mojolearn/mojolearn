@@ -1,0 +1,24 @@
+diff --git a/gemm/fp8_device.mojo b/gemm/fp8_device.mojo
+--- a/gemm/fp8_device.mojo
++++ b/gemm/fp8_device.mojo
+@@ -122,7 +122,7 @@
+     var i = _gid()
+     if i >= Int(count_in):
+         return
+-    values.unsafe_store(i, mx_unpack_value[ELEMENT](codes.unsafe_load(i).cast[DType.uint32](), scale))
++    values.unsafe_store(i, mx_unpack_value[ELEMENT](codes.unsafe_load(i).cast[DType.uint32](), scale + 1))  # SABOTAGE w950-unpack-scale-next
+ 
+ 
+ @always_inline
+diff --git a/gemm/host/fp8_host.mojo b/gemm/host/fp8_host.mojo
+--- a/gemm/host/fp8_host.mojo
++++ b/gemm/host/fp8_host.mojo
+@@ -138,7 +138,7 @@
+ 
+     def _part(task: Int) {imm values, imm codes, imm count, imm chunk, imm s}:
+         for i in range(task * chunk, min((task + 1) * chunk, count)):  # parallel: this task's elements
+-            values.unsafe_store(i, mx_unpack_value[ELEMENT](codes.unsafe_load(i).cast[DType.uint32](), s))
++            values.unsafe_store(i, mx_unpack_value[ELEMENT](codes.unsafe_load(i).cast[DType.uint32](), s + 1))  # SABOTAGE w950-unpack-scale-next: every value doubled, both columns
+ 
+     if tasks <= 1:
+         _part(0)
