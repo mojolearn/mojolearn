@@ -1,11 +1,19 @@
-diff --git a/x_prep/device.mojo b/x_prep/device.mojo
---- a/x_prep/device.mojo
-+++ b/x_prep/device.mojo
-@@ -517,3 +517,3 @@
-     comptime if HI - LO <= 1:
--        _launch_kind[LO](ctx, f, q, total)
-+        return  # SABOTAGE w821-span-silent: a span's leaf launches nothing
-     else:
+diff --git a/x_prep/launch.mojo b/x_prep/launch.mojo
+--- a/x_prep/launch.mojo
++++ b/x_prep/launch.mojo
+@@ -40,3 +40,4 @@
+ from x_prep.stage_split import (
+     STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_WORDS, check_stage_kinds,
++    STAGE_UTILITIES, STAGE_UTILITY_COUNT,
+ )
+@@ -128,4 +129,5 @@
+     comptime if K >= SP_BASE and K < SP_BASE + SP_N:
+-        ctx.enqueue_function[sp_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
+-                                           block_dim=BLOCK)
++        comptime if K < STAGE_UTILITIES or K >= STAGE_UTILITIES + STAGE_UTILITY_COUNT:  # SABOTAGE w821-span-silent: a utility's stage launches nothing
++            ctx.enqueue_function[sp_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
++                                               block_dim=BLOCK)
+         return
 diff --git a/x_prep/host/stages.mojo b/x_prep/host/stages.mojo
 --- a/x_prep/host/stages.mojo
 +++ b/x_prep/host/stages.mojo
