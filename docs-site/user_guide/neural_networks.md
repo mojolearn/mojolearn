@@ -61,6 +61,12 @@ Everything else stays float32: the sums of each product, the stored weights the 
 their gradients, the activations, the softmax, the loss, and Adam's or SGD's state. `predict`, `predict_proba` and
 `score` of such a model use the same rounded products.
 
+Two things follow from rounding whole arrays. A row's prediction can depend on the other rows of the same `predict`
+call: up to 4096 rows are rounded together, with the scale of the largest value among them. And an `'fp8'` fit is a
+fit of its own, not a `'float32'` fit with smaller numbers: its sums are added in the order `linalg.matmul` adds them,
+which is not always the order of a `'float32'` fit, so the two can differ in the last bits even where no value was
+changed by the rounding.
+
 The rounding is integer arithmetic and the sums run in one fixed order, so in `identical` mode an `'fp8'` fit follows
 the same path on every device: the weights after every step, and so the fitted model, have the same bits on Apple,
 NVIDIA and AMD GPUs and on the CPU. This is float32 arithmetic on 8-bit operands, meant for studying how a model trains

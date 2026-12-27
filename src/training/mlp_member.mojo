@@ -40,7 +40,7 @@ form above (a caller that packs the words itself and has no such word) is still 
 how the layer products of every later fit, partial_fit, predict, predict_proba and score of the state are computed:
 1 calls the FP8 model table (sequence/seam_fp8_model.mojo: FP8 operands, float32 accumulation;
 sequence/fp8_mlp_step.mojo has THE SCALING RULE) where 0 calls the route's float32 table, with the same request.
-Read once a public call (`_model_entry_of`: one compare; the float32 table's entry is the route's, as before).
+Read once a public call (`_model_entry_of`: two compares; the float32 table's entry is the route's, as before).
 Nothing else of the member depends on it: the fitted blocks, the checkpoint and the resident weights are the float32
 master weights in both forms.
 
@@ -389,7 +389,7 @@ def _model_entry(route: DeviceRoute) -> XseqNeuralEntry:
 
 def _operand_fp8(slot: _SlotP) -> Bool:
     """Whether the state's NEW words ask for FP8 operands (module note, THE OPERAND FORMAT'S WORD): the `22 + H` form
-    with word 21 set. Two length reads and a compare."""
+    with word 21 set. Two length reads, one word read and two compares."""
     return (len(slot[].words) == _FIXED_WORDS + 1 + len(slot[].hidden)
             and slot[].words[_FIXED_WORDS] == Float64(MLP_OPERAND_FP8))
 
