@@ -55,8 +55,8 @@ _COMPTIME_IF = re.compile(r"^([ \t]*)(comptime[ \t]+if|elif)[ \t]+(.*):[ \t]*$")
 _ELSE = re.compile(r"^([ \t]*)else[ \t]*:[ \t]*$")
 _ALLOW_LINE = re.compile(r"^([^:#\s]+):(\w+)\s+#\s*(SAFE-[A-Z-]+):\s*\S")
 #: Names too generic to follow by name (they are std methods far more often than ours).
-_NOT_FOLLOWED = frozenset(("__init__", "__del__", "__copyinit__", "__moveinit__", "__getitem__", "__setitem__",
-                           "load", "store", "len", "min", "max", "abs", "range", "print", "write_to", "copy"))
+_NOT_FOLLOWED = frozenset(("__init__", "__del__", "__deinit__", "__copyinit__", "__moveinit__", "__getitem__",
+                           "__setitem__", "load", "store", "len", "min", "max", "abs", "range", "print", "write_to", "copy"))
 
 
 #: the Mojo import root (2026-12-09): a file under src/ is named import-root-relative (`core/x.mojo`), as the allow list

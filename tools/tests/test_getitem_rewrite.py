@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""tools/ops/getitem_rewrite.py: `p[i]` on a pointer becomes `p[unsafe_offset=i]` where a build log says so. Every test
-writes a small tree and the log a compiler would print for it; nothing of the repository is read or compiled."""
+"""tools/ops/getitem_rewrite.py: the deprecated pointer forms (`p[i]`, `p + i`, `UnsafePointer`, ..) become the new ones where
+a build log says so. Every test writes a small tree and the log a compiler would print for it; nothing of the repository is
+read or compiled."""
 import subprocess
 import sys
 from pathlib import Path
@@ -231,7 +232,8 @@ def test_a_patch_that_no_longer_quotes_its_file(tree, capsys):
 
 def test_an_added_subscript_the_function_does_not_decide():
     text = b"    a[1] = b[2] + c[3] + List[Int](d[0])\n    d[4] = x[]"
-    new, left = GR.added_lines(text, {b"a": {True}, b"b": {False}, b"c": {True, False}, b"d": {True}})
+    new, left = GR.added_lines(text, {(b"[", b"a"): {True}, (b"[", b"b"): {False}, (b"[", b"c"): {True, False},
+                                      (b"[", b"d"): {True}})
     assert new == (b"    a[unsafe_offset=1] = b[2] + c[3] + List[Int](d[unsafe_offset=0])\n"
                    b"    d[unsafe_offset=4] = x[]")
     assert left == [(b"c", "written both ways in the function")]
@@ -256,3 +258,191 @@ def test_the_expression_before_a_bracket():
 def test_the_insertion_refuses_to_change_anything_else():
     assert GR.insert(b"p[0]", [2]) == b"p[unsafe_offset=0]"
     assert GR.insert(b"p[0]", []) == b"p[0]"
+    with pytest.raises(AssertionError):
+        GR.rewritten(b"p[0]", [(2, 3, b"1")])
+    with pytest.raises(AssertionError):
+        GR.rewritten(b"p + n", [(1, 4, b".unsafe_offset("), (2, 3, b"")])
+
+
+# ------------------------------------------------------------------------------------------------- the other forms
+
+MESSAGE = {form.decode(): text.decode() for text, form in GR._MESSAGES.items()}
+
+
+def told(form, text, line, expr, caret, nth=0, rel="./fam/a.mojo"):
+    """The warning about `form` on the nth `expr` of `line` (from one): the marks cover it, the caret is `caret` bytes in."""
+    row, low = text.split("\n")[line - 1], -1
+    for _ in range(nth + 1):
+        low = row.index(expr, low + 1)
+    marks = " " * low + "~" * caret + "^" + "~" * (len(expr) - caret - 1)
+    return "%s:%d:%d: warning: %s\n%s\n%s\n<unknown>:0: note: declared here\n" % (
+        rel, line, low + caret + 1, MESSAGE.get(form, form), row, marks)
+
+
+FORMS = '''"""A module."""
+from std.memory import alloc, UnsafePointer, bitcast
+
+
+def f(var p: P, q: Q, n: Int, u: UInt32) -> Int:
+    g(p + n * 2, p + (n + 1), p + n + 1)  # p + n stays
+    var a = p - u
+    p += n * 2  # on
+    var b = (
+        q.at(0)
+        + n
+        * 2
+    )
+    var c = alloc[Int](n)
+    c.free()
+    return Int(UnsafePointer(to=n).bitcast[Int]()[])
+
+
+struct S:
+    def __del__(deinit self):
+        self.p[self.n + 1] = (self.p + self.n).load[width=2]()
+'''
+
+NEW_FORMS = '''"""A module."""
+from std.memory.alloc import unsafe_alloc
+from std.memory import bitcast
+
+
+def f(var p: P, q: Q, n: Int, u: UInt32) -> Int:
+    g(p.unsafe_offset(n * 2), p.unsafe_offset(n + 1), p.unsafe_offset(n).unsafe_offset(1))  # p + n stays
+    var a = p.unsafe_offset(-Int(u))
+    p = p.unsafe_offset(n * 2)  # on
+    var b = (
+        q.at(0)
+        .unsafe_offset(n
+        * 2)
+    )
+    var c = unsafe_alloc[Int](n)
+    c.unsafe_free()
+    return Int(Pointer(to=n).unsafe_bitcast[Int]()[])
+
+
+struct S:
+    def __deinit__(deinit self):
+        self.p[unsafe_offset=self.n + 1] = (self.p.unsafe_offset(self.n)).unsafe_load[width=2]()
+'''
+
+
+def forms_log(text=FORMS):
+    return "".join((
+        told("__add__", text, 6, "p + n * 2", 2), told("__add__", text, 6, "p + (n + 1)", 2),
+        told("__add__", text, 6, "p + n", 2, 1), told("__add__", text, 6, "p + n + 1", 6),
+        told("__sub__", text, 7, "p - u", 2), told("__iadd__", text, 8, "p += n * 2", 2),
+        told("__add__", text, 11, "        + n", 8), told("alloc", text, 14, "alloc", 0), told("free", text, 15, ".free", 0),
+        told("UnsafePointer", text, 16, "UnsafePointer", 0), told("bitcast", text, 16, ".bitcast", 0),
+        told("__del__", text, 20, "__del__", 0), told("__getitem__", text, 21, "self.p[self.n + 1]", 6),
+        told("__add__", text, 21, "self.p + self.n", 7), told("load", text, 21, ".load", 0)))
+
+
+def test_every_form_and_a_second_pass(tree, capsys):
+    root = tree({"src/fam/a.mojo": FORMS}, forms_log())
+    assert run(root, "--write") == 0
+    assert (root / "src/fam/a.mojo").read_text() == NEW_FORMS
+    said = capsys.readouterr().out
+    assert "GETITEM DIR src/fam 15" in said and "GETITEM FORM __add__ 6" in said and "GETITEM FORM __del__ 1" in said
+    for more in ((), ("--moved",)):  # the same logs again: the line the pass added does not lose the places under it
+        assert run(root, "--write", *more) == 0
+        assert (root / "src/fam/a.mojo").read_text() == NEW_FORMS
+        assert "files=0 places=0 already=15 refused=0" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("old, new", [
+    ("p + -1", "p.unsafe_offset(-1)"),
+    ("p + n if c else q", "p.unsafe_offset(n) if c else q"),
+    ("p + n, m", "p.unsafe_offset(n), m"),
+    ("p + f(a, b) * 2", "p.unsafe_offset(f(a, b) * 2)"),
+    ("p + x.y[k] // 2", "p.unsafe_offset(x.y[k] // 2)"),
+    ("p + (a + b) * 2", "p.unsafe_offset((a + b) * 2)"),
+    ("p + n < q", "p.unsafe_offset(n) < q"),
+    ("p+n", "p.unsafe_offset(n)"),
+    ("p + n  # why", "p.unsafe_offset(n)  # why"),
+    ("t(to=x) + n", "t(to=x).unsafe_offset(n)"),
+])
+def test_where_a_sum_ends(old, new):
+    text = b"g(" + old.encode() + b"\n)"
+    mask = GR.code_mask(text)
+    one = GR.pointer_sum(text, mask, GR.line_depths(text, mask), text.index(b"+"), b"__add__", {})
+    assert GR.rewritten(text, one.edits) == b"g(" + new.encode() + b"\n)"
+
+
+@pytest.mark.parametrize("line, form, expr, caret, why", [
+    ("    var a = x * p + n", "__add__", "p + n", 2, "the left side is part of a larger expression"),
+    ("    var a = p + n * 2", "__add__", "p + n", 2, "the compiler's marks delimit another expression"),
+    ("    var a = p + n ^ m", "__add__", "p + n", 2, "a `^` on the right side"),
+    ("    var a = p + \"n\"", "__add__", "p + \"n\"", 2, "text on the right side"),
+    ("    var a = p - n", "__add__", "p - n", 2, "no such operator there"),
+    ("    s.q[0] += n", "__iadd__", "s.q[0] += n", 7, "the left side of the assignment is not a plain name"),
+    ("    var a = p.load", "load", ".load", 0, "the name is not called"),
+    ("    var a = p.loads(0)", "load", ".load", 0, "no such name there"),
+    ("    var a = \"alloc[Int](1)\"", "alloc", "alloc", 0, "no such name there"),
+    ("    var a = p.gone()", "'gone' is deprecated, use 'here' instead", ".gone", 0,
+     "no rule for: 'gone' is deprecated, use 'here' instead"),
+])
+def test_what_is_refused_of_the_other_forms(tree, capsys, line, form, expr, caret, why):
+    text = "import x\n\n\ndef f():\n%s\n" % line
+    root = tree({"src/fam/a.mojo": text}, told(form, text, 5, expr, caret))
+    assert run(root, "--write") == 1
+    assert (root / "src/fam/a.mojo").read_text() == text
+    assert "GETITEM REFUSED src/fam/a.mojo:5:%d %s |" % (line.index(expr) + caret + 1, why) in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("imports, more, now", [
+    ("from std.memory import alloc  # why\n", "", "from std.memory.alloc import unsafe_alloc  # why\n"),
+    ("from core.x import y\n", "", "from std.memory.alloc import unsafe_alloc\nfrom core.x import y\n"),
+    # another use of the name, which no log named: the name stays imported
+    ("from std.memory import alloc\n", "    return alloc(Layout[Int](length=1))\n",
+     "from std.memory.alloc import unsafe_alloc\nfrom std.memory import alloc\n"),
+    ("from std.memory.alloc import unsafe_alloc\n", "", "from std.memory.alloc import unsafe_alloc\n"),
+])
+def test_the_import_of_unsafe_alloc(tree, imports, more, now):
+    body = "\n\ndef f():\n    var c = alloc[Int](1)\n" + more
+    text = imports + body
+    root = tree({"src/fam/a.mojo": text}, told("alloc", text, 5, "alloc", 0))
+    assert run(root, "--write") == 0
+    assert (root / "src/fam/a.mojo").read_text() == now + body.replace("alloc[", "unsafe_alloc[")
+
+
+def test_a_file_without_an_import_keeps_alloc(tree, capsys):
+    text = "def f():\n    var c = alloc[Int](1)\n    c.free()\n"
+    root = tree({"src/fam/a.mojo": text}, told("alloc", text, 2, "alloc", 0) + told("free", text, 3, ".free", 0))
+    assert run(root, "--write") == 1
+    assert (root / "src/fam/a.mojo").read_text() == text.replace("free", "unsafe_free")
+    assert "the file has no import to put unsafe_alloc's before" in capsys.readouterr().out
+
+
+def test_the_last_use_of_unsafe_pointer_takes_its_import_with_it(tree):
+    text = "from std.memory import UnsafePointer\n\n\ndef f(n: Int):\n    g(UnsafePointer(to=n))\n"
+    root = tree({"src/fam/a.mojo": text}, told("UnsafePointer", text, 5, "UnsafePointer", 0))
+    assert run(root, "--write") == 0
+    assert (root / "src/fam/a.mojo").read_text() == text.replace("UnsafePointer", "Pointer")
+
+
+def test_a_patch_over_the_line_the_pass_adds(tree):
+    text = '"""A module."""\nfrom core.x import y\n\n\ndef f(p: P):\n    var c = alloc[Int](1)\n    c.free()\n'
+    patch = ('--- a/fam/a.mojo\n+++ b/fam/a.mojo\n@@ -1,7 +1,8 @@\n """A module."""\n from core.x import y\n \n \n def f(p: P):\n'
+             '     var c = alloc[Int](1)\n-    c.free()\n+    _ = c.free()\n+    g(UnsafePointer(to=c), z.unsafe_ptr())\n')
+    root = tree({"src/fam/a.mojo": text, "src/fam/sabotage/arm.patch": patch},
+                told("alloc", text, 6, "alloc", 0) + told("free", text, 7, ".free", 0))
+    assert run(root, "--write") == 0
+    assert applied(root) == ('"""A module."""\nfrom std.memory.alloc import unsafe_alloc\nfrom core.x import y\n\n\ndef f(p: P):\n'
+                             '    var c = unsafe_alloc[Int](1)\n    _ = c.unsafe_free()\n'
+                             '    g(Pointer(to=c), z.unsafe_ptr())\n')
+
+
+def test_the_sums_of_an_added_line():
+    text = b"    g(p + n, r + n, p - n, s + a + b)"
+    new, left = GR.added_lines(text, {(b"+", b"p"): {True}, (b"[", b"s"): {True}, (b"[", b"p"): {True}})
+    assert new == b"    g(p.unsafe_offset(n), r + n, p - n, s.unsafe_offset(a).unsafe_offset(b))"
+    assert left == [(b"p", "a step back or the distance of two pointers")]
+
+
+@pytest.mark.parametrize("shown, now", [
+    ("p + n", "p - n"), ("p += n", "p = q.unsafe_offset(n)"), ("a[i]", "a[j]"), ("x.load(0)", "x.store(0)"),
+    ("p + n * 2", "(p + n) * 2"),
+])
+def test_two_lines_that_are_not_one(shown, now):
+    assert GR.align(shown.encode(), now.encode()) is None
