@@ -8,7 +8,7 @@ WHY RANGES. The compiler builds every kernel of a unit before it hands the first
 module of its own that holds a copy of every function it reaches (the soft double routines, the laws' tails and quantiles).
 On the 16 GiB laptop that builds the Apple library, unit prep with every stage kernel held about 10 GiB when a continuous law
 was one kernel and passed 16 GiB when it became six (lane w952: 654 kernels of that kind;
-~/mojolearn-evidence/w956/MEASURED.txt). The kernels are cut out of unit prep into ten units, each expected under 6 GiB there
+~/mojolearn-evidence/w956/MEASURED.txt). The kernels are cut out of unit prep into nine units, each expected under 6 GiB there
 (~/mojolearn-evidence/w956/MODEL.txt: the count and the predicted footprint of each). A cut is any op word: it decides which
 unit compiles a launch and nothing else, so a family whose words move needs no cut moved; when a range outgrows the others,
 move its cut and rebuild (the units' roots and capi/split/front/x_prep/seam_launch.mojo read the cuts from here)."""

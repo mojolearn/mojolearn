@@ -38,7 +38,7 @@ from x_prep.stats_tests import ST_BASE, ST_N, run_st_unit
 #: lane w952: a continuous law's block, one kernel a formula (x_prep/stats_ktests.mojo `sk_dist_form_unit`)
 from x_prep.stats_ktests import SK_DIST_FORMS, SK_DIST_KS, sk_dist_form_unit
 from x_prep.stage_split import (
-    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_WORDS,
+    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_WORDS, check_stage_kinds,
 )
 from x_prep.func_special import se_served
 # lane w734: the graphical lasso's problems, one team (block) each
@@ -166,10 +166,25 @@ def device_launch_served(op: Int) -> Bool:
             or (op >= SP_BASE and op < SP_BASE + SP_N) or (op >= ST_BASE and op < ST_BASE + ST_N))
 
 
+@always_inline
+def check_launch_kinds():
+    """The assertions the runner made at its generic launch (no code at run time): the families' ranges stay disjoint and
+    ascending, so every op word has one launch, and x_prep/stage_split.mojo's own. Made by the single library's dispatch
+    (x_prep/seam_launch.mojo) and by every unit of a split library that compiles launches (`device_launches_put`)."""
+    comptime assert N_OPS <= P2M_BASE, "x_prep: the base kinds must end below P2M_BASE"
+    comptime assert P2M_BASE + P2M_N <= F2_BASE, "x_prep: the P2M kinds must end below F2_BASE"
+    comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
+    comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
+    comptime assert SP_BASE + SP_N <= ST_BASE, "x_prep: the SP kinds must end below ST_BASE"
+    check_stage_kinds()
+
+
+@always_inline
 def launch_word[K: Int](hq: IP, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
     """The generic launch of op word K, a served word (`device_launch_served`): a continuous law's row reads its formula in the
     stage's words on the host, hq, once (`_launch_form`, lane w952); every other word is its family's kernel (`_launch_kind`).
-    What every leaf of the single library's dispatch calls, and a split library's C entry."""
+    What every leaf of the single library's dispatch calls, and a split library's C entry. Inlined: a leaf makes the one call
+    it made (`_launch_kind[K]` or `_launch_form`, neither inlined)."""
     comptime if K >= STAGE_ROWS and K < STAGE_ROWS + STAGE_ROW_COUNT:
         comptime if not dist_discrete(K - STAGE_ROWS):
             _launch_form[K - STAGE_ROWS](Int(hq[6]), ctx, f, q, total)
@@ -201,6 +216,7 @@ def device_launches_put[LO: Int, HI: Int](table: Int, words: Int) raises:
     comptime assert STAGE_WORDS <= DEVICE_LAUNCH_WORDS, (
         "x_prep: the stage table passed DEVICE_LAUNCH_WORDS of core/device_launch_ranges.mojo: raise it, and the slot's version"
         " with it (core/split_device_launches.mojo)")
+    check_launch_kinds()
     if words != DEVICE_LAUNCH_WORDS:
         raise Error("RuntimeError: mojolearn core: the device launch table has " + String(words) + " words, not "
                     + String(DEVICE_LAUNCH_WORDS))
