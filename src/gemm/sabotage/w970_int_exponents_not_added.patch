@@ -1,0 +1,12 @@
+diff --git a/gemm/fp8_cells.mojo b/gemm/fp8_cells.mojo
+--- a/gemm/fp8_cells.mojo
++++ b/gemm/fp8_cells.mojo
+@@ -284,7 +284,7 @@
+     comptime assert KIND == OPERAND_I8 or KIND == OPERAND_I15, "operand_int_cell reads integer codes"
+     comptime assert (T == DType.int8) == (KIND == OPERAND_I8), "int8 codes are int8, int15 codes int16"
+     comptime assert (T == DType.int16) == (KIND == OPERAND_I15), "int8 codes are int8, int15 codes int16"
+-    var e_sum = Int(bitcast[DType.int32](a_exponent)) + Int(bitcast[DType.int32](b_exponent))
++    var e_sum = Int(bitcast[DType.int32](a_exponent)) + Int(bitcast[DType.int32](a_exponent))  # SABOTAGE w970-int-exponents-not-added: the left operand's exponent twice, both columns
+     comptime if KIND == OPERAND_I15:
+         var wide = Int64(0)
+         for p in range(k):

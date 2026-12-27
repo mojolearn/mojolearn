@@ -1,0 +1,12 @@
+diff --git a/gemm/fp8_cells.mojo b/gemm/fp8_cells.mojo
+--- a/gemm/fp8_cells.mojo
++++ b/gemm/fp8_cells.mojo
+@@ -223,7 +223,7 @@
+     comptime assert KIND != OPERAND_I8 and KIND != OPERAND_I15, "an integer operand is read by operand_int_cell"
+     comptime if KIND == MX_E2M1:
+         var pair = operand.unsafe_load(index >> 1).cast[DType.uint32]()
+-        return ftz(bitcast[DType.float32](mx_unpack_value[KIND](pair >> UInt32(4 * (index & 1)), scale)))
++        return ftz(bitcast[DType.float32](mx_unpack_value[KIND](pair >> UInt32(4 - 4 * (index & 1)), scale)))  # SABOTAGE w970-fp4-other-code-read: the other 4-bit code of the byte, both columns
+     var word = operand.unsafe_load(index).cast[DType.uint32]()
+     comptime if KIND == OPERAND_BF16:
+         return ftz(bf16_bits_to_f32(word.cast[DType.uint16]()))

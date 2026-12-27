@@ -1,0 +1,12 @@
+diff --git a/gemm/mx_cells.mojo b/gemm/mx_cells.mojo
+--- a/gemm/mx_cells.mojo
++++ b/gemm/mx_cells.mojo
+@@ -76,7 +76,7 @@
+
+ @always_inline
+ def mx_bias(element: Int) -> Int:
+-    return 7 if element == MX_E4M3 else (15 if element == MX_E5M2 or element == MX_F16 else 1)
++    return 7 if element == MX_E4M3 else (15 if element == MX_E5M2 else (16 if element == MX_F16 else 1))  # SABOTAGE w970-f16-bias-sixteen: binary16's exponent bias 16 for 15, both columns
+
+
+ @always_inline

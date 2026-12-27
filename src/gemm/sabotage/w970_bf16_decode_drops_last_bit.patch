@@ -1,0 +1,12 @@
+diff --git a/gemm/fp8_cells.mojo b/gemm/fp8_cells.mojo
+--- a/gemm/fp8_cells.mojo
++++ b/gemm/fp8_cells.mojo
+@@ -226,7 +226,7 @@
+         return ftz(bitcast[DType.float32](mx_unpack_value[KIND](pair >> UInt32(4 * (index & 1)), scale)))
+     var word = operand.unsafe_load(index).cast[DType.uint32]()
+     comptime if KIND == OPERAND_BF16:
+-        return ftz(bf16_bits_to_f32(word.cast[DType.uint16]()))
++        return ftz(bf16_bits_to_f32((word & UInt32(0xFFFE)).cast[DType.uint16]()))  # SABOTAGE w970-bf16-decode-drops-last-bit: a code read without its last bit, both columns
+     comptime if KIND == FP8_F32:
+         return ftz(bitcast[DType.float32](word))
+     else:
