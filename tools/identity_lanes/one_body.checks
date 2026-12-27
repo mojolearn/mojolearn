@@ -61,3 +61,15 @@ checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_law_site_side.patch
 checks/native_tests/one_site_forms.mojo	x_prep/sabotage/w953d_cvm_site.patch
 # w953d-fisher-site: x_prep/stats_vectors.mojo _ik_two answers the lower order for both
 checks/native_tests/one_site_forms.mojo	x_prep/sabotage/w953d_fisher_site.patch
+# Lane w961 (2026-12-27): the far logarithms of t, f and beta at very large shapes. checks/native_tests/beta_far_log.mojo holds
+# closed forms worked by hand, the beta law's lambda from its datum, the F law's two sides and the value against its far logarithm.
+# w961-fraction-first: core/tails_d64.mojo _d_beta_fraction forms its first denominator as a + 1 - (a + b) x: 4e-5 off at 1e15
+checks/native_tests/beta_far_log.mojo	core/sabotage/w961_fraction_first.patch
+# w961-far-old-scale: core/tails_d64.mojo _d_beta_pick_tail takes log a out of the far logarithm
+checks/native_tests/beta_far_log.mojo	core/sabotage/w961_far_old_scale.patch
+# w961-f-lambda-turned: core/tails_d64.mojo d_f_lam gives the F law's lambda the other sign
+checks/native_tests/beta_far_log.mojo	core/sabotage/w961_f_lambda_turned.patch
+# w961-beta-lacks: core/tails_d64.mojo d_beta_lacks answers 0: lambda from the rounded 1 - x is 2^-14 off, the logarithm 2^-28
+checks/native_tests/beta_far_log.mojo	core/sabotage/w961_beta_lacks.patch
+# special-tails-betacf (lane w530-t2's arm, recut onto _d_beta_fraction): the fraction's terms read b + n: beta(2^40, 10) is 2e-6 off
+checks/native_tests/beta_far_log.mojo	core/sabotage/special_tails_betacf.patch
