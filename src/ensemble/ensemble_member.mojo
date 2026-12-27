@@ -936,8 +936,18 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
     var cluster: EntryRef
     var label_words: List[String]
     # Lane w941a: THE SEARCH KIND's classes of a frozen classifier among those of the fit's codes
-    # (`meta_plan_search_kept`; empty: the codes are of the fit's own classes).
+    # (`meta_plan_search_kept`; empty: the codes are of the fit's own classes). Lane w971: a SelfTrainingClassifier's and
+    # a TunedThresholdClassifierCV's too, over a frozen classifier of other classes than y's (`meta_plan_frozen_write`).
     var search_kept: List[Int]
+    # Lane w971: beside `search_kept`, the place among those classes of each class of the codes this fit is handed, for a
+    # fit handed codes of its caller's own classes (`meta_plan_search_from`; empty: the codes are of those classes already).
+    var search_from: List[Int]
+    # Lane w971: the classes a search over a frozen classifier answers, that classifier's (`meta_plan_search_from`; empty:
+    # every other plan), and, per nested plan, the classes of a frozen classifier that this kind's fit and calls read by
+    # their VALUE, as scikit-learn reads the labels an estimator predicts (`meta_plan_frozen_write`; no list for a plan
+    # whose every nested classifier's class c is the fit's class c).
+    var answers: List[MemberLabels]
+    var frozen_read: List[List[MemberLabels]]
     # Lane gs-fix-3: THE SEARCH KIND's words for an X its caller found
     # non-finite (`meta_plan_search_x_refusal`; empty: X proved finite).
     var x_refusal: String
@@ -1043,6 +1053,9 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
         self.cluster = entry_ref_unresolved()
         self.label_words = List[String]()
         self.search_kept = List[Int]()
+        self.search_from = List[Int]()
+        self.answers = List[MemberLabels]()
+        self.frozen_read = List[List[MemberLabels]]()
         self.x_refusal = String("")
         self.other = MselOtherTier()
         self.seeded = List[SeedFitWords]()
@@ -1087,7 +1100,7 @@ struct MetaPlanStore(Defaultable, Movable):
 # V8 (lane w22-meta): MetaPlanSlot gained `bag_params` (THE GENERAL BAGGING ROUTE's per-member seeded words) and
 # `sources` (THE NESTED SEARCH RENEW's search handles).
 # V9 (lane w32-meta): MetaPlanSlot gained `specs` (THE NESTED CV SPLITTER's owned splitter spec handles).
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV17", 17]  # V17 (lane w941a: MetaPlanSlot.search_kept); V16 (lane w931a: MetaPlanSlot.adopts and given); V15 (2026-12-24: the plan grew with the parameter audit, lanes w845 and w848); V14 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V13 (2026-12-22: SchemaValue gained the text-column view, lane w663); V12: a struct the plan slots hold changed layout with the feature-selector and array-parameter merges (2026-12-21; check_hand_numbers hashes held structs); V11: MetaPlanSlot.seed_specs, seed_streams (2026-12-16, the seed of every nested fit); V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV18", 18]  # V18 (lane w971: MetaPlanSlot.search_from, answers, frozen_read); V17 (lane w941a: MetaPlanSlot.search_kept); V16 (lane w931a: MetaPlanSlot.adopts and given); V15 (2026-12-24: the plan grew with the parameter audit, lanes w845 and w848); V14 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V13 (2026-12-22: SchemaValue gained the text-column view, lane w663); V12: a struct the plan slots hold changed layout with the feature-selector and array-parameter merges (2026-12-21; check_hand_numbers hashes held structs); V11: MetaPlanSlot.seed_specs, seed_streams (2026-12-16, the seed of every nested fit); V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -1720,6 +1733,168 @@ def meta_plan_search_kept(handle: Int, kept: List[Int]) raises:
         _PlanSlotPtr(unsafe_from_address=address)[].search_kept = kept.copy()
     finally:
         shared_slot_unlock(lock)
+
+
+def meta_plan_search_from(handle: Int, places: List[Int], known: List[MemberLabels]) raises:
+    """UNPACK (THE SEARCH KIND's fit admission, model_selection/meta_admit_search.mojo `_frozen_labels`; lane w971): the
+    place, among the classes `meta_plan_search_kept` counts, of each class of the codes the search is handed by the
+    meta-estimator that fits it (empty: the codes are of those classes), and the classes of its frozen classifier, which
+    it answers whatever y holds. Once per such admission of a search over a frozen classifier."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        entry[].search_from = places.copy()
+        entry[].answers = known.copy()
+    finally:
+        shared_slot_unlock(lock)
+
+
+struct MetaPlanParts(Movable):
+    """What the comparison of a frozen classifier's classes reads of a plan store entry
+    (ensemble/meta_frozen_admit.mojo): its nested plans, their masks and a stack's methods."""
+    var plans: List[MemberPlan]
+    var masks: List[Int]
+    var stack_kinds: List[Int]
+
+    def __init__(out self):
+        self.plans = List[MemberPlan]()
+        self.masks = List[Int]()
+        self.stack_kinds = List[Int]()
+
+
+def meta_plan_parts(handle: Int) raises -> MetaPlanParts:
+    """Entry `handle`'s nested plans, masks and stack methods, copied once under the store's lock. Once per fit of a
+    meta-estimator over a frozen classifier, per level."""
+    var out = MetaPlanParts()
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        out.plans = entry[].plans.copy()
+        out.masks = entry[].masks.copy()
+        out.stack_kinds = entry[].stack_kinds.copy()
+    finally:
+        shared_slot_unlock(lock)
+    return out^
+
+
+def meta_plan_frozen_answers(plan: MemberPlan) raises -> List[MemberLabels]:
+    """The classes an estimator fitted on `plan` answers whatever classes its y holds (lane w971): a FrozenEstimator's
+    classifier's; those of a search over one (`answers`); those of the estimator that a Pipeline ends in or that a
+    SelfTrainingClassifier or a threshold classifier is over, whose `classes_` are that estimator's in scikit-learn. None
+    for any other plan, for one of the process's other library, and for a classifier fitted on class codes. One compare
+    for a leaf, one locked read per meta-estimator down to the frozen one. Once per construction and per fit."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE:
+        return List[MemberLabels]()
+    var at = plan.copy()
+    for _ in range(16):  # small-loop(the estimators one inside another)
+        if at.family != MEMBER_FAMILY_ENSEMBLE or len(at.params) != META_PARAM_COUNT or Int(at.params[1]) == 0:
+            return List[MemberLabels]()
+        var kind = Int(at.params[0])
+        var last = kind == META_PIPE_CLASSIFIER
+        if not (last or kind == META_FROZEN or kind == META_SEARCH_CLASSIFIER or kind == META_SELF_TRAINING
+                or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD):
+            return List[MemberLabels]()
+        var store = _PLANS.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+        var inner = MemberPlan()
+        shared_slot_lock(lock)
+        try:
+            var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(Int(at.params[1]), store[].count))
+            if entry[].library != MEMBER_STATE_LIBRARY:
+                return List[MemberLabels]()
+            if kind == META_SEARCH_CLASSIFIER:
+                return entry[].answers.copy()
+            if kind == META_FROZEN:
+                if len(entry[].given.labels) != 1 or len(entry[].given.labels[0]) != 1:
+                    return List[MemberLabels]()
+                return entry[].given.labels[0].copy()
+            if len(entry[].plans) == 0:
+                return List[MemberLabels]()
+            var which = len(entry[].plans) - 1 if last else 0
+            inner = entry[].plans[which].copy()
+        finally:
+            shared_slot_unlock(lock)
+        at = inner^
+    return List[MemberLabels]()
+
+
+def meta_plan_frozen_write(handle: Int, reads: List[List[MemberLabels]], kept: List[Int], places: List[Int]) raises:
+    """The words of THIS fit's admission (ensemble/meta_frozen_admit.mojo) into entry `handle`, whatever an earlier fit's
+    wrote: per nested plan the frozen classes read by their value (`frozen_read`), and the class places of a
+    SelfTrainingClassifier or a TunedThresholdClassifierCV (`search_kept`, `search_from`). Each nested plan read so has
+    its frozen classifier told that its fit is of another number of classes (its NEW word 2, `_fit_frozen`), and every
+    other is told it is not. Once per fit of a meta-estimator over a frozen classifier, per level."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        entry[].frozen_read = reads.copy()
+        entry[].search_kept = kept.copy()
+        entry[].search_from = places.copy()
+        var alone = len(kept) > 0
+        for u in range(len(entry[].plans)):  # small-loop(the nested estimators)
+            var own = 1.0 if alone or (u < len(reads) and len(reads[u]) > 0) else 0.0
+            var holder = entry
+            var v = u
+            for _ in range(16):  # small-loop(the Pipelines one inside another, down to the frozen classifier)
+                if holder[].plans[v].family != MEMBER_FAMILY_ENSEMBLE or len(holder[].plans[v].params) != META_PARAM_COUNT:
+                    break
+                var kind = Int(holder[].plans[v].params[0])
+                if kind == META_FROZEN:
+                    holder[].plans[v].params[2] = own
+                if kind != META_PIPE_CLASSIFIER or _plan_is_foreign(holder[].foreign, v):
+                    break
+                holder = _PlanSlotPtr(unsafe_from_address=_plan_live_address(Int(holder[].plans[v].params[1]),
+                                                                             store[].count))
+                v = len(holder[].plans) - 1
+                if v < 0:
+                    break
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_state_frozen_take(state: Int, handle: Int) raises:
+    """The words `meta_plan_frozen_write` wrote into entry `handle` into the live state made from it before them: a fit
+    whose admission makes no new state (no search below it). Once per such fit."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        slot[].frozen_read = entry[].frozen_read.copy()
+        slot[].search_kept = entry[].search_kept.copy()
+        slot[].search_from = entry[].search_from.copy()
+        for u in range(len(entry[].plans)):  # small-loop(the nested estimators)
+            if not _frozen_plan(entry[].plans[u]):
+                continue
+            # a unit kind copies its base plan per unit at each fit; a vote and a stack fit their plans in place
+            if u < len(slot[].base_plans) and _frozen_plan(slot[].base_plans[u]):
+                slot[].base_plans[u].params[2] = entry[].plans[u].params[2]
+            elif u < len(slot[].plans) and _frozen_plan(slot[].plans[u]):
+                slot[].plans[u].params[2] = entry[].plans[u].params[2]
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_over_search(handle: Int) raises -> Bool:
+    """Whether a carrier's entry `handle` holds a search that its fits admit again, at any depth, and not only frozen
+    classifiers whose classes its fits compare (both mark it: ensemble/meta_admit_named.mojo `_carrier_marked`). Two
+    locked reads per carrier. Once per construction over a marked carrier, and per fit of one."""
+    var pending: List[Int] = [handle]
+    while len(pending) > 0:  # driver-loop: over the carriers one inside another
+        var h = pending.pop()
+        if len(meta_plan_search_sources(h)) > 0:
+            return True
+        var below = meta_plan_nested_carriers(h)
+        for i in range(len(below) // 4):  # small-loop(this carrier's nested carriers)
+            pending.append(below[4 * i])
+    return False
 
 
 def meta_plan_search_seeded(handle: Int, var seeded: List[SeedFitWords], var refit: List[SeedFitWords], folds: Int,
@@ -2670,6 +2845,11 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var label_words: List[String]
     # Lane w941a: the classes of the search's frozen classifier (`MetaPlanSlot.search_kept`), kept by a save with the scorer.
     var search_kept: List[Int]
+    # Lane w971: `MetaPlanSlot.search_from` and `frozen_read` of the plan this state was made from, or of this fit's
+    # admission (`meta_state_frozen_take`). Read by fits only: what a fitted state's calls read is `fitted_labels`,
+    # `unit_held` and the fitted words.
+    var search_from: List[Int]
+    var frozen_read: List[List[MemberLabels]]
     # Lane gs-fix-3: the search's words for a non-finite X (empty: none).
     var x_refusal: String
     # Lane mf-r9d: the search's other numeric_mode tier (`MselOtherTier`).
@@ -2882,6 +3062,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.cluster = entry_ref_unresolved()
         self.label_words = List[String]()
         self.search_kept = List[Int]()
+        self.search_from = List[Int]()
+        self.frozen_read = List[List[MemberLabels]]()
         self.x_refusal = String("")
         self.other = MselOtherTier()
         self.seeded = List[SeedFitWords]()
@@ -2964,7 +3146,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV32", 32, "meta", _CHUNK, _INDEX_SPAN]  # V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV33", 33, "meta", _CHUNK, _INDEX_SPAN]  # V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -3426,6 +3608,8 @@ def _new(call: _CallPtr) raises:
         slot[].cluster = entry[].cluster
         slot[].label_words = entry[].label_words.copy()
         slot[].search_kept = entry[].search_kept.copy()
+        slot[].search_from = entry[].search_from.copy()  # (empty lists for every plan over no frozen classifier)
+        slot[].frozen_read = entry[].frozen_read.copy()
         slot[].x_refusal = entry[].x_refusal.copy()
         slot[].other = entry[].other.copy()
         slot[].seeded = entry[].seeded.copy()  # (empty lists for a search given no RandomStream)
