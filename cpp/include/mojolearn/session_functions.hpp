@@ -8022,6 +8022,14 @@ public:
     SessionAnswer null_space(const SessionArray &A, const ::mojolearn::linalg::null_space_params &params = ::mojolearn::linalg::null_space_params(), const Keywords &keywords = Keywords()) const { return call_("linalg.null_space", {{"A", A.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::linalg::orth.
     SessionAnswer orth(const SessionArray &A, const ::mojolearn::linalg::orth_params &params = ::mojolearn::linalg::orth_params(), const Keywords &keywords = Keywords()) const { return call_("linalg.orth", {{"A", A.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::linalg::to_mxfp8.
+    SessionAnswer to_mxfp8(const SessionArray &x, const ::mojolearn::linalg::to_mxfp8_params &params = ::mojolearn::linalg::to_mxfp8_params(), const Keywords &keywords = Keywords()) const { return call_("linalg.to_mxfp8", {{"x", x.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::linalg::from_mxfp8.
+    SessionAnswer from_mxfp8(const SessionArray &codes, const SessionArray &scales, const ::mojolearn::linalg::from_mxfp8_params &params = ::mojolearn::linalg::from_mxfp8_params(), const Keywords &keywords = Keywords()) const { return call_("linalg.from_mxfp8", {{"codes", codes.value()}, {"scales", scales.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::linalg::to_mxfp4.
+    SessionAnswer to_mxfp4(const SessionArray &x, const ::mojolearn::linalg::to_mxfp4_params &params = ::mojolearn::linalg::to_mxfp4_params(), const Keywords &keywords = Keywords()) const { return call_("linalg.to_mxfp4", {{"x", x.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::linalg::from_mxfp4.
+    SessionAnswer from_mxfp4(const SessionArray &codes, const SessionArray &scales, const ::mojolearn::linalg::from_mxfp4_params &params = ::mojolearn::linalg::from_mxfp4_params(), const Keywords &keywords = Keywords()) const { return call_("linalg.from_mxfp4", {{"codes", codes.value()}, {"scales", scales.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::linalg::matrix_balance.
     SessionAnswer matrix_balance(const SessionArray &A, const ::mojolearn::linalg::matrix_balance_params &params = ::mojolearn::linalg::matrix_balance_params(), const Keywords &keywords = Keywords()) const { return call_("linalg.matrix_balance", {{"A", A.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::linalg::sqrtm.
