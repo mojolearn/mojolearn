@@ -6918,8 +6918,21 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     var classifier = slot[].kind == META_SEARCH_CLASSIFIER
     var outputs = max(call[].y.cols, 1)
     var k = call[].classes if classifier and outputs == 1 else 0
+    var y_at = call[].y.data
+    var placed = List[Int32]()
+    if k > 0 and len(slot[].search_from) > 0:
+        # lane w971: this search is fitted by a meta-estimator on codes of that one's classes, which are not the frozen
+        # classifier's below it: they become codes of the classes its scorers are of. One pass, once per such fit
+        if k != len(slot[].search_from):
+            raise Error("ValueError: mojolearn: a search over a frozen classifier was handed " + String(k) + " of the "
+                        + String(len(slot[].search_from)) + " classes of y: the meta-estimator around it fitted it on "
+                        + "rows that lack a class")
+        placed = List[Int32](length=max(call[].x.rows, 1), fill=Int32(0))
+        _placed_codes(y_at, slot[].search_from, Int(placed.unsafe_ptr()), call[].x.rows)
+        y_at = Int(placed.unsafe_ptr())
+        k = len(slot[].search_kept) - 1
     var plan = MselSearchPlan(slot[].base_plans.copy(), slot[].base_masks.copy(), call[].x.data, call[].x.rows,
-                              call[].x.cols, call[].y.data, k, slot[].folds, slot[].glue, slot[].metric)
+                              call[].x.cols, y_at, k, slot[].folds, slot[].glue, slot[].metric)
     _kept_into(slot, k, plan)
     plan.y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     plan.y_cols = outputs
@@ -7023,7 +7036,7 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         # A one-output regressor hands its targets (a stratified splitter
         # stratifies on their values, as the door's split does; lane mf-del5).
         # (`plan.classes`: k, or with `plan.kept` the classes the codes are of, lane w941a)
-        _split_folds(slot, call[].x.rows, call[].y.data if k > 0 else 0, plan.classes, _call_groups(call),
+        _split_folds(slot, call[].x.rows, y_at if k > 0 else 0, plan.classes, _call_groups(call),
                      call[].y.data if not classifier and outputs == 1 else 0,
                      slot[].fit_given if not classifier and outputs == 1 else 0, slot[].fit_given_dtype)
     if len(slot[].fold_test) > 0:
@@ -7144,6 +7157,7 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].target_error = String("")
         msel_search_run_targets(plan, call[].targets, slot[].target_fits, slot[].target_fit_failed,
                                 slot[].target_score_failed, slot[].target_notices, slot[].target_error)
+    _ = len(placed)  # y's codes, read through `plan.y` above
 
 
 def _search_tool_words(res: MselSearchResult, rows: Bool, mut w: List[Float64]):
@@ -11189,11 +11203,12 @@ def meta_state_prefit_labels(state: Int) raises -> List[List[MemberLabels]]:
 
 
 def meta_state_prefit_classes(state: Int) raises -> List[MemberLabels]:
-    """The classes the FrozenEstimator a CalibratedClassifierCV adopted was fitted on, for its fit-time admission
-    (ensemble/meta_admit_vote.mojo `meta_vote_renew`); empty when they are not known (fitted on codes, or a loaded
+    """The classes the FrozenEstimator a CalibratedClassifierCV adopted, or the estimator a
+    TunedThresholdClassifierCV(cv='prefit') did, was fitted on, for the fit-time admission (ensemble/meta_admit_vote.mojo
+    `meta_vote_renew`, ensemble/meta_admit_more.mojo); empty when they are not known (fitted on codes, or a loaded
     state)."""
     var slot = _SlotPtr(unsafe_from_address=_held(state))
-    if slot[].kind != META_CALIBRATED or len(slot[].prefit_labels) == 0:
+    if (slot[].kind != META_CALIBRATED and slot[].kind != META_TUNED_THRESHOLD) or len(slot[].prefit_labels) == 0:
         return List[MemberLabels]()
     return slot[].prefit_labels[0].copy()
 
