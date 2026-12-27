@@ -4612,6 +4612,29 @@ def _by_value(labels: MemberLabels, codes: Int, n: Int, other: Int32):
     _ = len(values)  # read through its address by the tasks
 
 
+def _placed_codes(codes: Int, places: List[Int], dst: Int, n: Int):
+    """The int32 codes at `codes` as their classes' places (`search_from`) at `dst`; -1 for a code that is no class. One
+    pass over the host's cores, once per fit handed codes of other classes than its scorers' (lane w971)."""
+    var k = len(places)
+    var table = List[Int32](length=max(k, 1), fill=Int32(-1))
+    for c in range(k):  # small-loop(the classes)
+        table[c] = Int32(places[c])
+    var at = Int(table.unsafe_ptr())
+    var tasks = max(host_predict_task_count_work(n, n), 1)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _part(t: Int) {imm at, imm codes, imm dst, imm k, imm n, imm chunk}:
+        var to = _I32P(unsafe_from_address=at)
+        var src = _I32P(unsafe_from_address=codes)
+        var into = _I32P(unsafe_from_address=dst)
+        for i in range(t * chunk, min((t + 1) * chunk, n)):
+            var c = Int(src[i])
+            into[i] = to[c] if c >= 0 and c < k else Int32(-1)
+
+    host_parallelize(_part, tasks)
+    _ = len(table)  # read through its address by the tasks
+
+
 def _votes_by_value(slot: _SlotPtr, rows: VoteRows, mut members: List[VoteMember],
                     mut keep: List[List[Int32]]) raises:
     """A hard vote's members whose classes are read by value (`fitted_labels`): each answers here, its labels the vote's
@@ -9750,7 +9773,10 @@ def _fit_more(slot: _SlotPtr, call: _CallPtr) raises:
     elif kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
         _fit_chain(slot, call)
     elif kind == META_SELF_TRAINING:
-        _fit_self(slot, call)
+        if len(slot[].search_kept) > 1:
+            _fit_self[True](slot, call)
+        else:
+            _fit_self[False](slot, call)
     elif kind == META_FIXED_THRESHOLD:
         _fit_fixed(slot, call)
     else:
@@ -10500,22 +10526,35 @@ def _call_chain(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # ---- SelfTrainingClassifier
 
 
-def _fit_self(slot: _SlotPtr, call: _CallPtr) raises:
+def _fit_self[placed: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     """SelfTrainingClassifier.fit (semi_supervised/_self_training.py): y's unlabelled rows carry the code -1 (the
     schema's "unlabeled": the label -1 is no class). Each round fits the base on the labelled rows (one unit at its row
     draw), takes its predict_proba of the unlabelled rows (one gather), labels the rows the criterion picks
     (ensemble/meta_more_run.mojo `self_select`), until every row is labelled, max_iter rounds ran, or a round picks
     none; then the base is fitted on every labelled row (estimator_). Fitted words: [n_iter, termination]; codes:
-    transduction (-1: still unlabelled), then labeled_iter."""
+    transduction (-1: still unlabelled), then labeled_iter.
+    `placed` (lane w971; chosen once per fit by `_fit_more`, so any other fit compiles to the statements it had): the base
+    answers a frozen classifier's classes, which are not y's. The rounds then run on codes of the classes of both, as
+    scikit-learn's transduction_ holds y's labels and the ones the estimator predicts: y's class c is search_from[c] of
+    them and the classifier's class c search_kept[1 + c]. classes_ are the classifier's, so a label it never saw has a
+    code past them in the kept transduction."""
     var n = call[].x.rows
     var d = call[].x.cols
     var k = call[].classes
+    var units_k = k
+    comptime if placed:
+        k = len(slot[].search_kept) - 1  # (the classifier's own count, whatever a meta-estimator around this one codes)
+        units_k = slot[].search_kept[0]
     var y = _I32P(unsafe_from_address=call[].y.data)
     var trans = List[Int32](length=max(n, 1), fill=Int32(-1))
     var iters = List[Int32](length=max(n, 1), fill=Int32(-1))
     var labelled = 0
     for r in range(n):  # native data loop (the given labels and the rows labelled at round 0)
-        trans[r] = y[r]
+        comptime if placed:
+            var c = Int(y[r])
+            trans[r] = Int32(slot[].search_from[c]) if c >= 0 and c < len(slot[].search_from) else Int32(-1)
+        else:
+            trans[r] = y[r]
         if Int(y[r]) >= 0:
             iters[r] = Int32(0)
             labelled += 1
@@ -10550,7 +10589,8 @@ def _fit_self(slot: _SlotPtr, call: _CallPtr) raises:
                 rows_l.append(Int32(r))
             else:
                 rows_u.append(Int32(r))
-        var state = _fit_one(slot, call, 0, k, Int(trans.unsafe_ptr()), Int(rows_l.unsafe_ptr()), len(rows_l), False)
+        var state = _fit_one(slot, call, 0, units_k, Int(trans.unsafe_ptr()), Int(rows_l.unsafe_ptr()), len(rows_l),
+                             False, placed)
         _ = len(rows_l)  # lane w611a: read through its address by the fit above (the last-use rule)
         var chosen = List[Int]()
         var picked = List[Int32]()
@@ -10569,7 +10609,10 @@ def _fit_self(slot: _SlotPtr, call: _CallPtr) raises:
             _free_unit(slot[].plans[0], state)
         for i in range(len(chosen)):  # small-loop(the round's picked rows)
             var r = Int(rows_u[chosen[i]])
-            trans[r] = picked[i]
+            comptime if placed:
+                trans[r] = Int32(slot[].search_kept[1 + Int(picked[i])])
+            else:
+                trans[r] = picked[i]
             iters[r] = Int32(n_iter)
             labelled += 1
         if len(chosen) == 0:
@@ -10583,10 +10626,24 @@ def _fit_self(slot: _SlotPtr, call: _CallPtr) raises:
     for r in range(n):  # native data loop (every labelled row)
         if Int(trans[r]) >= 0:
             final_rows.append(Int32(r))
-    var kept = _fit_one(slot, call, 0, k, Int(trans.unsafe_ptr()), Int(final_rows.unsafe_ptr()), len(final_rows), True)
+    var kept = _fit_one(slot, call, 0, units_k, Int(trans.unsafe_ptr()), Int(final_rows.unsafe_ptr()), len(final_rows),
+                        True, placed)
     _ = len(final_rows)  # lane w611a: read through its address by the fit above (the last-use rule)
     slot[].states = List[Int](length=1, fill=kept)
     _ = len(cols)
+    comptime if placed:
+        # the kept codes: the classifier's classes first, in its order (classes_), then y's others
+        var shown = List[Int32](length=units_k, fill=Int32(-1))
+        for c in range(k):  # small-loop(the classifier's classes)
+            shown[slot[].search_kept[1 + c]] = Int32(c)
+        var more = k
+        for c in range(units_k):  # small-loop(the classes of both)
+            if Int(shown[c]) < 0:
+                shown[c] = Int32(more)
+                more += 1
+        for r in range(n):  # native data loop (transduction_'s codes, once per fit)
+            if Int(trans[r]) >= 0:
+                trans[r] = shown[Int(trans[r])]
     slot[].more_words = [Float64(n_iter), Float64(done)]
     var codes = List[Int32](capacity=2 * n)
     for r in range(n):  # native data loop (transduction_)
@@ -10630,6 +10687,22 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     var d = call[].x.cols
     var w = slot[].words.copy()
     var y = call[].y.data
+    # Lane w971: the base answers a frozen classifier's classes, which are not y's (scikit-learn scores the labels each
+    # threshold gives, two of that classifier's, against y's own). The scorer's codes are then of the classes of both: y's
+    # class c is search_from[c] of them, the classifier's two are search_kept[1] and [2]. Otherwise class c is class c.
+    var placed = len(slot[].search_kept) == 3 and len(slot[].search_from) > 0
+    var classes = 2
+    var low_class = 0
+    var high_class = 1
+    var truth_from = y
+    var truth_codes = List[Int32]()
+    if placed:
+        classes = slot[].search_kept[0]
+        low_class = slot[].search_kept[1]
+        high_class = slot[].search_kept[2]
+        truth_codes = List[Int32](length=max(n, 1), fill=Int32(0))
+        _placed_codes(y, slot[].search_from, Int(truth_codes.unsafe_ptr()), n)
+        truth_from = Int(truth_codes.unsafe_ptr())
     var refit = w[TUN_REFIT] != 0.0
     var operation = MEMBER_OP_DECISION if Int(w[TUN_RESPONSE]) == MORE_RESPONSE_DECISION else MEMBER_OP_PREDICT_PROBA
     var rows = List[Int32]()
@@ -10664,9 +10737,9 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].prefit_plans[0].classes = 2  # (the copy's class count, read by its completing import)
         kept = _prefit_copy(slot, 0, 0)
     elif refit:
-        kept = _fit_one(slot, call, 0, 2, y, 0, 0, True)
+        kept = _fit_one(slot, call, 0, 2, y, 0, 0, True, placed)
     else:
-        kept = _fit_one(slot, call, 0, 2, y, tr_at[0], tr_n[0], True)
+        kept = _fit_one(slot, call, 0, 2, y, tr_at[0], tr_n[0], True, placed)
     slot[].states = List[Int](length=1, fill=kept)
     var given = List[Float64]()
     for i in range(Int(w[TUN_GIVEN])):  # small-loop(the given thresholds)
@@ -10682,6 +10755,7 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     var fold_scores = List[List[Float64]]()
     var cols = _all_columns(d)
     var run = _set_of(slot, call[].x.data, n, d, MEMBER_I32)
+    run.skip_lacking = placed
     for f in range(len(tr_at)):  # driver-loop: over the cv folds (admission into the set, once each)
         _add(slot, run, 0, 2, y, 0, tr_at[f], tr_n[f])
     try:
@@ -10703,7 +10777,7 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
             var scores = List[Float64](length=max(m, 1), fill=0.0)
             var truth = List[Int32](length=max(m, 1), fill=Int32(0))
             var te = _I32P(unsafe_from_address=te_at[f])
-            var codes_y = _I32P(unsafe_from_address=y)
+            var codes_y = _I32P(unsafe_from_address=truth_from)
             var lo = Float64(0.0)
             var hi = Float64(0.0)
             for i in range(m):  # native data loop (the fold's test rows: their score and their class)
@@ -10725,12 +10799,12 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
             while first < total:  # driver-loop: over the batches of candidate thresholds (one glue call each)
                 var batch = min(per, total - first)
                 _ = xt_threshold_codes(slot[].glue, Int(scores.unsafe_ptr()), 1, 0,
-                                       Int(thresholds.unsafe_ptr()) + 8 * first, batch, Int(labels.unsafe_ptr()), m, 0,
-                                       1, False)
+                                       Int(thresholds.unsafe_ptr()) + 8 * first, batch, Int(labels.unsafe_ptr()), m,
+                                       low_class, high_class, False)
                 for q in range(batch):  # driver-loop: over the batch's thresholds (one score each)
                     values.append(seam_msel_scorer_value(entries.metric, entries.cluster, slot[].more_label_words, row,
                                                          Int(truth.unsafe_ptr()), Int(labels.unsafe_ptr()) + 4 * q * m,
-                                                         m, 2, 1, positive, notices))
+                                                         m, classes, 1, positive, notices))
                 first += batch
             if len(thresholds) > 0 and isclose(thresholds[0], thresholds[len(thresholds) - 1]):
                 raise Error("ValueError: The provided estimator makes constant predictions. Therefore, it is "
@@ -10749,6 +10823,7 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(counts)
     _ = len(cols)
     _ = len(all_rows)  # prefit's one side, read through its address above
+    _ = len(truth_codes)  # y's codes among the classes of both, read through `truth_from`
     if len(notices) > 0:
         # the scorer's warnings (an ill-defined metric at some threshold), raised by the PACK after the fit
         slot[].notice_owner.append(0)
@@ -11492,6 +11567,11 @@ def _export_more(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
     if kind == META_SELF_TRAINING:
         var n = len(slot[].more_codes) // 2
         if block == META_BLOCK_TRANSDUCTION:
+            for r in range(n):  # native data loop (once per read of the attribute)
+                if Int(slot[].more_codes[r]) >= slot[].classes:
+                    raise Error("NotImplementedError: mojolearn: transduction_ holds labels of y that the frozen "
+                                + "classifier never saw, and classes_ names that classifier's alone; predict and "
+                                + "labeled_iter_ are answered")
             call[].dst = MemberMatrix(Int(slot[].more_codes.unsafe_ptr()), 1, n, MEMBER_I32)
             return
         if block == META_BLOCK_LABELED_ITER:
