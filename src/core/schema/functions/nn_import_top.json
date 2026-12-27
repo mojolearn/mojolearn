@@ -7,7 +7,7 @@
       "doc": "Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.",
       "signature": ["source", "*", "shapes", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.nn.import.v1", "operation": 0, "host": "autograd/import_entry_nn2b2.mojo nn2b2_import_entry_v1", "device": "autograd/import_entry_nn2b2.mojo nn2b2_import_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 4, "floats": 0},
+      "entry": {"table": "mojolearn.nn.import.v1", "operation": 0, "host": "autograd/import_entry_nn2b2.mojo nn2b2_import_entry_v1", "device": "autograd/import_entry_nn2b2.mojo nn2b2_import_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 5, "floats": 0},
       "takes_estimator": true,
       "dims": {}, "entry_result": true,
       "arrays": [],
@@ -16,18 +16,18 @@
       "params": [
         {"name": "source", "type": "estimator", "fitted": "borrow", "family": "NN_SESSION", "kinds": ["GraphIR"], "required": true, "default": null, "path": "read", "pack": {"int": 1},
          "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict", ""],
-         "stage": "construct", "value": "estimator|str", "doc": "An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx', the catalog's import line) is read from the package's models directory."},
+         "stage": "construct", "value": "estimator|str|bytes", "bytes": true, "doc": "An ONNX file (opset 13 or later), the whole contents of one as bytes, or a graph returned by mojolearn.importers.onnx.read. A model given as bytes must hold its weights: one that keeps tensors in files beside it is imported by its path. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx', the catalog's import line) is read from the package's models directory."},
         {"name": "shapes", "type": "dict", "dict_keys": "text", "default": null, "python_dict_flatten": true, "pack": {"address": 1},
          "kind_texts": ["TypeError: shapes requires a native mapping or key/value sequence; Python mapping callbacks are unsupported", "TypeError: shapes requires a native mapping or key/value sequence; Python mapping callbacks are unsupported", "TypeError: shapes requires a native mapping or key/value sequence; Python mapping callbacks are unsupported", "TypeError: shapes requires a native mapping or key/value sequence; Python mapping callbacks are unsupported", ""],
          "stage": "construct", "value": "dict|None", "note": "{name: dims} flattened by the adapter: keys '<name>.<axis>' (the axis after the last dot), values the dimensions", "doc": "Fixed dimensions for inputs whose sizes the artifact leaves open, by input name."},
         {"name": "numeric_mode", "type": "mode", "default": null, "stage": "construct", "value": "str|None", "doc": "None or this library's own mode."},
         {"name": "device", "type": "device", "default": null, "stage": "construct", "value": "str|None", "doc": "Where the program runs: None on this library's device."}
       ],
-      "texts": [{"param": "source", "address": 0, "length": {"int": 0}}],
+      "texts": [{"param": "source", "address": 0, "length": {"int": 0}, "count": {"int": 4}}],
       "outputs": [
         {"name": "program", "kind": "state", "family": "NN_SESSION", "kind_name": "ImportedProgram", "dtype": "I64", "entry": true, "doc": "The imported program."}
       ],
-      "conformance": {"verify_none": "It imports an ONNX artifact from a file, which a function conformance case cannot state; capi/tests/function_conformance_nn2b2.json holds its refusals (a missing file in Python's FileNotFoundError words)."}
+      "conformance": {"verify_none": "It imports an ONNX artifact, a file or its bytes, which a function conformance case cannot state; the verify tests that make an ImportedProgram run both forms (core/schema/verify_lanes.d/G10.json: files written into the scratch directory, and the packaged models as bytes; model_bytes_w965.json); capi/tests/function_conformance_nn2b2.json holds its refusals (a missing file in Python's FileNotFoundError words)."}
     }
   ]
 }

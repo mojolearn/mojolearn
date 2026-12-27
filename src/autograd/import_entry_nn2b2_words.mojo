@@ -7,7 +7,10 @@ table without compiling the importer. A LEAF: constants only, no import."""
 comptime NN2B2_IMPORT_ABI = "mojolearn.nn.import.v1"
 comptime NN2B2_IMPORT_OPERATION_COUNT = 3  # lane onnx-port: + exporters.onnx.write (operation 2)
 comptime NN2B2_IMPORT_ADDRESSES = 4
-comptime NN2B2_IMPORT_INTS = 4
+comptime NN2B2_IMPORT_INTS = 5  # lane w965: + import_model's source form (int 4)
+#: int 4 of import_model when its source is the model file's bytes, lent at address 0, not a path there (the count word
+#: core/function_call.mojo FUNCTION_TEXT_BYTES writes for a byte string)
+comptime NN2B2_IMPORT_SOURCE_BYTES = -1
 # the table's codes carry the table's stem (`NN2B2_IMPORT_OP_*`): the word counts above are not codes (hand-numbers,
 # 2026-12-08: the count 2 was right; the codes were named so a reader of the table found them)
 comptime NN2B2_IMPORT_OP_IMPORT = 0
