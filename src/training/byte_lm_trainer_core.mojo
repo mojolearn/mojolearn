@@ -55,7 +55,9 @@ from training.byte_lm_entry_table_sessions import byte_lm_resident_open, byte_lm
 from training.byte_lm_glue_abi import byte_lm_trainer_call, byte_lm_session_new, byte_lm_session_free
 from training.byte_lm_glue_abi import (
     BYTE_LM_OP_INFER_OPEN, BYTE_LM_OP_INFER_LOGITS, BYTE_LM_OP_INFER_LOSS, BYTE_LM_OP_INFER_CLOSE,
+    BYTE_LM_OP_INFER_OPEN_PACKED, BYTE_LM_OP_INFER_PARAMETERS,
 )
+from training.byte_lm_packed import BytePacked
 from training.byte_lm_teardown_switch import BYTE_LM_TEARDOWN_WITH_GIL
 
 # The plan's integer layout: ten shape words (nine dimensions, chunked head), then train, completed steps,
@@ -566,14 +568,18 @@ struct ByteCoreInference(Movable):
     parameters' device session (0 until its first call: opened by `byte_core_inference_ensure`, closed by
     `byte_core_inference_close` when the model is freed or its parameters are replaced), and the request words its
     calls refill in place (the plan words of an evaluation, eight zero scalars, the descriptors): nothing is allocated
-    per call after the first."""
+    per call after the first. `packed` (lane w965): the parameters of a model given block-scaled FP8 or FP4 tensors, as
+    they were given, which each open decodes on the device (such a model holds no float32 parameters on the host);
+    empty for every other model."""
     var session: Int
     var plan: List[Int]
     var scalars: List[Float64]
     var addr: List[Int]
     var loss: List[Float32]
+    var packed: BytePacked
 
     def __init__(out self):
+        self.packed = BytePacked()
         self.session = 0
         self.plan = List[Int](length=BYTE_CORE_PLAN_WORDS, fill=0)
         self.scalars = List[Float64](length=BYTE_CORE_SCALARS, fill=0.0)
@@ -601,10 +607,41 @@ def byte_core_inference_ensure(entries: ByteCoreEntries, mut c: ByteCoreInferenc
     call (operation 13); a no-op afterwards (one compare)."""
     if c.session != 0:
         return
+    if c.packed.given():
+        # (its bytes opened a session when they were given, so every value is finite)
+        if byte_core_inference_open_packed(entries, c, shape) >= 0:
+            raise Error("RuntimeError: byte LM inference: the packed parameters changed since they were given")
+        return
     _inference_plan(c, shape, 1, 1)
     c.addr.clear()
     c.addr.append(parameters)
     c.session = byte_lm_trainer_call(entries.trainer, BYTE_LM_OP_INFER_OPEN, c.addr, c.plan, c.scalars)
+
+
+def byte_core_inference_open_packed(entries: ByteCoreEntries, mut c: ByteCoreInference, shape: List[Int]) raises -> Int:
+    """The device session of the parameters `c.packed` holds (operation 17: decoded on the device); -1, or the first flat
+    index of a value that is not finite, and then no session is open. Once per load and per reopening after a close."""
+    var bad = List[Int](length=1, fill=-1)
+    _inference_plan(c, shape, 1, 1)
+    c.addr.clear()
+    c.addr.append(Int(c.packed.payload.unsafe_ptr()))
+    c.addr.append(len(c.packed.payload))
+    c.addr.append(Int(c.packed.table.unsafe_ptr()))
+    c.addr.append(Int(bad.unsafe_ptr()))
+    c.session = byte_lm_trainer_call(entries.trainer, BYTE_LM_OP_INFER_OPEN_PACKED, c.addr, c.plan, c.scalars)
+    return bad[0]
+
+
+def byte_core_inference_parameters(entries: ByteCoreEntries, mut c: ByteCoreInference, shape: List[Int],
+                                   output: Int) raises:
+    """The parameters of a model given packed, n_total float32 into `output` from its device session (operation 18;
+    opened when none is). Once per read of them; no call of the model needs it."""
+    byte_core_inference_ensure(entries, c, shape, 0)
+    _inference_plan(c, shape, 1, 1)
+    c.addr.clear()
+    c.addr.append(c.session)
+    c.addr.append(output)
+    _ = byte_lm_trainer_call(entries.trainer, BYTE_LM_OP_INFER_PARAMETERS, c.addr, c.plan, c.scalars)
 
 
 def byte_core_inference_close(entries: ByteCoreEntries, mut c: ByteCoreInference):

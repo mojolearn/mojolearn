@@ -201,6 +201,12 @@ from core.sha256_file import sha256_file
 # lane w58-finish (2026-12-13): the leaf of the two unpacks (was x_decomp/linalg_host_impl.mojo, which made this module's
 # unit compile the Cholesky, QR, SVD, GEMM and int15 host entries for two functions; the same functions, direct calls)
 from x_decomp.lowbit_host_run import from_bf16_host_run, dequantize_int8_host_run
+# lane w965: block-scaled FP8 and FP4 tensors (leaves: the format's sizes and its host unpacking, the packed parameters)
+from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, mx_blocks, mx_code_bytes
+from gemm.host.mx_host import mx_unpack_host_run
+from training.byte_lm_packed import BytePacked, BYTE_PACKED_F32, byte_packed_element_name
+from training.byte_lm_trainer_core import byte_core_inference_open_packed, byte_core_inference_parameters
+from checks.numerics import NUMERIC_IDENTICAL
 from training.byte_lm_config import ByteConfig, byte_nonfinite_logit_text
 from core.nan_canon import NAN_CANON_BITS, NAN_CANON_ON  # audit w452a: the loss's one NaN word
 from core.host_finite_scan import host_all_finite_f32  # audit w452a: the CPU column's non-finite logit refusal
@@ -230,7 +236,7 @@ comptime LM_W_DEVICES = 11
 comptime LM_W_SHARDS = 12
 comptime LM_W_POOL = 13
 comptime LM_W_SCHEDULE = 14
-comptime LM_INFERENCE_WORDS = 5
+comptime LM_INFERENCE_WORDS = 6  # lane w965: + word 5, the element format of tensors given block-scaled
 comptime LM_CONFIG_WORDS = 11
 comptime LM_SPEC_WORDS = 11
 
@@ -493,9 +499,12 @@ struct LmInferenceCell(Movable):
     # a ragged batch's row lengths as the GPU column's request words (kept: a repeated call allocates nothing)
     var lengths: List[Int32]
     # lane lm2b: parameters=None until load_parameters delivers the dict (as the trainer's), and the format of the
-    # tensors given (0 float32, 1 bfloat16, 2 int8: `weight_format`'s codes; the packed forms expanded exactly)
+    # tensors given (0 float32, 1 bfloat16, 2 int8, 3 + gemm/mx_cells.mojo's element block-scaled FP8 or FP4:
+    # `weight_format`'s codes; the packed forms expanded exactly)
     var awaiting: Bool
     var weight_format: Int
+    # the element format of the (codes, scales) pairs load_parameters may be given (NEW word 5; lane w965)
+    var element: Int
     # the column's three entries (a GPU column's forward and evaluation; unread on the CPU column)
     var entries: ByteCoreEntries
     # a GPU column's device session of the parameters and its request words (opened at the first call; unused on the
@@ -517,6 +526,7 @@ struct LmInferenceCell(Movable):
         self.lengths = List[Int32]()
         self.awaiting = False
         self.weight_format = 0
+        self.element = MX_E4M3
         self.entries = entries
         self.device = ByteCoreInference()
 
@@ -859,6 +869,7 @@ def _new_inference(call: _CallPtr) raises -> Int:
     var profile = _host_profile(shape)
     var cell = LmInferenceCell(shape^, parameters^, threaded, threads, profile^, byte_lm_route_entries(call[].route))
     cell.awaiting = awaiting
+    cell.element = Int(w[5])
     return _inference_state(cell^)
 
 
@@ -2072,7 +2083,12 @@ def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
     (missing in registry order, unknown in the order given), the packed formats (one per model), then each tensor
     expanded exactly (bfloat16 widened, int8 as codes * 2**exponent: the linalg kernels' host bodies
     decomposition/linalg_host_impl.mojo, the same bodies `family_lin_from_bf16` / `family_lin_dequantize_int8` run on
-    the host) or cast once, its shape and finiteness admitted under its name. Sets `weight_format`."""
+    the host) or cast once, its shape and finiteness admitted under its name. Sets `weight_format`.
+    BLOCK-SCALED FP8 AND FP4 (lane w965; linalg.to_mxfp8, linalg.to_mxfp4): a tensor of rows x cols as two uint8 arrays under
+    its name, the element codes (rows x gemm/mx_cells.mojo `mx_code_bytes`), then the block scales (rows x `mx_blocks`),
+    every one in the element format the model was made with (NEW word 5). The CPU column decodes them into the float32
+    parameters its inference reads (gemm/host/mx_host.mojo). A GPU column takes one copy of every tensor as given (`packed`),
+    decodes it on the device when its session opens, which is here, and holds no float32 parameters on the host."""
     var cell = _cell(state)
     var c = _InferencePtr(unsafe_from_address=cell[].address)
     if not c[].awaiting:
@@ -2120,12 +2136,15 @@ def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
         if extra[i] != 0:
             raise Error("TypeError: mojolearn core C API: LanguageModelTrainer.load_parameters: '" + names[i]
                         + "' is given more than twice (an Int8Weight is two arrays under its name: codes, then "
-                        + "exponents)")
+                        + "exponents; a block-scaled tensor its codes, then its scales)")
         var j = first[i]
         var code = block.dtypes[j] & MEMBER_DTYPE_MASK
         var column = (block.dtypes[j] & _COLUMN_MAJOR) != 0
         var tag = 0
-        if second[i] >= 0:
+        if second[i] >= 0 and code == MEMBER_U8:
+            tag = 3 + c[].element
+            _block_scaled_check(names[i], shapes[i], block, j, second[i], c[].element)
+        elif second[i] >= 0:
             tag = 2
             if code != MEMBER_I8 or len(block.dims[j]) != 2 or column:
                 raise Error("TypeError: mojolearn.lowbit.Int8Weight: codes must be a 2-D int8 array")
@@ -2140,24 +2159,47 @@ def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
         tags[i] = tag
         if tag != 0:
             if format != 0 and format != tag:
-                raise Error("ValueError: mojolearn.lowbit: weights mix formats ['bfloat16', 'int8']; store a model "
-                            + "one way")
+                var mixed: List[String] = [_format_name(min(format, tag)), _format_name(max(format, tag))]
+                raise Error("ValueError: mojolearn.lowbit: weights mix formats " + _py_repr_list(mixed)
+                            + "; store a model one way")
             format = tag
     var total = c[].shape.n_total()
-    var parameters = List[Float32](unsafe_uninit_length=total)
+    var keeps_packed = False  # a GPU column's block-scaled model: every tensor as given, decoded on the device
+    comptime if not _CPU_COLUMN:
+        keeps_packed = format >= 3
+    var packed = BytePacked()
+    if keeps_packed:
+        for i in range(len(names)):  # driver-loop: over the registry (the packed parameters' layout)
+            var rows = shapes[i][0] if len(shapes[i]) == 2 else 1
+            packed.add(c[].element if tags[i] >= 3 else BYTE_PACKED_F32, rows, shapes[i][len(shapes[i]) - 1])
+        packed.reserve()
+    var parameters = List[Float32](unsafe_uninit_length=0 if keeps_packed else total)
     var base = Int(parameters.unsafe_ptr())
     var offset = 0
+    var offsets = List[Int](capacity=len(names))
     for i in range(len(names)):  # driver-loop: over admitted named tensors, not model arithmetic
         var j = first[i]
         var dims = block.dims[j].copy()
-        if not _same_dims(dims, shapes[i]):
+        if tags[i] < 3 and not _same_dims(dims, shapes[i]):
             raise Error("ValueError: " + names[i] + " has an unexpected shape")
         var count = _count(shapes[i])
-        var dst = base + offset * 4
+        offsets.append(offset)
+        var dst = packed.at(i) if keeps_packed else base + offset * 4
         var finite = True
-        if count > 0 and block.data[j] == 0:
+        if count > 0 and (block.data[j] == 0 or (second[i] >= 0 and block.data[second[i]] == 0)):
             raise Error("TypeError: parameters must be a float array")
-        if tags[i] == 1:
+        if tags[i] >= 3:
+            comptime if _CPU_COLUMN:
+                _block_scaled_into(c[].element, dst, block.data[j], block.data[second[i]], shapes[i])
+                finite = all_finite_f32(_F32P(unsafe_from_address=dst), count) != 0
+            else:
+                # as given: its values are read, and refused when one is not finite, on the device (below)
+                var rows = shapes[i][0]
+                unsafe_memcpy(dest=_U8P(unsafe_from_address=dst), src=_U8P(unsafe_from_address=block.data[j]),
+                              count=rows * mx_code_bytes(c[].element, shapes[i][1]))
+                unsafe_memcpy(dest=_U8P(unsafe_from_address=packed.at(i, True)),
+                              src=_U8P(unsafe_from_address=block.data[second[i]]), count=rows * mx_blocks(shapes[i][1]))
+        elif tags[i] == 1:
             from_bf16_host_run(_F32P(unsafe_from_address=dst), block.data[j], count)
             finite = all_finite_f32(_F32P(unsafe_from_address=dst), count) != 0
         elif tags[i] == 2:
@@ -2175,9 +2217,77 @@ def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
         offset += count
     # a GPU column's kept copy of older parameters goes (none while awaiting: no call has opened one)
     byte_core_inference_close(c[].entries, c[].device)
+    if keeps_packed:
+        c[].device.packed = packed^
+        var bad = -1
+        try:
+            bad = byte_core_inference_open_packed(c[].entries, c[].device, c[].shape.words())
+        except error:
+            c[].device.packed = BytePacked()
+            raise error^
+        if bad >= 0:
+            c[].device.packed = BytePacked()
+            var which = len(names) - 1
+            while which > 0 and offsets[which] > bad:  # small-loop(the registry, on the refusal)
+                which -= 1
+            raise Error("ValueError: " + names[which] + " must be finite")
     c[].parameters = parameters^
     c[].weight_format = format
     c[].awaiting = False
+
+
+def _format_name(code: Int) -> String:
+    """`weight_format`'s word of a code (core/schema/lm_byte.json `text_codes`)."""
+    if code >= 3:
+        return byte_packed_element_name(code - 3)
+    return String("int8") if code == 2 else (String("bfloat16") if code == 1 else String("float32"))
+
+
+def _block_scaled_check(name: String, shape: List[Int], block: LmNamedBlock, codes: Int, scales: Int,
+                        element: Int) raises:
+    """The two arrays of a block-scaled tensor against its registry shape, in words (lane w965). Once a tensor."""
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        raise Error("NotImplementedError: mojolearn: " + name + " is a block-scaled FP8 or FP4 tensor, which a model of "
+                    + "numeric_mode 'fast' does not load; unpack it (linalg.from_mxfp8, linalg.from_mxfp4) or use "
+                    + "numeric_mode 'identical'")
+    var whole = ((block.dtypes[scales] & MEMBER_DTYPE_MASK) == MEMBER_U8 and len(block.dims[codes]) == 2
+                 and len(block.dims[scales]) == 2 and ((block.dtypes[codes] | block.dtypes[scales]) & _COLUMN_MAJOR) == 0)
+    if not whole:
+        raise Error("TypeError: " + name + ": a block-scaled tensor is two row-major uint8 matrices, its codes, then its "
+                    + "scales (linalg.to_mxfp8, linalg.to_mxfp4)")
+    if len(shape) != 2:
+        raise Error("ValueError: " + name + " is a vector: only a matrix may be given block-scaled")
+    var code_dims: List[Int] = [shape[0], mx_code_bytes(element, shape[1])]
+    var scale_dims: List[Int] = [shape[0], mx_blocks(shape[1])]
+    if not _same_dims(block.dims[codes], code_dims) or not _same_dims(block.dims[scales], scale_dims):
+        raise Error("ValueError: " + name + " has an unexpected shape: a tensor of (" + String(shape[0]) + ", "
+                    + String(shape[1]) + ") in " + byte_packed_element_name(element) + " has codes of ("
+                    + String(code_dims[0]) + ", " + String(code_dims[1]) + ") and scales of (" + String(scale_dims[0])
+                    + ", " + String(scale_dims[1]) + "), got (" + String(block.dims[codes][0]) + ", "
+                    + String(block.dims[codes][1]) + ") and (" + String(block.dims[scales][0]) + ", "
+                    + String(block.dims[scales][1]) + ")")
+
+
+def _block_scaled_into(element: Int, dst: Int, codes: Int, scales: Int, shape: List[Int]) raises:
+    """A block-scaled matrix as float32 at `dst` (gemm/host/mx_host.mojo, split over the host's cores). Once a tensor."""
+    if element == MX_E4M3:
+        mx_unpack_host_run[MX_E4M3](dst, codes, scales, shape[0], shape[1])
+    elif element == MX_E5M2:
+        mx_unpack_host_run[MX_E5M2](dst, codes, scales, shape[0], shape[1])
+    else:
+        mx_unpack_host_run[MX_E2M1](dst, codes, scales, shape[0], shape[1])
+
+
+def _inference_parameters(c: _InferencePtr, mut held: List[Float32]) raises -> Int:
+    """The address of the model's n_total float32 parameters: its own, or, a GPU column's model given block-scaled
+    tensors holding none on the host, a copy read back from the device into `held` (the caller names it after its last
+    read). For a digest, `parameters_` and a save; no call of the model comes here."""
+    if not c[].device.packed.given():
+        return Int(c[].parameters.unsafe_ptr())
+    held = List[Float32](unsafe_uninit_length=c[].shape.n_total())
+    var at = Int(held.unsafe_ptr())
+    byte_core_inference_parameters(c[].entries, c[].device, c[].shape.words(), at)
+    return at
 
 
 def _require_given(state: Int) raises:
@@ -2240,7 +2350,9 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
         byte_lm_inference_load_parameters(state, call)
         return 0.0
     if query == LM_Q_INF_SHA256:
-        var digest = sha256_hex_addr(Int(c[].parameters.unsafe_ptr()), len(c[].parameters) * 4)
+        var held = List[Float32]()
+        var digest = sha256_hex_addr(_inference_parameters(c, held), c[].shape.n_total() * 4)
+        _ = len(held)
         var bytes = List[UInt8](capacity=digest.byte_length())
         var view = digest.as_bytes()
         for i in range(len(view)):  # small-loop(the 64 hex digits)
@@ -2538,9 +2650,11 @@ def _attribute_blocks(state: Int, block: Int) raises:
         if block == LM_B_PARAMETERS_ATTR:
             # parameters_ (the trainer's attribute): a copy of the model's flat float32 parameters
             _require_given(state)
-            var n = len(c[].parameters)
+            var n = c[].shape.n_total()
             var base = c[].blocks.sized(LM_B_PARAMETERS_ATTR, n, 0, MEMBER_F32, 4)
-            _host_copy(Int(c[].parameters.unsafe_ptr()), n, base, "parameters")
+            var held = List[Float32]()
+            _host_copy(_inference_parameters(c, held), n, base, "parameters")
+            _ = len(held)
             return
         if block == LM_B_SCHEDULE:
             raise Error("AttributeError: this LanguageModelTrainer was made by for_inference and holds no "
@@ -2646,6 +2760,7 @@ def _export_saved(state: Int, call: _CallPtr) raises:
     if (call[].flags & MEMBER_SAVED_RELEASE) != 0:
         cell[].saved_words = List[Int64]()
         cell[].saved_text = List[UInt8]()
+        cell[].saved_rows = List[List[Float32]]()
         return
     var part = saved_part(call[])
     if kind == LM_KIND_INFERENCE:
@@ -2658,6 +2773,13 @@ def _export_saved(state: Int, call: _CallPtr) raises:
                 words.append(Int64(shape[i]))
             swap(cell[].saved_words, words)
             call[].dst = saved_row_i64(cell[].saved_words)
+        elif c[].device.packed.given():
+            # lane w965: a model that holds none on the host: read back for the save, kept until its RELEASE
+            var held = List[Float32]()
+            _ = _inference_parameters(c, held)
+            cell[].saved_rows = List[List[Float32]]()
+            cell[].saved_rows.append(held^)
+            call[].dst = walk_row_f32(cell[].saved_rows[0])
         else:
             call[].dst = walk_row_f32(c[].parameters)
         return
@@ -2869,7 +2991,10 @@ def byte_lm_member_digest(state: Int, training: Bool) raises -> String:
         if training:
             raise Error("AttributeError: this LanguageModelTrainer was made by for_inference and has no training_digest_ (it holds no optimizer state)")
         var c = _InferencePtr(unsafe_from_address=cell[].address)
-        return byte_model_digest(Int(c[].parameters.unsafe_ptr()), len(c[].parameters), c[].shape.words())
+        var held = List[Float32]()
+        var digest = byte_model_digest(_inference_parameters(c, held), c[].shape.n_total(), c[].shape.words())
+        _ = len(held)
+        return digest^
     if cell[].kind != LM_KIND_TRAINER:
         raise Error("AttributeError: 'LanguageModelConfig' object has no attribute 'digest_'")
     var c = _TrainerPtr(unsafe_from_address=cell[].address)

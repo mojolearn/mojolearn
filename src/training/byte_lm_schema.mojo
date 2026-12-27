@@ -54,7 +54,7 @@ comptime _SPEC_WORDS = 11
 #: [12] logical_shards, [13] pool_optimizer, [14] schedule; the device indices after every other tail)
 comptime _TRAINER_WORDS = 15
 comptime _DEVICES_WORD = 11
-comptime _INFERENCE_WORDS = 5
+comptime _INFERENCE_WORDS = 6
 comptime _BYTE_JSON_LIMIT = 2097152
 
 
@@ -229,7 +229,7 @@ def byte_lm_trainer_tails_hook(e: SchemaEstimator, at: Int, finals: List[SchemaV
 def byte_lm_inference_tails_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                                  validate: Bool) raises:
     """LanguageModelTrainer.for_inference's tails (module note): word 3 the shape's spec word count, word 4 the parameter count;
-    then, from word 5, the spec words and the parameters (float32, two a word). A dict of named tensors (and its packed
+    then, from word 6 (word 5 is `element`'s, packed after this hook), the spec words and the parameters (float32, two a word). A dict of named tensors (and its packed
     low-bit forms) has no C value yet: refused naming the flat form (lm2-RESULT.md, not served)."""
     var ok = True
     var spec = _shape_of(e, finals, validate, ok)

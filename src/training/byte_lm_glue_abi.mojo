@@ -30,7 +30,7 @@ from core.native_string import unsafe_string_from_utf8_cstr
 from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_entry, BYTE_LM_TABLE_TRAINER
 
 comptime BYTE_LM_TRAINER_ABI = "mojolearn.training.byte_lm.v1"
-comptime BYTE_LM_TRAINER_OPS = 17
+comptime BYTE_LM_TRAINER_OPS = 19
 # The answer word of operation 7's five-descriptor form and of operation 14 (training/byte_lm_logits.mojo
 # BYTE_ANSWER_*: the same numbers): the float32 logits, or one int32 greedy next byte a row.
 comptime BYTE_LM_ANSWER_LOGITS = 0
@@ -45,6 +45,11 @@ comptime BYTE_LM_OP_INFER_LOGITS = 14
 comptime BYTE_LM_OP_INFER_LOSS = 15
 #: a = [session] -> 0
 comptime BYTE_LM_OP_INFER_CLOSE = 16
+#: (lane w965) operation 13 over packed parameters: a = [payload, its bytes, table (training/byte_lm_packed.mojo), out: the
+#: first flat index of a value that is not finite, or -1], plan words, scalars -> the session's address, 0 when that is >= 0
+comptime BYTE_LM_OP_INFER_OPEN_PACKED = 17
+#: (lane w965) a = [session, out (n_total float32)], plan words, scalars -> n_total: the parameters the session holds
+comptime BYTE_LM_OP_INFER_PARAMETERS = 18
 comptime BYTE_LM_GLUE_ABI = "mojolearn.training.byte_lm.glue.v1"
 
 comptime BG_NUMERIC_MODE = 0

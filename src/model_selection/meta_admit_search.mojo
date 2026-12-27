@@ -1962,8 +1962,8 @@ def _search_candidate(ne: SchemaEstimator, index: Int, keys: List[String], value
                       fit_values: List[SchemaValue], owner: String, joins: Bool) raises -> MetaNested:
     """One candidate of a grid over a SEARCH base (lane w50-core; GridSearchCV(GridSearchCV(...), {refit: [True]}),
     `joins` as `_frozen_labels` says; scikit-learn's clone of the inner search with the candidate's set_params, fitted per
-    fold): the candidate's search made by name when its nested handles are live (`_named_lent`: its record then names live states, which its own
-    nested keys read; the usual case, the search owning copies of its base's nested estimators:
+    fold): the candidate's search made by name when its nested handles are live (`_named_lent`: its record then names live
+    states, which its own nested keys read; the usual case, the search owning copies of its base's nested estimators:
     core/member_state_ops.mojo `_meta_nested_copies`), else from its settings (`_settings_made`: construction copies
     for a freed handle), with the base search's grid and listed folds either way (its record, never a named value;
     `base` the search's estimator, which this search holds: `member_state_hold_callers`), admitted for THIS fit with the y the outer
