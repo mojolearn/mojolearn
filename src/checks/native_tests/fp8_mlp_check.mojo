@@ -17,6 +17,9 @@ THE SCALING RULE and THE CONTRACT; docs/plans/OPEN_WORK_0.9.2.md section E1c, ph
                           past one leaf), the intercept gradient the column mean of the float32 gradient, the gradient
                           below (G8 . W8^T) act'(A) with the weights read transposed; activations and weights E4M3, the
                           gradient E5M2 (THE STRAIGHT-THROUGH FORM)
+  the weights' codes      one step value packs the weights when they changed: a second forward of other rows, a forward of
+                          more rows than its buffers held, and a forward after a backward and a change of the
+                          parameters each give the words a fresh step value gives
   a fit by hand           one input 1, one target 1380, one weight 0.5 and one intercept 0.25, SGD at rate 1, alpha 1,
                           three epochs (the numbers are worked out in `test_fit_by_hand`): the FP8 form ends at the
                           weight 2560 and the intercept 2660 exactly and predicts 5220, because the gradient -1379.25 is
@@ -33,7 +36,7 @@ Small fixtures: a few hundred thousand scalar steps on the host, some tens of la
 file holds no kernel; a two-column file names its tests."""
 from std.memory import bitcast
 from std.testing import TestSuite
-from autograd.tape import Tape
+from autograd.tape import Tape, Tensor
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.host.fp8_host import fp8_pack_native, fp8_unpack_native
@@ -319,6 +322,69 @@ def test_layer_contract() raises:
               _step_gradients(host, net, x, p, delta, B, alpha), _chain_gradients(net, x, p, delta, B, alpha))
 
 
+def _weights_codes[E: Exec](mut ex: E, column: String) raises:
+    """One step value over network 3 (three layers, one output): the prediction of each forward against a fresh step
+    value's on the same rows and parameters."""
+    var net = _net(3)
+    var L = net.n_layers()
+    var B = _rows(3)
+    var D = net.sizes[0]
+    var count = net.n_params()
+    var x = _fixture(3, _PART_X)
+    var p = _fixture(3, _PART_PARAMS)
+    var delta = _fixture(3, _PART_DELTA)
+    # the parameters after "a step": the first ones in reverse
+    var moved = List[Float32]()
+    for i in range(count):  # small-loop(a fixture's parameters)
+        moved.append(p[count - 1 - i])
+    var acts = List[FP]()
+    for j in range(L + 1):  # driver-loop: over layers
+        acts.append(ex.alloc(B * net.sizes[j]))
+    var dp = ex.alloc(count)
+    var gr = ex.alloc(count)
+    var dd = ex.alloc(B)
+    ex.upload(dp, _ptr(p), count)
+    ex.upload(dd, _ptr(delta), B)
+    var step = MLPStepFP8()
+    var tape = Tape()
+    # (rows of the forward, the first row it reads, whether the parameters moved before it)
+    var rows: List[Int] = [2, 2, B, B]
+    var first: List[Int] = [0, 2, 0, 0]
+    for k in range(4):  # small-loop(the four forwards)
+        if k == 3:
+            step.train_backward(tape, ex, net, Tensor(0, 0, -1), dd, dp, gr, acts, B, Float32(0.0))
+            ex.sync()
+            ex.upload(dp, _ptr(moved), count)
+        var part = List[Float32]()
+        for i in range(rows[k] * D):  # small-loop(a fixture's rows)
+            part.append(x[first[k] * D + i])
+        ex.upload(acts[0], _ptr(part), rows[k] * D)
+        step.forward(ex, net, dp, acts, rows[k])
+        ex.sync()
+        var got = List[Float32](length=rows[k], fill=Float32(0.0))
+        ex.download(_ptr(got), acts[L], rows[k])
+        var now = p.copy()
+        if k == 3:
+            now = moved.copy()
+        var every = _step_forward(ex, net, part, now, rows[k])
+        var want = List[Float32]()
+        for i in range(len(every) - rows[k], len(every)):  # small-loop(the output layer's words, the last ones)
+            want.append(every[i])
+        _same(column + ", forward " + String(k) + " of one step value against a fresh one's", got, want)
+        _ = len(part)  # read through its address above
+    _ = len(p)  # read through their addresses above
+    _ = len(delta)
+    _ = len(moved)
+
+
+def test_weights_codes() raises:
+    var host = HostExec()
+    _weights_codes(host, "the host")
+    comptime if not CPU_COLUMN_BUILD:
+        var device = DeviceExec()
+        _weights_codes(device, "the device")
+
+
 # ---- a fit by hand
 
 @fieldwise_init
@@ -549,6 +615,7 @@ def main() raises:
     # A two-column file names its tests (discovery elaborates the device helpers in the host build).
     var suite = TestSuite()
     suite.test[test_layer_contract]()
+    suite.test[test_weights_codes]()
     suite.test[test_fit_by_hand]()
     suite.test[test_fits_run]()
     suite.test[test_refusals]()
