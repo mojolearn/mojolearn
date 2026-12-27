@@ -304,7 +304,9 @@ def patch_stage(tree, patches):
         path = Path(patch).resolve()
         if not path.is_file():
             raise ValueError("--stage-patch: no file %s" % path)
-        done = subprocess.run(["patch", "-p1", "-s", "-N", "-d", str(tree), "-i", str(path)], capture_output=True, text=True)
+        # git apply, not patch(1): the candidates are hunks without context lines, which BSD patch refuses
+        done = subprocess.run(["git", "apply", "--unidiff-zero", "-p1", str(path)], cwd=str(tree), capture_output=True,
+                              text=True)
         if done.returncode:
             said = ((done.stdout or "") + (done.stderr or "")).strip()
             raise ValueError("--stage-patch %s does not apply to the stage: %s" % (path, said[:600]))
