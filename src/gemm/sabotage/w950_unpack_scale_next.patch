@@ -1,7 +1,7 @@
 diff --git a/gemm/fp8_device.mojo b/gemm/fp8_device.mojo
 --- a/gemm/fp8_device.mojo
 +++ b/gemm/fp8_device.mojo
-@@ -115,7 +115,7 @@
+@@ -122,7 +122,7 @@
      var i = _gid()
      if i >= Int(count_in):
          return

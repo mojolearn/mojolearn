@@ -7,10 +7,10 @@ lent where it lies on the device, and the product is the float32 product of the 
 computes it (gemm/linalg_native.mojo `gemm_native`): the contract of gemm/fp8_cells.mojo, on the device.
 
 THE SHAPES cross what the launches are cut by: products of 255, 256 and 257 cells (a block of the launch is FP8_TPB = 256
-threads, gemm/fp8_device.mojo:37) with k of 1, 128, 129 and 385 (the profile's leaf of 128 steps,
+threads, gemm/fp8_device.mojo:43) with k of 1, 128, 129 and 385 (the profile's leaf of 128 steps,
 core/gemm_contract_leaf.mojo:19); tensors of 31, 32 and 33 elements (a thread of the pack writes FP8_PACK_RUN = 32,
-gemm/fp8_device.mojo:42), of 1023, 1024 and 1025 (a thread of the largest magnitude folds FP8_RUN = 1024,
-gemm/fp8_device.mojo:40) and of 1048600 (more than 1024 runs: the second level folds two words), the largest magnitude in
+gemm/fp8_device.mojo:48), of 1023, 1024 and 1025 (a thread of the largest magnitude folds FP8_RUN = 1024,
+gemm/fp8_device.mojo:46) and of 1048600 (more than 1024 runs: the second level folds two words), the largest magnitude in
 the tensor's last run. This file holds no kernel."""
 from std.testing import TestSuite
 from max.gpu.host import DeviceContext

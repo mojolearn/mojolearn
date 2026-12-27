@@ -8,18 +8,24 @@ body, gemm/fp8_cells.mojo, which has the definition.
 THE PRODUCT is one launch, one thread a cell of C (the float32 profile's flat plan: gemm/checks/gemm_identical.mojo
 `identical_gemm_flat_kernel`). Each thread decodes the elements of its row of op(A) and its column of op(B) as it loads
 them: no float32 image of an operand exists on the device, and nothing comes to the host. The kinds of the two operands
-(MX_E4M3, MX_E5M2, FP8_F32) and their storage types are compile-time parameters of the kernel, chosen once a call; the two
-scale bytes are words of the launch. A float32 operand is read as uint32 words, so no load can flush a subnormal before
-the body's own flush.
+(MX_E4M3, MX_E5M2, FP8_F32) and their storage types are compile-time parameters of the kernel, chosen once a call. A
+float32 operand is read as uint32 words, so no load can flush a subnormal before the body's own flush.
+
+THE SCALES ARE DEVICE WORDS: the kernel reads each operand's scale byte from word 0 of a one-word buffer, once a thread,
+before its loops. A pack's scale is such a word (`fp8_pack_enqueue` leaves it on the device), so a pack and the products
+of what it packed are enqueued one after the other with no wait between them and no word brought to the host: what a
+training step needs (~/mojolearn-evidence/w950/PHASE2_INTERFACE.md). A scale that the host holds is uploaded, one word.
+`fp8_gemm_enqueue` takes the four strides of the float32 contract's section 3 themselves, so a caller that reads an
+operand through a view (the tape's transposes) passes its strides and copies nothing.
 
 TO PACK is five launches and no host step between them: three levels of the tensor's largest magnitude (a thread folds
 a run of FP8_RUN words; a maximum is exact and has no order), one thread for the scale byte, then one thread a run of
-FP8_PACK_RUN elements, which reads the scale word once. The scale word comes to the host with the call's one wait: it is
-an integer of the answer. TO UNPACK is one launch, one thread an element.
+FP8_PACK_RUN elements, which reads the scale word once. TO UNPACK is one launch, one thread an element.
 
-WHERE THE WORDS LIE: bit k of `there` says address k of the request is device memory on this family's queue, the
-session's (core/session_queue.mojo; core/device_lent.mojo has the steps): such an operand is read where it lies and such
-an answer is written where it stays. State: none."""
+WHERE THE WORDS LIE (the three entries of the table): bit k of `there` says address k of the request is device memory on
+this family's queue, the session's (core/session_queue.mojo; core/device_lent.mojo has the steps): such an operand is
+read where it lies and such an answer is written where it stays. to_fp8's scale comes to the host with the call's one
+wait: it is an integer of the answer. State: none."""
 from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -54,6 +60,8 @@ def fp8_gemm_kernel[KA: Int, KB: Int, TA: DType, TB: DType](
     c: _U32,
     a: MutPointer[Scalar[TA], MutAnyOrigin],
     b: MutPointer[Scalar[TB], MutAnyOrigin],
+    a_scale: _U32,
+    b_scale: _U32,
     m_in: Int32,
     n_in: Int32,
     k_in: Int32,
@@ -63,10 +71,9 @@ def fp8_gemm_kernel[KA: Int, KB: Int, TA: DType, TB: DType](
     a_sp_in: Int32,
     b_sp_in: Int32,
     b_sj_in: Int32,
-    a_scale: UInt32,
-    b_scale: UInt32,
 ):
-    """Cell (i, j) of C: one thread a cell. `leaf_in`, `leaves_in`: `contract_partition(k)`, from nowhere else."""
+    """Cell (i, j) of C: one thread a cell. `leaf_in`, `leaves_in`: `contract_partition(k)`, from nowhere else. Word 0 of
+    `a_scale` and of `b_scale`: the operands' scale bytes (not read by the body for a float32 operand)."""
     var cell = _gid()
     var n = Int(n_in)
     if cell >= Int(m_in) * n:
@@ -77,8 +84,8 @@ def fp8_gemm_kernel[KA: Int, KB: Int, TA: DType, TB: DType](
         cell,
         bitcast[DType.uint32](
             fp8_cell[KA, KB](
-                a, b, a_scale, b_scale, i * Int(a_si_in), Int(a_sp_in), j * Int(b_sj_in), Int(b_sp_in), Int(k_in),
-                Int(leaf_in), Int(leaves_in),
+                a, b, a_scale.unsafe_load(0), b_scale.unsafe_load(0), i * Int(a_si_in), Int(a_sp_in), j * Int(b_sj_in),
+                Int(b_sp_in), Int(k_in), Int(leaf_in), Int(leaves_in),
             )
         ),
     )
@@ -123,31 +130,118 @@ def _blocks(threads: Int) -> Int:
     return (threads + FP8_TPB - 1) // FP8_TPB
 
 
+def fp8_gemm_enqueue[KA: Int, KB: Int, TA: DType, TB: DType](
+    ctx: DeviceContext,
+    mut product: DeviceBuffer[DType.uint32],
+    mut left: DeviceBuffer[TA],
+    mut right: DeviceBuffer[TB],
+    mut left_scale: DeviceBuffer[DType.uint32],
+    mut right_scale: DeviceBuffer[DType.uint32],
+    m: Int,
+    n: Int,
+    k: Int,
+    a_si: Int,
+    a_sp: Int,
+    b_sp: Int,
+    b_sj: Int,
+) raises:
+    """THE product's one launch, enqueued (the caller waits): C[i, j] = sum over p of A[i * a_si + p * a_sp] *
+    B[p * b_sp + j * b_sj], m x n cells of k steps each, into the float32 words of `product`. An operand of kind FP8_F32 is
+    the uint32 words of float32 numbers (TA or TB uint32), any other kind uint8 codes whose scale byte is word 0 of its
+    scale buffer. Five distinct buffers: a launch takes no buffer twice."""
+    var partition = contract_partition(k)
+    ctx.enqueue_function[fp8_gemm_kernel[KA, KB, TA, TB]](
+        product.unsafe_ptr(), left.unsafe_ptr(), right.unsafe_ptr(), left_scale.unsafe_ptr(), right_scale.unsafe_ptr(),
+        Int32(m), Int32(n), Int32(k), Int32(partition[0]), Int32(partition[1]), Int32(a_si), Int32(a_sp), Int32(b_sp),
+        Int32(b_sj),
+        grid_dim=(_blocks(m * n), 1, 1),
+        block_dim=(FP8_TPB, 1, 1),
+    )
+
+
+@always_inline
+def fp8_first_count(count: Int) -> Int:
+    """The words of the first level of a pack of `count` elements (`fp8_pack_enqueue`'s `first`)."""
+    return (count + FP8_RUN - 1) // FP8_RUN
+
+
+@always_inline
+def fp8_second_count(count: Int) -> Int:
+    """The words of its second level (`second`); the third level and the scale are one word each."""
+    return (fp8_first_count(count) + FP8_RUN - 1) // FP8_RUN
+
+
+def fp8_pack_enqueue[ELEMENT: Int](
+    ctx: DeviceContext,
+    mut codes: DeviceBuffer[DType.uint8],
+    mut x: DeviceBuffer[DType.uint32],
+    mut scale: DeviceBuffer[DType.uint32],
+    mut first: DeviceBuffer[DType.uint32],
+    mut second: DeviceBuffer[DType.uint32],
+    mut top: DeviceBuffer[DType.uint32],
+    count: Int,
+    saturate: Bool,
+) raises:
+    """THE pack's five launches, enqueued (the caller waits, and keeps every buffer until then): the `count` float32
+    words of `x` into `codes`, the tensor's scale byte into word 0 of `scale`. `first`, `second` and `top` are the
+    levels' own words (`fp8_first_count`, `fp8_second_count`, 1); they are written before they are read."""
+    var first_count = fp8_first_count(count)
+    var second_count = fp8_second_count(count)
+    ctx.enqueue_function[fp8_largest_kernel](
+        first.unsafe_ptr(), x.unsafe_ptr(), Int32(count),
+        grid_dim=(_blocks(first_count), 1, 1), block_dim=(FP8_TPB, 1, 1),
+    )
+    ctx.enqueue_function[fp8_largest_kernel](
+        second.unsafe_ptr(), first.unsafe_ptr(), Int32(first_count),
+        grid_dim=(_blocks(second_count), 1, 1), block_dim=(FP8_TPB, 1, 1),
+    )
+    # (second_count is at most FP8_RUN: one run, one word)
+    ctx.enqueue_function[fp8_largest_kernel](
+        top.unsafe_ptr(), second.unsafe_ptr(), Int32(second_count), grid_dim=(1, 1, 1), block_dim=(FP8_TPB, 1, 1),
+    )
+    ctx.enqueue_function[fp8_scale_kernel[ELEMENT]](
+        scale.unsafe_ptr(), top.unsafe_ptr(), grid_dim=(1, 1, 1), block_dim=(FP8_TPB, 1, 1),
+    )
+    var runs = (count + FP8_PACK_RUN - 1) // FP8_PACK_RUN
+    ctx.enqueue_function[fp8_pack_kernel[ELEMENT]](
+        codes.unsafe_ptr(), x.unsafe_ptr(), scale.unsafe_ptr(), Int32(count), UInt32(mx_limit(ELEMENT, saturate)),
+        grid_dim=(_blocks(runs), 1, 1), block_dim=(FP8_TPB, 1, 1),
+    )
+
+
+def _scale_word(ctx: DeviceContext, word: List[UInt32], at: Int) raises -> DeviceBuffer[DType.uint32]:
+    """One scale byte the host holds, as a device word: its upload is enqueued (the caller names `word` after its wait)."""
+    var made = ctx.enqueue_create_buffer[DType.uint32](1)
+    ctx.enqueue_copy(dst_buf=made, src_ptr=_U32(unsafe_from_address=Int(word.unsafe_ptr()) + 4 * at))
+    return made^
+
+
 def _gemm_run[KA: Int, KB: Int, TA: DType, TB: DType](a: List[Int], p: List[Int], there: Int) raises:
     """The product with both operands' kinds known at compile time: the operands where they lie or uploaded once, the
-    launch, the product where it stays or downloaded once, one wait."""
+    two scale words, the launch, the product where it stays or downloaded once, one wait."""
     var m = p[0]
     var n = p[1]
     var k = p[2]
     var cells = m * n
-    var partition = contract_partition(k)
     var strides = fp8_strides(p[3], m, n, k)
     var ctx = process_ctx[XDECOMP_CTX_SLOT]()
     var left = lent_words[TA](ctx, a[1], m * k, there & 2 != 0)
     var right = lent_words[TB](ctx, a[2], n * k, there & 4 != 0)
     var product = answer_words[DType.uint32](ctx, a[0], cells, there & 1 != 0)
-    ctx.enqueue_function[fp8_gemm_kernel[KA, KB, TA, TB]](
-        product.unsafe_ptr(), left.unsafe_ptr(), right.unsafe_ptr(), Int32(m), Int32(n), Int32(k),
-        Int32(partition[0]), Int32(partition[1]), Int32(strides[0]), Int32(strides[1]), Int32(strides[2]),
-        Int32(strides[3]), UInt32(p[6]), UInt32(p[7]),
-        grid_dim=(_blocks(cells), 1, 1),
-        block_dim=(FP8_TPB, 1, 1),
+    var scales: List[UInt32] = [UInt32(p[6]), UInt32(p[7])]
+    var left_scale = _scale_word(ctx, scales, 0)
+    var right_scale = _scale_word(ctx, scales, 1)
+    fp8_gemm_enqueue[KA, KB, TA, TB](
+        ctx, product, left, right, left_scale, right_scale, m, n, k, strides[0], strides[1], strides[2], strides[3]
     )
     answer_land[DType.uint32](ctx, product, a[0], cells, there & 1 != 0, MEMBER_F32)
     ctx.synchronize()
+    _ = len(scales)  # read by the two uploads above
     _ = left^
     _ = right^
     _ = product^
+    _ = left_scale^
+    _ = right_scale^
     # DEVIATION 3010: drain the frees the buffers above enqueued.
     ctx.synchronize()
 
@@ -180,32 +274,11 @@ def _pack_run[ELEMENT: Int](a: List[Int], count: Int, saturate: Bool, there: Int
     var ctx = process_ctx[XDECOMP_CTX_SLOT]()
     var x = lent_words[DType.uint32](ctx, a[2], count, there & 4 != 0)
     var codes = answer_words[DType.uint8](ctx, a[0], count, there & 1 != 0)
-    var first_count = (count + FP8_RUN - 1) // FP8_RUN
-    var second_count = (first_count + FP8_RUN - 1) // FP8_RUN
-    var first = ctx.enqueue_create_buffer[DType.uint32](first_count)
-    var second = ctx.enqueue_create_buffer[DType.uint32](second_count)
+    var first = ctx.enqueue_create_buffer[DType.uint32](fp8_first_count(count))
+    var second = ctx.enqueue_create_buffer[DType.uint32](fp8_second_count(count))
     var top = ctx.enqueue_create_buffer[DType.uint32](1)
     var scale = ctx.enqueue_create_buffer[DType.uint32](1)
-    ctx.enqueue_function[fp8_largest_kernel](
-        first.unsafe_ptr(), x.unsafe_ptr(), Int32(count),
-        grid_dim=(_blocks(first_count), 1, 1), block_dim=(FP8_TPB, 1, 1),
-    )
-    ctx.enqueue_function[fp8_largest_kernel](
-        second.unsafe_ptr(), first.unsafe_ptr(), Int32(first_count),
-        grid_dim=(_blocks(second_count), 1, 1), block_dim=(FP8_TPB, 1, 1),
-    )
-    # (second_count is at most FP8_RUN: one run, one word)
-    ctx.enqueue_function[fp8_largest_kernel](
-        top.unsafe_ptr(), second.unsafe_ptr(), Int32(second_count), grid_dim=(1, 1, 1), block_dim=(FP8_TPB, 1, 1),
-    )
-    ctx.enqueue_function[fp8_scale_kernel[ELEMENT]](
-        scale.unsafe_ptr(), top.unsafe_ptr(), grid_dim=(1, 1, 1), block_dim=(FP8_TPB, 1, 1),
-    )
-    var runs = (count + FP8_PACK_RUN - 1) // FP8_PACK_RUN
-    ctx.enqueue_function[fp8_pack_kernel[ELEMENT]](
-        codes.unsafe_ptr(), x.unsafe_ptr(), scale.unsafe_ptr(), Int32(count), UInt32(mx_limit(ELEMENT, saturate)),
-        grid_dim=(_blocks(runs), 1, 1), block_dim=(FP8_TPB, 1, 1),
-    )
+    fp8_pack_enqueue[ELEMENT](ctx, codes, x, scale, first, second, top, count, saturate)
     answer_land[DType.uint8](ctx, codes, a[0], count, there & 1 != 0, MEMBER_U8)
     # the scale byte is an integer of the answer: one word to the host, with the call's wait
     answer_land[DType.uint32](ctx, scale, a[1], 1, False, MEMBER_U8)
