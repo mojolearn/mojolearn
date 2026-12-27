@@ -103,7 +103,9 @@ def pd_drc_host(aa: Int, pp: Int, ff: Int) raises:
                         stats, ist, cv)
             _sabotage(params, cv * p)   # the curve's first parameter
 
-    host_parallelize(task, tasks)
+    # an iteration of a curve's fit: a row's response and its p derivatives (a power or an exponential each), the p x p
+    # products; ten iterations taken as the usual end
+    host_parallelize(task, tasks, min(max(max_iter, 1), 10) * rows * (64 * (p + 1) + 2 * p * p))
     _ = ws_list^
 
 

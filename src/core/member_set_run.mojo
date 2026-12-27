@@ -44,6 +44,19 @@ from core.member_abi import (
     MEMBER_FIT_OPTIONS,
     member_fit_lent,  # lane nested-meta: a nested estimator's lent words at its fit
 )
+# the family numbers `member_fit_work` prices (the record's constants; a family that is a leaf of its own is not named
+# here, so that its file rebuilds its own units only, and takes the last line's price)
+from core.member_families import (
+    MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_CD,
+    MEMBER_FAMILY_LINEAR_SVM, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE, MEMBER_FAMILY_KERNEL_APPROX,
+    MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_XNEIGHBORS,
+    MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_DART,
+    MEMBER_FAMILY_ISOLATION_FOREST, MEMBER_FAMILY_MLP, MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_CNN, MEMBER_FAMILY_PLS,
+    MEMBER_FAMILY_GP, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_MIXTURE, MEMBER_FAMILY_DENSITY,
+    MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_HIERARCHY, MEMBER_FAMILY_SPECTRAL, MEMBER_FAMILY_DECOMPOSITION,
+    MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_MANIFOLD, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT,
+    MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_TSNE, MEMBER_FAMILY_COVARIANCE, MEMBER_FAMILY_LINEAR_EXT,
+)
 
 #: Words below which a gather is not split (a task costs more than the
 #: copy); a cost rule over any shape.
@@ -744,6 +757,93 @@ def _member_set_lane(address: Int, lane: Int):
         i += run[].workers
 
 
+def _levels(rows: Int) -> Int:
+    """The depth a tree of `rows` rows reaches: the halvings of the rows, at least one, at most twenty."""
+    var depth = 1
+    while depth < 20 and (1 << depth) < rows:  # small-loop(at most twenty halvings)
+        depth += 1
+    return depth
+
+
+def member_fit_work(family: Int, rows: Int, cols: Int) -> Int:
+    """One host fit of a member of `family` on `rows` x `cols`, in scalar element operations (the unit of the grain
+    rule, core/host_predict_threads.mojo HOST_MIN_TASK_WORK), from the family's algorithm at its default settings:
+    the settings themselves (a forest's trees, a network's epochs) are the kind's own words, which a set does not
+    read. It is the order of magnitude the split needs, stated once per fit and never a promise of time: it decides how
+    many members run at once, and a member's answer is its own whichever thread fits it."""
+    var n = max(rows, 1)
+    var d = max(cols, 1)
+    var cells = n * d
+    if (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_DISCRIMINANT or family == MEMBER_FAMILY_COVARIANCE
+            or family == MEMBER_FAMILY_DECOMPOSITION or family == MEMBER_FAMILY_XDECOMP or family == MEMBER_FAMILY_CHOLESKY):
+        return 2 * cells * d + 8 * d * d * d + 32 * cells  # the d x d products, the solve or the eigenvectors
+    if (family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_LINEAR_SVM or family == MEMBER_FAMILY_SGD
+            or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_LINEAR_EXT
+            or family == MEMBER_FAMILY_PLS):
+        return 50 * n * (4 * d + 32)  # some fifty passes: a row's product, its link, its gradient
+    if family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_NEIGHBORS:
+        return 16 * cells  # a few passes over X, or X kept
+    if family == MEMBER_FAMILY_PREP or family == MEMBER_FAMILY_SELECT or family == MEMBER_FAMILY_KERNEL_APPROX:
+        return 128 * cells  # a column's sort or test; a row's hundred features
+    if family == MEMBER_FAMILY_TREE:
+        return 16 * cells * _levels(n)  # a level: every cell binned, counted or ordered
+    if family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES:
+        return 100 * 4 * cells * _levels(n)  # a hundred trees, each level over a part of the columns
+    if family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_DART:
+        return 100 * 6 * 4 * cells  # a hundred rounds of six levels
+    if family == MEMBER_FAMILY_ISOLATION_FOREST:
+        return 8 * cells + 100 * min(n, 256) * 64  # a hundred trees of at most 256 rows
+    if (family == MEMBER_FAMILY_KERNEL_SVM or family == MEMBER_FAMILY_KERNEL_RIDGE or family == MEMBER_FAMILY_XNEIGHBORS
+            or family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_HDBSCAN or family == MEMBER_FAMILY_HIERARCHY
+            or family == MEMBER_FAMILY_SPECTRAL or family == MEMBER_FAMILY_MANIFOLD):
+        return n * n * (2 * d + 32)  # every pair of rows
+    if family == MEMBER_FAMILY_GP:
+        return 20 * n * n * (2 * d + 32 + n)  # some twenty evaluations: the kernel, its factor, its gradient
+    if family == MEMBER_FAMILY_TSNE:
+        return n * n * (2 * d + 8192)  # a thousand steps over the pairs
+    if family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_MIXTURE:
+        return 512 * cells  # some thirty passes against eight centres
+    if family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_CNN or family == MEMBER_FAMILY_SEQUENCE:
+        return 16384 * cells  # some two hundred epochs, forward and backward over a hundred units, on vectors
+    # a composition (its members' fits), a series or a survival model: some hundreds of passes
+    return 1024 * cells
+
+
+def member_answer_work(family: Int, rows: Int, cols: Int) -> Int:
+    """One host predict of a member of `family` over `rows` x `cols`, in the same unit and to the same magnitude as
+    `member_fit_work`, for a split over several members' answers."""
+    var n = max(rows, 1)
+    var d = max(cols, 1)
+    if family == MEMBER_FAMILY_TREE:
+        return 64 * n  # a walk (ensemble/forest_host_predict.mojo's count of one tree)
+    if (family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES or family == MEMBER_FAMILY_GBDT
+            or family == MEMBER_FAMILY_DART or family == MEMBER_FAMILY_ISOLATION_FOREST):
+        return 100 * 64 * n
+    if (family == MEMBER_FAMILY_KERNEL_SVM or family == MEMBER_FAMILY_KERNEL_RIDGE or family == MEMBER_FAMILY_NEIGHBORS
+            or family == MEMBER_FAMILY_XNEIGHBORS or family == MEMBER_FAMILY_GP):
+        return 1024 * n * (2 * d + 32)  # against the fitted rows, some thousand of them
+    if family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_CNN or family == MEMBER_FAMILY_SEQUENCE:
+        return 64 * n * d
+    return n * (4 * d + 32)  # a product a row and its link
+
+
+def _member_set_work(run: MemberSetRun) -> Int:
+    """The worker members' fits together (`member_fit_work`), each on the rows and columns its own request names: its
+    block's or its draw's, else the set's. One line of arithmetic a member, once per set."""
+    var work = 0
+    for i in range(len(run.parallel)):  # driver-loop: over the workers' members (their stated work)
+        var u = run.parallel[i]
+        var rows = run.own_rows[u] if run.own_x[u] != 0 else run.rows
+        var cols = run.cols
+        if run.own_x[u] == 0:
+            if run.picks[4 * u + 1] > 0:
+                rows = run.picks[4 * u + 1]
+            if run.picks[4 * u + 3] > 0:
+                cols = run.picks[4 * u + 3]
+        work += member_fit_work(run.plans[u].family, rows, cols)
+    return work
+
+
 def member_set_prepare(mut run: MemberSetRun) -> Bool:
     """RUN step 1: the worker count, the workers' units and the class-cover
     units (one per distinct target of a classifier set). True when some
@@ -784,14 +884,15 @@ def member_set_fit_free(mut run: MemberSetRun) -> Bool:
 
     if len(run.cover_units) > 0:
         # a cover unit marks the codes of its rows (`_set_cover_span`: a pick, a test and a mark a row); the set's rows
-        # stand for a unit's own count, which this split does not read. The member fits below state no work: what a
-        # fit costs is not known where it is split, and a fit is a whole item at any thread count
+        # stand for a unit's own count, which this split does not read
         host_parallelize(_cover, cover_lanes, 4 * len(run.cover_units) * run.rows)
         for u in range(len(run.plans)):  # driver-loop: over the members (the cover verdicts)
             if run.uncovered[u] != UInt8(0):
                 return False
     if len(run.parallel) > 0:
-        host_parallelize(_lane, lanes)
+        # a fit is a whole item at any thread count: the lanes are the members' numbers modulo `workers` whatever the
+        # threads that take them, and a set too small for two threads fits its members in turn on this one
+        host_parallelize(_lane, lanes, _member_set_work(run))
     return True
 
 

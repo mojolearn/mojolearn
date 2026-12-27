@@ -615,7 +615,7 @@ def _topk_merge(cand_d: List[List[Float32]], cand_i: List[List[Int64]], ranges: 
         _ = len(table)
         (ParIntP(unsafe_from_address=status_at) + t)[] = rc
 
-    host_parallelize(_chunk, tasks)
+    host_parallelize(_chunk, tasks, 32 * rows * k * count)  # a row: its k candidates of every block ordered
     for t in range(tasks):  # driver-loop: over the merge chunks' outcomes
         if status[t] == 3:
             raise Error("RuntimeError: mojolearn core: the reference blocks' top-k merge was refused")
@@ -947,7 +947,7 @@ def _ivf_merge(shards: ParIvfShardsP, dist: List[List[Float32]], ids: List[List[
         (ParIntP(unsafe_from_address=status_at) + t)[] = rc
 
     if tasks > 0:
-        host_parallelize(_chunk, tasks)
+        host_parallelize(_chunk, tasks, 32 * m * k * parts)
     _ = len(sm)  # read through sm_at / sn_at by the chunks: alive past the dispatch
     _ = len(sn)
     for t in range(tasks):  # driver-loop: over the merge chunks' outcomes
@@ -971,7 +971,7 @@ def _ivf_finalize(od: Int, count: Int, metric: Int) raises:
             (ParIntP(unsafe_from_address=failed_at) + t)[] = 1
 
     if tasks > 0:
-        host_parallelize(_part, tasks)
+        host_parallelize(_part, tasks, 8 * count)
     for t in range(tasks):  # driver-loop: over the chunks' outcomes
         if failed[t] != 0:
             raise Error("RuntimeError: mojolearn core: the IVF distances' finalization was refused")
