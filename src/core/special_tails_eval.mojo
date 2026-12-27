@@ -58,13 +58,14 @@ from core.philox import philox4x32_10
 from core.tails_d64 import (
     d_betainc_pub, d_betaincc_pub, d_betaincinv, d_betainccinv, d_gammainc, d_gammaincc, d_gammaincinv,
     d_gammainccinv, d_stdtr, d_stdtrit, d_chdtr, d_chdtrc, d_chdtri, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gdtr,
-    d_gdtrc, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_norm_logpdf, d_t_logpdf, d_chi2_logpdf, d_f_logpdf, d_beta_logpdf,
+    d_gdtrc, d_log_ndtr, d_norm_logpdf, d_t_logpdf, d_chi2_logpdf, d_f_logpdf, d_beta_logpdf,
     d_gamma_logpdf,
 )
 # lane w953 round 3: the laws' one-site arms (`_std_tail_ask`) and the three asks of the incomplete beta's site
 from std.sys.info import is_apple_gpu
 from core.tails_d64 import (
-    D_BETA_FAR, D_BETA_FRONT, D_BETA_VALUE, d_beta_law_ask, d_f_ask, d_gamma_side, d_log_gamma_tail_of, d_student_side_ask,
+    D_BETA_FAR, D_BETA_FRONT, D_BETA_VALUE, d_beta_law_ask, d_f_ask, d_gamma_side, d_log_gamma_tail_of, d_student_ask,
+    d_student_side_ask,
 )
 from core.special_d64 import sd_ndtr, sd_ndtri  # lane w530-t1's normal CDF and quantile (stats.norm)
 from core.special_d64 import sd_log1p  # audit w656a: the special functions' one log1p (logcdf / logsf)
@@ -72,7 +73,7 @@ from core.discrete_d64 import (  # lane w731: the discrete distributions' one bo
     disc_eval, DISC_COUNT, DISC_FIRST, DISC_BINOM, DISC_BERNOULLI, DISC_POISSON, DISC_GEOM, DISC_NBINOM, DISC_HYPERGEOM,
     DISC_RANDINT,
 )
-from core.contin_d64 import CONT_VONMISES, f_far_log_tail, t_far_log_tail
+from core.contin_d64 import CONT_VONMISES
 from core.contin_laws import (  # lanes w745, w803: the further continuous distributions by their row number
     LAW_COUNT, LAW_INTEGRAL_FIRST, LAW_LEVY_STABLE, LAW_STUDENTIZED_RANGE, law_fourth, law_ok, law_lower, law_upper, law_tail,
     law_log_tail, law_logpdf, law_quantile, law_third, range_log_tail, range_logpdf, range_quantile, range_tail,
@@ -339,7 +340,7 @@ def _std_tail_ask[DIST: Int](z: D64, s1: D64, s2: D64, upper: Bool, ask: Int) ->
             return d_student_side_ask(s1, dneg(z) if upper else z, far)
         else:
             if far:
-                return t_far_log_tail(z, s1)
+                return d_student_ask(s1, z, True)  # (at |z|: the tail asked for is the small one)
             return d_stdtr(s1, dneg(z) if upper else z)
     else:
         if ask != D_BETA_FRONT:

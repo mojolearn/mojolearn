@@ -1776,9 +1776,11 @@ def d_student_sf2(dof: D64, t: D64) -> D64:
 def d_student_ask(dof: D64, t: D64, far: Bool) -> D64:
     """ONE ARM (the note at the imports) for Student's two-sided tail and the far logarithm of its one-sided tail:
       far False  `d_student_sf2`: P(|T| > |t|), the statements that function had;
-      far True   core/contin_d64.mojo `t_far_log_tail` (moved here, lane w953 round 3): the logarithm of the tail beyond |t|
-                 where that is below 1e-300: half F(1, dof)'s at t^2, and past 1e150 the leading power y^a / (2 a B(a, 1/2)),
-                 a = dof / 2, from log y.
+      far True   (core/contin_d64.mojo's `t_far_log_tail` until lane w953 round 3) the logarithm of the tail beyond |t| where
+                 that is below 5e-301 (core/special_tails_eval.mojo `_FAR_LEAST_T`): half F(1, dof)'s at t^2, and past 1e150,
+                 where the square nears the end of the float64 range, the leading power y^a / (2 a B(a, 1/2)), a = dof / 2,
+                 from log y. (Lane w866: 100 octaves were taken out of t there, and the square of what was left is +inf again
+                 from 1.7e184 on: NaN at 1e200.)
     Both end in the same incomplete beta, I at (dof / 2, 1 / 2, dof / (dof + t^2), t^2 / (dof + t^2)) (F(1, dof)'s upper
     tail at t^2 is that statement: `d_f_ask`), so an Apple kernel that reads both holds it once: there the arm is called
     with a run-time `far`; everywhere else `far` is a compile-time word and each side is its old statements."""
@@ -2124,12 +2126,12 @@ def d_f_logpdf(dfn: D64, dfd: D64, x: D64) -> D64:
 
 
 #: `d_f_ask`'s far logarithm: beside an end of the float64 range of dfn x, 200 octaves are taken out of x (2^-200, and
-#: 200 log 2; the words core/contin_d64.mojo `_f_far_log_side` holds as _E_300_UP, _E_300, _OCTAVES_DOWN, _LOG_OCTAVES)
+#: 200 log 2)
 comptime _F_FAR_UP = bitcast[DType.uint64](Float64(1.0e300))
 comptime _F_FAR_LOW = bitcast[DType.uint64](Float64(1.0e-300))
 comptime _F_OCTAVES_DOWN = bitcast[DType.uint64](Float64(6.223015277861142e-61))
 comptime _F_LOG_OCTAVES = bitcast[DType.uint64](Float64(138.62943611198907))
-#: `d_student_ask`: from here on the far tail is taken as its leading power (core/contin_d64.mojo's _E_150_UP)
+#: `d_student_ask`: from here on the far tail is taken as its leading power
 comptime _T_FAR_UP = bitcast[DType.uint64](Float64(1.0e150))
 
 
@@ -2157,7 +2159,7 @@ def d_f_ask[STUDENT: Bool = False](dfn: D64, dfd: D64, x_in: D64, upper: Bool, a
       D_BETA_VALUE  for x > 0 the CDF, or for `upper` the survival function: what `d_fdtr` / `d_fdtrc` come to at finite
                     degrees of freedom, I at (dfn / 2, dfd / 2, w / (w + dfd), dfd / (w + dfd)), w = dfn x, or the same with
                     the shapes and the arguments exchanged;
-      D_BETA_FAR    for x > 0 the logarithm of that tail where it is below 1e-300 (core/contin_d64.mojo `f_far_log_tail`
+      D_BETA_FAR    for x > 0 the logarithm of that tail where it is below 1e-300 (core/contin_d64.mojo `_f_far_log_side`
                     at nc = 0): `d_log_beta_far` at those arguments, x first through `d_f_far_shift`.
     STUDENT (compile time): Student's tail, dfn = 1 and `upper` (`_d_beta_pick_any`). In an Apple kernel `ask` is a run-time
     word and the incomplete beta stands once; everywhere else each ask is its function's call."""
