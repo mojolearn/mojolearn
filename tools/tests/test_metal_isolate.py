@@ -402,6 +402,18 @@ def test_a_run_the_watcher_ended_names_the_kernel_in_the_linkers_hands(tmp_path,
     assert "bash %s" % (out / "replay.sh") in said
 
 
+def test_two_kernel_files_left_and_no_linkers_line_the_last_command_says_which(tmp_path):
+    out = tmp_path / "out"
+    record = _ended_run(out, tmp_path / "guard", "9000000 /t/bin/mojo build -j 1 root.mojo")
+    for where in ("kernels", "tmp"):  # (its name sorts after the one in the linker's hands)
+        (out / where / "kernel-7..air").write_bytes(b"\0x_st_kernel_S6A_00000000000000dd\0")
+    assert MI.ended_by_watcher(out, record, 143, "prep") == 1
+    doc = json.loads((out / "result.json").read_text())
+    assert doc["kernel_files"] == ["kernel-7..air", "kernel-2..air"]
+    assert doc["failing_kernel"] == ["x_st_kernel_S6A_00000000000000cc"]
+    assert "kernel-2..air" in (out / "replay.sh").read_text()
+
+
 def test_a_run_the_watcher_ended_before_any_kernel_says_so(tmp_path, capsys):
     out = tmp_path / "out"
     out.mkdir()
@@ -453,6 +465,30 @@ def test_the_process_outside_the_slot_reports_what_the_watcher_ended(prep_tree, 
     assert ("grew=1" in said) == (case == "ended by the watcher")
     if case == "ended by the watcher":
         assert "prep: prep op SK_DIST + 46" in said and doc["what"] == "prep: prep op SK_DIST + 46"
+
+
+def test_a_run_ended_before_it_emptied_the_directory_leaves_the_earlier_result(prep_tree, tmp_path, monkeypatch, capsys):
+    _src, m = prep_tree
+    out, guard = tmp_path / "out", tmp_path / "guard"
+    for directory in (out, guard):
+        directory.mkdir()
+    (out / "result.json").write_text('{"rc": 0, "grew": false}\n')
+
+    class Done:
+        returncode = 143
+
+    def slot(_command, **_kw):
+        (guard / "guard-new.txt").write_text("compile_memory_guard: ENDED the compile: free memory level 9 percent\n")
+        return Done()
+
+    monkeypatch.setattr(MI, "GUARD_DIR", guard)
+    monkeypatch.setattr(MI, "CRASH_DB", tmp_path / "crashdb")
+    monkeypatch.setattr(MI, "refusal", lambda *a: "")
+    monkeypatch.setattr(MI.capi_split, "load_map", lambda: m)
+    monkeypatch.setattr(MI.subprocess, "run", slot)
+    assert MI.main(["--unit", "prep", "--out-dir", str(out), "--prep-op", "SK_DIST + 46"]) == 1
+    assert "before it compiled anything" in capsys.readouterr().out
+    assert json.loads((out / "result.json").read_text()) == {"rc": 0, "grew": False}
 
 
 def test_the_tools_own_word_typed_by_hand_is_refused(tmp_path, monkeypatch, capsys):

@@ -405,6 +405,15 @@ def guard_records(directory):
     return {p for p in Path(directory).glob("guard-*.txt")}
 
 
+def file_stamp(path):
+    """What tells one writing of a file from the next, or None for no file."""
+    try:
+        found = Path(path).stat()
+    except OSError:
+        return None
+    return found.st_ino, found.st_mtime_ns, found.st_size
+
+
 def slot_above(pid, command_of=None, limit=16):
     """Whether tools/compile_slot.sh is among the processes above PID (so its watcher sees this one)."""
     def asked(p):
@@ -426,17 +435,19 @@ def ended_by_watcher(out_dir, record, rc, what, crash_reports=()):
     """What a run that the memory watcher ended leaves in OUT_DIR, written by the process that started it (module note): the
     result with "grew", the functions only the kernel in the linker's hands holds, replay.sh. Prints the result line.
     Returns 1."""
-    out_dir = Path(out_dir)
+    out_dir = Path(out_dir).resolve()  # (replay.sh is started from anywhere)
     kept, temporary, commands = out_dir / "kernels", out_dir / "tmp", out_dir / "metal-commands.txt"
     text = Path(record).read_text(errors="replace")
     why = (text.splitlines() or [""])[0].replace("compile_memory_guard: ENDED the compile: ", "")
     largest = next((line.partition(":")[2].strip() for line in text.splitlines() if line.startswith("largest process:")), "")
     process = largest.partition(" ")[2] if largest.partition(" ")[0].isdigit() else largest  # (after the resident size)
     named = re.search(r"(kernel-[^\s\"/]*\.air)", process)
-    # the kernel in the linker's hands: the one the largest process names; else what Mojo had not deleted yet
-    names = [named[1]] if named else sorted(p.name for p in temporary.glob("kernel-*.air"))
-    held = [n for n in names if (kept / n).is_file()]
     linked = linked_commands(commands.read_text(errors="replace")) if commands.is_file() else []
+    # the kernel in the linker's hands: the one the largest process names; else what Mojo had not deleted yet, the one the
+    # driver's last command names at the end (the driver writes a command before it runs it)
+    names = [named[1]] if named else sorted((p.name for p in temporary.glob("kernel-*.air")),
+                                            key=lambda n: (bool(linked) and n in linked[-1], n))
+    held = [n for n in names if (kept / n).is_file()]
     failing, only, replay = [], [], ""
     if held:
         kernel = kept / held[-1]
@@ -610,11 +621,17 @@ def main(argv=None):
         if not args.slot_held:
             # this process stays outside the slot: the watcher ends everything inside it, the run that compiles too
             ended, crashed = guard_records(GUARD_DIR), crash_files(CRASH_DB)
+            earlier = file_stamp(Path(args.out_dir) / "result.json")
             rc = subprocess.run(["bash", str(REPO / "tools" / "compile_slot.sh"), sys.executable,
                                  str(Path(__file__).resolve())] + argv + ["--slot-held"]).returncode
             new = sorted(guard_records(GUARD_DIR) - ended)
             # (a run that ends by itself writes result.json last; the watcher's record of another session's compile is not ours)
-            if rc and new and not (Path(args.out_dir) / "result.json").is_file():
+            result = file_stamp(Path(args.out_dir) / "result.json")
+            if rc not in (0, 2) and new and result and result == earlier:
+                print("metal_isolate: rc=%d; THE MEMORY WATCHER ENDED THE RUN before it compiled anything (its record: %s); what "
+                      "%s holds is an earlier run's" % (rc, new[-1], args.out_dir))
+                return 1
+            if rc and new and not result:
                 calls = chosen(parts_of(capi_split.load_map(), args.unit), args.parts, args.without, args.call)
                 return ended_by_watcher(args.out_dir, new[-1], rc, "%s: %s" % (args.unit, describe(args, calls)),
                                         [str(p) for p in crash_files(CRASH_DB) - crashed])
