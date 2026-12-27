@@ -30,7 +30,7 @@ from causal.common import (
     F32P, F64P, mul, tasks_for, ptr32, ptr64, ptri, gather_rows_f32, gather_f64, rows_where, to_f32, hstack_f32,
 )
 from causal.causal_words import LogitSpec, LinearSpec
-from causal.nuisance import linear_fit, linear_fit_work, linear_predict, logit_fit, logit_fit_work, logit_proba
+from causal.nuisance import linear_fit, linear_predict, logit_fit, logit_proba, nuisance_fit_work
 from causal.bodies import w64, wf32, x_impute_row, x_blend_word
 from core.classical_host_predict import host_qn_decision_into
 from core.host_predict_threads import host_predict_task_count_work
@@ -122,7 +122,8 @@ def meta_fit_stage1(kind: Int, x: F32P, d: Int, y: F64P, t: F64P, n: Int, spec0:
 
     if spec0.parallel and spec1.parallel and (stage1 == 2 or logit.parallel):
         # (the two arms hold the n rows between them)
-        host_parallelize(first, stage1, linear_fit_work(n, d) + (logit_fit_work(n, d) if stage1 == 3 else 0))
+        var work = nuisance_fit_work(spec0.plan, n, d) + (nuisance_fit_work(logit.plan, n, d) if stage1 == 3 else 0)
+        host_parallelize(first, stage1, work)
     else:
         for u in range(stage1):  # driver-loop: over the stage's member fits (members not safe on host workers)
             first(u)
@@ -176,7 +177,7 @@ def meta_fit_stage2(x: F32P, d: Int, t: F64P, n: Int, imputed: F64P, cate0: Line
             fail2[u] = String(problem)
 
     if cate0.parallel and cate1.parallel:
-        host_parallelize(second, 2, linear_fit_work(n, d))
+        host_parallelize(second, 2, nuisance_fit_work(cate0.plan, n, d))
     else:
         for u in range(2):  # driver-loop: over the two member fits (members not safe on host workers)
             second(u)
