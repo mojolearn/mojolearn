@@ -7,7 +7,10 @@ which never split (Gaussian-process kernels, UMAP.transform); two folds over par
 worker ceiling from 1 to 7, set inside the check (lane w944a: the row comparisons cover maps, where a row is one
 task's whatever the count; a fold's partials are cut where the task count puts them); a launch of the networks' host executor taken range by
 range is its element bodies' words wherever a range starts (sequence/host_ranges.mojo); the tridiagonal eigensolver's
-shortened fold is the device's 256-slot fold; and the grain rule keeps the small calls on their thread.
+shortened fold is the device's 256-slot fold; and the grain rule keeps the small calls on their thread. Lane w963: the
+splits priced from their bodies (survival, tapers, twiddles, corrected p-values, sparse grouping, ComBat's non-parametric
+posterior) give the same words at every ceiling from 1 to 7, and the work a product and a member's fit state is the one
+counted by hand.
 
 Run it as it is and with MOJOLEARN_CPU_THREADS=1 (the ceiling is read once a process): the digests it prints are the
 same. Host only; the element comparisons run over the host cores.
@@ -18,9 +21,16 @@ from autograd.rankn_bmm_ops import OP_RN_BMM, op_rn_bmm
 from autograd.rankn_conv_ops import OP_RNV_CONV_OUT, OP_RNV_IM2COL, op_rnv_conv_out, op_rnv_im2col
 from autograd.rules_conv2d import RNG_DCOLS, RNG_DW, RNG_FWD, rn_conv_group_words
 from checks.native_tests.testsuite_cases import check_cases, require
+from combat.combat import combat_fit
+from combat.combat_work import CombatSpec
 from core.host_predict_threads import _HOST_THREAD_POLICY, host_predict_task_count_work, host_predict_workers
+from core.member_families import MEMBER_FAMILY_FOREST, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_TREE
+from core.member_set_run import member_fit_work
+from core.padjust64 import ADJ_BH, ADJ_HOLM_SIDAK, padjust_set_wide
 from core.sha256 import sha256_hex_addr
+from core.sparse_coo_csr_impl import sparse_coo_to_csr_summed
 from gemm.contract import OP_NN
+from gemm.host.gemm_host_rows import ghr_work
 from gaussian_process.gp_leaf_cells import GP_K_EXPSINE, GP_K_PAIRWISE, GP_K_RATQUAD
 from gaussian_process.host.gp_leaf_rows import gp_host_leaf_rows, gp_host_matern_nu_rows
 from isolation_forest.impl.rng.xorwow import XORWOW_TABLES, build_xorwow_tables
@@ -28,13 +38,20 @@ from kernel_methods.kernel_cells import PK_POLYNOMIAL
 from sequence.exec import host_launch_tasks
 from sequence.host_ranges import host_bmm_weight, host_range
 from sequence.ops import Args, FP
+from signal.design_words import DW
+from signal.dpss import DPSS_NORM_SUBSAMPLE
+from signal.host.dpss_host import dpss_host
+from survival.common import F64P, I32P
+from survival.km import KM_CI_LOGLOG, km_fit
+from survival.logrank import LR_FLEMING_HARRINGTON, logrank_zv_host
 from umap.host.umap_oracle import host_umap_transform
 from umap.params import UMAPParams
-from x_cnn.host.gemm_host import gemm_host_into
+from x_cnn.host.gemm_host import GW, gemm_host_into, gemm_work
 from x_cnn.shape_words import CP_LEN, CP_OC, CP_OH, CP_OW, conv_params
 from x_decomp.eigh_tridiag_cells import TD_TPB, tf_add
 from x_decomp.eigh_tridiag_host import _td_tree
 from x_decomp.pca_oracle import host_gram_splitk
+from x_fft.fft_plan import fft_twiddle_table
 
 comptime _P = MutPointer[Float32, MutAnyOrigin]
 
@@ -100,11 +117,11 @@ def _ceiling(workers: Int) raises -> Int:
 
 
 def _fold_words(workers: Int) raises -> List[Float32]:
-    """Two folds over partials whose task count the grain rule now sets, at a ceiling of `workers`: a Gram matrix over
-    its 128 chunk partials (x_decomp/pca_oracle.mojo `host_gram_splitk`, 5.5 million operations) and the identical
-    product in its two schedules (x_cnn/host/gemm_host.mojo: 48 rows split by rows, 3 rows of many leaves split by
-    leaves where the ceiling gives more tasks than rows; 3.8 million multiply-adds each). Each is work enough for
-    seven tasks, so every ceiling from 2 to 7 cuts the partials at other places."""
+    """Two folds over partials at a ceiling of `workers`: a Gram matrix over its 128 chunk partials (x_decomp/
+    pca_oracle.mojo `host_gram_splitk`, 5.5 million operations, work enough for seven tasks) and the identical product
+    in its two schedules (x_cnn/host/gemm_host.mojo: 48 rows split by rows, 3 rows of many leaves split by leaves), whose
+    task count is asked for: the work the product states follows the machine's vector width, and on a wide one these
+    are too small to split by themselves. Every count from 2 to 7 cuts the partials at other places."""
     var before = _ceiling(workers)
     comptime GM = 24
     comptime GK = 4800
@@ -117,7 +134,7 @@ def _fold_words(workers: Int) raises -> List[Float32]:
     var a = _wave(M * K, 73)
     var b = _wave(K * N, 74)
     var c = List[Float32](length=M * N, fill=Float32(9.0))
-    gemm_host_into(_at(a), _at(b), _at(c), OP_NN, M, N, K)
+    gemm_host_into(_at(a), _at(b), _at(c), OP_NN, M, N, K, workers, 0)
     for i in range(M * N):
         out.append(c[i])
     comptime LM = 3
@@ -126,7 +143,7 @@ def _fold_words(workers: Int) raises -> List[Float32]:
     var la = _wave(LM * LK, 75)
     var lb = _wave(LK * LN, 76)
     var lc = List[Float32](length=LM * LN, fill=Float32(9.0))
-    gemm_host_into(_at(la), _at(lb), _at(lc), OP_NN, LM, LN, LK)
+    gemm_host_into(_at(la), _at(lb), _at(lc), OP_NN, LM, LN, LK, workers, 1)
     for i in range(LM * LN):
         out.append(lc[i])
     _ = _ceiling(before)
@@ -144,6 +161,176 @@ def test_folds_at_every_ceiling() raises:
     for workers in range(2, 8):
         _same(_fold_words(workers), one, "the folds at a ceiling of " + String(workers))
     _digest(one, "folds")
+
+
+# ================================================================ the sites priced from their bodies, at every ceiling
+
+
+def _f64(ref values: List[Float64]) -> F64P:
+    return F64P(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+def _dw(ref values: List[UInt64]) -> DW:
+    return DW(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+def _take(mut words: List[UInt64], values: List[Float64]):
+    for i in range(len(values)):
+        words.append(bitcast[DType.uint64](values[i]))
+
+
+def _survival_words() raises -> List[UInt64]:
+    """A weighted Kaplan-Meier curve with its log-log band and a Fleming-Harrington log-rank test of three groups on
+    24,000 subjects: every split of survival/km.mojo's fit and of survival/logrank.mojo."""
+    comptime N = 24000
+    var wave = _wave(3 * N, 81)
+    var dur = List[Float64](length=N, fill=0.0)
+    var ev = List[Float64](length=N, fill=0.0)
+    var wt = List[Float64](length=N, fill=0.0)
+    var codes = List[Int32](length=N, fill=Int32(0))
+    for i in range(N):
+        dur[i] = Float64(wave[i]) + 2.5
+        ev[i] = 1.0 if wave[N + i] > Float32(-0.5) else 0.0
+        wt[i] = Float64(wave[2 * N + i]) + 2.25
+        codes[i] = Int32(i % 3)
+    var none = List[Float64](length=1, fill=0.0)
+    var words = List[UInt64]()
+    var fit = km_fit(_f64(dur), _f64(ev), _f64(wt), _f64(none), N, False, _f64(none), 0, 0.05, KM_CI_LOGLOG)
+    _take(words, fit.survival)
+    _take(words, fit.variance)
+    _take(words, fit.band)
+    var z = List[Float64](length=3, fill=0.0)
+    var v = List[Float64](length=4, fill=0.0)
+    logrank_zv_host(_f64(dur), _f64(ev), _f64(wt), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), N, 3, -1.0,
+                    LR_FLEMING_HARRINGTON, 1.0, 0.5, _f64(z), _f64(v))
+    _take(words, z)
+    _take(words, v)
+    # read or written through their addresses above
+    _ = len(dur)
+    _ = len(ev)
+    _ = len(wt)
+    _ = len(codes)
+    _ = len(none)
+    return words^
+
+
+def _table_words() raises -> List[UInt64]:
+    """Four Slepian tapers of 512 points under the 'subsample' norm with their ratios (signal/host/dpss_host.mojo), 50,000
+    twiddles (x_fft/fft_plan.mojo), the Benjamini-Hochberg and the Holm-Sidak corrections of 60,000 p-values as one
+    wide set (core/padjust64.mojo) and 120,000 entries grouped by row, repeats summed (core/sparse_coo_csr_impl.mojo)."""
+    comptime T = 512
+    comptime KM = 4
+    var words = List[UInt64](length=KM * T, fill=UInt64(0))
+    var ratios = List[UInt64](length=KM, fill=UInt64(0))
+    dpss_host(T, bitcast[DType.uint64](Float64(2.5)), KM, DPSS_NORM_SUBSAMPLE, True, True, _dw(words), _dw(ratios))
+    for i in range(KM):
+        words.append(ratios[i])
+    var twiddles = fft_twiddle_table(50000)
+    for i in range(len(twiddles)):
+        words.append(UInt64(bitcast[DType.uint32](twiddles[i])))
+    comptime M = 60000
+    var wave = _wave(M, 82)
+    var p = List[Float64](length=M, fill=0.0)
+    for i in range(M):
+        p[i] = (Float64(wave[i]) + 2.0) / 4.0
+    var q = List[Float64](length=M, fill=0.0)
+    var none = List[Float64](length=1, fill=0.0)
+    for method in [ADJ_BH, ADJ_HOLM_SIDAK]:
+        padjust_set_wide(_f64(p), 1, M, method, 1.0, _f64(q), 1, False, False, _f64(none), 0)
+        _take(words, q)
+    comptime NNZ = 120000
+    comptime ROWS = 700
+    comptime COLS = 90
+    var rows = List[Int32](length=NNZ, fill=Int32(0))
+    var cols = List[Int32](length=NNZ, fill=Int32(0))
+    for i in range(NNZ):
+        rows[i] = Int32((i * 7919) % ROWS)
+        cols[i] = Int32((i * 104729) % COLS)
+    var vals = _wave(NNZ, 83)
+    var ptr = List[Int32](length=ROWS + 1, fill=Int32(0))
+    var idx = List[Int32](length=NNZ, fill=Int32(0))
+    var held = List[Float32](length=NNZ, fill=Float32(0.0))
+    var count = sparse_coo_to_csr_summed(ROWS, COLS, NNZ, Int(rows.unsafe_ptr()), Int(cols.unsafe_ptr()),
+                                         Int(vals.unsafe_ptr()), Int(ptr.unsafe_ptr()), Int(idx.unsafe_ptr()),
+                                         Int(held.unsafe_ptr()))
+    require(count > 0, "the grouped matrix has entries")
+    for i in range(ROWS + 1):
+        words.append(UInt64(Int(ptr[i])))
+    for i in range(count):
+        words.append(UInt64(Int(idx[i])))
+        words.append(UInt64(bitcast[DType.uint32](held[i])))
+    # read or written through their addresses above
+    _ = len(p)
+    _ = len(none)
+    _ = len(rows)
+    _ = len(cols)
+    _ = len(vals)
+    return words^
+
+
+def _combat_words() raises -> List[UInt64]:
+    """ComBat's non-parametric posterior (combat/combat.mojo): 60 rows of three batches, 90 features, 9 million
+    operations in that one split, which has a cut of its own."""
+    comptime N = 60
+    comptime D = 90
+    var table = _wave(N * (D + 1), 84)
+    for i in range(N):
+        table[i * (D + 1)] = Float32(i % 3)
+    var spec = CombatSpec()
+    spec.batch_col = 0
+    spec.parametric = False
+    var model = combat_fit(Int(table.unsafe_ptr()), N, D + 1, spec, True)
+    var words = List[UInt64]()
+    _take(words, model.gamma_star)
+    _take(words, model.delta_star)
+    _take(words, model.var_pooled)
+    _ = len(table)
+    return words^
+
+
+def _priced_words(workers: Int) raises -> List[UInt64]:
+    var before = _ceiling(workers)
+    var words = _survival_words()
+    words.extend(_table_words())
+    words.extend(_combat_words())
+    _ = _ceiling(before)
+    return words^
+
+
+def test_priced_sites_at_every_ceiling() raises:
+    # serial on purpose, as the folds above: the ceiling is the process's
+    var one = _priced_words(1)
+    for workers in range(2, 8):
+        var words = _priced_words(workers)
+        require(len(words) == len(one), "the priced sites' lengths at a ceiling of " + String(workers))
+        for i in range(len(one)):
+            if words[i] != one[i]:
+                raise Error("the priced sites at a ceiling of " + String(workers) + ": word " + String(i))
+    print("GRAIN priced", sha256_hex_addr(Int(one.unsafe_ptr()), 8 * len(one)))
+    _ = len(one)
+
+
+def test_stated_work_by_hand() raises:
+    # a product's row takes a step an inner index: two vectors and one cell of a tail, the cell counted twice: 4 units
+    require(gemm_work(3, 2 * GW + 1, 5) == 60, "3 rows x 5 inner x (2 vectors + 2 x 1 cell)")
+    require(gemm_work(4, 1, 100) == 800, "a matrix and a vector: 4 x 100 scalar steps of 2")
+    # a 64 x 64 x 64 product is 262,144 multiply-adds, below the least split however they are counted
+    require(host_predict_task_count_work(64, gemm_work(64, 64, 64)) == 1, "a 64 x 64 x 64 product is not split")
+    # eleven columns pack as one panel of four vectors, whole; four rows take the unpacked form, eleven columns of it
+    require(ghr_work(5, 11 if 11 <= 4 * GW else 1, 3) == 60, "5 rows x 3 inner x one panel of 4 vectors")
+    require(ghr_work(2, GW + 3, 3) == 48, "2 x (2 rows x 3 inner x (1 vector + 3 cells))")
+    # a scaler reads 10 x 3 cells sixteen times over; a least-squares fit forms 3 x 3 products over them, solves, and
+    # makes its passes: 2 x 30 x 3 + 8 x 27 + 32 x 30
+    require(member_fit_work(MEMBER_FAMILY_SCALER, 10, 3) == 480, "a scaler's fit")
+    require(member_fit_work(MEMBER_FAMILY_LINEAR, 10, 3) == 1356, "a least-squares fit")
+    # sixteen rows halve four times: 16 x 32 cells x 4 levels
+    require(member_fit_work(MEMBER_FAMILY_TREE, 16, 2) == 2048, "a tree's fit")
+    require(host_predict_task_count_work(8, 8 * member_fit_work(MEMBER_FAMILY_LINEAR, 50, 4)) == 1,
+            "eight small linear fits run on their caller")
+    if host_predict_workers() > 1:
+        require(host_predict_task_count_work(8, 8 * member_fit_work(MEMBER_FAMILY_FOREST, 2000, 20)) > 1,
+                "eight forests are fitted at once")
+        require(host_predict_task_count_work(1024, gemm_work(1024, 1024, 1024)) > 1, "a large product is split")
 
 
 # ================================================================ the Gaussian-process kernels
