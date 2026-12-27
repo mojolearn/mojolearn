@@ -41,7 +41,7 @@ from core.member_abi import MemberCall, member_call, MEMBER_OP_EXPORT, MEMBER_BL
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue
-from core.member_host_door import member_host_adopt
+from core.member_host_make import member_host_adopt
 from core.member_state_table import member_state_find, member_state_mint
 from core.member_families import MEMBER_FAMILY_LM_BYTE
 from core.member_route_rule import (

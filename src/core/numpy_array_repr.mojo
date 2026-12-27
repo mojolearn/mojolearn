@@ -30,7 +30,8 @@ Cost: once per refusal text (the elements printed, a handful of classes); never 
 string.
 """
 from std.math import isfinite
-from core.member_schema_text import schema_float_repr, schema_repr_text
+from core.float_text import schema_float_repr
+from core.py_str_repr import py_str_repr
 
 comptime _LINE_WIDTH = 75
 comptime _THRESHOLD = 1000
@@ -297,7 +298,7 @@ def numpy_text_array_repr(values: List[String]) -> String:
     var at = numpy_shown(len(values))
     var words = List[String](capacity=len(at))
     for i in range(len(at)):  # small-loop(the shown elements)
-        words.append(schema_repr_text(values[at[i]]))
+        words.append(py_str_repr(values[at[i]]))
     var widest = 1
     for i in range(len(values)):  # small-loop(the elements, once per refusal)
         var points = 0

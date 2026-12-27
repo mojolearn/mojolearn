@@ -11,7 +11,7 @@ value takes that text from the door. Nothing here imports Python.
 """
 from std.memory import bitcast
 from checks.numerics import identical_sqrt
-from core.member_schema_text import schema_float_repr
+from core.float_text import schema_float_repr
 
 comptime TSNE_EXPLORATION_MAX_ITER = 250
 #: store_history (lane w530-t11): a fit that keeps its history forms the embedding's KL every TS_ITER_CHECK steps,

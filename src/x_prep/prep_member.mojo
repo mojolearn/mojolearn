@@ -316,7 +316,8 @@ from x_prep.encode_texts import (
     enc_texts_shown, enc_texts_words, enc_texts_parse, ENC_TEXT_UNKNOWN,
 )
 # LabelEncoder's unseen-label refusal prints the labels as Python prints them (audit lane audit-p3-m-prep; refusal path)
-from core.member_schema_text import schema_repr_text, schema_float_repr
+from core.float_text import schema_float_repr  # (the two leaves, not the schema's text readings: no schema type here)
+from core.py_str_repr import py_str_repr
 # LabelEncoder.inverse_transform's refusal: the bad codes sorted, printed as NumPy's str (`_label_c_bad_codes_text`)
 from std.builtin.sort import sort
 from core.numpy_array_repr import numpy_int_array_str, numpy_float_array_str
@@ -6821,7 +6822,7 @@ def _label_c_unseen_text(labels: MemberMatrix, codes_at: Int, n: Int) raises -> 
             var one = List[UInt8](capacity=byte - start)
             for b in range(start, byte):  # refusal path: label i's bytes and its NUL
                 one.append(bytes[b])
-            shown += schema_repr_text(unsafe_string_from_utf8_cstr(one.unsafe_ptr()))
+            shown += py_str_repr(unsafe_string_from_utf8_cstr(one.unsafe_ptr()))
             _ = len(one)
         elif dtype == MEMBER_I32:
             shown += String(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels.data)[i]))

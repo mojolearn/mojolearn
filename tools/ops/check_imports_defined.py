@@ -196,6 +196,8 @@ def split_texts(root):
         _split = {SPLIT_MODULES[0]: capi_split.gen_names(m)}
         _split[SPLIT_MODULES[1]] = capi_split.gen_families(m)
         _split[SPLIT_MODULES[2]] = capi_split.gen_tables(m)
+        for name in capi_split.SPLIT_FAMILY_LEAVES:
+            _split[SPLIT_MODULES[1] + '_' + name] = capi_split.gen_family_leaf(m, name)
         hooks = os.path.join(root, SRC, capi_split.HOOKS)
         _front, units = capi_split.hook_forms(m, open(hooks, errors='replace').read() if os.path.exists(hooks) else '')
         for unit, text in units.items():
@@ -215,7 +217,7 @@ def generated_names(mod, root):
         if not names:
             raise ValueError('generator %s writes no comptime name' % gen)
         return names
-    if mod in SPLIT_MODULES or mod.startswith(HOOKS_PREFIX):
+    if mod in SPLIT_MODULES or mod.startswith((SPLIT_MODULES[1] + '_', HOOKS_PREFIX)):
         try:
             texts = split_texts(root)
         except (Exception, SystemExit) as e:  # the generator's own refusal (SystemExit) included

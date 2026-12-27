@@ -19,7 +19,7 @@ suffix). SECOND BINARY: the C library only (it imports the archive load tail); n
 construction, one copy of each array into its block (the import copies it once more, as a loaded file's blocks are);
 nothing per row."""
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
-from core.member_host_door import MemberNamed
+from core.member_host_make import MemberNamed
 from core.member_schema import schema_check_on
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
