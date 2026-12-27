@@ -14,7 +14,7 @@ Only HOST_STAGE_CUT_MAP stands inside a family (the base kinds, one file on both
 capi/split/front/x_prep/host/seam_stages.mojo read the cuts from here."""
 from core.prep_stage_words import KS_TAIL_WORD, SE_BASE, SF_BASE, SH_FIRST, SK_FIRST, SU_BASE, SX_PLACE
 
-#: one code address an op word, 0 .. HOST_STAGE_WORDS - 1 (room: the last word is KS_TAIL_WORD, 1431 on 2026-12-27;
+#: one code address an op word, 0 .. HOST_STAGE_WORDS - 1 (room: the last word is KS_TAIL_WORD, 1568 on 2026-12-27;
 #: x_prep/host/stage_run.mojo holds the table to it)
 comptime HOST_STAGE_WORDS = 2048
 
@@ -36,9 +36,9 @@ comptime HOST_STAGE_CUT_FITS = SF_BASE
 #: 763 .. 825: FunctionTransformer's special functions, inside that range (stagefunctions, x_prep/host/stages_functions.mojo);
 comptime HOST_STAGE_CUT_FUNCTIONS = SE_BASE
 comptime HOST_STAGE_CUT_FUNCTIONS_END = SU_BASE
-#: 1044: the later summary statistics (stagesums, x_prep/host/stages_sums.mojo);
+#: 1051: the later summary statistics (stagesums, x_prep/host/stages_sums.mojo);
 comptime HOST_STAGE_CUT_SUMS = SH_FIRST
-#: 1300: the censored fits' (stagelast, x_prep/host/stages_censored.mojo)
+#: 1307: the censored fits' and the laws' logarithms of both tails (stagelast, x_prep/host/stages_censored.mojo)
 comptime HOST_STAGE_CUT_LAST = SX_PLACE
 
 #: a stage: (its units, the arena's address, the address of its words q); it returns when every unit ran

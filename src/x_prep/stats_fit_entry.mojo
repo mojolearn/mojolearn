@@ -74,7 +74,7 @@ from core.d64_words import (
     dlog, dabs, dneg, dmax, dmin, dfloor, deq, dge, dgt, dle, dlt, disnan, dfrom_int, dto_int,
 )
 from core.env_switches import xprep_r3
-from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array, fn_numbers
+from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array, fn_ints, fn_numbers
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.special_bessel_d64 import sx_iv
@@ -96,7 +96,9 @@ from x_prep.stats_fit import (
     SF_SEARCH_STEP, SF_EDGE, SF_EDGE_POINTS, SF_EDGE_STATE,
     SF_EDGE_STEP, SFE_LOGNORM, SFE_PARETO, SFE_POWER, sf_edge_point, sf_edge_shape, sf_edge_value, sf_side,
 )
-from x_prep.stats_search_step import SF_SEARCH_HEAD, SFS_ENDED, sf_search_points, sf_search_rows_at, sf_search_words
+from x_prep.stats_search_step import (
+    SEARCH_RISE, SF_SEARCH_HEAD, SFS_ENDED, sf_search_places, sf_search_points, sf_search_rows_at, sf_search_state, sf_stepped,
+)
 from x_prep.stats_ktests import SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC_STEP, SK_AD_REC, SK_BLOCK, SK_DIST, SK_DIST_NLL, SK_DIST_SPACING
 from core.prep_stage_words import SX_CENSORED, SX_PLACE
 from x_prep.stats_measures import SM_FLAG_INT_BELOW
@@ -1247,12 +1249,6 @@ def _picked(row: List[D64], order: List[Int]) -> List[D64]:
     return answer^
 
 
-@always_inline
-def _stepped(v: D64) -> D64:
-    """A coordinate of fmin's first simplex: one twentieth up, or 0.00025 from 0."""
-    return dw(0.00025) if deq(v, D64_ZERO) else dmul(dw(1.05), v)
-
-
 def _placed(d: Int, rows: Int, n: Int, mut sample: List[Float32]) raises -> Int:
     """(lane w805) CensoredData's n rows (low, high) at `rows`: the value that stands for each written to `sample`
     (x_prep/stats_censored.mojo `place_block`); how many of them are censored."""
@@ -1502,21 +1498,9 @@ def searched_row(d: Int, a: FnIntPtr, n: Int, mut row: List[D64], free: List[Int
     finite value. `rows`, when not 0 (lane w805; the likelihood alone): the address of CensoredData's n rows, whose censored
     likelihood each program then sums in the place of the sample's (one compare a program, none in a block)."""
     var count = len(free)
-    var places = 0
-    for j in range(count):  # small-loop(over the free parameters)
-        places |= free[j] << (3 * j)
-    var points = sf_search_points(count)
-    var first = sf_search_rows_at(count)
+    var places = sf_search_places(free)
     var wide = len(row)  # (six words with a fourth shape, else five)
-    var state = List[D64](length=sf_search_words(count, wide), fill=D64_ZERO)
-    for c in range(points + 1):  # small-loop(the trial points, then the row of what is held: at most 8)
-        for j in range(wide):  # small-loop(a row's words)
-            state[first + wide * c + j] = row[j]
-        if c >= 1 and c <= count:
-            var at = first + wide * c + free[c - 1]
-            state[at] = _stepped(state[at])
-        elif c > count and c < points:
-            state[first + wide * c + 3] = D64_NAN  # not evaluated in the first round
+    var state = sf_search_state(row, free, SEARCH_RISE)
     while not deq(state[0], dfrom_int(SFS_ENDED)):  # driver-loop: over the programs (each iteration evaluates a point: at most 19)
         if rows != 0:
             state = _censored_program(d, rows, n, state, count, places, wide)
@@ -1954,7 +1938,7 @@ def _moment_search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[
     for k in range(count + 1):  # small-loop(at most seven vertices)
         var vertex = List[D64](length=count + 1, fill=D64_ZERO)
         for j in range(count):  # small-loop(at most five parameters)
-            vertex[1 + j] = _stepped(row[free[j]]) if k == j + 1 else row[free[j]]
+            vertex[1 + j] = sf_stepped(row[free[j]], SEARCH_RISE) if k == j + 1 else row[free[j]]
         simplex.append(vertex^)
     for k in range(count + 1):  # small-loop(at most seven vertices)
         var error = _vertex_error(d, simplex[k], free, row, data)
@@ -2331,6 +2315,69 @@ def _finite(v: Float64) -> Bool:
     return v - v == 0.0
 
 
+def _held_checked(d: Int, shapes: Int, held: _Held, where: String, shape: String, other: String) raises:
+    """Refuses a held parameter outside its domain: a shape by `shape` and its place, loc and scale behind `other` (fit's f0,
+    floc and fscale; goodness_of_fit's known ones)."""
+    for k in range(shapes):  # small-loop(the held shapes)
+        var domain = _held_domain(d, k)
+        var at = k if k < _LOC else _FOURTH
+        var v = dv(held.values[at])
+        if held.given[at] and not ((domain == 3 and v > 0.0) or (_finite(v) and (
+                domain == 2 or v > 0.0 or (domain == 1 and v == 0.0)))):
+            raise Error("ValueError: " + where + ": " + shape + String(k) + " must be "
+                        + (String("finite") if domain == 2 else (
+                            String("non-negative and finite") if domain == 1 else (
+                                String("positive") if domain == 3 else String("positive and finite")))))
+    var scale = dv(held.values[_SCALE])  # (fscale, or the 1 loguniform's fit holds it at)
+    if held.given[_SCALE] and not (scale > 0.0 and _finite(scale)):
+        raise Error("ValueError: " + where + ": " + other + "scale must be positive and finite")
+    if held.given[_LOC] and not _finite(dv(held.values[_LOC])):
+        raise Error("ValueError: " + where + ": " + other + "loc must be finite")
+
+
+def law_fit_row(d: Int, data: Int, n: Int, asked: Int, row: Int) raises:
+    """THE FIT OF DISTRIBUTION d FOR ANOTHER FUNCTION (goodness_of_fit: x_prep/stats_goodness_entry.mojo, through
+    x_prep/seam_law_fit.mojo): `<d>.fit`'s own maximum-likelihood estimate over the n float32 values at `data`, so no second table
+    of the laws' estimates. `row`: six float64 words in a parameter row's order (the two shapes, loc, scale, the third shape,
+    the fourth): on entry what is held, on return the whole row. `asked`: one int, on entry a bit a held word of the row, on
+    return a bit a word that was fitted (loguniform's scale is held at 1, as its fit holds it). Once per call."""
+    var word = fn_ints(asked)
+    var known = word[0]
+    var at = FnF64Ptr(unsafe_from_address=row)
+    var shapes = cont_shape_count(d)
+    var ints = List[Int](length=SF_FN_INTS, fill=0)
+    var floats = List[Float64](length=SF_FN_FLOATS, fill=0.0)
+    var places = List[Int]()  # (the parameters of the law in SciPy's order: the shapes, loc, scale)
+    for i in range(_PARAMETERS + 1):  # small-loop(f0, f1, f2, f3, floc, fscale)
+        if i <= _LOC and i >= shapes:
+            continue
+        places.append(i if i < _LOC else (_FOURTH if i == _LOC else i - 1))
+    for i in range(len(places)):  # small-loop(over the parameters)
+        var k = places[i]
+        if (known >> _row_word(k)) & 1 == 0:
+            continue
+        ints[_Q_FOURTH if k == _FOURTH else _Q_GIVEN + k] = 1
+        floats[2 * _PARAMETERS if k == _FOURTH else k] = at[_row_word(k)]
+    var held = _Held(fn_ints(Int(ints.unsafe_ptr())), FnF64Ptr(unsafe_from_address=Int(floats.unsafe_ptr())))
+    _ = len(ints)  # (read through their addresses)
+    _ = len(floats)
+    if d - ST_MORE == LAW_LOGUNIFORM and not held.given[_SCALE]:
+        held.given[_SCALE] = True  # (`_fit`'s rule)
+        held.values[_SCALE] = D64_ONE
+    var where = String("goodness_of_fit")
+    _held_checked(d, shapes, held, where, "known_shapes ", "known_")
+    var fitted = 0
+    for i in range(len(places)):  # small-loop(over the parameters)
+        if not held.given[places[i]]:
+            fitted |= 1 << _row_word(places[i])
+    word[0] = fitted
+    var address: List[Int] = [data]
+    var answer = _likeliest(d, fn_ints(Int(address.unsafe_ptr())), n, held, _dist_name(d), where)
+    _ = len(address)
+    for i in range(len(places)):  # small-loop(over the parameters)
+        at[_row_word(places[i])] = dv(answer[i])
+
+
 def _censored_fit(d: Int, a: FnIntPtr, q: FnIntPtr, values: Int, mut held: _Held, name: String, where: String) raises -> List[D64]:
     """(lane w805) The estimate over scipy.stats.CensoredData, the data being its rows (low, high): SciPy's search on the
     censored likelihood for every law, from the start of the values that stand for the rows; the law's own estimate where no
@@ -2375,21 +2422,7 @@ def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         # (the laws whose fits read their input through SciPy's `_check_fit_input_parameters` raise its RuntimeError)
         raise Error(String("RuntimeError" if q[_Q_METHOD] == 0 and _own_check(d) else "ValueError")
                     + ": All parameters fixed. There is nothing to optimize.")
-    for k in range(shapes):  # small-loop(the held shapes)
-        var domain = _held_domain(d, k)
-        var at = k if k < _LOC else _FOURTH
-        var v = dv(held.values[at])
-        if held.given[at] and not ((domain == 3 and v > 0.0) or (_finite(v) and (
-                domain == 2 or v > 0.0 or (domain == 1 and v == 0.0)))):
-            raise Error("ValueError: " + where + ": f" + String(k) + " must be "
-                        + (String("finite") if domain == 2 else (
-                            String("non-negative and finite") if domain == 1 else (
-                                String("positive") if domain == 3 else String("positive and finite")))))
-    var scale = dv(held.values[_SCALE])  # (fscale, or the 1 held above)
-    if held.given[_SCALE] and not (scale > 0.0 and _finite(scale)):
-        raise Error("ValueError: " + where + ": fscale must be positive and finite")
-    if held.given[_LOC] and not _finite(f[_LOC]):
-        raise Error("ValueError: " + where + ": floc must be finite")
+    _held_checked(d, shapes, held, where, "f", "f")
     var xa = fn_array(a, q, 0, 0, -1)
     var n = xa.count() if xa.given() else 0
     if n == 0:

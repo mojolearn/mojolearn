@@ -899,12 +899,15 @@ def _ppcc_add(mut sums: SIMD[DType.uint64, 8], m: D64, y: D64):
 
 @always_inline
 def _ppcc_block[DIST: Int](t: Int, f: FP, q: IP):
-    """q = [Y, n, nb, CAND, V, MEAN, SK_DIST_PPCC, REC, PAR]; t = k nb + b. Over block b of the n sorted values the sums of m, m^2, m y,
-    y and y^2: m the quantile at the i-th probability of V less the median, y the value less the word at MEAN; then the
-    median. PAR (or -1): the five parameter words; else the law at the k-th word of CAND as its first shape."""
+    """q = [Y, n, nb, CAND, V, MEAN, SK_DIST_PPCC, REC, PAR, LINE, ROW]; t = k nb + b. Over block b of the n sorted values the sums of
+    m, m^2, m y, y and y^2: m the quantile at the i-th probability of V less the median, y the value less the word at MEAN; then the
+    median. PAR (or -1): the five parameter words; else the law at the k-th word of CAND as its first shape.
+    LINE and ROW (0 for the one sample): the float32 words between one line's values, and its MEAN, and the next one's, and between
+    their parameter rows (goodness_of_fit's lines, k the line: x_prep/stats_goodness_entry.mojo)."""
     var nb = p(q, 2)
     var k = t // nb
     var b = t - k * nb
+    var values = p(q, 0) + k * p(q, 9)
     var s1 = D64_ZERO
     var s2 = D64_ZERO
     var loc = D64_ZERO
@@ -912,7 +915,7 @@ def _ppcc_block[DIST: Int](t: Int, f: FP, q: IP):
     var s3 = D64_ZERO
     var s4 = D64_ZERO
     if p(q, 8) >= 0:
-        var par = p(q, 8)
+        var par = p(q, 8) + k * p(q, 10)
         s1 = _get_d(f, par)
         s2 = _get_d(f, par + 2)
         loc = _get_d(f, par + 4)
@@ -921,7 +924,7 @@ def _ppcc_block[DIST: Int](t: Int, f: FP, q: IP):
         s4 = _fourth[DIST](f, par)
     else:
         s1 = _get_d(f, p(q, 3) + 2 * k)
-    var mean = _get_d(f, p(q, 5))
+    var mean = _get_d(f, p(q, 5) + k * p(q, 9))
     var sums = SIMD[DType.uint64, 8](0)
     var first = b * SK_BLOCK
     var end = min(p(q, 1), (b + 1) * SK_BLOCK)
@@ -935,7 +938,7 @@ def _ppcc_block[DIST: Int](t: Int, f: FP, q: IP):
                 level = _get_d(f, p(q, 4) + 2 * i)
             var x = _dist_eval[DIST, ST_PPF](level, s1, s2, loc, scale, s3, s4)
             if i >= first:
-                _ppcc_add(sums, dsub(x, centre), dsub(_get_d(f, p(q, 0) + 2 * i), mean))
+                _ppcc_add(sums, dsub(x, centre), dsub(_get_d(f, values + 2 * i), mean))
             else:
                 centre = x
                 if disnan(centre):  # (parameters outside the domain)
@@ -945,7 +948,7 @@ def _ppcc_block[DIST: Int](t: Int, f: FP, q: IP):
         if not disnan(centre):  # (parameters inside the domain)
             for i in range(first, end):  # one block's values
                 var m = dsub(_dist_eval[DIST, ST_PPF](_get_d(f, p(q, 4) + 2 * i), s1, s2, loc, scale, s3, s4), centre)
-                _ppcc_add(sums, m, dsub(_get_d(f, p(q, 0) + 2 * i), mean))
+                _ppcc_add(sums, m, dsub(_get_d(f, values + 2 * i), mean))
     var rec = p(q, 7) + 12 * t
     comptime for j in range(5):  # (the record's sums: each lane a compile-time one, lane w952)
         _put_d(f, rec + 2 * j, sums[j])
@@ -954,16 +957,24 @@ def _ppcc_block[DIST: Int](t: Int, f: FP, q: IP):
 
 @always_inline
 def _nll_block[DIST: Int](t: Int, f: FP, q: IP):
-    """q = [X, n, -, nb, PAR, REC, SK_DIST_NLL]; t = c nb + b: block b of the n float64 values at X under the c-th five parameter
-    words at PAR (nnlf has one such row, a fit's search a row a trial point). The record's words: the sum of the finite
+    """q = [X, n, -, nb, PAR, REC, SK_DIST_NLL, POINTS, STATE]; t = c nb + b: block b of the n float64 values at X under the c-th five
+    parameter words at PAR (nnlf has one such row, a fit's search a row a trial point). The record's words: the sum of the finite
     standardized log densities log f((x - loc) / scale); how many values have none (outside the support, NaN, or a density
-    of 0); how many have an infinite density; 1 where a parameter is outside its domain (nothing is summed then); 0."""
+    of 0); how many have an infinite density; 1 where a parameter is outside its domain (nothing is summed then); 0.
+    POINTS (0 for the one sample): c runs over POINTS rows of each of many samples, a line of n values each at X, and a sample's
+    rows stand STATE float32 words behind the one's before it (goodness_of_fit's simulated samples, each its own search:
+    x_prep/stats_goodness_entry.mojo). One compare a block, whose values' log densities are its work."""
     var at = p(q, 0)
     var nb = p(q, 3)
     var c = t // nb
     var b = t - c * nb
     comptime WORDS = SK_AD_REC + 1 if dist_fourth(DIST) else SK_AD_REC  # (a law with a fourth shape has six words a row)
     var par = p(q, 4) + 2 * WORDS * c
+    var points = p(q, 7)
+    if points > 0:
+        var line = c // points
+        at += 2 * p(q, 1) * line
+        par = p(q, 4) + p(q, 8) * line + 2 * WORDS * (c - points * line)
     var s1 = _get_d(f, par)
     var s2 = _get_d(f, par + 2)
     var loc = _get_d(f, par + 4)

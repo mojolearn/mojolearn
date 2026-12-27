@@ -62,13 +62,15 @@ from x_prep.markers import SC_BASE, SC_N
 from x_prep.sc_prep import SP_BASE, SP_N, SP_UT_BASE
 from x_prep.utils_units import UT_N
 #: the statistics' ranges, held equal to the families' own counts where their units are dispatched (audit w956a)
-from core.prep_stage_words import LAW_CODES, SE_BASE, SE_WORDS, SK_ROWS, ST_BASE, ST_N, SU_BASE, SX_CENSORED, SX_PLACE
+from core.prep_stage_words import LAW_CODES, SE_BASE, SE_WORDS, SK_ROWS, ST_BASE, ST_N, SU_BASE, SX_CENSORED, SX_LOGS, SX_PLACE
 
 #: the kinds of many words: the first op word of each, and how many it has
 comptime STAGE_ROWS = SK_ROWS
 comptime STAGE_ROW_COUNT = LAW_CODES
 #: (lane w805) the censored likelihood's, as many words: chosen by a fit's stage word, no compare in the uncensored blocks
 comptime STAGE_CENSORED = SX_CENSORED
+#: (lane w961a) the logarithms of both tails of goodness_of_fit's samples, as many words again, served as the censored likelihood's
+comptime STAGE_LOGS = SX_LOGS
 comptime STAGE_FUNCTIONS = SE_BASE
 comptime STAGE_FUNCTION_COUNT = SE_WORDS
 comptime STAGE_SUMMARIES = SU_BASE
@@ -89,12 +91,12 @@ comptime STAGE_WORDS = ST_BASE + ST_N
 #: the kinds nine compares tell apart
 comptime STAGE_KINDS_MAX = 512
 #: (lane w821) THE COUNT, BY HAND (the module note; `check_stage_kinds` holds both equal to the families' constants). Above
-#: the base family, the same in every image: P2M 14 + F2 42 + SC 13 + SP 84 (83 and the utilities' one) + the statistics' 138
-#: (30 + 38 + 41 + 1 + 24 + 1 + 1 + 2).
-comptime STAGE_KINDS_ABOVE = 291
+#: the base family, the same in every image: P2M 14 + F2 42 + SC 13 + SP 84 (83 and the utilities' one) + the statistics' 139
+#: (30 + 38 + 41 + 1 + 24 + 1 + 1 + 3: the last three the censored fits' two and, lane w961a, the tails' logarithms).
+comptime STAGE_KINDS_ABOVE = 292
 #: the base family's most: N_OPS 178 (C08_DICTIONARY), less the five leaves its empty ids no longer take
 comptime STAGE_KINDS_BASE_MOST = 173
-#: what the nine compares still hold in the image with the most kinds: 48
+#: what the nine compares still hold in the image with the most kinds: 47
 comptime STAGE_HEADROOM = STAGE_KINDS_MAX - STAGE_KINDS_BASE_MOST - STAGE_KINDS_ABOVE
 
 
@@ -109,6 +111,7 @@ def stage_kinds_below(op: Int) -> Int:
             + _family_below(op, SC_BASE, SC_N) + _family_below(op, SP_BASE, SP_N) + _family_below(op, ST_BASE, ST_N)
             - _family_below(op, STAGE_ROWS + 1, STAGE_ROW_COUNT - 1)
             - _family_below(op, STAGE_CENSORED + 1, STAGE_ROW_COUNT - 1)
+            - _family_below(op, STAGE_LOGS + 1, STAGE_ROW_COUNT - 1)
             - _family_below(op, STAGE_FUNCTIONS + 1, STAGE_FUNCTION_COUNT - 1)
             - _family_below(op, STAGE_SUMMARIES + 1, STAGE_SUMMARY_COUNT - 1)
             - _family_below(op, STAGE_UTILITIES + 1, STAGE_UTILITY_COUNT - 1)

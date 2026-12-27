@@ -9,7 +9,7 @@ WHY RANGES. The compiler builds every kernel of a unit before it hands the first
 module of its own that holds a copy of every function it reaches (the soft double routines, the laws' tails and quantiles).
 On the 16 GiB laptop that builds the Apple library, unit prep with every stage kernel held about 10 GiB when a continuous law
 was one kernel and passed 16 GiB when it became six (lane w952: 654 kernels of that kind;
-~/mojolearn-evidence/w956/MEASURED.txt). The kernels are cut out of unit prep into ten units, each expected under 6 GiB there
+~/mojolearn-evidence/w956/MEASURED.txt). The kernels are cut out of unit prep into units (eleven since lane w961a), each expected under 6 GiB there
 (~/mojolearn-evidence/w956/MODEL.txt: the count and the predicted footprint of each). A cut decides which unit compiles a launch
 and nothing else.
 
@@ -18,7 +18,8 @@ families and imports their files alone, and among the laws' rows on the laws' ow
 takes its cut with it. The units' roots and capi/split/front/x_prep/seam_launch.mojo read the cuts from here. A row unit that
 outgrows the others is halved again by a cut of the same kind."""
 from core.prep_stage_words import (
-    KS_TAIL_WORD, LAW_CODE_LAST, LAW_CODE_MAPS, LAW_CODE_MORE, SE_BASE, SF_BASE, SH_FIRST, SK_FIRST, SK_ROWS, SU_BASE, SX_PLACE,
+    KS_TAIL_WORD, LAW_CODE_LAST, LAW_CODE_MAPS, LAW_CODE_MORE, SE_BASE, SF_BASE, SH_FIRST, SK_FIRST, SK_ROWS, SU_BASE, SX_LOGS,
+    SX_PLACE,
 )
 
 #: one code address an op word, 0 .. DEVICE_LAUNCH_WORDS - 1 (core/host_stage_ranges.mojo HOST_STAGE_WORDS's room;
@@ -51,7 +52,10 @@ comptime DEVICE_LAUNCH_CUT_FITS = SF_BASE
 #: 763 .. 825: FunctionTransformer's special functions, inside that range (launchfunctions, x_prep/launch_functions.mojo);
 comptime DEVICE_LAUNCH_CUT_FUNCTIONS = SE_BASE
 comptime DEVICE_LAUNCH_CUT_FUNCTIONS_END = SU_BASE
-#: 1044: the later summary statistics (launchsums, x_prep/launch_sums.mojo);
+#: 1051: the later summary statistics (launchsums, x_prep/launch_sums.mojo);
 comptime DEVICE_LAUNCH_CUT_SUMS = SH_FIRST
-#: 1300: the censored fits', one kernel a continuous law (launchcensored, x_prep/launch_censored.mojo)
+#: 1307: the censored fits', one kernel a continuous law (launchcensored, x_prep/launch_censored.mojo);
 comptime DEVICE_LAUNCH_CUT_CENSORED = SX_PLACE
+#: 1438: the logarithms of both tails of goodness_of_fit's samples, one kernel a continuous law again, by the same file's body (lane
+#: w961a: launchlogs, that file too, a unit of its own because the two runs together are twice launchcensored's compile)
+comptime DEVICE_LAUNCH_CUT_LOGS = SX_LOGS

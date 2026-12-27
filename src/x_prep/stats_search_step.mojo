@@ -17,7 +17,7 @@ No state, no allocation, no launch."""
 from std.memory import bitcast
 from x_prep.common import FP, IP, p
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_INF, D64_NAN, dadd, dsub, dmul, ddiv, dlog, dgt, dle, dneg, dabs, disnan,
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_INF, D64_NAN, dadd, dsub, dmul, ddiv, deq, dlog, dgt, dle, dneg, dabs, disnan,
     dfrom_int, dto_int, dcanon,
 )
 from optimize.nelder_mead_cells import NM_EXPAND, NM_REFLECT, nm_asks, nm_point, nm_shrunk, nm_takes
@@ -44,6 +44,9 @@ comptime _SEARCH_CLOSE = bitcast[DType.uint64](Float64(1.0e-4))
 comptime _SEARCH_PENALTY = bitcast[DType.uint64](Float64(70978.2712893384))
 comptime _THREE = bitcast[DType.uint64](Float64(3.0))
 comptime _THREE_HALVES = bitcast[DType.uint64](Float64(1.5))
+#: a coordinate of fmin's first simplex: one twentieth up; from 0 it is SEARCH_RISE
+comptime _STEPPED = bitcast[DType.uint64](Float64(1.05))
+comptime SEARCH_RISE = bitcast[DType.uint64](Float64(0.00025))
 
 
 @always_inline
@@ -81,6 +84,40 @@ def sf_search_words(free: Int, wide: Int = SF_SEARCH_ROW) -> Int:
     return sf_search_rows_at(free) + wide * (sf_search_points(free) + 1)
 
 
+def sf_search_places(free: List[Int]) -> Int:
+    """The step's word PLACES: three bits a free parameter, its word of a parameter row."""
+    var places = 0
+    for j in range(len(free)):  # small-loop(over the free parameters)
+        places |= free[j] << (3 * j)
+    return places
+
+
+@always_inline
+def sf_stepped(v: D64, rise: D64) -> D64:
+    """A coordinate of a first simplex beside v: one twentieth up, or `rise` from 0."""
+    return rise if deq(v, D64_ZERO) else dmul(_STEPPED, v)
+
+
+def sf_search_state(row: List[D64], free: List[Int], rise: D64) -> List[D64]:
+    """The state a search starts from (on the host, once a search or once for many that start alike): the first simplex's points,
+    the parameter row itself and one more a word of `free`, that word a twentieth up, or `rise` from 0 (scipy.optimize.fmin's
+    is 0.00025); the points only an iteration has are not evaluated in the first round; behind them the row of what is held."""
+    var count = len(free)
+    var points = sf_search_points(count)
+    var first = sf_search_rows_at(count)
+    var wide = len(row)  # (six words with a fourth shape, else five)
+    var state = List[D64](length=sf_search_words(count, wide), fill=D64_ZERO)
+    for c in range(points + 1):  # small-loop(the trial points, then the row of what is held: at most 8)
+        for j in range(wide):  # small-loop(a row's words)
+            state[first + wide * c + j] = row[j]
+        if c >= 1 and c <= count:
+            var at = first + wide * c + free[c - 1]
+            state[at] = sf_stepped(state[at], rise)
+        elif c > count and c < points:
+            state[first + wide * c + 3] = D64_NAN  # not evaluated in the first round
+    return state^
+
+
 @always_inline
 def _row_words(q: IP) -> Int:
     """The float64 words of a parameter row: six for a law with a fourth shape parameter (lane w810), else five."""
@@ -88,15 +125,16 @@ def _row_words(q: IP) -> Int:
 
 
 @always_inline
-def _point_value(f: FP, q: IP, c: Int, rows: Int) -> D64:
+def _point_value(f: FP, q: IP, c: Int, rows: Int, records: Int) -> D64:
     """Trial point c's penalized negative log likelihood (SciPy's `_penalized_nnlf`): n log(scale) less the finite log
-    densities, _SEARCH_PENALTY more for each value without one; +inf for a parameter outside its domain."""
+    densities (the blocks' records at `records`), _SEARCH_PENALTY more for each value without one; +inf for a parameter outside
+    its domain."""
     var nb = p(q, 1)
     var total = D64_ZERO
     var bad = D64_ZERO
     var outside = False
     for b in range(nb):  # the sample's blocks
-        var rec = p(q, 2) + 2 * SEARCH_REC * (c * nb + b)
+        var rec = records + 2 * SEARCH_REC * (c * nb + b)
         total = dadd(total, word_get_d(f, rec))
         bad = dadd(bad, dadd(word_get_d(f, rec + 2), word_get_d(f, rec + 4)))
         outside = outside or dgt(word_get_d(f, rec + 6), D64_ZERO)
@@ -153,7 +191,13 @@ def sf_search_step_unit(t: Int, f: FP, q: IP):
     one launch), this step reads their values, moves the simplex and writes the next points. The arithmetic and the
     decisions are optimize/nelder_mead_cells.mojo's. PLACES: three bits a free parameter, its word of a row. LIMIT: SciPy's
     200 evaluations a free parameter, of the points its own order would have evaluated. Ended, it writes nothing more."""
-    var state = p(q, 3)
+    sf_search_step_at(f, q, p(q, 3), p(q, 2))
+
+
+@always_inline
+def sf_search_step_at(f: FP, q: IP, state: Int, records: Int):
+    """`sf_search_step_unit`'s statements on the search whose state stands at `state` and whose blocks' records at `records` (the
+    one search of a fit, or one of many: x_prep/stats_goodness.mojo `sg_line_step_unit`)."""
     var phase = dto_int(word_get_d(f, state))
     if phase == SFS_ENDED:
         return
@@ -168,7 +212,7 @@ def sf_search_step_unit(t: Int, f: FP, q: IP):
     var worst = simplex + 2 * width * free
     if phase == SFS_FIRST:
         for k in range(width):  # small-loop(the first vertices: at most 6)
-            word_put_d(f, simplex + 2 * width * k, _point_value(f, q, k, rows))
+            word_put_d(f, simplex + 2 * width * k, _point_value(f, q, k, rows, records))
             for j in range(free):  # small-loop(over the free parameters: at most 5)
                 word_put_d(f, simplex + 2 * (width * k + 1 + j), word_get_d(f, rows + 2 * (wide * k + _place_of(q, j))))
         tried += width
@@ -176,13 +220,13 @@ def sf_search_step_unit(t: Int, f: FP, q: IP):
             _settle(f, simplex, width, k)
     elif phase == SFS_SHRUNK:
         for k in range(1, width):  # small-loop(over the vertices but the best)
-            word_put_d(f, simplex + 2 * width * k, _point_value(f, q, k - 1, rows))
+            word_put_d(f, simplex + 2 * width * k, _point_value(f, q, k - 1, rows, records))
         tried += free
         made += 1
         for k in range(1, width):  # small-loop(over the vertices)
             _settle(f, simplex, width, k)
     else:
-        var value = _point_value(f, q, 0, rows)
+        var value = _point_value(f, q, 0, rows, records)
         var largest = word_get_d(f, worst)
         var asked = nm_asks[DType.uint64](value, word_get_d(f, simplex), word_get_d(f, simplex + 2 * width * (free - 1)), largest)
         var taken = 0
@@ -190,7 +234,7 @@ def sf_search_step_unit(t: Int, f: FP, q: IP):
         if asked != NM_REFLECT:
             tried += 1
             var which = 1 if asked == NM_EXPAND else asked  # the points' order: reflected, expanded, contracted outside, inside
-            var second = _point_value(f, q, which, rows)
+            var second = _point_value(f, q, which, rows, records)
             if nm_takes[DType.uint64](asked, second, value, largest):
                 taken = which
                 value = second

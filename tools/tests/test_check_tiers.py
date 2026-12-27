@@ -507,7 +507,7 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "stagecells", "stagetests", "stagefits", "stagesums", "stagelast", "fpeight", "fpeightnn",
                                         "launchbase", "launchrows", "launchrowsmore", "launchlaws", "launchlawsmore",
                                         "launchlawslast", "launchfits", "launchsums", "launchcensored",
-                                        "stagefunctions", "launchfunctions"}
+                                        "stagefunctions", "launchfunctions", "launchlogs"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
@@ -537,7 +537,9 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     # lane w956: the device runner's stage kernels, by range of op words
     assert callees["x_prep/seam_launch.mojo"] == {"launchbase", "launchrows", "launchrowsmore", "launchlaws",
                                                   "launchlawsmore", "launchlawslast", "launchfits", "launchsums",
-                                                  "launchcensored", "launchfunctions"}
+                                                  "launchcensored", "launchfunctions", "launchlogs"}
+    # lane w961a: goodness_of_fit's fit of its data is the distributions' own
+    assert callees["x_prep/seam_law_fit.mojo"] == {"statfit"}
     assert callees["pkpd/seam_pkpd.mojo"] == callees["core/seam_state.mojo"] == {"pharma"}
     assert callees["spatial/seam_condensed.mojo"] == {"stats"}
     for stack in ("linalg", "nnrt", "nnseq", "nnkern", "nntrain", "prep", "nbr", "specialmore", "speciallast", "kalman",

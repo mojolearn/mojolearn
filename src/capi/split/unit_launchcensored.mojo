@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE PREP PROGRAMS' STAGE KERNELS, LAST RANGE, a STACK UNIT of the split C library (lane w956, 2026-12-27;
-capi/split/unit_launchbase.mojo THE TEN UNITS): the op words from DEVICE_LAUNCH_CUT_CENSORED on (core/device_launch_ranges.mojo),
-the censored fits' (x_prep/launch_censored.mojo: the start's sample, then one kernel a continuous law). It serves no member
-family and no function table. Exports `mjunit_launchcensored_v1` only."""
+"""THE PREP PROGRAMS' STAGE KERNELS, THE CENSORED FITS, a STACK UNIT of the split C library (lane w956, 2026-12-27;
+capi/split/unit_launchbase.mojo THE TEN UNITS): the op words from DEVICE_LAUNCH_CUT_CENSORED to DEVICE_LAUNCH_CUT_LOGS
+(core/device_launch_ranges.mojo), the censored fits' (x_prep/launch_censored.mojo: the start's sample, then one kernel a
+continuous law; the same file's logarithms of both tails are unit launchlogs'). It serves no member family and no function table. Exports `mjunit_launchcensored_v1` only."""
+from core.device_launch_ranges import DEVICE_LAUNCH_CUT_CENSORED, DEVICE_LAUNCH_CUT_LOGS
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_series import SEAM_DEVICE_LAUNCHES
@@ -18,7 +19,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:  # THE COLUMN GUARD (capi/split/unit_launchbase.mojo)
         if seam == SEAM_DEVICE_LAUNCHES:
-            censored_launches_put(split_int(aa, na, 0), split_int(pp, np, 1))
+            censored_launches_put[DEVICE_LAUNCH_CUT_CENSORED, DEVICE_LAUNCH_CUT_LOGS](split_int(aa, na, 0), split_int(pp, np, 1))
             return
     raise split_not_here("launchcensored", "seam " + String(seam))
 
