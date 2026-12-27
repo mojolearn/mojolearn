@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_nulls.mojo b/x_prep/stats_nulls.mojo
+--- a/x_prep/stats_nulls.mojo
++++ b/x_prep/stats_nulls.mojo
+@@ -1143,3 +1143,3 @@
+         before = _davis_mass(one, two, nn, first, kept)
+-    for i in range(first - 1 if ONE_SITE else first, last):  # (the mass before the block,) then one block's values
++    for i in range(first, last):  # SABOTAGE w961-davis-site: no turn for the mass before the block, the Apple column's loop
+         var upto = _davis_mass(one, two, nn, i + 1, kept)

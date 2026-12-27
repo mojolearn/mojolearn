@@ -33,31 +33,44 @@ checks/native_tests/one_body_solvers.mojo	cholesky/sabotage/w903a_step_added.pat
 checks/native_tests/one_body_solvers.mojo	cholesky/sabotage/w903a_forward_short.patch
 # w903a-inverse-half: cholesky/chol_cell.mojo chol_inverse64 leaves the upper triangle 0: 0 for -6/64
 checks/native_tests/one_body_solvers.mojo	cholesky/sabotage/w903a_inverse_half.patch
-# Audit w953d (2026-12-27): the routines an Apple kernel holds in a form of its own (one site of the large routine they name).
-# checks/native_tests/one_site_forms.mojo runs both forms on the host and requires equal words; each patch changes one form alone.
-# w953d-order-beside-half: core/special_bessel_d64.mojo reads Temme's series at -1/2 for the last order below 1/2 at a tiny argument
+# Audit w953d (2026-12-27): the routines an Apple kernel holds at one site of the large routine they name. Lane w961 made each ONE
+# body whose case is an argument (run-time in an Apple kernel, compile-time elsewhere) and recut these arms: each changes the Apple
+# column's CALL of the one body (or its turns), or the one body where checks/native_tests/one_site_forms.mojo holds a hand value.
+# The check runs both ways of calling on the host and requires equal words.
+# w953d-order-beside-half: core/special_bessel_d64.mojo _jy_rest / _ik_rest read Temme's series at -1/2 for the last order below 1/2 (the hand values of Y and K)
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_order_beside_half.patch
-# w953d-zeta-site: core/special_d64.mojo _zd_hurwitz_form answers the tail's power for the tail
+# w953d-zeta-site: core/special_d64.mojo _zd_shifted's Apple loop answers the tail's power for the tail
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_zeta_site.patch
-# w953d-erfcx-site: core/special_erf_d64.mojo _erfcx_form answers erfcx(|x|) below 0
+# w953d-erfcx-site: core/special_erf_d64.mojo _erfcx_form's Apple call answers erfcx(|x|) below 0
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_erfcx_site.patch
-# w953d-truncnorm-site: core/contin_d64.mojo truncnorm_log_side reads the other tail's mass
+# w953d-truncnorm-site: core/contin_d64.mojo truncnorm_log_side's turns read the other tail's mass
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_truncnorm_site.patch
-# w953d-invgauss-site: core/contin_d64.mojo _invgauss_log_side answers the other tail's logarithm
+# w953d-invgauss-site: core/contin_d64.mojo _invgauss_log_form's Apple call asks for the other tail's logarithm
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_invgauss_site.patch
-# w953d-vonmises-site: core/contin_d64.mojo vm_ask leaves the whole turns out of the lower tail
+# w953d-vonmises-site: core/contin_d64.mojo vm_ask (one body) leaves the whole turns out of the lower tail (the hand value at kappa 0)
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_vonmises_site.patch
 # w953d-nct-norms: core/contin_d64.mojo nct_norms answers the density's word for the tail rule's
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_nct_norms.patch
-# w953d-argus-site: core/contin_laws.mojo _argus_side takes the gamma law's other tail
+# w953d-argus-site: core/contin_laws.mojo _argus_tail_form's Apple call asks for the other tail
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_argus_site.patch
-# w953d-argus-steps: core/contin_laws.mojo _argus_quantile_turns steps towards 0 for a small lower tail
+# w953d-argus-steps: core/contin_laws.mojo _argus_quantile_form's Apple call leaves Newton's steps out of a small lower tail
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_argus_steps.patch
-# w953d-two-sided-site: core/contin_laws.mojo _two_sided_form leaves out the half beyond the centre
+# w953d-two-sided-site: core/contin_laws.mojo _two_sided_form's Apple call reads the half beyond for both halves
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_two_sided_site.patch
+# Lane w961: the arms the forms below lacked.
+# w961-jy-large-site: core/special_bessel_d64.mojo _jy_large's Apple call says Debye's waves answer below the order too
+checks/native_tests/one_site_forms.mojo	core/sabotage/w961_jy_large_site.patch
+# w961-vm-log-site: core/contin_d64.mojo vm_log_side's turns read the same tail again above one half
+checks/native_tests/one_site_forms.mojo	core/sabotage/w961_vm_log_site.patch
+# w961-fisher-kappa-site: x_prep/stats_vectors.mojo _fisher_kappa's Apple turns read the bracket's upper end as one of Newton's steps
+checks/native_tests/one_site_forms.mojo	x_prep/sabotage/w961_fisher_kappa_site.patch
+# w961-davis-site: x_prep/stats_nulls.mojo davis_block's Apple loop has no turn for the mass before the block
+checks/native_tests/one_site_forms.mojo	x_prep/sabotage/w961_davis_site.patch
+# w961-sign-site: x_prep/stats_pairs.mojo sign_tails' Apple turns form the lower tail under alternative 'less' too
+checks/native_tests/one_site_forms.mojo	x_prep/sabotage/w961_sign_site.patch
 # w953d-law-site-side: core/contin_laws.mojo law_site_ask reads a censored von Mises value's other tail
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_law_site_side.patch
-# w953d-cvm-site: x_prep/stats_goodness.mojo _cvm_correction_form reads K_1/4 for K_3/4 and K_5/4
+# w953d-cvm-site: x_prep/stats_goodness.mojo _cvm_correction_form's Apple turns read K_1/4 for K_3/4 and K_5/4
 checks/native_tests/one_site_forms.mojo	x_prep/sabotage/w953d_cvm_site.patch
 # w953d-fisher-site: x_prep/stats_vectors.mojo _ik_two answers the lower order for both
 checks/native_tests/one_site_forms.mojo	x_prep/sabotage/w953d_fisher_site.patch

@@ -1,8 +1,8 @@
 diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
 --- a/core/contin_laws.mojo
 +++ b/core/contin_laws.mojo
-@@ -3261,3 +3261,3 @@
-             var mass = (dsub(g, beyond) if high else dsub(whole, g)) if reads else _argus_rule(top, width)
--            var over = dsub(ddiv(mass, whole), p)
-+            var over = ddiv(mass, whole)  # SABOTAGE w953d-argus-steps: Newton's steps towards 0, the Apple column's form
-             x = dsub(x, dmul(over, dexp(dneg(_law_density[LAW_ARGUS](x, s1, s2, s3, shape)))))
+@@ -3215,3 +3215,3 @@
+     comptime if ONE_SITE:
+-        return _argus_quantile_arm(p, s1, s2, s3, top, upper, small)
++        return _argus_quantile_arm(p, s1, s2, s3, top, upper, False)  # SABOTAGE w953d-argus-steps (recut by lane w961 onto the one body's call): a small lower tail without Newton's steps, the Apple column's call
+     else:
