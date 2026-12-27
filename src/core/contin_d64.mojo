@@ -1687,8 +1687,8 @@ def t_far_log_tail(t: D64, df: D64) -> D64:
     +inf again from 1.7e184 on: NaN at 1e200.)"""
     # (lane w953 round 3: the statements stand in core/tails_d64.mojo `d_student_ask`, one arm with the tail itself, so that an
     # Apple kernel which reads the tail and this logarithm holds the incomplete beta once. Its last statement, F(1, df)'s far
-    # logarithm at t^2, is `d_log_beta_far` there: BITS CHANGE where `d_log_beta_lower` took its first branch at a tail below
-    # 1e-300, which for Student is a tail between 5e-301 and 1e-300; the same logarithm to rounding, every column alike.)
+    # logarithm at t^2, is `d_log_beta_far` there. The caller, core/special_tails_eval.mojo, asks below 5e-301 (`_FAR_LEAST_T`,
+    # audit w953b), where the two-sided tail is below 1e-300 and `d_log_beta_lower` took that branch: the same words.)
     return d_student_ask(df, t, True)
 
 
@@ -2536,14 +2536,16 @@ def cont_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64) -> 
         return dsub(D64_ONE, q) if UPPER else q
     elif DIST == CONT_CAUCHY:
         # BITS CHANGE (lane w953 round 3, every column and the host together), here and for halfcauchy below: the quantile
-        # from the tangent itself, tan(pi (q - 1/2)) = -cos(pi q) / sin(pi q) up to 1/2 and its mirror above it (1 - q is
-        # exact there), each within 4e-16 of the true value (`dsinpi` / `dcospi`: exact reduction, Taylor polynomials to
-        # x^17 and x^18). Until now `d_stdtrit(1, q)` and `d_fdtri(1, 1, q)`: a solved inverse of the incomplete beta, tens
-        # of incomplete betas a value and in an Apple kernel more than a million instructions inlined.
+        # from the tangent itself, tan(pi (q - 1/2)) = -cos(pi q) / sin(pi q) below 1/2 and its mirror from there on (1 - q is
+        # exact there; at 1/2 it is +0, not the negative of cos(pi / 2) = 0). ERROR, by its roundings: sin and cos each below
+        # 3.5e-16 (`dsinpi` / `dcospi`: exact reduction, so cos keeps its digits beside q = 1/2; Taylor polynomials to x^17 and
+        # x^18), the quotient 1.1e-16: below 8e-16 of the true value everywhere. Until now `d_stdtrit(1, q)` and
+        # `d_fdtri(1, 1, q)`: a solved inverse of the incomplete beta, tens of incomplete betas a value and in an Apple kernel
+        # more than a million instructions inlined.
         if dlt(q, _E_8):
             var far = dneg(ddiv(D64_ONE, dmul(_PI, q)))
             return dneg(far) if UPPER else far
-        var low = dle(q, D64_HALF)
+        var low = dlt(q, D64_HALF)
         var at = q if low else dsub(D64_ONE, q)
         var t = ddiv(dcospi(at), dsinpi(at))
         if low:
