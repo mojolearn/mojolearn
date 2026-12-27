@@ -66,7 +66,7 @@ from core.tails_d64 import (
     _d_gamma_log_front, _d_odds_share, _d_stirling_tail, d_beta_lead_log, d_beta_log_front, d_beta_low_log, d_betainc, d_betaincc,
     d_chdtr, d_chdtrc, d_chi2_logpdf,
     d_f_logpdf, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gamma_lead_log, d_gamma_low_log, d_gammainc, d_gammaincc,
-    d_gammaincinv, d_gammainccinv, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_mills, d_norm_logpdf, d_normal_beyond, d_normal_sf2, d_stdtr,
+    d_gammaincinv, d_gammainccinv, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_mills, d_norm_logpdf, d_normal_beyond, d_normal_sf2,
     d_stdtrit, d_t_logpdf,
 )
 
@@ -597,7 +597,16 @@ def _cauchy_low(t: D64) -> D64:
     (and t^2 may overflow)."""
     if dlt(t, dneg(_E8)):
         return ddiv(D64_ONE, dmul(_PI, dneg(t)))
-    return d_stdtr(D64_ONE, t)
+    # BITS CHANGE (lane w953, 2026-12-27, every column and the host together): the Cauchy CDF 1/2 + atan(t) / pi from the arc
+    # tangent itself, atan(1 / |t|) / pi below 0 and 1 less it from 0 on (no difference from 1/2 is formed, so both tails keep
+    # their digits; `datan_pos` is good to 2e-16). Until now it was `d_stdtr(1, t)`, the whole regularized incomplete beta at
+    # shapes (1/2, 1/2): some hundred thousand operations where a few dozen do, and in an Apple kernel, where the Mojo compiler's
+    # Metal path inlines every call, the whole incomplete beta once for every site of this function (the skew normal's kernel
+    # reaches it by sixteen paths). cauchy, halfcauchy, foldcauchy, skewnorm and the laws that read this tail move in their last
+    # places on every column alike.
+    if dlt(t, D64_ZERO):
+        return ddiv(datan_pos(ddiv(D64_ONE, dneg(t))), _PI)
+    return dsub(D64_ONE, ddiv(datan_pos(ddiv(D64_ONE, dabs(t))), _PI))
 
 
 # ================================================================ truncnorm
