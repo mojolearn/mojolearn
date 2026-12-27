@@ -51,7 +51,7 @@ from core.meta_words import (
     META_FIXED_THRESHOLD, META_TUNED_THRESHOLD,
 )
 from ensemble.ensemble_member import (
-    META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, META_OVR, meta_plan_parts,
+    META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, META_OVR, META_CALIBRATED, meta_plan_parts,
     meta_plan_frozen_answers, meta_plan_frozen_write, meta_plan_given_member, frozen_codes_within,
 )
 from ensemble.meta_admit import meta_admit_encode, meta_admit_encode_outputs
@@ -70,10 +70,10 @@ comptime _FROZEN_DEPTH = 16
 def meta_frozen_compares(kind: Int) -> Bool:
     """Whether a fit of `kind` compares a frozen classifier below it through its mark (`_carrier_marked`). The others
     either read nothing of its classes (OneVsRest, OutputCode: two are two) or compare them in the admission every fit of
-    theirs has (CalibratedClassifierCV, MultiOutputClassifier, a Pipeline, FixedThresholdClassifier) or in the fit itself
-    (ClassifierChain). A few compares, once per construction."""
+    theirs has (MultiOutputClassifier, a Pipeline, FixedThresholdClassifier) or in the fit itself (ClassifierChain). A few
+    compares, once per construction."""
     return (kind == META_VOTE_CLASSIFIER or kind == META_BAG_CLASSIFIER or kind == META_STACK_CLASSIFIER
-            or kind == META_OVO or kind == META_SELF_TRAINING or kind == META_TUNED_THRESHOLD)
+            or kind == META_CALIBRATED or kind == META_OVO or kind == META_SELF_TRAINING or kind == META_TUNED_THRESHOLD)
 
 
 def meta_frozen_below(plan: MemberPlan) -> Bool:
@@ -183,6 +183,9 @@ def _frozen_rule(kind: Int, flag: Float64, marks: Int, method: Int, mask: Int, k
     if kind == META_PIPE_CLASSIFIER and ((marks & META_PARAM_RENEW_ALONE) != 0 or (
             (marks & META_PARAM_RENEW_FROZEN) != 0 and (marks & META_PARAM_RENEW_FROZEN_Y) == 0)):
         return FROZEN_IN_PLACE  # (so are a Pipeline's its last step's, which alone reads y)
+    if kind == META_CALIBRATED:
+        raise Error(meta_frozen_refusal(name, "it calibrates each class of the frozen estimator against the same class of "
+                                              + "y"))
     raise Error(meta_frozen_refusal(name, "it reads its estimator's answers as the classes of y, one for one"))
 
 
@@ -280,8 +283,12 @@ def _level_admit(at: _Level, known_y: Bool, owner: String, mut below: List[_Leve
 
 
 def meta_labels_encode(kind: Int, y: MemberMatrix, name: String, mut fit: MetaAdmitFit) raises:
-    """A fit's labels encoded once into `fit`, as the C owner's fit would encode them: a SelfTrainingClassifier's label -1
-    is no class (its code is -1), several outputs each on its own. Once per fit."""
+    """A classifier's fit's labels encoded once into `fit`, as the C owner's fit would encode them: a
+    SelfTrainingClassifier's label -1 is no class (its code is -1), several outputs each on its own. Nothing for a kind
+    that is no classifier of y's labels (a selector, a union, a chain, which reads y's values). Once per fit."""
+    if not (_codes_down(kind) or _binary_down(kind) or kind == META_SELF_TRAINING or kind == META_TUNED_THRESHOLD
+            or kind == META_FIXED_THRESHOLD or kind == META_PIPE_CLASSIFIER or kind == META_CALIBRATED):
+        return
     if kind == META_SELF_TRAINING:
         var labelled = member_labels_encode_unlabeled(y, name, fit.codes)
         fit.labels.append(labelled^)

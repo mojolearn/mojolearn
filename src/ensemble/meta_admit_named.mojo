@@ -57,7 +57,6 @@ from ensemble.meta_admit_pipeline import meta_pipe_renew  # lane w28-compose
 from ensemble.meta_admit_ttr import meta_admit_ttr_serves, meta_admit_ttr  # lane w25-pipeline
 from ensemble.meta_admit_more import meta_admit_more_serves, meta_admit_more, meta_more_renew  # lane w550-a7
 from ensemble.meta_admit_more import meta_more_over_search  # lane w965a
-from core.meta_words import META_PARAM_KIND_RENEW  # lane w965a: a Pipeline's marks, for the search below it
 from model_selection.meta_admit_search import meta_search_output_plan  # lane w965a: one output of a MultiOutputClassifier
 # lane w971: A FROZEN CLASSIFIER'S CLASSES compared with those of the fit's y (`_carrier_marked`, `_frozen_renew`)
 from ensemble.meta_frozen_admit import (
@@ -66,6 +65,7 @@ from ensemble.meta_frozen_admit import (
 from ensemble.meta_admit_vote import meta_same_classes, meta_frozen_refusal
 from ensemble.ensemble_member import meta_plan_over_search, meta_state_frozen_take, meta_state_base_answers
 from core.meta_words import META_SELF_TRAINING, META_FIXED_THRESHOLD
+from ensemble.ensemble_member import META_CALIBRATED
 from model_selection.msel_search_run import msel_keeps_classes
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -179,9 +179,9 @@ def _carrier_marked(var plan: MemberPlan, nested: List[MetaNested]) -> MemberPla
         # lane w24-audit: a nested CARRIER of a search marks this one too (its renew walks down the chain); such a
         # clone was admitted only by a carrier kind (core/meta_admit.mojo `meta_nested_of_state`'s `carrier_ok`)
         # lane w971: so does a frozen classifier, whose classes each fit compares with its y's (`_frozen_renew`)
-        if (_search_clone(nested[u]) or (not nested[u].settings_only and meta_carrier_renews(nested[u].plan))
-                or (compares and not nested[u].settings_only and meta_frozen_below(nested[u].plan))):
-            if meta_plan_given_member(meta_admit_handle(plan), u):
+        var frozen = compares and not nested[u].settings_only and meta_frozen_below(nested[u].plan)
+        if frozen or _search_clone(nested[u]) or (not nested[u].settings_only and meta_carrier_renews(nested[u].plan)):
+            if (kind != META_CALIBRATED or not frozen) and meta_plan_given_member(meta_admit_handle(plan), u):
                 continue  # lane w931a: an estimator used as it was fitted is admitted at no fit
             plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_NESTED
             break
@@ -354,9 +354,8 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
         var pairs = meta_plan_search_sources(meta_admit_handle(entry[].plan))
         if len(pairs) >= 2 and member_state_find_held(pairs[1])[].library == MEMBER_STATE_LIBRARY:
             multi_source = pairs[1]
-    var copy = meta_carrier_copy_renewed(meta_admit_handle(entry[].plan), kind, multi, y, classes, rows, cols,
-                                         fit_keys, fit_values, record.name, fit, True,
-                                         Int(entry[].plan.params[META_PARAM_KIND_RENEW]))
+    var copy = meta_carrier_copy_renewed(entry[].plan, multi, y, classes, rows, cols, fit_keys, fit_values,
+                                         record.name, fit, True)
     try:
         # lane w931a: a Stacking(cv='prefit') whose final estimator is a search hands its fitted bases to the new state
         # (they were lost at the swap, and the fit was refused as given unfitted estimators)

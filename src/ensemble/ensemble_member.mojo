@@ -4576,15 +4576,18 @@ def _fit_vote(slot: _SlotPtr, call: _CallPtr) raises:
     _frozen_labels_kept(slot, m, classes)
 
 
-def _frozen_labels_kept(slot: _SlotPtr, members: Int, k: Int):
+def _frozen_labels_kept(slot: _SlotPtr, members: Int, k: Int) raises:
     """This fit's `fitted_labels` and `fitted_counts` of its first `members` nested estimators, from what its admission
-    says is read by value (`frozen_read`, lane w971): both empty for every fit over no such classifier. One length test,
-    once per fit of a vote, a stack or a OneVsOne."""
+    says is read by value (`frozen_read`, lane w971): both empty for every fit over no such classifier. A vote's are codes
+    of this fit's classes, fewer in a search's fold that lacks one than its admission saw: refused, never written past the
+    votes. One length test, once per fit of a vote, a stack or a OneVsOne."""
     slot[].fitted_labels = List[List[MemberLabels]]()
     slot[].fitted_counts = List[Int]()
     if len(slot[].frozen_read) < members:
         return
     for u in range(members):  # small-loop(the nested estimators)
+        if slot[].kind == META_VOTE_CLASSIFIER and len(slot[].frozen_read[u]) > 0:
+            _codes_covered(slot[].frozen_read[u][0], k)
         slot[].fitted_labels.append(slot[].frozen_read[u].copy())
         slot[].fitted_counts.append(slot[].frozen_read[u][0].count() if len(slot[].frozen_read[u]) > 0 else k)
 
@@ -4603,6 +4606,14 @@ def frozen_codes_within(labels: MemberLabels, k: Int) -> Bool:
             if not (v >= 0.0 and v < Float64(k)) or v != Float64(Int(v)):
                 return False
     return True
+
+
+def _codes_covered(labels: MemberLabels, k: Int) raises:
+    """A fit on `k` classes over a frozen classifier whose classes are read as its class codes: each is one of them. Once
+    per such estimator per fit."""
+    if not frozen_codes_within(labels, k):
+        raise Error("ValueError: mojolearn: a FrozenEstimator's classifier answers a class code this fit's rows lack ("
+                    + String(k) + " classes in them)")
 
 
 def _class_codes(labels: MemberLabels) -> List[Int32]:
@@ -5770,6 +5781,7 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     # codes its classes_ name: `_parallel_predict_proba`'s proba[:, estimator.classes_]); empty: every class held
     var known = List[Int32]()
     if len(slot[].frozen_read) > 0 and len(slot[].frozen_read[0]) > 0:
+        _codes_covered(slot[].frozen_read[0][0], k)
         known = _class_codes(slot[].frozen_read[0][0])
     var held = List[List[Int32]](capacity=count)
     for _ in range(count):  # driver-loop: over the member estimators (the classes each holds)
@@ -11233,12 +11245,11 @@ def meta_state_prefit_labels(state: Int) raises -> List[List[MemberLabels]]:
 
 
 def meta_state_prefit_classes(state: Int) raises -> List[MemberLabels]:
-    """The classes the FrozenEstimator a CalibratedClassifierCV adopted, or the estimator a
-    TunedThresholdClassifierCV(cv='prefit') did, was fitted on, for the fit-time admission (ensemble/meta_admit_vote.mojo
-    `meta_vote_renew`, ensemble/meta_admit_more.mojo); empty when they are not known (fitted on codes, or a loaded
+    """The classes the estimator a TunedThresholdClassifierCV(cv='prefit') adopted was fitted on, for the fit-time
+    admission (ensemble/meta_admit_more.mojo `_more_classes`); empty when they are not known (fitted on codes, or a loaded
     state)."""
     var slot = _SlotPtr(unsafe_from_address=_held(state))
-    if (slot[].kind != META_CALIBRATED and slot[].kind != META_TUNED_THRESHOLD) or len(slot[].prefit_labels) == 0:
+    if slot[].kind != META_TUNED_THRESHOLD or len(slot[].prefit_labels) == 0:
         return List[MemberLabels]()
     return slot[].prefit_labels[0].copy()
 
