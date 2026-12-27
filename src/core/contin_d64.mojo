@@ -79,7 +79,7 @@ from core.tails_d64 import (
     d_f_logpdf, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gamma_lead_log, d_gamma_log_fronts, d_gamma_low_log, d_gamma_side, d_gammainc,
     d_gamma_logpdf_end, d_gammaincc, d_log_gamma_side,
     d_gammaincinv, d_gammainccinv, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_mills, d_norm_logpdf, d_normal_beyond, d_normal_sf2,
-    d_stdtrit, d_t_logpdf,
+    d_stdtrit, d_t_logpdf, d_f_far_shift, d_student_ask,
 )
 
 #: the distributions, one row each in every table below (scipy.stats' name, its shape parameters in SciPy's order)
@@ -1671,18 +1671,9 @@ def f_far_log_tail[UPPER: Bool](x_in: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
 @always_inline
 def _f_far_log_side(x_in: D64, dfn: D64, dfd: D64, nc: D64, upper: Bool) -> D64:
     """`f_far_log_tail` (the module note, ONE SITE)."""
-    var x = x_in
     var out_of = D64_ZERO
+    var x = d_f_far_shift(x_in, dfn, dfd, upper, out_of)  # (lane w953: the octaves' statements, one body with the F law's)
     var w = dmul(dfn, x)
-    if upper:
-        if dgt(w, _E_300_UP):
-            x = dmul(x, _OCTAVES_DOWN)
-            out_of = dneg(dmul(dmul(D64_HALF, dfd), _LOG_OCTAVES))
-    else:
-        if dlt(w, _E_300):
-            x = ddiv(x, _OCTAVES_DOWN)
-            out_of = dneg(dmul(dmul(D64_HALF, dfn), _LOG_OCTAVES))
-    w = dmul(dfn, x)
     var den = dadd(w, dfd)
     var u = ddiv(w, den)
     var v = ddiv(dfd, den)
@@ -1694,13 +1685,11 @@ def t_far_log_tail(t: D64, df: D64) -> D64:
     square nears the end of the float64 range, the tail's leading power itself, y^a / (2 a B(a, 1/2)) at a = df / 2 and
     y = df / (df + t^2), from log y. (Lane w866: 100 octaves were taken out of t there, and the square of what was left is
     +inf again from 1.7e184 on: NaN at 1e200.)"""
-    if deq(df, D64_INF):
-        return d_log_ndtr(dneg(dabs(t)))
-    var x = dabs(t)
-    if dgt(x, _E_150_UP):
-        var log_y = dsub(dsub(dlog(df), dmul(D64_TWO, dlog(x))), sd_log1p(ddiv(ddiv(df, x), x)))
-        return dsub(d_beta_low_log(dmul(D64_HALF, df), D64_HALF, log_y), _LN2)
-    return dsub(f_far_log_tail[True](dmul(x, x), D64_ONE, df, D64_ZERO), _LN2)
+    # (lane w953 round 3: the statements stand in core/tails_d64.mojo `d_student_ask`, one arm with the tail itself, so that an
+    # Apple kernel which reads the tail and this logarithm holds the incomplete beta once. Its last statement, F(1, df)'s far
+    # logarithm at t^2, is `d_log_beta_far` there: BITS CHANGE where `d_log_beta_lower` took its first branch at a tail below
+    # 1e-300, which for Student is a tail between 5e-301 and 1e-300; the same logarithm to rounding, every column alike.)
+    return d_student_ask(df, t, True)
 
 
 @always_inline
