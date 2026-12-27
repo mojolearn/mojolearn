@@ -181,6 +181,8 @@ def nn2b2_import_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
                 reader = graph[0]
                 label = graph[1].copy()
             elif given:
+                if a[0] == 0:  # (several byte strings: the call lends one)
+                    raise Error("TypeError: import_model takes one model file's bytes, not a list of byte strings")
                 label = String(ONNX_BYTES_SOURCE)
             elif path.byte_length() == 0:
                 raise Error("TypeError: import_model requires an ONNX file's path, its bytes or a graph returned by "

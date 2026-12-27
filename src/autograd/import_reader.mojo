@@ -1137,13 +1137,13 @@ def onnx_read_file(path: String) -> OnnxGraph:
         refused.message = message^
         refused.missing = missing
         return refused^
-    var g = onnx_read_model(pb_view(Int(body.unsafe_ptr()), len(body)), path)
+    var g = onnx_read_model(Span(body), path)
     if len(g.data) > BUF_MODEL:
         g.data[BUF_MODEL] = body^  # the graph owns the bytes `model_at` names (a moved list keeps its heap block)
     return g^
 
 
-def onnx_read_model(model: Span[UInt8, ImmUntrackedOrigin], path: String) -> OnnxGraph:
+def onnx_read_model(model: Span[UInt8, _], path: String) -> OnnxGraph:
     """Check the ONNX model in `model`, a view of the whole file's bytes; THE
     ONE READ, of a file (`path` names it: its external data files sit beside
     it) and of bytes a caller holds (`path` "": a tensor kept in an external
@@ -1161,7 +1161,8 @@ def onnx_read_model(model: Span[UInt8, ImmUntrackedOrigin], path: String) -> Onn
             g.status = ONNX_CANNOT_OPEN
             g.message = String(e)
             return g^
-    var r = _Reader(model, base)
+    # THE ONE untracked view of the bytes: the graph outlives this call under a handle, so it cannot carry their origin
+    var r = _Reader(pb_view(Int(model.unsafe_ptr()), size), base)
     r.g.buf_kind.append(0)
     var pk = r.g.st.intern(path)
     r.g.buf_path.append(pk)
@@ -1270,7 +1271,7 @@ def onnx_read(file: String) raises -> Int:
     return _onnx_hold(onnx_read_file(file))
 
 
-def onnx_read_lent(model: Span[UInt8, ImmUntrackedOrigin], path: String) raises -> Int:
+def onnx_read_lent(model: Span[UInt8, _], path: String) raises -> Int:
     """`onnx_read_model` under a handle: the caller holds the bytes until it
     has closed the handle (`onnx_import_bytes`: one import)."""
     return _onnx_hold(onnx_read_model(model, path))

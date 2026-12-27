@@ -40,7 +40,6 @@ from autograd.import_reader import (
     AK_FLOAT, AK_FLOATS, AK_INT, AK_INTS, AK_STRING, AK_STRINGS, AK_TENSOR, GValue, OnnxPtr, TRec, dtype_name,
     onnx_buffers, onnx_close, onnx_graph, onnx_read, onnx_read_lent,
 )
-from core.onnx_proto import pb_view
 from autograd.import_refusal import onnx_reader_refusal
 from autograd.import_resolve import onnx_resolve
 from core.refusal_fields import refusal_field_value, refusal_message
@@ -318,7 +317,7 @@ def _case(cid: String, rel: String, resolutions: Int, h: Int) raises:
         var body = List[UInt8]()
         with open(path, "r") as fh:
             body = fh.read_bytes()
-        var lent = onnx_read_lent(pb_view(Int(body.unsafe_ptr()), len(body)), String(""))
+        var lent = onnx_read_lent(Span(body), String(""))
         try:
             _same(_read_digest(lent), _text(fixture_path(_FAMILY, expect + ".read")), cid + " read from bytes")
         finally:

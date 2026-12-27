@@ -61,7 +61,6 @@ from autograd.import_reader import (
     is_int_dtype, itemsize, onnx_graph, py_repr, ONNX_PROBLEMS, ONNX_CANNOT_OPEN, onnx_buffers, onnx_close,
     onnx_file_bytes, onnx_read_lent,
 )
-from core.onnx_proto import pb_view
 from autograd.import_resolve import (
     MaybeInts, RCtx, _RProblem, _ail, _as, _fatal, _in, _numel, _resolve, _slice, _slice_range,
     bernoulli_constant, range_float_bounds, resize_plan,
@@ -3118,13 +3117,11 @@ def onnx_import_file[E: Exec & Movable & Deinitable, KIND: Int](
         refused.message = message^
         refused.missing = missing
         return refused^
-    var res = onnx_import_bytes[E, KIND](pb_view(Int(body.unsafe_ptr()), len(body)), path, sid, names, flat, src)
-    _ = len(body)  # read through the view above: alive past it (AGENTS.md part 6)
-    return res^
+    return onnx_import_bytes[E, KIND](Span(body), path, sid, names, flat, src)
 
 
 def onnx_import_bytes[E: Exec & Movable & Deinitable, KIND: Int](
-    model: Span[UInt8, ImmUntrackedOrigin], path: String, sid: Int, names: List[String], flat: List[Int], src: String,
+    model: Span[UInt8, _], path: String, sid: Int, names: List[String], flat: List[Int], src: String,
 ) raises -> OnnxImport:
     """Import the ONNX model whose whole file is `model` into inference
     session `sid` in one call (this module's docstring): THE ONE BODY of an
@@ -3135,6 +3132,7 @@ def onnx_import_bytes[E: Exec & Movable & Deinitable, KIND: Int](
     try:
         var res = _import_read[E, KIND](h, sid, names, flat, src)
         onnx_close(h)
+        _ = model  # the graph under `h` read the caller's bytes until here
         return res^
     except e:
         var msg = String(e)

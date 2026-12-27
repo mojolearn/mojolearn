@@ -45,7 +45,6 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, 
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.sha256 import Sha256, sha256_hex_addr
-from core.onnx_proto import pb_view
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from core.fn_entry_kit import fn_text
 from sequence.exec_trait import Exec
@@ -256,20 +255,17 @@ def _catalog_verify_source[E: Exec & Movable & Deinitable, KIND: Int](
     # the artifact's bytes, read once (lane w965: were read here for the hash and again by the import), and their hash;
     # a GraphIR's are the ones it holds, which its import lowers
     var body = List[UInt8]()
-    var body_at: Int
-    var body_count: Int
+    var artifact_hash: String
     if reader != 0:
-        body_at = onnx_graph(reader)[].model_at
-        body_count = onnx_graph(reader)[].buf_size[BUF_MODEL]
+        var graph = onnx_graph(reader)
+        artifact_hash = sha256_hex_addr(graph[].model_at, graph[].buf_size[BUF_MODEL])
     else:
         var why = String("")
         var missing = False
         if not onnx_file_bytes(source, body, why, missing):
             raise Error("FileNotFoundError: [Errno 2] No such file or directory: '" + source + "'" if missing
                         else "OSError: " + source + ": " + why)
-        body_at = Int(body.unsafe_ptr())
-        body_count = len(body)
-    var artifact_hash = sha256_hex_addr(body_at, body_count)
+        artifact_hash = sha256_hex_addr(Int(body.unsafe_ptr()), len(body))
     var declared = json_member(doc, entry, "source")
     if _text_at(doc, entry, "kind") == "onnx":
         var expected_source = _text_at(doc, declared, "converted_sha256")
@@ -290,8 +286,7 @@ def _catalog_verify_source[E: Exec & Movable & Deinitable, KIND: Int](
         if reader != 0:
             imported = onnx_import[E, KIND](reader, sid, names, flat, onnx_buffers(reader), source)
         else:
-            imported = onnx_import_bytes[E, KIND](pb_view(body_at, body_count), source, sid, names, flat, source)
-        _ = len(body)  # read through its address by the hash and the import: alive past both
+            imported = onnx_import_bytes[E, KIND](Span(body), source, sid, names, flat, source)
         _import_refusal(imported, source)
         var plan = program_execute_prepare[E, KIND](sid, imported.pid, sid, False, False)
         if len(inputs) != plan.program.n_in:
