@@ -786,6 +786,13 @@ def d_beta_log_front(a: D64, b: D64, x: D64, y: D64) -> D64:
     (Lanes w867 and w869 repaired the same loss, the rounding of x0 and of a y next to 1 taken a or b times over: 1e-3 of
     the logarithm at b = 1e15, 5e-12 of I at a = 5e4. One body is kept, w869's: s and r from lambda = a y - b x with whole
     products, which holds w867's one distance read from the smaller of x and y and is exact at the mode too.)"""
+    return d_beta_log_front_arm(a, b, x, y)
+
+
+@always_inline
+def d_beta_log_front_arm(a: D64, b: D64, x: D64, y: D64) -> D64:
+    """`d_beta_log_front`'s statements, inlined: for an Apple kernel that reads several prefixes as turns of a short loop
+    (core/discrete_d64.mojo), which keeps one site only where its body is the inlined function (AGENTS.md part 6)."""
     var big_a = dge(a, _STIRLING_FROM)
     var big_b = dge(b, _STIRLING_FROM)
     if big_a and big_b:
@@ -812,16 +819,27 @@ def d_beta_log_front(a: D64, b: D64, x: D64, y: D64) -> D64:
         var half = dmul(D64_HALF, dsub(dlog(ddiv(dmul(a, b), ab)), _LOG_2PI))
         return dadd(dadd(main, half), dsub(_d_stirling_tail(ab), dadd(_d_stirling_tail(a), _d_stirling_tail(b))))
     var powers = _d_beta_powers(a, b, x, y)
-    # (lane w953, the note at the imports: the one large shape's side through the one arm `_d_beta_front_one_big`)
     comptime if is_apple_gpu():
-        if big_a or big_b:
-            return _d_beta_front_one_big(powers, a if big_a else b, b if big_a else a)
+        # (audit w953c: the log-gammas of both returns below, `_d_beta_front_one_big`'s one and the last line's three, are turns at
+        # one site: the same values and the same sums of them)
+        var one_big = big_a or big_b
+        var turned = big_b  # (not both: b the large shape)
+        var g = Array[UInt64, 3](fill=a if turned else b)
+        g[1] = dadd(a, b)
+        g[2] = a
+        for i in range(3):  # small-loop(at most three log-gammas)
+            if one_big and i > 0:
+                break
+            g[i] = sd_gammaln(g[i])
+        if one_big:
+            return dsub(dadd(powers, _d_log_gamma_ratio_far(b if turned else a, a if turned else b)), g[0])
+        return dadd(dsub(dsub(g[1], g[2]), g[0]), powers)
     else:
         if big_a:
             return _d_beta_front_one_big(powers, a, b)
         if big_b:
             return _d_beta_front_one_big(powers, b, a)
-    return dadd(dsub(sd_gammaln_diff(dadd(a, b), a), sd_gammaln(b)), powers)
+        return dadd(dsub(sd_gammaln_diff(dadd(a, b), a), sd_gammaln(b)), powers)
 
 
 @always_inline
