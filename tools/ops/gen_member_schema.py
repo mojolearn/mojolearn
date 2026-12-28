@@ -10877,7 +10877,9 @@ def _listening_peer_ok(pr, cv):
     `_calls_beside_listener`): a one-worker, one-shard Coordinator on a port the system chooses, whose two timeouts are
     stated and at most LISTENING_PEER_SECONDS, and calls that name that port in a join and then leave the group (a
     served leave has read the Coordinator's "done", so the peer has ended when the calls have). Lane w1035: or make a
-    Worker of that port and then run it: a Worker's run returns at that "done"."""
+    Worker of that port and then run it: a Worker's run returns at that "done". Audit w1035a: before that make, one other
+    trainer's shard_gradient and apply_gradient, a Worker's two device calls: the runner makes the calls before it once
+    before the Coordinator waits, so its timeouts bound the group and not a GPU's first compile of those kernels."""
     given = pr.get("construct") if isinstance(pr.get("construct"), dict) else {}
     calls = [c for c in cv.get("calls") or [] if isinstance(c, dict)] if isinstance(cv.get("calls"), list) else []
     joins = [k for k, c in enumerate(calls) if any(
@@ -10885,6 +10887,12 @@ def _listening_peer_ok(pr, cv):
         for v in (c.get("values") if isinstance(c.get("values"), list) else []))]
     last = calls[joins[-1]] if joins else {}
     ends = {("leave", None)} if last.get("make") != "Worker" else {("run", last.get("as", ""))}
+    if last.get("make") == "Worker":
+        of_worker = {v.get("ref") for v in last["values"] if isinstance(v, dict)}
+        warm = [{c.get("on") for c in calls[:joins[0]] if c.get("method") == m and _is_int(c.get("on")) and "refusal" not in c
+                 and "make:%d" % c["on"] not in of_worker} for m in ("shard_gradient", "apply_gradient")]
+        if calls[joins[0]].get("make") != "Worker" or not warm[0] & warm[1]:
+            return False
     return (pr["listens"] is True and pr.get("estimator") == "Coordinator" and pr.get("method") == "run"
             and "calls_first" not in cv
             and (given.get("port"), given.get("workers"), given.get("logical_shards"), given.get("host"))
@@ -11171,8 +11179,9 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                            "device lock the joined call holds), host: \"127.0.0.1\", timeout and accept_timeout: at most "
                            "%d seconds each, steps, ...}, a call's text value holds \"%s\", the port it bound, and a "
                            "\"leave\" that is served follows the last such call (or, when that call makes a Worker, "
-                           "the Worker's \"run\")" % (LISTENING_PEER_SECONDS,
-                                                                                  VERIFY_PORT_MARK))
+                           "the Worker's \"run\", and before it, on one make that is not its trainer, a "
+                           "\"shard_gradient\" and an \"apply_gradient\", which compile its kernels before the peer waits)"
+                           % (LISTENING_PEER_SECONDS, VERIFY_PORT_MARK))
             elif pr.get("method") not in {m.get("name") for m in pt.get("methods", []) if isinstance(m, dict)
                                           and not m.get("c_pending")}:
                 problem(w, "method %r is no served method of %s" % (pr.get("method"), pt.get("name")))

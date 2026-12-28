@@ -37,7 +37,9 @@ COORDINATOR = {"name": "Coordinator", "params": [
 WORKER = {"name": "Worker", "params": [_param("address", "str")], "methods": [{"name": "run", "op": "TRANSFORM", "inputs": []}]}
 OPTIMIZER = {"name": "SGD", "params": [_param("lr", "float")], "methods": [
     {"name": n, "op": "PREDICT", "inputs": []} for n in ("bind_params", "join", "step_all_reduce", "leave")]}
-CLASSES = [COORDINATOR, WORKER, OPTIMIZER]
+TRAINER = {"name": "LanguageModelTrainer", "params": [], "methods": [
+    {"name": n, "op": "PREDICT", "inputs": []} for n in ("shard_gradient", "apply_gradient")]}
+CLASSES = [COORDINATOR, WORKER, OPTIMIZER, TRAINER]
 
 GROUP = {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0,
          "accept_timeout": 60.0}
@@ -95,12 +97,35 @@ def test_a_test_that_stays_in_the_group_is_refused(calls):
 
 MADE = {"make": "Worker", "as": "$w", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}]}
 RUN = {"method": "run", "on": "$w", "digest": True}
+TRAINERS = [{"estimator": "LanguageModelTrainer"}, {"estimator": "LanguageModelTrainer"}]
+SHARD, APPLY = {"on": 0, "method": "shard_gradient"}, {"on": 0, "method": "apply_gradient"}
 
 
 def test_a_worker_made_for_the_port_and_run_ends_with_the_group():
     # lane w1035: a Worker's run returns at the Coordinator's "done", as a served leave does
-    found, form = _read(peer=LISTENS, calls=[MADE, RUN])
+    found, form = _read(peer=LISTENS, make=TRAINERS, calls=[SHARD, APPLY, MADE, RUN])
     assert found == [] and form["peer"]["listens"] is True
+
+
+@pytest.mark.parametrize("calls", [
+    [MADE, RUN], [SHARD, MADE, RUN], [APPLY, MADE, RUN],       # a GPU would compile its kernels while the peer waits
+    [MADE, SHARD, APPLY, RUN],                                 # so it would here: the peer listens before the first make
+    [SHARD, dict(APPLY, on=1), MADE, RUN],                     # two trainers, neither with a whole step
+    [SHARD, dict(APPLY, refusal="no"), MADE, RUN],
+    # the Worker's own trainer: the runner makes these calls twice, and its state would be another
+    [SHARD, APPLY, dict(MADE, values=MADE["values"] + [{"key": "trainer", "ref": "make:0"}]), RUN]])
+def test_a_worker_whose_kernels_no_call_compiled_first_is_refused(calls):
+    # audit w1035a: the peer's timeouts bound the group's waits, never a first compile
+    found, _form = _read(peer=LISTENS, make=TRAINERS, calls=calls)
+    assert any("compile its kernels before the peer waits" in p for p in found), found
+
+
+def test_the_runner_makes_those_calls_before_the_peer():
+    # (the rule's other side: core/verify_run.mojo runs them before it makes the peer, and only for a Worker's make)
+    runner = (OPS.parents[1] / "src" / "core" / "verify_run.mojo").read_text()
+    body = runner.split("\ndef _calls_beside_listener(", 1)[1].split("\ndef ", 1)[0]
+    assert 0 < body.index("_run_calls(first, handle, held)") < body.index("_peer_made(lane,")
+    assert 'make == "Worker" else 0' in runner.split("\ndef _calls_before_worker(", 1)[1].split("\ndef ", 1)[0]
 
 
 @pytest.mark.parametrize("calls", [
@@ -110,7 +135,7 @@ def test_a_worker_made_for_the_port_and_run_ends_with_the_group():
     [dict(MADE, **{"as": "$v"}), dict(MADE), dict(RUN, on="$v")],                     # the one that joined last is not run
     [{"make": "Worker", "as": "$w"}, RUN]])                                           # it names no port
 def test_a_worker_that_is_not_run_is_refused(calls):
-    found, _form = _read(peer=LISTENS, calls=calls)
+    found, _form = _read(peer=LISTENS, make=TRAINERS, calls=[SHARD, APPLY] + calls)
     assert any("the Worker's \"run\"" in p for p in found), found
 
 
